@@ -1,51 +1,57 @@
 # mr-andrey-isachenko/Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF
 
 ## Resumen
-Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF es la cuantizacion oficial en formato GGUF del modelo Tenet-32B-Qwen3-Unslop-v2, un fine-tune quirurgico del Qwen/Qwen3-32B de Alibaba realizado por mr-andrey-isachenko mediante su pipeline Lancet. El objetivo declarado es eliminar los comportamientos de rechazo excesivo ("de-refusal") y el estilo verboso o relleno ("de-slop") del modelo base, manteniendo las capacidades conversacionales, de codigo, agentes y tool use.
 
-El modelo conserva los 32.762.123.264 parametros del Qwen3-32B original y se distribuye exclusivamente como cuantizaciones GGUF compatibles con llama.cpp, Ollama, LM Studio y Jan, pensadas para inferencia local. La cuantizacion emplea una receta de precision mixta denominada CKA-protected en lugar de un pase uniforme de llama-quantize, lo que segun el autor preserva mejor las representaciones del modelo base.
+Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF es la distribucion en formato GGUF del modelo Tenet-32B-Qwen3-Unslop-v2, un fine-tune quirurgico de Qwen/Qwen3-32B orientado a la eliminacion de rechazos excesivos y de "slop" (relleno estilistico) en las respuestas. Lo desarrolla mr-andrey-isachenko dentro del proyecto Tenet Lab y se distribuye bajo licencia Apache 2.0. La cuantizacion se ha realizado con la receta CKA-protected de precision mixta en lugar de un pase uniforme de llama-quantize, lo que preserva mejor determinadas capas criticas.
 
-Su relevancia practica radica en que ofrece un modelo de 32B con licencia Apache-2.0, orientado a uso conversacional y agentico, ejecutable en hardware de consumo mediante cuantizaciones de 4 bits, con soporte declarado de ingles, chino y ruso.
+El modelo base Qwen3-32B aporta una arquitectura transformer densa de 32.762.123.264 parametros, con soporte nativo de etiquetas think para razonamiento y una ventana de contexto larga. El fine-tune se apoya en tres datasets propios del autor (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR) para ajustar comportamiento conversacional, agentico y de uso de herramientas.
+
+Su relevancia practica radica en que ofrece una alternativa lista para llama.cpp, Ollama, LM Studio y Jan, con pesos GGUF cuantizados y un pipeline de evaluacion abierto (Tenet OpenEvals). El repositorio ocupa 123,9 GB e incluye multiples niveles de cuantizacion, lo que permite desplegarlo desde GPUs de consumo hasta servidores con vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen/Qwen3-32B) |
-| Parametros totales | 32.762.123.264 (~32,8B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada |
-| Tipos de cuantizacion | GGUF (receta CKA-protected de precision mixta; p. ej. Q4_K_M) |
-| Idiomas soportados | en, zh, ru |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); tamano del repo: 123,9 GB |
+| Arquitectura | Transformer denso (derivado de Qwen/Qwen3-32B) |
+| Parametros totales | 32.762.123.264 |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF con receta CKA-protected de precision mixta (niveles disponibles no detallados; se cita Q4_K_M en el ejemplo de Ollama) |
+| Idiomas soportados | Ingles, chino, ruso (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (safetensors del checkpoint BF16 padre disponible en el repo del modelo base) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de Qwen/Qwen3-32B, un transformer decoder-only denso de aproximadamente 32,8 mil millones de parametros. Sobre ese checkpoint el autor aplica un proceso de ajuste fino denominado Lancet, descrito como "surgical de-refusal / de-slop", orientado a reducir rechazos innecesarios y respuestas redundantes sin degradar capacidades de codigo, conversacion o uso de herramientas.
 
-El ajuste se apoya en tres conjuntos de datos publicados por el autor: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. La innovacion tecnica destacada es la cuantizacion CKA-protected, que aplica precision mixta guiada por analisis de representaciones (CKA) en lugar de cuantizar todas las capas de forma uniforme.
+El modelo parte de Qwen/Qwen3-32B, un transformer denso de aproximadamente 32,8 mil millones de parametros con soporte de modo de razonamiento mediante etiquetas think. Sobre esa base, el autor aplica un proceso denominado "Lancet engine", descrito como un fine-tune quirurgico de de-refusal y de-slop, es decir, orientado a reducir negativas innecesarias y a eliminar patrones de relleno en la generacion.
+
+El ajuste utiliza tres conjuntos de datos propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere una combinacion de datos contrastivos, datos de evaluacion conversacional y datos de refuerzo con verificacion (RLVR) aplicados a tareas de SQL e incidentes. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta de los datasets ni si se emplearon tecnicas de RLHF o DPO adicionales.
+
+La innovacion tecnica destacada en esta distribucion es la cuantizacion CKA-protected, que aplica precision mixta para proteger capas o tensores sensibles frente a la perdida de calidad que produce un pase uniforme de cuantizacion. El autor la presenta como parte del ecosistema CKA-GGUF.
 
 ## Capacidades
-- Generacion de texto conversacional multi-turno en ingles, chino y ruso.
-- Razonamiento y resolucion de problemas matematicos, con resultados medidos en GSM8K y MATH-500.
-- Generacion de codigo y tareas de programacion (etiqueta "coding" declarada por el autor).
-- Soporte de tool calling / function calling (etiqueta "tool-use").
-- Flujos agenticos y razonamiento multi-paso (etiqueta "agentic").
-- Seguimiento de instrucciones complejas, evaluado con IFEval.
-- Capacidad de "thinking mode" heredada de la familia Qwen3 (etiquetas think), segun la model card del modelo base.
-- No se declaran capacidades de vision ni de audio.
+
+- Generacion de texto conversacional en ingles, chino y ruso.
+- Razonamiento con etiquetas think heredadas de Qwen3, lo que permite activar o desactivar el modo de pensamiento segun el caso.
+- Generacion de codigo, segun las etiquetas del repositorio (coding) y el dataset de RLVR sobre SQL.
+- Uso de herramientas y function calling, segun las etiquetas agentic y tool-use.
+- Comportamiento agentico y razonamiento multi-paso, orientado a tareas con varios turnos y llamadas a herramientas.
+- Reduccion de rechazos excesivos (de-refusal) y de respuestas con relleno (de-slop), que es el objetivo declarado del fine-tune.
+- Capacidades multilingues limitadas a los tres idiomas indicados en la model card.
 
 ## Casos de uso
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno en ingles, chino y ruso, y el ajuste de-refusal reduce los rechazos innecesarios ante consultas legitimas, lo que mejora la tasa de resolucion en primera linea.
-- Generacion de codigo en produccion: con soporte de tool calling y etiqueta "coding", puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o explicacion de errores.
-- Agentes autonomos con uso de herramientas: la combinacion de tool-use y capacidades agenticas permite construir flujos que consulten APIs, bases de datos o sistemas de ficheros en varios pasos.
-- Analisis de incidentes y consultas SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico para tareas de diagnostico de incidentes y generacion de SQL, aplicable a herramientas de observabilidad y SRE.
-- Asistentes locales en estaciones de trabajo: al distribuirse en GGUF y ejecutarse con Ollama o llama.cpp, es adecuado para entornos con requisitos de privacidad donde los datos no pueden salir de la maquina.
-- Evaluacion de instrucciones en entornos controlados: sus resultados en IFEval (84,5 % prompt-level strict) lo hacen util como modelo de referencia en tareas de seguimiento estricto de instrucciones.
-- Prototipado de chatbots especializados: la licencia Apache-2.0 facilita su uso comercial en productos derivados sin restricciones de atribucion adicionales mas alla de las de la licencia.
+
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un estilo mas directo y menos plantillas de rechazo, gracias al ajuste de de-refusal y de-slop. Es adecuado para flujos donde el modelo base rechazaba peticiones legitimas por exceso de cautela.
+- Generacion de codigo en produccion: la etiqueta coding y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletado, revision de cambios o generacion de scripts, con la ventaja de que los pesos GGUF se ejecutan en infraestructura local.
+- Asistentes agenticos con herramientas: el modelo puede encadenar llamadas a APIs y razonamiento multi-paso, lo que lo hace util para agentes que consultan bases de datos, ejecutan consultas SQL o resuelven incidentes tecnicos.
+- Analisis de incidentes y SQL: el dataset Tenet-Incident-SQL-RLVR apunta a tareas de diagnostico y consulta sobre datos, por lo que encaja en herramientas internas de observabilidad o soporte de bases de datos.
+- Despliegue en estaciones de trabajo con Ollama o LM Studio: al estar en GGUF, se puede ejecutar en un portatil o una estacion con GPU de consumo usando Q4_K_M, sin depender de servicios en la nube.
+- Evaluacion de instrucciones y matemáticas: los resultados en IFEval, GSM8K y MATH-500 lo hacen apto para tareas de seguimiento de instrucciones y resolucion de problemas numericos en entornos controlados.
+- Experimentacion en investigacion: el pipeline Tenet OpenEvals y los datasets publicos permiten reproducir las metricas y comparar variantes de cuantizacion sobre el mismo checkpoint.
 
 ## Benchmarks y rendimiento
-Datos declarados por el autor (model-index de la model card, medidos sobre el checkpoint BF16 padre con Tenet OpenEvals en vLLM; no verificados de forma independiente):
+
+Resultados declarados por el autor en la model card (medidos sobre el checkpoint BF16 padre con Tenet OpenEvals en vLLM; no verificados de forma independiente):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -58,44 +64,49 @@ Datos declarados por el autor (model-index de la model card, medidos sobre el ch
 | GPQA Diamond | Accuracy / Zero-shot Accuracy | 0,40404 |
 | MMLU-Pro | Accuracy | 0,654762 |
 
-No se han publicado en la informacion disponible resultados comparativos con otros modelos en estos mismos benchmarks.
+No se han publicado en la informacion disponible resultados comparativos frente a otros modelos ni mediciones especificas sobre los pesos GGUF cuantizados.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma explicita en la model card; para un modelo denso de 32,8B en GGUF, las cuantizaciones de 4 bits (Q4_K_M) suelen requerir del orden de 18-20 GB de VRAM, y las de 8 bits alrededor de 34-36 GB (estimacion orientativa, no confirmada por el autor).
-- GPU recomendadas: no especificadas por el autor. Por tamano, encajan A100 40/80 GB, H100, L40S o RTX 6000 Ada para precisiones altas; en consumer, RTX 4090 (24 GB) o RTX 3090 (24 GB) para cuantizaciones de 4 bits.
-- Cabe en GPU de consumo: si, previsiblemente en tarjetas de 24 GB con cuantizaciones de 4 bits; el autor promociona GGUFs "Compact/Edge" separados para GPUs de 4-16 GB, lo que sugiere que esta variante de 32B no esta pensada para ese rango.
-- Opciones de despliegue: llama.cpp, Ollama (comando `ollama run hf.co/mr-andrey-isachenko/Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF:Q4_K_M`), LM Studio, Jan y, segun la model card, evaluacion con vLLM sobre el checkpoint BF16 padre.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo denso de 32,8 mil millones de parametros en GGUF, la huella depende del nivel de cuantizacion elegido (el ejemplo de Ollama usa Q4_K_M).
+- GPU recomendadas: no se indican modelos concretos en la informacion proporcionada.
+- Cabe en GPU de consumo: no confirmado en la informacion disponible; el autor menciona una notebook de Colab para T4 en el repositorio tenet-lab, pero no se detalla el nivel de cuantizacion usado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y Jan (segun las etiquetas del repositorio); el autor cita tambien vLLM para la evaluacion del checkpoint BF16.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF | 32,8B | no disponible | Apache-2.0 | GGUF | Fine-tune de-refusal/de-slop de Qwen3-32B |
-| Qwen/Qwen3-32B | 32,8B | no disponible en esta ficha | Apache-2.0 | safetensors | Modelo base original de Alibaba |
-| Tenet-32B-Qwen3-Unslop-v2 | 32,8B | no disponible | Apache-2.0 | safetensors (BF16) | Checkpoint padre del que deriva esta cuantizacion |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF | 32,8 B (denso) | No disponible | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3-32B (base) | 32,8 B (denso) | No disponible | Apache 2.0 | Safetensors y GGUF oficiales |
+| Tenet-32B-Qwen3-Unslop-v2 (BF16 padre) | 32,8 B (denso) | No disponible | Apache 2.0 | Safetensors en Hugging Face |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- El ajuste "Abliterated" elimina deliberadamente comportamientos de rechazo; esto puede aumentar el riesgo de generar contenido inapropiado o de no rechazar peticiones que deberian denegarse, por lo que se recomienda moderacion adicional en produccion.
-- Los benchmarks son declarados por el autor y no estan verificados de forma independiente (campo "verified: false").
-- El modelo solo declara soporte de ingles, chino y ruso; el rendimiento en castellano no esta evaluado.
-- La longitud de contexto no se especifica en la informacion disponible; debe consultarse en la model card del modelo base Qwen3-32B antes de disenar aplicaciones con contexto largo.
-- La cuantizacion GGUF introduce perdida de precision respecto al checkpoint BF16; los resultados de benchmarks se midieron sobre el padre BF16, no sobre los ficheros GGUF.
-- Riesgo de alucinacion inherente a los modelos de 32B, no cuantificado en la informacion disponible.
-- La model card incluye enlaces promocionales y de pago (Pro Pack, creditos Foundry); no afectan a la licencia Apache-2.0 del modelo, pero conviene distinguir el contenido tecnico del comercial.
-- El repositorio ocupa 123,9 GB, lo que implica descargar solo la cuantizacion concreta necesaria.
+
+- El ajuste de de-refusal puede aumentar la probabilidad de que el modelo responda a peticiones para las que el modelo base aplicaba salvaguardas; conviene revisar politicas de uso antes de desplegarlo en produccion.
+- Los benchmarks declarados por el autor no estan verificados de forma independiente y se midieron sobre el checkpoint BF16, no sobre los pesos GGUF.
+- No se detallan sesgos conocidos ni evaluaciones de seguridad en la informacion disponible.
+- El soporte multilingue se limita a ingles, chino y ruso; no se garantiza calidad en castellano.
+- La longitud de contexto no se especifica en la informacion proporcionada, por lo que no se puede confirmar el limite real de la ventana.
+- La licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribucion correspondiente.
+- El tamano del repositorio (123,9 GB) implica requisitos de almacenamiento considerables si se descargan todos los niveles de cuantizacion.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF
-- Modelo padre BF16: https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen3-Unslop-v2
-- Modelo base: https://huggingface.co/Qwen/Qwen3-32B
-- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3-32B-Abliterated-Unslop-v2-GGUF
+- Modelo base Qwen3-32B: https://huggingface.co/Qwen/Qwen3-32B
+- Checkpoint BF16 padre: https://huggingface.co/mr-andrey-isachenko/Tenet-32B-Qwen3-Unslop-v2
+- Repositorio GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Paquete PyPI: https://pypi.org/project/tenet-lab/
-- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
-- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
-- Web del proyecto: https://tenet-lab.org
+- DOI del informe de sistemas: https://doi.org/10.5281/zenodo.24845085
+- DOI del paper v4: https://doi.org/10.5281/zenodo.24945467
+- Sitio web: https://tenet-lab.org
 - Coleccion HF Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
+- Benchmark SecGym-Eval: https://huggingface.co/datasets/tenet-lab/SecGym-Eval
+- Repositorio SecGym-Eval: https://github.com/tenet-lab/SecGym-Eval
+- Edere PR Gate: https://tenet-lab.org/edere.html
 - Foundry: https://foundry.tenet-lab.org

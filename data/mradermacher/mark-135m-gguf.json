@@ -21,8 +21,6 @@
     "tool-use",
     "assistant",
     "en",
-    "base_model:gszauer/Mark-135M",
-    "base_model:quantized:gszauer/Mark-135M",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

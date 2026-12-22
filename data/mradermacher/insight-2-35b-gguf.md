@@ -2,46 +2,50 @@
 
 ## Resumen
 
-`insight-2-35b-GGUF` es una colección de cuantizaciones en formato GGUF del modelo `insight-2-35b`, publicado por el usuario `mradermacher` en Hugging Face. Se trata, por tanto, de un artefacto de conversión y no de un modelo entrenado desde cero: el autor declara explícitamente que son "static quants" del repositorio `kantesti/insight-2-35b`, y el pipeline de conversión empleado es de tipo `hf` con `quantize_version: 2`.
+insight-2-35b-GGUF es la distribucion cuantizada en formato GGUF del modelo kantesti/insight-2-35b, un modelo de lenguaje de 35.000 millones de parametros especializado en interpretacion de analisis de sangre e informes de laboratorio clinico. Lo publica mradermacher, un cuantizador conocido de la comunidad open source, a partir del modelo base de kantesti, que a su vez parece derivar de un ajuste fino con LoRA (mediante Unsloth) sobre un modelo de 35B no identificado en la informacion disponible.
 
-El modelo base cuenta con 35.505.251.456 parámetros según los metadatos del Hub, lo que lo sitúa en la categoría de modelos densos de unos 35.000 millones de parámetros. El repositorio ocupa 35,1 GB, coherente con un modelo de ese tamaño distribuido en múltiples ficheros GGUF de distinta precisión. La etiqueta `conversational` sugiere un ajuste orientado a diálogo, aunque no se dispone de información detallada sobre el entrenamiento, la arquitectura interna ni los datos utilizados.
+El modelo esta orientado a un caso de uso muy concreto: recibir datos de analiticas clinicas (en texto o en formato estructurado) y generar explicaciones educativas, resumenes o salidas JSON en 40 idiomas. Su relevancia actual radica en que cubre una demanda creciente de herramientas de salud digital que necesitan modelos ligeros, desplegables en local por motivos de privacidad de datos clinicos, y con licencia permisiva Apache 2.0.
 
-La relevancia de este repositorio es práctica: permite ejecutar un modelo de 35B en hardware de consumo o en servidores sin GPU de gama alta mediante llama.cpp y derivados, gracias a las cuantizaciones de 2 a 8 bits publicadas. No obstante, la ausencia de model card detallada, licencia declarada e idiomas soportados limita seriamente su evaluación para producción.
+La ficha se centra en la version GGUF, que incluye cuantizaciones desde Q2_K (13,4 GB) hasta Q8_0 (37,9 GB), ademas de ficheros mmproj para un componente multimodal, lo que sugiere capacidad de procesar imagenes de informes de laboratorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (detalles concretos no disponibles) |
+| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas derivadas de un modelo en formato HF/safetensors) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | 40 idiomas: ar, bg, bn, cs, da, de, el, en, es, et, fa, fi, fr, he, hi, hr, hu, id, it, ja, ko, lt, lv, ms, nb, nl, pl, pt, ro, ru, sk, sl, sr, sv, th, tr, uk, ur, vi, zh |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base `kantesti/insight-2-35b`: la model card del repositorio GGUF únicamente documenta los metadatos del proceso de conversión (`quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`). No se indica si se trata de un transformer denso, un modelo híbrido o una arquitectura MoE, ni se detallan el número de capas, la dimensión de los estados ocultos o el mecanismo de atención.
+La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que es un transformer de 35B. La model card del cuantizador indica que el modelo original kantesti/insight-2-35b fue entrenado con LoRA sobre un modelo base no especificado, usando Unsloth como framework de ajuste fino. El dataset de entrenamiento es kantesti/insight-2-lab-reports, orientado a informes de laboratorio clinico.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF, DPO o ajuste supervisado. La única señal sobre el propósito del modelo es la etiqueta `conversational` en los metadatos del Hub, que apunta a un uso orientado a diálogo.
+No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La presencia de ficheros mmproj (multi-modal supplement) en la distribucion GGUF indica que el modelo base incorpora un componente de vision, presumiblemente para procesar imagenes de analiticas o informes escaneados, aunque no se detalla que codificador visual utiliza. Tampoco se especifica si emplea tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto en formato conversacional, según la etiqueta `conversational` del Hub.
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`), lo que permite servirlo mediante APIs compatibles con el formato de Hugging Face.
-- Ejecución local mediante llama.cpp y runtimes que consumen GGUF.
-- Razonamiento, código, matemáticas, visión, tool calling, uso de agentes, capacidades multilingües y modo de pensamiento: no disponible, no hay información que confirme ni descarte estas capacidades.
+- Generacion de texto en 40 idiomas, con enfasis en terminologia medica y clinica.
+- Interpretacion y explicacion de analisis de sangre e informes de laboratorio.
+- Salida estructurada en JSON, adecuada para integracion en pipelines de datos clinicos.
+- Capacidad multimodal (procesamiento de imagenes) segun los ficheros mmproj incluidos, presumiblemente para leer informes escaneados.
+- Enfoque educativo: el modelo esta etiquetado como "education", lo que sugiere que sus respuestas buscan ser comprensibles para pacientes no expertos.
+- Soporte conversacional (etiqueta "conversational" y "endpoints_compatible").
+- No se ha confirmado soporte de tool calling, function calling ni razonamiento multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 35B en equipos con 24-32 GB de VRAM o incluso en CPU con RAM suficiente, usando llama.cpp u Ollama.
-- Prototipado de asistentes conversacionales: la etiqueta `conversational` y la compatibilidad con endpoints permiten montar un servicio de chat de pruebas sin depender de APIs externas.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes (de Q2_K a F16), lo que facilita medir el impacto de la precisión en calidad y velocidad sobre un mismo modelo base.
-- Investigación sobre degradación por cuantización: útil para estudiar cómo afectan Q2_K, Q3_K_S o IQ4_XS a la perplejidad y a la coherencia en modelos de 35B.
-- Inferencia en entornos con restricciones de red: al ser pesos descargables y ejecutables offline, encaja en despliegues air-gapped donde no se permite tráfico a servicios en la nube.
-- Integración en pipelines de generación de texto por lotes: mediante llama.cpp server o vLLM (si soporta GGUF en la versión desplegada) se pueden procesar grandes volúmenes de prompts sin coste por token.
+- Explicacion de analiticas a pacientes: el modelo recibe los valores de un hemograma o perfil lipidico y genera una explicacion en lenguaje llano en el idioma del paciente, aprovechando su cobertura de 40 idiomas y su enfoque educativo.
+- Generacion de resumenes clinicos estructurados: a partir de un informe de laboratorio en texto, el modelo produce un JSON con valores fuera de rango, posibles interpretaciones y recomendaciones de seguimiento, facilitando la integracion en historiales electronicos.
+- Triaje preliminar en atencion primaria: el modelo puede clasificar resultados anormales y sugerir si requieren revision medica urgente, siempre como herramienta de apoyo y no como diagnostico.
+- Digitalizacion de informes escaneados: gracias al componente multimodal (mmproj), el modelo puede procesar imagenes de analiticas impresas y extraer los valores relevantes en formato estructurado.
+- Educacion sanitaria multilingue: hospitales y clinicas con poblacion migrante pueden usar el modelo para traducir y explicar resultados en arabe, urdu, hindi, chino, etc., reduciendo la dependencia de interpretes.
+- Investigacion epidemiologica: procesamiento masivo de informes de laboratorio para extraer patrones agregados, con la ventaja de que el modelo puede desplegarse en local para cumplir con normativas de proteccion de datos clinicos.
+- Chatbot de orientacion preconsulta: un asistente que recibe los sintomas y analiticas del usuario y genera preguntas orientativas para la consulta medica, con salida en JSON para integrarse en aplicaciones moviles.
 
 ## Benchmarks y rendimiento
 
@@ -49,42 +53,50 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño de 35,5B parámetros):
-  - F16: ~71 GB.
-  - Q8_0: ~38 GB.
-  - Q6_K: ~29 GB.
-  - Q5_K_M: ~25 GB.
-  - Q4_K_M: ~21 GB.
-  - Q3_K_M: ~17 GB.
-  - Q2_K: ~13 GB.
-- GPU recomendadas: A100 80 GB o H100 para F16 y Q8_0; A6000/RTX 6000 Ada (48 GB) o dos RTX 4090 para Q5_K_M y Q6_K; una RTX 4090 (24 GB) para Q4_K_M con contexto moderado; RTX 3090/4080 para Q3_K_M.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090 y RTX 4080 con cuantizaciones Q4_K_M o inferiores, y en equipos con 32 GB de RAM para ejecución en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; vLLM solo si la versión desplegada soporta este formato.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni overhead):
+  - Q2_K (13,4 GB): ~14-16 GB de VRAM.
+  - Q3_K_M (17,3 GB): ~18-20 GB de VRAM.
+  - Q4_K_M (21,8 GB): ~23-25 GB de VRAM, cuantizacion recomendada por el autor.
+  - Q5_K_M (25,5 GB): ~27-29 GB de VRAM.
+  - Q6_K (29,3 GB): ~31-33 GB de VRAM.
+  - Q8_0 (37,9 GB): ~40-42 GB de VRAM.
+  - Componente multimodal mmproj: 0,7 GB (Q8_0) o 1,0 GB (f16) adicionales.
+- GPU recomendadas:
+  - Consumer: RTX 4090 (24 GB) puede ejecutar Q4_K_S (20,5 GB) con contexto moderado; RTX 3090 (24 GB) similar. Para Q5 o superiores se requiere mas VRAM o descarga parcial a CPU.
+  - Profesional: A100 40 GB o H100 80 GB ejecutan Q6_K y Q8_0 con holgura; A6000 (48 GB) permite Q8_0.
+  - Multi-GPU: configuraciones de 2x RTX 4090 (48 GB) permiten Q8_0.
+- Cabe en consumer GPU: si, en RTX 4090/3090 con cuantizaciones Q4 o inferiores; en GPUs de 16 GB solo con Q2_K o descarga parcial.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python. El modelo base (no cuantizado) puede servirse con vLLM o TGI si se dispone de hardware suficiente.
+- Latencia y throughput: no disponibles. Como referencia orientativa, un modelo de 35B en Q4_K_M sobre RTX 4090 suele generar entre 10 y 20 tokens por segundo, pero no hay mediciones publicadas para este modelo concreto.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo base `insight-2-35b` (arquitectura, contexto, licencia, benchmarks) para establecer una comparativa fiable con alternativas de la misma categoría. Como referencia de categoría, los modelos densos de ~34-35B más conocidos son Qwen2.5-32B, Gemma-2-27B y Yi-34B, pero no hay datos que permitan comparar rendimiento con `insight-2-35b`.
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Formato |
+|---|---|---|---|---|---|
+| insight-2-35b-GGUF | 35B | no disponible | Analisis clinicos, 40 idiomas | Apache 2.0 | GGUF |
+| Meditron-70B | 70B | 4K (tipico) | Medicina general | Llama 2 (uso restringido) | safetensors, GGUF |
+| BioMistral-7B | 7B | 4K | Biomedicina | Apache 2.0 | safetensors, GGUF |
+| Med42-70B | 70B | 8K | Medicina general | Llama 2 (uso restringido) | safetensors |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| insight-2-35b (este) | 35,5B | no disponible | no disponible | GGUF en HF |
-| Qwen2.5-32B | 32,5B | 128K | Apache 2.0 (mayoría de variantes) | HF, GGUF, APIs |
-| Gemma-2-27B | 27B | 8K | Gemma Terms | HF, GGUF |
-| Yi-34B | 34B | 4K-200K según variante | Apache 2.0 / Yi License | HF, GGUF |
+La comparativa es aproximada: no se dispone de datos de rendimiento de insight-2-35b frente a estos modelos. La principal diferencia es su especializacion en informes de laboratorio y su soporte de 40 idiomas, frente al enfoque mas generalista de Meditron o Med42. BioMistral-7B es mucho mas ligero (7B) pero tambien menos capaz en tareas complejas. La licencia Apache 2.0 de insight-2-35b es mas permisiva que las licencias Llama 2 de Meditron y Med42.
 
 ## Limitaciones y advertencias
 
-- La model card del repositorio GGUF no aporta información sobre sesgos, datos de entrenamiento ni evaluación; no es posible valorar su comportamiento en dominios sensibles.
-- Riesgo de alucinación: no evaluado; sin benchmarks publicados no hay evidencia de fiabilidad factual.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido. Antes de cualquier despliegue en producción es imprescindible consultar el repositorio original `kantesti/insight-2-35b`.
-- Idiomas soportados no disponibles: no se puede garantizar un rendimiento adecuado en castellano ni en otros idiomas.
-- Longitud de contexto desconocida: no se puede planificar el uso en tareas de contexto largo.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan notablemente la calidad en modelos de este tamaño; se recomienda Q4_K_M o superior para uso real.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- El autor del repositorio es un cuantizador de terceros, no el desarrollador original del modelo; posibles errores de conversión no están documentados.
+- Riesgo de alucinacion: como todo modelo de lenguaje, puede inventar valores de referencia o interpretaciones clinicas incorrectas. No debe usarse como sustituto de un diagnostico medico profesional.
+- Sesgos conocidos: no se han documentado, pero al entrenarse sobre un dataset clinico concreto (kantesti/insight-2-lab-reports) puede reflejar sesgos de ese dataset en cuanto a poblaciones, unidades de medida o rangos de referencia.
+- Limitaciones de contexto: no se dispone de la longitud de contexto, lo que impide garantizar el manejo de informes muy extensos o conversaciones multi-turno largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye "tal cual" y el autor no ofrece garantias. Para uso clinico real es imprescindible validacion regulatoria adicional (MDR en la UE, FDA en EE. UU.).
+- Caveat para produccion: el modelo base no ha sido verificado en cuanto a parametros reales (el recuento de 35B proviene del nombre y no esta confirmado). Ademas, las cuantizaciones Q2_K y Q3_K pueden degradar significativamente la calidad en tareas clinicas donde la precision numerica es critica; se recomienda Q4_K_M o superior.
+- El componente multimodal (mmproj) sugiere capacidad de vision, pero no se documenta su calidad ni que tipo de imagenes soporta.
+- No hay informacion sobre el modelo base subyacente, lo que dificulta evaluar su genealogia y posibles restricciones heredadas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/insight-2-35b-GGUF
 - Modelo base: https://huggingface.co/kantesti/insight-2-35b
+- Dataset de entrenamiento: https://huggingface.co/datasets/kantesti/insight-2-lab-reports
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#insight-2-35b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests

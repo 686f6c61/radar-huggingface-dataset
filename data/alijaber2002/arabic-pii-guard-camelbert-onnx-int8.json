@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "AliJaber2002/arabic-pii-guard-camelbert-onnx-int8",
+  "slug": "alijaber2002-arabic-pii-guard-camelbert-onnx-int8",
+  "author": "AliJaber2002",
+  "url": "https://huggingface.co/AliJaber2002/arabic-pii-guard-camelbert-onnx-int8",
+  "created_at": "2026-12-22T12:18:41.000Z",
+  "updated_at": "2026-12-22T12:20:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "pii",
+    "ner",
+    "arabic",
+    "int8",
+    "token-classification",
+    "ar",
+    "en",
+    "base_model:CAMeL-Lab/bert-base-arabic-camelbert-mix",
+    "base_model:quantized:CAMeL-Lab/bert-base-arabic-camelbert-mix",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 109696617,
+  "storage_human": "110 MB",
+  "context_length": null,
+  "base_model": "CAMeL-Lab/bert-base-arabic-camelbert-mix",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

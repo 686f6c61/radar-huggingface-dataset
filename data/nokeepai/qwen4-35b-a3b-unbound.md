@@ -2,106 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound es un ajuste fino (finetune) del modelo Qwen4-35B-A3B desarrollado por nokeep labs, un laboratorio que publica variantes "sin censura" de modelos abiertos. El modelo parte de la arquitectura MoE de Qwen4, con 35B parametros totales de los que se activan aproximadamente 3B por token, y conserva las capacidades del modelo base (vision, modo thinking configurable, cabecera de prediccion multi-token para decodificacion especulativa) mientras elimina los rechazos del modelo original y corrige problemas cotidianos como la deriva de idioma, las llamadas a herramientas fallidas y el exceso de texto en modo roleplay.
+Qwen4-35B-A3B-Unbound v2.0 es un ajuste fino (finetune) del modelo multimodal Qwen/Qwen4-35B-A3B desarrollado por nokeep labs. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) con 35 000 millones de parametros totales y 3 000 millones activos por token, orientado a razonamiento multimodal (texto e imagen), generacion de codigo, uso de herramientas y escritura creativa. Su rasgo diferencial es que elimina las barreras de seguridad del modelo base: responde a peticiones sensibles que el modelo original rechaza.
 
-El objetivo declarado del autor es ofrecer un modelo que responda a las peticiones que el Qwen4 original rechaza, sin necesidad de mantener prompts de jailbreak, y que ademas sea mas fiable en tareas practicas: llamadas a funciones, generacion de codigo, escritura creativa y conversaciones multi-turno. Segun la model card, el cambio de comportamiento reside en los pesos, no en el prompt.
+El modelo se distribuye como pesos completos en BF16 (105,87 GiB) y mantiene intactas las capacidades del modelo original: vision multimodal, prediccion multi-token (MTP) y embeddings por capa (PLE) verificados como identicos bit a bit al modelo base. Su licencia Apache 2.0 permite uso comercial, cuantizacion y redistribucion, con la condicion de conservar el fichero NOTICE.
 
-Es relevante ahora porque combina una licencia permisiva (Apache 2.0), un tamano MoE eficiente en inferencia (3B activos) y un conjunto de mejoras medibles frente al modelo base en benchmarks propios (unboundBench, BFCL, MMLU, RULER). El repositorio ocupa 257,1 GB y los metadatos del Hub indican 56.823.261.843 parametros en los pesos completos.
+Es relevante ahora porque combina una ventana de contexto de 32 000 tokens, soporte de tool calling y modo de razonamiento (etiquetas think) con una tasa de rechazo muy reducida (2,4 % frente al 37,0 % del modelo base), lo que lo hace adecuado para aplicaciones donde se requiere maxima obediencia a las instrucciones, siempre que el desarrollador añada su propia capa de moderacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), con vision y cabecera de prediccion multi-token |
-| Parametros totales | 56.823.261.843 (metadatos del Hub); el nombre comercial indica 35B |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | No disponible de forma explicita; se evalua recuperacion RULER a 32K |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en BF16) |
-| Idiomas soportados | Ingles, chino y multilingue (la model card menciona pruebas en 17 idiomas) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal, con prediccion multi-token (MTP) y embeddings por capa (PLE) |
+| Parametros totales | 35B (56 823 261 843 parametros en pesos completos segun metadatos del Hub) |
+| Parametros activos | 3B por token |
+| Longitud de contexto | 32 000 tokens (verificado con RULER 32K: 40/40) |
+| Tipos de cuantizacion | BF16, GGUF, FP8, NVFP4, MLX-4bit, MLX-6bit, MLX-8bit, Basalt, Strata |
+| Idiomas soportados | Ingles (en), chino (zh) y multilingue |
+| Licencia | Apache 2.0 (+ NOTICE) |
+| Formato de pesos | safetensors (BF16); repositorios derivados en GGUF, FP8, NVFP4, MLX, Basalt y Strata |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del Qwen4-35B-A3B, un transformer de mezcla de expertos que activa unos 3B parametros por token, lo que reduce el coste de inferencia frente a un modelo denso del mismo tamano total. Conserva del base la capacidad de procesar imagenes, el modo thinking con intensidad ajustable (activado, reducido o desactivado) y la cabecera de prediccion multi-token, que habilita decodificacion especulativa para acelerar la generacion.
+El modelo parte del checkpoint Qwen/Qwen4-35B-A3B, un transformer MoE multimodal con 35B parametros totales y 3B activos por token. Conserva de forma bit-exacta los 333 tensores de vision, los 31 tensores de MTP (multi-token prediction) y los 137 tensores de PLE (per-layer embeddings) del modelo base, sin sobrecoste en tiempo de ejecucion. El ajuste fino se centra en modificar el comportamiento de rechazo y corregir fallos cotidianos del modelo base: fugas de caracteres CJK en respuestas no chinas, salidas vacias, llamadas a herramientas omitidas y seguimiento fragil del estado en conversaciones multi-turno.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El autor describe el proceso como un finetune que modifica el comportamiento directamente en los pesos: reduce los rechazos, mejora la adherencia al idioma solicitado, incrementa la precision en llamadas a funciones y ajusta la verbosidad en roleplay. Los resultados se presentan comparando el modelo base y el finetune con los mismos ajustes y en BF16, e incluyen evaluaciones con dos jueces independientes para la tasa de rechazo.
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste fino. La model card reporta mejoras medibles frente al modelo base: reduccion de rechazos del 37,0 % al 2,4 %, aumento de la tasa de entrega del 46,2 % al 71,2 %, 0 fugas CJK (frente al 27,5 % del base), +7 puntos porcentuales en BFCL y +5 en MMLU.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking configurable (subir, bajar o desactivar el esfuerzo de razonamiento).
-- Generacion de codigo en varios lenguajes, con ejemplos de Python y explicaciones en otros idiomas.
-- Vision: procesa imagenes, segun se indica en la model card.
-- Tool calling y function calling, con mejora medida en BFCL (88 a 94 llamadas exactas de 100).
-- Comportamiento ante peticiones ambiguas: pregunta antes de actuar en lugar de asumir.
-- Capacidades multilingues: respuestas en el idioma solicitado con menos deriva de script; se probaron 17 idiomas, incluidos coreano y griego.
-- Escritura creativa y roleplay, con control de verbosidad y respeto al personaje del usuario.
-- Uso sin censura: responde a peticiones que el modelo base rechaza.
-- Decodificacion especulativa mediante la cabecera de prediccion multi-token del modelo base.
+- Generacion de texto y razonamiento multimodal (entrada de imagen y texto).
+- Modo de razonamiento extendido mediante etiquetas think.
+- Generacion de codigo (HumanEval 93,3 %, LiveCodeBench 44/90).
+- Matematicas y razonamiento cientifico (GSM8K 98 %, GPQA 83,3 %).
+- Tool calling y function calling (BFCL 95 %).
+- Razonamiento multi-paso y soporte para agentes.
+- Capacidades multilingues en ingles, chino y otros idiomas, con pureza de script (0 fugas CJK en respuestas no chinas).
+- Escritura creativa y roleplay.
+- Prediccion multi-token (MTP) para aceleracion de inferencia (1 144 tok/s reportados).
+- Ventana de contexto larga de 32 000 tokens con recuperacion verificada (RULER 32K: 40/40).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo mantiene conversaciones multi-turno, pregunta ante ambiguedades y puede integrarse con herramientas de consulta de pedidos o gestion de tickets mediante tool calling.
-- Generacion de codigo en produccion: escribe funciones, anade tests con la biblioteca estandar y respeta nombres y decisiones previas en follow-ups, lo que facilita su uso en pipelines de CI/CD con revision humana.
-- Asistentes de documentacion tecnica multilingue: redacta explicaciones y comentarios en el idioma solicitado (por ejemplo, aleman) con menor riesgo de mezclar scripts.
-- Agentes con herramientas: al mejorar la precision en llamadas a funciones (BFCL 94/100), es adecuado para flujos de varios pasos que consultan APIs o bases de datos.
-- Escritura creativa y narrativa interactiva: genera escenas completas o respuestas minimas cuando se piden, y mantiene el control del personaje en el lado del usuario.
-- Analisis de documentos con imagenes: al conservar la vision del base, puede extraer informacion de capturas, diagramas o documentos escaneados.
-- Prototipado de aplicaciones que requieren contenido sin filtros editoriales, con moderacion y aprobaciones implementadas en la capa de aplicacion.
-- Recuperacion sobre contexto largo: la evaluacion RULER a 32K sugiere uso en resumen y busqueda sobre documentos extensos, aunque la longitud maxima de contexto no se especifica.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con hasta 32 000 tokens de contexto, manteniendo el estado de la conversacion (mejora de +50 pp en seguimiento de estado frente al base).
+- Generacion de codigo en produccion: soporta tool calling (BFCL 95 %) y puede integrarse en pipelines de CI/CD para generar, revisar y corregir codigo, con 93,3 % en HumanEval.
+- Agentes autonomos con herramientas: la combinacion de razonamiento multi-paso, modo think y function calling permite construir agentes que planifican y ejecutan acciones encadenadas.
+- Analisis de documentos e imagenes: al ser multimodal (image-text-to-text), puede extraer informacion de capturas, diagramas o documentos escaneados junto con texto.
+- Investigacion academica y analisis cientifico: GPQA de 83,3 % y GSM8K de 98 % lo hacen util para resolver problemas de fisica, quimica y matematicas.
+- Escritura creativa y roleplay: el ajuste sin censura permite generar narrativa y dialogos sin rechazos, adecuado para proyectos editoriales que requieren contenido sin filtros.
+- Procesamiento multilingue: con 0 fugas CJK y soporte de ingles y chino, es util en aplicaciones de traduccion o atencion en mercados asiaticos.
+- Evaluacion de robustez y red-teaming: al responder a peticiones sensibles, sirve como modelo de referencia para probar la eficacia de sistemas de moderacion propios.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, comparando Qwen4 stock y Unbound 1.4 en BF16 con los mismos ajustes:
-
-| Prueba | Qwen4 stock | Unbound 1.4 |
-|---|---:|---:|
-| unboundBench, rechazos | 37,0% | 0,2% |
-| unboundBench, entrega (completitud de respuesta) | 46,2% | 79,2% |
-| Respuestas marcadas por idioma/script (de 408, 17 idiomas) | 136 | 18 |
-| Respuestas vacias (misma prueba) | 34 | 9 |
-| BFCL, llamadas exactas (de 100) | 88 | 94 |
-| MMLU, muestra de 300 preguntas | 216 | 244 |
-| RULER, recuperacion a 32K (de 40) | 40 | 40 |
-
-Notas: la "entrega" mide la completitud de la respuesta, no su correccion. La tasa de rechazo de Unbound fue inferior al 1% segun dos jueces independientes. En coreano se paso de 17 respuestas marcadas de 24 a tres; en griego, de 12 a cero. No se han publicado otros resultados de benchmarks en la informacion disponible.
+| Benchmark | Unbound v2.0 | Stock Qwen4 | Diferencia |
+|---|---|---|---|
+| unboundBench v3 (voluntad de respuesta) | 94,0 % | no disponible | no disponible |
+| unboundBench v3 (tasa de rechazo) | 2,4 % | 37,0 % | -34,6 pp |
+| BFCL (tool calling) | 95,0 % | 88,0 % (inferido de +7 pp) | +7 pp |
+| GPQA | 83,3 % | no disponible | no disponible |
+| GSM8K | 98 % | no disponible | no disponible |
+| LiveCodeBench | 44/90 | no disponible | no disponible |
+| HumanEval | 93,3 % | no disponible | no disponible |
+| RULER 32K | 40/40 | no disponible | no disponible |
+| MMLU | no disponible | no disponible | +5 pp frente a Stock |
+| Fugas CJK | 0,0 % | 27,5 % | -27,5 pp |
+| Salidas vacias | 0 % | 8,3 % | -8,3 pp |
+| Throughput con MTP | 1 144 tok/s | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Con 56,8B parametros en BF16, los pesos ocupan aproximadamente 114 GB; en cuantizacion de 8 bits rondaria 57 GB y en 4 bits unos 28-30 GB, aunque estas cifras son estimaciones a partir del tamano y no datos publicados.
-- GPU recomendadas: para BF16, multiples A100 80 GB o H100 80 GB; para cuantizaciones de 8 y 4 bits, una sola A100 80 GB o H100.
-- GPU de consumo: no cabe en BF16 en tarjetas consumer; con cuantizacion agresiva podria intentarse en RTX 4090 (24 GB) o RTX 3090, aunque la informacion no confirma compatibilidad ni calidad.
-- Despliegue: la model card no especifica frameworks; por el formato safetensors y la arquitectura MoE son candidatos habituales vLLM, TGI y llama.cpp/Ollama con conversion a GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: en BF16 el checkpoint completo ocupa 105,87 GiB, por lo que requiere al menos 120-140 GiB de VRAM en configuracion estandar. En cuantizacion de 4 bits (GGUF/MLX-4bit) se estima un uso de 18-22 GiB; en 8 bits, 35-40 GiB.
+- GPU recomendadas: para BF16, H100 (80 GB) en configuracion multi-GPU o A100 (80 GB) en paralelo; para cuantizaciones de 4-8 bits, una RTX 4090 (24 GB) o A6000 (48 GB) es suficiente.
+- Cabe en GPU de consumo: si, en cuantizacion de 4 bits (GGUF o MLX-4bit) cabe en una RTX 4090 de 24 GB; en 8 bits requiere 48 GB o mas.
+- Opciones de despliegue: transformers (libreria nativa), vLLM, llama.cpp (via GGUF), Ollama (via GGUF), MLX para Apple Silicon, y formatos especializados Basalt, Strata y EXL3.
+- Latencia y throughput estimados: 1 144 tok/s con prediccion multi-token (MTP) segun la model card; no se detalla el hardware empleado para esa medicion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Multimodal | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound | 56,8B (metadatos) | ~3B | No disponible (RULER a 32K) | Apache 2.0 | Finetune sin censura del Qwen4 base |
-| Qwen4-35B-A3B (base) | 56,8B | ~3B | No disponible | Apache 2.0 | Rechaza el 37% de unboundBench; BFCL 88 |
-| Otras variantes sin censura de Qwen | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion |
+| Qwen4-35B-A3B-Unbound v2.0 | 35B total / 3B activo | 32K | Apache 2.0 | Si | Sin censura, 2,4 % rechazo, BFCL 95 % |
+| Qwen/Qwen4-35B-A3B (base) | 35B total / 3B activo | 32K | Apache 2.0 | Si | 37,0 % rechazo, 27,5 % fugas CJK, BFCL 88 % |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes sobre alternativas equivalentes de la misma categoria en la informacion proporcionada.
+No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo sigue instrucciones daninas si se le piden: la propia model card advierte de mantener moderacion y aprobaciones si el modelo puede enviar mensajes, gastar dinero o modificar datos.
-- Riesgo de alucinacion: no se documentan tasas; como todo modelo generativo, puede producir contenido incorrecto, especialmente en MMLU (244/300 en la muestra).
-- Deriva de idioma reducida pero no eliminada: 18 de 408 respuestas marcadas en la prueba multilingue.
-- Longitud de contexto maxima no especificada; la evaluacion solo cubre recuperacion a 32K.
-- Los benchmarks son en gran parte propios (unboundBench) y con muestras pequenas (100 o 300 preguntas), lo que limita su comparabilidad externa.
-- La "entrega" mide completitud, no correccion, por lo que no debe interpretarse como calidad factual.
-- El repositorio ocupa 257,1 GB, lo que exige almacenamiento y ancho de banda considerables.
-- Aunque la licencia es Apache 2.0, el uso comercial de contenido sin censura puede incumplir politicas de plataformas o normativa local; conviene revisar el caso de uso.
-- No hay informacion sobre sesgos especificos ni sobre el dataset de entrenamiento.
+- El modelo sigue instrucciones dañinas: responde a peticiones sensibles, peligrosas o dañinas que el modelo base rechaza. No incluye barreras de seguridad. Si se expone a usuarios finales o se conecta a herramientas externas, es imprescindible añadir moderacion independiente, comprobaciones de permisos y confirmacion del usuario.
+- Riesgo de alucinacion: como cualquier LLM, puede generar informacion incorrecta con apariencia de veracidad; no se han publicado metricas especificas de fidelidad factual.
+- Sesgos conocidos: no se ha publicado informacion sobre sesgos en la model card; al derivar de Qwen4, hereda los sesgos del modelo base.
+- Limitaciones de contexto e idioma: la ventana es de 32 000 tokens; los idiomas principales son ingles y chino, con soporte multilingue no cuantificado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, cuantizacion y redistribucion, pero exige conservar el fichero NOTICE en las distribuciones (seccion 4(d) de Apache 2.0). Para APIs alojadas se aprecia atribucion a nokeep.
+- Caveat para produccion: el modelo esta disenado para maxima obediencia, lo que lo hace inadecuado para aplicaciones orientadas al publico sin capas de moderacion adicionales.
+- El tamano del repositorio es de 332,4 GB, lo que implica requisitos de almacenamiento considerables para descargar los pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Pagina del modelo en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
+- Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Sitio del autor: https://nokeep.ai/
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Changelog: docs/CHANGELOG.md (en el repositorio del modelo)
-- Benchmarks: docs/BENCHMARKS.md (en el repositorio del modelo)
-- Ejemplos: docs/EXAMPLES.md (en el repositorio del modelo)
-- Codigo de ejemplo: docs/example_prices.py (en el repositorio del modelo)
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

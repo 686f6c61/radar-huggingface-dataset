@@ -2,96 +2,98 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) de 95,2 mil millones de parametros totales con 6,7 mil millones activos por token, desarrollado por Mistral AI. Emplea 512 expertos enrutados con 10 activos por token y una arquitectura que combina capas recurrentes GDP con atencion y proyecciones indexer, segun se desprende de las referencias tecnicas de la model card. La version aqui descrita es una conversion a GGUF realizada por el usuario sh0wie, orientada a `llama.cpp` y a Apple Silicon.
+NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Mistral AI, con 95.200 millones de parametros totales y 6.700 millones activos por token. Esta ficha describe la conversion a GGUF realizada por el usuario sh0wie, publicada bajo el identificador `sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q4_K-MXFP4-MTP-GGUF`, pensada para su ejecucion en `llama.cpp` sobre Metal, CUDA, Vulkan y CPU.
 
-La relevancia de esta ficha reside en que se trata de una cuantizacion especializada que preserva de forma byte a byte los 58 tensores de expertos MoE en formato nativo MXFP4 (46,22 GiB), evitando la re-cuantizacion accidental que ocurre con `llama-quantize` por defecto. El tronco denso se cuantiza directamente de BF16 a Q4_K_M en un solo paso, lo que reduce el archivo a 49,18 GiB y los pesos activos por token a unos 3,7 GB (un 61% menos que la variante BF16). Incluye soporte nativo de MTP (Multi-Token Prediction) para decodificacion especulativa y un parche opcional para profundidad MTP adaptativa a la concurrencia.
+La particularidad de esta build es que preserva byte a byte los 58 tensores de expertos MoE en formato nativo MXFP4 (46,22 GiB repartidos en 28 capas del tronco y el bloque MTP `blk.40`), mientras cuantiza unicamente el tronco denso de BF16 a Q4_K_M en un solo paso. El resultado es un unico fichero GGUF de 49,18 GiB con un peso activo de aproximadamente 3,7 GB por token decodificado, un 61 % menos que una build GGUF con tronco en BF16.
 
-El modelo base soporta diez idiomas (ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso y chino) y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License.
+El modelo incluye soporte nativo de Multi-Token Prediction (MTP) para decodificacion especulativa y esta orientado a despliegues en Apple Silicon y GPU de consumo, con una licencia de pesos abiertos del ecosistema Mistral 5.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture-of-Experts) con capas recurrentes GDP, atencion y proyecciones indexer; verificada con `nemochonk` en llama.cpp |
-| Parametros totales | 95,2B |
-| Parametros activos | 6,7B (512 expertos enrutados, 10 activos por token) |
-| Longitud de contexto | 32.768 tokens (valor de `--ctx-size` empleado en los comandos de ejemplo; no se especifica maximo oficial) |
-| Tipos de cuantizacion | Tronco denso Q4_K_M; expertos MoE en MXFP4 nativo; normas, routers y proyecciones indexer en F32 |
+| Arquitectura | MoE (Mixture-of-Experts) con capas recurrentes GDP y MTP integrado |
+| Parametros totales | 95,2 B |
+| Parametros activos | 6,7 B (512 expertos enrutados, 10 activos por token) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso emplea `--ctx-size 32768`) |
+| Tipos de cuantizacion | Q4_K_M en tronco denso, `lm_head` y embeddings; MXFP4 nativo en expertos; F32 en normas, routers y proyecciones del indexer |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | Mistral 5 Ecosystem Open-Weight License |
-| Formato de pesos | GGUF (archivo unico de 49,18 GiB) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | GGUF (fichero unico de 49,18 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 512 expertos enrutados y 10 activos por token. La model card menciona explicitamente "GDP recurrent layers" y un `ggml_lightning_indexer`, lo que indica la presencia de capas recurrentes y de un mecanismo de indexado tipo lightning indexer (atencion dispersa o lineal). Se incluye una capa MTP (`blk.40`) para decodificacion especulativa nativa. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base es un transformer MoE con 512 expertos enrutados y 10 activos por token, complementado con capas recurrentes GDP (mencionadas en las notas de despliegue del autor de la cuantizacion) y un modulo nativo de Multi-Token Prediction en el bloque `blk.40`. La cuantizacion se realizo con `llama-quantize` aplicando reglas explicitas `--tensor-type 'ffn_.*_exps=mxfp4'` y `--tensor-type 'indexer\.proj=f32'`, de modo que los expertos no se recuantizan y el tronco denso pasa directamente de BF16 a Q4_K_M.
 
-La conversion GGUF emplea reglas explicitas `--tensor-type 'ffn_.*_exps=mxfp4'` para mantener intactos los 58 tensores de expertos MoE (46,22 GiB repartidos en 28 capas del tronco mas la capa MTP `blk.40`), mientras que el tronco denso, `lm_head` y embeddings se cuantizan a Q4_K_M en un unico paso desde BF16. Las normas, routers y proyecciones indexer se conservan en F32. El parche `adaptive-mtp.patch` (22 lineas en `common/speculative.cpp`) habilita profundidad MTP adaptativa a la concurrencia mediante `PARA_NANO_MTP_AT_2` y `PARA_NANO_MTP_AT_4` para 4 a 8 slots concurrentes.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta build es la preservacion del formato MXFP4 nativo en los expertos junto con el soporte de MTP para decodificacion especulativa, lo que reduce el ancho de banda activo por token a unos 3,7 GB y habilita aceleracion por draft especulativo en `llama.cpp`.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en diez idiomas.
-- Decodificacion especulativa nativa mediante MTP (Multi-Token Prediction) con `--spec-type draft-mtp`.
-- Perfil optimizado para Apple Silicon (Metal) y tambien compatible con CUDA, Vulkan y CPU a traves de `llama.cpp`.
-- Capacidad de servir multiples slots concurrentes con el parche de profundidad MTP adaptativa.
-- Soporte de modo razonamiento con presupuesto acotado (`reasoning_budget_tokens`), segun la recomendacion de la model card para turnos de codigo acotados.
-- No se documentan en la informacion disponible capacidades de vision, audio, tool calling ni function calling especificas.
+- Generacion de texto conversacional en diez idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
+- Razonamiento y edicion de codigo, con un modo de razonamiento acotado mediante `reasoning_budget_tokens` segun las notas del autor.
+- Decodificacion especulativa nativa mediante MTP (`--spec-type draft-mtp`), con profundidad de draft configurable.
+- Servido multi-slot en `llama.cpp` con el parche opcional `adaptive-mtp.patch` para profundidad MTP adaptativa a la concurrencia.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y pipeline `text-generation`.
+- No se documentan en la informacion disponible capacidades de vision, audio ni tool calling explicito.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el archivo unico de 49,18 GiB encaja en equipos con 64 GB de memoria unificada; la model card reporta hasta 96,2 tok/s en decodificacion de un solo flujo con las builds MLX acompanantes, lo que permite uso interactivo en un Mac Studio o MacBook Pro de gama alta.
-- Servicio multi-slot en produccion ligera: con `--spec-p-min 0.0` y el parche `adaptive-mtp.patch` se pueden atender de 4 a 8 slots concurrentes manteniendo la decodificacion especulativa, adecuado para un servidor de desarrollo de equipo.
-- Asistentes de codigo con presupuesto de razonamiento: el modelo expone un modo de razonamiento acotado mediante `reasoning_budget_tokens`; reservando aproximadamente el 50% de `max_tokens` para la implementacion se evita el truncamiento por sobre-razonamiento en turnos acotados.
-- Despliegue en entornos sin GPU dedicada: al ser GGUF compatible con `llama.cpp` en CPU, Vulkan y Metal, sirve para prototipado en estaciones de trabajo sin CUDA.
-- Evaluacion comparativa de cuantizaciones: la preservacion byte a byte de los expertos MXFP4 y la reduccion del 61% en pesos activos por token lo convierten en una referencia para medir el impacto de cuantizar solo el tronco denso frente a re-cuantizar los expertos.
-- Traduccion y generacion multilingue: con diez idiomas soportados (incluido espanol) y contexto de 32.768 tokens, es apto para tareas de traduccion de documentos largos y generacion de contenido multilingue.
-- Investigacion sobre decodificacion especulativa MTP: la capa `blk.40` y el parche de profundidad adaptativa permiten estudiar el rendimiento de MTP bajo distintas cargas de concurrencia.
+- Asistente conversacional multilingue en local: el modelo cubre diez idiomas y puede servir conversaciones multi-turno con `llama-server` usando `--ctx-size 32768`, adecuado para equipos que necesitan privacidad sin depender de API externa.
+- Edicion de codigo asistida en estaciones de trabajo Apple Silicon: con MTP y el motor `chonkmetal` el autor reporta hasta 205,9 tok/s en edicion de codigo y 122,6 tok/s en decodificacion sola, lo que permite iterar sobre parches en local.
+- Servido concurrente de baja latencia: con 4 a 8 slots y `adaptive-mtp.patch` se alcanzan 290,4 tok/s agregados en 8 carriles, util para equipos pequenos que comparten un unico servidor.
+- Prototipado de agentes con presupuesto de razonamiento: la opcion `reasoning_budget_tokens` permite acotar el thinking en turnos de codigo y reservar aproximadamente el 50 % de `max_tokens` para la implementacion.
+- Evaluacion de modelos MoE de gran tamano en hardware de consumo: al ocupar 52,5-54,0 GiB de RAM pico con 1 a 4 slots, cabe en Mac Studio de memoria unificada alta y en GPUs con suficiente VRAM.
+- Prefill intensivo en Apple Silicon: el autor reporta 1.087 tok/s de prefill con ANE+Metal, adecuado para cargar contextos largos antes de generar respuestas.
+- Investigacion sobre decodificacion especulativa: el fichero incluye MTP nativo y un parche de `llama.cpp`, lo que lo convierte en banco de pruebas para estudiar el equilibrio entre profundidad de draft y throughput multi-slot.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card unicamente reporta metricas de memoria y ancho de banda activo:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor si reporta metricas de rendimiento de inferencia en Apple Silicon con el motor `chonkmetal`:
 
-| Metrica | Esta build (Q4_K_M GGUF) | GGUF BF16-Trunk estandar |
-|---|---:|---:|
-| Tamano del archivo | 49,18 GiB | 59,8 GiB |
-| Pesos activos por token | ~3,7 GB/tok (-61% vs BF16) | 9,61 GB/tok |
-| RAM pico estimada (1 a 4 slots) | 52,5 a 54,0 GiB | 58,2 a 60,0 GiB |
-| Expertos MXFP4 nativos + MTP | 58/58 intactos (46,22 GiB) | 58/58 |
+| Metrica | Valor reportado |
+|---|---|
+| Decodificacion sola (mediana) | 122,6 tok/s |
+| Edicion de codigo | 205,9 tok/s |
+| Throughput en 8 carriles | 290,4 tok/s |
+| Prefill ANE+Metal | 1.087 tok/s |
+| Decodificacion MLX de un solo flujo | hasta 96,2 tok/s |
+| Peso activo por token | ~3,7 GB/tok (-61 % frente a BF16) |
+| RAM pico estimada (1 a 4 slots) | 52,5 a 54,0 GiB |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: 52,5 a 54,0 GiB de pico para 1 a 4 slots (segun la model card); el archivo GGUF ocupa 49,18 GiB en disco.
-- GPU recomendadas: no se especifican; la build esta optimizada para Apple Silicon con Metal, y es compatible con CUDA y Vulkan via `llama.cpp`.
-- Cabe en GPU consumer: no en tarjetas de 24 GB o 32 GB por el tamano del archivo; requiere 64 GB de memoria unificada en Apple Silicon o varias GPU.
-- Opciones de despliegue: `llama.cpp` con soporte de arquitectura `nemochonk` y `draft-mtp` nativo (verificado con `ggml-org/llama.cpp#35025` en el commit `374b0e3`), mediante `llama-server`. Existen builds MLX acompanantes en la misma coleccion de Hugging Face para Apple Silicon.
-- Latencia y throughput estimados: hasta 96,2 tok/s en decodificacion de un solo flujo en Apple Silicon con las builds MLX (49,0 GiB); no se reportan cifras para CUDA ni CPU.
-- Flags criticos: `--spec-p-min 0.0` con multiples slots y MTP; mantener `--kv-unified` desactivado en el commit `374b0e3` por una asercion en `ggml_lightning_indexer`; `--flash-attn on`, `--batch-size 2048`, `--ubatch-size 512`.
+- VRAM/RAM estimada: 52,5 a 54,0 GiB de pico para 1 a 4 slots; el fichero GGUF ocupa 49,18 GiB en disco.
+- GPU recomendadas: el autor menciona Apple Silicon (Metal y ANE) como objetivo principal; tambien se soporta CUDA y Vulkan via `llama.cpp`. No se especifican modelos concretos de GPU NVIDIA.
+- Cabe en GPU de consumo: si, en configuraciones con al menos 52-54 GiB de memoria (por ejemplo, Mac Studio de memoria unificada alta o GPUs con VRAM equivalente). No cabe en GPUs de 24 GiB.
+- Opciones de despliegue: `llama.cpp` (`llama-server`) con soporte de arquitectura `nemochonk` y `draft-mtp` (verificado con `ggml-org/llama.cpp#35025` en el commit `374b0e3`), y builds MLX o `REAP-384-Flex` de la coleccion del autor para Apple Silicon.
+- Latencia y throughput: ver tabla de benchmarks; el autor reporta hasta 2,1x mas rapido en decodificacion sola y 2,9x en throughput de 8 carriles usando `chonkmetal` frente a la build GGUF.
+- Flags criticos: `--spec-p-min 0.0` con multiples slots y MTP, mantener `--kv-unified` desactivado en el commit indicado y reservar aproximadamente el 50 % de `max_tokens` para implementacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (esta build) | 95,2B totales / 6,7B activos | 32.768 (ejemplo) | Mistral 5 Ecosystem Open-Weight License | GGUF Q4_K_M + MXFP4 | Expertos MXFP4 intactos, MTP nativo |
-| NemoChonk-Nano-95B-A7B-Preview (GGUF BF16-Trunk) | 95,2B / 6,7B | no disponible | Mistral 5 Ecosystem Open-Weight License | GGUF BF16 | 59,8 GiB, 9,61 GB/tok activo |
-| Builds MLX de la misma coleccion | 95,2B / 6,7B | no disponible | Mistral 5 Ecosystem Open-Weight License | MLX | Hasta 96,2 tok/s en Apple Silicon |
+| NemoChonk-Nano-95B-A7B-Preview (esta build GGUF) | 95,2 B totales / 6,7 B activos | No disponible | 122,6 tok/s solo, 290,4 tok/s en 8 carriles (Apple Silicon) | mistral-5-ecosystem-open-weight-license | Hugging Face, 3.681 descargas |
+| NemoChonk-Nano-95B-A7B-Preview (GGUF con tronco BF16) | 95,2 B / 6,7 B activos | No disponible | Peso activo 9,61 GB/tok; fichero 59,8 GiB | mistral-5-ecosystem-open-weight-license | Referenciado por el autor |
+| Builds MLX y REAP-384-Flex del mismo modelo | 95,2 B / 6,7 B activos | No disponible | Hasta 96,2 tok/s en decodificacion MLX de un flujo | mistral-5-ecosystem-open-weight-license | Coleccion del autor en Hugging Face |
 
-No se dispone de datos de rendimiento (benchmarks) para establecer comparaciones de calidad frente a otros modelos MoE de tamano similar.
+No se dispone de datos de benchmarks comparativos frente a otros modelos MoE de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han publicado benchmarks de calidad; no hay evidencia en la informacion disponible sobre rendimiento en MMLU, HumanEval u otras tareas.
-- La model card no documenta sesgos conocidos ni tasas de alucinacion.
-- El contexto maximo oficial no se indica; el valor de 32.768 tokens es el usado en los comandos de ejemplo.
-- La licencia Mistral 5 Ecosystem Open-Weight License impone restricciones de uso comercial que deben revisarse en `LICENSE.md` antes de desplegar en produccion.
-- Requiere una build de `llama.cpp` con arquitectura `nemochonk` y soporte `draft-mtp` (PR #35025, commit `374b0e3`); no funciona con versiones estandar de `llama.cpp`.
-- Con multiples slots y MTP es obligatorio `--spec-p-min 0.0`; de lo contrario `llama-batch` serializa todos los slots a ubatches de 1 slot en las capas recurrentes GDP.
-- `--kv-unified` debe permanecer desactivado en el commit `374b0e3` por una asercion en `ggml_lightning_indexer`.
-- En turnos de codigo acotados se recomienda reservar aproximadamente el 50% de `max_tokens` para la implementacion mediante `reasoning_budget_tokens` para evitar truncamiento por sobre-razonamiento.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es una build reciente y sin validacion comunitaria extensa.
-- El recuento de parametros no esta verificado por la plataforma; no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- Sesgos conocidos: no se documentan en la informacion disponible; al ser un modelo base de Mistral, cabe esperar los sesgos habituales de los corpus multilingues empleados.
+- Riesgo de alucinacion: no se reportan evaluaciones de fidelidad; el modo de razonamiento acotado puede truncarse si no se reserva presupuesto suficiente para la implementacion.
+- Limitaciones de contexto o idioma: la longitud de contexto no se especifica en la model card; los diez idiomas listados no garantizan calidad uniforme.
+- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` es de pesos abiertos con condiciones; es necesario revisar `LICENSE.md` antes de uso comercial.
+- Caveats de produccion: requiere un `llama.cpp` con soporte de arquitectura `nemochonk` y `draft-mtp` (no disponible en `master` estable segun la informacion); con multiples slots y MTP es obligatorio `--spec-p-min 0.0` y mantener `--kv-unified` desactivado para evitar aserciones en `ggml_lightning_indexer`.
+- El recuento de parametros de la model card figura como no verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El modelo no incluye en la informacion disponible capacidades de vision, audio ni tool calling explicito.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q4_K-MXFP4-MTP-GGUF
+- Hugging Face: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q4_K-MXFP4-MTP-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pull request de llama.cpp con soporte nemochonk y draft-mtp: https://github.com/ggml-org/llama.cpp/pull/35025
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Coleccion Mistral 5 Nano: https://huggingface.co/collections/sh0wie/mistral-5-nano-nemochonk-95b-native-mxfp4-mtp-6b24ddad89bc211c33749056
+- Motor `chonkmetal`: https://github.com/eyaltoledano/chonkmetal
+- PR de `llama.cpp` con soporte `nemochonk`: https://github.com/ggml-org/llama.cpp/pull/35025
+- Licencia: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q4_K-MXFP4-MTP-GGUF/blob/main/LICENSE.md

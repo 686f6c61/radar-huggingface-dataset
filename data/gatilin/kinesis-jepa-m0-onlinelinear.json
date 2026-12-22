@@ -5,7 +5,7 @@
   "author": "gatilin",
   "url": "https://huggingface.co/gatilin/Kinesis-JEPA-M0-OnlineLinear",
   "created_at": "2026-12-21T04:15:37.000Z",
-  "updated_at": "2026-12-21T04:15:52.000Z",
+  "updated_at": "2026-12-21T04:35:42.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 8,
   "trending_score": 0,
   "parameters": 593826,
   "parameters_human": "593826",

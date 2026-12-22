@@ -2,48 +2,50 @@
 
 ## Resumen
 
-SmolSwarm-9B-i1-GGUF es una recopilacion de cuantizaciones GGUF, generada por el usuario mradermacher, del modelo base SmolSwarm-9B publicado por HuggingFaceSwarms. El repositorio no contiene un modelo entrenado desde cero, sino conversiones del checkpoint original a formatos GGUF con distintos niveles de compresion (desde Q2_K hasta Q6_K, pasando por IQ1_M, IQ2, IQ3, IQ4 y Q5), pensadas para ejecucion local con llama.cpp y derivados. El nombre del modelo base indica un tamano nominal de 9B parametros y una orientacion a cargas de trabajo multiagente o "swarm", aunque la model card disponible no detalla la arquitectura ni el entrenamiento.
+SmolSwarm-9B-i1-GGUF es la version cuantizada en formato GGUF del modelo SmolSwarm-9B, desarrollado por HuggingFaceSwarms y cuantizado por mradermacher mediante el metodo i1 (imatrix). Se trata de un modelo de 8.953.803.264 parametros (aproximadamente 9B) orientado a cargas de trabajo de tipo multi-agente y agent-swarm, con enfasis en matematicas y conversacion, afinado mediante SFT sobre el dataset FineSwarms-Math.
 
-La relevancia de esta ficha es practica: permite a desarrolladores e investigadores saber que existe una familia de cuantizaciones GGUF de SmolSwarm-9B, que niveles de compresion estan disponibles y que limitaciones documentales existen (la model card del repositorio es esencialmente un listado de quants). La informacion publica disponible es muy escasa: no se especifican licencia, idiomas, contexto ni benchmarks, por lo que cualquier evaluacion rigurosa requiere consultar el repositorio original HuggingFaceSwarms/SmolSwarm-9B.
+El modelo base esta disenado para escenarios de enjambre de agentes, donde varias instancias colaboran en tareas de razonamiento matematico y resolucion de problemas. Esta version GGUF permite ejecutar el modelo en hardware de consumo y en entornos con recursos limitados mediante llama.cpp y motores compatibles, ofreciendo un rango amplio de cuantizaciones desde IQ1_S (3,0 GB) hasta Q6_K (7,5 GB).
+
+La relevancia actual radica en la disponibilidad de cuantizaciones i1 con imatrix, que mejoran la calidad frente a cuantizaciones estaticas equivalentes en tamano, y en su licencia Apache 2.0, que facilita el uso comercial. El modelo esta etiquetado exclusivamente en ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre indica un modelo de 9B; no se detalla si es transformer denso o MoE) |
-| Parametros totales | 9B (segun el nombre del modelo); metadatos del Hub: 2.165.288 (dato no consistente con el nombre, probablemente conteo de tensores o parametros de un componente) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado en la informacion) |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ3_XXS, IQ4_XS, IQ4_NL (small-IQ4_NL) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix) |
+| Tipos de cuantizacion | i1 con imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base SmolSwarm-9B en la informacion disponible. El repositorio de cuantizaciones indica que las conversiones se han realizado con el formato GGUF version 2, con cuantizacion de tensores de salida activada (`output_tensor_quantised: 1`) y tipo de conversion `hf`. Los quants se han generado con el metodo "i1" (imatrix / weighted quants), que utiliza una matriz de importancia para asignar mayor precision a los pesos mas relevantes, lo que suele mejorar la calidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) frente a las cuantizaciones K-quant clasicas.
+No se dispone de detalles tecnicos sobre la arquitectura interna del modelo base SmolSwarm-9B en la informacion proporcionada. La model card indica que el modelo fue afinado mediante SFT (supervised fine-tuning) sobre el dataset HuggingFaceSwarms/FineSwarms-Math, con enfasis en matematicas y conversacion.
 
-El modelo base referenciado es HuggingFaceSwarms/SmolSwarm-9B, pero no se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco consta informacion sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La cuantizacion i1 de mradermacher emplea ficheros imatrix (importance matrix) para ponderar la cuantizacion por capas, lo que segun la documentacion del autor produce cuantizaciones de mayor calidad que las estaticas de tamano equivalente. La model card menciona que el modelo base puede ser un modelo de vision (se indica que los ficheros mmproj, si existen, estarian en el repositorio estatico), aunque no se confirma en los metadatos disponibles. No se han publicado datos sobre numero de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperable en un modelo de 9B, aunque no verificada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: el nombre "Swarm" sugiere orientacion a sistemas multiagente, pero no hay confirmacion documental.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local en CPU/GPU mediante llama.cpp y derivados: si, por el formato GGUF.
+- Generacion de texto conversacional en ingles.
+- Razonamiento matematico y resolucion de problemas, segun el enfasis del dataset de SFT (FineSwarms-Math).
+- Capacidades orientadas a multi-agente y agent-swarm, segun las etiquetas del modelo.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: etiquetado como multi-agent y agent-swarm, sin detalles adicionales.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Capacidades especiales (modo thinking, vision, audio): la model card menciona que es un modelo de vision, pero no se confirma ni se detalla; no disponible.
 
 ## Casos de uso
 
-- Ejecucion local en portatiles o estaciones de trabajo sin GPU dedicada: las cuantizaciones Q4_K_M o Q5_K_M permiten cargar un modelo de 9B en memoria RAM (aproximadamente 5-6 GB para Q4_K_M) y ejecutarlo con llama.cpp en CPU, util para prototipado y pruebas offline.
-- Despliegue en GPU de consumo con VRAM limitada: las variantes Q4_K_S o IQ4_XS (en torno a 5 GB) caben en GPUs de 8 GB como la RTX 3060 o RTX 4060, permitiendo inferencia local para tareas de generacion de texto y asistencia.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece mas de 20 niveles de cuantizacion, lo que permite medir el impacto de la compresion en calidad (perplejidad, tareas downstream) y latencia para elegir el punto de equilibrio adecuado.
-- Integracion en pipelines de agentes locales: si el modelo base confirma capacidades de tool calling, las cuantizaciones Q5_K_M o Q6_K (mayor fidelidad) serian las candidatas para orquestacion de agentes en entornos con recursos moderados.
-- Servido mediante Ollama o llama.cpp server: los ficheros GGUF son directamente compatibles con Ollama, LM Studio y llama.cpp server, lo que facilita exponer una API local para aplicaciones internas.
-- Investigacion sobre cuantizacion imatrix: el conjunto de quants i1 (IQ1 a IQ4) sirve como material de estudio para comparar metodos de cuantizacion con matriz de importancia en modelos de 9B.
+- Enjambres de agentes para resolucion de problemas matematicos: el modelo puede instanciarse multiples veces en un pipeline de agent-swarm donde cada instancia aborda un subproblema y se combinan los resultados, aprovechando su afinado en FineSwarms-Math.
+- Tutoria matematica en ingles: el modelo puede gestionar conversaciones multi-turno para explicar conceptos y corregir ejercicios, dado su entrenamiento conversacional y matematico.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (5,8 GB) e IQ4_XS (5,4 GB) permiten ejecutar el modelo en GPUs consumer con 8 GB de VRAM mediante llama.cpp.
+- Prototipado de sistemas multi-agente en local: investigadores pueden desplegar varias instancias del modelo en una sola maquina para experimentar con coordinacion de agentes sin costes de API.
+- Generacion de codigo en pipelines de CI/CD: no hay evidencia en la informacion proporcionada de capacidades de codigo ni de tool calling; no se recomienda como caso de uso confirmado.
+- Atencion al cliente automatizada en ingles: el modelo puede gestionar conversaciones conversacionales en ingles, aunque no se dispone de datos sobre longitud de contexto para confirmar conversaciones multi-turno largas.
+- Evaluacion comparativa de cuantizaciones: el amplio rango de cuantizaciones i1 (desde 3,0 GB hasta 7,5 GB) permite estudiar el compromiso entre tamano y calidad en tareas matematicas.
 
 ## Benchmarks y rendimiento
 
@@ -51,43 +53,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (9B parametros, estimacion orientativa):
-  - Q2_K / IQ2: aproximadamente 3,5-4 GB.
-  - Q3_K_M / IQ3: aproximadamente 4,5-5 GB.
-  - Q4_K_M / IQ4_XS: aproximadamente 5,5-6 GB.
-  - Q5_K_M: aproximadamente 6,5-7 GB.
-  - Q6_K: aproximadamente 7,5-8 GB.
-  - Nota: estas cifras son estimaciones basadas en el tamano nominal de 9B y el factor de compresion tipico de cada cuantizacion; no constan datos oficiales del repositorio.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, las cuantizaciones Q4 y Q5 encajan en GPUs de 8-12 GB (RTX 3060/4060, RTX 4070); Q6_K requiere 8-10 GB; para mayor precision o contexto largo se recomiendan GPUs de 16-24 GB (RTX 4080/4090, A10, L4).
-- Cabe en GPU de consumo: si, en el rango de 8-12 GB para cuantizaciones Q4/Q5.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con GGUF (por ejemplo, llama.cpp server). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
+- VRAM estimada para inferencia: aproximadamente 3,0 GB para IQ1_S, 5,4-5,8 GB para IQ4_XS/Q4_K_M, 6,6 GB para Q5_K_M y 7,5 GB para Q6_K (tamanos de fichero indicados en la model card; la VRAM real depende del contexto y del motor).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, cuantizaciones Q4_K_M o inferiores caben en GPUs consumer de 8 GB (por ejemplo, RTX 3060, RTX 4060) y superiores.
+- Cabe en GPU consumer: si, con cuantizaciones de hasta Q5_K_M en GPUs de 8 GB y Q6_K en GPUs de 10-12 GB.
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF (Ollama, LM Studio, entre otros); el modelo esta marcado como endpoints_compatible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que no es posible una comparativa cuantitativa fiable. Como referencia estructural, se comparan alternativas de tamano similar en formato GGUF:
+No se dispone de datos de rendimiento ni de especificaciones de contexto de los modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable.
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| SmolSwarm-9B (i1-GGUF) | 9B (segun nombre) | no disponible | no disponible | Si (multiples quants) |
-| Llama 3.1 8B Instruct | 8B | 128K | Llama 3.1 Community License | Si (comunidad) |
-| Qwen2.5 7B Instruct | 7B | 128K | Apache 2.0 (segun variante) | Si (comunidad) |
-| Mistral 7B Instruct v0.3 | 7B | 32K | Apache 2.0 | Si (comunidad) |
-
-La comparativa de rendimiento, licencia y disponibilidad de SmolSwarm-9B no puede completarse con la informacion disponible.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| SmolSwarm-9B-i1-GGUF | ~9B | no disponible | Apache 2.0 | GGUF | Hugging Face |
+| SmolSwarm-9B (base) | ~9B | no disponible | Apache 2.0 | safetensors | Hugging Face |
+| SmolSwarm-9B-GGUF (estatico) | ~9B | no disponible | Apache 2.0 | GGUF | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Informacion documental muy escasa: la model card del repositorio solo lista las cuantizaciones; no hay datos de arquitectura, entrenamiento, licencia ni idiomas.
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base HuggingFaceSwarms/SmolSwarm-9B antes de usarlo en produccion.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni evaluaciones publicadas, no se conoce la fiabilidad del modelo.
-- Inconsistencia en metadatos: el Hub reporta 2.165.288 parametros de pesos completos frente a los 9B del nombre; conviene verificar el checkpoint original.
-- Cuantizaciones de muy baja precision (IQ1, IQ2, Q3): pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso general.
-- Contexto e idiomas desconocidos: no se puede garantizar el soporte de espanol ni de ventanas de contexto largas.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso comunitario ni de validacion independiente.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas.
+- Limitaciones de idioma: el modelo esta etiquetado exclusivamente en ingles; el rendimiento en castellano no esta garantizado.
+- Limitaciones de contexto: la longitud de contexto no esta documentada, lo que impide planificar conversaciones largas o tareas con documentos extensos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft; no obstante, el modelo base debe verificarse por si tuviera condiciones adicionales.
+- Cuantizaciones de baja precision: las cuantizaciones IQ1_S, IQ1_M y Q2_K_S estan marcadas por el autor como de calidad muy baja ("for the desperate", "very low quality"); no se recomiendan para produccion.
+- El modelo base podria ser de vision, pero los ficheros mmproj no estan incluidos en este repositorio i1, sino en el repositorio estatico; verificar antes de usar capacidades multimodales.
+- No hay datos de benchmarks ni de rendimiento que respalden afirmaciones de calidad frente a otros modelos.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/SmolSwarm-9B-i1-GGUF
-- Modelo base referenciado: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Repositorio Hugging Face (i1-GGUF): https://huggingface.co/mradermacher/SmolSwarm-9B-i1-GGUF
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/SmolSwarm-9B-GGUF
+- Modelo base: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
+- Dataset de SFT: https://huggingface.co/datasets/HuggingFaceSwarms/FineSwarms-Math
+- Pagina de resumen y descargas del autor: https://hf.tst.eu/model#SmolSwarm-9B-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

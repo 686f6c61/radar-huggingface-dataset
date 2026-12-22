@@ -5,20 +5,17 @@
   "author": "V3sr",
   "url": "https://huggingface.co/V3sr/NemoChonk-Nano-95B-A7B-chonk-GGUF",
   "created_at": "2026-12-18T10:19:45.000Z",
-  "updated_at": "2026-12-18T11:01:31.000Z",
+  "updated_at": "2026-12-21T18:03:24.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
-  "pipeline_tag": null,
-  "library": null,
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
   "languages": [],
   "tags": [
     "gguf",
-    "llama.cpp",
-    "speculative-decoding",
-    "mtp",
+    "nemochonk",
+    "text-generation",
     "moe",
-    "mistral5",
-    "chonk.cpp",
     "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
     "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
     "license:other",
@@ -31,8 +28,8 @@
   "trending_score": 0,
   "parameters": 95192439439,
   "parameters_human": "95.19B",
-  "storage_bytes": 55311424992,
-  "storage_human": "55.3 GB",
+  "storage_bytes": 153008164032,
+  "storage_human": "153.0 GB",
   "context_length": 1048576,
   "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
   "formats": [
@@ -47,5 +44,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "V3SR - CDVI France",
+      "url": "https://www.cdvi.fr/fr/nos-produits/v3sr/",
+      "snippet": "La V3SR est une ventouse en applique pour une utilisation en intérieur avec une force de maintien de 300 kg et une signalisation …Read more"
+    },
+    {
+      "title": "CDVI V3SR Ventouse lumineuse applique 300Kg 12/24 Vcc avec …",
+      "url": "https://www.adiglobal.fr/Product/V3SR",
+      "snippet": "Le V3SR est un ventouse en applique populaire pour une utilisation en intérieur avec une force de maintien de 300 kg et un contact …Read more"
+    },
+    {
+      "title": "Cdvi - V3SR - Ventouse 300kg applique - Signal NONF - Sonepar",
+      "url": "https://www.sonepar.fr/catalog/fr-fr/products/cdvi-ventouse-300kg-applique-signal-nonf-led-et-relais-12-24v-dc-nfs-61-937-00327000804",
+      "snippet": "Cdvi - Ventouse 300kg applique - Signal NONF - Led et Relais - 12/24V DC - NFS 61-937 - V3SR Réf.fab V3SR Réf. 00327000804 …Read more"
+    },
+    {
+      "title": "V3SR - CDVI France",
+      "url": "https://www.cdvi.fr/en/our-products/v3sr/",
+      "snippet": "Providing high quality electro-magnetic locking, the V3SR uses patented technology to keep people and assets secure. With 300kg …Read more"
+    },
+    {
+      "title": "V3SR | Internal surface 300kg electro-magnetic lock | by CDVI",
+      "url": "https://www.cdvi.co.uk/our-products/v3sr/",
+      "snippet": "The V3SR by CDVI is an internal surface maglock with up to 300kg holding force. It includes innovative and patented LED visual …Read more"
+    }
+  ]
 }

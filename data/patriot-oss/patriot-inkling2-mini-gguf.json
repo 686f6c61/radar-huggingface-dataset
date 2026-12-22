@@ -55,5 +55,31 @@
   "renamed_to": "PatriotOSS/Patriot-Inkling2-Mini-GGUF",
   "renamed_at": "2026-12-20T05:03:31.282Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "MIM-104 Patriot — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/MIM-104_Patriot",
+      "snippet": "Le Patriot est un système de combat complet, établi autour de huit tracteurs-érecteurs-lanceurs (appelés « postes de tir ») portant …Read more"
+    },
+    {
+      "title": "MIM-104 Patriot - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/MIM-104_Patriot",
+      "snippet": "A Patriot battalion consists of a headquarters battery, which includes the Patriot ICC and its operators, a maintenance company, and …Read more"
+    },
+    {
+      "title": "Home | Patriot Memory",
+      "url": "https://www.patriotmemory.com/",
+      "snippet": "TAIPEI, TAIWAN, July 7, 2026 — Patriot Memory, a global leader in performance memory and storage solutions, today announced …Read more"
+    },
+    {
+      "title": "Patriot — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Patriot",
+      "snippet": "Patriot, nom que se donnaient les colons britanniques des Treize colonies qui se rebellèrent contre la Couronne britannique lors de …Read more"
+    },
+    {
+      "title": "Les Patriotes - Rejoignez le combat pour la France",
+      "url": "https://les-patriotes.fr/",
+      "snippet": "Les Patriotes, parti présidé par Florian Philippot : pétitions, manifestations, projet pour la France. Rejoignez le combat pour la …Read more"
+    }
+  ]
 }

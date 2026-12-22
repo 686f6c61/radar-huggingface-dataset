@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Gemma-4-31B-it-ROCmFP4-GGUF",
   "created_at": "2026-08-17T14:32:52.000Z",
-  "updated_at": "2026-09-01T20:56:01.000Z",
+  "updated_at": "2026-12-22T02:01:07.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

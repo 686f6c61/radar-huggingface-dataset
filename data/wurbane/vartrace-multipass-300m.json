@@ -5,7 +5,7 @@
   "author": "WUrbane",
   "url": "https://huggingface.co/WUrbane/vartrace-multipass-300m",
   "created_at": "2026-11-20T19:48:39.000Z",
-  "updated_at": "2026-12-14T15:39:52.000Z",
+  "updated_at": "2026-12-15T15:17:45.000Z",
   "license": "base-model-terms",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

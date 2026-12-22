@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "onnx-community/llm-authorship-roberta-ONNX",
+  "slug": "onnx-community-llm-authorship-roberta-onnx",
+  "author": "onnx-community",
+  "url": "https://huggingface.co/onnx-community/llm-authorship-roberta-ONNX",
+  "created_at": "2026-12-21T13:48:50.000Z",
+  "updated_at": "2026-12-21T13:49:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "roberta",
+    "text-classification",
+    "authorship-attribution",
+    "llm-detection",
+    "en",
+    "base_model:ArjunGangwar1/llm-authorship-roberta",
+    "base_model:quantized:ArjunGangwar1/llm-authorship-roberta",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 188,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1545938963,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": "ArjunGangwar1/llm-authorship-roberta",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

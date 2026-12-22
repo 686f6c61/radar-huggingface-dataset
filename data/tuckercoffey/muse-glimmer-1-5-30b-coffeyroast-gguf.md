@@ -2,108 +2,102 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-CoffeyRoast-GGUF es una familia de cuantizaciones GGUF del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario tuckercoffey. El objetivo declarado es conseguir que un modelo de 30B con vision, decodificacion especulativa DFlash-2 y ventanas de contexto de hasta 1.048.576 tokens quepa integramente en una unica GPU consumer de 16 GB de VRAM (RTX 5080, RTX 4080, RTX 5070 Ti) sin recurrir a offload parcial a CPU.
+Muse-Glimmer-1.5-30B-CoffeyRoast-GGUF es una coleccion de cuantizaciones GGUF del modelo multimodal Muse-Glimmer-1.5-30B de meta-models, publicada por el usuario tuckercoffey bajo licencia Apache 2.0. El modelo base es un image-text-to-text de aproximadamente 27.850 millones de parametros (unos 30B nominales) con arquitectura transformer y atencion global en 13 capas, disenado para tareas conversacionales y de razonamiento multimodal.
 
-La particularidad tecnica del trabajo es que las cuantizaciones se generan a partir de pesos sin perdida en 8 bits (`Q8_0`) en lugar de recuantizar checkpoints INT4, empleando una matriz de importancia pura `Q8_0` que cubre las 52 capas y 416 tensores del modelo. El repositorio incluye tres recetas principales (Espresso, Turbo y ColdBrew-1M) con tamanos de 11,60 a 12,23 GiB, un borrador DFlash opcional comprimido, la matriz de importancia y un parche en C++ para llama.cpp.
+La aportacion principal de esta publicacion no es el modelo en si, sino el proceso de cuantizacion: una mezcla de precisones (NVFP4 en Blackwell para atencion y capas criticas, Q8_0-imatrix para el resto, reparacion de normas a bf16(w+1)) combinada con un motor DFlash-2 de decodificacion especulativa parcheado en llama.cpp. El objetivo declarado es ejecutar el modelo completo, con vision y contexto muy largo, en una unica GPU de 16 GB (RTX 5080) alcanzando velocidades de decodificacion superiores a 250 tok/s en tareas de codigo.
 
-La relevancia actual radica en que demuestra una via practica para ejecutar modelos multimodales de 30B con contexto ultralargo en hardware de consumo, con metricas de rendimiento y perplejidad publicadas de forma transparente (20 rondas de telemetria, CSV incluido). El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 19 de diciembre de 2026.
+Es relevante ahora porque demuestra que es posible servir modelos de ~30B multimodales con contexto de hasta 1M tokens en hardware de consumo de gama alta, algo que las cuantizaciones 4-bit estandar no permiten al no dejar espacio para el drafter especulativo, la cache KV y el codificador de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (image-text-to-text) con decodificacion especulativa DFlash-2; 52 capas segun la model card |
-| Parametros totales | 2.772.159.744 segun metadatos del Hub (el nombre del modelo indica 30B; discrepancia no aclarada en la informacion disponible) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con capas de atencion global; decodificacion especulativa DFlash-2 en llama.cpp |
+| Parametros totales | 27.854.794.531 (segun metadatos del Hub; denominacion comercial 30B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 1.048.576 tokens (1M) en la variante ColdBrew-1M; 256K con DFlash-2 y vision en la variante Turbo |
-| Tipos de cuantizacion | GGUF: mezclas de `Q8_0`, `Q4_K` y `Q3_K` con imatrix; BPW de 3,57 a 3,77 en los modelos principales; borrador en `Q8_0` selectivo; matriz de importancia en `Q8_0` |
+| Longitud de contexto | Hasta 1.048.576 tokens (edicion ColdBrew-1M); 256K+DFlash en ediciones Espresso/Lungo; NIAH verificado a 129K tokens en Espresso |
+| Tipos de cuantizacion | NVFP4 (Blackwell), Q8_0, Q5_K, Q4_K, Q3_K, Q4_K_XL (Unsloth), imatrix Q8_0 v2 |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repo) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); repo de 58,8 GB con multiples ediciones |
 
 ## Arquitectura y entrenamiento
 
-La model card describe un transformer multimodal de 52 capas con atencion de ventana deslizante (referenciada como SWA en el parche) y un proyector de vision/video independiente (`mmproj`). El modelo base es meta-models/Muse-Glimmer-1.5-30B y este repositorio solo contiene cuantizaciones derivadas, no entrenamiento nuevo. El proceso de cuantizacion parte de los pesos `Q8_0` sin perdida de ggml-org/Muse-Glimmer-1.5-30B-GGUF y aplica una matriz de importancia `Q8_0` completa (52/52 capas, 416/416 tensores), evitando la degradacion por doble cuantizacion que se produce al recuantizar checkpoints INT4.
+El modelo base es un transformer multimodal de tipo image-text-to-text con 52 capas de atencion, de las cuales 13 son de atencion global (capas 3, 7..51 segun la receta de cuantizacion). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original.
 
-La receta de cuantizacion es asimetrica por tipo de tensor: las claves y valores de atencion (`attn_k/v`) se mantienen en `Q8_0` en las 52 capas; las proyecciones `attn_q`, `gate`, `output`, `token_embd` y `output.weight` pasan a `Q4_K`; y las FFN se cuantizan a `Q3_K` con la imatrix `Q8_0`. La variante Espresso conserva ademas en `Q4_K` las seis capas `ffn_down` de mayor norma L2 (indices 0, 1, 3, 44, 48 y 49), lo que sugiere una sensibilidad residual en forma de U a lo largo de la profundidad de la red.
-
-El repositorio incluye el parche `coffeyroast_dflash_swa_skip_bellman.patch` para llama.cpp, que anade los simbolos `LLAMA_DFLASH_SWA_BOUND`, `LLAMA_DFLASH_SWA_SKIP_PREFILL` y `LLAMA_DFLASH2_BELLMAN_GAMMA`, orientados a acelerar el prefill de contexto largo con DFlash-2 y a habilitar decodificacion mediante retícula de Bellman. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO, porque el modelo base no se documenta en esta ficha.
+La innovacion tecnica de esta publicacion reside en la cuantizacion y el runtime. Se emplea un esquema de "tensor splicing" entre precisones: NVFP4 sin doble cuantizacion en las 52 capas de atencion, en `output.weight` y en un subconjunto de capas `ffn_down` criticas (top-15 en Espresso, 34/52 en Lungo); Q8_0-imatrix-v2 en el resto de FFN; y `token_embd` en Q8_0 sin perdida alojado en host (0 VRAM de GPU). Las 313 normas se reparan a `bf16(w+1)` exacto. Ademas, se incluye un drafter DFlash-2 en NVFP4 (1,51 GiB) con `selector` comprimido a Q8_0 y `conv_proj` a Q4_K, y un parche C++ (`patches/coffeyroast_v2_llama_cpp.patch`) para el motor llama.cpp que habilita la decodificacion especulativa DFlash-2. La matriz de importancia imatrix Q8_0 cubre las 52 capas (416/416 tensores) y se calibro con la plantilla Jinja exacta del modelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato multimodal image-text-to-text.
-- Comprension de imagenes y video mediante el proyector `mmproj-Muse-Glimmer-1.5-30B-INT4.gguf`, que la model card recomienda ejecutar en CPU con `--no-mmproj-offload` para no superar el limite de 16 GB de VRAM.
-- Contexto ultralargo: hasta 256K tokens con DFlash-2 y vision en la variante Turbo, y hasta 1.048.576 tokens en la variante ColdBrew-1M.
-- Decodificacion especulativa DFlash-2 con un borrador de 5 capas, que acelera la generacion en tareas de codigo y contexto corto.
-- Razonamiento y generacion de codigo, con picos medidos de 254,27 tok/s en decodificacion de C++20 con la variante Turbo a temperatura 0,2.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y con llama.cpp.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; los idiomas no estan listados.
+- Generacion de texto conversacional multi-turno con plantilla de chat Jinja propia (tokens `<|start|>`, `to=self`, etiquetas think).
+- Procesamiento multimodal image-text-to-text: entrada de imagenes junto con texto.
+- Razonamiento de varios pasos y modo de pensamiento (etiquetas think).
+- Generacion de codigo con tasa declarada de 12/12 en un conjunto de 12 tareas con tests unitarios reales.
+- Contexto largo: hasta 256K con DFlash y hasta 1M tokens en la edicion ColdBrew-1M, con recuperacion tipo NIAH verificada.
+- Decodificacion especulativa DFlash-2 con hasta 7,02 tokens por paso.
+- Compatibilidad con endpoints (tag `endpoints_compatible`) y con llama.cpp.
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de codigo en estacion de trabajo local: con la variante Turbo a temperatura 0,2 se miden 150,64 tok/s de media en cinco tareas y picos de 254,27 tok/s en C++20, suficiente para autocompletado y generacion de fragmentos en un flujo interactivo sobre una RTX 5080 de 16 GB.
-- Analisis de repositorios y documentos largos: la variante ColdBrew-1M admite una ventana viva de 1.048.576 tokens en una sola GPU de 16 GB (53,5 tok/s en contexto corto, 38,8 tok/s a 32K), lo que permite cargar bases de codigo o expedientes completos sin troceado.
-- Procesamiento de imagenes y video en local: el pipeline image-text-to-text con el proyector `mmproj` permite describir, etiquetar o extraer informacion de capturas y fotogramas sin enviar datos a la nube, ejecutando el proyector en CPU para respetar el presupuesto de VRAM.
-- Atencion al cliente con contexto largo: la combinacion de 256K tokens, DFlash-2 y vision en la variante Turbo (159,8 tok/s en contexto corto, 120,6 tok/s a 32K) permite mantener historiales extensos y adjuntar capturas en conversaciones multi-turno.
-- Servidor de inferencia para un equipo pequeno: con llama.cpp y el borrador DFlash-2 se obtienen 137,34 tok/s de media a temperatura 1,0 con Espresso, lo que da cabida a varios usuarios concurrentes en una unica GPU consumer.
-- Evaluacion de recetas de cuantizacion: el repositorio publica la matriz de importancia `Q8_0` de 52 capas y el CSV de telemetria de 20 rondas, de modo que un investigador puede reproducir las cuantizaciones o disenar recetas propias por capa.
-- Despliegue en entornos con restricciones de memoria: las tres variantes caben por debajo de 15,4 GiB de VRAM dedicada (15.369, 15.224 y 14.722 MiB medidos), lo que evita el paging silencioso a memoria compartida de WDDM en Windows.
+- Asistente de codigo en local sobre GPU de 16 GB: la edicion Espresso alcanza 259,5 tok/s con 12/12 en tareas de codigo, adecuada para autocompletado y generacion en IDE sin depender de la nube.
+- Analisis de documentos e imagenes en escritorio: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o PDFs renderizados manteniendo el contexto en la misma GPU.
+- Procesamiento de repositorios completos: con contexto de 256K a 1M tokens, el modelo puede ingerir archivos extensos o historiales de conversacion largos en una sola pasada, util para revision de codigo y resumen de documentacion tecnica.
+- Agentes conversacionales multi-turno: la ventana de contexto larga y el modo de razonamiento permiten mantener estado de tareas complejas sin truncar el historial.
+- Despliegue en estaciones de trabajo con RTX 5080: la edicion Lungo prioriza calidad (PPL 3,185, KLD 0,175) para tareas sensibles a la precision como generacion de informes tecnicos.
+- Servicio de inferencia en hardware AMD ROCm o Apple Silicon: la edicion Universal-Espresso, sin NVFP4, esta pensada para plataformas no Blackwell con 259,7 tok/s declarados.
+- Recuperacion de informacion en contextos masivos: la edicion ColdBrew-1M permite consultas tipo passkey sobre ventanas de un millon de tokens en 16 GB de VRAM.
 
 ## Benchmarks y rendimiento
 
-Los datos proceden de la model card del autor, medidos en una NVIDIA RTX 5080 de 16 GB bajo Windows WDDM. No son benchmarks academicos estandar, sino metricas de velocidad y perplejidad sobre un corpus propio.
+Los datos provienen de la model card del autor, medidos en una RTX 5080 de 16 GB con Windows WDDM.
 
-| Metrica | Meta INT4-Q4_K (14,61 GiB) | Espresso (12,23 GiB) | Turbo (12,13 GiB) | ColdBrew-1M (11,60 GiB) |
-|---|---|---|---|---|
-| Cabe DFlash-2 + vision en 16 GB | No | Si (15.369 MiB) | Si (15.224 MiB) | Si (14.722 MiB) |
-| Media de 5 tareas (temp=1,0) | 47,93 tok/s | 137,34 tok/s (2,87x) | 128,63 tok/s (2,68x) | no disponible |
-| Media de 5 tareas (temp=0,2, codigo) | 47,93 tok/s | 141,82 tok/s (2,96x) | 150,64 tok/s (3,14x) | no disponible |
-| Pico de decodificacion en C++20 | 51,68 tok/s | 148,12 tok/s (2,87x) | 254,27 tok/s (4,92x) | 187,73 tok/s (3,63x) |
-| Contexto 32K, decodificacion / prefill | ~45 tok/s | 113,2 / 1.872 tok/s | 155,1 / 2.048 tok/s | 123,6 / 1.835 tok/s |
-| 256K + DFlash-2 + vision | OOM | no disponible | 159,8 tok/s corto / 120,6 tok/s a 32K | Cabe |
-| Contexto de 1.048.576 tokens | OOM | OOM | OOM | 53,5 tok/s corto / 38,8 tok/s a 32K |
-| Perplejidad en corpus reservado (24 x 512) | 2,0382 ± 0,046 | 2,0807 ± 0,048 (+2,08%) | 2,0840 ± 0,049 (+2,25%) | 2,1096 ± 0,050 (+3,50%) |
+| Edicion | Pesos GPU (+host) | Codigo (12 tareas) | Velocidad codigo | Media 5 tareas (t=0,2) | Media 5 tareas (t=1,0) | KLD vs Q8_0 | VRAM viva (64K + vision) |
+|---|---|---|---|---|---|---|---|
+| Meta INT4-Q4_K (sin DFlash) | 13,90 GiB (+0,70) | no disponible | ~51,7 t/s | 47,9 t/s | 47,9 t/s | 0,131 | 15.490 MiB |
+| Unsloth UD-Q4_K_XL (sin DFlash) | 13,90 GiB (+0,70) | 12/12 (100%) | 53,3 t/s | 53,0 t/s | 53,0 t/s | 0,131 | 15.432 MiB |
+| Unsloth NVFP4 (sin DFlash) | 13,89 GiB (+1,33) | no disponible | ~48,7 t/s | 48,7 t/s | 48,7 t/s | 0,127 | 15.433 MiB |
+| CoffeyRoast NVFP4-Espresso | 11,58 GiB (+1,33) | 12/12 (100%) | 259,5 t/s | 184,1 t/s | 125,5 t/s (pico 158) | 0,183 | 15.378 MiB |
+| CoffeyRoast NVFP4-Lungo | 11,88 GiB (+1,33) | 12/12 (100%) | 219,2 t/s | 145,5 t/s | 118,5 t/s (pico JSON 178,5) | 0,175 (PPL 3,185) | 15.525 MiB |
+| CoffeyRoast Universal-Espresso | 11,66 GiB (+1,33) | 12/12 (100%) | 259,7 t/s | 130,2 t/s (pico 180,4) | 120,8 t/s (pico JSON 184,5) | 0,193 | 15.342 MiB |
+| CoffeyRoast ColdBrew-1M | 11,08 GiB (+1,33) | 12/12 (100%) | 62,9 t/s | no disponible | no disponible | 0,246 | 15.749 MiB a 1M ctx |
 
-Referencia adicional de la model card: el `Q8_0` sin perdida (27,58 GiB) obtiene 1,9881 ± 0,044 de perplejidad en el mismo corpus, y recuantizar el INT4-Q4_K de Meta a `Q3_K` de forma directa degrada hasta 2,1088 ± 0,049 (+3,46%).
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+Pico de decodificacion declarado: 266,84 tok/s (7,02 tok/paso, 5,16x respecto a la linea base) en tareas TS/React. Coincidencia de prefijo `@32`: 37,2% en Universal-Espresso frente al 23,6% de Meta INT4. NIAH verificado a 129K tokens en Espresso y a 1M tokens en ColdBrew-1M.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 11,60 y 12,23 GiB para los pesos segun variante, mas el borrador DFlash-2 (1,63 GiB en la version Q8Sel o 1,75 GiB en la oficial) y la cache KV; el consumo total medido con todo cargado es de 14.722 a 15.369 MiB.
-- GPU recomendadas por el autor: RTX 5080, RTX 4080 y RTX 5070 Ti, todas de 16 GB. No se documentan pruebas en A100, H100 ni otras GPU de datacenter.
-- Cabe en GPU consumer de 16 GB; por debajo de ese umbral no hay datos. El autor advierte que superar aproximadamente 15.480 MiB en Windows WDDM provoca paging silencioso a memoria compartida y reduce el consumo de 260 W a 125 W.
-- Opciones de despliegue: llama.cpp con el parche incluido para DFlash-2 y SWA; el proyector de vision se recomienda en CPU con `--no-mmproj-offload`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: prefill de 1.835 a 2.048 tok/s a 32K; decodificacion de 113,2 a 155,1 tok/s a 32K; 53,5 tok/s en contexto corto con la ventana de 1M activa. El borrador Q8Sel alcanza 231,0 tok/s de pico con una tasa de aceptacion aproximadamente identica a la oficial.
+- VRAM: entre 11,08 y 11,88 GiB de pesos en GPU segun edicion, mas 1,33 GiB de embeddings en host; el uso total en ejecucion se situa entre 15.342 y 15.749 MiB con contexto de 64K y vision.
+- GPU recomendadas: RTX 5080 de 16 GB para las ediciones NVFP4 (Blackwell); RTX 30/40, AMD ROCm y Apple Silicon para Universal-Espresso; el autor indica que con 24-32 GB (RTX 3090, 4090, 5090) conviene usar UD-Q4_K_XL o NVFP4 estandar con el parche DFlash-2.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB o superiores con la configuracion adecuada.
+- Opciones de despliegue: llama.cpp (con el parche C++ incluido para DFlash-2), formato GGUF compatible con endpoints; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 259,5-259,7 tok/s en codigo (Espresso y Universal-Espresso), 219,2 tok/s en Lungo, 62,9 tok/s en ColdBrew-1M; 2.069 t/s de prefilling en Lungo con NIAH a 36K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento codigo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-CoffeyRoast (este repo) | 30B nominales (2,77B en metadatos del Hub) | Hasta 1M | 137,3 tok/s medio (Espresso, temp=1,0); PPL 2,0807 | Apache-2.0 | GGUF en este repo, 0 descargas |
-| Muse-Glimmer-1.5-30B INT4-Q4_K oficial (Meta) | 30B nominales | No disponible | 47,93 tok/s medio; PPL 2,0382; no cabe DFlash-2 en 16 GB | Apache-2.0 (segun este repo) | GGUF en meta-models/Muse-Glimmer-1.5-30B-GGUF |
-| Muse-Glimmer-1.5-30B Q8_0 sin perdida | 30B nominales | No disponible | PPL 1,9881; 27,58 GiB, no cabe en 16 GB | Apache-2.0 (segun este repo) | GGUF en ggml-org/Muse-Glimmer-1.5-30B-GGUF |
-| Recauntizacion ingenua INT4 a Q3_K | 30B nominales | No disponible | PPL 2,1088 (+3,46%) | Apache-2.0 (segun este repo) | Referencia citada en la model card |
+| CoffeyRoast Blackwell-NVFP4-Espresso | ~27,85B | 256K+DFlash | 259,5 t/s, 12/12 | Apache 2.0 | GGUF en Hugging Face |
+| CoffeyRoast Universal-Espresso | ~27,85B | 256K+DFlash | 259,7 t/s, 12/12 | Apache 2.0 | GGUF en Hugging Face |
+| Unsloth UD-Q4_K_XL (base Muse-Glimmer-1.5-30B) | ~27,85B | no disponible | 53,3 t/s, 12/12 | Apache 2.0 | GGUF en Hugging Face |
+| Meta INT4-Q4_K (base Muse-Glimmer-1.5-30B) | ~27,85B | no disponible | ~51,7 t/s | Apache 2.0 | GGUF en Hugging Face |
+| Unsloth NVFP4 (base Muse-Glimmer-1.5-30B) | ~27,85B | no disponible | ~48,7 t/s | Apache 2.0 | GGUF en Hugging Face |
 
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
+Todas las alternativas comparadas son cuantizaciones del mismo modelo base; no se dispone de datos de modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de parametros: los metadatos del Hub indican 2.772.159.744 parametros mientras el nombre y la model card hablan de 30B; conviene verificar el modelo base antes de usarlo en produccion.
-- Sesgos conocidos: no disponible; no se documenta nada sobre sesgos del modelo base.
-- Riesgo de alucinacion: no cuantificado; no hay evaluaciones de fidelidad ni de tasas de alucinacion en la informacion disponible.
-- Idiomas: no disponibles; no se especifica cobertura linguistica.
-- Licencia: apache-2.0 segun el repositorio, pero es una cuantizacion derivada; conviene confirmar los terminos del modelo base meta-models/Muse-Glimmer-1.5-30B antes de uso comercial.
-- Dependencia de un parche no oficial de llama.cpp para DFlash-2, SWA y la retícula de Bellman; sin el parche se pierden las ventajas de prefill en contexto largo.
-- El rendimiento medido es especifico de Windows WDDM y de una RTX 5080; en Linux u otras GPU los umbrales de VRAM y el comportamiento pueden diferir.
-- Las cifras de rendimiento y perplejidad las publica el autor de la cuantizacion, no un tercero independiente, y el repositorio no tiene descargas ni validacion de la comunidad.
-- El contexto de 1M solo cabe en la variante ColdBrew-1M y con calidad inferior (PPL +3,50% respecto al INT4 oficial).
-- El proyector de vision debe ejecutarse en CPU para no superar el limite de 16 GB, lo que anade latencia en entrada multimodal.
+- Los datos de rendimiento y calidad (KLD, PPL, tasas de exito) son mediciones del autor en una configuracion concreta (RTX 5080, Windows WDDM) y no han sido verificados de forma independiente.
+- Las ediciones NVFP4 requieren GPU Blackwell (serie RTX 50); en otras arquitecturas deben usarse las ediciones Universal o ColdBrew.
+- Las ediciones con mayor velocidad (Espresso) presentan peor KLD (0,183) frente a Lungo (0,175) y a las cuantizaciones estandar (0,127-0,131); ColdBrew-1M tiene el KLD mas alto (0,246).
+- El funcionamiento completo depende de un parche C++ especifico de llama.cpp; sin el, no se obtiene la decodificacion especulativa DFlash-2 ni las velocidades declaradas.
+- La ventana de 1M tokens en ColdBrew-1M deja apenas margen de VRAM (15.749 MiB de 16 GB), por lo que cualquier carga adicional puede provocar fallos.
+- Riesgo de alucinacion y sesgos: no disponible en la informacion proporcionada.
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero el parche y las recetas de cuantizacion son contribuciones del autor sin garantia de mantenimiento.
+- El modelo base es de meta-models; la ficha no documenta su proceso de entrenamiento ni sus limitaciones originales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/tuckercoffey/Muse-Glimmer-1.5-30B-CoffeyRoast-GGUF
+- Hugging Face: https://huggingface.co/tuckercoffey/Muse-Glimmer-1.5-30B-CoffeyRoast-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- GGUF oficial de Meta (proyector de vision y borrador DFlash-2): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-GGUF
-- Pesos `Q8_0` sin perdida de partida: https://huggingface.co/ggml-org/Muse-Glimmer-1.5-30B-GGUF
+- Parche del motor: `patches/coffeyroast_v2_llama_cpp.patch` (incluido en el repositorio)

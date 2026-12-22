@@ -2,95 +2,102 @@
 
 ## Resumen
 
-clef-2-GSQ-RCO-GGUF es una cuantización mixta de precisión no uniforme en formato GGUF del modelo Cloudflare/clef-2, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un modelo multimodal de decisión: recibe un estado (texto, JSON, imágenes o vídeo) junto con un esquema de preguntas tipadas y devuelve, en un único forward pass, probabilidades sobre las opciones permitidas de cada pregunta, sin generación libre de texto ni parseo de salida.
+clef-2-GSQ-RCO-GGUF es una cuantizacion GGUF de precision mixta no uniforme del modelo Cloudflare/clef-2, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un modelo multimodal de decision (image-text-to-text): recibe un estado (texto, JSON, imagenes o video) junto con un esquema de preguntas tipadas y devuelve, en un unico forward pass, probabilidades sobre las opciones permitidas de cada pregunta, sin generacion libre de texto ni parseo de salida.
 
-El backbone de clef-2 es Qwen/Qwen4-35B-A3B en BF16 (con su codificador visual), sobre el que se añade una cabeza de esquema conjunta que lee los estados ocultos finales y puntúa las opciones de todas las preguntas de forma conjunta. Los pesos completos declarados en el Hub son 35.896.231.808 parámetros, con arquitectura MoE.
+El backbone es Qwen/Qwen4-35B-A3B en BF16, una arquitectura MoE de 35.896.231.808 parametros totales, acompanado de un encoder de vision y de una cabeza conjunta de esquema (joint schema head) que lee los estados ocultos finales del backbone y puntua las opciones de todas las preguntas de forma conjunta. La cuantizacion de Xylolabs reduce el backbone a entre 13,386 GB (IQ2_S, 2,75 bpw) y 16,613 GB (IQ3_S, 3,50 bpw), lo que permite desplegar un modelo de 35B en entornos con memoria limitada.
 
-La relevancia de esta publicación es práctica: ofrece pesos GGUF de entre 2,75 y 3,50 bits por peso (13,4-16,6 GB para el backbone), pensados para entornos con memoria limitada, acompañados de tablas de n-gramas cuantizadas, un proyector visual en Q8_0 y la cabeza de decisión original. La licencia heredada es Apache-2.0.
+Su relevancia actual radica en que ofrece una alternativa de inferencia local para tareas de decision estructurada (clasificacion, scoring, routing) con entrada multimodal, manteniendo la licencia Apache-2.0 del modelo original y un formato compatible con el ecosistema llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (backbone Qwen/Qwen4-35B-A3B) con cabeza de esquema conjunta (joint schema head) y codificador visual |
-| Parametros totales | 35.896.231.808 (pesos completos declarados en el Hub) |
+| Arquitectura | Transformer MoE (backbone Qwen/Qwen4-35B-A3B) con encoder de vision y joint schema head |
+| Parametros totales | 35.896.231.808 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF mixta no uniforme GSQ-RCO: IQ3_S (3,50 bpw), IQ3_XXS (3,25 bpw), Q2_K_XL (3,00 bpw), IQ2_S (2,75 bpw); proyector visual Q8_0; tablas de n-gramas Q8_0 e IQ4_NL |
+| Tipos de cuantizacion | IQ3_S (3,50 bpw), IQ3_XXS (3,25 bpw), Q2_K_XL (3,00 bpw), IQ2_S (2,75 bpw); proyector de vision Q8_0; tablas n-gram compartidas en Q8_0 o IQ4_NL |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (backbone y proyector visual), safetensors (joint_head.safetensors), tablas n-gram cuantizadas |
+| Formato de pesos | GGUF (llama.cpp), mas joint_head.safetensors y mmproj-clef-2-Q8_0.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo base clef-2 combina un backbone MoE multimodal Qwen/Qwen4-35B-A3B en BF16, que incluye su codificador de visión, con una cabeza de esquema conjunta de tipo transformer. Esta cabeza lee los estados ocultos finales del backbone y puntúa de forma conjunta las opciones de todas las preguntas del esquema; la salida es un logit por opción permitida, al que se aplica softmax por pregunta para obtener probabilidades. El procesador es el de Qwen4, con soporte para imágenes y vídeo.
+El modelo base Cloudflare/clef-2 se construye sobre el backbone Qwen/Qwen4-35B-A3B en BF16, incluyendo su encoder de vision, al que se anade una joint schema head: una cabeza de tipo transformer que lee los estados ocultos finales del backbone y puntua conjuntamente las opciones de todas las preguntas del esquema. La salida es un logit por opcion permitida; aplicando softmax por pregunta se obtienen las probabilidades. El modelo no genera texto libre ni requiere parseo de la salida.
 
-La cuantización de Xylolabs aplica asignaciones de precisión no uniformes por tensor (documentadas en `tensor-allocation/`), generadas con imatrix, y se acompaña de tablas de n-gramas cuantizadas compartidas (`ngram/clef-2-ngram-Q8_0.gguf`, 21,76 GB, o `ngram/clef-2-ngram-IQ4_NL.gguf`, 11,52 GB) que se cargan mediante la opción `--ple` de llama.cpp. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La version GSQ-RCO de Xylolabs aplica una cuantizacion GGUF de precision mixta no uniforme (asignacion por tensor documentada en `tensor-allocation/`), con tablas n-gram cuantizadas compartidas que se cargan mediante la opcion `--ple` de llama.cpp, un proyector de vision en Q8_0 (0,61 GB) y la cabeza de decision original de Cloudflare (`joint_head.safetensors`, 0,22 GB). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Decisión estructurada multimodal: recibe texto, JSON, imágenes o vídeo y devuelve probabilidades sobre opciones tipadas (`choice`, `score`, `noul`), sin generación libre de texto.
-- Puntuación conjunta de múltiples preguntas en un solo forward pass, lo que permite razonamiento condicionado entre preguntas del mismo esquema.
-- Comprensión de imágenes y vídeo mediante el codificador visual heredado de Qwen4 y el proyector Q8_0.
-- Interfaz Jev/SystemOne (`POST /v1/systemone`) con respuestas por ID de pregunta, confianza y probabilidades por opción.
-- Carga en llama.cpp con soporte de n-gramas cuantizados (`--ple`) y offload completo a GPU (`-ngl 99`).
-- No soporta tool calling, agentes ni generación de texto libre, al no ser un modelo generativo.
+- Decision estructurada multimodal: recibe texto, JSON, imagenes o video junto con un esquema de preguntas tipadas (tipos `choice`, `noul`, `score`) y devuelve probabilidades por opcion en un unico forward pass.
+- Sin generacion libre: la salida es un logit por opcion permitida, lo que elimina la necesidad de parsear respuestas.
+- Entrada de imagenes y video mediante el procesador de Qwen4 y el proyector de vision Q8_0.
+- Puntuacion conjunta de multiples preguntas mediante la joint schema head.
+- Interfaz Python (`load_release_model`, `encode_record`, `collate_records`) y API Jev/SystemOne (`POST /v1/systemone`), con respuestas `choice` (opcion, confianza, probabilidades) y `score` (puntuacion esperada, confianza).
+- Compatibilidad con llama.cpp mediante `llama-cli` y soporte de `--ple` para tablas n-gram.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible (el modelo no es generativo).
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: el modelo clasifica el mensaje del usuario en un departamento mediante preguntas `choice` con criterios definidos, devolviendo probabilidades por opción para umbralizar o escalar a revisión humana.
-- Validación de facturas y documentos: a partir de un JSON extraído y de la imagen del documento, responde preguntas `noul` (por ejemplo, si el total supera un umbral) y `choice` sobre el estado del pago, con la ventaja de evaluar todas las preguntas en un único forward pass.
-- Moderación y clasificación de contenido: esquemas de preguntas tipadas con opciones cerradas permiten obtener puntuaciones calibradas sin parseo de texto generado, lo que simplifica la integración en pipelines de producción.
-- Control de calidad en vídeo: el soporte de vídeo del procesador Qwen4 permite responder preguntas estructuradas sobre clips (presencia de objetos, cumplimiento de protocolos) en una sola pasada.
-- Extracción de campos con confianza: la salida `score` devuelve puntuación esperada, confianza y probabilidades por nivel, útil para decidir cuándo una extracción automática requiere revisión.
-- Despliegue en entornos con VRAM limitada: las variantes IQ2_S (13,4 GB) e IQ3_XXS (15,5 GB) permiten ejecutar el backbone en GPU de consumo de gama alta o en servidores con una sola GPU de 16-24 GB, a costa de mayor KL medio (0,277 y 0,187 respectivamente).
+- Clasificacion de documentos estructurados: dado un JSON de factura con campos como proveedor, total, moneda y estado, el modelo responde preguntas tipadas ("cual es el estado de la factura", "el total supera 1000 USD") devolviendo probabilidades calibradas, sin necesidad de parsear texto generado.
+- Routing de solicitudes en pipelines: con un esquema de preguntas de eleccion, el modelo asigna cada entrada a una categoria o ruta en un solo forward pass, lo que simplifica la integracion en sistemas de enrutamiento.
+- Revision de imagenes y video: gracias al encoder de vision y al proyector Q8_0, puede responder preguntas tipadas sobre contenido visual, por ejemplo verificacion de documentos escaneados o clasificacion de fotogramas.
+- Scoring y evaluacion automatica: el tipo de pregunta `score` devuelve puntuacion esperada y confianza, util para evaluar respuestas o priorizar casos en colas de revision.
+- Despliegue en entornos con memoria limitada: las cuantizaciones de 2,75 a 3,50 bpw (13,4 a 16,6 GB de backbone) permiten ejecutar un modelo de 35B en GPU de consumo o en servidores con VRAM reducida usando llama.cpp.
+- Sistemas de decision con multiples preguntas por registro: la joint schema head puntua todas las preguntas de un registro de forma conjunta, adecuada para formularios de validacion con varias preguntas correlacionadas.
+- Integracion via API SystemOne: el endpoint `POST /v1/systemone` devuelve respuestas indexadas por ID de pregunta con probabilidades, lo que facilita su uso como servicio en arquitecturas existentes.
 
 ## Benchmarks y rendimiento
 
-Medidos en NVIDIA H200 con llama.cpp (`59b7165`, `-ngl 99`) y `ngram/clef-2-ngram-Q8_0.gguf` frente a BF16, sobre WikiText-2, chat, texto reservado y un benchmark de decisión de 81 preguntas:
+Datos medidos en NVIDIA H200 con llama.cpp (`59b7165`, `-ngl 99`) y `ngram/clef-2-ngram-Q8_0.gguf` frente a BF16, sobre WikiText-2, chat, texto reservado y un benchmark de decision de 81 preguntas:
 
-| Cuantizacion | Tamano | bpw | KL medio | KL decision | Top-1 decision | Respuestas |
+| Cuantizacion | Tamano | bpw | Mean KL | Decision KL | Decision top-1 | Answers |
 |---|---:|---:|---:|---:|---:|---:|
 | GSQ-RCO IQ3_S | 16,613 GB | 3,50 | 0,154643 | 0,027059 | 91,36% | 6/7 |
 | GSQ-RCO IQ3_XXS | 15,537 GB | 3,25 | 0,186956 | 0,010442 | 95,06% | 6/7 |
 | GSQ-RCO Q2_K_XL | 14,462 GB | 3,00 | 0,228851 | 0,010457 | 93,83% | 6/7 |
 | GSQ-RCO IQ2_S | 13,386 GB | 2,75 | 0,277169 | 0,017429 | 91,36% | 6/7 |
 
-Los tamaños corresponden solo al backbone GGUF; deben sumarse las tablas de n-gramas (21,76 GB en Q8_0 o 11,52 GB en IQ4_NL), el proyector visual (0,61 GB) y la cabeza conjunta (0,22 GB).
+El tamano indicado corresponde solo al backbone GGUF; debe acompanarse de `ngram/clef-2-ngram-Q8_0.gguf` (21,76 GB) o `ngram/clef-2-ngram-IQ4_NL.gguf` (11,52 GB). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para el backbone: 13,4-16,6 GB según cuantización, más 11,5-21,8 GB de tablas de n-gramas si se cargan en GPU; el autor documenta `offload_ngram_to_cpu=True` en la interfaz Python para aliviar memoria.
-- Proyector visual: 0,61 GB adicionales; cabeza de decisión: 0,22 GB.
-- GPU recomendadas: el benchmark se realizó en NVIDIA H200; con las cuantizaciones de 2,75-3,50 bpw el backbone cabe en GPUs de consumo de 16-24 GB (por ejemplo, RTX 4090) si las tablas de n-gramas se mantienen en CPU o se usa la variante IQ4_NL.
-- Opciones de despliegue: llama.cpp (`llama-cli` con `--ple` y `--mmproj`), interfaz Python con `load_release_model` y `systemone`; SGLang figura como "coming soon" en la model card.
+- VRAM estimada para inferencia: entre 13,4 GB (IQ2_S) y 16,6 GB (IQ3_S) para el backbone, mas 21,76 GB (n-gram Q8_0) o 11,52 GB (n-gram IQ4_NL), 0,61 GB del proyector de vision Q8_0 y 0,22 GB de la joint head.
+- GPU recomendadas: los datos de precision se midieron en NVIDIA H200 con `-ngl 99`; no se especifican otras GPU recomendadas.
+- GPU de consumo: el backbone en IQ2_S o IQ3_XXS cabe en GPU de consumo de 24 GB si se usa la tabla n-gram IQ4_NL (11,52 GB) y se descarga el n-gram a CPU (`offload_ngram_to_cpu=True` en la interfaz Python); no se detallan modelos concretos.
+- Opciones de despliegue: llama.cpp (`llama-cli` con `--ple` y `--mmproj`), interfaz Python de Cloudflare (`joint_schema_model.py`) y API Jev/SystemOne; SGLang aparece como "coming soon".
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| clef-2-GSQ-RCO-GGUF | 35,9 B (MoE) | no disponible | Decision multimodal estructurada, GGUF 2,75-3,50 bpw | Apache-2.0 | Hugging Face (llama.cpp) |
-| Cloudflare/clef-2 (BF16) | 35,9 B (MoE) | no disponible | Modelo base de decision multimodal | Apache-2.0 | Hugging Face |
-| Cloudflare/clef | no disponible | no disponible | Modelo de decision predecesor, mismas interfaces Python y Jev/SystemOne | no disponible | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35 B (MoE) | no disponible | LLM multimodal generativo, backbone de clef-2 | no disponible | Hugging Face |
+| clef-2-GSQ-RCO-GGUF (Xylolabs) | 35,9B totales (MoE) | no disponible | Decision multimodal con esquema tipado, cuantizado a 2,75-3,50 bpw | Apache-2.0 | GGUF en Hugging Face |
+| Cloudflare/clef-2 | 35,9B totales (MoE) | no disponible | Decision multimodal con esquema tipado, BF16 | Apache-2.0 | Safetensors en Hugging Face |
+| Cloudflare/clef | no disponible | no disponible | Decision multimodal con esquema tipado, interfaz Python y Jev/SystemOne | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | 35B totales (MoE) | no disponible | Modelo generativo multimodal base | no disponible | Hugging Face |
 
-La comparación con modelos generativos de propósito general no es directa: clef-2 no produce texto libre, sino probabilidades sobre opciones cerradas, por lo que su evaluación se realiza con KL frente a BF16 y precisión top-1 en el benchmark de decisión, no con benchmarks generativos.
+La comparativa se limita a los modelos citados en la informacion disponible; no se dispone de datos de rendimiento de las alternativas para comparar directamente.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no produce texto libre ni admite tool calling o razonamiento multi-paso abierto; solo responde a esquemas de preguntas tipadas.
-- Las cuantizaciones publicadas están por debajo de 4,5 bpw y el propio autor las destina a entornos con memoria limitada; el KL medio frente a BF16 oscila entre 0,155 y 0,277, con degradación creciente al bajar de bits.
-- El rendimiento en el benchmark de decisión es de 6/7 respuestas correctas en todas las variantes; no hay datos de benchmarks adicionales ni de idiomas distintos del inglés.
-- Los idiomas soportados no están declarados; se desconoce el comportamiento multilingüe.
-- La licencia Apache-2.0 se hereda del modelo base; deben revisarse las condiciones del backbone Qwen4 subyacente para uso comercial.
-- Las tablas de n-gramas añaden entre 11,5 y 21,8 GB al despliegue, lo que puede duplicar los requisitos de memoria si se cargan en GPU.
-- No hay información sobre sesgos, tasa de alucinación en las opciones ni longitud de contexto máxima.
+- El modelo no genera texto libre: solo devuelve probabilidades sobre opciones definidas en un esquema, por lo que no sirve para tareas generativas.
+- Las cuantizaciones por debajo de 4,5 bpw estan pensadas para entornos con memoria limitada y degradan la fidelidad respecto a BF16 (Mean KL de 0,155 a 0,277 segun cuantizacion).
+- Requiere cargar la tabla n-gram compartida (11,52 o 21,76 GB) ademas del backbone; omitirla invalida el funcionamiento esperado.
+- La joint schema head y el loader (`joint_schema_model.py`) se distribuyen como archivos separados en la raiz del repositorio, no integrados en el GGUF.
+- El soporte SGLang esta anunciado pero no disponible.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni longitud de contexto.
+- La licencia Apache-2.0 se hereda de Cloudflare/clef-2; no se indican restricciones adicionales para uso comercial.
+- El repositorio ocupa 94,1 GB, lo que implica un coste de almacenamiento y descarga considerable.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/clef-2-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Predecesor: https://huggingface.co/Cloudflare/clef
+- Modelo Clef: https://huggingface.co/Cloudflare/clef
 - Backbone: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/clef-2-gsq-rco-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/clef-2-GSQ-RCO-GGUF/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/clef-2-GSQ-RCO-GGUF/blob/main/accuracy-by-size.csv

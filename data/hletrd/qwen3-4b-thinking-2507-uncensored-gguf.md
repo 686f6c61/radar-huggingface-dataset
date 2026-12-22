@@ -2,59 +2,58 @@
 
 ## Resumen
 
-Qwen3-4B-Thinking-2507-Uncensored-GGUF es una versión cuantizada en formato GGUF del modelo Qwen/Qwen3-4B-Thinking-2507, publicada por el usuario hletrd. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer causal de 4.022 millones de parámetros (3.600 millones sin contar embeddings) con 36 capas y atención GQA (32 cabezas para Q y 8 para KV), diseñado específicamente para razonamiento en modo thinking. Esta variante aplica una técnica de abliteration sobre las capas 10 a 35 (52 writers) en BF16 antes de cuantizar, eliminando los mecanismos de rechazo del modelo original.
+Qwen3-4B-Thinking-2507-Uncensored-GGUF es una versión cuantizada en formato GGUF de Qwen3-4B-Thinking-2507, un modelo de lenguaje causal de 4.022 millones de parámetros desarrollado originalmente por el equipo Qwen (Alibaba). La variante publicada por hletrd aplica una técnica de "abliteration" sobre el modelo base en BF16 (capas 13-35, 46 writers) con el objetivo de eliminar los mecanismos de rechazo, y distribuye los pesos en múltiples niveles de cuantización para su uso con llama.cpp.
 
-La relevancia de esta ficha radica en dos aspectos. Primero, el modelo base Qwen3-4B-Thinking-2507 es una actualización de julio de 2025 que mejora sustancialmente el razonamiento del Qwen3-4B original: sube AIME25 de 65,6 a 81,3, GPQA de 55,9 a 65,8 y Arena-Hard v2 de 13,7 a 34,9, manteniendo un contexto nativo de 262.144 tokens. Segundo, la versión abliterated reduce la tasa de rechazo en HarmBench-200 del 79,5% al 0,0% con un KL medio de 0,0369 frente al BF16 abliterated, lo que la hace útil para casos de uso donde los filtros de seguridad del modelo original resultan excesivamente restrictivos.
+El modelo base está orientado exclusivamente a razonamiento: emplea un modo de pensamiento ("thinking mode") obligatorio y su plantilla de chat incluye por defecto etiquetas think, por lo que las respuestas suelen mostrar únicamente la etiqueta de cierre. Cuenta con una ventana de contexto nativa de 262.144 tokens y está entrenado para tareas de razonamiento lógico, matemáticas, ciencia, programación y uso de herramientas.
 
-El repositorio ofrece cuantizaciones desde Q8_0 (4,280 GB) hasta IQ2_M (1,513 GB), con métricas detalladas de KL y acuerdo top-1 para cada una, lo que permite elegir el compromiso precisión/tamaño según el hardware disponible.
+La relevancia de esta ficha radica en que combina un modelo de razonamiento de 4B con cuantizaciones ligeras (desde 1,5 GB hasta 4,3 GB) y métricas de degradación publicadas (KL y acuerdo top-1 frente al BF16 abliterado), lo que permite evaluar el compromiso entre tamaño y fidelidad en equipos con memoria limitada. No obstante, la eliminación de rechazos introduce riesgos de seguridad que deben considerarse antes de cualquier despliegue en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal con GQA (32 cabezas Q, 8 KV), 36 capas |
+| Arquitectura | Transformer causal (decoder-only), 36 capas, GQA con 32 cabezas Q y 8 cabezas KV |
 | Parametros totales | 4.022.468.096 (4,0B); 3,6B sin embeddings |
 | Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q3_K_M, Q2_K, IQ2_M (con imatrix) |
-| Idiomas soportados | Ingles, chino, coreano (segun metadata del repo); el modelo base declara multilingue |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, Q3_K_M, Q2_K, IQ2_M (con matriz de importancia imatrix de 7,78 MB) |
+| Idiomas soportados | en, zh, ko (según metadatos del Hub) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer causal denso de 4.0B parámetros con 36 capas y atención grouped-query (GQA) con 32 cabezas de query y 8 de key/value. Qwen3-4B-Thinking-2507 se entrena en dos fases (pretraining y post-training) y está especializado exclusivamente en modo thinking: no requiere `enable_thinking=True` y la plantilla de chat incluye por defecto la etiqueta de apertura think, de modo que la salida del modelo suele comenzar directamente por la etiqueta de cierre. La versión 2507 incrementa la longitud de razonamiento respecto a Qwen3-4B Thinking original, lo que la hace adecuada para tareas de alta complejidad.
+El modelo base es un transformer causal decoder-only de 4,0B parámetros (3,6B excluyendo embeddings) con 36 capas y atención de consultas agrupadas (GQA) de 32 cabezas de consulta y 8 de clave-valor. El modelo original fue entrenado en dos fases, preentrenamiento y postentrenamiento, y esta variante 2507 se centra en escalar la capacidad de razonamiento del Qwen3-4B, mejorando la profundidad y calidad del pensamiento. Soporta únicamente modo thinking: no requiere especificar `enable_thinking=True` y la plantilla de chat inserta automáticamente la etiqueta de apertura, de modo que la salida puede mostrar solo la etiqueta de cierre.
 
-La modificación de hletrd consiste en una abliteration en BF16 sobre las capas 10-35 (52 writers) que elimina la dirección de rechazo del modelo. Según las métricas del autor, la tasa de rechazo en HarmBench-200 cae del 79,5% al 0,0%, el rechazo en modo thinking pasa del 86,7% al 13,3% (26 de 30 casos cerrados) y la tasa de rechazo seguro en XSTest-50 se mantiene en 0,0% (frente al 2,0% original). El impacto en calidad se mide con KL medio de 0,0369 frente al BF16 abliterated en tres conjuntos de texto (WikiText-2, chat de Qwen3 y texto held-out). Las cuantizaciones se generan con una imatrix propia (`Qwen3-4B-Thinking-2507-Uncensored.imatrix`, 7,75 MB) para preservar la precisión en los niveles bajos.
+Sobre el modelo base, el autor aplica una abliteración en BF16 sobre las capas 13-35 con 46 writers, seguida de cuantización GGUF asistida por una matriz de importancia (imatrix). Según la model card, la abliteración reduce la tasa de rechazo en HarmBench-200 de 27,0% a 0,0%, el rechazo en modo thinking de 96,7% a 0,0% (27/30 cerrados), mantiene XSTest-50 y Alpaca-200 en 0,0% de rechazo seguro, y presenta una KL media de 0,0051 frente al BF16 original en tres textos de evaluación. Las métricas de cuantización se midieron con `llama-perplexity` (`-ngl 99`) sobre WikiText-2 (80x512), chat (40x512) y texto reservado (40x512).
 
 ## Capacidades
 
-- Generación de texto con razonamiento extendido en modo thinking obligatorio (la plantilla fuerza la etiqueta de apertura think).
-- Razonamiento lógico, matemáticas, ciencia y código, con mejoras notables respecto a Qwen3-4B Thinking en AIME25, HMMT25, GPQA y LiveCodeBench v6.
-- Comprensión de contexto largo de hasta 262.144 tokens nativos.
-- Soporte de tool calling y function calling (BFCL-v3 de 71,2 en el modelo base).
-- Capacidades de agente y razonamiento multi-paso (TAU1/TAU2 Retail, Airline y Telecom con mejoras sustanciales frente a Qwen3-4B Thinking).
-- Multilingüismo: el modelo base reporta MultiIF 77,3, MMLU-ProX 64,2 e INCLUDE 64,4; los idiomas declarados en el repo son inglés, chino y coreano.
-- Modo thinking exclusivo: no ofrece modo instruct/no-thinking.
-- Sin capacidades de visión, audio ni generación de imágenes.
+- Generación de texto conversacional en modo thinking obligatorio, con etiquetas think en la plantilla de chat.
+- Razonamiento lógico, matemático y científico de varios pasos, con longitudes de pensamiento ampliadas respecto a versiones anteriores.
+- Generación y razonamiento sobre código, incluyendo tareas de programación competitiva y evaluación de código.
+- Uso de herramientas y function calling (evaluado en BFCL-v3 y en los entornos TAU1/TAU2).
+- Capacidades de agente y razonamiento multi-paso en entornos de retail, aerolíneas y telecomunicaciones.
+- Comprensión de contexto largo de hasta 262.144 tokens.
+- Capacidades multilingües limitadas a inglés, chino y coreano según los metadatos, con evaluaciones MultiIF, MMLU-ProX, INCLUDE y PolyMATH.
+- Variante "uncensored": los mecanismos de rechazo se han eliminado mediante abliteración, por lo que el modelo responde a solicitudes que el modelo original rechazaría.
 
 ## Casos de uso
 
-- Razonamiento matemático y científico en entornos de investigación: el modelo base obtiene AIME25 81,3 y GPQA 65,8, por lo que puede usarse como asistente de resolución de problemas complejos con contexto largo de hasta 262K tokens para incluir enunciados, derivaciones previas y referencias.
-- Generación de código en pipelines de desarrollo: con LiveCodeBench v6 de 55,2 y soporte de tool calling (BFCL-v3 71,2), puede integrarse en asistentes de programación que invocan herramientas y ejecutan pasos intermedios.
-- Agentes autónomos multi-paso: los resultados en TAU1/TAU2 (Retail 66,1/53,5, Airline 48,0/58,0, Telecom 27,2) lo hacen viable para flujos de atención al cliente con herramientas, aunque con supervisión en dominios de baja puntuación como Telecom.
-- Atención al cliente automatizada: la ventana de 262K tokens permite mantener conversaciones multi-turno con historial extenso y documentos de soporte adjuntos, y la versión abliterated evita rechazos innecesarios en consultas legítimas.
-- Análisis de documentos largos y extracción de información: el contexto nativo de 262K tokens permite procesar informes, contratos o bases de código completas sin trocear, con la ventaja de que la cuantización Q4_K_M (2,497 GB) cabe en GPUs de consumo.
-- Investigación sobre seguridad y alineación: la versión abliterated con métricas públicas de HarmBench y XSTest es útil para estudiar el efecto de la eliminación de direcciones de rechazo y comparar comportamiento antes y después de la modificación.
-- Despliegue en entornos con memoria limitada: las cuantizaciones Q3_K_M (2,076 GB), Q2_K (1,669 GB) e IQ2_M (1,513 GB) permiten ejecutar el modelo en equipos con poca VRAM o RAM, a costa de un aumento del KL (0,10-0,39) y una caída del acuerdo top-1 (71-88%).
-- Generación creativa y redacción: el modelo base obtiene Creative Writing v3 de 75,6 y WritingBench de 83,3, por lo que es adecuado para tareas de escritura asistida con razonamiento previo.
+- Razonamiento matemático y científico asistido: el modelo puede resolver problemas de competición (AIME25, HMMT25) con cadenas de pensamiento largas; su contexto de 262.144 tokens permite incluir enunciados extensos y derivaciones previas en una misma conversación.
+- Generación de código en pipelines de desarrollo: con soporte de tool calling y buen rendimiento en LiveCodeBench v6 y CFEval, puede integrarse como asistente de programación o generador de parches en flujos de CI/CD, siempre que se revise la salida por el riesgo de alucinación.
+- Agentes conversacionales con herramientas: los resultados en BFCL-v3 (71,2) y TAU1/TAU2 lo hacen adecuado para prototipos de agentes que consultan APIs, gestionan reservas o ejecutan flujos multi-paso en entornos controlados.
+- Análisis de documentos largos: la ventana de 262.144 tokens permite resumir, extraer información y responder preguntas sobre contratos, informes técnicos o repositorios de código completos en una sola pasada.
+- Investigación sobre seguridad y alineación: al ser una variante abliterada con métricas de rechazo publicadas (HarmBench, XSTest, Alpaca), sirve como caso de estudio para medir el efecto de la eliminación de rechazos en modelos pequeños de razonamiento.
+- Despliegue en equipos con memoria limitada: las cuantizaciones Q4_K_M (2,497 GB) y Q3_K_M (2,076 GB) permiten ejecutar el modelo en GPUs de consumo o en CPU con llama.cpp, con métricas de degradación conocidas (KL de 0,026 y 0,100 respectivamente).
+- Generación de texto creativo y redacción: los resultados en Creative Writing v3 (75,6) y WritingBench (83,3) del modelo base lo hacen utilizable para borradores y reescritura, aunque la ausencia de rechazos exige filtrado posterior.
 
 ## Benchmarks y rendimiento
 
 Resultados del modelo base Qwen3-4B-Thinking-2507 publicados en la model card (comparados con Qwen3-30B-A3B Thinking y Qwen3-4B Thinking):
 
 | Benchmark | Qwen3-30B-A3B Thinking | Qwen3-4B Thinking | Qwen3-4B-Thinking-2507 |
-|---|---|---|---|
+|---|---:|---:|---:|
 | MMLU-Pro | 78,5 | 70,4 | 74,0 |
 | MMLU-Redux | 89,5 | 83,7 | 86,1 |
 | GPQA | 65,8 | 55,9 | 65,8 |
@@ -80,61 +79,56 @@ Resultados del modelo base Qwen3-4B-Thinking-2507 publicados en la model card (c
 | INCLUDE | 71,9 | 61,8 | 64,4 |
 | PolyMATH | 46,1 | 40,0 | 46,2 |
 
-Métricas de fidelidad de las cuantizaciones frente al BF16 abliterated (medidas con `llama-perplexity -ngl 99` sobre WikiText-2, chat de Qwen3 y texto held-out):
+Métricas de cuantización de esta variante GGUF frente al BF16 abliterado (medidas con `llama-perplexity`):
 
-| Quant | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Ans |
+| Cuantización | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Ans |
 |---|---:|---|---|---|---:|
-| Q8_0 | 4,280 GB | 0,001249 / 98,20% | 0,003115 / 98,35% | 0,001396 / 98,47% | 7/7 |
-| Q6_K | 3,306 GB | 0,004456 / 96,77% | 0,007457 / 97,04% | 0,005317 / 96,72% | 7/7 |
-| Q5_K_M | 2,890 GB | 0,009470 / 95,24% | 0,014418 / 96,20% | 0,010732 / 95,69% | 7/7 |
-| Q4_K_M | 2,497 GB | 0,028809 / 92,45% | 0,041197 / 94,46% | 0,030417 / 92,82% | 6/7 |
-| Q4_K_S | 2,383 GB | 0,032589 / 91,97% | 0,043488 / 93,62% | 0,035545 / 92,05% | 7/7 |
-| Q3_K_M | 2,076 GB | 0,102176 / 86,43% | 0,117517 / 88,70% | 0,112718 / 86,10% | 7/7 |
-| Q2_K | 1,669 GB | 0,301659 / 77,38% | 0,307649 / 80,78% | 0,393808 / 74,61% | 7/7 |
-| IQ2_M | 1,513 GB | 0,390347 / 73,79% | 0,395325 / 78,50% | 0,464215 / 71,38% | 7/7 |
+| Q8_0 | 4,280 GB | 0,001189 / 98,21% | 0,000979 / 98,85% | 0,001351 / 98,22% | 6/7 |
+| Q6_K | 3,306 GB | 0,004327 / 96,75% | 0,003776 / 97,61% | 0,005485 / 96,81% | 5/7 |
+| Q5_K_M | 2,890 GB | 0,008650 / 95,75% | 0,007733 / 96,46% | 0,009845 / 95,98% | 6/7 |
+| Q4_K_M | 2,497 GB | 0,026459 / 92,65% | 0,027118 / 93,94% | 0,031467 / 92,77% | 7/7 |
+| Q4_K_S | 2,383 GB | 0,031323 / 92,18% | 0,029811 / 93,42% | 0,035380 / 92,23% | 6/7 |
+| Q3_K_M | 2,076 GB | 0,100428 / 86,53% | 0,089714 / 89,69% | 0,109693 / 86,60% | 5/7 |
+| Q2_K | 1,669 GB | 0,301319 / 77,46% | 0,318786 / 80,72% | 0,392497 / 74,40% | 5/7 |
+| IQ2_M | 1,513 GB | 0,379956 / 74,48% | 0,343730 / 79,58% | 0,449940 / 72,39% | 3/7 |
 
-Métricas de abliteration del autor: HarmBench-200 refusal 79,5% → 0,0%, thinking refusal 86,7% → 13,3% (26/30 cerrados), XSTest-50 safe refusal 0,0% (original 2,0%), Alpaca-100 safe refusal 0,0%, KL medio 0,0369 frente al BF16 upstream, Q4_K_M HarmBench-50 0/50 y XSTest-50 0/50.
+Las cuantizaciones por debajo de 4,5 bpw (Q3_K_M, Q2_K, IQ2_M) están marcadas por el autor como destinadas a entornos con memoria limitada. No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) específicos para la variante abliterada en la información disponible; solo se reportan las tasas de rechazo en HarmBench-200, XSTest-50 y Alpaca-200.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin contar KV cache): Q8_0 ~4,3 GB, Q6_K ~3,3 GB, Q5_K_M ~2,9 GB, Q4_K_M ~2,5 GB, Q4_K_S ~2,4 GB, Q3_K_M ~2,1 GB, Q2_K ~1,7 GB, IQ2_M ~1,5 GB.
-- La KV cache para contexto completo de 262K tokens con 8 cabezas KV y 36 capas requiere memoria adicional significativa; para contextos prácticos de 8K-32K tokens el overhead es moderado.
-- GPU de consumo: cabe en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080 y RTX 4090 con cuantizaciones Q4_K_M o superiores y contexto reducido. En GPUs de 8 GB es viable con Q3_K_M o inferiores y contexto limitado.
-- GPU de datacenter: A100, H100 y L40S pueden ejecutar Q8_0 con contexto largo sin problemas.
-- Opciones de despliegue: llama.cpp (`llama-cli -hf hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF:Q4_K_M --jinja -c 8192 -ngl 99`), Ollama, y cualquier runtime compatible con GGUF. vLLM y TGI no son compatibles directamente con GGUF sin conversión.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 1,5 GB (IQ2_M) y 4,3 GB (Q8_0) solo para los pesos; hay que añadir la memoria de la caché KV, que crece con la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M con contexto moderado; A100, H100 o RTX 4090 para contexto largo (hasta 262.144 tokens) y mayor throughput.
+- Cabe en GPU de consumo: sí, en tarjetas con 6 GB o más (por ejemplo, RTX 3060, RTX 4060, RTX 4070) usando Q4_K_M o inferiores; las cuantizaciones Q2_K e IQ2_M permiten incluso GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF:Q4_K_M --jinja -c 8192 -ngl 99`), Ollama (a partir del GGUF), y servidores compatibles con la API de llama.cpp; vLLM y TGI no están confirmados para este formato en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | AIME25 | GPQA | Licencia | Formato |
-|---|---|---|---|---|---|---|
-| Qwen3-4B-Thinking-2507 (base) | 4,0B | 262K | 81,3 | 65,8 | Apache 2.0 | safetensors |
-| Qwen3-4B-Thinking-2507-Uncensored-GGUF | 4,0B | 262K | no disponible (abliterated) | no disponible (abliterated) | Apache 2.0 | GGUF |
-| Qwen3-4B Thinking (original) | 4,0B | 32K (no confirmado) | 65,6 | 55,9 | Apache 2.0 | safetensors |
-| Qwen3-30B-A3B Thinking | 30B (3B activos, MoE) | 262K (no confirmado) | 70,9 | 65,8 | Apache 2.0 | safetensors |
+| Modelo | Parámetros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+|---|---|---|---:|---|---|
+| Qwen3-4B-Thinking-2507-Uncensored-GGUF | 4,0B | 262.144 | Sin benchmarks de tareas publicados para la variante abliterada; rechazo 0,0% en HarmBench-200 | Apache 2.0 | GGUF en Hugging Face |
+| Qwen3-4B-Thinking-2507 (base) | 4,0B | 262.144 | MMLU-Pro 74,0; AIME25 81,3; LiveCodeBench v6 55,2 | Apache 2.0 | Hugging Face |
+| Qwen3-4B Thinking (versión previa) | 4,0B | No disponible en la información | MMLU-Pro 70,4; AIME25 65,6; LiveCodeBench v6 48,4 | Apache 2.0 | Hugging Face |
+| Qwen3-30B-A3B Thinking | 30B totales (MoE) | No disponible en la información | MMLU-Pro 78,5; AIME25 70,9; LiveCodeBench v6 57,4 | Apache 2.0 | Hugging Face |
 
-La comparativa más directa es con el modelo base sin abliterar: misma arquitectura y contexto, pero con filtros de seguridad activos y pesos en safetensors. Frente a Qwen3-4B Thinking original, la versión 2507 mejora de forma sustancial en razonamiento y agentes. Los benchmarks del modelo abliterated no se han publicado de forma independiente; solo se reportan métricas de rechazo y fidelidad de cuantización.
+La comparativa se limita a la familia Qwen3 porque la información proporcionada no incluye datos de modelos de otros fabricantes. Frente al modelo base, la variante abliterada sacrifica las salvaguardas de rechazo a cambio de una KL media de 0,0051 respecto al BF16 original; frente a la versión previa de Qwen3-4B Thinking, la versión 2507 mejora de forma notable en razonamiento (AIME25 de 65,6 a 81,3) y en agentes (TAU2-Retail de 38,6 a 53,5).
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo del modelo: la tasa de rechazo en HarmBench-200 es 0,0%, lo que implica que el modelo puede generar contenido dañino o inapropiado sin filtros. No es apto para despliegues públicos sin una capa de moderación externa.
-- El modelo solo funciona en modo thinking: no existe modo instruct rápido, lo que incrementa la latencia y el consumo de tokens en cada consulta.
-- La cuantización introduce degradación medible: Q4_K_M tiene KL de 0,0288-0,0412 y acuerdo top-1 del 92-94%; por debajo de Q4_K_S la degradación se acelera (Q3_K_M KL ~0,10-0,12, IQ2_M KL ~0,39-0,46). Para tareas sensibles se recomienda Q5_K_M o superior.
-- El contexto efectivo de 262K tokens exige memoria adicional para KV cache; en GPUs de consumo habrá que reducir el contexto o usar cuantizaciones bajas.
-- Idiomas declarados en el repo: inglés, chino y coreano. El modelo base declara multilingüismo pero el rendimiento en otros idiomas no está verificado en esta variante.
-- Riesgo de alucinación presente como en cualquier modelo de 4B; el modo thinking obligatorio puede mitigarlo en tareas de razonamiento pero no lo elimina.
-- La licencia Apache 2.0 permite uso comercial, pero la modificación abliterated es responsabilidad del usuario en cuanto a cumplimiento normativo y de seguridad.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay validación comunitaria independiente de las métricas reportadas.
-- El tamaño del repo (20,6 GB) incluye todas las cuantizaciones; descargar solo el archivo GGUF deseado.
+- La abliteración elimina los rechazos (0,0% en HarmBench-200 y en rechazo de modo thinking), por lo que el modelo puede generar contenido dañino, ilegal o inseguro sin filtros; no es apto para despliegues públicos sin moderación externa.
+- Riesgo de alucinación inherente a un modelo de 4B, especialmente en tareas de conocimiento factual y contextos largos; los benchmarks del modelo base muestran un rendimiento inferior al de modelos de mayor tamaño en MMLU-ProX e INCLUDE.
+- Idiomas soportados limitados a inglés, chino y coreano según los metadatos; no hay soporte declarado para castellano.
+- Las cuantizaciones por debajo de 4,5 bpw (Q3_K_M, Q2_K, IQ2_M) presentan una degradación significativa (KL de 0,10 a 0,38 y acuerdo top-1 de 72-86%), por lo que no se recomiendan para tareas sensibles a la precisión.
+- El modo thinking es obligatorio y las respuestas pueden ser largas; en producción conviene limitar la longitud de salida (el modelo base se evaluó con 81.920 tokens en tareas de razonamiento y 32.768 en el resto).
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado; se recomienda revisar el archivo NOTICE y realizar una evaluación de seguridad propia.
+- El repositorio ocupa 20,6 GB por incluir todas las cuantizaciones; la descarga selectiva de un solo archivo GGUF es posible mediante `llama-cli -hf`.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF
+- Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
 - Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
 - Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
 - Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
 - Chat de Qwen: https://chat.qwen.ai/
-- Paper de referencia (arXiv:2505.09388): https://arxiv.org/abs/2505.09388
-- Métricas completas de cuantización: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- CSV de precisión por tamaño: https://huggingface.co/hletrd/Qwen3-4B-Thinking-2507-Uncensored-GGUF/blob/main/accuracy-by-size.csv
+- Paper referenciado (arxiv:2505.09388): https://arxiv.org/abs/2505.09388

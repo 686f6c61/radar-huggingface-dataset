@@ -5,7 +5,7 @@
   "author": "Xylolabs",
   "url": "https://huggingface.co/Xylolabs/Ling-3.2-flash-Uncensored-GGUF",
   "created_at": "2026-12-18T14:05:44.000Z",
-  "updated_at": "2026-12-21T04:48:37.000Z",
+  "updated_at": "2026-12-22T00:58:36.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,8 +31,8 @@
   "trending_score": 0,
   "parameters": 563946483520,
   "parameters_human": "563.95B",
-  "storage_bytes": 1546391361248,
-  "storage_human": "1546.4 GB",
+  "storage_bytes": 2164005831712,
+  "storage_human": "2164.0 GB",
   "context_length": 262144,
   "base_model": "hletrd/Ling-3.2-flash-Uncensored, inclusionAI/Ling-3.2-flash",
   "formats": [
@@ -44,8 +44,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "hletrd/Ling-3.2-flash-Uncensored-GGUF",
+  "renamed_at": "2026-12-22T06:06:55.587Z",
   "benchmarks": [],
   "sources": []
 }

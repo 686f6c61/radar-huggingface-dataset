@@ -5,10 +5,10 @@
   "author": "crimeacs",
   "url": "https://huggingface.co/crimeacs/PhaseHunter-Coda",
   "created_at": "2026-12-20T19:51:50.000Z",
-  "updated_at": "2026-12-21T04:23:45.000Z",
+  "updated_at": "2026-12-22T04:48:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
-  "pipeline_tag": null,
+  "pipeline_tag": "audio-classification",
   "library": "pytorch",
   "languages": [],
   "tags": [
@@ -18,7 +18,8 @@
     "sperm-whale",
     "coda-detection",
     "passive-acoustic-monitoring",
-    "phasehunter",
+    "event-detection",
+    "audio-classification",
     "license:apache-2.0",
     "region:us"
   ],
@@ -27,8 +28,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 75121598,
-  "storage_human": "75 MB",
+  "storage_bytes": 162084571,
+  "storage_human": "162 MB",
   "context_length": null,
   "base_model": null,
   "formats": [

@@ -2,111 +2,104 @@
 
 ## Resumen
 
-Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF es una cuantización GGUF del checkpoint Preview de Agnes-3.0-Flash, publicado por el usuario kingjones777. El modelo base, desarrollado por Agnes-AI, es un modelo denso de 33.000 millones de parámetros con arquitectura híbrida de atención global y gated-delta-rule, ventana de contexto de 262.144 tokens y capacidad multimodal de texto e imagen. Esta versión concreta está optimizada para hardware AMD, en particular el Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), mediante cuantizaciones ROCmFP4 y ROCmFPX.
+Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF es una cuantización comunitaria en formato GGUF del checkpoint Preview de Agnes-3.0-Flash, un modelo multimodal (texto e imagen) de 33B parámetros densos desarrollado por Agnes AI. La conversión la firma el usuario kingjones777 y está específicamente optimizada para hardware AMD, en particular el SoC Ryzen AI Max+ 395 con GPU integrada Radeon 8060S (gfx1151, arquitectura Strix Halo), mediante el formato de cuantización propietario ROCmFP4/ROCmFPX y el runtime Super ROC, un fork de llama.cpp con soporte ROCm.
 
-La relevancia de esta ficha radica en que es la primera build ROCmFP4/Strix Halo publicada de Agnes-3.0-Flash, e incorpora un cabezal MTP (multi-token prediction) integrado en cada archivo GGUF para habilitar decodificación especulativa sin necesidad de un archivo borrador separado. Se ofrecen cuatro niveles de cuantización que equilibran velocidad de generación y calidad, con métricas medidas en el propio hardware objetivo.
+El modelo base emplea una arquitectura híbrida que combina capas de atención global con capas gated-delta-rule (una forma de atención lineal con estado recurrente), con una ventana de contexto de 262.144 tokens y soporte de visión mediante proyector incluido. La relevancia de esta ficha radica en que es la primera build ROCmFP4 de Agnes publicada en el Hub, e incorpora el cabezal MTP (multi-token prediction) empotrado en cada archivo para decodificación especulativa, lo que reduce el coste de almacenamiento del draft head de 1,91 GiB a 258-270 MiB.
 
-Es importante señalar que se trata del checkpoint Preview: Agnes AI indica que su modelo de producción/API, con contexto de 1M, es un checkpoint distinto, por lo que los benchmarks publicados para ese modelo no son aplicables a estos pesos.
+Es importante señalar que se trata del checkpoint Preview: Agnes AI indica que su modelo de producción vía API (con contexto de 1M) es un checkpoint distinto y que los benchmarks publicados para ese modelo no aplican a estos pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: atención global + gated-delta-rule, con rama FFN paralela plegada a MLP estándar `qwen35` |
-| Parametros totales | 33B (denso, según la model card del modelo base) |
+| Arquitectura | Transformer híbrido: capas de atención global + capas gated-delta-rule (atención lineal); MLP SwiGLU paralelo plegado a MLP estándar `qwen35`; cabezal MTP integrado |
+| Parametros totales | 33B (dense, según model card del modelo base) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 262.144 tokens (modelo base); configuración de ejemplo con `--context 65536` |
-| Tipos de cuantizacion | ROCmFP4 (Q4_0, tiers STRIX_LEAN y COHERENT) y ROCmFPX (Q8_0, tiers estándar y AGENT); también build de imatrix disponible en repositorio aparte |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector de visión incluido y cabezal MTP integrado |
+| Longitud de contexto | 262.144 tokens (modelo base); 65.536 tokens en la configuración de ejemplo medida |
+| Tipos de cuantizacion | ROCmFP4 (Q4_0-ROCmFP4-STRIX_LEAN, Q4_0-ROCmFP4-COHERENT), ROCmFPX (Q8_0-ROCmFPX, Q8_0-ROCmFPX-AGENT), Q8_0 para el sidecar MTP, BF16 de referencia |
+| Idiomas soportados | No disponible (la metadata del repo no lista idiomas) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp / Super ROC) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Agnes-3.0-Flash emplea una arquitectura híbrida que combina atención global con capas de gated-delta-rule, una variante de atención lineal que reduce el coste computacional en secuencias largas. La rama FFN paralela del modelo original se ha plegado de forma exacta (verificada bit a bit) en un MLP estándar `qwen35`, lo que permite cargar los pesos en llama.cpp sin parches específicos de Agnes. El modelo es multimodal, con un proyector de visión incluido en los archivos GGUF.
+El modelo base Agnes-3.0-Flash combina dos tipos de capa: atención global estándar y capas gated-delta-rule, un mecanismo de atención lineal con estado recurrente que reduce el coste computacional en contextos largos. El MLP original presenta una rama SwiGLU paralela que, en esta build, se pliega de forma exacta (verificada bit a bit) en un MLP estándar del tipo `qwen35`, lo que permite cargar los pesos en llama.cpp sin parches específicos de Agnes. El modelo es multimodal: incluye proyector de visión para entrada de imagen junto a texto.
 
-El proceso de cuantización documentado incluye la conversión a BF16 con la capa MTP y la cuantización del tronco mediante `llama-quantize --output-tensor-type q6_K` con el tipo de salida Q4_0_ROCMFP4_STRIX_LEAN. Cada archivo GGUF incorpora el bloque MTP dentro del propio archivo, lo que añade entre 258 y 270 MiB a un archivo de 4 bits, frente a los 1,91 GiB del archivo de cabezal separado que sustituye. También se publica un sidecar `mtp-Agnes-3.0-Flash-Preview-Q8_0.gguf` para configuraciones que cargan el borrador con `--mtp-model`. No se dispone de información detallada sobre el dataset de entrenamiento, el número de tokens ni el uso de RLHF/DPO en la información proporcionada.
+La cuantización se realizó con `llama-quantize --output-tensor-type q6_K` sobre un volcado BF16, y cada archivo GGUF lleva empotrado el bloque MTP (multi-token prediction) para decodificación especulativa. Existe también una variante con matriz de importancia (imatrix) publicada en un repositorio separado. No se dispone de detalles sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en la información proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con soporte de modo de pensamiento (configurable con `--think off`).
-- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`), con proyector de visión incluido.
-- Generación de código, con rendimiento medido de 29,2 tok/s de media en generación de código.
-- Soporte de tool calling / function calling: se registran 7/7 llamadas correctas tanto con `tool_choice` en modo required como en modo auto.
-- Decodificación especulativa mediante cabezal MTP integrado (`--spec-type draft-mtp`), con 1086/1514 tokens borrador aceptados en las pruebas.
-- Soporte de agentes y razonamiento multi-paso (etiqueta de tier AGENT en la cuantización Q8_0).
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generación de texto y razonamiento, con modo de pensamiento controlable (`--think off` en los ejemplos).
+- Procesamiento de imagen junto a texto (pipeline image-text-to-text), con proyector de visión incluido.
+- Generación de código: la model card reporta mediciones específicas de generación de código (29,2 tok/s de media en 6 prompts).
+- Tool calling / function calling: se reporta 7/7 aciertos con `tool_choice` en modo `required` y 7/7 en modo `auto`.
+- Decodificación especulativa mediante cabezal MTP integrado o sidecar Q8_0 (`--mtp-model`), con 1086/1514 tokens draft aceptados en las pruebas.
+- Conversacional multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo AMD Strix Halo: el modelo está optimizado para el Ryzen AI Max+ 395 con 128 GB de memoria unificada, alcanzando 423 tok/s de procesamiento de prompt y 21,5 tok/s de generación, lo que permite ejecutar un modelo de 33B en local sin GPU discreta.
-- Asistentes de código en local: con 29,2 tok/s de media en generación de código y soporte de tool calling verificado (7/7), es adecuado para autocompletado y generación de funciones en entornos de desarrollo sin conexión a la nube.
-- Agentes autónomos con múltiples pasos: la cuantización Q8_0-ROCmFPX-AGENT ofrece 96,73 % de coincidencia top-1 con BF16 y un KLD de 0,0074, lo que la hace apta para pipelines de agentes donde la fidelidad al modelo original es crítica.
-- Procesamiento de documentos largos: la ventana de contexto de 262.144 tokens del modelo base permite analizar contratos, informes o bases de código extensas en una sola pasada, con la configuración de ejemplo de 65.536 tokens como compromiso de memoria.
-- Análisis de imágenes con descripción textual: el proyector de visión incluido permite tareas de image-text-to-text como descripción de capturas, extracción de información de documentos escaneados o asistencia visual.
-- Servidor de inferencia compatible con API de endpoints: el repositorio está marcado como `endpoints_compatible` y se despliega con `llama-server` o Super ROC, facilitando la integración en aplicaciones existentes mediante API HTTP.
-- Evaluación comparativa de cuantizaciones: los cuatro tiers publicados con métricas de KLD, perplejidad y velocidad permiten a investigadores seleccionar el punto de equilibrio calidad/velocidad adecuado para su caso.
+- Inferencia local en equipos Strix Halo: el modelo está calibrado para el Ryzen AI Max+ 395 con 128 GB de memoria unificada, donde la build Q4_0-ROCmFP4-STRIX_LEAN (16,82 GiB) deja margen amplio para el sistema operativo y otras cargas, con 423 tok/s de prompt processing y 21,5-29,2 tok/s de generación.
+- Asistente de código en estación de trabajo: con tool calling fiable (7/7 en las pruebas) y modo de razonamiento desactivable, puede integrarse en flujos de edición de código con contexto de 65.536 tokens, suficiente para repositorios medianos.
+- Análisis de documentos e imágenes: el proyector de visión permite describir capturas, diagramas o documentos escaneados junto a preguntas en texto, útil en tareas de extracción de información.
+- Agentes multi-paso: la combinación de tool calling, contexto largo (262.144 tokens en el base) y decodificación especulativa MTP lo hace adecuado para bucles de agente con múltiples llamadas a herramientas, donde la latencia de generación importa.
+- Evaluación de cuantizaciones en hardware AMD: los datos de KLD, perplejidad y aceptación de draft permiten a investigadores comparar tiers (LEAN vs COHERENT vs Q8_0) y decidir el equilibrio calidad/velocidad para su caso.
+- Servidor local compatible con API OpenAI: el flag `--served-model-name` y el tag `endpoints_compatible` permiten sustituir un endpoint remoto por inferencia local en prototipos y pruebas de integración.
+- Procesamiento por lotes de código con decodificación especulativa: el sidecar MTP Q8_0 permite separar el cabezal de draft del tronco cuantizado, útil cuando se quiere reutilizar el mismo draft head entre distintas cuantizaciones del tronco.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, una petición a la vez, temperatura 0, caché de prompt en frío:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los datos publicados son de rendimiento y calidad de cuantización:
 
-| Medición | Resultado |
-|---|---|
-| Procesamiento de prompt (1566 tokens) | 423,0 tok/s |
-| Generación tras ese prompt (hasta 256 tokens) | 21,5 tok/s |
-| Generación de código, 6 prompts, media (rango) | 29,2 tok/s (23,4-32,0) |
-| Tokens borrador aceptados | 1086/1514 |
-| Tool calls correctas, required / auto | 7/7 / 7/7 |
+| Archivo | ftype | Tamano | BPW | KLD vs BF16 | Top-1 igual | PPL (x BF16) | TG MTP ROCm | TG MTP Vulkan |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| Q4_0-ROCmFP4-STRIX_LEAN | 106 | 16,82 GiB | 4,42 | 0,0438 ± 0,0010 | 91,29 % | 6,4877 ± 0,0792 (x1,0250) | 26,64 tok/s | 27,31 tok/s |
+| Q4_0-ROCmFP4-COHERENT | 102 | 17,77 GiB | 4,67 | 0,0385 ± 0,0009 | 91,39 % | 6,4290 ± 0,0780 (x1,0157) | 24,76 tok/s | 23,51 tok/s |
+| Q8_0-ROCmFPX-AGENT | 115 | 31,91 GiB | 8,39 | 0,0074 ± 0,0007 | 96,73 % | 6,3014 ± 0,0758 (x0,9955) | 16,97 tok/s | 14,97 tok/s |
+| Q8_0-ROCmFPX | 111 | 31,46 GiB | 8,27 | 0,0108 ± 0,0008 | 96,04 % | 6,3176 ± 0,0761 (x0,9981) | 16,42 tok/s | 16,17 tok/s |
 
-Comparativa de cuantizaciones (decode tokens/s tras prompt de ~7,1K tokens, cabezal MTP integrado, `--spec-draft-n-max 4`):
-
-| Archivo | Tamaño | BPW | KLD vs BF16 | Top-1 igual | PPL (× BF16) | TG MTP ROCm | TG MTP Vulkan |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| Q4_0-ROCmFP4-STRIX_LEAN | 16,82 GiB | 4,42 | 0,0438 ± 0,0010 | 91,29 % | 6,4877 (×1,0250) | 26,64 | 27,31 |
-| Q4_0-ROCmFP4-COHERENT | 17,77 GiB | 4,67 | 0,0385 ± 0,0009 | 91,39 % | 6,4290 (×1,0157) | 24,76 | 23,51 |
-| Q8_0-ROCmFPX-AGENT | 31,91 GiB | 8,39 | 0,0074 ± 0,0007 | 96,73 % | 6,3014 (×0,9955) | 16,97 | 14,97 |
-| Q8_0-ROCmFPX | 31,46 GiB | 8,27 | 0,0108 ± 0,0008 | 96,04 % | 6,3176 (×0,9981) | 16,42 | 16,17 |
-| BF16 referencia | 60,85 GiB | 16 | 0 | 100 % | 6,3296 ± 0,0762 | — | — |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card advierte explícitamente de que los benchmarks publicados para el modelo de producción/API de Agnes AI no aplican a estos pesos Preview.
+Mediciones adicionales en Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), ROCm 7.2.4, una petición a la vez, temperatura 0 y caché de prompt fría: prompt processing de 423,0 tok/s con un prompt de 1566 tokens; generación de 21,5 tok/s tras ese prompt (hasta 256 tokens); generación de código de 29,2 tok/s de media (rango 23,4-32,0) en 6 prompts; y 1086/1514 tokens draft aceptados. La model card advierte que no hay medición de calidad registrada para el sidecar MTP Q8_0.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: entre 16,82 GiB (Q4_0 STRIX_LEAN) y 31,91 GiB (Q8_0 AGENT) para los pesos; el BF16 de referencia ocupa 60,85 GiB.
-- Hardware objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151) y 128 GB de memoria unificada, con ROCm 7.2.4.
-- Compatibilidad con GPU discreta: no se han publicado mediciones en A100, H100 ni RTX 4090; el repositorio está orientado a AMD Strix Halo.
-- Cabe en GPU de consumo: sí, los tiers de 4 bits (16,82-17,77 GiB) caben en GPUs con 24 GB de VRAM; los tiers de 8 bits (31,46-31,91 GiB) requieren 32 GB o más.
-- Opciones de despliegue: llama.cpp (`llama-server` con parche para caché de prompt con MTP activo), Super ROC (https://github.com/kingjones30/superroc), y backend Vulkan como alternativa a ROCm.
-- Latencia y throughput: 423,0 tok/s de prompt processing y 21,5-29,2 tok/s de generación en el hardware objetivo; en Vulkan el decode alcanza 27,31 tok/s con el tier STRIX_LEAN.
-- Memoria adicional: el cabezal MTP integrado añade 258-270 MiB a los archivos de 4 bits.
+- VRAM/memoria: entre 16,82 GiB (Q4_0-ROCmFP4-STRIX_LEAN) y 31,91 GiB (Q8_0-ROCmFPX-AGENT) para los pesos; el repo completo ocupa 109,3 GB. El proyector de visión y el cabezal MTP añaden unos 258-270 MiB en los archivos de 4 bits.
+- GPU objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) y 128 GB de memoria unificada, donde se midieron los números anteriores.
+- Otras GPU AMD (preview): RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante la build AMD Preview 1 de Super ROC; sin velocidades publicadas para esos chips.
+- GPU NVIDIA: no disponible (la build está orientada a ROCm; no se reportan datos en CUDA).
+- Si la GPU tiene menos memoria que el modelo, algunas capas pueden residir en memoria del sistema a menor velocidad.
+- Despliegue: Super ROC (fork de llama.cpp, https://github.com/kingjones30/superroc), con `llama-server` parcheado para que la caché de prompt funcione con MTP activo. Backend ROCm 7.2.4 y también Vulkan (velocidades ligeramente distintas, ver tabla).
+- Latencia y throughput: ver tabla de benchmarks; en la configuración de ejemplo con `--context 65536 --speculative mtp -d 4 --min-draft-tokens 1` se obtienen los valores citados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Multimodal | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Agnes-3.0-Flash Preview (este, GGUF ROCmFP4) | 33B denso | 262.144 | Sí (texto+imagen) | Apache 2.0 | Hugging Face, cuantizado para AMD |
-| Agnes-3.0-Flash (base BF16) | 33B denso | 262.144 | Sí | Apache 2.0 | Hugging Face (Agnes-AI) |
-| Agnes-3.0-Flash Preview imatrix GGUF | 33B denso | 262.144 | Sí | Apache 2.0 | Hugging Face (kingjones777), tiers 4 bits con imatrix |
+No se dispone de datos de benchmarks de Agnes-3.0-Flash frente a alternativas en la información proporcionada. La comparación se limita a características estructurales:
 
-No se dispone en la información proporcionada de comparativas con modelos de otras familias (por ejemplo, Qwen, Llama o Mistral) del mismo tamaño. El repositorio menciona la arquitectura `qwen35` como referencia técnica del MLP plegado, pero no ofrece datos comparativos de rendimiento frente a esos modelos.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Agnes-3.0-Flash Preview (esta build) | 33B dense | 262.144 tokens | Apache-2.0 | Multimodal texto+imagen, híbrido atención global + gated-delta-rule, MTP integrado |
+| Agnes-3.0-Flash (modelo de producción API) | No disponible | 1M tokens | No disponible | Checkpoint distinto; sus benchmarks no aplican a estos pesos |
+| Otras cuantizaciones GGUF de Agnes | 33B dense | 262.144 tokens | Apache-2.0 | Builds imatrix en repo separado; sin datos comparativos de rendimiento en la información disponible |
+
+No se identifican en la información proporcionada otros modelos de la misma categoría (33B multimodal con contexto >200K y licencia Apache-2.0) con los que comparar métricas.
 
 ## Limitaciones y advertencias
 
-- Es el checkpoint Preview: Agnes AI declara que el modelo de producción/API (1M de contexto) es un checkpoint distinto y que sus benchmarks no aplican a estos pesos.
-- No hay medición de calidad registrada para el sidecar `mtp-Agnes-3.0-Flash-Preview-Q8_0.gguf` en el momento de la publicación.
-- Los tiers de 4 bits presentan una degradación medible: KLD de 0,0385-0,0438 frente a BF16 y coincidencia top-1 del 91,29-91,39 %; la perplejidad aumenta entre un 1,57 % y un 2,50 %.
-- La caché de prompt con MTP activado requiere un parche específico de `llama-server` incluido en `recipe/patches/`; sin él, no se reutiliza nada mientras el cabezal está cargado.
-- El rendimiento medido corresponde exclusivamente a AMD Ryzen AI Max+ 395 con ROCm 7.2.4; no hay datos para otras GPU ni para CUDA.
-- La cuantización ROCmFP4/ROCmFPX es específica de AMD; su uso en otras plataformas no está verificado.
-- Riesgo de alucinación y sesgos: no se han publicado análisis específicos en la información disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar el rendimiento multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero al tratarse de un checkpoint Preview conviene validar la calidad antes de desplegarlo en producción.
-- El tamaño del repositorio (109,3 GB) incluye todos los tiers y archivos auxiliares; descargar solo el archivo necesario.
+- Es el checkpoint Preview: Agnes AI advierte que su modelo de producción (API, 1M de contexto) es otro checkpoint y que los benchmarks publicados para ese modelo no son válidos para estos pesos.
+- No hay medición de calidad registrada para el sidecar MTP Q8_0 publicado el 2026-10-25.
+- La cuantización Q4_0-ROCmFP4-STRIX_LEAN tiene una divergencia KL de 0,0438 y un 91,29 % de coincidencia top-1 frente a BF16, con perplejidad un 2,5 % superior; para tareas sensibles a la precisión conviene usar las variantes Q8_0-ROCmFPX (KLD 0,0074-0,0108).
+- Las velocidades publicadas corresponden exclusivamente a Strix Halo (gfx1151); no hay datos para otras GPU AMD ni para NVIDIA.
+- El soporte en otras GPU AMD es preview y no está validado en velocidad; el propio autor pide reportes en el issue #4 del repositorio.
+- La caché de prompt con MTP activo requiere un parche de `llama-server` incluido en `recipe/patches/`; sin él, una build de esta línea ROCmFPX no reutiliza nada mientras el cabezal está cargado.
+- Riesgo de alucinación y sesgos: no disponible (no hay evaluación publicada en la información proporcionada).
+- Idiomas soportados: no disponible; no se puede garantizar calidad multilingüe más allá de lo que indique el modelo base.
+- La licencia Apache-2.0 permite uso comercial, pero al ser una cuantización comunitaria conviene verificar la licencia del modelo base Agnes-AI/Agnes-3.0-Flash antes de producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/Agnes-AI/Agnes-3.0-Flash
 - Build con imatrix: https://huggingface.co/kingjones777/Agnes-3.0-Flash-Preview-MTP-ROCmFP4-imatrix-GGUF
-- Super ROC (servidor de inferencia): https://github.com/kingjones30/superroc
+- Runtime Super ROC: https://github.com/kingjones30/superroc
+- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4

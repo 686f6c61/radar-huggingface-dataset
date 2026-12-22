@@ -5,7 +5,7 @@
   "author": "mammadsh",
   "url": "https://huggingface.co/mammadsh/cohere-transcribe-2.0-nano-az-ONNX",
   "created_at": "2026-12-19T20:10:10.000Z",
-  "updated_at": "2026-12-20T13:18:59.000Z",
+  "updated_at": "2026-12-21T19:56:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

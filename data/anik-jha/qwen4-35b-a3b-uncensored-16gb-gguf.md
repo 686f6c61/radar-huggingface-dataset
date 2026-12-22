@@ -2,50 +2,52 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-16GB-GGUF es una cuantizacion GGUF de la variante "abliterated" (sin censura) del modelo Qwen4-35B-A3B, un transformer de arquitectura Mixture-of-Experts (MoE) desarrollado por el equipo Qwen de Alibaba. La ficha corresponde al repositorio publicado por el usuario anik-jha, que aplica tecnicas de poda de expertos (expert pruning, REAP) y cuantizacion con imatrix para reducir el modelo a un tamano manejable de aproximadamente 16 GB, pensado para ejecutarse en GPU de consumo mediante llama.cpp.
+Qwen4-35B-A3B-Uncensored-16GB-GGUF es una cuantizacion GGUF de la variante "abliterated" (sin censura) del modelo Qwen4-35B-A3B, un transformer de arquitectura Mixture-of-Experts (MoE) desarrollado por Alibaba Qwen. El modelo base emplea 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, lo que permite inferencia con un coste computacional mucho menor que un modelo denso de tamano equivalente. Esta version concreta, publicada por el usuario anik-jha, aplica tecnicas de abliteration y poda de expertos (expert pruning, con tecnicas tipo REAP) para reducir el modelo a un tamano que cabe en GPUs de 16 GB de VRAM.
 
-El modelo base Qwen4-35B-A3B cuenta con unos 18.920.993.920 parametros totales segun los metadatos del Hub, con activacion dispersa por expertos, lo que permite un rendimiento de inferencia propio de un modelo mucho mas pequeno. Esta version "uncensored" elimina las capas de rechazo del modelo original mediante tecnicas de abliteration, orientandose a casos de uso donde se requiere menor filtrado en las respuestas.
+El resultado es un modelo orientado a generacion de texto conversacional sin las restricciones de rechazo tipicas de los modelos alineados, distribuido en formato GGUF para su uso con llama.cpp y compatible con endpoints de inferencia. El repositorio tiene 18.549 descargas y 9 likes en el momento de la consulta, con un tamano total de 51,1 GB y pesos que suman 18.920.993.920 parametros segun los metadatos del Hub.
 
-El repositorio acumula 16.688 descargas y 6 likes, con licencia Apache 2.0 y acceso restringido (gated) que exige aceptar condiciones en Hugging Face. Es relevante ahora porque demuestra el ecosistema de derivados comunitarios sobre modelos MoE abiertos: poda de expertos, cuantizacion agresiva y desbloqueo de contenido, todo empaquetado para hardware de consumo.
+Su relevancia radica en que demuestra el pipeline completo de reduccion de un MoE grande a un modelo desplegable en hardware de consumo (16 GB de VRAM), manteniendo el formato GGUF y el soporte de llama.cpp, lo que lo hace accesible para experimentacion local en entornos con una sola GPU consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) basada en transformer; derivada de Qwen/Qwen4-35B-A3B con poda de expertos (REAP) |
-| Parametros totales | 18.920.993.920 (segun metadatos del Hub); el nombre del repo indica 35B-A3B, discrepancia no aclarada en la informacion disponible |
-| Parametros activos | No disponible (el sufijo A3B sugiere ~3B activos, pero no se confirma en la informacion proporcionada) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF cuantizado con imatrix; el nombre del repo indica un objetivo de ~16 GB, pero no se detallan los niveles exactos (Q4_K_M, Q5_K_M, etc.) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (para llama.cpp) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; base Qwen/Qwen4-35B-A3B |
+| Parametros totales | ~35.000 millones (modelo base); 18.920.993.920 parametros en los pesos del repo tras poda |
+| Parametros activos | ~3.000 millones (segun la nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizaciones multiples orientadas a 16 GB de VRAM; imatrix) |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
+| Tamano del repositorio | 51,1 GB |
+| Tecnicas aplicadas | Abliteration (uncensored), expert pruning (REAP), imatrix |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con arquitectura Mixture-of-Experts: en lugar de activar todos los parametros en cada token, enruta la computacion a un subconjunto de expertos, lo que reduce el coste de inferencia respecto a un modelo denso del mismo tamano. Sobre esa base, el autor del repositorio aplica dos transformaciones principales: abliteration (eliminacion de la direccion de rechazo en el espacio de activaciones para reducir la censura del modelo) y poda de expertos mediante REAP (Router-weighted Expert Activation Pruning), una tecnica que elimina expertos poco utilizados ponderando su activacion por el router.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura Mixture-of-Experts: de los ~35.000 millones de parametros totales, solo ~3.000 millones se activan por token, lo que reduce el coste de inferencia frente a un modelo denso de tamano comparable. Sobre esa base, el autor del repositorio ha aplicado dos transformaciones principales: abliteration (una intervencion sobre los pesos que elimina la direccion de rechazo aprendida durante el alineamiento, dando lugar a la variante "uncensored") y poda de expertos mediante tecnicas tipo REAP, que eliminan expertos redundantes o poco utilizados para reducir el numero total de parametros hasta los 18.920.993.920 que reportan los metadatos del Hub.
 
-La cuantizacion se realiza con imatrix (importance matrix), que calibra los niveles de cuantizacion segun la importancia estadistica de cada peso, mejorando la calidad frente a una cuantizacion uniforme. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base utilizo RLHF o DPO. Tampoco se detallan innovaciones adicionales como decodificacion especulativa o atencion lineal.
+La cuantizacion se ha realizado con imatrix (importance matrix), una tecnica de llama.cpp que calibra la cuantizacion usando estadisticas de activacion para preservar mejor la calidad en cuantizaciones agresivas. El resultado son ficheros GGUF disenados para caber en 16 GB de VRAM. No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens, ni si hubo fases de RLHF o DPO; tampoco sobre innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, segun la etiqueta "conversational" del repositorio.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades especificas en la informacion disponible).
-- Modo "uncensored": respuestas con menor filtrado de contenido sensible gracias a la abliteration.
-- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
-- Ejecucion local mediante llama.cpp (etiqueta "llama.cpp").
+- Generacion de texto conversacional multi-turno en formato chat.
+- Razonamiento y generacion de codigo heredados del modelo base Qwen4-35B-A3B (sin datos especificos de benchmarks en la informacion disponible).
+- Comportamiento "uncensored": la abliteration reduce los rechazos ante peticiones que el modelo alineado original declinaria.
+- Soporte de inferencia via llama.cpp y compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
+- Eficiencia de un MoE con ~3.000 millones de parametros activos, lo que reduce el coste por token frente a un denso de 35B.
 - Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y agentes: no disponible.
+- Tool calling, function calling, agentes y modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el modelo cuantizado a ~16 GB cabe en tarjetas con 16 GB o mas de VRAM (RTX 4080, RTX 4090, RTX 5080) y permite ejecutar un MoE de gran tamano total sin depender de la nube.
-- Generacion de texto creativo sin filtrado: la abliteration reduce los rechazos en tareas de escritura creativa, roleplay o generacion de ficcion con tematicas sensibles.
-- Prototipado de asistentes conversacionales: la compatibilidad con endpoints y llama.cpp facilita integrar el modelo en pipelines de desarrollo y pruebas rapidas.
-- Investigacion sobre poda de expertos: el repositorio sirve como referencia practica de REAP e imatrix aplicados a un MoE, util para estudiar el impacto de la poda en la calidad.
-- Evaluacion de cuantizacion agresiva: permite medir la degradacion de calidad de un MoE cuantizado a ~16 GB frente al modelo base de mayor precision.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse en local, los datos no salen del hardware del usuario, adecuado para prototipos con informacion sensible.
-- Experimentacion con modelos sin censura para analisis de sesgos: util en investigacion sobre seguridad y alineacion para comparar respuestas filtradas y no filtradas.
+- Experimentacion local en GPU de 16 GB: el modelo esta cuantizado especificamente para caber en tarjetas consumer de 16 GB de VRAM (RTX 4080, RTX 4060 Ti 16GB, RTX 5070 Ti), permitiendo ejecutar un MoE de ~19B parametros en hardware de escritorio con llama.cpp.
+- Generacion creativa sin filtros: la abliteration lo hace adecuado para escritura de ficcion, roleplay o contenido que los modelos alineados rechazan por politicas de seguridad; util en entornos de investigacion sobre comportamiento de modelos.
+- Estudio de tecnicas de compresion de MoE: el repo documenta un pipeline real de expert pruning (REAP) + imatrix sobre un MoE grande, util como referencia para investigadores que quieran replicar la reduccion de otros modelos.
+- Prototipado de chatbots conversacionales: la etiqueta `conversational` y el formato GGUF permiten integrarlo rapidamente en interfaces tipo chat con llama.cpp server u Ollama.
+- Evaluacion comparativa de abliteration: permite medir el impacto de la abliteration en calidad, coherencia y seguridad frente al Qwen4-35B-A3B original en tareas controladas.
+- Despliegue en entornos con restricciones de VRAM: al reducir los parametros a ~18,9B y cuantizar a GGUF, se puede servir en una unica GPU consumer sin necesidad de infraestructura multi-GPU, a costa de perder calidad respecto al modelo completo.
 
 ## Benchmarks y rendimiento
 
@@ -53,34 +55,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~16 GB segun el nombre del repositorio; el tamano real depende del nivel de cuantizacion elegido dentro del repo (51,1 GB totales, lo que sugiere varios archivos GGUF).
-- GPU recomendadas: RTX 4080, RTX 4090, RTX 5080 (16 GB o mas de VRAM) para el archivo de ~16 GB; A100 o H100 para mayor margen de contexto y throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas de VRAM; no cabe en tarjetas de 8-12 GB sin offloading a RAM.
-- Opciones de despliegue: llama.cpp (etiqueta explicita), Ollama y servidores compatibles con GGUF; compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: el repo esta orientado a 16 GB de VRAM (nombre del modelo: `16GB-GGUF`). Con ~18,9B parametros, las cuantizaciones de 4-6 bits ocupan aproximadamente entre 10 y 16 GB, dependiendo del fichero GGUF elegido.
+- GPU recomendadas: RTX 4080 (16 GB), RTX 4060 Ti 16 GB, RTX 5070 Ti (16 GB) para caber completo en VRAM; A100/H100 solo si se quiere mayor margen de contexto o mayor throughput.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB o mas con cuantizaciones adecuadas.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), servidor llama.cpp, Ollama (importando el GGUF), y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en endpoints gestionados.
+- Latencia y throughput: no disponibles en la informacion proporcionada; al ser un MoE con ~3B activos, el throughput por token deberia ser sustancialmente mayor que el de un denso de ~19B, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-16GB-GGUF (este) | 18,9B totales (metadatos) | No disponible | Apache 2.0 | Gated en Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | ~35B totales / ~3B activos (segun nombre) | No disponible | Apache 2.0 | Hugging Face |
-| Otros derivados abliterated de Qwen | No disponible | No disponible | Variable | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-16GB-GGUF (este) | ~19B en pesos (base 35B MoE, ~3B activos) | no disponible | apache-2.0 | GGUF | Abliterated + expert pruning + imatrix, orientado a 16 GB |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales, ~3B activos | no disponible | apache-2.0 | safetensors | Modelo original alineado, sin poda ni abliteration |
+| Modelos densos de ~14-20B en GGUF | ~14-20B | variable | variable | GGUF | Sin arquitectura MoE; mayor coste por token que este MoE |
 
-No se dispone de datos de rendimiento para comparar; la comparativa se limita a parametros, licencia y disponibilidad. Los modelos alternativos de la misma categoria (MoE abiertos cuantizados para consumo) no se detallan en la informacion proporcionada.
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada; los datos del modelo base se limitan a su identificador y arquitectura MoE.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina mecanismos de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado; no se recomienda su uso en produccion orientada al publico sin filtros adicionales.
-- La poda de expertos (REAP) puede degradar la calidad en dominios donde los expertos eliminados eran relevantes; no hay evaluaciones publicadas que cuantifiquen esta perdida.
-- La cuantizacion a ~16 GB con imatrix introduce perdida adicional de precision frente al modelo base en BF16/FP16.
-- Existe una discrepancia entre el nombre del repo (35B-A3B) y los metadatos del Hub (18,9B), no aclarada en la informacion disponible; conviene verificar el tamano real antes de planificar el despliegue.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la distribucion automatizada en pipelines.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base puede tener condiciones adicionales no detalladas aqui; revisar la licencia de Qwen/Qwen4-35B-A3B.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad.
-- Idiomas soportados y longitud de contexto no disponibles, lo que impide garantizar su comportamiento en espanol o en contextos largos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar; no es un modelo de acceso abierto sin friccion.
+- Calidad degradada por la poda: eliminar expertos reduce la capacidad del modelo base; no hay benchmarks publicados que cuantifiquen la perdida.
+- Abliteration: el modelo puede generar contenido que los modelos alineados rechazan; implica riesgos de seguridad y de cumplimiento en entornos productivos, y puede aumentar la probabilidad de respuestas daninas o inexactas.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de evaluacion especificos para esta variante.
+- Idiomas y contexto: no disponibles; no se puede garantizar el soporte multilingue del modelo base ni la longitud de contexto efectiva tras la cuantizacion.
+- Licencia apache-2.0: permite uso comercial, pero el modelo base Qwen puede tener terminos adicionales que deben revisarse antes de produccion.
+- Repositorio de terceros: publicado por un usuario (anik-jha), no por el equipo oficial de Qwen; la reproducibilidad y el mantenimiento no estan garantizados.
+- Cuantizacion agresiva: las variantes orientadas a 16 GB pueden perder precision en tareas de razonamiento y codigo frente al modelo en precision completa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-Uncensored-16GB-GGUF
+- Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-Uncensored-16GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- llama.cpp (runtime GGUF): https://github.com/ggerganov/llama.cpp
+- No se han encontrado otros enlaces (papers, blogs, demos) en la informacion proporcionada.

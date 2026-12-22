@@ -2,55 +2,48 @@
 
 ## Resumen
 
-AES-7B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo AES-7B, publicado por el usuario mradermacher a partir del repositorio original jerryjiang-hit/AES-7B. Se trata de un modelo de 7.000 millones de parametros (segun indica su nombre) distribuido exclusivamente en pesos cuantizados para su uso con motores de inferencia basados en GGUF, como llama.cpp, Ollama o LM Studio.
+AES-7B-GGUF es la version cuantizada en formato GGUF del modelo AES-7B, desarrollado por el usuario jerryjiang-hit y publicado en Hugging Face. Se trata de un modelo de lenguaje de aproximadamente 7.600 millones de parametros (7,615.616.512 segun los metadatos del Hub) orientado a tareas de razonamiento y matematicas, segun las etiquetas de la model card (`reasoning`, `math`, `reinforcement-learning`). La cuantizacion ha sido realizada por mradermacher, un conocido publicador de versiones GGUF de modelos open source.
 
-La ficha disponible no incluye informacion sobre la arquitectura interna, el proceso de entrenamiento, los datos utilizados ni las capacidades declaradas del modelo original. La model card se limita a metadatos de la conversion a GGUF y a enlazar el repositorio de origen, por lo que la evaluacion tecnica queda limitada a los datos de cuantizacion y al enlace al modelo base.
+El modelo esta etiquetado con el articulo arXiv 2611.11901 y el pipeline `reinforcement-learning`, lo que sugiere un entrenamiento basado en aprendizaje por refuerzo para mejorar capacidades de razonamiento. Su relevancia practica radica en que la version GGUF permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles, algo imposible con los pesos completos en precision f16.
 
-Su relevancia practica reside en que permite ejecutar el modelo AES-7B en hardware de consumo mediante cuantizaciones de 2 a 8 bits, aunque sin documentacion adicional no es posible validar su calidad, licencia ni idoneidad para casos de uso concretos.
+La ficha se centra en la version GGUF, que ofrece 12 variantes de cuantizacion desde Q2_K (3,1 GB) hasta f16 (15,3 GB), facilitando el despliegue en un rango amplio de hardware.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 7B (segun el nombre del modelo) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (no se detalla variante concreta; no disponible) |
+| Parametros totales | 7.615.616.512 (~7,6B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (y variantes i1/imatrix en repo separado) |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizaciones); pesos originales en safetensors en el repo base |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la documentacion disponible. El nombre "AES-7B" sugiere un modelo de 7.000 millones de parametros, pero no se especifica si emplea un transformer denso, una arquitectura MoE u otra variante.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. Los metadatos indican que es un modelo de tipo transformer con 7.615.616.512 parametros y que el pipeline asociado es `reinforcement-learning`, lo que apunta a un entrenamiento con tecnicas de RL (posiblemente RLHF, PPO o GRPO) orientado a mejorar el razonamiento y las matematicas. Las etiquetas de la model card (`reasoning`, `math`, `reinforcement-learning`) y la referencia al articulo arXiv 2611.11901 respaldan esta orientacion.
 
-Tampoco se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de tecnicas como RLHF o DPO, ni innovaciones tecnicas concretas. La model card unicamente documenta los parametros de la conversion a GGUF (quantize_version 2, output_tensor_quantised 1, convert_type hf) y la lista de cuantizaciones generadas.
+No se especifican el numero de tokens de entrenamiento, la composicion del dataset, ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La cuantizacion GGUF se ha generado con el flujo habitual de mradermacher (conversion desde pesos HF y cuantizacion estatica), y existe un repositorio adicional con cuantizaciones ponderadas/imatrix (`AES-7B-i1-GGUF`).
 
 ## Capacidades
 
-No se han documentado capacidades especificas del modelo en la informacion disponible. Al tratarse de un modelo de lenguaje de 7B en formato GGUF, cabe esperar generacion de texto autoregresiva, pero no hay confirmacion de:
-
-- Razonamiento o capacidades matematicas
-- Generacion de codigo
-- Soporte de tool calling o function calling
-- Capacidades de agente o razonamiento multi-paso
-- Capacidades multilingues
-- Modo de razonamiento con etiquetas think
-- Vision, audio u otras modalidades
+- Generacion de texto conversacional (etiqueta `conversational` en el Hub).
+- Razonamiento y resolucion de problemas matematicos, segun las etiquetas `reasoning` y `math`.
+- Entrenamiento orientado a refuerzo para mejorar la calidad de las respuestas en tareas de razonamiento.
+- Soporte multilingue limitado al ingles (`en`).
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de pensamiento explicito.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
 
 ## Casos de uso
 
-No es posible detallar casos de uso concretos y realistas sin informacion sobre las capacidades del modelo. A modo orientativo, un modelo de 7B en GGUF suele emplearse en escenarios como los siguientes, siempre que el modelo base los soporte:
-
-- Inferencia local en equipos de sobremesa: ejecucion mediante llama.cpp u Ollama aprovechando cuantizaciones Q4_K_M o Q5_K_M para ajustar el uso de memoria.
-- Prototipado rapido de aplicaciones de generacion de texto: integracion en pipelines locales sin necesidad de GPU dedicada, usando cuantizaciones Q2_K o Q3_K en hardware limitado.
-- Despliegue en entornos con restricciones de red: modelos GGUF autocontenidos que pueden ejecutarse sin acceso a servicios externos.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece multiples niveles de cuantizacion para medir el impacto en calidad y velocidad.
-- Pruebas de integracion con servidores compatibles con la API de OpenAI, como llama.cpp server u Ollama.
-- Experimentacion academica con modelos de 7B en laboratorios con recursos computacionales modestos.
-
-En todos los casos, la idoneidad real depende de capacidades no documentadas en la informacion disponible.
+- Resolucion de problemas matematicos paso a paso: el modelo esta orientado a razonamiento y matematicas, por lo que puede emplearse en tutoria automatica o generacion de soluciones detalladas en entornos educativos o de analisis.
+- Asistente conversacional en ingles: la etiqueta `conversational` indica que puede gestionar dialogos multi-turno, adecuado para chatbots de soporte en ingles desplegados en local.
+- Ejecucion en hardware de consumo: las cuantizaciones Q4_K_M (4,8 GB) y Q5_K_M (5,5 GB) permiten desplegar el modelo en GPUs consumer como RTX 3060/4060/4090 mediante llama.cpp, Ollama o LM Studio.
+- Prototipado de pipelines de razonamiento: investigadores pueden usar la version GGUF para experimentar con tecnicas de RL y evaluar el comportamiento del modelo sin necesidad de infraestructura de gran escala.
+- Generacion de codigo y scripts basicos: aunque no se documenta una especializacion en codigo, un modelo de 7,6B con entrenamiento en razonamiento puede asistir en tareas de programacion sencillas en ingles.
+- Despliegue en entornos con restricciones de red o privacidad: al ejecutarse localmente con GGUF, el modelo es adecuado para aplicaciones donde los datos no pueden salir del entorno (sanidad, finanzas, etc.), siempre que se respete la licencia (no disponible).
 
 ## Benchmarks y rendimiento
 
@@ -58,26 +51,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 7B en GGUF, las cuantizaciones Q4_K_M suelen ocupar en torno a 4-5 GB, Q5_K_M en torno a 5-6 GB, Q8_0 en torno a 7-8 GB y x-f16 en torno a 14-15 GB, aunque estos valores no estan confirmados en la documentacion.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; por tamano, las cuantizaciones Q4 y Q5 podrian caber en GPU con 8 GB o mas de VRAM, y Q8_0 en GPU con 12 GB o mas, pero no hay datos oficiales.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y otros motores compatibles con GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~3,1 GB; Q3_K_S ~3,6 GB; Q3_K_M ~3,9 GB; Q3_K_L ~4,2 GB; IQ4_XS ~4,4 GB; Q4_K_S ~4,6 GB; Q4_K_M ~4,8 GB; Q5_K_S ~5,4 GB; Q5_K_M ~5,5 GB; Q6_K ~6,4 GB; Q8_0 ~8,2 GB; f16 ~15,3 GB. Hay que anadir overhead de contexto KV cache (no disponible el tamano de contexto).
+- GPU recomendadas: para Q4_K_M/Q5_K_M, GPUs consumer con 8-12 GB de VRAM (RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070, RTX 4090). Para Q8_0, se recomienda 12-16 GB (RTX 4080/4090). Para f16, GPU profesional con 24 GB o mas (A100, H100, RTX 3090/4090 24GB).
+- Cabe en consumer GPU: si, en la mayoria de cuantizaciones Q2 a Q6; Q8_0 y f16 requieren GPUs de gama alta o profesionales.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (koboldcpp, etc.). El repo base (safetensors) puede servirse con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion sobre el modelo base ni sobre alternativas comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| AES-7B-GGUF | ~7,6B | no disponible | no disponible | GGUF | Especializado en razonamiento/matematicas (segun etiquetas) |
+| Qwen2.5-7B-Instruct-GGUF | ~7,6B | 32K (segun model card oficial) | Apache 2.0 (segun model card oficial) | GGUF | Modelo generalista multilingue |
+| Llama-3.1-8B-Instruct-GGUF | ~8B | 128K (segun model card oficial) | Llama 3.1 Community License | GGUF | Modelo generalista con contexto largo |
+| Mistral-7B-Instruct-v0.3-GGUF | ~7,2B | 32K (segun model card oficial) | Apache 2.0 | GGUF | Modelo generalista |
+
+Nota: los datos de los modelos comparativos provienen de sus respectivas model cards publicas; no se dispone de benchmarks comparativos directos con AES-7B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta declarada en la informacion disponible, por lo que no se puede confirmar si se permite el uso comercial.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- Al ser una conversion a GGUF de un modelo de origen no documentado, no se garantiza la fidelidad de las cuantizaciones respecto al modelo original.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
-- La fecha de creacion indicada (diciembre de 2026) es posterior a la fecha habitual de publicacion y no ha podido contrastarse.
-- No se recomienda su uso en produccion sin evaluar previamente el modelo original jerryjiang-hit/AES-7B y verificar su licencia y calidad.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base (`jerryjiang-hit/AES-7B`) antes de usarlo en produccion.
+- Idioma: solo se declara soporte de ingles (`en`); el rendimiento en castellano u otros idiomas no esta garantizado.
+- Longitud de contexto no documentada: no se conoce la ventana maxima, lo que limita el diseno de aplicaciones que requieran contexto largo.
+- Riesgo de alucinacion: como todo modelo de lenguaje de 7,6B, puede generar informacion incorrecta, especialmente en dominios fuera de su especializacion.
+- Sesgos: no se documentan analisis de sesgos; se recomienda evaluacion propia antes de uso en produccion.
+- Cuantizaciones agresivas (Q2_K, Q3_K_S) degradan la calidad; se recomienda Q4_K_M o superior para tareas de razonamiento.
+- Modelo poco validado: 0 likes y sin benchmarks publicados en la informacion disponible; se recomienda cautela y evaluacion empirica propia.
+- El modelo base tiene fecha de creacion en 2026 segun los metadatos del Hub; verificar la vigencia y el mantenimiento del repositorio.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/AES-7B-GGUF
-- Modelo original: https://huggingface.co/jerryjiang-hit/AES-7B
+- Modelo base: https://huggingface.co/jerryjiang-hit/AES-7B
+- Cuantizaciones imatrix/ponderadas: https://huggingface.co/mradermacher/AES-7B-i1-GGUF
+- Pagina de vista general de cuantizaciones: https://hf.tst.eu/model#AES-7B-GGUF
+- Articulo arXiv referenciado: arXiv:2611.11901
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Repositorio de solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF es una recopilación de cuantizaciones GGUF generadas por mradermacher a partir del modelo Se7sinBlackbird/Alternate-Qwen3.5-9B-Claude-4.6-Opus. Se trata de un derivado de la familia Qwen3.5 de 9B parámetros, aparentemente destilado a partir de trazas de razonamiento atribuidas a Claude 4.6 Opus (según el nombre y la cadena de modelos base). El resultado es un modelo conversacional de aproximadamente 8.950 millones de parámetros orientado a tareas de razonamiento y diálogo en inglés.
+Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF es una cuantizacion en formato GGUF realizada por mradermacher sobre el modelo Alternate-Qwen3.5-9B-Claude-4.6-Opus, un modelo de 8.953.803.264 parametros (aproximadamente 9B) derivado de la familia Qwen3.5 y ajustado con destilacion de razonamiento a partir de Claude 4.6 Opus, segun la nomenclatura del propio modelo base. El repositorio ofrece cuantizaciones con imatrix (etiquetadas i1) en un amplio rango de niveles de compresion, desde IQ1_S (2,8 GB) hasta Q6_K y superiores, lo que permite ejecutar el modelo en hardware muy diverso, desde GPU de consumo hasta servidores.
 
-El repositorio no contiene pesos en formato original, sino únicamente ficheros GGUF cuantizados con la herramienta de mradermacher, que emplea cuantización con matriz de importancia (imatrix) para preservar la calidad en rangos bajos de bits. Se ofrecen variantes desde IQ1_S (2,8 GB) hasta Q5_K_S (6,4 GB), lo que permite desplegar el modelo en hardware muy modesto, incluidas GPU de consumo con 6-8 GB de VRAM o incluso CPU con suficiente RAM.
+El modelo base pertenece a la categoria de modelos conversacionales de ~9B parametros con capacidades de razonamiento, y la model card indica que se trata de un modelo con soporte de vision (los ficheros mmproj, si existen, se distribuyen en el repositorio estatico). La relevancia de esta publicacion radica en que facilita el despliegue local del modelo mediante llama.cpp y herramientas compatibles con GGUF, con cuantizaciones optimizadas mediante imatrix para preservar calidad en tamanos reducidos.
 
-La relevancia de esta ficha radica en que el modelo original no está documentado en la información disponible: la model card se limita a indicar el proceso de cuantización y los enlaces de descarga, sin especificar arquitectura, contexto, datos de entrenamiento ni licencia. Por tanto, esta ficha recoge lo verificable (tamaño, cuantizaciones, idioma declarado) y marca explícitamente como "no disponible" todo aquello que el autor no ha publicado.
+La informacion disponible sobre arquitectura interna, datos de entrenamiento, contexto y benchmarks es muy limitada: la model card del cuantizador no incluye estos detalles y solo remite al modelo base y a la licencia del modelo original.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de Qwen3.5, presumiblemente transformer decoder-only) |
-| Parámetros totales | 8.953.803.264 (≈8,95 B) |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de la familia Qwen3.5; arquitectura transformer segun la nomenclatura, sin detalle en la informacion proporcionada) |
+| Parametros totales | 8.953.803.264 (~9B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S (más fichero imatrix) |
-| Idiomas soportados | en (inglés) |
-| Licencia | no disponible (la model card enlaza a la licencia del modelo base Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled, pero no se especifica su contenido) |
-| Formato de pesos | GGUF (cuantizaciones i1 con imatrix; también existen cuantizaciones estáticas en el repo hermano -GGUF) |
+| Tipos de cuantizacion | GGUF con imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, y niveles superiores (Q5_K_S, Q5_K_M, Q6_K) segun la lista de quants del repositorio |
+| Idiomas soportados | en (ingles) |
+| Licencia | no disponible en los metadatos del repositorio; la model card enlaza a la licencia del modelo original en https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled/blob/main/LICENSE |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base esta en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo en la documentación proporcionada. Por el nombre y la cadena de modelos base (Qwen3.5-9B → destilación de razonamiento de Claude 4.6 Opus → variante "Alternate" de Se7sinBlackbird), cabe inferir que se trata de un transformer decoder-only de la familia Qwen3.5 con aproximadamente 9B parámetros, pero no se confirma ni el tipo de atención, ni la presencia de capas MoE, ni la longitud de contexto nativa.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Por la nomenclatura del modelo base (Qwen3.5-9B) y el pipeline declarado (transformers), se trata de un modelo de lenguaje de aproximadamente 9B parametros de la familia Qwen3.5, con ajuste adicional orientado a razonamiento y conversacion (el nombre del modelo base hace referencia a "Claude-4.6-Opus-Reasoning-Distilled", lo que sugiere destilacion de trazas de razonamiento). La model card del cuantizador no aporta datos sobre numero de tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
 
-Tampoco se documentan los datos de entrenamiento: no hay información sobre número de tokens, composición del corpus, uso de RLHF/DPO ni detalles del proceso de destilación. Lo único verificable es el proceso de cuantización: mradermacher ha generado cuantizaciones "i1" (con matriz de importancia) y cuantizaciones estáticas en un repositorio separado, empleando la herramienta estándar de cuantización GGUF compatible con llama.cpp.
+La contribucion tecnica de este repositorio concreto es la cuantizacion: mradermacher genera cuantizaciones GGUF ponderadas con fichero imatrix (i1), lo que permite crear y usar cuantizaciones de baja precision con una perdida de calidad menor que las cuantizaciones estaticas equivalentes. La model card indica que el modelo es un modelo de vision y que los ficheros mmproj, si existen, se encuentran en el repositorio estatico (Alternate-Qwen3.5-9B-Claude-4.6-Opus-GGUF).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a diálogo multi-turno (tag "conversational").
-- Razonamiento: el nombre del modelo base sugiere destilación de trazas de razonamiento de Claude 4.6 Opus, aunque no se documenta formalmente un modo "thinking" ni su comportamiento.
-- Compatibilidad con endpoints: el tag "endpoints_compatible" indica que puede servirse a través de infraestructura de inferencia estándar (por ejemplo, TGI o endpoints compatibles con la API de transformers).
-- Soporte de tool calling / function calling: no disponible (no documentado).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no documentado).
-- Capacidades multilingües: limitadas al inglés según el campo `language` de la model card.
-- Capacidades especiales (visión, audio, thinking mode explícito): no disponible.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno (tag "conversational").
+- Razonamiento: el nombre del modelo base indica destilacion de razonamiento (Reasoning-Distilled); es probable que el modelo use etiquetas think para trazas de razonamiento, aunque no se detalla en la informacion disponible.
+- Capacidades de vision: la model card del cuantizador afirma explicitamente que es un modelo de vision, con ficheros mmproj en el repositorio estatico.
+- Compatibilidad con endpoints: el repositorio incluye el tag endpoints_compatible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language del repositorio.
+- Modo thinking: no confirmado explicitamente en la informacion disponible (el nombre del modelo base sugiere razonamiento destilado).
 
 ## Casos de uso
 
-- Asistente conversacional local en inglés: el modelo puede desplegarse con llama.cpp u Ollama en una estación de trabajo o portátil, gestionando diálogos multi-turno sin depender de la nube. La variante Q4_K_M (5,7 GB) es un buen equilibrio entre calidad y huella de memoria.
-- Prototipado rápido de aplicaciones de razonamiento: gracias a su origen como destilación de trazas de razonamiento, puede emplearse para generar cadenas de pensamiento en tareas de lógica o matemáticas básicas, siempre validando las salidas por la ausencia de benchmarks publicados.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes de cuantización, lo que lo convierte en un banco de pruebas ideal para medir el impacto de la cuantización con imatrix en la calidad de las respuestas (comparando IQ4_XS frente a Q4_K_M, por ejemplo).
-- Despliegue en hardware de consumo: con variantes de 3-4 GB (IQ2/IQ3) cabe en GPU de 6 GB de VRAM o en CPU con 8 GB de RAM, útil para demos offline y entornos con recursos limitados.
-- Generación de texto asistida en pipelines de CI: al ser compatible con endpoints y con la librería transformers, puede integrarse como servicio de generación en pruebas automatizadas de prompts o en la evaluación de sistemas de diálogo.
-- Fine-tuning ligero sobre GGUF: aunque el formato GGUF no está pensado para entrenamiento, el fichero imatrix incluido permite generar cuantizaciones propias adaptadas a un dominio concreto, útil para equipos que quieran ajustar el equilibrio calidad/tamaño a su caso.
+- Asistente conversacional local en ingles: el modelo puede ejecutarse en estaciones de trabajo con GPU de consumo usando cuantizaciones Q4_K_M (5,7 GB) o IQ4_XS (5,3 GB), gestionando dialogos multi-turno sin depender de APIs externas. Es adecuado por su tamano de ~9B y su orientacion conversacional.
+- Prototipado de aplicaciones de razonamiento en local: gracias a la naturaleza destilada en razonamiento del modelo base, puede emplearse para experimentar con cadenas de razonamiento y comparar el efecto de la cuantizacion (i1 frente a cuantizaciones estaticas) en tareas de logica y matematicas.
+- Analisis de imagenes en entornos sin conexion: si se descargan los ficheros mmproj del repositorio estatico, el modelo puede procesar imagenes junto con texto en despliegues locales, por ejemplo para describir capturas o extraer informacion de documentos escaneados.
+- Evaluacion de cuantizaciones para investigacion: el repositorio ofrece mas de veinte variantes de cuantizacion (desde IQ1_S de 2,8 GB hasta Q6_K), lo que lo convierte en un banco de pruebas ideal para estudiar el compromiso entre tamano, velocidad y calidad en modelos de ~9B.
+- Despliegue en equipos con VRAM limitada: las variantes IQ2_XXS (3,2 GB) e IQ3_XXS (4,0 GB) permiten ejecutar el modelo en GPU de 4-6 GB o incluso en CPU con llama.cpp, para tareas de generacion de texto de baja latencia en entornos domesticos.
+- Integracion en pipelines de inferencia compatibles con GGUF: al ser un GGUF estandar, puede servirse con llama.cpp, Ollama o servidores compatibles con la API de OpenAI (segun el tag endpoints_compatible), facilitando su sustitucion por otros modelos en aplicaciones existentes.
+- Generacion de texto en ingles para tareas creativas o de redaccion asistida: el modelo puede usarse como base para asistentes de escritura en ingles en entornos privados donde no se permite enviar datos a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización):
-  - IQ1_S / IQ1_M: ~3 GB (calidad muy degradada, solo para pruebas).
-  - IQ2_XXS a IQ2_M: ~3,2-3,7 GB.
-  - IQ3_XXS a Q3_K_L: ~4,0-5,0 GB.
-  - IQ4_XS a Q4_K_M: ~5,3-5,7 GB (recomendado para uso general).
-  - Q5_K_S: ~6,4 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090, A100/H100 para despliegues concurrentes. Cualquier GPU con ≥6 GB de VRAM puede ejecutar las variantes Q4.
-- ¿Cabe en GPU de consumo? Sí: las variantes IQ2/IQ3 caben en GPU de 6 GB; las Q4 en GPU de 8 GB; las Q5 en GPU de 8-12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con GGUF (por ejemplo, llama.cpp server o text-generation-webui). Para el formato original (no incluido en este repo) sería necesario transformers/TGI.
-- Latencia y throughput estimados: no disponibles (no publicados).
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache): aproximadamente 2,8 GB (IQ1_S), 3,7 GB (IQ2_M), 4,5 GB (IQ3_M), 5,3-5,7 GB (IQ4_XS / Q4_K_M, recomendado), 6,5-7 GB (Q5_K_M), y en torno a 8 GB para Q6_K. La KV cache anade memoria adicional proporcional a la longitud de contexto, que no se conoce.
+- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, GPU de consumo con 8 GB o mas (RTX 3060 Ti, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090) permiten cargar el modelo completo en VRAM. Para IQ2/IQ3, GPU de 4-6 GB (GTX 1660, RTX 3050) son suficientes. En servidores, A100, H100 o L40S ofrecen margen sobrado y mayor throughput.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 6-8 GB de VRAM usando cuantizaciones IQ3/IQ4; las cuantizaciones IQ1/IQ2 permiten incluso ejecucion parcial en CPU.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python o text-generation-webui. vLLM y TGI no soportan GGUF de forma nativa; para esos motores habria que usar el modelo base en formato transformers/safetensors.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Como referencia general para modelos de ~9B en Q4_K_M, una RTX 4090 suele superar ampliamente las decenas de tokens por segundo, pero no hay datos medidos para este modelo concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF (este) | ~8,95 B | no disponible | no disponible | GGUF (i1) | Cuantizaciones con imatrix, solo inglés |
-| Alternate-Qwen3.5-9B-Claude-4.6-Opus-GGUF (repo hermano) | ~8,95 B | no disponible | no disponible | GGUF (estático) | Mismo modelo, cuantizaciones sin imatrix |
-| Qwen3.5-9B (modelo base de la familia) | ~9 B | no disponible | no disponible | safetensors/GGUF | Modelo original de Qwen; referencia de calidad |
-| Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled | ~9 B | no disponible | enlazada en model card | safetensors | Destilación de razonamiento previa a la variante "Alternate" |
+| Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF (este) | ~9B | no disponible | no disponible (enlace a licencia del modelo original) | GGUF (i1 imatrix) | Cuantizacion de un modelo destilado de razonamiento; solo ingles; soporte de vision segun model card |
+| Modelo base: Alternate-Qwen3.5-9B-Claude-4.6-Opus | ~9B | no disponible | no disponible | transformers (safetensors) | Version sin cuantizar; mismo modelo, sin compresion |
+| Qwen3.5-9B (familia original) | ~9B | no disponible | no disponible | transformers, GGUF | Modelo base de la familia; el modelo destilado parte de el |
+| Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled (Jackrong) | ~9B | no disponible | enlace a LICENSE en el repo de Jackrong | transformers | Posible origen de la destilacion de razonamiento; la model card enlaza su licencia |
 
-La comparación cuantitativa con alternativas de la misma categoría (por ejemplo, Llama 3.1 8B o Mistral 7B) no es posible sin benchmarks publicados del modelo base ni de esta variante.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, formato y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifican arquitectura, contexto, datos de entrenamiento ni proceso de destilación, lo que dificulta evaluar su fiabilidad en producción.
-- Licencia no disponible: la model card enlaza a la licencia del modelo base (Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled) sin reproducirla; es imprescindible revisar ese enlace antes de cualquier uso comercial.
-- Solo inglés: el campo `language` declara únicamente "en"; el rendimiento en castellano no está verificado y probablemente sea deficiente.
-- Riesgo de alucinación: al ser un modelo destilado de trazas de razonamiento sin benchmarks, no hay garantías sobre la fidelidad de sus cadenas de pensamiento ni sobre la tasa de errores factuales.
-- Cuantizaciones extremas (IQ1, IQ2) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
-- Posibles sesgos heredados del modelo base y de los datos de destilación, no documentados.
-- El repositorio ocupa 110,2 GB, pero cada fichero individual es pequeño; conviene descargar solo la variante necesaria.
-- Sin garantías de soporte ni mantenimiento: el modelo tiene 54 descargas y 1 like en el momento de la consulta, lo que indica una adopción muy limitada.
+- Idioma: el repositorio declara unicamente ingles; el rendimiento en castellano u otros idiomas no esta garantizado y probablemente sea deficiente.
+- Licencia: los metadatos del repositorio no indican licencia; la model card enlaza a la licencia del modelo original (Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled). Antes de cualquier uso comercial es imprescindible revisar esa licencia, ya que las restricciones del modelo base se heredan.
+- Cuantizaciones de muy baja precision: las variantes IQ1_S, IQ1_M e IQ2_* estan marcadas por el propio autor como "for the desperate" o de calidad baja; pueden degradar notablemente el razonamiento y la coherencia. Para produccion se recomienda Q4_K_M o superior.
+- Riesgo de alucinacion: como todo modelo de ~9B, puede generar informacion falsa con seguridad; no se han publicado evaluaciones de fiabilidad.
+- Contexto desconocido: al no conocerse la longitud de contexto, no se puede garantizar el rendimiento en tareas de contexto largo; ademas, la KV cache aumenta el consumo de VRAM.
+- Modelo derivado y destilado: al tratarse de un modelo ajustado a partir de otro (y con nombre que referencia a Claude 4.6 Opus), su comportamiento puede diferir del Qwen3.5 original y no hay documentacion sobre el proceso de destilacion ni sobre posibles sesgos heredados.
+- Vision no verificada en este repositorio: la model card indica que es un modelo de vision, pero los ficheros mmproj no estan en este repositorio i1 sino en el estatico; sin ellos, no hay soporte de imagen.
+- Sin benchmarks: no hay datos publicados de MMLU, HumanEval, GSM8K ni similares para este modelo o sus cuantizaciones, por lo que las decisiones de adopcion deben basarse en evaluaciones propias.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF
+- Repositorio Hugging Face (este modelo): https://huggingface.co/mradermacher/Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj si existe): https://huggingface.co/mradermacher/Alternate-Qwen3.5-9B-Claude-4.6-Opus-GGUF
 - Modelo base: https://huggingface.co/Se7sinBlackbird/Alternate-Qwen3.5-9B-Claude-4.6-Opus
-- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/Alternate-Qwen3.5-9B-Claude-4.6-Opus-GGUF
-- Modelo de razonamiento destilado referenciado en la licencia: https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled
-- Licencia enlazada: https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled/blob/main/LICENSE
-- Página de descargas del autor: https://hf.tst.eu/model#Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Licencia enlazada en la model card: https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled/blob/main/LICENSE
+- Modelo de referencia de la licencia (Jackrong): https://huggingface.co/Jackrong/Qwen3.5-9B-Claude-4.6-Opus-Reasoning-Distilled
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Alternate-Qwen3.5-9B-Claude-4.6-Opus-i1-GGUF
+- Guia de uso de GGUF citada por el autor: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

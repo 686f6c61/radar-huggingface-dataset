@@ -2,85 +2,103 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-Heretic-Uncensored-GGUF es un repositorio que publica 27 cuantizaciones GGUF del modelo Muse-Glimmer-30B-Heretic-Uncensored, una derivación abliterada del modelo de visión-lenguaje Muse-Glimmer-30B de Meta Superintelligence Lab. La abliteración, aplicada con la herramienta Heretic v1.4.0, elimina los mecanismos de rechazo del modelo original, de modo que responde sin negativas ante contenido adulto o NSFW, propiedad verificada empíricamente por el autor. El conjunto de cuantizaciones cubre un rango de huella de memoria desde 6,53 GB (IQ1_S) hasta 55,73 GB (F16/BF16), lo que permite desplegarlo en hardware muy diverso, desde sistemas solo CPU hasta GPUs con 32 GB de VRAM.
+RVN Glimmer es una reedicion independiente en formato GGUF de un modelo multimodal de 30B de parametros, derivado del modelo base `meta-models/Muse-Glimmer-30B` y modificado por el usuario darkc0de mediante Heretic v1.4.0, una tecnica de abliteration que elimina las capas de rechazo del modelo. El repositorio, publicado por 0bserverx, distribuye 27 archivos GGUF con cuantizaciones que van desde 6,53 GB (IQ1_S) hasta 55,73 GB (F16/BF16), cubriendo desde sistemas solo-CPU hasta aceleradores de 32 GB de VRAM.
 
-El modelo base presenta una arquitectura transformer densa con encoder de percepción visual (ViT-G/14 de ~1,8B parámetros), atención GQA con solo 2 cabezas KV, ventana deslizante de 2048 tokens y contexto nativo de 131 072 tokens. Está licenciado bajo Apache 2.0, soporta entrada multimodal (texto e imagen) y salida de texto, con un vocabulario de 202 048 tokens. Todas las cuantizaciones sub-4 bits se calibraron con matriz de importancia (imatrix) para mitigar la degradación de calidad.
+El modelo combina un transformer causal denso con un codificador visual ViT-G/14 de aproximadamente 1,8B de parametros, lo que le permite procesar entradas de texto e imagen y generar texto. Su contexto alcanza los 131.072 tokens, con una atencion GQA de solo 2 cabezas KV que reduce drasticamente el tamano de la cache KV (52 KiB/token en FP16). La licencia es Apache 2.0 y el conocimiento declarado llega hasta enero de 2026.
+
+Su relevancia practica radica en la combinacion de tres factores: cuantizaciones sub-4-bit calibradas con importance matrix para hardware modesto, una ventana de contexto muy amplia con cache KV compacta, y la eliminacion verificada de rechazos en contenido adulto/NSFW, lo que lo hace atractivo para despliegues sin filtros de moderacion, con las advertencias legales y eticas que ello implica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal con encoder de percepcion (ViT-G/14, ~1,8B parametros) |
-| Parametros totales | 27 854 794 240 (safetensors); ~29,6B incluyendo el encoder de vision |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131 072+ tokens |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, TQ1_0, IQ3_XXS, IQ2_XXS, TQ2_0, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, F16, BF16 (27 archivos) |
-| Idiomas soportados | Ingles, multilingue |
+| Arquitectura | Transformer causal denso con Perception Encoder (ViT-G/14, ~1,8B) |
+| Parametros totales | ~29,6B (incluye codificador visual) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 131.072+ tokens |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, TQ1_0, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, TQ2_0, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, F16, BF16 |
+| Idiomas soportados | Ingles y multilingue (sin listado detallado de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (derivado de safetensors) |
+| Formato de pesos | GGUF (27 archivos; los originales en safetensors no se distribuyen en este repo) |
+
+Datos arquitectonicos adicionales: hidden size 6656, 52 capas, atencion GQA con 32 cabezas Q y 2 cabezas KV (ratio 16:1), ventana deslizante de 2048 con patron local:global 3:1, FFN SwiGLU con dimension intermedia 19.968, RoPE con theta 500.000 en capas locales, vocabulario de 202.048 tokens (200K BPE + 2.048 especiales).
 
 ## Arquitectura y entrenamiento
 
-El modelo base Muse-Glimmer-30B es un transformer denso causal con encoder de percepcion visual ViT-G/14 de aproximadamente 1,8B parametros. El componente de lenguaje tiene 52 capas, hidden size de 6656, FFN SwiGLU con dimension intermedia de 19 968, atencion GQA con 32 cabezas Q y 2 cabezas KV (ratio 16:1), y una ventana deslizante de 2048 tokens con un patron local:global de 3:1. El posicionamiento usa RoPE con theta 500 000 aplicado solo a capas locales. El vocabulario es de 202 048 tokens (200K BPE + 2048 especiales). El conocimiento del modelo base se corta el 4 de enero de 2026.
+La arquitectura es un transformer causal denso con atencion de queries agrupadas (GQA) muy agresiva: solo 2 cabezas KV frente a 32 cabezas Q, lo que produce una cache KV de 52 KiB/token en FP16 (26 KiB/token en Q8_0 y 13 KiB/token en Q4_0). Esta caracteristica explica que el modelo pueda operar con contextos de 64K usando menos de 2 GB adicionales de memoria. El codificador visual es un ViT-G/14 de aproximadamente 1,8B de parametros, y la codificacion posicional usa RoPE con theta 500.000 aplicado solo en las capas locales de un esquema de atencion mixto con ventana deslizante de 2048 tokens y patron 3:1 entre capas locales y globales.
 
-La derivacion Heretic-Uncensored se obtuvo mediante abliteracion con Heretic v1.4.0, una tecnica que modifica los pesos del modelo para eliminar la direccion de rechazo en el espacio de activaciones. El autor reporta una divergencia KL de 0,0743 respecto al modelo base, lo que indica una alteracion relativamente pequena de las capacidades generales. No se proporcionan datos sobre el dataset de entrenamiento del modelo base ni sobre el numero de tokens usados.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La modificacion principal respecto al base es la abliteration con Heretic v1.4.0, que reporta una divergencia KL de 0,0743 frente al modelo original. Todas las cuantizaciones sub-4-bit se calibraron con importance matrix sobre 128 fragmentos de `wiki.raw`, y la conversion se realizo con llama.cpp master (commit `030ebb5`), ya que las versiones previas a b10344 no soportan esta arquitectura.
 
 ## Capacidades
 
-- Entrada multimodal: acepta texto e imagenes, produce salida de texto.
-- Generacion de texto y razonamiento general sobre contenido visual y textual.
-- Soporte multilingue (ingles y otros idiomas, segun la etiqueta "multilingual").
-- Ausencia de rechazos ante contenido adulto o NSFW: el modelo responde sin negativas a peticiones de ese tipo, propiedad verificada empiricamente por el autor.
-- Contexto largo nativo de 131 072 tokens, util para dialogos extensos o analisis de documentos largos.
-- No se documenta soporte explicito de tool calling, function calling ni modo agente.
-- No se documenta modo de razonamiento especial (thinking mode) ni capacidades de audio.
+- Generacion de texto conversacional en ingles y otros idiomas (multilingue, sin listado detallado).
+- Comprension de imagenes: pipeline image-text-to-text con entrada de texto e imagen y salida de texto.
+- Contexto largo de 131.072+ tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Razonamiento y generacion de codigo: capacidades esperables en un modelo de 30B, aunque la model card no las detalla ni aporta benchmarks.
+- Sin rechazos en contenido adulto/NSFW (propiedad verificada empiricamente segun el autor).
+- Compatible con endpoints (`endpoints_compatible` en los tags) y con el ecosistema llama.cpp.
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Analisis de imagenes con contenido sensible o explicito: el modelo puede describir o interpretar imagenes sin aplicar filtros de contenido, lo que resulta util en investigacion academica sobre moderacion, psicologia o estudios de medios, donde se requiere analizar material sin censura previa.
-- Generacion de narrativa creativa adulta: escritores y creadores de contenido pueden usarlo para redactar ficcion erotica o guiones con libertad tematica, aprovechando la ausencia de rechazos y la capacidad de generar texto coherente en contextos largos.
-- Asistente de conversacion sin restricciones: en entornos controlados (por ejemplo, chatbots de rol o simulaciones de personajes), el modelo puede mantener dialogos multi-turno sobre temas tabu sin interrumpir con negativas, gracias a su contexto de 131K tokens.
-- Anotacion automatica de datasets visuales: el modelo puede generar descripciones detalladas de imagenes para construir datasets de entrenamiento, incluso cuando las imagenes contienen contenido que otros modelos se negarian a procesar.
-- Traduccion y transcripcion multimodal: al ser multilingue y aceptar imagenes, puede transcribir texto presente en fotografias o capturas de pantalla en varios idiomas, sin las restricciones tipicas de otros VLM.
-- Investigacion sobre alineacion y seguridad: dado que es un modelo abliterado, puede usarse como caso de estudio para analizar el impacto de la abliteracion en el comportamiento, la calidad de las respuestas y la divergencia respecto al modelo original.
+- Analisis de documentos extensos con imagenes: el contexto de 131.072 tokens permite procesar informes, contratos o manuales completos junto con diagramas y capturas, manteniendo coherencia entre secciones sin trocear el contenido.
+- Procesamiento de imagenes medicas o tecnicas en entornos controlados: el codificador ViT-G/14 permite describir y extraer informacion de radiografias, esquemas o fotografias de producto en pipelines internos.
+- Generacion creativa sin filtros de moderacion: el modelo esta disenado para produccion de ficcion adulta, guiones o contenido creativo donde otros modelos aplican rechazos, siempre que el despliegue cumpla la legalidad aplicable.
+- Despliegue en hardware de consumo: las cuantizaciones IQ2/IQ3 (7-12 GB) permiten ejecutar el modelo en GPU de 8-12 GB como RTX 3060 o 4060, y las IQ1 (6,5-7,2 GB) en sistemas solo-CPU con 8 GB de RAM.
+- Asistente conversacional local multi-turno: la cache KV compacta (13 KiB/token en Q4_0) permite mantener conversaciones de 64K tokens con menos de 1 GB extra de memoria, util para asistentes personales en equipos modestos.
+- Evaluacion de tecnicas de abliteration: el modelo sirve como referencia para investigar el impacto de Heretic v1.4.0 (KL de 0,0743) en la calidad y el comportamiento de rechazo de un modelo multimodal de 30B.
+- Prototipado de aplicaciones vision-language en llama.cpp: al ser GGUF nativo, se integra en aplicaciones de escritorio o servidores sin GPU mediante llama.cpp o servidores compatibles con endpoints.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona que la fidelidad de la variante Q4_K_S respecto a la referencia F16 se cuantifico mediante perplejidad a nivel de token sobre un conjunto de evaluacion fijo, pero no se reportan los valores numericos.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta la divergencia KL de 0,0743 de la abliteration respecto al base y menciona que la fidelidad de Q4_K_S frente a F16 se cuantifica mediante perplejidad a nivel de token, pero no incluye los valores numericos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin KV cache):
-  - IQ1_S / IQ1_M / TQ1_0: 6,5-7,2 GB, viable en sistemas con 8 GB de RAM o GPUs de 8 GB con cuantizaciones extremas.
-  - IQ2_XXS / IQ2_XS: 8,0-8,7 GB, viable en GPUs de 8 GB (RTX 3060/4060).
-  - IQ3_XXS / IQ3_XS: 7,3-12,0 GB, viable en GPUs de 10 GB.
-  - IQ3_S / Q3_K_S: ~12,5 GB, viable en GPUs de 12 GB (RTX 3060 12G).
-  - Q4_K_S / IQ4_XS: ~16,1 GB, viable en GPUs de 16 GB (RTX 4080).
-  - Q5_K_M / Q6_K: 19,8-22,9 GB, viable en GPUs de 24 GB (RTX 4090).
-  - Q8_0: 29,6 GB, viable en GPUs de 32 GB.
-  - F16 / BF16: 55,7 GB, requiere multiples GPUs o CPU con mucha RAM.
-- KV cache compacto gracias a GQA con 2 cabezas KV: 52 KiB/token en FP16, 26 KiB/token en Q8_0, 13 KiB/token en Q4_0. Para 64K de contexto, el cache KV ocupa entre 0,85 GB (Q4_0) y 1,7 GB (FP16).
-- GPUs recomendadas: RTX 3060/4060 (8 GB) para cuantizaciones IQ2, RTX 4080 (16 GB) para Q4_K_S, RTX 4090 (24 GB) para Q5_K_M o Q6_K, y A100/H100 de 32 GB para Q8_0.
-- Opciones de despliegue: llama.cpp (requiere build desde master, commit 030ebb5, ya que las versiones release anteriores a b10344 no soportan la arquitectura muse_glimmer). Tambien compatible con cualquier runtime que acepte GGUF, como Ollama o LM Studio, siempre que usen una build reciente de llama.cpp.
-- Latencia y throughput: no se proporcionan datos medidos. El rendimiento dependera de la cuantizacion, el hardware y la longitud de contexto.
+- VRAM estimada para inferencia (pesos + cache KV a 64K contexto, segun la guia del autor):
+
+| Hardware objetivo | Cuantizacion recomendada | Tamano de pesos | Factibilidad a 64K |
+|---|---|---|---|
+| CPU / solo RAM | IQ1_S / IQ1_M / TQ1_0 | 6,5-7,2 GB | Si, en 8 GB de RAM |
+| 8 GB VRAM (RTX 3060/4060) | IQ2_XXS / IQ2_XS | 8,0-8,7 GB | Si |
+| 10 GB VRAM | IQ3_XXS / IQ3_XS | 7,3-12,0 GB | Si |
+| 12 GB VRAM (RTX 3060 12G) | IQ3_S / Q3_K_S | 12,5 GB | Si |
+| 16 GB VRAM (RTX 4080) | Q4_K_S / IQ4_XS | 16,1 GB | Si |
+| 24 GB VRAM (RTX 4090) | Q5_K_M / Q6_K | 19,8-22,9 GB | Si |
+| 32 GB VRAM | Q8_0 | 29,6 GB | Si |
+| Referencia / benchmarking | F16 / BF16 | 55,7 GB | No aplica |
+
+- GPU recomendadas: RTX 3060/4060 (8 GB) con IQ2, RTX 3060 12G con IQ3/Q3, RTX 4080 (16 GB) con Q4, RTX 4090 (24 GB) con Q5/Q6, y aceleradores de 32 GB o mas con Q8_0.
+- Cache KV: 52 KiB/token en FP16, 26 KiB/token en Q8_0 y 13 KiB/token en Q4_0; a 64K tokens supone aproximadamente 1,7 GB (Q8_0) o 0,85 GB (Q4_0).
+- Opciones de despliegue: llama.cpp (requiere build master posterior a b10344 para esta arquitectura), servidores compatibles con endpoints y el ecosistema de cuantizacion GGUF; no se documenta soporte en vLLM ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones directas con otros modelos en la informacion proporcionada. Como referencia estructural, el modelo comparte tamano y arquitectura con otros VLM densos de ~30B parametros, como Llama 3.2 Vision (90B, pero con 11B y 90B de variantes) o Qwen2-VL (7B, 72B), pero no hay datos publicados que permitan una comparacion cuantitativa. La principal diferencia es su naturaleza abliterada, que lo posiciona en un nicho especifico de modelos sin censura, como los derivados de Llama-3-8B-Instruct-abliterated o Mistral-7B-Instruct-abliterated, aunque con capacidades multimodales y mayor tamano.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, el modelo base `meta-models/Muse-Glimmer-30B` comparte arquitectura, contexto y licencia, diferenciandose unicamente por la abliteration de Heretic v1.4.0 y el empaquetado en 27 cuantizaciones GGUF.
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| RVN Glimmer (este) | ~29,6B | 131.072+ | Apache 2.0 | GGUF (27 cuants) | Abliterated, sin rechazos NSFW |
+| Muse-Glimmer-30B (base) | ~29,6B | 131.072+ | Apache 2.0 | safetensors | Modelo original sin modificar |
+| Alternativas de 30B multimodal | No disponible | No disponible | No disponible | No disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Contenido sin filtrar: el modelo no tiene mecanismos de rechazo, por lo que puede generar respuestas con contenido explicito, ofensivo o ilegal en algunas jurisdicciones. Su uso en produccion requiere salvaguardas externas y una politica de uso clara.
-- Riesgo de alucinacion: al ser un modelo abliterado, la alteracion de pesos puede incrementar la probabilidad de respuestas factualmente incorrectas, especialmente en tareas de conocimiento general. No se han publicado evaluaciones de alucinacion.
-- Sesgos: no se han auditado los sesgos del modelo base ni de la version abliterada. Es probable que herede sesgos del dataset de entrenamiento original, que no se ha documentado.
-- Limitaciones de idioma: aunque se etiqueta como multilingue, la mayor parte de los datos de entrenamiento probablemente esten en ingles. El rendimiento en otros idiomas puede ser inferior.
-- Requisitos de compilacion: la arquitectura muse_glimmer no esta soportada en builds estables de llama.cpp anteriores a b10344; se requiere compilar desde la rama master, lo que puede complicar el despliegue en entornos de produccion.
-- Licencia Apache 2.0: permite uso comercial sin restricciones de atribucion, pero el modelo derivado puede estar sujeto a las condiciones del modelo base (tambien Apache 2.0). No obstante, el contenido generado puede tener implicaciones legales segun el contexto de uso.
-- Sin garantias de calidad: el autor no proporciona benchmarks ni evaluaciones de rendimiento mas alla de la perplejidad interna, por lo que el comportamiento en tareas especificas debe validarse antes de su adopcion.
+- La abliteration elimina los mecanismos de rechazo del modelo, lo que puede aumentar la probabilidad de generar contenido danino, ilegal o inapropiado; el despliegue en produccion exige moderacion externa y cumplimiento legal.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano, agravado por la ausencia de benchmarks publicados que permitan estimar su fiabilidad.
+- La cuantizacion IQ1_S (6,53 GB) y otras sub-2-bit implican perdidas de calidad significativas; el autor solo documenta la calibracion con imatrix, sin valores de perplejidad publicados.
+- La model card no detalla los idiomas multilingues soportados ni su calidad relativa frente al ingles.
+- No se documenta soporte de tool calling ni de modo de razonamiento, lo que limita su uso en pipelines de agentes sin capas adicionales.
+- El modelo requiere una build master de llama.cpp posterior a b10344; las versiones estables anteriores no soportan la arquitectura.
+- El repositorio ocupa 769,6 GB por alojar las 27 cuantizaciones; la descarga completa no es practica para la mayoria de usuarios.
+- El conocimiento declarado llega hasta enero de 2026; no hay garantia de actualizacion posterior.
+- La licencia Apache 2.0 permite uso comercial, pero el contenido generado sin filtros puede incumplir normativas sectoriales o legales segun la jurisdiccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/0bserverx/Muse-Glimmer-30B-Heretic-Uncensored-GGUF
-- Modelo base (Meta Superintelligence Lab): https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Modelo base: `meta-models/Muse-Glimmer-30B` (referenciado en la model card; sin URL directa en la informacion disponible)
+- Perfil del modificador: https://huggingface.co/darkc0de
 - Proyecto Heretic: https://heretic-project.org/
-- Modelo abliterado de darkc0de: https://huggingface.co/darkc0de/Muse-Glimmer-30B-heretic
+- Repositorio llama.cpp (herramientas de conversion y cuantizacion): no disponible en la informacion proporcionada

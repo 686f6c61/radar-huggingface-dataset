@@ -5,7 +5,7 @@
   "author": "subtitleking",
   "url": "https://huggingface.co/subtitleking/eek-whisper-turbo-ro-en-onnx",
   "created_at": "2026-11-08T12:04:29.000Z",
-  "updated_at": "2026-11-08T12:06:54.000Z",
+  "updated_at": "2026-12-18T20:54:26.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 23,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

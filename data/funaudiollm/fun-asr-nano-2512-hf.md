@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Fun-ASR-Nano-2512-hf es la version compatible con Hugging Face Transformers del modelo de reconocimiento automatico del habla (ASR) Fun-ASR-Nano-2512, desarrollado por FunAudioLLM (vinculado al proyecto QwenAudio). Se trata de un modelo end-to-end de tipo speech-seq2seq que transcribe audio a texto en chino, ingles y japones, con cobertura en chino de 7 grupos dialectales y 26 acentos regionales.
+Fun-ASR-Nano-2512-hf es la versión compatible con Hugging Face Transformers del modelo de reconocimiento automático del habla (ASR) Fun-ASR-Nano-2512, desarrollado por FunAudioLLM. Se trata de un modelo end-to-end de tipo encoder-decoder para transcripción de audio, con 829,8 millones de parámetros totales y pesos en formato safetensors. Su entrenamiento se realizó sobre decenas de millones de horas de habla real, según la model card del autor.
 
-El checkpoint cuenta con aproximadamente 829,8 millones de parametros y un tamano de repositorio de 10,6 GB, y ha sido entrenado sobre decenas de millones de horas de habla real. Su relevancia actual radica en que ofrece una ruta de uso nativa con `transformers` (5.17.0) sin necesidad de clonar el repositorio ni de `trust_remote_code=True`, ademas de soportar prompts contextuales y hotwords para transcripcion de dominio especifico.
+El checkpoint cubre chino, inglés y japonés, e incluye en el chino 7 grupos de dialectos y 26 acentos regionales. Para reconocimiento en 31 idiomas, el autor remite a un checkpoint separado (Fun-ASR-MLT-Nano-2512). La versión `-hf` no requiere clonar repositorios ni usar `trust_remote_code=True`, lo que simplifica su integración en pipelines de Transformers 5.17 o superior.
 
-Se distribuye bajo licencia Apache 2.0, lo que facilita su adopcion comercial, y dispone de un checkpoint hermano (Fun-ASR-MLT-Nano-2512) para reconocimiento en 31 idiomas.
+Es relevante ahora porque ofrece un modelo ASR multilingüe con licencia Apache 2.0, pesos abiertos y soporte nativo en Transformers, además de funcionalidades de prompting contextual y hotwords para transcripción de dominio específico. El repositorio acumula más de 36.000 descargas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Speech-seq2seq end-to-end (AutoModelForSpeechSeq2Seq) |
-| Parametros totales | 829.791.840 (~829,8 M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el ejemplo oficial usa float32 en CPU; se mencionan artefactos vLLM/GGUF como formatos distintos) |
-| Idiomas soportados | zh (chino, con 7 grupos dialectales y 26 acentos regionales), en (ingles), ja (japones), yue (cantonés) |
+| Arquitectura | Encoder-decoder para speech-to-text (clase `AutoModelForSpeechSeq2Seq`, tipo `fun_asr_nano`) |
+| Parametros totales | 829.791.840 (aproximadamente 830 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (el autor menciona checkpoints GGUF y vLLM con formatos distintos, sin detallar tipos) |
+| Idiomas soportados | Chino (7 grupos de dialectos, 26 acentos regionales), ingles, japones y cantonés (tag `yue`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (libreria `transformers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de speech-seq2seq end-to-end, cargable mediante `AutoModelForSpeechSeq2Seq` y `AutoProcessor` en Transformers. El extractor de caracteristicas nativo utiliza `torchaudio.compliance.kaldi.fbank`, lo que exige versiones emparejadas de `torch` y `torchaudio` (el entorno verificado emplea torch 2.10.0 y torchaudio 2.10.0). La entrada de audio se procesa a 16 kHz y el modelo genera tokens de texto a partir de la peticion de transcripcion construida por la plantilla de chat del checkpoint.
+El modelo sigue una arquitectura encoder-decoder para reconocimiento de voz end-to-end, implementada en la clase `AutoModelForSpeechSeq2Seq` de Transformers. El extractor de características utiliza `torchaudio.compliance.kaldi.fbank` con frecuencia de muestreo de entrada de 16 kHz. La model card no detalla el número de capas, dimensiones ocultas ni el mecanismo de atención concreto.
 
-El entrenamiento se realizo sobre decenas de millones de horas de habla real, segun indica la model card. No se detallan en la informacion disponible la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. Como innovacion practica, el modelo admite informacion contextual mediante el campo `prompt` y sugerencias lexicas mediante `keywords` (hotwords), que la plantilla de chat integra en la instruccion completa; la propia model card advierte que los hotwords son sugerencias y no imponen un vocabulario obligatorio.
+El entrenamiento se realizó sobre decenas de millones de horas de habla real, según indica el autor. No se especifica en la información disponible la composición exacta del dataset, el número de tokens de audio ni si se aplicaron técnicas de RLHF o DPO. Como innovación práctica, el checkpoint incorpora una plantilla de chat que permite pasar instrucciones de transcripción, contexto (`prompt`) y hotwords (`keywords`) al procesador mediante `apply_transcription_request`. El autor advierte que las hotwords son sugerencias y no un vocabulario forzado: en una prueba con muestra china emparejada, la keyword candidata no forzó la ortografía solicitada en la salida.
 
 ## Capacidades
 
-- Transcripcion de voz a texto end-to-end en chino, ingles, japones y cantonés.
-- Cobertura amplia del chino: 7 grupos dialectales y 26 acentos regionales.
-- Seleccion de idioma mediante codigos ISO, nombres completos en ingles o nombres en chino (`中文`, `英文`, `日文`).
-- Transcripcion contextualizada mediante `prompt` (informacion de dominio) y `keywords` (hotwords).
-- Procesamiento por lotes con entradas de distinta longitud (padding configurable en `text_kwargs`).
-- Carga de audio desde URL con remuestreo automatico a 16 kHz.
-- Ejecucion en CPU sin `trust_remote_code`, con soporte GPU sujeto a validacion propia.
-- No se documentan capacidades de vision, audio generativo ni tool calling en la informacion disponible.
+- Transcripción de voz a texto end-to-end en chino, inglés, japonés y cantonés.
+- Cobertura del chino con 7 grupos de dialectos y 26 acentos regionales.
+- Selección de idioma mediante códigos ISO, nombres completos en inglés o nombres en chino (`中文`, `英文`, `日文`).
+- Prompting contextual: el campo `prompt` permite aportar información de dominio para orientar la transcripción.
+- Hotwords mediante el campo `keywords` para sesgar la transcripción hacia términos específicos (con la advertencia de que son sugerencias, no vocabulario impuesto).
+- Procesamiento por lotes de audios de distinta duración mediante `padding` en `text_kwargs`.
+- Carga de audio desde URL con remuestreo automático a 16 kHz.
+- Ejecución en CPU y GPU sin `trust_remote_code=True`.
+- No se mencionan capacidades de visión, audio generativo, tool calling ni modo de razonamiento.
 
 ## Casos de uso
 
-- Subtitulado y transcripcion de contenido audiovisual en chino, ingles y japones: el modelo genera transcripciones directas desde audio a 16 kHz, adecuado para pipelines de postproduccion donde se necesita cubrir varios idiomas con un unico checkpoint.
-- Atencion al cliente con grabaciones telefonicas: la cobertura de 26 acentos regionales y 7 grupos dialectales del chino permite transcribir llamadas de usuarios de distintas regiones sin modelos especificos por acento.
-- Actas y notas de reuniones multilingues: el soporte de zh, en y ja con seleccion explicita de idioma facilita la generacion de actas en equipos internacionales.
-- Transcripcion de dominio especifico con prompts contextuales: en ambitos como legal, medico o tecnico, se puede pasar contexto con `prompt` y terminos con `keywords` para orientar la transcripcion, evaluando su efecto sobre grabaciones representativas.
-- Procesamiento por lotes de archivos de audio: la API de processor admite lotes con padding, util para transcribir volumenes grandes de grabaciones en servidores CPU o GPU.
-- Integracion en aplicaciones de accesibilidad: conversion de voz a texto en tiempo casi real para subtitulado en directo, con despliegue en CPU para entornos sin GPU.
-- Analisis de contenido en cantonés: el soporte de `yue` permite transcribir material en cantonés, un idioma con menos cobertura en modelos ASR genericos.
+- Transcripción de reuniones y llamadas multilingües: el modelo acepta audio de hasta 60 segundos por lote (1-4 archivos) según la guía del autor, y permite pasar contexto de dominio con `prompt` para mejorar la precisión en jerga corporativa. Es adecuado por su soporte nativo de chino, inglés y japonés en un único checkpoint.
+- Subtitulado de contenido audiovisual: la transcripción end-to-end con selección de idioma por código ISO facilita generar subtítulos para vídeos en inglés, chino o japonés, y el modo por lotes permite procesar varias pistas cortas en una sola pasada.
+- Atención al cliente con grabaciones telefónicas: el modelo puede transcribir llamadas con acentos regionales chinos (26 acentos cubiertos) y usar hotwords para nombres de productos o términos internos, aunque el autor recomienda evaluar los términos de dominio sobre grabaciones representativas antes de asumir mejoras.
+- Dictado y notas de voz en aplicaciones: con aproximadamente 830 M de parámetros y ejecución en CPU verificada con Transformers 5.17, el modelo es viable para transcripción local en dispositivos sin GPU dedicada, usando `torch.set_num_threads(4)` en el ejemplo oficial.
+- Análisis de contenido en centros de datos de habla china: la cobertura de 7 grupos de dialectos y 26 acentos regionales lo hace adecuado para transcribir audios de distintas regiones sin necesidad de modelos separados por dialecto.
+- Pipelines de investigación en ASR: al ser compatible con `AutoProcessor` y `AutoModelForSpeechSeq2Seq` sin código remoto, se integra directamente en flujos de evaluación con Hugging Face `pipeline()` (el autor recomienda el ejemplo `any-to-any` con mensajes estructurados de audio e idioma en lugar del snippet genérico `automatic-speech-recognition`).
+- Transcripción de dominio específico con contexto: el campo `prompt` permite describir el tema del audio (por ejemplo, una historia tribal con un jefe y un chico, en el ejemplo oficial) para orientar la decodificación.
 
 ## Benchmarks y rendimiento
 
@@ -54,42 +55,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: con 829,8 M de parametros en float32, los pesos ocupan aproximadamente 3,3 GB; en float16 o bfloat16, en torno a 1,7 GB (estimacion a partir del numero de parametros, no confirmada en la model card).
-- GPU recomendadas: no disponible en la informacion proporcionada; la model card indica que la colocacion en GPU, los backends de atencion y la precision mixta requieren validacion propia.
-- GPU de consumo: por tamano, el modelo cabe en GPUs de consumo de 8 GB o superiores en float16, aunque este dato no esta verificado oficialmente.
-- Despliegue: ruta oficial con `transformers==5.17.0` y `AutoModelForSpeechSeq2Seq` en CPU (entorno verificado: Linux x86-64, Python 3.12, torch 2.10.0+cpu, torchaudio 2.10.0+cpu). La model card menciona artefactos vLLM y GGUF como formatos distintos no intercambiables; no se detallan instrucciones de despliegue para ellos.
-- Latencia y throughput: no disponible. El ejemplo oficial usa `torch.set_num_threads(4)` y `max_new_tokens=128` para un clip corto, sin cifras de rendimiento publicadas.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 829,8 M de parámetros, en fp32 los pesos ocupan aproximadamente 3,3 GB; en fp16/bf16 aproximadamente 1,7 GB, pero estos cálculos no aparecen en la model card.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Ejecución en CPU: verificada oficialmente con Transformers 5.17.0 y 5.27.1 en Linux x86-64, con PyTorch y TorchAudio en build CPU y `torch.set_num_threads(4)` en el ejemplo.
+- Opciones de despliegue: Transformers nativo (`AutoProcessor` + `AutoModelForSpeechSeq2Seq`), `pipeline()` con el ejemplo `any-to-any`, y el autor menciona que existen checkpoints para vLLM y GGUF en formatos distintos al `-hf`.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Fun-ASR-Nano-2512-hf | ~829,8 M | zh (7 dialectos, 26 acentos), en, ja, yue | Apache 2.0 | Hugging Face, transformers |
-| Fun-ASR-MLT-Nano-2512 | no disponible | 31 idiomas | no disponible | Hugging Face |
-| Fun-ASR-Nano-2512 (original) | no disponible | zh, en, ja | no disponible | Hugging Face (formato toolkit) |
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada. El único modelo relacionado mencionado por el autor es Fun-ASR-MLT-Nano-2512, checkpoint separado para reconocimiento en 31 idiomas (frente a los 4 idiomas de este checkpoint).
 
-La comparativa se limita a los checkpoints de la misma familia mencionados en la model card; no se dispone de datos de benchmarks ni de especificaciones de modelos ASR de terceros en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Fun-ASR-Nano-2512-hf | 829,8 M | No disponible | No disponible | Apache 2.0 | Hugging Face (Transformers) |
+| Fun-ASR-MLT-Nano-2512 | No disponible | No disponible | No disponible | No disponible | Hugging Face |
+| Fun-ASR-Nano-2512 (original) | No disponible | No disponible | No disponible | No disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Los hotwords (`keywords`) son sugerencias y no fuerzan el vocabulario: la model card documenta un caso en chino donde la palabra clave candidata no aparecio en la salida. Hay que evaluar nombres y terminos de dominio sobre grabaciones representativas.
-- El ejemplo generico de `automatic-speech-recognition` de la seccion "Use this model" puede fallar; se recomienda seguir el ejemplo `any-to-any` con mensajes estructurados de audio e idioma.
-- El limite de `max_new_tokens=128` del ejemplo oficial puede truncar transcripciones largas.
-- Para arrays locales hay que remuestrear explicitamente a 16 kHz y definir una politica de canal mono antes de etiquetar la frecuencia de muestreo.
-- Se requiere emparejar versiones de `torch` y `torchaudio` (entorno verificado: 2.10.0); no se recomienda actualizar in situ un entorno FunASR o vLLM existente.
-- Los lotes vacios (`audio=[]`) provocaron un `IndexError` en un entorno historico (`fc501`); hay que rechazar lotes vacios antes de llamar al processor.
-- La colocacion en GPU, los backends de atencion y la precision mixta no estan validados oficialmente.
-- No se dispone de informacion sobre sesgos, tasas de alucinacion ni limites de contexto.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de atribucion.
+- La model card advierte que el snippet genérico `automatic-speech-recognition` de `pipeline()` puede fallar durante la transcripción; el autor recomienda usar el ejemplo `any-to-any` con mensajes estructurados de audio e idioma.
+- El límite de `max_new_tokens=128` del ejemplo oficial puede truncar transcripciones largas.
+- Las hotwords (`keywords`) son sugerencias y no un vocabulario impuesto: en una prueba con muestra china emparejada, la keyword candidata no forzó la ortografía solicitada en la salida. El autor recomienda evaluar nombres y términos de dominio sobre grabaciones representativas en lugar de asumir que los campos de prompt mejoran la precisión.
+- Para audio local en arrays, es necesario remuestrear explícitamente y elegir una política de canal mono antes de etiquetar la frecuencia de muestreo.
+- Se observó un `IndexError` upstream con `audio=[]` en el entorno histórico `fc501`; el autor indica rechazar lotes vacíos antes de llamar al procesador.
+- El modelo no cubre 31 idiomas: para eso existe un checkpoint separado (Fun-ASR-MLT-Nano-2512).
+- No se dispone de información sobre sesgos conocidos, riesgo de alucinación ni latencia en producción.
+- Los checkpoints de toolkit, vLLM y GGUF usan formatos distintos al checkpoint `-hf`.
+- La licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones adicionales en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512-hf
-- Checkpoint original: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
-- Checkpoint multilingue (31 idiomas): https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512
+- Modelo original: https://huggingface.co/FunAudioLLM/Fun-ASR-Nano-2512
+- Checkpoint multilingüe (31 idiomas): https://huggingface.co/FunAudioLLM/Fun-ASR-MLT-Nano-2512
 - Repositorio GitHub: https://github.com/QwenAudio/Fun-ASR
-- Guia para CPU (ingles): https://www.funasr.com/en/docs/native-transformers.html
-- Guia en chino: https://www.funasr.com/docs/native-transformers.html
-- Ejemplo con `pipeline()`: https://github.com/QwenAudio/Fun-ASR/tree/927dfe04b2afe1f8ae22a966e4d94cbeb645395f/examples/transformers#use-the-transformers-pipeline-api
-- Organizacion FunAudioLLM: https://github.com/FunAudioLLM
+- Guía CPU (inglés): https://www.funasr.com/en/docs/native-transformers.html
+- Guía de inicio (chino): https://www.funasr.com/docs/native-transformers.html
+- Ejemplo `any-to-any` para `pipeline()`: https://github.com/QwenAudio/Fun-ASR/tree/927dfe04b2afe1f8ae22a966e4d94cbeb645395f/examples/transformers#use-the-transformers-pipeline-api
+- Ejemplos con grabaciones locales y lotes: https://github.com/QwenAudio/Fun-ASR/tree/927dfe04b2afe1f8ae22a966e4d94cbeb645395f/examples/transformers#your-recordings-and-batches
+- Organización FunAudioLLM: https://github.com/FunAudioLLM
 - Paper (arXiv): https://arxiv.org/abs/2509.12508

@@ -2,100 +2,113 @@
 
 ## Resumen
 
-Xylolabs/Qwen3.6-35B-A3B-GGUF es una coleccion de pesos cuantizados en formato GGUF del modelo Qwen/Qwen3.6-35B-A3B, generada por Xylolabs para su ejecucion con llama.cpp y otros motores compatibles con GGUF. El modelo base es un transformer Qwen de 34.660.610.688 parametros (aproximadamente 34,66 mil millones) con arquitectura MoE (denominacion A3B, con aproximadamente 3 mil millones de parametros activos por token segun la nomenclatura del modelo base). Esta ficha describe la version cuantizada publicada por Xylolabs, no el modelo original en BF16.
+Xylolabs/Qwen3.6-35B-A3B-GGUF es la coleccion de pesos cuantizados en formato GGUF del modelo Qwen/Qwen3.6-35B-A3B, publicada por Xylolabs Inc. para su uso con llama.cpp. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 34.660.610.688 parametros totales segun los metadatos del Hub, aunque la nomenclatura "A3B" indica aproximadamente 3.000 millones de parametros activos por token, lo que permite una inferencia mucho mas rapida que un modelo denso del mismo tamano.
 
-El repositorio ofrece un abanico amplio de cuantizaciones, desde IQ2_M (11,523 GB) hasta Q8_0 (36,845 GB), con tablas de fidelidad frente a BF16 medidas en una NVIDIA H200 con llama.cpp (`-ngl 99`) sobre WikiText-2, conversacion y texto reservado. Esto lo convierte en una opcion practica para desplegar un modelo de ~35B en hardware con VRAM limitada, eligiendo el equilibrio entre tamano y perdida de calidad (KL media).
+El repositorio ofrece mas de una veintena de variantes de cuantizacion (desde IQ1_S de 7,484 GB hasta Q8_0 de 36,845 GB), cada una acompanada de metricas de fidelidad respecto al GGUF BF16 del mismo modelo medidas en WikiText-2 y en texto retenido. Esta informacion de calidad por tamano es util para elegir el compromiso entre huella de memoria y perdida de precision.
 
-La relevancia actual radica en que permite ejecutar localmente un modelo de gran tamano con cuantizaciones por debajo de 4,5 bits por peso (IQ2_M, Q2_K, IQ3_XXS) para entornos con poca memoria, y cuantizaciones de alta fidelidad (Q6_K, Q8_0) para servidores. La licencia Apache-2.0 facilita el uso comercial, y el soporte declarado de ingles y coreano cubre escenarios bilingues concretos.
+La relevancia actual radica en que permite ejecutar un modelo de ~35B parametros con arquitectura MoE en hardware de consumo y en servidores moderados mediante llama.cpp, con licencia Apache-2.0 y soporte de ingles y coreano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen con arquitectura MoE (denominacion A3B del modelo base) |
-| Parametros totales | 34.660.610.688 (~34,66B) |
-| Parametros activos | ~3B (segun la nomenclatura A3B del modelo base; no confirmado en la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ2_M, Q2_K, IQ3_XXS, Q3_K_M, IQ4_XS-Q8_0, Q4_K-Q8_0, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (y otras en la pestana Files) |
-| Idiomas soportados | Ingles (en), coreano (ko) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), segun la nomenclatura del modelo base |
+| Parametros totales | 34.660.610.688 |
+| Parametros activos | no disponible (la nomenclatura "A3B" sugiere ~3B activos, dato no confirmado en la informacion) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_S, IQ2_XXS, IQ2_XS, IQ2_M, Q2_K, IQ3_S, IQ3_XXS, IQ3_M, Q4_K_S, Q3_K_M, IQ4_NL, IQ4_XS-Q8_0, Q4_K-Q8_0, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | en, ko |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.6-35B-A3B emplea una arquitectura transformer con mezcla de expertos (MoE), segun indica la nomenclatura A3B del identificador. El repositorio de Xylolabs no documenta detalles del entrenamiento original (numero de tokens, composicion del dataset, fases de RLHF/DPO), por lo que esa informacion debe consultarse en la model card del modelo base. No se dispone de datos sobre innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, etc.) en la informacion proporcionada.
+La model card de esta ficha describe unicamente el proceso de cuantizacion, no la arquitectura ni el entrenamiento del modelo base. Por la nomenclatura Qwen3.6-35B-A3B y los metadatos del Hub (34.660.610.688 parametros totales), se trata de un transformer Mixture-of-Experts con un total de ~35B parametros y un subconjunto activo de aproximadamente 3B por token, segun la convencion de nombres del autor original. No se dispone en la informacion proporcionada de detalles sobre numero de capas, dimensiones de atencion, numero de expertos, composicion del dataset de entrenamiento, numero de tokens vistos ni si se aplicaron tecnicas de RLHF o DPO.
 
-La contribucion tecnica de este repositorio es la cuantizacion: se han generado pesos GGUF con diferentes esquemas (K-quants, I-quants y combinaciones mixtas como IQ4_XS-Q8_0 o Q4_K-Q8_0), acompanados de una evaluacion de fidelidad frente a BF16 mediante divergencia KL media sobre WikiText-2, conversacion y texto reservado, medida en NVIDIA H200 con llama.cpp y `-ngl 99`. Las cuantizaciones marcadas con asterisco estan por debajo de 4,5 bits por peso y se orientan a entornos con memoria limitada.
+El trabajo tecnico de este repositorio es la cuantizacion. La model card indica el uso de imatrix (etiqueta "imatrix" en el Hub) y publica metricas de divergencia KL frente al GGUF BF16 del mismo modelo, evaluadas sobre WikiText-2 (80 chunks) y texto retenido (40 chunks). Las cuantizaciones de mayor calidad (Q8_0, Q6_K, Q5_K_M, Q4_K_M) muestran valores de KL medio por debajo de 0,02, mientras que las variantes IQ1 e IQ2 de menor tamano superan 0,3-0,9, lo que cuantifica la perdida de fidelidad en los extremos de compresion.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles y coreano.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen3.6-35B-A3B (no detallados en la informacion disponible).
-- Compatibilidad con llama.cpp mediante el formato GGUF y ejecucion con `llama-cli -m <archivo>.gguf -ngl 99`.
-- Compatibilidad declarada con endpoints (`endpoints_compatible` en los tags del Hub).
-- Capacidad multilingue limitada a ingles y coreano segun los metadatos.
-- No se documentan en la informacion disponible capacidades de tool calling, agentes, vision, audio ni modo de razonamiento explicito (etiquetas think).
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen3.6, no detalladas en la model card de esta cuantizacion.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a los idiomas declarados (en, ko).
+- Capacidades especiales (modo thinking, vision, audio): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU consumer: usando Q4_K_M (22,123 GB) o IQ4_XS-Q8_0 (19,536 GB) se puede ejecutar el modelo con llama.cpp en GPUs de 24 GB (por ejemplo, RTX 4090) con offload completo (`-ngl 99`), manteniendo una KL media de 0,014858 y 0,019853 respectivamente frente a BF16.
-- Servidores con VRAM muy limitada: las variantes IQ2_M (11,523 GB) y Q2_K (12,291 GB) permiten cargar el modelo en GPUs de 12-16 GB, aceptando una perdida de fidelidad mayor (KL media 0,141775 y 0,117136) para tareas de generacion menos sensibles a la precision.
-- Asistentes conversacionales bilingues ingles-coreano: el modelo base y sus cuantizaciones declaran soporte de ambos idiomas, adecuado para atencion al cliente o chatbots en esos mercados.
-- Evaluacion e investigacion de cuantizacion: el repositorio incluye tablas de KL media, KL por dominio (WikiText-2, chat, held-out) y graficas de top-1 match frente a tamano, utiles para estudiar el compromiso entre compresion y calidad en modelos MoE de ~35B.
-- Integracion en pipelines de inferencia basados en llama.cpp: al ser GGUF, puede servirse con llama.cpp server o envoltorios compatibles (Ollama, entre otros) para prototipos y pruebas de concepto.
-- Generacion de texto en entornos sin acceso a la nube: al ejecutarse localmente con llama.cpp, permite procesar texto sensible sin enviar datos a servicios externos, con la cuantizacion Q6_K (29,308 GB) o Q8_0 (36,845 GB) para maxima fidelidad.
+- Inferencia local en estaciones de trabajo con GPU de consumo: con las variantes Q4_K_M (22,123 GB) o Q3_K_M (16,839 GB) el modelo cabe en tarjetas de 24 GB o 16 GB respectivamente, permitiendo ejecutar un MoE de ~35B en local con llama.cpp y `-ngl 99`.
+- Servidores de bajo presupuesto con CPU y GPU mixtas: las variantes IQ3_M (15,440 GB) o IQ2_M (11,523 GB) reducen la huella de memoria a niveles compatibles con equipos de 16 GB de RAM/VRAM, a costa de un KL medio de 0,09-0,17.
+- Asistentes conversacionales en ingles y coreano: el modelo esta etiquetado como "conversational" y soporta ambos idiomas, lo que lo hace adecuado para chatbots y atencion al cliente en esos mercados.
+- Evaluacion y prototipado de aplicaciones basadas en Qwen3.6: al ser una cuantizacion del modelo oficial, permite probar prompts, plantillas y flujos de generacion antes de desplegar la version BF16 en produccion.
+- Despliegue en entornos con restricciones de memoria: la tabla de KL por tamano permite seleccionar la cuantizacion minima que cumple un umbral de calidad (por ejemplo, Q4_K_M con KL medio 0,0167 o Q5_K_M con 0,0098) segun el presupuesto de VRAM.
+- Integracion en pipelines de llama.cpp y servidores compatibles con la API de OpenAI: el tag "endpoints_compatible" indica que el repositorio esta preparado para endpoints compatibles, lo que facilita su uso en infraestructuras existentes.
+- Generacion de codigo y texto tecnico: siempre que se valide la calidad de la cuantizacion elegida, el modelo base Qwen3.6 esta orientado a tareas de generacion de codigo y razonamiento, aunque la model card de esta cuantizacion no aporta benchmarks especificos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El repositorio si publica metricas de fidelidad de la cuantizacion frente a BF16 (divergencia KL media y por dominio) medidas en NVIDIA H200 con llama.cpp (`-ngl 99`):
+La model card no publica benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.). Publica unicamente metricas de fidelidad de la cuantizacion frente al GGUF BF16 del mismo modelo:
 
-| Cuantizacion | Tamano | KL media | Wiki KL | Chat KL | Held KL |
-|---|---:|---:|---:|---:|---:|
-| IQ2_M* | 11,523 GB | 0,141775 | 0,134445 | 0,086403 | 0,204478 |
-| Q2_K* | 12,291 GB | 0,117136 | 0,107824 | 0,071933 | 0,171652 |
-| IQ3_XXS* | 13,211 GB | 0,081447 | 0,068922 | 0,043709 | 0,131711 |
-| Q3_K_M* | 16,839 GB | 0,035828 | 0,030494 | 0,022506 | 0,054484 |
-| IQ4_XS-Q8_0* | 19,536 GB | 0,019853 | 0,017360 | 0,012276 | 0,029922 |
-| Q4_K-Q8_0 | 20,543 GB | 0,018408 | 0,015488 | 0,011777 | 0,027959 |
-| Q4_K_M | 22,123 GB | 0,014858 | 0,012551 | 0,011227 | 0,020796 |
-| Q5_K_M | 26,456 GB | 0,008724 | 0,007332 | 0,006504 | 0,012336 |
-| Q6_K | 29,308 GB | 0,006908 | 0,006163 | 0,004780 | 0,009782 |
-| Q8_0 | 36,845 GB | 0,004220 | 0,003856 | 0,003284 | 0,005521 |
+| Cuantizacion | Tamano | Mean KL | Wiki KL | Held KL |
+|---|---:|---:|---:|---:|
+| IQ1_S | 7,484 GB | 0,939220 | 0,924784 | 0,953655 |
+| IQ1_M | 8,239 GB | 0,689175 | 0,673380 | 0,704971 |
+| IQ2_S | 9,421 GB | 0,586840 | 0,566083 | 0,607598 |
+| IQ2_XXS | 9,497 GB | 0,433666 | 0,399560 | 0,467771 |
+| IQ2_XS | 10,507 GB | 0,327593 | 0,289048 | 0,366138 |
+| IQ2_M | 11,523 GB | 0,169461 | 0,134445 | 0,204478 |
+| Q2_K | 12,291 GB | 0,139738 | 0,107824 | 0,171652 |
+| IQ3_S | 13,002 GB | 0,381751 | 0,361903 | 0,401599 |
+| IQ3_XXS | 13,211 GB | 0,100317 | 0,068922 | 0,131711 |
+| IQ3_M | 15,440 GB | 0,093946 | 0,076887 | 0,111004 |
+| Q4_K_S | 16,490 GB | 0,309144 | 0,282544 | 0,335743 |
+| Q3_K_M | 16,839 GB | 0,042489 | 0,030494 | 0,054484 |
+| IQ4_NL | 18,029 GB | 0,216909 | 0,187941 | 0,245876 |
+| IQ4_XS-Q8_0 | 19,536 GB | 0,023641 | 0,017360 | 0,029922 |
+| Q4_K-Q8_0 | 20,543 GB | 0,021723 | 0,015488 | 0,027959 |
+| Q4_K_M | 22,123 GB | 0,016674 | 0,012551 | 0,020796 |
+| Q5_K_M | 26,456 GB | 0,009834 | 0,007332 | 0,012336 |
+| Q6_K | 29,308 GB | 0,007973 | 0,006163 | 0,009782 |
+| Q8_0 | 36,845 GB | 0,004688 | 0,003856 | 0,005521 |
 
-Las cuantizaciones con asterisco estan por debajo de 4,5 bits por peso y se destinan a configuraciones con memoria limitada. El repositorio remite a BENCHMARKS.md y accuracy-by-size.csv para comparaciones completas y puntuaciones top-1.
+Resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.): no disponible en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 11,5 GB (IQ2_M) y 36,8 GB (Q8_0) solo para los pesos; hay que sumar la memoria del contexto KV y overhead del runtime.
-- GPU recomendadas segun cuantizacion: Q4_K_M (22,1 GB) e IQ4_XS-Q8_0 (19,5 GB) encajan en GPUs de 24 GB como RTX 4090 o A10G; Q6_K (29,3 GB) y Q8_0 (36,8 GB) requieren GPUs de 40-48 GB o superiores (A100 40/80 GB, H100, L40S); IQ2_M y Q2_K pueden ejecutarse en GPUs de 12-16 GB.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con cuantizaciones de hasta Q4_K_M; en GPUs de 16 GB con IQ3_XXS o inferiores; en GPUs de 12 GB con IQ2_M o Q2_K.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama y otros motores compatibles con GGUF; los tags del Hub indican compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Las mediciones de fidelidad se realizaron en NVIDIA H200 con llama.cpp (`-ngl 99`), pero no se publican cifras de tokens por segundo.
+- VRAM estimada para inferencia: depende de la cuantizacion; el tamano del archivo GGUF es una aproximacion del minimo de memoria para los pesos (7,5 GB con IQ1_S hasta 36,8 GB con Q8_0), a lo que hay que sumar la cache KV y el contexto.
+- GPU recomendadas: para Q4_K_M (22,1 GB) se necesita una GPU con al menos 24 GB (RTX 3090/4090, L4, A10G); para Q8_0 (36,8 GB) son necesarias A100 40/80 GB, H100 o RTX A6000; para variantes IQ2/IQ3 caben en tarjetas de 16 GB (RTX 4060 Ti 16 GB, RTX 4080) o incluso 12 GB con IQ2_M (11,5 GB) si se deja margen para el contexto.
+- Cabe en GPU de consumo: si, usando cuantizaciones Q3_K_M o inferiores en tarjetas de 16-24 GB; Q4_K_M es el punto de equilibrio recomendado para 24 GB.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), y por la etiqueta "endpoints_compatible" del Hub, endpoints compatibles con la API de OpenAI; no se mencionan vLLM, TGI ni Ollama en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos de rendimiento en tareas para este modelo en la informacion proporcionada. A continuacion se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos MoE de ~30-35B en GGUF):
+No se dispone en la informacion proporcionada de datos de rendimiento de modelos comparables. La comparativa se limita a la relacion entre cuantizaciones del mismo modelo base:
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
-|---|---|---|---|---|---|
-| Xylolabs/Qwen3.6-35B-A3B-GGUF | 34,66B | ~3B (segun nomenclatura A3B) | No disponible | Apache-2.0 | GGUF |
-| Qwen/Qwen3.6-35B-A3B (base) | 34,66B | ~3B (segun nomenclatura A3B) | No disponible | Apache-2.0 | Safetensors (BF16) |
-| Alternativas MoE de ~30B en GGUF | No disponible | No disponible | No disponible | No disponible | GGUF |
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Xylolabs/Qwen3.6-35B-A3B-GGUF (Q4_K_M) | 34.660.610.688 totales (~3B activos, no confirmado) | no disponible | Apache-2.0 | GGUF |
+| Qwen/Qwen3.6-35B-A3B (BF16) | 34.660.610.688 totales | no disponible | Apache-2.0 | safetensors (no confirmado) |
+| Otras cuantizaciones GGUF de Qwen3.6-35B-A3B | 34.660.610.688 totales | no disponible | Apache-2.0 | GGUF |
 
-No se han encontrado en la informacion proporcionada resultados de benchmarks que permitan comparar el rendimiento de este modelo frente a alternativas concretas.
+No se han identificado en la informacion proporcionada modelos alternativos de la misma categoria con datos comparables.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; deben evaluarse en la model card del modelo base Qwen/Qwen3.6-35B-A3B.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; las cuantizaciones de baja precision (IQ2_M, Q2_K, IQ3_XXS) incrementan la divergencia frente a BF16 (KL media de 0,081 a 0,142) y pueden degradar la coherencia.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta disponible en la informacion proporcionada; los idiomas declarados son solo ingles y coreano, por lo que el rendimiento en castellano no esta garantizado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion y sin garantias; debe conservarse el aviso de licencia.
-- Caveats para produccion: las cuantizaciones por debajo de 4,5 bits por peso estan pensadas para entornos con memoria limitada y no para maxima calidad; el tamano del repositorio (317,6 GB) implica que descargar el conjunto completo de cuantizaciones no es practico, conviene descargar solo el archivo deseado; no hay datos publicados de latencia ni throughput; la fecha de creacion del repositorio (2026-11-14) y actualizacion (2026-12-17) deben verificarse frente a la disponibilidad actual del modelo base.
+- Las cuantizaciones agresivas (IQ1, IQ2 y algunas IQ3) presentan divergencias KL elevadas (0,16-0,94 de media) frente al BF16, lo que implica degradacion notable de la calidad; no son recomendables para tareas sensibles a la precision.
+- La cuantizacion Q4_K_S muestra un KL medio de 0,309, superior a la de Q3_K_M (0,042), lo que sugiere que no todas las variantes siguen un orden monotono de calidad por tamano; conviene consultar la tabla antes de elegir.
+- El modelo base esta declarado solo para ingles y coreano; no hay garantia de calidad en castellano ni en otros idiomas.
+- La model card no documenta sesgos, tasas de alucinacion ni evaluaciones de seguridad del modelo base.
+- No se dispone de informacion sobre longitud de contexto soportada, tool calling ni capacidades de agente en esta cuantizacion.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar la licencia y las condiciones del modelo base Qwen/Qwen3.6-35B-A3B por si impone requisitos adicionales.
+- El repositorio ocupa 317,6 GB en total por incluir todas las cuantizaciones; descargar solo el archivo GGUF de la variante deseada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-GGUF/blob/main/BENCHMARKS.md
-- accuracy-by-size.csv (referenciado en la model card): https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-GGUF/blob/main/accuracy-by-size.csv
-- Repositorio Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/qwen3.6-35b-a3b-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- BENCHMARKS.md: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-GGUF/blob/main/BENCHMARKS.md
+- accuracy-by-size.csv: https://huggingface.co/Xylolabs/Qwen3.6-35B-A3B-GGUF/blob/main/accuracy-by-size.csv

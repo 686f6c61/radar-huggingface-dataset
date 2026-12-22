@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "fengpeisheng1/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-qlora-jianzhi-yingling",
+  "slug": "fengpeisheng1-qwen3-8-9b-distill-slerp-f451-pro-writer-uncensored-qlora-jianzhi-yingling",
+  "author": "fengpeisheng1",
+  "url": "https://huggingface.co/fengpeisheng1/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored-qlora-jianzhi-yingling",
+  "created_at": "2026-12-22T10:44:56.000Z",
+  "updated_at": "2026-12-22T10:45:05.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "text-generation",
+    "lora",
+    "roleplay",
+    "conversational",
+    "zh",
+    "base_model:nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored",
+    "base_model:adapter:nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29097984,
+  "parameters_human": "29.1M",
+  "storage_bytes": 252829235,
+  "storage_human": "253 MB",
+  "context_length": null,
+  "base_model": "nuofang/Qwen3.8-9B-Distill-SLERP-F451-Pro-Writer-Uncensored",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

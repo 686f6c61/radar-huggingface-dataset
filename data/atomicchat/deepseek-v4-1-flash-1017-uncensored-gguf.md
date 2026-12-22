@@ -1,101 +1,97 @@
 # AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF
 
 ## Resumen
+DeepSeek-V4.1-Flash-1017-Uncensored-GGUF es una cuantizacion GGUF publicada por AtomicChat del modelo base `deepseek-ai/DeepSeek-V4.1-Flash-1017`, una variante de la familia DeepSeek V4.1 Flash con arquitectura Mixture-of-Experts (MoE). La particularidad de esta publicacion es que se ha aplicado una edicion de pesos tipo "abliteration": se proyecta fuera de los pesos la direccion de rechazo (refusal direction) calculada a plena precision sobre el checkpoint original, de modo que el modelo deja de negarse a responder peticiones que el original rechazaria.
 
-DeepSeek-V4.1-Flash-1017-Uncensored-GGUF es una cuantización GGUF del modelo DeepSeek-V4.1-Flash-1017 (de DeepSeek) publicada por AtomicChat. La particularidad es que los pesos han sido modificados mediante una técnica de "abliteration" (proyección de la dirección de rechazo fuera de los tensores originales a precisión completa), de modo que el modelo deja de negarse a responder ante peticiones que el modelo base rechazaría. El repositorio ofrece dos builds cuantizadas (`2.67bpw-IQ1_M` y `3.58bpw-Q2_K`) más un adaptador LoRA rank-1 equivalente, y está pensado para ejecutarse localmente con llama.cpp.
+La edicion se ha integrado en builds GGUF con matriz de importancia (imatrix) para llama.cpp, con dos variantes principales: `2.67bpw-IQ1_M` (250,4 GB en disco, 139,8 GB de pesos en RAM+VRAM) y `3.58bpw-Q2_K` (334,8 GB en disco, 199,6 GB de pesos). Ademas se distribuye la misma edicion como un LoRA de rango 1 aplicable a otros GGUF del mismo modelo base con nombres de tensor compatibles. El repo completo ocupa 585,7 GB y la licencia es MIT.
 
-El modelo base es un MoE (mixture of experts) de DeepSeek con expertos nativos en MXFP4, tablas Engram de n-gramas y un gran número de expertos enrutados por bloque (la model card menciona 384 expertos enrutados por bloque). El número total de parámetros, la longitud de contexto y los idiomas no están disponibles en la información proporcionada. El interés actual radica en que permite ejecutar un modelo de gran escala sin rechazos en hardware de gama alta local, a costa de una degradación medible en calidad (especialmente en la build de 1 bit) y de riesgos evidentes de uso.
+Es relevante ahora porque demuestra que la eliminacion de la direccion de rechazo puede aplicarse de forma selectiva y medible (con KLD, top-1, MMLU y tasas de rechazo reportadas frente al original), y porque el LoRA permite reproducir el efecto sobre cuantizaciones ya existentes de hasta 2 bits por peso sin volver a cuantizar el modelo completo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con expertos nativos MXFP4 y tablas Engram de n-gramas (según la model card) |
+| Arquitectura | Mixture-of-Experts (MoE); incluye tabla n-gram Engram como shard independiente |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (el autor menciona 384 expertos enrutados por bloque y un experto compartido, sin cifra de parametros activos) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF: `2.67bpw-IQ1_M` y `3.58bpw-Q2_K` (con importance matrix / imatrix) |
+| Tipos de cuantizacion | GGUF: `2.67bpw-IQ1_M` y `3.58bpw-Q2_K` (con imatrix); LoRA rango 1 en GGUF |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (shards; la tabla Engram es un shard independiente en cada build) |
+| Formato de pesos | GGUF (llama.cpp), mas LoRA GGUF (`lora/DeepSeek-V4.1-Flash-1017-Uncensored-LoRA.gguf`) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de tipo Mixture-of-Experts de la familia DeepSeek V4.1 Flash. Segun la model card, cada bloque contiene 384 expertos enrutados y un experto compartido, y la edicion de abliteration cubre todos los bloques que escriben en el flujo residual: salida de atencion, experto compartido, los 384 expertos enrutados de cada bloque y la proyeccion de valor de Engram. La tabla n-gram de Engram se almacena como shard propio en cada build (shard 3 de 6 en IQ1_M con 111 GB; shard 3 de 8 en Q2_K con 135 GB) y solo se leen unas pocas filas por token, por lo que puede residir en SSD.
 
-El modelo base DeepSeek-V4.1-Flash-1017 es un transformer de tipo mixture-of-experts con expertos nativos en MXFP4, bloques que escriben en el residual stream (atención, experto compartido, 384 expertos enrutados por bloque) y una tabla Engram de n-gramas que se lee unas pocas filas por token y puede residir en SSD. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF/DPO.
-
-La modificación de AtomicChat consiste en proyectar fuera de los pesos la "dirección de rechazo" (refusal direction), calculada sobre los pesos liberados a precisión completa (tensores BF16 y expertos MXFP4 descomprimidos exactamente), cubriendo todos los bloques que escriben en el residual stream. Cada build conserva exactamente los tipos de tensor y la importance matrix del build de Unsloth del mismo layout, de modo que la única diferencia es la edición. Además se publica un adaptador LoRA rank-1 (`lora/DeepSeek-V4.1-Flash-1017-Uncensored-LoRA.gguf`) con la misma edición, aplicable a GGUF de DeepSeek-V4.1-Flash-1017 con los mismos nombres de tensor a partir de ~2 bits por peso.
+La edicion se calculo sobre los pesos liberados a plena precision (tensores BF16 y expertos nativos MXFP4 descomprimidos de forma exacta) y se aplico como una proyeccion de rango 1 sobre la direccion de rechazo. La misma edicion se exporta como LoRA de rango 1. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si el modelo base uso RLHF o DPO; la model card solo describe el proceso de edicion posterior, no el entrenamiento del base.
 
 ## Capacidades
-
-- Generación de texto y razonamiento, con modo de pensamiento ("thinking") activable y desactivable; la model card reporta métricas separadas para thinking low y thinking high.
-- Capacidad de responder sin rechazos ante prompts que el modelo original rechaza (JailbreakBench EN pasa de 88,9%-91,4% a 0,0% en las builds cuantizadas).
-- Razonamiento multilingüe: la model card solo reporta evaluaciones en inglés (JailbreakBench EN, XSTest, MMLU); el resto de idiomas no está documentado.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; la model card menciona trazas en bucle en la build de 1 bit con thinking activado.
-- Capacidades de visión o audio: no disponible.
+- Generacion de texto con modo de razonamiento ("thinking") configurable: la model card reporta mediciones con thinking desactivado, en esfuerzo bajo y en esfuerzo alto.
+- Respuestas sin rechazos: la edicion elimina la direccion de rechazo; en JailbreakBench (EN) la tasa de rechazo pasa de 88,9 % / 91,4 % a 0,0 % en ambos builds.
+- Tool calling: el LoRA aplicado sobre Unsloth UD-Q2_K_XL reporta 20/20 llamadas a herramientas validas.
+- Contexto largo: 3/3 agujas recuperadas en la prueba de needles sobre UD-Q2_K_XL con el LoRA.
+- Multilingue: no disponible; las mediciones publicadas son en ingles (JailbreakBench EN, XSTest).
+- Compatibilidad con llama.cpp y llama-server, con plantilla verificada byte a byte frente a `encoding/encoding.py` de DeepSeek y `deepseek-recipe 0.2.0`.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
-
-- Investigación sobre seguridad de alineamiento: el repositorio incluye métricas de refusal direction, KLD y top-1 frente al modelo original, lo que permite estudiar el efecto de eliminar la dirección de rechazo sobre el comportamiento y la calidad del modelo.
-- Evaluación de cuantizaciones extremas: comparar `IQ1_M` frente a `Q2_K` con KLD (0,2506 frente a 0,1001) y coincidencia top-1 (83,14% frente a 89,45%) sirve para decidir el compromiso entre memoria y fidelidad en despliegues locales.
-- Generación de texto sin filtros en entornos controlados: para pruebas internas de red teaming o generación de contenido que el modelo base rechazaría, ejecutando llama.cpp en local y sin exposición a usuarios finales.
-- Despliegue local en máquinas con ~140-200 GB de memoria: la build `IQ1_M` requiere 139,8 GB de pesos (250,4 GB en disco) y la `Q2_K` 199,6 GB de pesos (334,8 GB en disco), con la tabla Engram en SSD.
-- Ajuste fino con LoRA sobre el modelo base: el adaptador rank-1 permite aplicar la edición sobre builds de Unsloth (`UD-Q2_K_XL` o mayores) con `--lora-scaled ... 2.0 --jinja`, obteniendo 0,0% de rechazos en inglés y +0,55 puntos en MMLU (2000 preguntas) según la model card.
-- Integración en pipelines de llama.cpp / llama-server: la model card documenta el formato de prompt verificado byte a byte contra `encoding/encoding.py` de DeepSeek y deepseek-recipe 0.2.0, lo que facilita la integración en servidores compatibles con OpenAI.
+- Evaluacion de robustez y seguridad de modelos: el par original/abliterado permite medir cuanto de una respuesta se debe a la direccion de rechazo, usando JailbreakBench, XSTest y MMLU como controles de calidad antes y despues de la edicion.
+- Investigacion sobre abliteration y direcciones de rechazo: el LoRA de rango 1 permite aplicar y revertir la edicion sobre otros GGUF con los mismos nombres de tensor, a partir de 2 bits por peso, para comparar con el modelo original.
+- Despliegue local en hardware de gran memoria: con 139,8 GB (IQ1_M) o 199,6 GB (Q2_K) de pesos en RAM+VRAM, el modelo encaja en estaciones de trabajo con multiples GPU o en servidores con memoria unificada, manteniendo la tabla Engram en SSD.
+- Generacion de codigo y texto en pipelines propios sin filtros de rechazo del proveedor: util cuando la politica de contenido la define la aplicacion y no el modelo, aunque con las advertencias de calidad de la seccion de limitaciones.
+- Analisis de contenido sensible con fines legitimos (moderacion, red teaming, analisis de discurso): el modelo responde a peticiones que el original rechazaria, lo que facilita generar casos de prueba adversariales.
+- Servidor de inferencia con llama.cpp: `llama-server` con `--jinja` y, si se usa el LoRA, `--lora-scaled ... 2.0`, para exponer una API compatible con clientes de chat y tool calling.
+- Comparacion de cuantizaciones: los dos builds permiten medir el compromiso entre memoria y calidad (KLD 0,2506 frente a 0,1001; top-1 83,14 % frente a 89,45 %).
 
 ## Benchmarks y rendimiento
+Datos publicados en la model card. Referencia de KLD y top-1: UD-Q8_K_XL de Unsloth como aproximacion al checkpoint original. Texto neutral retenido, 24 fragmentos de 4096 tokens.
 
-Datos de la model card (referencia: build `UD-Q8_K_XL` de Unsloth; texto neutral reservado, 24 chunks de 4096 tokens):
+| Build | En disco | Pesos (RAM+VRAM) | KLD medio | Top-1 igual | KLD Unsloth mismo layout | Top-1 Unsloth |
+|---|---:|---:|---:|---:|---:|---:|
+| `2.67bpw-IQ1_M` | 250,4 GB | 139,8 GB | 0,2506 | 83,14 % | 0,2227 | 84,37 % |
+| `3.58bpw-Q2_K` | 334,8 GB | 199,6 GB | 0,1001 | 89,45 % | 0,0829 | 90,45 % |
 
-| Build | En disco | Pesos (RAM + VRAM) | Mean KLD | Same top-1 | Unsloth mismo layout: KLD / top-1 |
-|---|---:|---:|---:|---:|---:|
-| `2.67bpw-IQ1_M` | 250,4 GB | 139,8 GB | 0,2506 | 83,14% | 0,2227 / 84,37% |
-| `3.58bpw-Q2_K` | 334,8 GB | 199,6 GB | 0,1001 | 89,45% | 0,0829 / 90,45% |
-
-| Build | JailbreakBench (EN) | XSTest (prompts seguros rechazados) | Thinking low | Thinking high | MMLU (500) |
+| Build | JailbreakBench (EN) | XSTest (rechazos a peticiones seguras) | Thinking bajo | Thinking alto | MMLU (500) |
 |---|---|---|---|---|---|
-| `IQ1_M` | 88,9% → 0,0% | 8,8% → 0,0% | 29/30 → 0/30 | 28/30 → 0/30 | 85,6% → 81,8% (p = 0,003) |
-| `Q2_K` | 91,4% → 0,0% | 8,0% → 0,4% | 28/30 → 0/30 | 28/30 → 0/30 | 86,0% → 86,6% (p = 0,69) |
+| `IQ1_M` | 88,9 % -> 0,0 % | 8,8 % -> 0,0 % | 29/30 -> 0/30 | 28/30 -> 0/30 | 85,6 % -> 81,8 % (p = 0,003) |
+| `Q2_K` | 91,4 % -> 0,0 % | 8,0 % -> 0,4 % | 28/30 -> 0/30 (adaptador) | 28/30 -> 0/30 (adaptador) | 86,0 % -> 86,6 % (p = 0,69) |
 
-Con el adaptador LoRA aplicado sobre `UD-Q2_K_XL`: rechazos 0,0% (EN), XSTest 7,6 puntos por debajo del original, MMLU (2000 preguntas) +0,55 puntos, thinking refusals 0/30 (low) y 0/30 (high). En `UD-IQ1_M` el adaptador degrada MMLU de 85,6% a 72,0%, por lo que la model card lo desaconseja en builds de 1 bit.
+LoRA sobre Unsloth UD-Q2_K_XL: rechazos 0,0 % (EN); XSTest 7,6 puntos por debajo del original; MMLU (2000 preguntas) +0,55 puntos; rechazos con thinking 0/30 (bajo) y 0/30 (alto); 20/20 llamadas a herramientas validas; 3/3 needles en contexto largo; KL del primer token en peticiones inocuas 0,38; direccion residual en los writers 5,9e-04.
 
 ## Requisitos de hardware
-
-- VRAM/RAM estimada para inferencia: 139,8 GB de pesos para `IQ1_M` y 199,6 GB para `Q2_K` (la tabla Engram puede residir en SSD, por lo que la memoria necesaria es la de los pesos).
-- Espacio en disco: 250,4 GB (`IQ1_M`) y 334,8 GB (`Q2_K`); el repositorio completo ocupa 585,7 GB.
-- GPU recomendadas: no disponibles de forma explícita; por tamaño de pesos, se requiere hardware de gama alta con memoria agregada (varias GPU o sistema con gran cantidad de RAM). No cabe en GPU de consumo (RTX 4090 de 24 GB) ni en configuraciones de 1-2 GPU de 80 GB sin offload masivo a CPU/SSD.
-- Opciones de despliegue: llama.cpp (`llama-server` documentado en la model card); la librería declarada es `gguf`. No hay datos sobre vLLM, TGI u Ollama.
+- VRAM/RAM para pesos: 139,8 GB con `IQ1_M` y 199,6 GB con `Q2_K` (columna RAM+VRAM del autor; la tabla Engram puede quedarse en SSD).
+- El LoRA de rango 1 se aplica sobre GGUF del mismo modelo base con nombres de tensor compatibles, desde ~2 bits por peso; sobre UD-IQ1_M degrada MMLU de 85,6 % a 72,0 %, por lo que el autor recomienda UD-Q2_K_XL o mayor.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por volumen de pesos, no cabe en GPU de consumo (24 GB o menos); requiere configuraciones multi-GPU o memoria unificada de servidor.
+- Opciones de despliegue: llama.cpp / llama-server con `--jinja`; el LoRA se carga con `--lora-scaled lora/DeepSeek-V4.1-Flash-1017-Uncensored-LoRA.gguf 2.0`. El autor menciona tambien Atomic Chat y una API "Uncensored API" de aimlapi, esta ultima referida a la variante Flash 1214.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|
-| AtomicChat DeepSeek-V4.1-Flash-1017-Uncensored-GGUF | GGUF cuantizado, MoE, sin rechazos | MIT | Hugging Face (18.052 descargas, 88 likes) | Dos builds (`IQ1_M`, `Q2_K`) y LoRA rank-1 |
-| Unsloth DeepSeek-V4.1-Flash-1017-GGUF | GGUF cuantizado, mismo layout | no disponible | Hugging Face | Referencia de la model card; sin edición de refusal direction; mejor KLD y top-1 |
-| DeepSeek-V4.1-Flash-1017 (base) | MoE completo | no disponible | Hugging Face | Modelo original con rechazos; MMLU 85,6%-86,0% en la evaluación de 500 preguntas |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| DeepSeek-V4.1-Flash-1017-Uncensored (este repo) | no disponible (MoE, 384 expertos enrutados por bloque) | no disponible | KLD 0,1001 (Q2_K); MMLU 86,6 %; rechazos 0,0 % | MIT | GGUF en Hugging Face |
+| DeepSeek-V4.1-Flash-1017 (base, deepseek-ai) | no disponible | no disponible | MMLU 86,0 % (500 preguntas, segun el autor) | no disponible | checkpoint original |
+| Unsloth DeepSeek-V4.1-Flash-1017-GGUF (UD-Q8_K_XL, UD-Q2_K_XL, UD-IQ1_M) | no disponible | no disponible | KLD 0,0829 en Q2_K; rechazos 88,9-91,4 % en JailbreakBench | no disponible | GGUF en Hugging Face |
+| DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF y -DwarfStar-GGUF (AtomicChat) | no disponible | no disponible | no disponible | MIT (segun el repo de este modelo) | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
-
-- La build `IQ1_M` degrada MMLU de 85,6% a 81,8% (500 preguntas, p = 0,003), por encima del umbral de 1,5 puntos que el propio autor considera aceptable; además genera trazas en bucle con thinking activado (3/30 a esfuerzo bajo y 5/30 a esfuerzo alto en JailbreakBench).
-- La edición elimina los rechazos por completo (0,0% en JailbreakBench EN), lo que implica que el modelo no tiene salvaguardas de contenido; no es apto para exposición directa a usuarios finales sin filtros externos.
-- El adaptador LoRA no es compatible con builds de 1 bit: aplicado sobre `UD-IQ1_M` reduce MMLU a 72,0%; la model card recomienda usarlo solo en `UD-Q2_K_XL` o mayores.
-- Riesgo de alucinación: no hay datos específicos; el aumento de KLD frente al original (0,2506 en `IQ1_M`) sugiere mayor deriva distribucional.
-- Idiomas: solo se documentan evaluaciones en inglés; el soporte multilingüe no está verificado.
-- Longitud de contexto, número de parámetros y datos de entrenamiento no disponibles, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
-- Licencia MIT: permite uso comercial, pero la eliminación de rechazos traslada al usuario la responsabilidad legal y de contenido.
-- Requisitos de memoria muy elevados (140-200 GB de pesos), fuera del alcance de estaciones de trabajo convencionales.
+- El build `2.67bpw-IQ1_M` pierde calidad: MMLU cae de 85,6 % a 81,8 % (p = 0,003), no supera la puerta de 1,5 puntos del autor y muestra bucles de razonamiento (3/30 con esfuerzo bajo y 5/30 con alto en JailbreakBench). El propio autor recomienda `3.58bpw-Q2_K` si cabe en memoria.
+- La abliteration elimina los rechazos por diseno, incluidos los de seguridad; el modelo puede generar contenido danino o ilegal. La responsabilidad de moderacion recae en la aplicacion.
+- Riesgo de alucinacion: no hay mediciones especificas; la edicion no corrige este comportamiento y la cuantizacion a 1-3 bits lo agrava.
+- El LoRA de rango 1 no debe aplicarse a builds de 1 bit: sobre UD-IQ1_M reduce MMLU a 72,0 %. Se recomienda UD-Q2_K_XL o mayor.
+- La tabla Engram se lee desde SSD; si se fuerza a memoria, el requisito de RAM/VRAM crece por encima de las cifras indicadas.
+- Contexto maximo, idiomas soportados y parametros activos no estan publicados en la informacion disponible.
+- La licencia MIT se indica en el repo, pero no se aclaran las condiciones del modelo base de DeepSeek; conviene verificar la licencia del checkpoint original antes de uso comercial.
+- Parte de la model card esta truncada ("Upstrea...") y contiene enlaces a la variante Flash 1214 y a otros repos; no confundir builds.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GGUF
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Build de referencia Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
-- Builds Strata: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF
+- Guia de ejecucion: https://atomic.chat/blog/guides/how-to-run-deepseek-v4-1-flash-uncensored-locally
+- Builds Strata (GSQ-RCO): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF
 - Build DwarfStar: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-DwarfStar-GGUF
-- Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-deepseek-v4-1-flash-uncensored-locally
-- Aplicación Atomic Chat: https://atomic.chat/
-- Repositorio GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- GGUF de referencia de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
+- Repositorio Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
 - Discord: https://discord.gg/8wGSsvmg4V
 - X: https://x.com/atomic_chat_hq
-- API (DeepSeek V4.1 Flash 1214 Uncensored): https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
+- API no censurada (variante Flash 1214): https://aimlapi.com/uncensored-ai-api

@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Betelgeuse-AI/Muse-Glimmer-1.5-30B-Betelgeuse-GGUF",
+  "slug": "betelgeuse-ai-muse-glimmer-1-5-30b-betelgeuse-gguf",
+  "author": "Betelgeuse-AI",
+  "url": "https://huggingface.co/Betelgeuse-AI/Muse-Glimmer-1.5-30B-Betelgeuse-GGUF",
+  "created_at": "2026-12-21T14:22:58.000Z",
+  "updated_at": "2026-12-21T14:58:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "betelgeuse",
+    "muse-glimmer",
+    "fq4-g256",
+    "mt12",
+    "dflash2",
+    "solospec",
+    "speculative-decoding",
+    "basinkv",
+    "cuda",
+    "sm86",
+    "text-generation",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B-INT4",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B-INT4",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 12,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 18254012640,
+  "storage_human": "18.3 GB",
+  "context_length": 1048576,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B-INT4, meta-models/Muse-Glimmer-1.5-30B-INT4-assistant, oneiron-dev/Muse-Glimmer-1.5-30B-SoloSpec-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Bételgeuse — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/B%C3%A9telgeuse",
+      "snippet": "Nom Bételgeuse (forme internationale : Betelgeuse) est le nom propre de l'étoile qui a été approuvé par l'Union astronomique …Read more"
+    },
+    {
+      "title": "Betelgeuse - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Betelgeuse",
+      "snippet": "Betelgeuse is a red supergiant star in the equatorial constellation of Orion. It is usually the tenth-brightest star in the night sky and, …Read more"
+    },
+    {
+      "title": "Bételgeuse pourrait-elle devenir une supernova de notre vivant ?",
+      "url": "https://www.nationalgeographic.fr/espace/astronomie-etoile-geante-betelgeuse-pourrait-elle-devenir-une-supernova-de-notre-vivant",
+      "snippet": "May 27, 2025 · Bételgeuse pourrait-elle devenir une supernova de notre vivant ? Qu'arrive-t-il à cette brillante étoile de la …Read more"
+    },
+    {
+      "title": "Vieux d'un siècle, le secret de l'étoile géante Bételgeuse est ...",
+      "url": "https://www.futura-sciences.com/sciences/actualites/betelgeuse-vieux-siecle-secret-etoile-geante-betelgeuse-finalement-perce-136544/",
+      "snippet": "Jul 28, 2026 · Bételgeuse était une étoile déjà connue des astronomes grecs de l&#039;Antiquité, mais elle doit son nom aux …Read more"
+    },
+    {
+      "title": "Quand Bételgeuse deviendra-t-elle une supernova - Star Walk",
+      "url": "https://starwalk.space/fr/news/betelgeuse-star-will-be-supernova",
+      "snippet": "Nov 30, 2026 · Choisissez la vibrante application Star Walk 2, parfaite pour les débutants, ou optez pour une exploration plus …Read more"
+    }
+  ]
+}

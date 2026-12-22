@@ -5,7 +5,7 @@
   "author": "anik-jha",
   "url": "https://huggingface.co/anik-jha/Qwen3.8-Flash-Next-24GB-GGUF",
   "created_at": "2026-11-17T08:25:15.000Z",
-  "updated_at": "2026-12-13T14:38:13.000Z",
+  "updated_at": "2026-12-21T19:55:58.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -55,5 +55,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Anki - powerful, intelligent flashcards",
+      "url": "https://apps.ankiweb.net/",
+      "snippet": "Anki is a flashcard program that helps you spend more time on challenging material, and less on what you already know."
+    }
+  ]
 }

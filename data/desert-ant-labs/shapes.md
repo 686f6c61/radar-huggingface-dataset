@@ -2,95 +2,92 @@
 
 ## Resumen
 
-Shapes es un modelo de clasificacion de trazos (strokes) disenado para reconocer y ajustar formas dibujadas a mano alzada sobre pantallas tactiles, con lapiz digital, raton o trackpad. Lo desarrolla Desert Ant Labs y se distribuye a traves de su SDK multiplataforma (desert-ant-core), con soporte para iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node. El modelo no es un LLM ni un modelo de vision generalista: es un clasificador compacto de entrada de lápiz que convierte trazos ruidosos en geometria limpia (circulos, rectangulos, rombos, estrellas, corazones, nubes, flechas, conectores y marcas como checks, cruces, signos mas, corchetes, zigzags y garabatos).
+Shapes es un modelo de clasificacion de trazos (strokes) desarrollado por desert-ant-labs, disenado para reconocer formas dibujadas a mano alzada con lapiz, dedo, raton o trackpad y ajustarlas a formas geometricas limpias. A diferencia de los modelos de vision por computador convencionales, Shapes opera directamente sobre las coordenadas del trazo (pen-input) en lugar de sobre imagenes rasterizadas, lo que le permite funcionar en dispositivo con latencias muy bajas: segun la model card, reconoce un trazo en 0,66 ms en un iPhone 17 Pro.
 
-La relevancia practica esta en su latencia: segun la model card, reconoce un trazo en 0,92 ms en un iPhone 16 Pro, lo que permite snapping en tiempo real mientras el usuario dibuja. Ademas, el modelo devuelve coordenadas de lienzo (puntos y tamanos) listos para renderizar, no solo una etiqueta de clase. La libreria declarada en Hugging Face es `litert`, y el pipeline es `image-classification`, aunque la entrada real son secuencias de puntos de trazo.
+El modelo reconoce formas como circulos, cajas, rombos, estrellas, corazones, nubes, flechas y conectores, dibujadas en uno o varios trazos, ademas de seis marcas (check, cruz, mas, corchete, zigzag y garabato). Devuelve cada forma en coordenadas de lienzo, con los puntos y tamanos necesarios para redibujarla. Se distribuye como SDK multiplataforma (iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node) a traves de la libreria `desert-ant`, con builds nativos y en WebAssembly.
 
-El modelo se publica bajo una licencia propia denominada `desert-ant-labs-source-available`, distinta de las licencias open source estandar, por lo que su uso comercial requiere revisar los terminos enlazados por el autor.
+Su relevancia actual radica en que resuelve un problema de interaccion en aplicaciones de tinta digital y dibujo (PencilKit, canvas web, apps de notas) sin depender de la nube ni de modelos de vision pesados, con integracion directa en el gestor de undo/redo y soporte de snapping en vivo durante el trazo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (clasificador de trazos; no se detalla si es red neuronal, arbol o modelo hibrido) |
+| Arquitectura | no disponible (modelo de clasificacion de trazos; la model card no detalla la arquitectura interna) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada basada en trazos, no en tokens de texto) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (opera sobre secuencias de puntos de trazo, no sobre texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (la tarea es independiente del idioma) |
-| Licencia | desert-ant-labs-source-available (license_link: https://license.desertant.com/) |
-| Formato de pesos | no disponible (repo de 0.0 GB; se distribuye via SDK y paquetes Swift, Kotlin y npm) |
+| Idiomas soportados | no disponible (entrada basada en trazos, no en texto) |
+| Licencia | desert-ant-labs-source-available (source-available, enlace: https://license.desertant.com/) |
+| Formato de pesos | no disponible (pesos versionados en el repo, tag v2.3.0; tamano del repo 0,0 GB) |
+| Plataformas | iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador, Node |
+| Pipeline | image-classification |
+| Libreria | desert-ant |
+| Version de pesos | v2.3.0 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion detallada sobre la arquitectura interna del modelo en la informacion disponible. La model card describe el comportamiento funcional (reconocimiento de formas y marcas a partir de secuencias de puntos con marcas de tiempo opcionales en milisegundos), pero no especifica si se trata de una red neuronal convolucional, un transformer ligero, un modelo basado en geometria o un hibrido.
+La model card no proporciona detalles sobre la arquitectura interna del modelo (tipo de red, numero de capas o parametros) ni sobre el proceso de entrenamiento (datos, numero de ejemplos, tecnicas de aumento o ajuste fino). Lo que si se documenta es la interfaz de inferencia: el modelo recibe una o varias secuencias de puntos (`Stroke`) en orden de dibujo, opcionalmente con marcas de tiempo en milisegundos, y devuelve una forma categorizada con sus puntos y tamanos en coordenadas de lienzo.
 
-Tampoco se detallan el volumen de datos de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO, que por otra parte no encajan con una tarea de clasificacion de trazos. Lo que si se documenta es el pipeline de inferencia: el modelo recibe uno o varios trazos (con puntos y, opcionalmente, tiempos), aplica opciones de rotacion (`snapped`, `upright`, `free`), filtrado por tipos (`kinds`), umbral de confianza minimo (`minimumConfidence`) y estado de finalizacion (`isFinished`), y devuelve una forma tipada con sus puntos, tamanos y polilineas asociadas. En navegador se ejecuta sobre los denominados Ant Kernels en WebAssembly; en Node se ofrece un subpath nativo con binarios precompilados para linux-x64, linux-arm64 y darwin-arm64.
+El sistema incorpora logica geometrica determinista adicional sobre la salida del modelo: redondeo de rotacion a pasos de 15 grados, ajuste de lineas y bordes a los ejes cuando estan a menos de 5 grados de horizontal o vertical, conversion de cajas casi cuadradas en cuadrados, elipses casi circulares en circulos y poligonos casi regulares en regulares. Tambien impone restricciones geometricas en marcas compuestas (las dos lineas de un mas o una cruz se encuentran en angulo recto con brazos iguales si son similares en longitud; la espina de un corchete es recta y sus extremos cuadrados; la esquina de un check es recta). En plataformas Apple, `Shape.path` devuelve un `CGPath`; `Shape.paths(samples:)` devuelve polilineas para cualquier forma.
 
 ## Capacidades
 
-- Reconocimiento de formas geometricas dibujadas a mano: circulos, elipses, rectangulos, cuadrados, rombos, estrellas, corazones, nubes, flechas y conectores.
-- Reconocimiento de marcas: check, cruz, signo mas, corchete, zigzag y garabato (scribble), este ultimo util para gestos de borrado.
-- Ajuste geometrico (snapping): redondeo de rotacion a pasos de 15 grados y alineacion de lineas y bordes a ejes cuando estan a menos de 5 grados de la horizontal o vertical.
-- Normalizacion de formas cercanas a regulares: un rectangulo casi cuadrado se ajusta a cuadrado, una elipse casi circular a circulo y un poligono casi regular a regular.
-- Soporte de dibujo en uno o varios trazos (por ejemplo, un signo mas dibujado en dos trazos se reconoce como tal).
-- Entrada con lapiz, dedo, raton o trackpad; opcionalmente con marcas de tiempo por punto.
-- Salida en coordenadas de lienzo con puntos, tamanos y polilineas (`Shape.paths`, `Shape.arrowheads`, `Shape.path` como `CGPath` en Apple).
-- Integracion con PencilKit en iOS y visionOS mediante `enableShapeSnapping()`, con vista previa en pausa, reemplazo del trazo al levantar el lapiz y soporte de undo/redo.
-- Ejecucion en dispositivo (on-device) en iOS, macOS, tvOS, visionOS, Android, Linux, Windows, navegador y Node.
+- Reconocimiento de formas dibujadas a mano alzada: circulos, cajas, rombos, estrellas, corazones, nubes, flechas y conectores, en uno o varios trazos.
+- Reconocimiento de seis marcas: check, cruz, mas, corchete, zigzag y garabato.
+- Entrada mediante lapiz, dedo, raton o trackpad, con puntos opcionalmente temporizados.
+- Salida en coordenadas de lienzo: puntos, tamanos y polilineas listas para dibujar; `CGPath` en Apple.
+- Opciones de control: `rotation` (`.snapped`, `.upright`, `.free`), `kinds` (filtrar tipos reconocidos), `minimumConfidence` (umbral de confianza) e `isFinished` (modo preview durante el trazo).
+- Snapping en vivo en PencilKit (iOS y visionOS) mediante `enableShapeSnapping()`, con preview al pausar el trazo y reemplazo del trazo al levantar el lapiz.
+- Integracion con el gestor de undo/redo del canvas.
+- Borrado por garabato: el SDK elimina los trazos contenidos en el hull del garabato.
+- Agrupacion automatica de trazos: los trazos dibujados sin pausa mayor que `strokeGap` (1 s por defecto) se leen como una unidad.
+- Ejecucion en dispositivo: nativo en Apple/Android/escritorio y mediante Ant Kernels en WebAssembly para navegador; build nativo precompilado para Node (linux-x64, linux-arm64, darwin-arm64).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision general, tool calling ni agentes.
 
 ## Casos de uso
 
-- Aplicaciones de notas manuscritas: al dibujar un diagrama con lapiz o dedo, el SDK ajusta circulos, cajas y flechas a formas limpias en el momento de levantar el trazo, lo que mejora la legibilidad de las notas sin postprocesado manual.
-- Pizarras colaborativas y herramientas de brainstorming: los conectores y flechas se reconocen y snapping en tiempo real, de modo que los diagramas de flujo dibujados a mano mantienen una apariencia consistente entre usuarios y sesiones.
-- Herramientas de diseno de interfaces (wireframing): un rectangulo dibujado a mano se convierte en un rectangulo alineado a ejes, util para bocetos rapidos de pantallas y componentes antes de pasar a una herramienta vectorial.
-- Gestion de tareas con gestos: el reconocimiento de check y cruz permite implementar interacciones como marcar un elemento como completado o rechazar un paso directamente sobre la lista, sin botones adicionales.
-- Borrado por garabato: el modelo devuelve el hull del garabato, lo que permite eliminar los trazos contenidos en esa region como gesto de borrado natural en apps de dibujo.
-- Anotacion sobre documentos o PDF: subrayados, corchetes y marcas (check, cruz, mas) dibujados sobre un documento se clasifican y se convierten en anotaciones estructuradas con coordenadas, utiles en apps de revision y correccion.
-- Educacion y ejercicios interactivos: en apps de matematicas o geometria, el alumno dibuja una figura y el modelo la ajusta a la forma canonica, lo que facilita la correccion automatica y la comparacion con la solucion esperada.
-- Integracion en pipelines de servidor (Node): el subpath `/native` permite procesar trazos enviados desde clientes en linux-x64, linux-arm64 o darwin-arm64, por ejemplo para normalizar bocetos antes de almacenarlos o renderizarlos.
+- Aplicaciones de notas y dibujo en iPad: con `enableShapeSnapping()` en un canvas PencilKit, el usuario dibuja una caja o un circulo aproximado y el SDK lo sustituye por la forma limpia al levantar el lapiz, registrando el cambio en el undo manager. Es adecuado porque la latencia de 0,66 ms por trazo permite preview en vivo sin degradar la sensacion de escritura.
+- Pizarras colaborativas en navegador: el build WebAssembly (Ant Kernels) permite reconocer y ajustar formas en el cliente sin envio de datos al servidor, usando la misma API que en nativo.
+- Diagramacion rapida en apps de productividad: reconocimiento de conectores y flechas con `Shape.arrowheads(length:)` para generar uniones entre nodos dibujados a mano, con opcion `.upright` para alinear cajas y elipses a los ejes.
+- Gestion de tareas en apps de lista: las marcas check y cruz se reconocen como gestos independientes y la app decide su efecto (marcar un item o rechazar un paso), lo que permite interaccion gestual sobre listas sin botones.
+- Borrado gestual en editores de tinta: el garabato devuelve un hull que el SDK usa para eliminar los trazos cubiertos, integrandose en el flujo de undo/redo del canvas.
+- Herramientas de anotacion en escritorio (Linux, Windows, macOS): el SDK nativo permite snapping de formas en apps de captura de pantalla o edicion de imagenes con raton o trackpad, sin dependencias de red.
+- Procesado por lotes en servidor Node: el subpath `/native` permite clasificar trazos almacenados (por ejemplo, para normalizar diagramas dibujados en formularios o encuestas) con builds precompilados para linux-x64, linux-arm64 y darwin-arm64.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El unico dato de rendimiento aportado por el autor es la latencia de reconocimiento de un trazo: 0,92 ms en un iPhone 16 Pro. No se detallan tasas de acierto, matrices de confusion ni comparaciones con otros modelos.
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento proporcionado es la latencia de reconocimiento de un trazo: 0,66 ms en un iPhone 17 Pro.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el modelo esta disenado para ejecucion en dispositivo y el tamano del repo en Hugging Face es de 0.0 GB, lo que sugiere un artefacto muy pequeno, pero no se publican cifras de memoria.
-- GPU recomendadas: no aplica en el sentido habitual; el despliegue objetivo son dispositivos moviles y de escritorio con CPU/NPU, no GPUs de centro de datos.
-- Cabe en hardware consumer: si, por diseno (on-device en iPhone, Android, macOS, Windows, Linux y navegador). No se especifican modelos concretos de dispositivo mas alla del iPhone 16 Pro citado para la latencia.
-- Opciones de despliegue: SDK nativo Swift (Swift Package Manager), Kotlin (Android, via BOM `ai.desertant:bom:7.0.1`), JavaScript/TypeScript en navegador (WebAssembly sobre Ant Kernels) y Node (`@desert-ant-labs/shapes/native` con binarios para linux-x64, linux-arm64 y darwin-arm64). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: 0,92 ms por trazo en iPhone 16 Pro segun el autor; no se publican datos de throughput ni latencias en otras plataformas.
+- VRAM estimada para inferencia: no disponible. El modelo esta disenado para ejecucion en dispositivo (on-device) y la model card no publica el tamano de los pesos ni el consumo de memoria; el tamano del repositorio en Hugging Face es de 0,0 GB, lo que sugiere pesos muy pequenos, pero no se confirma.
+- GPU recomendadas: no aplica segun la documentacion; la inferencia es en CPU/NPU del dispositivo. En Apple se menciona Core ML en las etiquetas del repositorio.
+- Cabe en GPU de consumo: no disponible; el modelo no se presenta como modelo para GPU de escritorio sino como SDK embebido.
+- Opciones de despliegue: Swift Package Manager (producto `Shapes`), Kotlin via BOM `ai.desertant:bom:7.0.3`, npm `@desert-ant-labs/shapes` (navegador, WebAssembly) y `@desert-ant-labs/shapes/native` (Node, linux-x64, linux-arm64, darwin-arm64). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 0,66 ms por trazo en iPhone 17 Pro; no se publican cifras para otras plataformas.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. El autor no publica comparativas con alternativas de reconocimiento de formas (por ejemplo, bibliotecas de reconocimiento de gestos o clasificadores de sketches), ni se aportan metricas que permitan una comparacion cuantitativa.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| desert-ant-labs/shapes | no disponible | no aplica | 0,92 ms/trazo en iPhone 16 Pro (unico dato) | desert-ant-labs-source-available | Hugging Face, SDK Swift/Kotlin/npm |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye modelos comparables de reconocimiento de formas basado en trazos ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No se publican datos sobre sesgos; al tratarse de un clasificador de trazos, el riesgo de sesgo depende de la distribucion de estilos de dibujo del dataset de entrenamiento, que no se documenta.
-- Riesgo de clasificacion erronea: el modelo puede devolver `nil` (no es una forma) o una forma distinta a la pretendida; el autor expone un parametro `minimumConfidence` para filtrar, pero no se publican tasas de error.
-- Dependencia de la configuracion: el comportamiento cambia con las opciones `rotation`, `kinds` e `isFinished`; por ejemplo, con `isFinished: true` un contorno incompleto (una caja sin un lado) devuelve `nil`, lo que puede sorprender en integraciones.
-- Limitaciones de contexto e idioma: no aplica en el sentido de ventana de texto, pero el modelo no procesa texto ni imagenes raster; solo secuencias de puntos de trazo.
-- Restricciones de licencia: la licencia `desert-ant-labs-source-available` no es una licencia open source estandar; el uso comercial y la redistribucion deben verificarse en https://license.desertant.com/ antes de integrar el modelo en produccion.
-- Caveat de produccion: la model card indica que el README se genera desde `docs/models/shapes.md` en el repositorio `Desert-Ant-Labs/desert-ant-core`, por lo que los cambios en Hugging Face pueden sobrescribirse; conviene fijar una version concreta de pesos (por ejemplo, la etiqueta `v2.3.0`) y del SDK.
-- Plataformas de servidor limitadas: el subpath nativo de Node solo cubre linux-x64, linux-arm64 y darwin-arm64; no se mencionan binarios para Windows en ese modo.
+- La model card no documenta sesgos, tasas de error ni riesgos de alucinacion; al ser un clasificador de formas, el fallo tipico seria devolver `nil` o una forma incorrecta cuando el trazo no se parece a ninguna categoria.
+- Con `isFinished` en `true` (valor por defecto), un contorno incompleto (por ejemplo, una caja sin un lado) devuelve `nil`; para previews durante el trazo hay que pasar `false`.
+- El reconocimiento de formas compuestas depende de la agrupacion de trazos: los trazos separados por pausas mayores que `strokeGap` (1 s por defecto) se tratan como dibujos distintos, lo que puede afectar a un mas o una cruz dibujados en dos trazos con pausa.
+- Las opciones `rotation` distintas de `.free` modifican la forma dibujada (redondeo a 15 grados, alineacion a ejes, regularizacion de cuadrados, circulos y poligonos); si la app necesita preservar el trazo original debe usarse `.free`.
+- La licencia es `desert-ant-labs-source-available`, no una licencia open source estandar; las condiciones de uso comercial deben consultarse en https://license.desertant.com/ antes de integrar el SDK en produccion.
+- El repositorio de Hugging Face no incluye idiomas soportados ni documentacion de arquitectura; la documentacion tecnica completa esta en el repositorio `Desert-Ant-Labs/desert-ant-core` de GitHub, y la model card advierte de que se genera desde alli y puede sobrescribirse.
+- La API mostrada en la model card esta truncada al final (ejemplo de JavaScript incompleto), por lo que los detalles exactos de esa llamada deben verificarse en la documentacion oficial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/shapes
-- Pesos version v2.3.0: https://huggingface.co/desert-ant-labs/shapes/tree/v2.3.0
+- Hugging Face: https://huggingface.co/desert-ant-labs/shapes
+- Pesos v2.3.0: https://huggingface.co/desert-ant-labs/shapes/tree/v2.3.0
 - Demo: https://desertant.com/models/shapes/
 - Licencia: https://license.desertant.com/
-- Repositorio del SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Repositorio core (Swift/Kotlin/JS): https://github.com/Desert-Ant-Labs/desert-ant-core
 - Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
 - Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
 - Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
-- Documentacion de origen de la model card: https://github.com/Desert-Ant-Labs/desert-ant-core (ruta `docs/models/shapes.md`)

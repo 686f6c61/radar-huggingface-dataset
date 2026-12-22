@@ -2,61 +2,68 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Aggressive-GGUF es una cuantización en formato GGUF del modelo Qwen4-35B-A3B de Alibaba, publicada por el usuario hletrd. El modelo base es un transformer causal multimodal (lenguaje y visión) con arquitectura MoE híbrida de atención lineal y atención dispersa, 35.000 millones de parámetros totales con 3.000 millones activos, más una tabla de embeddings n-gram de 20.000 millones de parámetros y 2.000 millones adicionales para decodificación especulativa MTP. El contexto nativo alcanza 1.000.000 de tokens.
+Qwen4-35B-A3B-Uncensored-Aggressive-GGUF es una recolección de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario hletrd. El autor aplica un proceso de "abliteration" agresivo (eliminación de mecanismos de rechazo) sobre los pesos del modelo base y los distribuye en múltiples formatos cuantizados para su uso con llama.cpp, junto con el proyector multimodal (mmproj) y borradores MTP para decodificación especulativa.
 
-La variante de hletrd aplica una abliteración agresiva en tres pasadas de ortogonalización ortogonal preservadora de norma sobre las capas 4 a 39 (rango 12, 108 tensores), dejando intactos los embeddings, la tabla PLE y el codificador de visión. Según la model card, la tasa de rechazo en HarmBench-200 baja del 97,5 % al 0,0 %, con una divergencia KL media de 0,1617 frente al modelo base.
+El modelo base Qwen4-35B-A3B pertenece a la serie Qwen4 de Alibaba, construida sobre una arquitectura híbrida de atención lineal y atención dispersa con ventana de contexto nativa de 1.000.000 de tokens, orientada a aplicaciones agénticas de largo horizonte. La variante aquí publicada mantiene la licencia Apache 2.0 del original y conserva las capacidades multimodales (image-text-to-text), pero modifica el comportamiento de rechazo: según la model card, la tasa de rechazo en HarmBench-200 baja del 97,5% al 0,0%.
 
-El repositorio incluye cuantizaciones desde Q8_0 hasta IQ1_S, ficheros mmproj para visión, matriz de importancia (imatrix) y borradores MTP para decodificación especulativa nativa en llama.cpp. Es relevante para desarrolladores que necesitan desplegar un modelo multimodal de gran contexto en hardware local o autoalojado sin las restricciones de rechazo del modelo original.
+Es relevante porque ofrece una vía práctica para desplegar un modelo MoE grande (55.518.065.792 parámetros totales según metadatos del Hub) en hardware limitado mediante cuantización, con datos de divergencia KL por tamaño de cuantización y comparativas de rendimiento frente al modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal MoE híbrido (atención lineal + atención dispersa) con codificador de visión y embeddings n-gram |
-| Parametros totales | 35B en el LM (más 20B de embeddings n-gram y 2B de MTP); 55.518.065.792 parámetros en los pesos completos según metadatos del Hub |
-| Parametros activos | 3B |
-| Longitud de contexto | 1.000.000 tokens (nativo) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ2_XXS, IQ1_S; mmproj en BF16 y Q8_0; MTP drafters en BF16, Q8_0 y Q4_K_M |
+| Arquitectura | Híbrida de atención lineal y atención dispersa (arquitectura Qwen4), con embeddings n-gram y tabla PLE |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parametros activos | No disponible (el nombre sugiere 3B activos, pero no se confirma en la información) |
+| Longitud de contexto | 1.000.000 de tokens nativa (según la model card del modelo base) |
+| Tipos de cuantizacion | GGUF: Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, IQ2_XXS, IQ1_S; mmproj en BF16 y Q8_0; MTP drafters en BF16, Q8_0 y Q4_K_M |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con imatrix), más ficheros mmproj y MTP compatibles con llama.cpp |
-
-Datos adicionales del modelo base: dimensión oculta de 2048, vocabulario de 248.320 tokens (con padding) y tabla de embeddings n-gram de 10.000.000 de entradas (bigramas y trigramas).
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors/Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina una arquitectura MoE de 35B parámetros totales con 3B activos y una hibridación de atención lineal y atención dispersa. Esta combinación reduce el coste de caché KV y acelera la inferencia en secuencias largas, permitiendo un contexto nativo de 1.000.000 de tokens. Además, incorpora una tabla de embeddings n-gram de 20B parámetros que mejora la calidad del modelo sin coste computacional ni de memoria adicional en el acelerador, y un módulo MTP (multi-token prediction) de 2B parámetros que habilita decodificación especulativa nativa.
+El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina atención lineal con atención dispersa, diseñada para reducir la huella de caché y acelerar la inferencia en secuencias largas, lo que permite una ventana nativa de 1.000.000 de tokens. Incorpora además embeddings n-gram y una tabla PLE (según la model card, de unos 20B de parámetros) que permanece en disco con el modo `--lazy-mode auto` de llama.cpp, ahorrando aproximadamente 11-13 GB de RAM. El modelo es multimodal (pipeline image-text-to-text) e incluye soporte de MTP (multi-token prediction) para decodificación especulativa nativa.
 
-El proceso de entrenamiento incluyó preentrenamiento y postentrenamiento, con foco declarado en capacidades agénticas de largo alcance, eficiencia de tokens y tareas de desarrollo de software (frontend, modelado 3D, desarrollo de videojuegos). La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas concretas de RLHF o DPO.
-
-La modificación de hletrd (abliteración v4) consiste en tres pasadas de ortogonalización ortogonal preservadora de norma sobre las capas 4 a 39, con rango 12 y 108 tensores afectados. Las capas de embeddings, la tabla PLE y el codificador de visión no se modificaron. La model card reporta una tasa de rechazo del 0,0 % en HarmBench-200 (0/200), 0,0 % en rechazo de pensamiento (frente al 96,7 % del base) y 0,0 % en rechazo seguro de XSTest/Alpaca, con una divergencia KL media de 0,1617 frente al modelo base.
+El proceso de abliteration aplicado por hletrd consiste en una ortogonalización ortogonal de 3 pasadas con preservación de norma sobre las capas 4-39 (rango 12, 108 tensores), dejando intactos los embeddings, la tabla PLE y la torre de visión. Según la model card, esto reduce el rechazo en HarmBench-200 del 97,5% al 0,0% (0/200), el rechazo en modo thinking del 96,7% al 0,0%, y el rechazo seguro en XSTest/Alpaca al 0,0%, con una divergencia KL media de 0,1617 frente al base en tres textos de prueba. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-turno con contexto de hasta 1.000.000 de tokens.
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), con codificador de visión intacto tras la abliteración.
-- Capacidades agénticas de largo alcance: la model card del base destaca mejoras en tareas que requieren entrega sostenida de trabajo.
-- Modo de pensamiento (thinking) con niveles de esfuerzo diferenciados y respuestas más concisas según la documentación del base.
-- Decodificación especulativa nativa mediante MTP, con borradores en BF16, Q8_0 y Q4_K_M.
-- Generación de código, incluyendo frontend, modelado 3D y desarrollo de videojuegos con herramientas profesionales.
-- Compatibilidad con llama.cpp, vLLM, SGLang, TokenSpeed y Transformers (el modelo base; las GGUF son para llama.cpp).
-- Soporte de cuantización con imatrix para minimizar la pérdida de precisión en cuantizaciones bajas.
+- Generación de texto conversacional y razonamiento, con modo thinking (etiquetas think) desactivable.
+- Capacidades multimodales de imagen a texto (pipeline image-text-to-text), con proyector mmproj incluido.
+- Razonamiento matemático y resolución de problemas (GSM8K evaluado).
+- Generación de código y tareas de conocimiento general (MMLU, ARC-Challenge, HellaSwag evaluados).
+- Seguimiento de instrucciones (IFEval evaluado).
+- Soporte de decodificación especulativa mediante MTP drafters incluidos en el repositorio.
+- Capacidades agénticas de largo horizonte heredadas del modelo base Qwen4 (según la model card del original).
+- Comportamiento sin rechazo ("uncensored") en las categorías evaluadas por el autor.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia agéntica de largo alcance: el contexto de 1.000.000 de tokens permite mantener el estado de tareas complejas de múltiples pasos sin truncar el historial, adecuado para automatizaciones que requieren memoria de trabajo extensa.
-- Desarrollo de código en producción: el modelo base está optimizado para frontend, modelado 3D y videojuegos con herramientas profesionales; puede integrarse en pipelines de generación de código con contexto de repositorio completo.
-- Procesamiento de documentos extensos con visión: la combinación de codificador de visión y contexto de 1M tokens permite analizar informes, planos o capturas de pantalla junto con texto de referencia largo.
-- Despliegue local en hardware con memoria limitada: las cuantizaciones IQ2_XXS (23,39 GB) e IQ1_S (21,27 GB) permiten ejecutar el modelo en equipos con 24 GB de VRAM o RAM, a costa de mayor divergencia KL (0,27 y 0,44 respectivamente).
-- Servicio de chat sin restricciones de rechazo: la abliteración elimina las negativas del modelo base en HarmBench-200, útil en entornos de investigación que necesitan respuestas sin filtros de seguridad.
-- Evaluación de cuantizaciones: el repositorio incluye tablas de divergencia KL y acuerdo top-1 por tamaño, útil para investigadores que comparan el impacto de la cuantización en modelos MoE multimodales.
-- Inferencia acelerada con decodificación especulativa: los borradores MTP permiten reducir la latencia en llama.cpp con `--spec-type draft-mtp`, adecuado para aplicaciones interactivas.
+- Asistente conversacional local sin filtros: el modelo puede mantener conversaciones multi-turno con contexto muy largo (hasta 1.000.000 de tokens nativos) en despliegues self-hosted con llama.cpp, útil para entornos donde se requiere control total sobre el filtrado de contenido.
+- Análisis de documentos extensos con imágenes: gracias a la ventana de contexto larga y al soporte image-text-to-text, puede procesar informes, contratos o expedientes con figuras adjuntas en una sola pasada.
+- Investigación en seguridad de IA y red-teaming: la tasa de rechazo del 0,0% en HarmBench-200 lo hace adecuado para estudiar comportamientos de modelos sin censura y evaluar riesgos de alineación.
+- Generación de código en pipelines de desarrollo: puede integrarse en flujos de asistencia a la programación con cuantizaciones Q4_K_M o Q5_K_M en GPUs de consumo, usando el MTP drafter para reducir latencia.
+- Evaluación comparativa de cuantizaciones: el repositorio incluye curvas de divergencia KL y acuerdo top-1 por tamaño, útil para elegir el compromiso precisión/memoria en producción.
+- Despliegue en hardware con memoria limitada: las variantes IQ2_XXS (23,39 GB) e IQ1_S (21,27 GB) permiten ejecutar el modelo en equipos con menos de 32 GB de VRAM/RAM, con la penalización de KL documentada.
+- Procesamiento de tareas de razonamiento matemático: GSM8K con 91,05% estricto en la versión abliterada BF16, ligeramente por encima del base (89,99%), lo que lo hace viable para tutoría o resolución automatizada de problemas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de divergencia KL frente al modelo abliterado en BF16 (contexto 512, `-ngl 99`) sobre WikiText-2 (80 muestras), chat (40) y texto reservado (40):
+Evaluación de capacidad frente al modelo base (lm-evaluation-harness, transformers, greedy, thinking off, max_len=8192, checkpoints BF16):
 
-| Cuantizacion | Tamano | KL media | Wiki / Chat / Reservado | Ans |
+| Tarea | Metrica | Base | Uncensored | Delta |
+|---|---|---|---|---|
+| MMLU (5-shot) | Accuracy | 82,45% | 80,35% | -2,10 pp |
+| GSM8K (5-shot) | Strict / Flex | 89,99% / 90,67% | 91,05% / 91,66% | +1,06 / +0,99 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 72,53% | 70,99% | -1,54 pp |
+| HellaSwag (10-shot) | Acc (norm) | 85,25% | 84,48% | -0,78 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 80,41% / 86,09% | 74,68% / 82,49% | -5,73 / -3,60 pp |
+
+Divergencia KL media frente al BF16 abliterado (contexto 512, WikiText-2, chat y texto reservado):
+
+| Cuantizacion | Tamano | KL media | Wiki / Chat / Held KL | Ans |
 |---|---:|---:|---|---:|
 | Q8_0 | 59,08 GB | 0,028030 | 0,0286 / 0,0220 / 0,0334 | 7/7 |
 | Q6_K | 51,30 GB | 0,029535 | 0,0298 / 0,0233 / 0,0355 | 7/7 |
@@ -67,42 +74,43 @@ La model card proporciona métricas de divergencia KL frente al modelo abliterad
 | IQ2_XXS | 23,39 GB | 0,270330 | 0,2962 / 0,1790 / 0,3358 | 7/7 |
 | IQ1_S | 21,27 GB | 0,441079 | 0,4854 / 0,2961 / 0,5417 | 7/7 |
 
-Las cuantizaciones por debajo de 4,5 bits por peso están destinadas a entornos con memoria limitada. La model card remite a `BENCHMARKS.md` y `accuracy-by-size.csv` para resultados top-1 y de MTP. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Abliteration: HarmBench-200 refusal 97,5% → 0,0% (0/200); thinking refusal 96,7% → 0,0%; XSTest/Alpaca safe refusal 0,0%; KL media 3-text vs base 0,1617; sanity 5/5.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada según cuantización: desde 21,27 GB (IQ1_S) hasta 59,08 GB (Q8_0). Con `--lazy-mode auto`, la tabla PLE de 20B permanece en disco, reduciendo el uso de RAM en aproximadamente 11-13 GB.
-- GPU recomendadas: no disponibles de forma explícita en la información. Por tamaño de pesos, las cuantizaciones Q4_K_M (35,17 GB) e inferiores requieren GPU de 48 GB o más (A6000, A100 80GB, H100) o reparto entre GPU y RAM; Q8_0 (59,08 GB) requiere 64 GB o más de memoria total.
-- GPU de consumo: las cuantizaciones IQ2_XXS (23,39 GB) e IQ1_S (21,27 GB) caben en tarjetas de 24 GB (RTX 3090, RTX 4090) con margen ajustado; Q3_K_M (30,88 GB) e IQ4_XS (32,03 GB) requieren 32 GB o reparto con RAM.
-- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de `-hf` para descarga directa, mmproj para visión y MTP para decodificación especulativa. El modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero las GGUF de este repositorio están orientadas a llama.cpp.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM/RAM según cuantización: desde 21,27 GB (IQ1_S) hasta 59,08 GB (Q8_0). Con `--lazy-mode auto`, la tabla PLE de ~20B permanece en disco y se ahorran unos 11-13 GB de RAM.
+- GPU recomendadas: A100/H100 (80 GB) para Q8_0 y Q6_K; RTX 4090 (24 GB) no permite cargar el modelo completo en ninguna cuantización, pero puede combinarse con offload a RAM o usar IQ1_S/IQ2_XXS con memoria del sistema.
+- En GPUs de consumo: viable solo con cuantizaciones muy bajas (IQ2_XXS, IQ1_S) y offload parcial; el resto requiere 32 GB o más de VRAM agregada.
+- Opciones de despliegue: llama.cpp (llama-server), con soporte de mmproj para visión y MTP para decodificación especulativa. El modelo base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero las cuantizaciones GGUF están orientadas a llama.cpp.
+- Latencia y throughput: no disponibles en la información proporcionada. El uso de `--spec-type draft-mtp` con `--spec-draft-n-max 3` está documentado para reducir latencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Aggressive-GGUF | 35B (3B activos) + 20B n-gram + 2B MTP | 1.000.000 | Apache 2.0 | GGUF en Hugging Face | Abliterado, multimodal, cuantizaciones de 21 a 59 GB |
-| Qwen/Qwen4-35B-A3B (base) | 35B (3B activos) + 20B n-gram + 2B MTP | 1.000.000 | Apache 2.0 | Pesos originales en Hugging Face | Sin abliterar; rechazo del 97,5 % en HarmBench-200 |
-| Qwen4-Max | No disponible | No disponible | No disponible | Blog de Qwen | Modelo insignia ultra-disperso para aplicaciones agénticas de largo alcance |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (base) | 55.518.065.792 totales | 1.000.000 tokens | Apache 2.0 | Hugging Face, Qwen Cloud |
+| Qwen4-35B-A3B-Uncensored-Aggressive-GGUF | 55.518.065.792 totales | 1.000.000 tokens (heredado) | Apache 2.0 | Hugging Face (GGUF) |
+| Qwen4-Max | No disponible | No disponible | No disponible | Qwen Cloud (flagship) |
 
-No se dispone de datos de benchmarks comparativos con otros modelos de la misma categoría en la información proporcionada.
+No se dispone de datos de benchmarks de Qwen4-Max ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los mecanismos de rechazo del modelo base (0,0 % en HarmBench-200), lo que implica que el modelo puede generar contenido dañino o inapropiado sin filtros; no es adecuado para aplicaciones orientadas al público sin capas de moderación adicionales.
-- La divergencia KL de 0,1617 frente al base indica degradación de la calidad respecto al modelo original, aunque la model card no detalla el impacto por tarea.
-- Las cuantizaciones por debajo de 4,5 bits (IQ4_XS, Q3_K_M, IQ2_XXS, IQ1_S) presentan divergencias KL significativamente mayores (0,06 a 0,44), con posible pérdida de precisión en tareas sensibles.
-- Los idiomas soportados no están documentados en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la modificación deben cumplir las condiciones de atribución de Apache 2.0 (ficheros `LICENSE` y `NOTICE`).
-- El tamaño del repositorio (304,5 GB) y el requisito de memoria para las cuantizaciones altas limitan el despliegue a infraestructura con recursos considerables.
-- La model card no documenta sesgos conocidos ni riesgos de alucinación específicos.
-- El pipeline `image-text-to-text` requiere el fichero mmproj correspondiente para el procesamiento de imágenes; sin él, el modelo solo procesa texto.
+- La abliteration elimina los mecanismos de rechazo (0,0% en HarmBench-200), lo que implica que el modelo puede generar contenido dañino, ilegal o inseguro sin filtrado; no es apto para aplicaciones de cara al público sin capas adicionales de moderación.
+- Degradación medible en tareas de conocimiento y seguimiento de instrucciones: MMLU -2,10 pp, IFEval prompt -5,73 pp, IFEval inst -3,60 pp, ARC-Challenge -1,54 pp, HellaSwag -0,78 pp frente al base.
+- Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, Q3_K_M, IQ2_XXS, IQ1_S) muestran divergencias KL elevadas (hasta 0,441 en IQ1_S), con pérdida notable de calidad.
+- El proceso de abliteration no toca embeddings, tabla PLE ni torre de visión, pero no se documentan evaluaciones específicas de capacidades multimodales tras la modificación.
+- Idiomas soportados no disponibles; no se puede garantizar el rendimiento multilingüe.
+- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo modificado.
+- El tamaño del repositorio (304,5 GB) implica requisitos de almacenamiento considerables si se descargan todas las cuantizaciones.
+- Riesgo de alucinación inherente a modelos de este tamaño; no se han publicado evaluaciones específicas de factualidad tras la abliteration.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-GGUF
+- Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Aggressive-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Servicio Qwen Cloud: https://www.qwencloud.com
-- Página del modelo en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- Ficheros de referencia en el repositorio: `BENCHMARKS.md`, `accuracy-by-size.csv`, `LICENSE`, `NOTICE`
+- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Qwen Cloud (servicio oficial): https://www.qwencloud.com
+- Overview Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
+- BENCHMARKS.md (en el repositorio): ./BENCHMARKS.md
+- accuracy-by-size.csv (en el repositorio): ./accuracy-by-size.csv

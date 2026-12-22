@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "generalsubhra/llm-attribution-qwen3-0.6b-pair-onnx",
+  "slug": "generalsubhra-llm-attribution-qwen3-0-6b-pair-onnx",
+  "author": "generalsubhra",
+  "url": "https://huggingface.co/generalsubhra/llm-attribution-qwen3-0.6b-pair-onnx",
+  "created_at": "2026-12-22T09:29:12.000Z",
+  "updated_at": "2026-12-22T10:07:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "qwen3-pair-reader",
+    "llm-attribution",
+    "authorship-attribution",
+    "text-classification",
+    "en",
+    "base_model:generalsubhra/llm-attribution-qwen3-0.6b-pair",
+    "base_model:quantized:generalsubhra/llm-attribution-qwen3-0.6b-pair",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 548111777,
+  "storage_human": "548 MB",
+  "context_length": null,
+  "base_model": "generalsubhra/llm-attribution-qwen3-0.6b-pair",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,89 +2,101 @@
 
 ## Resumen
 
-InternVL3.5-8B-GGUF es la colección de cuantizaciones en formato GGUF del modelo OpenGVLab/InternVL3_5-8B, publicada por Xylolabs para su uso con llama.cpp. El modelo base es un modelo multimodal de 8.190.735.360 parámetros desarrollado por OpenGVLab, y esta versión lo adapta al ecosistema GGUF mediante cuantizaciones calibradas con imatrix que cubren desde Q2_K hasta Q8_0.
+InternVL3.5-8B-GGUF es la version cuantizada en formato GGUF del modelo multimodal InternVL3.5-8B, desarrollado originalmente por OpenGVLab, y empaquetada por Xylolabs para su uso con llama.cpp. Se trata de un modelo de 8.190.735.360 parametros (~8,19 B) pensado para generacion de texto con capacidades de vision, ya que incluye sidecars de proyeccion multimodal (`mmproj`) que permiten alimentar imagenes junto al prompt.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 8B con capacidades de visión en hardware de consumo, incluyendo GPU de 24 GB o superior y Macs con Apple Silicon, con soporte de hasta 32K tokens de contexto usando la variante Q8_0. El repositorio incluye además ficheros sidecar mmproj (BF16 de 0,679 GB y Q8_0 de 0,365 GB) necesarios para el procesamiento de imágenes en llama.cpp.
+La relevancia de esta ficha radica en que ofrece cuantizaciones calibradas con imatrix en un rango amplio, desde IQ1_S (2,12 GB) hasta Q8_0 (8,71 GB), lo que permite ejecutar un modelo de 8B con vision en GPUs de consumo de 16 GB o en Apple Silicon manteniendo contextos de hasta 32K. El repositorio ocupa 75,5 GB en total porque agrupa todas las variantes de cuantizacion y los sidecars multimodales, no porque cada fichero sea de ese tamano.
 
-La licencia Apache 2.0 facilita el uso comercial, y el modelo se distribuye con etiquetas de compatibilidad con endpoints y con el pipeline de text-generation en el Hub.
+La licencia es Apache 2.0, lo que facilita el uso comercial y la redistribucion, y el pipeline declarado en el Hub es `text-generation`, aunque la presencia de `llama-mtmd-cli` y los ficheros `mmproj` confirman el soporte multimodal del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base InternVL3_5-8B de OpenGVLab) |
-| Parámetros totales | 8.190.735.360 |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
-| Longitud de contexto | hasta 32K tokens (según la model card, con Q8_0) |
-| Tipos de cuantización | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix) |
+| Arquitectura | no disponible (modelo base InternVL3.5-8B de OpenGVLab; no se detalla en la informacion proporcionada) |
+| Parametros totales | 8.190.735.360 (~8,19 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 32K segun la model card (en configuracion Q8_0 con 16 GB+ de VRAM) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (calibradas con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con sidecars mmproj BF16 y Q8_0 para visión) |
+| Formato de pesos | GGUF (llama.cpp), con sidecars `mmproj` en BF16 y Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base OpenGVLab/InternVL3_5-8B ni sus datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO). Lo que sí se documenta es el proceso de cuantización: Xylolabs ha generado cuantizaciones GGUF calibradas con imatrix a partir del commit `9bb6a56a` del modelo base, cubriendo un rango de Q2_K a Q8_0.
+La informacion proporcionada no detalla la arquitectura interna del modelo base OpenGVLab/InternVL3_5-8B ni sus datos de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO). Lo que si se documenta es el proceso de cuantizacion: Xylolabs genera cuantizaciones GGUF calibradas con imatrix a partir del checkpoint `9bb6a56a` del modelo base, cubriendo desde IQ1_S hasta Q8_0, e incluye sidecars de proyeccion multimodal (`mmproj-InternVL3.5-8B-BF16.gguf` de 0,679 GB y `mmproj-InternVL3.5-8B-Q8_0.gguf` de 0,365 GB) para habilitar la entrada de imagenes en llama.cpp mediante `llama-mtmd-cli`.
 
-La model card reporta métricas de fidelidad frente a la referencia BF16 en GGUF, medidas como divergencia KL media y acuerdo top-1 en WikiText-2 y en prosa reservada (held-out). Los valores muestran una degradación progresiva y controlada conforme baja el bit-width: Q8_0 alcanza 98,19% de acuerdo top-1 en WikiText-2 (KL 0,001352), Q4_K_M llega a 92,77% (KL 0,030895) y Q2_K cae a 76,19% (KL 0,370268). Estos datos permiten elegir el compromiso entre tamaño en disco y fidelidad.
+La model card publica metricas de fidelidad de la cuantizacion frente a la referencia BF16 GGUF: divergencia KL media y acuerdo top-1 sobre WikiText-2 y prosa reservada. Estos datos permiten evaluar el compromiso entre tamano y perdida de calidad, algo poco habitual en repositorios GGUF comunitarios.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato GGUF para llama.cpp.
-- Procesamiento multimodal: el repositorio incluye sidecars mmproj (BF16 y Q8_0) que habilitan la entrada de imágenes en llama.cpp.
-- Razonamiento y generación de código y matemáticas: capacidades heredadas del modelo base InternVL3_5-8B, aunque no se detallan en la información disponible.
-- Soporte de contexto largo: hasta 32K tokens según la model card.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
-- No se documenta soporte explícito de tool calling, agentes o modos de razonamiento extendido en la información proporcionada.
+- Generacion de texto conversacional en formato GGUF compatible con llama.cpp.
+- Soporte multimodal de vision mediante los sidecars `mmproj` (entrada de imagenes junto al prompt con `llama-mtmd-cli`).
+- Ejecucion local en llama.cpp, con soporte de cuantizaciones desde 2,12 GB hasta 8,71 GB.
+- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
+- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, modo thinking ni soporte de audio.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en estación de trabajo: el modelo puede ejecutarse con llama.cpp en GPU de 24 GB o Macs Apple Silicon, gestionando conversaciones multi-turno con hasta 32K tokens de contexto usando Q8_0.
-- Análisis de documentos con imágenes: gracias a los sidecars mmproj, se pueden procesar capturas, diagramas o páginas escaneadas junto con texto en un flujo local sin depender de APIs externas.
-- Prototipado de aplicaciones multimodales en llama.cpp: los desarrolladores pueden integrar el modelo mediante `llama-cli -hf Xylolabs/InternVL3.5-8B-GGUF:Q4_K_M` para validar pipelines de visión y texto antes de pasar a producción.
-- Despliegue en entornos con restricciones de conectividad: al ser un GGUF autocontenido con licencia Apache 2.0, es adecuado para instalaciones on-premise donde no se permite enviar datos a servicios en la nube.
-- Evaluación comparativa de cuantizaciones: las métricas de KL y top-1 publicadas permiten seleccionar la variante (Q2_K a Q8_0) según el presupuesto de memoria y el requisito de fidelidad en una aplicación concreta.
-- Generación de código asistida en IDE local: con Q4_K_M (5,03 GB) o Q5_K_M (5,85 GB) se obtiene un equilibrio razonable entre calidad y huella de memoria para autocompletado y explicación de código en local.
-- Investigación en cuantización: el repositorio sirve como referencia reproducible para estudiar el impacto de imatrix y distintos esquemas de cuantización en un modelo de 8B.
+- Inferencia local de un modelo de 8B con vision en equipos de 16 GB de VRAM o Apple Silicon: usando Q4_K_M (5,03 GB) o Q5_K_M (5,85 GB) junto al sidecar `mmproj` Q8_0 (0,365 GB) se obtiene un asistente multimodal ejecutable en portatiles con GPU consumer.
+- Procesamiento de imagenes en flujos offline: con `llama-mtmd-cli` y el `mmproj` correspondiente se pueden describir, clasificar o extraer informacion de imagenes sin depender de APIs externas, util en entornos con requisitos de privacidad.
+- Despliegue en servidores con llama.cpp como backend: el formato GGUF y la compatibilidad con endpoints permiten servir el modelo tras una capa HTTP para aplicaciones internas de generacion de texto.
+- Evaluacion de compromiso calidad/tamano: las tablas de KL y top-1 publicadas permiten elegir la cuantizacion adecuada (por ejemplo Q4_K_M con 93,05% de acuerdo top-1 en WikiText-2) segun la restriccion de memoria del entorno.
+- Prototipado rapido de asistentes conversacionales: el modelo base esta orientado a `text-generation` y se puede integrar en scripts de chat multi-turno con llama.cpp sin infraestructura adicional.
+- Educacion e investigacion: al ser Apache 2.0 y ejecutable en hardware consumer, sirve para experimentos academicos de vision-lenguaje sin coste de licencia ni de GPU en la nube.
 
 ## Benchmarks y rendimiento
 
-La model card publica métricas de fidelidad de cuantización (no benchmarks de tareas como MMLU o HumanEval):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card si publica metricas de fidelidad de cuantizacion frente a la referencia BF16 GGUF:
 
-| Cuantización | Tamaño | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
 |---|---:|---:|---:|---:|---:|
-| Q2_K | 3,28 GB | 0,370268 | 76,19% | 0,563895 | 72,51% |
-| Q3_K_M | 4,12 GB | 0,244798 | 83,60% | 0,273383 | 82,15% |
-| IQ4_XS | 4,56 GB | 0,105761 | 90,08% | 0,059973 | 90,21% |
-| Q4_K_S | 4,80 GB | 0,043666 | 91,81% | 0,052669 | 90,51% |
-| Q4_K_M | 5,03 GB | 0,030895 | 92,77% | 0,066071 | 91,47% |
-| Q5_K_M | 5,85 GB | 0,020468 | 94,66% | 0,013339 | 94,79% |
-| Q6_K | 6,73 GB | 0,012574 | 96,12% | 0,013232 | 95,63% |
-| Q8_0 | 8,71 GB | 0,001352 | 98,19% | 0,002113 | 97,68% |
-
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Q8_0 | 8,71 GB | 0,001405 | 98,25% | 0,001959 | 97,78% |
+| Q6_K | 6,73 GB | 0,012655 | 96,29% | 0,012007 | 95,84% |
+| Q5_K_M | 5,85 GB | 0,024618 | 95,12% | 0,011489 | 95,29% |
+| Q4_K_M | 5,03 GB | 0,025523 | 93,05% | 0,036708 | 92,02% |
+| Q4_K_S | 4,80 GB | 0,034110 | 92,38% | 0,038937 | 91,56% |
+| IQ4_NL | 4,79 GB | 0,103151 | 89,94% | 0,095611 | 89,33% |
+| IQ4_XS | 4,56 GB | 0,104689 | 90,29% | 0,061315 | 90,55% |
+| Q3_K_M | 4,12 GB | 0,200476 | 84,36% | 0,247526 | 82,95% |
+| IQ3_M | 3,90 GB | 0,098597 | 86,36% | 0,141560 | 83,52% |
+| IQ3_S | 3,79 GB | 0,176411 | 84,31% | 0,306299 | 80,72% |
+| IQ3_XXS | 3,37 GB | 0,212728 | 81,36% | 0,356768 | 77,55% |
+| Q2_K | 3,28 GB | 0,351296 | 76,18% | 0,551576 | 72,87% |
+| IQ2_M | 3,05 GB | 0,445596 | 73,96% | 0,466245 | 72,31% |
+| IQ2_S | 2,86 GB | 0,498866 | 71,93% | 0,565075 | 68,93% |
+| IQ2_XS | 2,70 GB | 0,887631 | 66,05% | 0,807264 | 64,31% |
+| IQ2_XXS | 2,49 GB | 1,391491 | 59,63% | 1,244840 | 55,50% |
+| IQ1_M | 2,26 GB | 1,939662 | 48,98% | 1,867265 | 46,22% |
+| IQ1_S | 2,12 GB | 2,747040 | 39,53% | 2,599883 | 35,78% |
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 3,28 GB (Q2_K) y 8,71 GB (Q8_0) solo para los pesos; hay que sumar el sidecar mmproj (0,365 GB en Q8_0 o 0,679 GB en BF16) si se usa visión, más la caché KV para el contexto.
-- GPU recomendadas: la model card indica que cabe en GPU de 24 GB o más (por ejemplo RTX 4090, A100, H100) y en Macs Apple Silicon, con hasta 32K de contexto usando Q8_0.
-- GPU de consumo: las variantes Q4_K_M (5,03 GB) y Q5_K_M (5,85 GB) son aptas para GPU de 8-12 GB si se limita el contexto; Q8_0 requiere alrededor de 9 GB solo en pesos.
-- Opciones de despliegue: llama.cpp (comando documentado `llama-cli -hf Xylolabs/InternVL3.5-8B-GGUF:Q4_K_M`); el formato GGUF es compatible con otros runners basados en llama.cpp, aunque no se enumeran explícitamente en la información disponible.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: desde ~2,5 GB con IQ2_XXS hasta ~9,1 GB con Q8_0 mas el sidecar `mmproj` Q8_0 (0,365 GB). La model card indica que el modelo cabe en GPUs de 16 GB o superiores y en Apple Silicon con contexto de hasta 32K usando Q8_0 (8,7 GB) + `mmproj` Q8_0 (0,36 GB).
+- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por tamano, cualquier GPU con 16 GB o mas de VRAM es suficiente para las cuantizaciones altas, y GPUs de 8 GB pueden usar Q4_K_M o inferiores.
+- Cabe en GPU consumer: si, en tarjetas de 16 GB o mas para Q8_0 y en tarjetas de 8 GB para Q4_K_M o inferiores.
+- Opciones de despliegue: llama.cpp (comando documentado `llama-mtmd-cli -m InternVL3.5-8B-Q4_K_M.gguf --mmproj mmproj-InternVL3.5-8B-Q8_0.gguf`), con soporte de endpoints. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de tareas del modelo base ni de alternativas en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. A modo estructural, esta ficha se posiciona como una cuantización GGUF de un modelo multimodal de 8B con licencia Apache 2.0, orientada a ejecución local en llama.cpp; la comparación con otros modelos de la misma categoría requeriría datos de rendimiento que no se han publicado aquí.
+No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria (8B multimodal en GGUF) para establecer una comparativa con parametros, contexto, rendimiento y licencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al heredarse del modelo base, conviene evaluar sesgos antes de uso en producción.
-- Riesgo de alucinación: no cuantificado en la información disponible; como todo modelo generativo, puede producir contenido incorrecto.
-- Limitaciones de contexto o idioma: el contexto máximo documentado es de 32K tokens con Q8_0; no se especifican idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las obligaciones de atribución y avisos de la licencia.
-- Caveats para producción: las cuantizaciones de baja precisión (Q2_K, Q3_K_M) muestran una degradación notable de fidelidad (top-1 de 76,19% y 83,60% en WikiText-2); para tareas sensibles se recomienda Q4_K_M o superior. El uso de visión requiere cargar el sidecar mmproj correspondiente, lo que incrementa el consumo de memoria. No se documentan garantías de rendimiento ni latencia.
+- La informacion disponible no documenta sesgos conocidos del modelo base.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada; como todo modelo generativo de 8B, debe validarse en produccion.
+- Las cuantizaciones por debajo de Q4 muestran perdidas notables de fidelidad: IQ2_XXS baja al 59,63% de acuerdo top-1 en WikiText-2 e IQ1_S al 39,53%, por lo que no son recomendables para tareas sensibles a la precision.
+- Cobertura de idiomas no disponible; no se puede garantizar un rendimiento adecuado en castellano sin evaluacion previa.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base OpenGVLab/InternVL3_5-8B por si impone requisitos adicionales.
+- El repositorio ocupa 75,5 GB en total; descargar el repo completo no es necesario si solo se requiere una cuantizacion concreta y su sidecar `mmproj`.
+- El pipeline declarado es `text-generation`; las capacidades de vision dependen de usar `llama-mtmd-cli` y los sidecars `mmproj`, no de una API estandar de texto.
+- No se documentan capacidades de tool calling, agentes ni modo thinking; no asumir su disponibilidad en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/InternVL3.5-8B-GGUF
+- Hugging Face: https://huggingface.co/Xylolabs/InternVL3.5-8B-GGUF
 - Modelo base: https://huggingface.co/OpenGVLab/InternVL3_5-8B
-- Repositorio del autor (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion en Model Zoo: https://modelzoo.xylolabs.com/m/internvl3.5-8b-gguf/
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Repositorio Xylolabs (assets referenciados): https://github.com/XylolabsInc/tensix-bfp-gptq

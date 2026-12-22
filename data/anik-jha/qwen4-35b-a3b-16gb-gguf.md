@@ -2,107 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-16GB-GGUF es una compilación podada y cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario anik-jha. El modelo base es un transformer de tipo mezcla de expertos (MoE) con 35 000 millones de parámetros totales y 3 000 millones activos por token, del que cada capa contiene 256 expertos y selecciona 8 por palabra. Esta versión aplica una técnica de poda de expertos (REAP) que conserva el 50 % de los expertos de cada capa, aquellos con mayor relevancia sobre texto de programación, y elimina el resto sin recuantizar los pesos: cada peso restante es una copia byte a byte del fichero 4-bit UD-Q4_K_XL de unsloth.
+Qwen4-35B-A3B-16GB-GGUF es una distribucion cuantizada y podada del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo mixture-of-experts (MoE) con 256 expertos por capa y 8 activos por token. El autor, anik-jha, aplica una poda de expertos del 50% (metodo REAP) conservando los 128 expertos por capa mas relevantes para texto con carga de codigo, y publica el resultado en formato GGUF listo para llama.cpp. El archivo del modelo baja de 23,0 GB a 12,5 GB, lo que permite ejecutarlo en una GPU de 16 GB con contexto de 32K usando 13,1 GB de VRAM.
 
-El resultado es un fichero GGUF de 12,5 GB que permite ejecutar el modelo con 32 000 tokens de contexto en una GPU de 16 GB, usando 13,1 GB de memoria de vídeo, frente a los 23,1 GB que requiere la versión sin podar. El repositorio incluye además una tabla de n-gramas obligatoria (10,7 GB, que permanece en disco mediante mmap) y un modelo auxiliar opcional de decodificación especulativa DFlash2 (0,75 GB) que acelera la generación aproximadamente 1,4 veces.
+El modelo base Qwen4-35B-A3B tiene 18.920.993.920 parametros en los pesos completos (segun metadatos del Hub) y una ventana de contexto que el autor lleva hasta 128K en este build. La relevancia practica es que permite usar un MoE de 35B en hardware de consumo: el archivo principal cabe en 16 GB, la tabla n-grama de Qwen4 (10,7 GB) permanece en disco mediante mmap y un helper opcional de decodificacion especulativa (DFlash2, 0,75 GB) acelera la generacion unas 1,4 veces.
 
-La relevancia de esta ficha radica en que demuestra una vía práctica para llevar un MoE de 35B a hardware de consumo: la poda de expertos reduce el espacio de almacenamiento a la mitad con una pérdida medida de entre 2 y 5 puntos en benchmarks de código, y la decodificación especulativa recupera velocidad sin aumentar el presupuesto de memoria más allá de los 14,4 GB. La licencia Apache 2.0 facilita su uso comercial.
+No se re-cuantiza nada: cada peso conservado es una copia byte a byte del archivo UD-Q4_K_XL de unsloth. El repositorio incluye las selecciones de expertos por capa, datos de procedencia y mediciones de memoria y velocidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), 256 expertos por capa, 8 activos por token; poda REAP al 50 % de expertos |
-| Parametros totales | 18 920 993 920 (metadatos del Hub, tras poda); el modelo base declara 35B-A3B |
-| Parametros activos | 3B (8 expertos de 128 por capa tras la poda) |
-| Longitud de contexto | 32 768 tokens recomendados; soporta hasta 128K con mayor uso de memoria |
-| Tipos de cuantizacion | Q4_K_XL (UD, unsloth), tabla de n-gramas en IQ4_NL, caché KV en q8_0, helper DFlash en BF16 |
-| Idiomas soportados | No disponible en la informacion proporcionada |
+| Arquitectura | Transformer mixture-of-experts (MoE), 256 expertos por capa, 8 activos por token; poda REAP al 50% (128 expertos por capa) |
+| Parametros totales | 18.920.993.920 (pesos completos segun metadatos del Hub); archivo GGUF podado de 12,5 GB |
+| Parametros activos | 8 expertos por token (el autor no publica el conteo de parametros activos) |
+| Longitud de contexto | 32K con 13,1 GB de VRAM; 128K con 14,7 GB (sin helper DFlash) |
+| Tipos de cuantizacion | UD-Q4_K_XL (pesos del modelo); IQ4_NL (tabla n-grama); BF16 (helper DFlash2); cache KV en q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 25,7 GB con fichero de modelo de 12,5 GB |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 subredes por capa, de las que se activan 8 por token, lo que da 3 000 millones de parámetros activos sobre 35 000 millones totales. Esta compilación aplica la técnica REAP (expert pruning) sobre el fichero cuantizado de unsloth: se conserva el 50 % de los expertos de cada capa según su importancia sobre un corpus de texto centrado en programación, y se eliminan los demás. Cada palabra sigue seleccionando 8 expertos, ahora entre los 128 restantes. No hay recuantización: los pesos supervivientes son copias exactas del UD-Q4_K_XL original.
+El modelo base es un transformer MoE de Qwen con 256 sub-redes expertas por capa, de las cuales se activan 8 por token. Este build aplica poda de expertos con el metodo REAP: se conservan los 128 expertos por capa con mayor importancia medida sobre texto con carga de codigo y se eliminan los demas, manteniendo la seleccion de 8 expertos por token entre los 128 restantes. El archivo resultante es una copia byte a byte de los pesos UD-Q4_K_XL de unsloth, sin re-cuantizacion.
 
-Una innovación destacable es el uso de una tabla de n-gramas (lookup table) que el modelo consulta leyendo 16 filas por palabra; el fichero de tabla (10,7 GB) se mantiene en disco mediante mmap y solo se cargan las filas necesarias, por lo que no consume memoria de GPU. El repositorio incluye además el helper DFlash2 de RadixArk, convertido a GGUF, que implementa decodificación especulativa: un modelo pequeño propone los siguientes tokens y el modelo principal los valida en un solo paso. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni las fases de RLHF o DPO del modelo base.
+Qwen4 incorpora una tabla de busqueda n-grama (PLE) que el modelo consulta leyendo 16 filas por palabra; el archivo de tabla (10,7 GB, IQ4_NL) es obligatorio y se carga con mmap desde disco. Opcionalmente se puede anadir un helper DFlash2 en BF16 (0,75 GB) para decodificacion especulativa: un modelo pequeno propone los siguientes tokens y el modelo principal los verifica en un solo paso. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento: el modelo razona antes de responder por defecto (modo thinking con etiquetas think), con parámetros de muestreo recomendados por Qwen (temperatura 1.0, top-p 0.95, top-k 20).
-- Generación de código: evaluado en LiveCodeBench, HumanEval+ y MBPP+, con soporte para funciones Python correctas tras el razonamiento.
-- Razonamiento multi-paso y resolución de problemas de competición.
-- Integración con llama.cpp mediante plantilla Jinja (`--jinja`), lo que habilita tool calling y function calling según el soporte del servidor.
-- Decodificación especulativa opcional mediante DFlash2, que acelera la generación aproximadamente 1,4 veces.
-- Capacidades multilingües: no disponible en la informacion proporcionada.
-- No se declaran capacidades de visión ni audio.
+- Generacion de texto conversacional con modo de razonamiento activado por defecto (el modelo razona antes de responder; la model card menciona etiquetas think).
+- Generacion de codigo: evaluado en LiveCodeBench, HumanEval+ y MBPP+ con resultados cercanos al modelo sin podar.
+- Razonamiento multi-paso y resolucion de problemas de programacion competitiva.
+- Soporte de contexto largo: hasta 128K tokens con 14,7 GB de VRAM (sin helper).
+- Decodificacion especulativa opcional con el helper DFlash2 incluido en el repositorio.
+- Compatible con endpoints (tag `endpoints_compatible`) y con llama-server mediante `--jinja`.
+- Capacidades multilingues: no disponible (no se especifican idiomas).
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia de código en GPU de 16 GB: el modelo cabe con 32K de contexto usando 13,1 GB, lo que permite desplegar un asistente de programación local en tarjetas como RTX 4080 o 4090 sin recurrir a memoria del sistema.
-- Generación de código en producción con llama-server: la plantilla Jinja y el soporte de tool calling permiten integrarlo en pipelines de CI/CD para autocompletar, revisar o generar pruebas unitarias.
-- Razonamiento sobre problemas de competición: con 108 de 130 problemas resueltos en LiveCodeBench, es adecuado para entornos de evaluación algorítmica y entrenamiento de modelos de razonamiento.
-- Servidor de inferencia con contexto largo: con 128K de contexto usa 14,7 GB, útil para analizar repositorios completos o documentos extensos en una sola pasada.
-- Aceleración con decodificación especulativa: el helper DFlash2 eleva la velocidad de 56,9 a 80,4 tokens/s con 14,4 GB, adecuado para aplicaciones interactivas donde la latencia importa.
-- Despliegue con presupuesto de memoria ajustado: al mantener la tabla de n-gramas en disco con mmap, el proceso servidor usa solo 0,9 GB de RAM adicional, lo que facilita contenedores y entornos con memoria limitada.
-- Evaluación comparativa de técnicas de poda: los ficheros `selections/` y `eval/provenance.json` permiten reproducir el proceso y estudiar el impacto de REAP en modelos MoE.
+- Asistente de programacion en estacion de trabajo con GPU de 16 GB: el modelo cabe completo en VRAM con 32K de contexto (13,1 GB), por lo que se puede usar como copiloto local de codigo sin depender de la nube.
+- Generacion de codigo en pipelines de CI/CD: con llama-server y `--jinja` se expone una API compatible con OpenAI para generar tests, parches o revisiones de codigo de forma automatizada.
+- Resolucion de problemas de programacion competitiva: los resultados en LiveCodeBench (108/130) lo hacen adecuado para entrenamiento o evaluacion de agentes de codigo.
+- Atencion al cliente o chat multi-turno con contexto largo: la ventana de 128K permite mantener conversaciones extensas con historial completo, aunque en 16 GB conviene quedarse en 32K.
+- Analisis de repositorios y documentacion tecnica: el contexto de 32K-128K permite pasar varios archivos y preguntar sobre ellos en local, sin enviar codigo propietario a terceros.
+- Prototipado de agentes con razonamiento: el modo de razonamiento por defecto y la decodificacion especulativa (80,4 tokens/s con DFlash) permiten iterar rapido en tareas de varios pasos.
+- Despliegue en hardware de consumo o edge con DGX Spark: el autor midio 56,9 tokens/s sin helper y 80,4 tokens/s con helper en un DGX Spark, un perfil adecuado para inferencia local de un solo usuario.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, una respuesta por problema, comparando esta compilación podada con el UD-Q4_K_XL sin podar:
+Resultados publicados por el autor (una respuesta por problema, temperatura 0, llama.cpp stock):
 
-| Benchmark | Este repo (podado) | Sin podar | Diferencia |
+| Benchmark | Sin podar (UD-Q4_K_XL) | Este repo (REAP50) | Diferencia |
 |---|---|---|---|
-| LiveCodeBench (130 problemas) | 108 | 114 | -5 puntos (IC 95 %: -12 a +2) |
-| HumanEval+ (164 problemas) | 146 | 150 | -2 puntos (IC 95 %: -7 a +2) |
-| MBPP+ (378 problemas) | 278 | 271 | +2 puntos (IC 95 %: -2 a +6) |
+| LiveCodeBench (130 problemas) | 114 | 108 | -5 puntos (IC 95%: -12 a +2) |
+| HumanEval+ (164 problemas) | 150 | 146 | -2 puntos (IC 95%: -7 a +2) |
+| MBPP+ (378 problemas) | 271 | 278 | +2 puntos (IC 95%: -2 a +6) |
 
-Rendimiento y memoria medidos en una NVIDIA DGX Spark, una petición a la vez:
+Rendimiento y memoria (DGX Spark, una peticion, temperatura 0, 30 problemas de codigo):
 
-| Metrica | Sin podar | Este repo |
-|---|---|---|
-| Fichero del modelo | 23,0 GB | 12,5 GB |
-| Memoria de GPU a 32K | 23,1 GB | 13,1 GB |
-| Memoria de GPU a 128K | 24,7 GB | 14,7 GB |
-| Velocidad, temperatura 0 | 54,8 tokens/s | 56,1 tokens/s |
-| Velocidad con DFlash, temperatura 0 | 90,1 tokens/s | 92,7 tokens/s |
-| Velocidad con DFlash, muestreo recomendado | No disponible | 80,4 tokens/s |
+| Metrica | Sin podar | Este repo | Este repo + DFlash |
+|---|---|---|---|
+| Archivo del modelo | 23,0 GB | 12,5 GB | 12,5 GB + 0,75 GB |
+| VRAM a 32K | 23,1 GB | 13,1 GB | 14,4 GB |
+| VRAM a 128K | 24,7 GB | 14,7 GB | 16,0 GB (no cabe en 16 GB) |
+| Velocidad (temp 0) | 54,8 tok/s | 56,1 tok/s | 92,7 tok/s |
+| Velocidad (ajustes de "Run it") | 90,1 tok/s | 56,9 tok/s | 80,4 tok/s |
+
+La ganancia de DFlash es de unas 1,4 veces (IC 95%: 1,33 a 1,57) con los ajustes de muestreo recomendados; con temperatura 0 el modelo acepta mas propuestas del helper (3,0 tokens por paso de verificacion frente a 2,6).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 13,1 GB a 32K de contexto sin helper; 14,4 GB con DFlash2 a 32K; 14,7 GB a 128K sin helper; 16,0 GB a 128K con helper (excede una tarjeta de 16 GB).
-- GPU recomendadas: NVIDIA DGX Spark (usada en las mediciones); cualquier GPU con 16 GB o más, como RTX 4080, RTX 4090, RTX 5080 o A100/H100 para mayor concurrencia.
-- Cabe en GPU de consumo de 16 GB con contexto de 32K; a 128K conviene una GPU de 24 GB o más.
-- Opciones de despliegue: llama.cpp (build con soporte Qwen4, PR #33626, commit `a274a3948` verificado); llama-server con `--jinja`, `-fa on`, caché KV en q8_0 y `--ple` para la tabla de n-gramas. No se mencionan vLLM, TGI ni Ollama.
-- Memoria del sistema: 0,9 GB de RAM para el proceso servidor, más la caché de fichero de las filas de la tabla leídas.
-- Latencia y throughput: 56,1 tokens/s sin helper y 80,4 tokens/s con DFlash2 en las condiciones descritas; el autor advierte que en una tarjeta de 16 GB los números pueden diferir.
+- VRAM estimada: 13,1 GB a 32K con cache KV en q8_0; 14,4 GB con el helper DFlash a 32K; 14,7 GB a 128K sin helper (16,0 GB con helper, no cabe en 16 GB).
+- GPU recomendadas: cualquier GPU con 16 GB o mas (RTX 4080/4090, RTX 5080, DGX Spark); el autor midio en NVIDIA DGX Spark. En GPUs de 24 GB o mas (A100, H100, RTX 3090/4090) sobra memoria para contexto mayor.
+- Cabe en GPU de consumo: si, en tarjetas de 16 GB con contexto de 32K. El modelo sin podar (23,1 GB a 32K) no cabe en 16 GB y parte se ejecutaria desde memoria del sistema.
+- Opciones de despliegue: llama.cpp (llama-server) con soporte Qwen4 (PR #33626, commit `a274a3948` verificado); el autor no menciona vLLM, Ollama ni TGI.
+- Latencia y throughput: 56,9 tokens/s sin helper y 80,4 tokens/s con DFlash en DGX Spark, una peticion, con los ajustes de muestreo recomendados. En una GPU de 16 GB los numeros seran distintos.
+- RAM del sistema: el proceso llama-server uso 0,9 GB de RAM mas la cache de ficheros del sistema operativo para las filas de la tabla n-grama leidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Memoria GPU (32K) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-16GB-GGUF (este repo) | 35B totales, 3B activos, 50 % expertos | 32K (hasta 128K) | 13,1 GB | Apache 2.0 | Hugging Face, GGUF |
-| Qwen4-35B-A3B UD-Q4_K_XL (unsloth, sin podar) | 35B totales, 3B activos | 32K (hasta 128K) | 23,1 GB | Apache 2.0 | Hugging Face, GGUF |
-| Qwen4-35B-A3B (modelo base) | 35B totales, 3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Este repo (Qwen4-35B-A3B REAP50) | 18,9B en pesos; 128 expertos/capa | 32K-128K | LCB 108/130, HE+ 146/164, MBPP+ 278/378 | Apache 2.0 | GGUF en HF |
+| Qwen4-35B-A3B UD-Q4_K_XL (sin podar) | 18,9B; 256 expertos/capa | 32K-128K | LCB 114/130, HE+ 150/164, MBPP+ 271/378 | Apache 2.0 | GGUF en HF (unsloth) |
+| Qwen4-35B-A3B (base, BF16) | 35B nominales (18,9B en pesos) | no disponible | no disponible | Apache 2.0 | HF (Qwen) |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa se limita al propio modelo base y su version sin podar porque no se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda de expertos introduce una pérdida medible en código: -5 puntos en LiveCodeBench y -2 en HumanEval+, aunque la incertidumbre de la muestra es amplia (intervalos de confianza que cruzan cero en dos de los tres benchmarks).
-- La selección de expertos se realizó sobre texto centrado en programación; el rendimiento en otras tareas (redacción general, matemáticas, multilingüe) no está evaluado y podría degradarse más.
-- La tabla de n-gramas es obligatoria: sin `--ple` el modelo no arranca, y el fichero de 10,7 GB debe estar disponible en disco.
-- El helper DFlash2 a 128K de contexto requiere 16,0 GB, lo que excede una tarjeta de 16 GB; en ese caso hay que prescindir de él o reducir el contexto.
-- Las mediciones de velocidad y memoria provienen de una única ejecución en una DGX Spark con una petición concurrente; el throughput con concurrencia y en otras GPU no está documentado.
-- No se han publicado datos sobre sesgos, tasas de alucinación ni cobertura de idiomas del modelo base en la información disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre la calidad del modelo podado en dominios distintos al código.
-- Requiere una build reciente de llama.cpp con soporte Qwen4 (PR #33626); versiones anteriores no cargarán el modelo.
+- La poda REAP reduce la calidad en LiveCodeBench en unos 5 puntos (114 a 108); el autor reporta un intervalo de confianza del 95% de -12 a +2, por lo que la perdida no es concluyente pero es apreciable en codigo competitivo.
+- Los expertos se seleccionaron con texto con carga de codigo; el rendimiento en otros dominios (prosa, matematicas, multilingue) no se ha evaluado y puede degradarse mas.
+- La tabla n-grama (10,7 GB) es obligatoria: sin `--ple` el modelo no arranca. Ademas, permanece en disco y su lectura depende de la cache del sistema operativo.
+- Con el helper DFlash a 128K se necesitan 16,0 GB de VRAM, demasiado para una tarjeta de 16 GB.
+- El modelo razona antes de responder por defecto (etiquetas think), lo que aumenta el numero de tokens generados y la latencia por respuesta.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado evaluaciones de sesgos ni de seguridad en la informacion disponible.
+- Idiomas soportados no disponibles en la model card.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y del archivo UD-Q4_K_XL de unsloth del que derivan los pesos.
+- No se ha medido el rendimiento en una GPU de 16 GB real; las cifras de velocidad provienen de un DGX Spark.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF
+- Repositorio Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantización de origen (unsloth UD-Q4_K_XL): no disponible como enlace directo en la informacion proporcionada
-- PR de llama.cpp con soporte Qwen4: https://github.com/ggml-org/llama.cpp/pull/33626
-- Paper de referencia citado en los tags (arXiv 2607.16721): https://arxiv.org/abs/2607.16721
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Articulo REAP (referencia arXiv en tags): https://arxiv.org/abs/2607.16721
+- Pull request de soporte Qwen4 en llama.cpp: PR #33626 (ggml-org/llama.cpp)
+- Archivo UD-Q4_K_XL de unsloth: no disponible (enlace no incluido en la informacion proporcionada)
+- Helper DFlash2 de RadixArk: no disponible (enlace no incluido en la informacion proporcionada)

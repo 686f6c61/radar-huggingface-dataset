@@ -20,7 +20,7 @@
     "speculative-decoding",
     "dflash",
     "base_model:ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF",
-    "base_model:finetune:ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF",
+    "base_model:drafter:ggml-org/Qwen3-Coder-30B-A3B-Instruct-GGUF",
     "license:mit",
     "region:us"
   ],

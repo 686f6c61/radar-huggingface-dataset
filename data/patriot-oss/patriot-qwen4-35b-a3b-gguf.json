@@ -59,5 +59,31 @@
   "renamed_to": "PatriotOSS/Patriot-Qwen4-35B-A3B-GGUF",
   "renamed_at": "2026-12-20T05:03:31.967Z",
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "MIM-104 Patriot — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/MIM-104_Patriot",
+      "snippet": "Le Patriot est un système de combat complet, établi autour de huit tracteurs-érecteurs-lanceurs (appelés « postes de tir ») portant …"
+    },
+    {
+      "title": "MIM-104 Patriot - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/MIM-104_Patriot",
+      "snippet": "A Patriot battalion consists of a headquarters battery, which includes the Patriot ICC and its operators, a maintenance company, and …"
+    },
+    {
+      "title": "Home | Patriot Memory",
+      "url": "https://www.patriotmemory.com/",
+      "snippet": "TAIPEI, TAIWAN, July 7, 2026 — Patriot Memory, a global leader in performance memory and storage solutions, today announced …"
+    },
+    {
+      "title": "Patriot — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Patriot",
+      "snippet": "Patriot, nom que se donnaient les colons britanniques des Treize colonies qui se rebellèrent contre la Couronne britannique lors de …"
+    },
+    {
+      "title": "Les Patriotes - Rejoignez le combat pour la France",
+      "url": "https://les-patriotes.fr/",
+      "snippet": "Les Patriotes, parti présidé par Florian Philippot : pétitions, manifestations, projet pour la France. Rejoignez le combat pour la …"
+    }
+  ]
 }

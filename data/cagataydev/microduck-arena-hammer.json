@@ -5,7 +5,7 @@
   "author": "cagataydev",
   "url": "https://huggingface.co/cagataydev/microduck-arena-hammer",
   "created_at": "2026-12-21T03:32:06.000Z",
-  "updated_at": "2026-12-21T03:49:32.000Z",
+  "updated_at": "2026-12-21T04:12:11.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "robotics",
@@ -21,7 +21,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 7,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

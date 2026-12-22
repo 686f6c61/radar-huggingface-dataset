@@ -23,8 +23,8 @@
     "cpu",
     "bg",
     "en",
-    "base_model:SebastianBodza/Kartoffel-TinyVoca-v0.4",
-    "base_model:finetune:SebastianBodza/Kartoffel-TinyVoca-v0.4",
+    "base_model:SebastianBodza/Kartoffel-TinyVoca-Small",
+    "base_model:finetune:SebastianBodza/Kartoffel-TinyVoca-Small",
     "license:cc-by-4.0",
     "region:us"
   ],

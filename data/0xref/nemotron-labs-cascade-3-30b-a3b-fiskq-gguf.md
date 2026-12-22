@@ -2,89 +2,92 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF es una coleccion de cuantizaciones GGUF del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario 0xref. El modelo base es una arquitectura hibrida de NVIDIA que combina Mamba-2 (SSM), capas de atencion NoPE y mezcla de expertos (MoE), con 31.577.940.288 parametros totales y aproximadamente 3B parametros activos. El modelo esta orientado a razonamiento, generacion de codigo agentico y conversacion.
+Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF es una coleccion de cuantizaciones GGUF de "stock" (compatibles con llama.cpp sin forks) del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicado por el usuario 0xref. El modelo original es un hibrido Mamba-2 + MoE de NVIDIA con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, orientado a generacion de texto, razonamiento y coding agentico.
 
-La relevancia de esta publicacion radica en la tecnica de cuantizacion FiskQ (Fisher-Knapsack Quantization), que resuelve un problema especifico del modelo base: sus dimensiones (hidden_size 2688, intermedio MoE 1856, experto compartido 3712) son divisibles por 32 pero no por 256, lo que provoca que la cuantizacion estandar de llama.cpp con Q4_K_M caiga a Q5_0 uniforme. FiskQ asigna tipos de bloque GGUF estandar (Q8_0, Q5_0, IQ4_NL, MXFP4) por tensor mediante un algoritmo de mochila guiado por sensibilidad KL-Fisher.
+La aportacion de este repositorio es doble: por un lado, ofrece cuatro niveles de cuantizacion (Q5_0_XL, Q5_0, IQ4_NL y MXFP4) con metricas de divergencia KL frente al modelo en precision completa, lo que permite elegir el compromiso tamano/calidad de forma cuantitativa; por otro, todos los ficheros se generan con la herramienta FiskQ y funcionan en llama.cpp estandar, sin necesidad de builds personalizados.
 
-El resultado son cuatro niveles de cuantizacion que van de 17,12 GB a 24,41 GB, pensados para caber en GPU de consumo de 24 GB (RTX 3090, 4090, 5090) con contexto amplio, manteniendo una alta fidelidad frente al modelo BF16 original de 63,18 GB.
+Su relevancia practica radica en que el quant Q5_0 (21,82 GB) cabe en una GPU de 24 GB de VRAM (RTX 3090/4090) con una divergencia KL media de 0,02029, y el IQ4_NL (18,53 GB) permite contextos muy largos en el mismo hardware. El repositorio acumula mas de 11.000 descargas y 17 likes en el Hub, con un tamano total de 180,8 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Mamba-2 (SSM) + MoE + atencion NoPE; 52 capas (23 Mamba-2, 23 MoE, 6 NoPE Attention) |
-| Parametros totales | 31.577.940.288 (~31,6B) |
-| Parametros activos | ~3B (MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q5_0_XL, Q5_0, Q4_NL, Q4_S (bloques GGUF Q8_0, Q5_0, IQ4_NL, MXFP4) |
+| Arquitectura | Hibrida Mamba-2 + MoE (familia nemotron_h) |
+| Parametros totales | 31.577.940.288 (segun metadatos del Hub) |
+| Parametros activos | ~3B (indicado en el nombre del modelo, 30B-A3B) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de llama.cpp usa -c 32768) |
+| Tipos de cuantizacion | Q5_0_XL, Q5_0, IQ4_NL, MXFP4 (formato GGUF) |
 | Idiomas soportados | no disponible |
 | Licencia | openmdw-1.1 (etiquetada como "other" en el Hub) |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp stock) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura hibrida poco convencional: 23 capas Mamba-2 (state space model), 23 capas de mezcla de expertos y 6 capas de atencion sin codificacion posicional (NoPE Attention), sumando 52 capas. La dimension oculta es 2688, con intermedio MoE de 1856 y experto compartido de 3712. Los detalles sobre el dataset de entrenamiento, numero de tokens, composicion y si hubo RLHF o DPO no estan disponibles en la informacion proporcionada.
+El modelo base es un hibrido que combina capas Mamba-2 (State Space Model) con capas de mezcla de expertos (MoE), segun los tags del repositorio (mamba2, moe, nemotron_h). Esta combinacion busca reducir el coste de atencion en contextos largos manteniendo la capacidad de un transformer de gran tamano: solo ~3B de los ~30B parametros se activan por token, lo que reduce el coste computacional de inferencia frente a un denso equivalente.
 
-La innovacion tecnica destacable de esta publicacion es el proceso de cuantizacion FiskQ. Se perfila la sensibilidad KL-Fisher exacta en las 52 capas y se resuelve un problema de mochila global (multiple-choice knapsack) que asigna Q8_0, Q5_0, IQ4_NL o MXFP4 a cada tensor. Posteriormente, cada tensor se optimiza mediante descenso de coordenadas con Hessiana por Gauss-Seidel en CUDA (cdvp_block_step_qk32), con compensacion de error GPTAQ y Hessianas ReLU² por experto con Empirical-Bayes. El codigo de cuantizacion es open source en github.com/daboisadasd/fiskq, y el enfoque es una extension del trabajo GSQ+RCO de ISTA-DASLab.
+No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento, el numero de tokens, si hubo RLHF/DPO ni innovaciones concretas de entrenamiento del modelo original. La unica informacion tecnica adicional del repositorio se refiere al proceso de cuantizacion: los GGUF se generaron con la herramienta FiskQ (codigo abierto en GitHub), que produce quants compatibles con llama.cpp estandar y publica metricas de divergencia KL frente al modelo de referencia en cuatro dominios (FineWeb, WT2 OOD, Code+Math y LongCtx).
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation).
-- Razonamiento y codigo agentico, segun las etiquetas del repositorio (agentic-coding, reasoning).
-- Capacidad de razonamiento multi-paso y modo de pensamiento (etiquetas think), segun las etiquetas del modelo base.
-- Soporte de tool calling y function calling: no disponible de forma explicita en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible (el modelo es de texto).
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento y modo de pensamiento: el repositorio menciona ajustes de muestreo oficiales de NVIDIA (--temp 1.0 --top-p 0.95) para evitar bucles de pensamiento, lo que indica soporte de etiquetas think.
+- Coding agentico: el tag agentic-coding sugiere capacidad para tareas de programacion con uso de herramientas y pasos multiples.
+- Razonamiento matematico: el benchmark de cuantizacion incluye un dominio Code+Math, aunque no se publican resultados absolutos del modelo.
+- Soporte multilingue: no disponible.
+- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de codigo en produccion: el modelo puede integrarse en pipelines de asistencia a programadores y revision de codigo, ya que las etiquetas del repositorio indican orientacion a agentic-coding y razonamiento. La cuantizacion Q5_0 mantiene un 96,35% de acuerdo Top-1 en Code+Math frente a BF16.
-- Agentes autonomos multi-paso: la arquitectura MoE con ~3B parametros activos permite ejecutar tareas de planificacion y uso de herramientas con coste computacional reducido por token generado, adecuado para bucles agenticos.
-- Asistente de razonamiento en local: los niveles Q4_NL y Q4_S (18,53 GB y 17,12 GB) permiten desplegar un modelo de razonamiento de 31,6B en equipos con 20-24 GB de VRAM, sin depender de la nube.
-- Atencion al cliente automatizada: con la ventana de contexto del modelo base (no disponible) y la cuantizacion Q5_0, se puede gestionar conversaciones multi-turno en una sola GPU de 24 GB.
-- Procesamiento de contexto largo: el nivel Q4_NL esta disenado para maximizar el presupuesto de KV cache, lo que lo hace adecuado para tareas de resumen y analisis de documentos extensos.
-- Investigacion en cuantizacion: los ficheros de recetas de asignacion por tensor (carpeta allocations/) y el kl_summary.json permiten reproducir y comparar estrategias de cuantizacion en modelos hibridos SSM+MoE.
-- Despliegue en estaciones de trabajo con llama.cpp: al usar bloques GGUF estandar, cualquier motor compatible con llama.cpp puede cargar estos pesos sin forks personalizados.
+- Asistente de programacion en local: con el quant Q5_0 (21,82 GB) en una RTX 4090 se puede ejecutar un modelo de 30B con ~3B activos para autocompletado, refactorizacion y generacion de codigo en el IDE, con latencia baja gracias al MoE disperso.
+- Agente de codigo multi-paso: el tag agentic-coding y el modo de pensamiento permiten encadenar llamadas a herramientas (lectura de ficheros, ejecucion de tests) en pipelines de CI/CD, usando llama-server con --jinja para plantillas de chat.
+- Razonamiento con contexto largo: el quant IQ4_NL (18,53 GB) deja margen en 24 GB de VRAM para ventanas de contexto extensas (el ejemplo usa 32.768 tokens), adecuado para analisis de repositorios o documentos largos.
+- Despliegue en Mac con memoria unificada: el Q5_0_XL (24,41 GB) esta pensado para equipos con 36+ GB de memoria unificada, util para desarrolladores que quieren inferencia local sin GPU dedicada.
+- Servidor de inferencia self-hosted: llama-server con -ngl 99 y flash attention (--jinja) permite exponer una API compatible con endpoints en infraestructura propia, con el quant MXFP4 (17,12 GB) como opcion compacta para mayor throughput.
+- Evaluacion y comparacion de cuantizaciones: las metricas KL por dominio permiten a investigadores medir el impacto de la cuantizacion en tareas de codigo, matematicas y contexto largo antes de elegir un tier para produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card si publica metricas de divergencia KL y acuerdo Top-1 frente al modelo BF16 de 63,18 GB en cuatro dominios:
+El repositorio publica metricas de divergencia KL frente al modelo de referencia (menor es mejor) para cada tier de cuantizacion:
 
-| Nivel | Tamano | Compresion | FineWeb KL↓ (Top-1↑) | WT2 OOD KL↓ (Top-1↑) | Code+Math KL↓ (Top-1↑) | LongCtx KL↓ (Top-1↑) | Media 4 dominios KL↓ |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| FiskQ-Q5_0_XL | 24,41 GB | 2,59x | 0,02205 (93,02%) | 0,02714 (91,91%) | 0,01589 (96,50%) | 0,01679 (93,72%) | 0,02047 |
-| FiskQ-Q5_0 | 21,82 GB | 2,90x | 0,02785 (92,65%) | 0,03235 (91,13%) | 0,01776 (96,35%) | 0,01987 (93,33%) | 0,02446 |
-| FiskQ-Q4_NL | 18,53 GB | 3,41x | 0,05707 (89,36%) | 0,06436 (87,68%) | 0,02541 (95,20%) | 0,03282 (91,22%) | 0,04492 |
-| FiskQ-Q4_S | 17,12 GB | 3,69x | 0,09498 (85,44%) | 0,10804 (83,45%) | 0,04402 (92,83%) | 0,07212 (86,49%) | 0,07979 |
+| Tier | Tamano | FineWeb KL | WT2 OOD KL | Code+Math KL | LongCtx KL | Mean KL |
+|---|---:|---:|---:|---:|---:|---:|
+| Q5_0_XL | 24,41 GB | 0,02306 | 0,02776 | 0,01400 | 0,01494 | 0,01675 |
+| Q5_0 | 21,82 GB | 0,02785 | 0,03519 | 0,01439 | 0,01861 | 0,02029 |
+| IQ4_NL | 18,52 GB | 0,05026 | 0,05832 | 0,02188 | 0,03049 | 0,03405 |
+| MXFP4 | 17,12 GB | 0,08395 | 0,10264 | 0,03684 | 0,05606 | 0,06033 |
 
-El salto de Q4_NL a Q5_0 reduce la KL media casi a la mitad (0,04492 a 0,02446) manteniendo el ajuste en 24 GB de VRAM.
+No se han publicado resultados de benchmarks absolutos del modelo (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 17,12 GB (Q4_S), 18,53 GB (Q4_NL), 21,82 GB (Q5_0), 24,41 GB (Q5_0_XL), sin contar KV cache ni overhead del runtime.
-- GPU recomendadas: RTX 3090, RTX 4090 y RTX 5090 (24 GB) para el nivel Q5_0; 32 GB o mas de VRAM o memoria unificada (Mac 36+ GB) para Q5_0_XL.
-- Cabe en GPU de consumo: si, en RTX 3090/4090/5090 con los niveles Q5_0, Q4_NL y Q4_S; Q5_0_XL requiere 32 GB o memoria unificada.
-- Opciones de despliegue: llama.cpp y cualquier motor compatible con GGUF estandar (por ejemplo, Ollama o servidores basados en llama.cpp). No se mencionan vLLM ni TGI en la informacion proporcionada.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: Q5_0_XL ~24,4 GB (32 GB GPU o 36+ GB Mac); Q5_0 ~21,8 GB (24 GB VRAM, RTX 3090/4090); IQ4_NL ~18,5 GB (24 GB VRAM con contexto amplio); MXFP4 ~17,1 GB (24 GB VRAM, FP4 rapido).
+- GPU recomendadas: RTX 3090 / RTX 4090 para los tiers de 24 GB; GPUs de 32 GB o Apple Silicon con 36+ GB de memoria unificada para Q5_0_XL. No se especifican requisitos para A100/H100 en la informacion disponible.
+- Cabe en GPU consumer: si, en RTX 3090/4090 (24 GB) con Q5_0, IQ4_NL o MXFP4.
+- Opciones de despliegue: llama.cpp (llama-server), con flags -ngl 99 -fa on --jinja; compatible con endpoints. No se mencionan vLLM, Ollama ni TGI en la informacion proporcionada.
+- Latencia y throughput: no disponibles. El ejemplo oficial recomienda --temp 1.0 --top-p 0.95 --top-k 0 para evitar bucles de pensamiento.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La model card menciona como referencia metodologica el trabajo GSQ+RCO de ISTA-DASLab, pero no ofrece una comparativa de rendimiento con otros modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B (base) | 30B total / 3B activos | no disponible | openmdw-1.1 | safetensors (modelo original) | Referencia en precision completa; este repo lo cuantiza |
+| Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF (este) | 30B total / 3B activos | no disponible | openmdw-1.1 | GGUF (4 tiers) | Quants stock llama.cpp con metricas KL publicadas |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | No se proporcionan modelos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- La informacion sobre sesgos conocidos, idiomas soportados y riesgo de alucinacion del modelo base no esta disponible en la documentacion proporcionada.
-- La licencia openmdw-1.1 (etiquetada como "other" en el Hub) debe revisarse antes de uso comercial; no se detallan restricciones en la informacion disponible.
-- La cuantizacion introduce perdida de fidelidad frente al BF16; en el nivel Q4_S la KL media asciende a 0,07979 y el Top-1 en FineWeb baja al 85,44%.
-- Los niveles Q5_0 y Q5_0_XL dejan poco margen de VRAM en GPU de 24 GB y 32 GB respectivamente, por lo que el contexto efectivo puede verse limitado por el tamano de la KV cache.
-- La longitud de contexto del modelo base no esta indicada, por lo que no se puede garantizar el comportamiento en ventanas muy largas.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que implica poca validacion comunitaria.
-- Requiere una version reciente de llama.cpp (la model card indica "use a recent llama.cpp", aunque el texto aparece truncado en la informacion proporcionada).
+- La cuantizacion introduce perdida de calidad medible: el Mean KL pasa de 0,01675 (Q5_0_XL) a 0,06033 (MXFP4), casi 3,6 veces mayor; para tareas sensibles conviene usar Q5_0 o superior.
+- Riesgo de bucles de pensamiento si no se aplican los ajustes de muestreo oficiales (--temp 1.0 --top-p 0.95 --top-k 0); el propio autor lo advierte.
+- Licencia openmdw-1.1: es una licencia "other" en el Hub; conviene revisar sus terminos antes de uso comercial, ya que no es una licencia permisiva estandar como Apache 2.0 o MIT.
+- Idiomas soportados no disponibles: no se puede garantizar calidad multilingue sin evaluacion previa.
+- Longitud de contexto maxima no documentada en la informacion; el ejemplo usa 32.768 tokens, pero no se confirma el limite real del modelo.
+- El repositorio ocupa 180,8 GB por incluir los cuatro tiers; descargar solo el fichero necesario.
+- No hay benchmarks absolutos publicados en la informacion, solo metricas KL relativas al modelo base.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/0xref/Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF
+- Repositorio Hugging Face: https://huggingface.co/0xref/Nemotron-Labs-Cascade-3-30B-A3B-FiskQ-GGUF
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Codigo de cuantizacion FiskQ: https://github.com/daboisadasd/fiskq
-- Trabajo de referencia GSQ+RCO (ISTA-DASLab): https://huggingface.co/ISTA-DASLab
+- Herramienta FiskQ: https://github.com/daboisadasd/fiskq
+- Inspiracion (ISTA-DASLab): https://huggingface.co/ISTA-DASLab
 - Licencia openmdw-1.1: https://openmdw.ai/license/1-1/

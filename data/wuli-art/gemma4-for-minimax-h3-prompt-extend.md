@@ -2,94 +2,92 @@
 
 ## Resumen
 
-Gemma4-for-MiniMax-H3-Prompt-Extend (también referido como MiniMax-H3 PE) es un modelo de mejora de prompts (prompt enhancement) especializado en la generación de audio y vídeo con MiniMax-H3. Lo desarrolla el usuario Wuli-art mediante ajuste fino (fine-tuning) de google/gemma-4-12B-it, un modelo de lenguaje de 12.000 millones de parámetros de Google. Su función es transformar instrucciones de usuario y contexto de tarea en descripciones audiovisuales estructuradas que MiniMax-H3 consume para generar vídeo y audio.
+MiniMax-H3 PE (Prompt Enhancement) es una serie de modelos de mejora de prompts desarrollada por Wuli-art mediante ajuste fino sobre la familia Gemma 4 de Google. Su funcion es reescribir y estructurar instrucciones de usuario en descripciones audiovisuales detalladas que alimentan el generador de video y audio MiniMax-H3, cubriendo los formatos de entrada FL2VA (texto a video, imagen a video, primer/ultimo fotograma) y Ref2VA (generacion condicionada por referencias).
 
-El modelo está entrenado conjuntamente para dos formatos de entrada de MiniMax-H3: FL2VA (texto a vídeo/audio, primer fotograma, último fotograma y ambos) y Ref2VA (generación condicionada por referencias). Un único conjunto de pesos de PE sirve para ambos flujos, que se distribuyen como dos workflows independientes de ComfyUI. El repositorio incluye versiones estándar en BF16 y cuantizadas en FP8/Int8, y ocupa 179,9 GB.
+El repositorio agrupa cuatro variantes entrenadas conjuntamente con el mismo dataset: Gemma-4-12B-IT, Gemma-4-12B-it-Abliterated, Gemma-4-E4B-IT y Gemma-4-E4B-it-Abliterated. Cada variante se distribuye en precision estandar BF16 y cuantizada FP8/Int8, y se acompania de dos flujos de trabajo independientes para ComfyUI (uno por formato de entrada). El modelo base es un transformer de 12B parametros (o 4B en la variante E4B), con licencia Apache 2.0 y soporte para chino e ingles.
 
-Es relevante porque la calidad de la generación de vídeo y audio con modelos como MiniMax-H3 depende críticamente de la calidad del prompt; un reescritor especializado permite obtener descripciones más coherentes en escenas, acciones, movimiento de cámara, evolución temporal y sonido sin que el usuario tenga que redactarlas manualmente.
+Su relevancia actual radica en que la calidad de los videos generados depende criticamente de la calidad del prompt; un rewriter especializado reduce la brecha entre la intencion del usuario y la representacion que espera el modelo de generacion, sin requerir que el usuario aprenda la sintaxis interna de MiniMax-H3.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de google/gemma-4-12B-it) |
-| Parámetros totales | 12.000 millones (modelo base Gemma-4-12B-it) |
-| Parámetros activos | no disponible |
+| Arquitectura | Transformer (familia Gemma 4, ajuste fino) |
+| Parametros totales | 12B (variantes 12B) / 4B (variantes E4B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | BF16 (estándar), FP8, Int8 |
-| Idiomas soportados | Chino (zh), inglés (en) |
+| Tipos de cuantizacion | BF16, FP8, Int8 |
+| Idiomas soportados | zh, en |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (repositorio de 179,9 GB); integración vía diffusers y ComfyUI |
+| Formato de pesos | no disponible (repo de 179,9 GB con variantes BF16/FP8/Int8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-4-12B-it, un transformer decoder-only de 12.000 millones de parámetros, y se ajusta mediante fine-tuning supervisado sobre un dataset propio de prompts de mejora para MiniMax-H3. La model card indica que también se ajustó la variante Gemma-4-12B-it-Abliterated y, en una sección posterior, Gemma-4-E4B-IT, sobre el mismo dataset de entrenamiento, aunque el repositorio principal corresponde al ajuste de Gemma-4-12B-it.
+El modelo parte de los checkpoints instruct de Gemma 4 (google/gemma-4-12B-it y google/gemma-4-E4B-it) y de sus versiones "Abliterated", que son variantes sin las capas de rechazo del modelo original. Sobre esos cuatro puntos de partida se realizo un ajuste fino supervisado con un unico dataset compartido, entrenando de forma conjunta la mejora de prompts para los formatos FL2VA y Ref2VA dentro del mismo conjunto de pesos.
 
-El entrenamiento es conjunto para los dos formatos de entrada de MiniMax-H3 (FL2VA y Ref2VA) con un único conjunto de pesos de PE. El modelo recibe instrucciones de usuario y contexto de tarea y produce un prompt enriquecido que organiza escenas, acciones, movimiento de cámara, cambios temporales y descripciones de sonido, incorporando restricciones de fotogramas cuando se proporcionan. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
+El entrenamiento ensena al modelo a organizar descripciones audiovisuales: escenas, acciones, movimiento de camara, evolucion temporal y descripcion de sonido en FL2VA; definiciones de sujeto, relaciones de referencia, retencion de contenido, acciones, camara y sonido en Ref2VA. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación y reescritura de prompts audiovisuales estructurados para MiniMax-H3.
-- Soporte de dos formatos de entrada: FL2VA (T2VA, I2VA, L2VA y FL2VA) y Ref2VA (generación condicionada por referencias).
-- Organización de descripciones de escena, acción, movimiento de cámara, evolución temporal y sonido.
-- Incorporación de restricciones de primer y último fotograma en el prompt generado.
-- Definición de sujetos y relaciones de referencia en modo Ref2VA.
-- Capacidades multilingües limitadas a chino e inglés.
-- Integración con ComfyUI mediante dos workflows independientes y nodos cargadores de modelo.
-- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni modo de razonamiento explícito.
+- Generacion de texto orientada a la reescritura y expansion de prompts audiovisuales.
+- Mejora de prompts para cuatro modos de MiniMax-H3: T2VA (solo texto), I2VA (primer fotograma), L2VA (ultimo fotograma) y FL2VA (primer y ultimo fotograma).
+- Mejora de prompts para generacion condicionada por referencias (Ref2VA): definicion de sujetos, relaciones entre referencias y retencion de contenido.
+- Organizacion estructurada de descripciones de escena, accion, camara, cambios temporales y audio.
+- Integracion con ComfyUI mediante dos workflows independientes (FL2VA y Ref2VA).
+- Soporte multilingue limitado a chino e ingles.
+- Capacidad de "abliteration": las variantes Abliterated eliminan las capas de rechazo del modelo base, lo que permite que el rewriter procese instrucciones sin filtros de contenido.
+- No se documentan capacidades de tool calling, function calling, agentes ni vision en la informacion disponible.
 
 ## Casos de uso
 
-- Generación de vídeo texto-a-vídeo (T2VA): el modelo reescribe una instrucción breve en una descripción detallada de escena, acción, cámara y sonido que MiniMax-H3 usa para generar el vídeo y el audio correspondientes.
-- Generación condicionada por primer y último fotograma (FL2VA): el modelo incorpora las restricciones de los fotogramas proporcionados y organiza la evolución temporal entre ambos para que la generación respete los extremos.
-- Generación condicionada por referencias (Ref2VA): el modelo estructura definiciones de sujetos, relaciones entre referencias y contenido a conservar, facilitando la coherencia de los elementos referenciados en el vídeo generado.
-- Producción de vídeo publicitario o de contenido corto: el reescritor permite estandarizar prompts de campaña con descripciones de cámara y sonido consistentes antes de pasar por MiniMax-H3.
-- Pipelines de generación por lotes en ComfyUI: los workflows FL2VA y Ref2VA permiten automatizar la mejora de prompts y la generación posterior dentro de un grafo de ComfyUI con versiones cuantizadas FP8/Int8 para reducir requisitos de memoria.
-- Evaluación comparativa de reescritores de prompts: el modelo se emplea como componente en comparativas frente a MiniMax-H3 Official PE, lightx2v Rewriter y Gemma4 base, según la demo publicada por el autor.
-- Prototipado de herramientas de autoría de prompts: integración en interfaces donde el usuario escribe una idea y el modelo devuelve un prompt enriquecido listo para el pipeline de H3.
+- Generacion de video texto-a-video en ComfyUI: el usuario escribe una idea breve y el modelo la expande en un prompt estructurado con escena, accion, camara y audio; el flujo FL2VA lo envia a MiniMax-H3 para producir el video.
+- Image-to-video con primer fotograma: el modelo incorpora restricciones derivadas del fotograma de entrada al prompt enriquecido, manteniendo coherencia entre la imagen inicial y la descripcion generada.
+- Generacion con primer y ultimo fotograma (FL2VA): el rewriter organiza la evolucion temporal entre ambos fotogramas, describiendo acciones intermedias y transiciones.
+- Generacion condicionada por referencias (Ref2VA): en flujos de creacion de personajes o productos, el modelo define cada sujeto, sus relaciones y que contenido debe conservarse, facilitando consistencia entre generaciones.
+- Produccion de video con audio sincronizado: el modelo incluye descripciones de sonido en el prompt enriquecido, lo que permite a MiniMax-H3 generar audio alineado con la escena descrita.
+- Automatizacion de pipelines de generacion por lotes: al usar la variante E4B cuantizada en Int8 o FP8, se puede desplegar el rewriter en GPUs de gama media y procesar lotes de prompts antes de enviarlos al generador.
+- Comparacion y evaluacion de prompts: el demo interactivo compara el prompt original, el de Gemma 4 base, el PE oficial de MiniMax-H3, el de lightx2v Rewriter y el de este modelo, util para decidir que rewriter adoptar en un flujo concreto.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente referencia una demo comparativa interactiva con 9 casos seleccionados y 45 vídeos que compara Raw (sin PE), Gemma4 base, MiniMax-H3 Official PE, lightx2v Rewriter y el modelo propuesto, sin cifras numéricas de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor proporciona un demo interactivo con 9 casos y 45 videos comparando cinco enfoques (sin PE, Gemma 4 base, PE oficial de MiniMax-H3, lightx2v Rewriter y este modelo), pero no se incluyen metricas numericas en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; para un modelo de 12.000 millones de parámetros en BF16 se requiere aproximadamente 24 GB de VRAM solo para pesos, y alrededor de 12-13 GB en FP8/Int8, sin contar activaciones ni caché KV.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, GPU de 24 GB o más (RTX 4090, A100, H100) para BF16 y GPU de 16 GB o más para cuantizaciones FP8/Int8.
-- Cabe en GPU de consumo: previsiblemente en RTX 4090 (24 GB) en BF16 y en GPU de 16 GB en cuantización, aunque el autor no lo confirma.
-- Opciones de despliegue: ComfyUI con los workflows FL2VA y Ref2VA proporcionados; integración vía librería diffusers. No se documentan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada: no disponible de forma explicita. Como referencia por tamano, las variantes de 12B en BF16 requieren del orden de 24 GB de VRAM; en FP8 aproximadamente 12-13 GB; en Int8 un rango similar. Las variantes E4B (4B) reducen estas cifras a aproximadamente 8-9 GB en BF16 y 4-5 GB en cuantizacion de 8 bits. Estas cifras son estimaciones orientativas y no proceden de la documentacion del modelo.
+- GPU recomendadas: no disponibles en la informacion proporcionada.
+- Encaje en GPU de consumo: las variantes E4B cuantizadas son las candidatas razonables para GPUs de consumo; las variantes 12B en BF16 no caben en GPUs de consumo tipicas.
+- Opciones de despliegue: ComfyUI con los workflows FL2VA y Ref2VA proporcionados; no se documentan otros motores (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Función | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Gemma4-for-MiniMax-H3-Prompt-Extend | 12.000 M (base Gemma-4-12B-it) | no disponible | Reescritura de prompts para MiniMax-H3 (FL2VA/Ref2VA) | Apache 2.0 | Hugging Face, ModelScope |
-| Gemma-4-12B-it (base) | 12.000 M | no disponible | Modelo de lenguaje general | no disponible | Hugging Face |
-| MiniMax-H3 Official PE | no disponible | no disponible | Reescritura de prompts para MiniMax-H3 | no disponible | Hugging Face (MiniMaxAI/MiniMax-H3) |
-| lightx2v Rewriter | no disponible | no disponible | Reescritura de prompts | no disponible | no disponible |
+| MiniMax-H3 PE (este modelo) | 12B / 4B | no disponible | Rewriter para FL2VA y Ref2VA | Apache 2.0 | Hugging Face, ModelScope |
+| MiniMax-H3 Official PE | no disponible | no disponible | Rewriter oficial de MiniMax | no disponible | referenciado en el demo |
+| lightx2v Rewriter | no disponible | no disponible | Rewriter alternativo | no disponible | referenciado en el demo |
+| Gemma 4 base (12B-IT / E4B-IT) | 12B / 4B | no disponible | Modelo generalista sin ajuste para PE | Apache 2.0 (segun modelo base) | Hugging Face |
 
-La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de parámetros, contexto ni licencia de los reescritores alternativos.
+La comparativa de calidad entre estos enfoques solo esta documentada cualitativamente en el demo interactivo del autor, sin metricas numericas publicadas.
 
 ## Limitaciones y advertencias
 
-- El modelo está especializado en la reescritura de prompts para MiniMax-H3; no es un modelo de propósito general y su uso fuera de ese pipeline no está documentado.
-- Idiomas soportados limitados a chino e inglés; no se garantiza calidad en castellano ni en otros idiomas.
-- No se documentan sesgos conocidos ni tasas de alucinación; al ser un modelo de lenguaje, existe riesgo de generar descripciones que no correspondan a la instrucción original.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma-4-12B-it tiene sus propias condiciones que deben verificarse.
-- El repositorio ocupa 179,9 GB, lo que implica requisitos de almacenamiento considerables; las versiones cuantizadas FP8/Int8 reducen el peso pero no se detallan sus métricas de calidad.
-- El modelo requiere los workflows de ComfyUI y nodos personalizados proporcionados; no se documenta un uso alternativo fuera de ese entorno.
-- La model card menciona variantes ajustadas (Gemma-4-12B-it-Abliterated y Gemma-4-E4B-IT) sin detallar qué archivos concretos corresponden a cada una en el repositorio.
-- No se dispone de información sobre longitud de contexto, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su rendimiento frente a alternativas.
+- Riesgo de alucinacion: al ser un rewriter generativo, puede introducir detalles no presentes en la instruccion original; conviene revisar los prompts enriquecidos en flujos sensibles.
+- Idiomas: solo chino e ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- Las variantes Abliterated eliminan los mecanismos de rechazo del modelo base, por lo que no aplican filtros de contenido; su uso en produccion exige controles propios.
+- Licencia Apache 2.0: permite uso comercial, pero debe verificarse el cumplimiento de las condiciones de los modelos base de Google.
+- El repositorio ocupa 179,9 GB porque agrupa cuatro variantes en tres precisiones; descargar solo los archivos del workflow elegido.
+- No hay informacion sobre longitud de contexto, datos de entrenamiento ni benchmarks; la evaluacion debe hacerse con el demo interactivo o con pruebas propias.
+- El modelo esta especializado en prompts para MiniMax-H3; su uso fuera de ese generador no esta documentado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend
-- Modelo base: https://huggingface.co/google/gemma-4-12B-it
-- Variante base mencionada: https://huggingface.co/google/gemma-4-12B-it-Abliterated
-- Variante base mencionada: https://huggingface.co/google/gemma-4-E4B-IT
-- MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
+- Hugging Face: https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend
 - ModelScope: https://modelscope.cn/models/Wuli-Art/Gemma4-for-Minimax-h3-Prompt-Extend
-- Workflow FL2VA: https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/blob/main/minimax_h3_gemma4_pe_fl2va.json
-- Workflow Ref2VA: https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/blob/main/minimax_h3_gemma4_pe_ref2va.json
-- Demo comparativa: https://shark-console.oss-cn-shanghai.aliyuncs.com/wuli%2Fpublic%2Fopen_bench_20261109_fiveway_pick8_showcase.html
+- Workflow FL2VA: https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/resolve/main/minimax_h3_gemma4_pe_fl2va.json
+- Workflow Ref2VA: https://huggingface.co/Wuli-art/Gemma4-for-MiniMax-H3-Prompt-Extend/resolve/main/minimax_h3_gemma4_pe_ref2va.json
+- Demo interactivo: https://shark-console.oss-cn-shanghai.aliyuncs.com/wuli%2Fpublic%2Fopen_bench_20261109_fiveway_pick8_showcase.html
+- Modelo base Gemma-4-12B-IT: https://huggingface.co/google/gemma-4-12B-it
+- Modelo base Gemma-4-E4B-IT: https://huggingface.co/google/gemma-4-E4B-it
+- MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3

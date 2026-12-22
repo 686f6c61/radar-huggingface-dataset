@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "worm-ai-one/WormAI-One-4B-GGUF",
+  "slug": "worm-ai-one-wormai-one-4b-gguf",
+  "author": "worm-ai-one",
+  "url": "https://huggingface.co/worm-ai-one/WormAI-One-4B-GGUF",
+  "created_at": "2026-12-21T02:03:39.000Z",
+  "updated_at": "2026-12-21T13:22:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "worm-ai-one",
+    "ollama",
+    "llama.cpp",
+    "cybersecurity",
+    "live-demo",
+    "text-generation",
+    "conversational",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 515,
+  "trending_score": 0,
+  "parameters": 4022468096,
+  "parameters_human": "4.02B",
+  "storage_bytes": 2497649078,
+  "storage_human": "2.5 GB",
+  "context_length": 262144,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

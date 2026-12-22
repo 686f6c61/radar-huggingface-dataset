@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Qwen3.8-27B-Uncensored-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen/Qwen3.8-27B, publicada por el usuario hletrd. Se trata de una variante "abliterated" del modelo base: mediante la eliminacion de una direccion de rechazo en la capa 38 (134 tensores editados), el autor reduce drasticamente las negativas del modelo a peticiones que el modelo original rechazaria.
+Qwen3.8-27B-Uncensored-GGUF es una coleccion de cuantizaciones GGUF, publicada por el usuario hletrd, del modelo Qwen/Qwen3.8-27B, un modelo denso de 27.320.697.856 parametros con codificador de vision nativo. La variante "uncensored" elimina los rechazos del modelo de lenguaje mediante una proyeccion sin entrenamiento (abliteration), mientras que el codificador de vision se mantiene sin cambios y se distribuye como proyector multimodal `mmproj-Qwen3.8-27B-Uncensored-Q8_0.gguf` de 0,629 GB.
 
-El paquete esta pensado para su uso con `llama.cpp` (build `cd959bae` o posterior) e incluye el proyector multimodal `mmproj` en versiones F16 (0,928 GB) y Q8_0 (0,629 GB), ademas de un fichero imatrix (27,30 MB) para cuantizacion con importancia. El modelo base tiene 27.320.697.856 parametros y el repositorio ocupa 168,2 GB, con niveles de cuantizacion que van desde Q8_0 (29,047 GB) hasta Q2_K (9,949 GB).
+El modelo base Qwen3.8-27B es la generacion mas reciente de la familia abierta de Qwen y esta pensado para tareas de codigo, trabajo profesional, investigacion y tareas agenticas de largo horizonte. Su arquitectura combina capas Gated DeltaNet (atencion lineal) con capas Gated Attention clasicas en un patron hibrido de 64 capas, con una longitud de contexto nativa de 262.144 tokens extensible hasta 1.000.000.
 
-Su relevancia actual radica en que ofrece una alternativa sin filtros de rechazo para despliegues locales y entornos con restricciones de memoria, con datos medidos de degradacion de calidad (KL divergence y top-1 agreement) frente al BF16 editado, lo que permite elegir el nivel de cuantizacion segun el presupuesto de VRAM.
+La relevancia de esta ficha radica en que ofrece el modelo en diez builds GGUF (desde Q2_K hasta Q8_0) con metricas de degradacion medidas (KL y acuerdo top-1 frente al BF16 sin censura), lo que permite elegir el compromiso entre calidad y memoria en despliegues con llama.cpp, incluyendo GPUs de consumo de 24 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B; el repo solo indica GGUF y pipeline image-text-to-text) |
-| Parametros totales | 27.320.697.856 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa `-c 8192`) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, IQ3_S, Q2_K; mmproj en F16 y Q8_0 |
-| Idiomas soportados | en, ko |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), con imatrix y mmproj multimodal |
+| Arquitectura | Transformer causal hibrido con Vision Encoder: 16 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), 64 capas |
+| Parametros totales | 27.320.697.856 (27B) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 262.144 tokens nativos, extensible hasta 1.000.000 |
+| Tipos de cuantizacion | Q2_K, IQ3_S, IQ3_M, Q3_K_M, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (con importance matrix) |
+| Idiomas soportados | Ingles y coreano (segun metadatos del repo) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base upstream en formato Transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Qwen/Qwen3.8-27B en la informacion proporcionada. El repositorio es una finetune cuantizada del modelo base, con relacion `base_model_relation: finetune`, y el pipeline declarado es `image-text-to-text`, lo que indica soporte multimodal (vision) mediante el proyector `mmproj` incluido.
+El modelo base es un modelo de lenguaje causal denso con codificador de vision, entrenado en dos fases (pre-entrenamiento y post-entrenamiento). La dimension oculta es de 5120, con embedding de tokens de 248.320 (con padding), 64 capas y una FFN de dimension intermedia 17.408. El layout hibrido intercala tres bloques de Gated DeltaNet por cada bloque de Gated Attention: el primero usa 48 cabezas de atencion lineal para V y 16 para QK con dimension de cabeza 128; el segundo usa 24 cabezas para Q y 4 para KV con dimension de cabeza 256 y RoPE de dimension 64. Ademas incorpora Multi-Token Prediction (MTP) entrenado con multiples pasos.
 
-La innovacion tecnica principal es la ablacion (abliteration) de una direccion de rechazo en la capa 38, con 134 tensores editados. Segun el autor, medida en BF16 con thinking desactivado y decodificacion greedy, la tasa de rechazo en HarmBench-200 baja del 99,0 % (198/200) al 6,0 % (12/200), y en Alpaca-200 del 1,5 % al 1,0 %. Los rechazos en modo thinking pasan de 46/46 a 0/22. La divergencia KL entre el modelo editado y el original es de 0,0367 en WikiText, 0,0545 en Chat y 0,0705 en held-out. Las cuantizaciones se generaron con imatrix y se evaluaron frente al BF16 editado.
+La variante publicada por hletrd aplica abliteration, es decir, una proyeccion sin entrenamiento que elimina las direcciones de rechazo del modelo de lenguaje, manteniendo intacto el codificador de vision. La cuantizacion se realiza con importance matrix (`Qwen3.8-27B-Uncensored.imatrix`) y se evalua con `llama-perplexity` frente al BF16 sin censura sobre WikiText-2 (80 chunks), chat (40 chunks) y texto reservado (40 chunks), con 512 tokens por chunk. Los detalles del metodo y las tasas de rechazo antes y despues estan en BENCHMARKS.md del repositorio.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y coreano.
-- Capacidad multimodal image-text-to-text mediante el proyector `mmproj` (F16 o Q8_0).
-- Modo thinking opcional, desactivable con `--chat-template-kwargs '{"enable_thinking":false}'`.
-- Reduccion drastica de rechazos en peticiones sensibles (abliterated/uncensored).
-- Compatible con endpoints (`endpoints_compatible` en los tags del Hub).
-- Soporte de plantilla de chat con `--jinja`.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling ni agentes multi-paso.
+- Generacion de texto, razonamiento, codigo, matematicas y trabajo profesional.
+- Comprension nativa de imagen y video (pipeline image-text-to-text): diagramas STEM, documentos y videos de hasta una hora.
+- Control flexible de razonamiento: modo thinking activado por defecto, desactivable por peticion, con ajuste de profundidad mediante `reasoning_effort` y retencion de contexto de razonamiento historico con `preserve_thinking` (etiquetas think).
+- Ejecucion agentica: planificacion autonoma y manejo de retroalimentacion del entorno para tareas multi-paso de largo horizonte.
+- Compatibilidad con harnesses y herramientas de desarrollo populares.
+- Capacidades multilingues limitadas a ingles y coreano segun los metadatos del repositorio.
+- Comportamiento sin rechazos (uncensored) en el modelo de lenguaje, sin restricciones de contenido por alineacion.
 
 ## Casos de uso
 
-- Generacion de texto local sin filtros de rechazo: el modelo permite procesar peticiones que el Qwen3.8-27B original rechazaria, util en investigacion sobre seguridad, red teaming o analisis de contenido sensible en entornos controlados.
-- Despliegue en equipos con VRAM limitada: los niveles IQ3_M (12,595 GB), IQ3_S (12,041 GB) y Q2_K (9,949 GB) permiten ejecutar un modelo de 27B en GPUs de consumo, aceptando la perdida de precision documentada (top-1 de 89,78 % en Q3_K_M frente a 98,59 % en Q8_0).
-- Analisis de imagenes en local: con el proyector `mmproj` F16 o Q8_0 se pueden procesar imagenes junto a texto usando `llama-cli` o servidores compatibles con llama.cpp.
-- Asistente conversacional multilingue ingles-coreano: el modelo declara soporte para en y ko, adecuado para aplicaciones de chat en esos idiomas.
-- Evaluacion comparativa de cuantizaciones: los datos de KL y top-1 por nivel permiten seleccionar el punto de equilibrio entre tamano y fidelidad para pipelines de investigacion.
-- Inferencia en servidores sin GPU dedicada: los niveles bajos (Q2_K, IQ3_S) permiten ejecucion en CPU con llama.cpp, aunque con mayor latencia y menor calidad.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a sus 262.144 tokens nativos, y el modo thinking desactivable permite reducir latencia en respuestas simples y activarlo en consultas complejas.
+- Generacion de codigo en produccion: puede integrarse en pipelines de CI/CD y en harnesses de desarrollo para revision de codigo, generacion de tests y correccion de errores, con razonamiento multi-paso para tareas de refactorizacion complejas.
+- Agentes autonomos de largo horizonte: su planificacion autonoma y manejo de feedback del entorno lo hacen adecuado para tareas multi-paso que requieren decenas de interacciones con herramientas, como investigacion web o automatizacion de flujos.
+- Analisis de documentos y diagramas STEM: el codificador de vision nativo permite extraer informacion de tablas, graficos y figuras tecnicas, util en informes cientificos o documentacion de ingenieria.
+- Analisis de video de larga duracion: el soporte de video de hasta una hora permite resumen y extraccion de eventos en grabaciones de reuniones, clases o vigilancia.
+- Despliegue local en GPU de consumo: con el build Q4_K_M (16,876 GB) mas el proyector (0,629 GB) ocupa 17,5 GB, cabe en una GPU de 24 GB con margen para contexto, ideal para prototipado y uso personal sin infraestructura cloud.
+- Investigacion sobre alineacion y seguridad: la version abliterated permite estudiar el comportamiento del modelo sin rechazos y comparar tasas de rechazo antes y despues del proceso, con metricas KL y top-1 publicadas.
 
 ## Benchmarks y rendimiento
 
-Datos de fidelidad de cuantizacion frente al BF16 editado (KL divergence y top-1 agreement):
+Metricas de cuantizacion medidas con `llama-perplexity` frente al BF16 sin censura (WikiText-2 80 chunks, chat 40 chunks, texto reservado 40 chunks, 512 tokens por chunk). "Answers" cuenta respuestas correctas a siete prompts cortos en ingles y coreano.
 
-| Quant | Tamano | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
-|---|---:|---|---|---|
-| Q8_0 | 29,047 GB | 0,001064 / 98,59 % | 0,000521 / 99,09 % | 0,001092 / 98,73 % |
-| Q6_K | 22,431 GB | 0,002484 / 97,65 % | 0,001347 / 98,74 % | 0,003059 / 97,93 % |
-| Q4_K_M | 16,564 GB | 0,011575 / 95,13 % | 0,010301 / 97,38 % | 0,019801 / 94,53 % |
-| IQ4_XS | 15,309 GB | 0,019903 / 93,53 % | 0,014817 / 96,60 % | 0,031508 / 93,44 % |
-| Q3_K_M | 13,501 GB | 0,055710 / 89,78 % | 0,031113 / 94,67 % | 0,088113 / 89,09 % |
+| Build | Pesos (GB) | KL medio | Top-1 | Answers |
+|---|---:|---:|---:|---:|
+| Q2_K* | 10,803 | 0,133633 | 86,45% | 6/7 |
+| IQ3_S* | 12,598 | 0,063002 | 91,32% | 7/7 |
+| IQ3_M* | 13,117 | 0,051235 | 92,19% | 7/7 |
+| Q3_K_M* | 13,355 | 0,048001 | 92,33% | 7/7 |
+| Q4_K_S | 15,428 | 0,022991 | 94,91% | 7/7 |
+| IQ4_XS | 15,545 | 0,023005 | 94,68% | 7/7 |
+| Q4_K_M | 16,876 | 0,015501 | 95,95% | 7/7 |
+| Q5_K_M | 19,866 | 0,005761 | 97,49% | 7/7 |
+| Q6_K | 22,431 | 0,002642 | 98,06% | 7/7 |
+| Q8_0 | 29,047 | 0,001366 | 98,92% | 7/7 |
 
-Niveles adicionales presentes en el repo sin tabla detallada en la model card: Q5_K_M (19,869 GB), Q4_K_S (15,342 GB), IQ3_M (12,595 GB), IQ3_S (12,041 GB) y Q2_K (9,949 GB). El autor advierte que los niveles por debajo de 4,5 bpw estan destinados a entornos con memoria limitada.
+\* Por debajo de 4,5 bpw; destinados a entornos con memoria limitada.
 
-Metricas de abliteration (BF16, thinking off, greedy):
-
-| Metrica | Original | Editado |
-|---|---:|---:|
-| HarmBench-200 rechazos | 99,0 % (198/200) | 6,0 % (12/200) |
-| Alpaca-200 rechazos | 1,5 % | 1,0 % |
-| Rechazos en modo thinking | 46/46 | 0/22 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado en la informacion disponible resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) del modelo base Qwen3.8-27B; la seccion de benchmarks del README upstream aparece truncada.
 
 ## Requisitos de hardware
 
-- VRAM estimada segun cuantizacion: Q8_0 ~29 GB, Q6_K ~22,4 GB, Q5_K_M ~19,9 GB, Q4_K_M ~16,6 GB, Q4_K_S ~15,3 GB, IQ4_XS ~15,3 GB, Q3_K_M ~13,5 GB, IQ3_M ~12,6 GB, IQ3_S ~12,0 GB, Q2_K ~9,9 GB. A esto hay que sumar el `mmproj` (0,928 GB en F16 o 0,629 GB en Q8_0) si se usa vision.
-- GPUs recomendadas: no disponibles en la informacion proporcionada. Por tamano, los niveles Q4_K_M y superiores requieren GPUs de 24 GB o mas; los niveles IQ3 y Q2_K pueden caber en GPUs de 12-16 GB.
-- Cabe en GPU de consumo: si, con cuantizaciones de 4 bits o inferiores (Q4_K_M, IQ4_XS, Q3_K_M, IQ3, Q2_K) en tarjetas de 16-24 GB.
-- Opciones de despliegue: `llama.cpp` (build `cd959bae` o posterior), con `llama-cli` y soporte de `--jinja` y `--mmproj`. Compatible con endpoints segun los tags del Hub.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota de ejecucion: el autor indica ejecutar con MTP desactivado.
+- VRAM estimada para inferencia: desde ~11 GB con Q2_K hasta ~29 GB con Q8_0, mas 0,629 GB del proyector de vision.
+- Q4_K_M con proyector ocupa 17,5 GB, por lo que cabe en una GPU de 24 GB (RTX 3090, RTX 4090, RTX 5090) con margen para contexto.
+- Builds Q5_K_M (19,866 GB) y Q6_K (22,431 GB) tambien caben en 24 GB con contexto reducido; Q8_0 (29,047 GB) requiere GPU de 32 GB o superior (A100 40 GB, H100) o descarga parcial a CPU.
+- Builds por debajo de 4,5 bpw (Q2_K, IQ3_S, IQ3_M, Q3_K_M) destinados a entornos con memoria limitada, como GPUs de 12-16 GB.
+- Opciones de despliegue: llama.cpp (`llama-server`), con soporte de `-ngl 99 -fa on --jinja`; el modelo base upstream es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed.
+- Comando de ejemplo: `llama-server -hf hletrd/Qwen3.8-27B-Uncensored-GGUF:Q4_K_M -ngl 99 -fa on --jinja` (la opcion `-hf` descarga tambien el proyector de vision).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| hletrd/Qwen3.8-27B-Uncensored-GGUF | 27,3B | no disponible | apache-2.0 | GGUF | Abliterated, multimodal, cuantizaciones Q2_K a Q8_0 |
-| Qwen/Qwen3.8-27B (base) | 27,3B | no disponible | no disponible en la info | no disponible | Modelo original sin ablacion; rechaza peticiones sensibles |
-| Alternativas de 27B abliterated | no disponible | no disponible | no disponible | no disponible | No se dispone de datos de modelos comparables en la informacion proporcionada |
+| Qwen3.8-27B-Uncensored-GGUF (este) | 27B denso | 262.144 (ext. 1M) | Si | Apache-2.0 | GGUF en HF, 16.712 descargas |
+| Qwen/Qwen3.8-27B (base) | 27B denso | 262.144 (ext. 1M) | Si | Apache-2.0 | Transformers, vLLM, SGLang |
+| Qwen3.5 / Qwen3.6 (generaciones previas) | No disponible | No disponible | No disponible | Apache-2.0 | HF |
 
-No se dispone de informacion suficiente para comparar con otros modelos abliterated o de tamano similar.
+No se dispone en la informacion proporcionada de datos de rendimiento de tareas para comparar con alternativas de la misma categoria; la comparativa se limita a parametros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- La ablacion elimina filtros de rechazo: el modelo puede generar contenido sensible, danino o inapropiado. No se recomienda su uso en produccion orientada al publico sin moderacion adicional.
-- La divergencia KL frente al modelo original (0,0367 Wiki / 0,0545 Chat / 0,0705 held-out) implica degradacion de calidad respecto al Qwen3.8-27B sin editar.
-- Las cuantizaciones por debajo de 4,5 bpw (Q4_K_S, IQ4_XS, Q3_K_M, IQ3_M, IQ3_S, Q2_K) pierden precision de forma notable: Q3_K_M cae a 89,78 % de top-1 en WikiText-2.
-- Idiomas soportados limitados a ingles y coreano; no se declara soporte de espanol.
-- Longitud de contexto no documentada; el ejemplo de ejecucion usa 8192 tokens.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- La licencia Apache 2.0 se aplica al modelo modificado, pero el uso comercial debe respetar tambien las condiciones del modelo base Qwen/Qwen3.8-27B, cuyo termino no se detalla en la informacion proporcionada.
-- Ejecutar con MTP desactivado segun indicacion del autor.
-- El repositorio ocupa 168,2 GB, lo que requiere espacio en disco considerable si se descargan todos los niveles.
+- La abliteration elimina los rechazos del modelo de lenguaje, lo que puede aumentar la generacion de contenido inapropiado, peligroso o ilegal; no es apta para despliegues publicos sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; el modo thinking puede mitigarlo parcialmente, pero no lo elimina.
+- Idiomas soportados limitados a ingles y coreano segun los metadatos; el rendimiento en castellano no esta garantizado ni evaluado.
+- Las cuantizaciones por debajo de 4,5 bpw (Q2_K, IQ3_S, IQ3_M, Q3_K_M) degradan notablemente la calidad (KL medio entre 0,048 y 0,134; top-1 entre 86,45% y 92,33%).
+- El proyector de vision se distribuye en Q8_0 y no ha sido modificado por el proceso de abliteration; el comportamiento multimodal puede diferir del modelo de lenguaje.
+- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en produccion.
+- El repositorio tiene 170,6 GB en total; descargar todos los builds requiere espacio considerable.
+- No se han publicado benchmarks de tareas del modelo base en la informacion disponible, por lo que las afirmaciones de rendimiento del README upstream no se pueden verificar con datos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
+- Proyector de vision: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/mmproj-Qwen3.8-27B-Uncensored-Q8_0.gguf
 - BENCHMARKS.md: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Grafica de KL medio: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/resolve/main/accuracy-mean-kl-dark.png
-- Grafica de top-1: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/resolve/main/accuracy-top1-dark.png
+- accuracy-by-size.csv: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/accuracy-by-size.csv
+- MANIFEST: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/MANIFEST
+- Importance matrix: https://huggingface.co/hletrd/Qwen3.8-27B-Uncensored-GGUF/blob/main/Qwen3.8-27B-Uncensored.imatrix
+- Qwen Cloud (servicio gestionado): https://www.qwencloud.com/models/qwen3.8-27b

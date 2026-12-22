@@ -59,16 +59,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "KoelLabs/xlsr-english-01 · Hugging Face",
-      "url": "https://huggingface.co/KoelLabs/xlsr-english-01",
-      "snippet": "Koel Labs XLSR English 01 The goal of this phoneme transcription model is to robustly model accented and impaired English pronunciation for use in pronunciation feedback systems and linguistic analysis. We predict sequences of phonemes describing the sounds of speech in an audio clip using a vocabulary of 79 symbols from the International Phonetic Alphabet. We train on roughly 41 hours of ..."
-    },
-    {
-      "title": "KoelLabs/xlsr-english-01 — Downloads, Growth & Stats",
-      "url": "https://openmodelstats.com/models/koellabs/xlsr-english-01",
-      "snippet": "xlsr-english-01 by KoelLabs: 101.5K all-time downloads, 35.8K in the last 30 days, 26 likes. A speech recognition model with 316M parameters. Daily download history, growth trends and ranking position, tracked and updated by OpenModelStats."
-    }
-  ]
+  "sources": []
 }

@@ -2,96 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-Strata es una cuantización en formato Strata del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario hletrd. Se trata de un modelo multimodal (image-text-to-text) de arquitectura híbrida con mezcla de expertos (MoE), 35 000 millones de parámetros totales con aproximadamente 3 000 millones activos, y una ventana de contexto nativa de 1 000 000 de tokens según la documentación del modelo base.
+Qwen4-35B-A3B-Uncensored-Strata es una versión cuantizada y "abliterated" (con los mecanismos de rechazo suprimidos) del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario hletrd en Hugging Face. El modelo base emplea una arquitectura híbrida de atención lineal y atención dispersa con mezcla de expertos (MoE), con 35.000 millones de parámetros totales de los que solo 3.000 millones se activan por token, además de 20.000 millones de parámetros de embeddings n-gram y 2.000 millones de un drafter MTP (multi-token prediction).
 
-La variante Strata aplica una "abliteración" (ortogonalización direccional de rango 3 en las capas 14-39) para eliminar los mecanismos de rechazo del modelo base, y ofrece tres niveles de compresión: Compact (11,49 GB), Balanced (22,63 GB) y Ultra (28,08 GB). Incluye además tablas PLE cuantizadas (Q4 y Q8_0), un codificador de visión en BF16 y un drafter MTP para decodificación especulativa.
+La contribución principal de esta ficha es la eliminación de la capa de rechazo mediante ortogonalización direccional de rango 3 en las capas 14 a 39, lo que reduce la tasa de rechazo en HarmBench-200 del 97,5% al 7,5% y en Alpaca-200 del 0,5% al 0,0%, con una degradación mínima en benchmarks estándar (MMLU: -0,16 puntos porcentuales; GSM8K: -0,53 pp; HellaSwag: -0,13 pp). Se distribuye en tres niveles de cuantización propietaria `strata` (Compact, Balanced y Ultra) junto con tablas PLE en cuantizaciones Q4 y Q8_0, pensadas para el runtime `strata-q4-lite`.
 
-Es relevante ahora porque el ecosistema Qwen4 está orientado a despliegue local y agentes de largo horizonte, y esta variante permite ejecutar el modelo en hardware de consumo con distintas relaciones calidad/tamaño, a costa de eliminar las salvaguardas de rechazo del modelo original.
+El interés actual radica en que ofrece un modelo multimodal de 35B con ventana de contexto nativa de 1.000.000 de tokens, orientado a despliegue local y flujos agénticos de largo horizonte, sin las restricciones de rechazo del modelo original, a costa de un ecosistema de ejecución menos estándar que GGUF o safetensors convencionales.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Híbrida: Gated DeltaNet (atención lineal) + Qwen Sparse Attention + MoE, con codificador de visión |
-| Parametros totales | 35B (más 20B de n-gram embedding y 2B de MTP; metadatos del Hub: 20 480 395 008 pesos en el repo) |
-| Parametros activos | 3B (8 expertos enrutados de 256) |
-| Longitud de contexto | 1 000 000 de tokens (nativa, según el modelo base) |
-| Tipos de cuantizacion | Strata Compact (11,49 GB), Balanced (22,63 GB), Ultra (28,08 GB); PLE-Q4 (11,52 GB) y PLE-Q8_0 (21,76 GB); vision BF16 (0,89 GB); MTP drafter (0,36 GB) |
+| Arquitectura | Transformer causal híbrido (atención lineal + atención dispersa) con MoE, encoder de visión y embeddings n-gram |
+| Parámetros totales | 35B (3B activados) + 20B de embeddings n-gram + 2B de MTP; pesos en Hub: 20.480.395.008 |
+| Parámetros activos | 3B |
+| Longitud de contexto | 1.000.000 tokens (nativa, según model card del base) |
+| Tipos de cuantización | `strata` (Compact, Balanced, Ultra), PLE-Q4, PLE-Q8_0, BF16 para visión y MTP |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Strata (.strata), GGUF (PLE), BF16 (vision) |
+| Formato de pesos | `.strata` (formato propietario de `strata-q4-lite`), GGUF para tablas PLE; repo de 96,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura causal con codificador de visión, formada por 40 capas con un diseño repetido de 10 bloques de (3 × (Gated DeltaNet → MoE) → 1 × (Qwen Sparse Attention → MoE)). La Gated DeltaNet usa 32 cabezas de atención lineal para V y 16 para QK, con dimensión de cabeza 128. La Qwen Sparse Attention usa 16 cabezas para Q y 2 para KV, dimensión 256, RoPE de 64 dimensiones y un indexador MQA (4 cabezas de query, 1 de key compartida) con presupuesto de 512 bloques o 2048 tokens. La dimensión oculta es 2048 y el embedding de tokens tiene 248 320 entradas (con padding). Incluye 10 000 000 de n-gram embeddings (bigramas y trigramas) en la capa 2, sin coste computacional adicional.
+El modelo base Qwen4-35B-A3B combina atención lineal con atención dispersa para reducir el coste de caché KV en secuencias largas, lo que permite una ventana nativa de 1.000.000 de tokens. La capa MoE tiene 40 capas, dimensión oculta de 2048, vocabulario de 248.320 tokens (con padding) y una disposición oculta de tipo `10 × (3 × (Gate...` (el detalle completo no está disponible en la información proporcionada). Además incorpora 10.000.000 de embeddings n-gram (bigramas y trigramas) en la capa 2, que mejoran la calidad sin coste adicional de cómputo o memoria. El modelo incluye un encoder de visión y un drafter MTP de 0,36 GB para decodificación especulativa.
 
-El modelo base se entrenó en dos fases (pre-entrenamiento y post-entrenamiento), aunque la model card no detalla el número de tokens ni la composición del dataset. La variante Strata aplica abliteración mediante ortogonalización direccional de rango 3 en las capas 14-39, dejando intactos los embeddings, las capas 0-13, la tabla PLE y el tower de visión. Según el autor, esto reduce el rechazo en HarmBench-200 del 97,5 % al 7,5 %, el rechazo en modo thinking del 96,7 % al 8,3 % y el de Alpaca-200 del 0,5 % al 0,0 %. La cuantización Strata se mide con KL frente al BF16 abliterado en WikiText-2, chat y texto reservado.
+El proceso de "abliteration" aplicado por hletrd consiste en una ortogonalización direccional de rango 3 sobre las capas 14 a 39, dejando intactos los embeddings, las capas 0 a 13, la tabla PLE y la torre de visión. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada. La cuantización `strata` se midió contra el BF16 abliterated en WikiText-2, chat y texto reservado, con pérdidas KL medias de 0,334 (Compact), 0,044 (Balanced) y 0,033 (Ultra).
 
 ## Capacidades
 
-- Generación de texto y razonamiento con modo thinking (etiquetas think) y niveles de esfuerzo diferenciados.
-- Comprensión de imágenes mediante el codificador de visión (pipeline image-text-to-text).
-- Generación de código, incluido desarrollo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales, según el modelo base.
-- Soporte de tool calling y function calling (el modelo base ofrece herramientas integradas en la API oficial).
-- Capacidades agénticas de largo horizonte y razonamiento multi-paso, favorecidas por el contexto de 1 000 000 de tokens.
-- Multilingüismo: no disponible (no se especifican idiomas en la información).
+- Generación de texto, razonamiento, código y matemáticas (MMLU 82,29%, GSM8K 89,46% strict).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`), con torre de visión en BF16.
+- Seguimiento de instrucciones (IFEval: 80,59% prompt strict, 86,33% inst strict).
+- Modo de razonamiento con etiquetas think, desactivado en las evaluaciones reportadas.
+- Capacidades agénticas de largo horizonte y multi-paso, según la model card del base.
 - Decodificación especulativa mediante drafter MTP incluido (0,36 GB).
-- Ausencia de mecanismos de rechazo (abliterated), lo que permite respuestas sin filtros de contenido.
+- Soporte de tool calling / function calling: no disponible explícitamente en la información proporcionada.
+- Capacidades multilingües: no disponible (idiomas no listados).
+- Sin mecanismos de rechazo en HarmBench-200 (7,5%) y Alpaca-200 (0,0%).
 
 ## Casos de uso
 
-- Agentes de largo horizonte: el contexto de 1 000 000 de tokens y la atención lineal permiten mantener estado de tareas prolongadas con un footprint de caché reducido, adecuado para asistentes que ejecutan flujos de trabajo de varias horas.
-- Atención al cliente automatizada sin filtros: la abliteración permite gestionar conversaciones sobre temas sensibles que el modelo base rechazaría, útil en entornos donde el filtrado se gestiona a nivel de aplicación.
-- Generación de código en producción: el soporte de tool calling y la eficiencia de la arquitectura MoE (3B activos) facilitan integrarlo en pipelines de CI/CD con latencia contenida.
-- Análisis de documentos con imágenes: el codificador de visión y el contexto largo permiten procesar informes, capturas o diagramas junto con texto extenso en una sola pasada.
-- Investigación sobre seguridad y alineación: la variante abliterada sirve como referencia para estudiar el efecto de la ortogonalización direccional sobre el rechazo y la calidad (KL medido por el autor).
-- Despliegue local en hardware de consumo: la tier Compact (11,49 GB) permite ejecutar el modelo en GPUs con 12-16 GB de VRAM mediante Strata, con una pérdida de calidad medida (KL medio 0,334).
-- Generación de frontend y prototipado visual: el modelo base destaca en código para entregables visuales, y esta variante mantiene esas capacidades con cuantización Balanced o Ultra.
+- Asistencia agéntica de largo horizonte: la ventana nativa de 1.000.000 de tokens y la arquitectura de atención lineal permiten mantener el estado de tareas prolongadas con múltiples herramientas sin truncar el historial.
+- Desarrollo frontend y de videojuegos con entrada visual: el pipeline image-text-to-text y la torre de visión BF16 permiten analizar capturas de interfaz o assets y generar código asociado.
+- Análisis de documentos extensos con imágenes: informes, planos o capturas combinados con texto largo caben en una sola ventana de contexto.
+- Despliegue local en estaciones de trabajo: la variante Compact (11,49 GB) permite ejecutar el modelo en GPUs de consumo con cuantización agresiva y pérdida KL media de 0,334.
+- Evaluación de seguridad y red-teaming: la supresión de rechazo (7,5% en HarmBench-200) lo hace útil para estudiar comportamientos de modelos sin filtros, siempre con las cautelas legales correspondientes.
+- Generación de código y matemáticas en pipelines internos: GSM8K 89,46% y MMLU 82,29% lo sitúan cerca del base, adecuado para tareas de razonamiento estructurado.
+- Investigación sobre cuantización: las tres variantes `strata` con métricas KL publicadas permiten comparar trade-offs de tamaño y fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de fidelidad de cuantización (KL y top-1 frente al BF16 abliterado):
+Evaluación con `lm-evaluation-harness` (transformers, greedy, thinking off, max_len=8192) frente al base Qwen4-35B-A3B:
 
-| Tier | Fichero | Tamano | KL medio | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
+| Tarea | Métrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 82,45% | 82,29% | -0,16 pp |
+| GSM8K (5-shot) | Strict / Flex | 89,99% / 90,67% | 89,46% / 90,67% | -0,53 / +0,00 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 72,53% | 72,70% | +0,17 pp |
+| HellaSwag (10-shot) | Acc (norm) | 85,25% | 85,12% | -0,13 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 80,41% / 86,09% | 80,59% / 86,33% | +0,18 / +0,24 pp |
+
+Fidelidad de cuantización `strata` frente a BF16 abliterated:
+
+| Tier | Fichero | Tamaño | KL media | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
 |---|---|---:|---:|---|---|---|
-| Compact | Qwen4-35B-A3B-Uncensored-Compact.strata | 11,49 GB | 0,333928 | 0,416131 / 75,98 % | 0,238220 / 78,30 % | 0,347434 / 72,60 % |
-| Balanced | Qwen4-35B-A3B-Uncensored-Balanced.strata | 22,63 GB | 0,043746 | 0,053540 / 90,69 % | 0,026389 / 92,88 % | 0,051308 / 88,92 % |
-| Ultra | Qwen4-35B-A3B-Uncensored-Ultra.strata | 28,08 GB | 0,032633 | 0,037726 / 91,91 % | 0,020680 / 93,64 % | 0,039494 / 90,47 % |
+| Compact | `...-Compact.strata` | 11,49 GB | 0,333928 | 0,416131 / 75,98% | 0,238220 / 78,30% | 0,347434 / 72,60% |
+| Balanced | `...-Balanced.strata` | 22,63 GB | 0,043746 | 0,053540 / 90,69% | 0,026389 / 92,88% | 0,051308 / 88,92% |
+| Ultra | `...-Ultra.strata` | 28,08 GB | 0,032633 | 0,037726 / 91,91% | 0,020680 / 93,64% | 0,039494 / 90,47% |
 
-Métricas de abliteración declaradas por el autor: rechazo en HarmBench-200 de 97,5 % a 7,5 %; rechazo en thinking de 96,7 % a 8,3 %; rechazo en Alpaca-200 de 0,5 % a 0,0 %.
+Tasas de rechazo tras abliteration: HarmBench-200 de 97,5% a 7,5%; thinking refusal de 96,7% a 8,3%; Alpaca-200 de 0,5% a 0,0%.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: Compact ~12 GB, Balanced ~23 GB, Ultra ~28 GB, más el codificador de visión BF16 (0,89 GB) y el drafter MTP (0,36 GB). Las tablas PLE añaden 11,52 GB (Q4) o 21,76 GB (Q8_0).
-- GPU recomendadas: Compact cabe en RTX 4090 (24 GB) o RTX 4080 (16 GB); Balanced en A6000 (48 GB) o A100 40 GB; Ultra en A100 80 GB o H100.
-- En consumer GPU: sí, la tier Compact en GPUs de 12-16 GB; Balanced en RTX 4090 con margen ajustado.
-- Opciones de despliegue: el formato Strata requiere `strata-q4-lite` (v0.1.74+), con comando `strata-q4-lite --model ... --ple-gguf ... --mtp ... --serve`. El modelo base es compatible con Hugging Face Transformers, vLLM, SGLang y TokenSpeed, aunque los pesos Strata no son directamente compatibles con esos motores.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: Compact ~11,5 GB de pesos; Balanced ~22,6 GB; Ultra ~28,1 GB; añadir tablas PLE (11,52 GB en Q4 o 21,76 GB en Q8_0), visión BF16 (0,89 GB) y MTP (0,36 GB).
+- GPU recomendadas: A100 40/80 GB o H100 para Ultra con PLE-Q8_0; RTX 4090 (24 GB) viable con Balanced + PLE-Q4; GPUs de 16 GB con Compact + PLE-Q4.
+- Cabe en GPU de consumo: sí, con Compact (11,5 GB) y PLE-Q4 en tarjetas de 16 GB o superiores.
+- Opciones de despliegue: `strata-q4-lite` (v0.1.74+, con `--serve`); el base es compatible con Transformers, vLLM, SGLang y TokenSpeed, pero los pesos `.strata` no son GGUF estándar.
+- Latencia y throughput: no disponibles; el drafter MTP incluido está pensado para decodificación especulativa, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Formato |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Strata | 35B totales / 3B activos | 1 000 000 | Apache 2.0 | Strata, PLE GGUF, vision BF16 | Variante abliterada y cuantizada |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1 000 000 | Apache 2.0 | Transformers, vLLM, SGLang | Modelo original con salvaguardas |
-| Qwen4-Max | no disponible | no disponible | no disponible | API Qwen Cloud | Flagship ultra-esparso de la serie Qwen4 |
+| Qwen4-35B-A3B-Uncensored-Strata | 35B (3B activos) | 1.000.000 | MMLU 82,29%, GSM8K 89,46% | Apache 2.0 | `.strata`, GGUF (PLE) |
+| Qwen4-35B-A3B (base) | 35B (3B activos) | 1.000.000 | MMLU 82,45%, GSM8K 89,99% | Apache 2.0 | Transformers, vLLM, SGLang |
+| Qwen4-Max | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento efectivo frente a alternativas de otros fabricantes.
+La comparativa con otros modelos abliterated de tamaño similar no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los mecanismos de rechazo: el modelo puede generar contenido dañino, ilegal o inseguro sin filtros. Es responsabilidad del despliegue añadir moderación externa.
-- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; la cuantización Compact degrada notablemente la fidelidad (KL medio 0,334, top-1 75,98 % en WikiText-2).
-- La cuantización Strata depende de una herramienta específica (`strata-q4-lite` v0.1.74+), lo que limita la portabilidad frente a GGUF o safetensors.
-- Idiomas soportados: no disponible; no se puede garantizar cobertura multilingüe más allá de lo que indique el modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero la modificación abliterada no está avalada por el fabricante original (Qwen); el autor indica "Modified by hletrd".
-- El tamaño del repo (96,7 GB) incluye todas las tiers y tablas PLE; descargar solo los ficheros necesarios.
-- No hay datos de benchmarks estándar ni de latencia/throughput, lo que dificulta validar el rendimiento en producción.
+- La abliteration elimina mecanismos de rechazo: el modelo puede generar contenido dañino o inapropiado; el uso en producción exige filtros externos y revisión legal.
+- Riesgo de alucinación no cuantificado en la información disponible.
+- Idiomas soportados no declarados; no se garantiza cobertura multilingüe.
+- El formato `.strata` requiere el runtime `strata-q4-lite` (v0.1.74+), lo que limita la portabilidad frente a GGUF o safetensors estándar.
+- La variante Compact presenta una pérdida KL media de 0,334 y top-1 de 75,98% en WikiText-2, con degradación notable respecto a Balanced y Ultra.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento tras la abliteration.
+- No se publican datos de entrenamiento del base ni cifras de latencia o throughput.
+- El repo ocupa 96,7 GB, lo que exige espacio de almacenamiento considerable si se descargan todas las variantes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Strata
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-Strata
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
-- Qwen Cloud (API oficial): https://www.qwencloud.com/models/qwen4-35b-a3b
-- BENCHMARKS.md (referenciado en la model card): ./BENCHMARKS.md dentro del repositorio
+- Qwen Cloud (modelo `qwen4-35b-a3b`): https://www.qwencloud.com/models/qwen4-35b-a3b
+- Benchmarks del autor: `BENCHMARKS.md` en el repositorio del modelo

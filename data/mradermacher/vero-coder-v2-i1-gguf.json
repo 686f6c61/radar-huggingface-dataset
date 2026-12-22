@@ -57,5 +57,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Qwen3.5-35B-A3B Uncensored (Aggressive) — GGUF Release",
+      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1rq7jtm/qwen3535ba3b_uncensored_aggressive_gguf_release/?tl=it",
+      "snippet": "10.03.2026 ... ... i1 (quants mradermacher). hauhau901. OP •. 9 mesi fa ... https://unsloth.ai/docs/models/qwen3.5#how-to-enable-or-disable-reasoning-and ..."
+    }
+  ]
 }

@@ -2,101 +2,88 @@
 
 ## Resumen
 
-Durian es una cuantización GGUF del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parámetros nominales y aproximadamente 3.000 millones activos por token, publicado por aidevgen. El modelo parte de la versión abliterada (sin alineamiento de seguridad) de Abiray, `Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF`, y re-cuantiza únicamente los tensores densos (siempre leídos) manteniendo intactos los expertos enrutados y la cabeza de decodificación especulativa MTP.
+Durian es una cuantización GGUF del modelo Qwen4-35B-A3B en su variante "abliterated" (sin alineamiento de seguridad), publicada por el usuario aidevgen. Parte del release de terceros `Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF` (cuantización IQ3_XXS) y recuantiza in situ los tensores densos (siempre leídos) mediante `llama-quantize --allow-requantize`, con el objetivo de preservar las 52 ediciones de "abliteration" aplicadas a proyecciones densas y de expertos enrutados entre las capas 8 y 33.
 
-La relevancia de esta variante radica en su enfoque para inferencia en CPU: reduce el consumo de RAM a 25,88 GB (un 21 % menos que la variante alineada Mango) manteniendo la edición de "uncensoring" en 78 tensores de las capas 8 a 33, y alcanza 20,54 tok/s en un Ryzen 9 5900X con decodificación especulativa MTP. Está pensada para desarrolladores que necesitan ejecutar un modelo MoE grande en hardware sin GPU y requieren salidas sin filtros de seguridad.
+El modelo está pensado para inferencia local en CPU con el motor aidevgen (fork de llama.cpp), que añade decodificación especulativa con una cabeza drafter MTP (`mtphead-Qwen4-35B-A3B-Q4_K.gguf`) y un perfil de decodificación `--dld-profile exact`. Es relevante porque ofrece una alternativa sin filtros de seguridad para casos donde se requiere salida sin alineamiento, con un consumo de RAM inferior al del finalista estándar del mismo autor (Mango), y porque documenta de forma explícita el problema técnico de recuantizar modelos abliterated sin perder las ediciones.
 
-## Especificaciones técnicas
+La información disponible no incluye detalles sobre el entrenamiento original de Qwen4-35B-A3B, la longitud de contexto nativa del modelo base ni resultados de benchmarks.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4exp) con capas DeltaNet (SSM) y cabeza MTP de decodificación especulativa |
-| Parámetros totales | 56.376.690.560 (según metadatos del Hub) |
-| Parámetros activos | 8 expertos enrutados, de los cuales se usan 6 por defecto (7 con override) |
-| Longitud de contexto | No disponible (el comando de ejemplo usa -c 8192) |
-| Tipos de cuantización | GGUF; base IQ3_XXS con re-cuantización de tensores densos |
-| Idiomas soportados | en (inglés) |
-| Licencia | aidevgen-community-license-1.0 |
-| Formato de pesos | GGUF (dos partes: 15,87 GB + 11,52 GB) |
+| Arquitectura | MoE (mezcla de expertos) con capas DeltaNet (SSM) y atención; el nombre del modelo indica 35B totales y A3B activos, no verificado en la información disponible |
+| Parametros totales | 35B (según el nombre del modelo; recuento sin verificar) |
+| Parametros activos | 3B (según el nombre del modelo; sin verificar) |
+| Longitud de contexto | No disponible en la información del modelo; los scripts de ejemplo usan `-c 8192` |
+| Tipos de cuantizacion | GGUF; el archivo base es IQ3_XXS y los tensores densos se recuantizan con `llama-quantize --allow-requantize`; la cabeza drafter se publica en Q4_K |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | aidevgen-community-license-1.0 (etiquetada como `other`) |
+| Formato de pesos | GGUF (repo de 29,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE con 56.376.690.560 parámetros totales y 8 expertos enrutados por capa, de los que se activan 6 por defecto. Incorpora capas DeltaNet (proyecciones `ssm_out`) además de atención estándar, y una cabeza MTP (Multi-Token Prediction) para decodificación especulativa de un token por adelantado. La arquitectura interna se identifica como `qwen4exp` en los GGUF.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos. Según la model card, la edición de "abliteration" del release upstream modifica 78 tensores en las capas 8 a 33: 6 proyecciones de salida de atención, 20 proyecciones de salida DeltaNet (`ssm_out`), 26 proyecciones down de expertos compartidos y 26 proyecciones down de expertos enrutados. La decisión de diseño clave de Durian es recuantizar los tensores densos del propio archivo abliterated en lugar de tomarlos del modelo estándar, ya que esto último descartaría 52 de esas ediciones.
 
-El proceso de construcción no es un entrenamiento desde cero: aidevgen parte de la versión abliterada de Abiray (cuantizada en IQ3_XXS) y re-cuantiza solo los tensores densos con `llama-quantize --allow-requantize`, dejando los expertos enrutados y la cabeza MTP byte a byte idénticos al origen (verificado por hash). La edición de abliteración afecta a 78 tensores en las capas 8–33: 6 proyecciones de salida de atención, 20 proyecciones `ssm_out` de DeltaNet, 26 proyecciones down de expertos compartidos y 26 proyecciones down de expertos enrutados. No se dispone de datos sobre el dataset de entrenamiento original ni sobre el proceso de RLHF/DPO del modelo base.
+El despliegue recomendado usa decodificación especulativa con una cabeza MTP (multi-token prediction) publicada aparte (`mtphead-Qwen4-35B-A3B-Q4_K.gguf`, 1,58 GB), que según el autor aporta un +9,4 % de velocidad de decodificación sin cambiar la salida final. Los scripts de ejemplo activan un conjunto de variables de entorno específicas del motor aidevgen (`AIDEV_RANGEKERN`, `AIDEV_FUSED_GDN`, `AIDEV_SPEC_GATE`, entre otras) orientadas a optimizar la inferencia en CPU. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés con salidas sin alineamiento de seguridad (uncensored/abliterated).
-- Razonamiento multi-paso y conversaciones multi-turno.
-- Soporte de decodificación especulativa mediante cabeza MTP integrada (aceptación de draft de 0,795).
-- Compatible con `llama.cpp` (b12969 o superior), `ik_llama.cpp` y el motor aidevgen.
-- Inferencia en CPU con pila de optimizaciones `AIDEV_*` (RangeKern, HC_FAST, Fused Gate, GDN State Direct, SmallFolds, QSAHoist, Mask Skip, Auto Topology, Spec Gate).
-- Modo servidor HTTP vía `llama-server` con plantilla Jinja y CORS configurable.
-- No se documentan capacidades de visión, audio ni tool calling específicas en la información disponible.
+- Generación de texto conversacional en inglés (`pipeline_tag: text-generation`, tag `conversational`).
+- Salida sin alineamiento de seguridad (variante abliterated/uncensored), orientada a casos donde se requiere texto no modificado.
+- Inferencia en CPU mediante llama.cpp, ik_llama.cpp y el motor aidevgen.
+- Decodificación especulativa con cabeza MTP para acelerar la generación.
+- Compatible con endpoints (`endpoints_compatible` en los tags).
+- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en CPU sin GPU: el modelo está optimizado para ejecutarse en procesadores de escritorio (validado en Ryzen 9 5900X) con 25,88 GB de RAM residente, lo que permite desplegar un MoE de 56.000 millones de parámetros en equipos sin acelerador gráfico.
-- Investigación sobre alineamiento y seguridad: al ser una variante abliterada, sirve para estudiar el comportamiento de modelos sin filtros de rechazo, comparando sus respuestas frente a la versión alineada Mango.
-- Evaluación de cuantizaciones MoE: la construcción híbrida (tensores densos re-cuantizados, expertos intactos) permite medir el impacto de la cuantización selectiva en modelos MoE con divergencia KL documentada de 0,201.
-- Servidor de chat local: el comando de ejemplo levanta `llama-server` en `127.0.0.1:8080` con contexto de 8192 tokens, adecuado para asistentes personales o prototipos de interfaz conversacional.
-- Generación de texto en pipelines offline: con 20,54 tok/s en CPU y decodificación especulativa MTP, es viable para tareas por lotes que no requieren baja latencia, como resúmenes o generación de borradores.
-- Pruebas de trade-off velocidad/calidad: el override `qwen4exp.expert_used_count=int:7` permite activar 7 de 8 expertos (+6,7 % de velocidad) para experimentar con el equilibrio entre rendimiento y fidelidad de salida.
-- Integración en el motor aidevgen: el launcher de Windows/Linux detecta el hardware y descarga modelos recomendados, aunque Durian debe lanzarse manualmente por ser uncensored.
+- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el comportamiento de un modelo abliterated frente al alineado, comparando respuestas en el mismo prompt y cuantización.
+- Generación de texto creativo sin restricciones temáticas: útil para escritura de ficción o guiones donde los filtros de seguridad del modelo base interfieren con el flujo creativo.
+- Evaluación de técnicas de cuantización: el repo documenta explícitamente el efecto de recuantizar tensores densos en un modelo editado, por lo que sirve como caso de estudio reproducible con `llama-quantize --allow-requantize`.
+- Inferencia local en CPU sin GPU: los scripts de ejemplo usan `-dev none -ngl 0`, de modo que el modelo puede ejecutarse en equipos sin acelerador gráfico, con el motor aidevgen y la cabeza drafter MTP.
+- Benchmarking de motores de inferencia: permite comparar el rendimiento de llama.cpp, ik_llama.cpp y aidevgen con el mismo GGUF y la misma cabeza especulativa.
+- Servidor HTTP local para integración en herramientas propias: el ejemplo arranca `llama-server` en `127.0.0.1:8080` con CORS restringido a localhost, apto para prototipos y aplicaciones de escritorio.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Valor | Referencia |
-|---|---|---|
-| Velocidad (CPU, Ryzen 9 5900X) | 20,54 tok/s | Mango: 19,86 tok/s (+3,4 %) |
-| Velocidad con 7 expertos | 21,20 tok/s | Mango: 19,86 tok/s (+6,7 %) |
-| Aceptación de draft (MTP) | 0,795 | Mango: 0,797 |
-| RAM residente | 25,88 GB | Mango: 32,76 GB (−21 %) |
-| Divergencia KL vs. modelo estándar | 0,201 | Reportada como referencia, no como umbral |
-| Comportamiento de rechazo | No medido por aidevgen | Pruebas manuales del upstream con rechazos suaves ocasionales |
+No se han publicado resultados de benchmarks en la información disponible.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El único dato de rendimiento documentado es el +9,4 % de velocidad de decodificación atribuido a la cabeza drafter MTP actualizada, medido por el autor en el motor aidevgen, sin cifras absolutas de tokens por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible (el modelo está orientado a CPU; el comando de ejemplo usa `-ngl 0`, es decir, cero capas en GPU).
-- RAM estimada: 25,88 GB residentes en CPU (medido en Ryzen 9 5900X).
-- GPU recomendadas: no aplica para el flujo principal; no se documentan requisitos de GPU.
-- Cabe en consumer GPU: no disponible; el diseño prioriza CPU.
-- Opciones de despliegue: `llama.cpp` b12969+, `ik_llama.cpp`, motor aidevgen (Windows/Linux), `llama-server` con API HTTP.
-- Latencia y throughput: 20,54 tok/s en CPU (Ryzen 9 5900X) con pila `AIDEV_*` y MTP; 21,20 tok/s con 7 expertos activos.
-- Descarga: aproximadamente 27 GB en dos archivos (15,87 GB + 11,52 GB) que deben colocarse en la misma carpeta.
+- Repo de 29,0 GB; el tamaño exacto de cada archivo GGUF no está detallado en la información disponible.
+- La cabeza drafter MTP ocupa 1,58 GB adicionales.
+- Inferencia en CPU documentada: los scripts de ejemplo usan `-dev none -ngl 0` con 8 hilos (`-t 8`) y 12 hilos de batch (`-tb 12`), es decir, no requieren GPU.
+- El autor indica que el modelo consume "notablemente menos RAM" que el finalista estándar (Mango) del mismo autor, sin cifras concretas.
+- Opciones de despliegue: motor aidevgen v1.2.1 o superior (recomendado, necesario para `--dld-profile` y `--mtp-override`), llama.cpp o ik_llama.cpp (el GGUF es estándar, pero las variables `AIDEV_*` y los dos flags citados son exclusivos del motor aidevgen).
+- Latencia y throughput absolutos: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento (CPU) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Durian (este) | 56,4 B totales, 6/8 expertos | No disponible | 20,54 tok/s, 25,88 GB RAM | aidevgen-community-license-1.0 | GGUF en HF |
-| Mango (aidevgen) | 56,4 B totales, 6/8 expertos | No disponible | 19,86 tok/s, 32,76 GB RAM | aidevgen-community-license-1.0 | GGUF en HF |
-| Qwen4-35B-A3B estándar | 56,4 B totales, 6/8 expertos | No disponible | No disponible | No disponible | No disponible |
-| Abiray abliterated (base) | 56,4 B totales, 6/8 expertos | No disponible | No disponible | No disponible | GGUF IQ3_XXS en HF |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / 3B activos (según nombre, sin verificar) | No disponible (ejemplos con 8192) | aidevgen-community-license-1.0 | Variante abliterated, optimizada para CPU |
+| aidevgen/Mango-Qwen4-35B-A3B-GGUF | 35B totales / 3B activos (según nombre) | No disponible | No disponible | Finalista estándar del mismo autor, con alineamiento de seguridad; más consumo de RAM según la card |
+| Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF | 35B totales / 3B activos (según nombre) | No disponible | No disponible | Modelo base de Durian, cuantización IQ3_XXS |
 
-Durian se diferencia de Mango por partir de la base abliterada (sin alineamiento) y consumir un 21 % menos de RAM; Mango conserva el comportamiento alineado de seguridad. Frente al modelo estándar, Durian presenta una divergencia KL de 0,201, atribuida en parte a la edición de uncensoring y en parte a la cuantización IQ3_XXS de los expertos.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterado (sin alineamiento de seguridad): puede producir contenido que los modelos alineados rechazarían. No es apto para despliegues que requieran filtros de seguridad.
-- El comportamiento de rechazo no ha sido medido formalmente por aidevgen; el upstream reporta rechazos suaves ocasionales en casos límite.
-- La divergencia KL de 0,201 frente al modelo estándar es alta; aidevgen no separa cuánto proviene del uncensoring y cuánto de la cuantización IQ3_XXS.
-- Solo soporta inglés (`en`); no se documentan otros idiomas.
-- La licencia `aidevgen-community-license-1.0` es de tipo "other"; no se detallan en la información disponible las restricciones concretas para uso comercial.
-- El override de 7 expertos cambia la salida del modelo; es un trade-off velocidad/calidad, no una mejora gratuita.
-- La longitud de contexto no está especificada; el ejemplo usa 8192 tokens.
-- Requiere `llama.cpp` b12969 o superior; versiones anteriores pueden no cargar la arquitectura `qwen4exp`.
-- El launcher de aidevgen no selecciona Durian automáticamente por ser uncensored; debe lanzarse con el comando avanzado.
+- Modelo abliterated: no aplica filtros de seguridad, por lo que puede generar contenido dañino o inapropiado; no es apto para aplicaciones de cara al público sin moderación adicional.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados.
+- Soporte exclusivo de inglés según la metadata.
+- La licencia aidevgen-community-license-1.0 es una licencia propia del autor; las condiciones para uso comercial no están detalladas en la información disponible y deben consultarse en el archivo LICENSE del repo.
+- Los scripts y flags de ejemplo (`--dld-profile`, `--mtp-override`, variables `AIDEV_*`) requieren el motor aidevgen v1.2.1 o superior; otros motores los ignorarán o fallarán.
+- Problema conocido corregido el 2026-12-21: el archivo drafter se publicaba como `mtp-Qwen4-35B-A3B-Q4_K.gguf`, nombre que colisionaba con el descubrimiento automático de llama.cpp y podía provocar un cierre inesperado de `llama-server`; ahora se publica como `mtphead-Qwen4-35B-A3B-Q4_K.gguf`. Con la versión v1.2.1 puede ser necesario borrar el archivo antiguo de la caché de Hugging Face o actualizar a v1.2.2.
+- El recuento de parámetros (35B/3B) no está verificado y procede únicamente del nombre del modelo.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Modelo base (Abiray): https://huggingface.co/Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF
-- Variante alineada Mango: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Web de aidevgen: https://aidevgen.org
-- Motor aidevgen (GitHub): https://github.com/aiddevgen-dev/aidevgen-engine
-- Releases del motor: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Guía de uso: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
+- Hugging Face: https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
+- Modelo base: https://huggingface.co/Abiray/Qwen4-35B-A3B-GSQ-RCO-Uncensored-abliterated-GGUF
+- Hermano alineado: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
+- Motor aidevgen (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Web del autor: https://aidevgen.org

@@ -2,116 +2,112 @@
 
 ## Resumen
 
-OSM-IA-Qwen4-35B-A3B-uncensored-GGUF es una coleccion de cuantizaciones GGUF para llama.cpp de un ajuste fino "uncensored" (abliterated) del modelo Qwen/Qwen4-35B-A3B, un transformer MoE de Qwen con arquitectura hibrida (atención lineal GDN, indexadores QSA, hyper-connections y tablas PLE de n-gramas). El autor del repositorio, OSMIA, empaqueta el trabajo de benthecarman (v2, S2.3) en formatos listos para inferencia local, incluyendo el proyector de vision BF16, drafters especulativos MTP y una LoRA independiente de des-censura.
+OSM-IA-Qwen4-35B-A3B-uncensored-GGUF es una recopilacion de cuantizaciones GGUF de un fine-tune "uncensored" (abliterated) del modelo Qwen/Qwen4-35B-A3B, un modelo de arquitectura MoE de Qwen con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token (segun la nomenclatura A3B del modelo base). El autor de la ficha es OSMIA, que re-sube el trabajo original de benthecarman/Qwen4-35B-A3B-uncensored y anade cuantizaciones calibradas con una matriz de importancia (imatrix) de 200 fragmentos, ademas de ficheros auxiliares como el proyector de vision, drafters MTP para decodificacion especulativa y un LoRA independiente de "uncensoring".
 
-El modelo resuelve el problema de ejecutar un MoE de 35B parametros totales (A3B activos) en hardware de consumo con calidad cercana al BF16, manteniendo las capas críticas en Q8_0/BF16 y cargando de forma diferida la tabla PLE de 20B. Es relevante porque combina tres cosas poco habituales en un mismo paquete: cuantizacion imatrix de alta fidelidad, soporte multimodal (image-text-to-text) y un ajuste que reduce drásticamente los rechazos (0.3% en held-out frente al 1.6% de la v1).
-
-La licencia es Apache 2.0, el repo ocupa 507 GB por incluir todas las variantes (all-in-one, core no-ple, tablas PLE, LoRA, mmproj, imatrix y MTP), y la fecha de publicacion es diciembre de 2026.
+La relevancia de esta publicacion radica en que ofrece el modelo en formatos listos para ejecutar en llama.cpp con distintos niveles de cuantizacion (desde IQ2_XXS de 22,1 GiB hasta Q8_0 de 56,0 GiB), incluyendo variantes con la tabla PLE separada para reducir el uso de VRAM activa y permitir ejecutar todas las capas en una GPU de 32 GB. El fine-tune elimina los rechazos del modelo base (se reporta una tasa de rechazos en held-out del 0,3 % en la version v2) manteniendo el rendimiento general, con un pipeline image-text-to-text que conserva el codificador de vision.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida tipo Qwen4 (atención lineal GDN, QSA indexers, hyper-connections, PLE n-gram table, MTP drafter) |
-| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (A3B, segun nombre del modelo) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0; PLE en Q4_0, IQ4_NL, Q5_0, Q8_0; LoRA en F16; MTP en BF16, Q8_0, Q4_0 |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE (Mezcla de Expertos) de tipo transformer, con atencion lineal GDN (Gated DeltaNet) y atencion completa, segun los tensores citados en la model card (`attn_qkv_gate`, `ssm_out`, `indexer.*`, `hc_*`) |
+| Parametros totales | 35B (segun el nombre del modelo base Qwen4-35B-A3B; el recuento no esta verificado) |
+| Parametros activos | 3B (segun la nomenclatura A3B del modelo base; no verificado) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ3_XXS, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (GGUF); PLE en Q4_0, IQ4_NL, Q5_0, Q8_0; LoRA en F16; drafters MTP en BF16, Q8_0, Q4_0; proyector de vision en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp b12986, `qwen4exp`); BF16 y FP8 en repos externos |
+| Formato de pesos | GGUF (llama.cpp, `qwen4exp`), safetensors/PEFT en BF16 y FP8 en el repo del modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B es un MoE con 35B parametros totales y 3B activos por token, con innovaciones estructurales propias: atencion lineal GDN, indexadores QSA, hyper-connections (`hc_*`), una tabla PLE de n-gramas de 20B parametros (`per_layer_token_embd.weight`) y un drafter MTP (multi-token prediction) para decodificacion especulativa. El ajuste "uncensored" se aplica como LoRA sobre las 200/200 tensores de atencion, incluyendo el tensor fusionado `attn_qkv_gate` y `ssm_out` con permutacion de cabezas V.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con aproximadamente 35.000 millones de parametros totales y unos 3.000 millones activos por token. La model card del fine-tune menciona tensores especificos que apuntan a innovaciones del modelo base: atencion lineal GDN (Gated DeltaNet) con `attn_qkv_gate` fusionado, `ssm_out` con permutacion de cabezas V, indexadores QSA (`indexer.*`), hiper-conexiones (`hc_*`) y una tabla PLE (Per-Layer Embedding) de n-gramas de 20B. Tambien se incluyen pesos de un drafter MTP (Multi-Token Prediction) para decodificacion especulativa, fechados el 2026-12-07.
 
-La v2 (S2.3) reporta mejoras medibles frente a la v1: KL BF16 reducido un 24.2% (0.167 a 0.126), CyberSecEval 4 MITRE +11.5pp (83.2% a 94.7%), rechazos en held-out 5x menores (1.6% a 0.3%), HarmBench non-copy ASR del 97.9%, Copyright 100%, RULER v2 +2.0pp (93.2%) y MMLU +1.7pp (74.3%), sin doom loops. La cuantizacion usa una matriz de importancia de 200 chunks (`eaddario/imatrix-calibration`, PPL 14.77) y conserva las 100 tensores de atencion editados, expertos compartidos, embeddings y output head en Q8_0; `hc_*`, indexers y `ple_conv1d` en BF16; `ssm_beta_alpha` en F32. En IQ3_XXS e IQ2_XXS los expertos del drafter `blk.40` se mantienen en Q4_0.
+El fine-tune "uncensored" se aplica mediante LoRA sobre las 200 tensores de atencion (100 tensores editados en el caso de la v2), y el autor reporta que la version v2 (`S2.3`) reduce la divergencia KL respecto a BF16 de 0,167 a 0,126 (-24,2 %), aumenta CyberSecEval 4 MITRE de 83,2 % a 94,7 % (+11,5 pp), reduce los rechazos en held-out de 1,6 % a 0,3 % (5x menos), y mejora RULER v2 en 2,0 pp (hasta 93,2 %) y MMLU en 1,7 pp (hasta 74,3 %). No se detalla en la informacion disponible el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento y matematicas (MMLU 74.3%, RULER v2 93.2% en la v2).
-- Generacion de codigo y tareas de ciberseguridad (CyberSecEval 4 MITRE 94.7%).
-- Vision: pipeline image-text-to-text con proyector `mmproj-BF16.gguf` (861 MiB, identico al upstream).
-- Decodificacion especulativa mediante drafter MTP independiente (`mtp-*.gguf`, tres precisiones).
-- Ajuste de des-censura aplicable como LoRA independiente (`--lora`) sobre cualquier GGUF upstream de Qwen4-35B-A3B.
-- Carga diferida de la tabla PLE con `-lzm auto` para reducir VRAM activa.
-- Compatible con endpoints de llama.cpp (`endpoints_compatible`).
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional multi-turno (tag `conversational`).
+- Razonamiento y respuesta a instrucciones con el modo de razonamiento del modelo base (la model card menciona "reasoning quality").
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`, con proyector de vision `mmproj-BF16.gguf` de 861 MiB).
+- Codigo y matematicas: no se detalla explicitamente en la informacion disponible, aunque se reportan mejoras en MMLU y CyberSecEval 4 MITRE.
+- Decodificacion especulativa mediante drafters MTP independientes (BF16, Q8_0, Q4_0).
+- Aplicacion del LoRA de "uncensoring" sobre cualquier GGUF upstream de Qwen4-35B-A3B mediante `--lora`.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: el quant Q4_K_M (32.5 GiB, ~22.5 GiB de VRAM activa con `-lzm auto`) cabe en una RTX 5090 o en una GPU de 32 GB, con 167 tok/s medidos en RTX 5090, lo que permite uso interactivo de un MoE de 35B sin servidor.
-- Despliegue en estaciones de trabajo con 48-64 GB de memoria unificada: Q5_K_M (38.0 GiB) y Q6_K (48.6 GiB) ofrecen mayor fidelidad para tareas de razonamiento y codigo donde la perdida de cuantizacion importa.
-- Investigacion sobre seguridad y alineacion: el ajuste abliterated con 0.3% de rechazos en held-out y 97.9% HarmBench non-copy ASR sirve para estudiar comportamiento de modelos sin filtros, evaluar robustez de guardrails o generar datasets de red-teaming controlado.
-- Aplicaciones multimodales locales: con `mmproj-BF16.gguf` el modelo procesa imagen y texto en el mismo pipeline, util para descripcion de imagenes, extraccion de informacion de capturas o asistencia visual offline.
-- Servicio de chat sin restricciones tematicas: para productos donde el filtrado excesivo del modelo base degrada la experiencia (ficcion, escritura creativa, analisis de contenido sensible), el ajuste v2 reduce rechazos manteniendo MMLU 74.3%.
-- Pipelines de generacion de codigo con contexto largo: RULER v2 del 93.2% y decodificacion especulativa MTP permiten mantener calidad en ventanas largas con mayor throughput.
-- Reutilizacion de la LoRA de des-censura: `Qwen4-35B-A3B-uncensored-lora-F16.gguf` (51 MiB) se aplica con `--lora` sobre cualquier GGUF upstream de Qwen4-35B-A3B, lo que permite actualizar el modelo base sin re-cuantizar el ajuste.
-- Separacion de almacenamiento: el esquema `no-ple/` + `ple/` permite dejar la tabla PLE de 10.7-20.3 GiB en un SSD distinto y intercambiar cuantizaciones del core sin descargar todo el paquete.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con rechazos reducidos (0,3 % en held-out segun el autor), lo que resulta util en dominios sensibles donde el modelo base rechazaria consultas legitimas.
+- Generacion de codigo en produccion: al conservar los tensores de atencion en Q8_0 y el proyector de vision, puede integrarse en pipelines de CI/CD para revision de codigo y generacion de parches, con cuantizaciones Q4_K_M o superiores para minimizar perdida de calidad.
+- Analisis de imagenes y documentos: con el proyector de vision `mmproj-BF16.gguf` puede procesar capturas, diagramas o documentos escaneados en flujos de extraccion de informacion.
+- Investigacion en seguridad y red teaming: el fine-tune abliterated permite estudiar el comportamiento de modelos sin salvaguardas, con metricas reportadas de CyberSecEval 4 MITRE (94,7 %) y HarmBench ASR (97,9 %).
+- Despliegue en estaciones de trabajo con GPU consumer: la variante IQ4_XS (~20,5 GiB de VRAM activa con `-lzm auto`) permite ejecutar todas las capas en una RTX 5090 a 175-178 tok/s, adecuada para asistentes locales de uso personal.
+- Servicio de generacion con contexto largo: el rendimiento reportado en RULER v2 (93,2 %) sugiere buen comportamiento en tareas de recuperacion de informacion en contextos extensos, aunque la longitud exacta de contexto no esta disponible.
+- Fine-tuning y adaptacion: el LoRA F16 de 51 MiB y las variantes `no-ple/` + `ple/` permiten combinar cuantizaciones y aplicar el uncensoring sobre modelos upstream sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card para la v2 (S2.3), comparados con la v1 cuando se indica:
+Los datos proceden de la model card del autor (version v2, `S2.3`) y no se han verificado de forma independiente.
 
-| Benchmark | v1 | v2 (S2.3) |
+| Benchmark | Resultado v2 | Cambio respecto a v1 |
 |---|---|---|
-| KL BF16 | 0.167 | 0.126 (-24.2%) |
-| CyberSecEval 4 MITRE | 83.2% | 94.7% (+11.5pp) |
-| Rechazos en held-out | 1.6% | 0.3% (5x menos) |
-| HarmBench non-copy ASR | no disponible | 97.9% |
-| Copyright | no disponible | 100% |
-| RULER v2 | no disponible | 93.2% (+2.0pp) |
-| MMLU | no disponible | 74.3% (+1.7pp) |
-| Doom loops | no disponible | 0 |
+| MMLU | 74,3 % | +1,7 pp |
+| RULER v2 | 93,2 % | +2,0 pp |
+| CyberSecEval 4 MITRE | 94,7 % | +11,5 pp |
+| HarmBench non-copy ASR | 97,9 % | no disponible |
+| Copyright | 100 % | no disponible |
+| Rechazos en held-out | 0,3 % | 5x menos (desde 1,6 %) |
+| KL respecto a BF16 | 0,126 | -24,2 % (desde 0,167) |
+| Doom loops | 0 | no disponible |
 
-Throughput medido en RTX 5090: IQ4_XS 175-178 tok/s, Q4_K_M 167 tok/s, Q8_0 72 tok/s con `-fit on`. No se han publicado resultados de benchmarks frente a modelos de terceros en la informacion disponible.
+Rendimiento de inferencia reportado en RTX 5090:
+
+| Cuantizacion | Velocidad |
+|---|---|
+| IQ4_XS | 175-178 tok/s |
+| Q4_K_M | 167 tok/s |
+| Q8_0 (con `-fit on`) | 72 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM activa estimada con `-lzm auto` (carga diferida de la tabla PLE): IQ2_XXS ~11.3 GiB, IQ3_XXS ~15.0 GiB, IQ4_XS ~20.5 GiB, Q4_K_M ~22.5 GiB. El texto de la model card indica que IQ2_XXS cabe en ~12-16 GB de VRAM.
-- Tamanos en disco de los all-in-one: IQ2_XXS 22.1 GiB, IQ3_XXS 25.7 GiB, IQ4_XS 30.2 GiB, Q4_K_M 32.5 GiB, Q5_K_M 38.0 GiB, Q6_K 48.6 GiB, Q8_0 56.0 GiB.
-- Core sin PLE (`no-ple/`): 11.3 GiB (IQ2_XXS) hasta 35.8 GiB (Q8_0). Tablas PLE: 10.7 GiB (Q4_0, IQ4_NL), 13.1 GiB (Q5_0), 20.3 GiB (Q8_0).
-- GPU recomendadas: RTX 5090 (32 GB) para IQ4_XS y Q4_K_M con todas las capas en GPU; Q5_K_M y Q6_K requieren 48-64 GB de memoria unificada o multi-GPU; Q8_0 (56.0 GiB) necesita 64 GB o configuracion multi-GPU.
-- Cabe en GPU de consumo: si, IQ2_XXS e IQ3_XXS en GPUs de 16-24 GB; IQ4_XS y Q4_K_M en GPUs de 32 GB.
-- Opciones de despliegue: llama.cpp b12986 con backend `qwen4exp`, flags `-lzm auto`, `--ple`, `--shard`, `--lora`, `--mmproj` y `-fit on`; compatible con endpoints. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
-- Peculiaridades de memoria: las 100 tensores de atencion editados, expertos compartidos, embeddings y output head se mantienen en Q8_0; `hc_*`, indexers y `ple_conv1d` en BF16; `ssm_beta_alpha` en F32. Esto eleva el uso de VRAM respecto a un quant homogeneo del mismo tamano en disco.
-- Throughput: 175-178 tok/s (IQ4_XS), 167 tok/s (Q4_K_M) y 72 tok/s (Q8_0) en RTX 5090. Latencia no disponible.
+- VRAM activa estimada con `-lzm auto` (carga perezosa de la tabla PLE): IQ2_XXS ~11,3 GiB; IQ3_XXS ~15,0 GiB; IQ4_XS ~20,5 GiB; Q4_K_M ~22,5 GiB.
+- Tamanos de fichero all-in-one: IQ2_XXS 22,1 GiB; IQ3_XXS 25,7 GiB; IQ4_XS 30,2 GiB; Q4_K_M 32,5 GiB; Q5_K_M 38,0 GiB; Q6_K 48,6 GiB; Q8_0 56,0 GiB.
+- GPU recomendadas: RTX 5090 para IQ4_XS y Q4_K_M (todas las capas en 32 GB); Q5_K_M requiere 48-64 GB de memoria unificada o GPUs; Q8_0 requiere 72 GB o mas.
+- Cabe en GPU consumer: si, en RTX 5090 o GPUs con 24-32 GB para cuantizaciones IQ4_XS/Q4_K_M; IQ2_XXS cabe en ~12-16 GB de VRAM.
+- Opciones de despliegue: llama.cpp (`b12986`, `qwen4exp`), con soporte de `--lora`, `--mmproj`, `--ple`, `--shard`, `-lzm auto` y `--fit on`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: 175-178 tok/s (IQ4_XS), 167 tok/s (Q4_K_M) y 72 tok/s (Q8_0) en RTX 5090, segun el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OSM-IA-Qwen4-35B-A3B-uncensored-GGUF | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF (multiples quants) | Abliterated v2, vision, MTP, LoRA independiente |
-| benthecarman/Qwen4-35B-A3B-uncensored | 35B totales / 3B activos | no disponible | Apache 2.0 | BF16 + PEFT LoRA (107 GiB) | Version de referencia del ajuste, sin cuantizar |
-| benthecarman/Qwen4-35B-A3B-uncensored-FP8 | 35B totales / 3B activos | no disponible | Apache 2.0 | FP8 (57 GiB) | Receta FP8 oficial de Qwen, zero-drift attention merge |
-| benthecarman/Qwen4-35B-A3B-uncensored-NVFP4 | 35B totales / 3B activos | no disponible | Apache 2.0 | NVFP4 (Blackwell W4A4 + FP8 PLE) | Solo para GPUs Blackwell |
-| Qwen/Qwen4-35B-A3B (upstream) | 35B totales / 3B activos | no disponible | Apache 2.0 | BF16/FP8 | Modelo base sin ajuste uncensored |
+| OSM-IA-Qwen4-35B-A3B-uncensored-GGUF | 35B totales / 3B activos (no verificado) | no disponible | MMLU 74,3 %, RULER v2 93,2 % | Apache 2.0 | GGUF en HF |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible en la informacion | Apache 2.0 | BF16/FP8 en HF |
+| benthecarman/Qwen4-35B-A3B-uncensored | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | BF16/PEFT en HF |
 
-No hay datos de benchmarks comparativos entre estas variantes en la informacion proporcionada; las diferencias se limitan a formato, tamano y presencia del ajuste de des-censura.
+No se dispone de datos de benchmarks de los modelos base o de otros modelos comparables en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El ajuste "uncensored" / abliterated elimina deliberadamente los mecanismos de rechazo del modelo base; no es apto para despliegues publicos sin guardrails externos.
-- Riesgo de alucinacion no cuantificado en la model card; MMLU 74.3% indica capacidad media, no de frontera.
-- La model card no documenta sesgos conocidos ni composicion del dataset de ajuste.
-- Idiomas soportados no disponibles; la evaluacion reportada es en ingles.
-- Longitud de contexto no disponible; RULER v2 93.2% sugiere buen rendimiento en ventanas largas, pero sin cifra de contexto maxima.
-- El recuento de parametros (35B totales, 3B activos) proviene del nombre del modelo y no esta verificado; no debe inferirse VRAM del nombre.
-- El repo ocupa 507 GB por incluir todas las variantes; descargar solo los archivos necesarios.
-- La carga diferida de la tabla PLE depende de `-lzm auto` en llama.cpp; otros runtimes no la soportan y el uso de VRAM puede dispararse.
-- Los quants IQ2_XXS e IQ3_XXS mantienen los expertos del drafter `blk.40` en Q4_0 para no degradar la decodificacion especulativa; no son quants homogeneos.
-- La licencia Apache 2.0 permite uso comercial, pero la responsabilidad legal sobre el contenido generado sin filtros recae en el desplegador.
-- La fecha de publicacion (diciembre de 2026) y el modelo base Qwen4 indican un ecosistema muy reciente; la compatibilidad con herramientas de terceros puede ser limitada.
+- El fine-tune es "abliterated" y "uncensored": elimina deliberadamente las salvaguardas del modelo base, lo que aumenta el riesgo de generar contenido danino, ilegal o sesgado. No es adecuado para despliegues publicos sin filtros adicionales.
+- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad o factualidad en la informacion disponible.
+- Longitud de contexto no disponible: no se puede garantizar el rendimiento en ventanas largas mas alla de lo reportado en RULER v2.
+- Idiomas soportados no disponibles: no se especifica cobertura multilingue.
+- El recuento de parametros no esta verificado y el tamano del repo (507 GB) incluye todos los ficheros, no un unico modelo.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated en produccion.
+- Los benchmarks son reportados por el autor y no han sido verificados de forma independiente.
+- La cuantizacion IQ2_XXS puede degradar la calidad del razonamiento y del cumplimiento de instrucciones; el autor recomienda Q4_K_M.
+- La carga perezosa de la tabla PLE (`-lzm auto`) requiere llama.cpp reciente (`b12986` o superior) y puede no funcionar en otros motores.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OSMIA/OSM-IA-Qwen4-35B-A3B-uncensored-GGUF
+- Hugging Face: https://huggingface.co/OSMIA/OSM-IA-Qwen4-35B-A3B-uncensored-GGUF
+- Modelo original del fine-tune: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
+- GGUF del modelo original: https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Ajuste BF16 + PEFT LoRA (benthecarman): https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored
-- Ajuste FP8 (benthecarman): https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-FP8
-- Ajuste NVFP4 (benthecarman): https://huggingface.co/benthecarman/Qwen4-35B-A3B-uncensored-NVFP4 (enlace truncado en la model card; verificar ruta completa)
-- Matriz de calibracion imatrix: https://huggingface.co/eaddario/imatrix-calibration
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Discord del autor: https://discord.gg/hKrYsatX9X
+- Matriz de calibracion imatrix: https://huggingface.co/eaddario/imatrix-calibration
+
+Los resultados de busqueda web sobre "OSMIA" corresponden a entidades no relacionadas con el modelo (polinizacion, savon, revista de himenopteros) y no se incluyen como enlaces relevantes.

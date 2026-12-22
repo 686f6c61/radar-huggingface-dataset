@@ -2,50 +2,50 @@
 
 ## Resumen
 
-Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF es una cuantizacion en formato GGUF del modelo Moonlight-16B-OBLITERATED-Full-BF16-v1, publicada por mradermacher. El modelo base es una version "abliterated" (es decir, con el rechazo o alineamiento de seguridad eliminado mediante tecnicas de abliteracion) del Moonlight-16B-A3B-Instruct original de Moonshot AI. Esta publicacion concreta no es un modelo nuevo, sino un conjunto de pesos cuantizados listos para su uso con llama.cpp y herramientas compatibles, con el objetivo de reducir los requisitos de memoria del modelo original en BF16.
+Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF es una recopilacion de cuantizaciones en formato GGUF generada por mradermacher a partir del modelo OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1, una variante "abliterated" (sin rechazo) del Moonlight-16B-A3B-Instruct de MoonshotAI. El modelo original es un transformer de tipo MoE (mixture of experts) con 15.960.110.208 parametros totales almacenados en el repositorio, y esta version concreta ofrece pesos cuantizados en 11 variantes que van desde Q2_K (6,7 GB) hasta Q8_0 (17,1 GB).
 
-El modelo subyacente es un transformer de tipo mezcla de expertos (MoE) con aproximadamente 15.960 millones de parametros totales y alrededor de 3.000 millones de parametros activos por token (de ahi la denominacion A3B del modelo original). Esta pensado para generacion de texto conversacional y razonamiento, y su relevancia actual radica en que ofrece un rendimiento cercano a modelos densos de mayor tamano con un coste de inferencia mucho menor, y en que esta disponible en multiples cuantizaciones que permiten ejecutarlo en hardware de consumo.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de ~16B parametros en hardware de consumo mediante cuantizacion GGUF, manteniendo la naturaleza sin censura del modelo abliterated. La licencia declarada en los metadatos es MIT en los tags, aunque el campo license_name indica "other" y enlaza a la licencia del modelo base Moonlight-16B-A3B-Instruct.
 
-El repositorio incluye cuantizaciones estaticas en GGUF que van desde Q2_K (6,7 GB) hasta Q8_0 (17,1 GB), lo que facilita su despliegue en estaciones de trabajo con GPU de consumo o incluso en CPU. La licencia se hereda del modelo original de Moonshot AI y se etiqueta como "other", por lo que conviene revisar los terminos exactos antes de un uso comercial.
+El repositorio ocupa 114,9 GB en total (sumando todas las variantes) y ha registrado 4.475 descargas. No se dispone de informacion detallada sobre la arquitectura interna, datos de entrenamiento ni benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun el modelo base Moonlight-16B-A3B-Instruct |
-| Parametros totales | 15.960.110.208 (aprox. 16B) |
-| Parametros activos | Aproximadamente 3B por token (denominacion A3B del modelo original) |
+| Arquitectura | MoE (mixture of experts), segun el modelo base Moonlight-16B-A3B-Instruct; detalles internos no disponibles |
+| Parametros totales | 15.960.110.208 (~16B) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); variantes ponderadas/imatrix en repositorio separado |
-| Idiomas soportados | en (ingles) |
-| Licencia | other (heredada de MoonshotAI/Moonlight-16B-A3B-Instruct) |
-| Formato de pesos | GGUF (el modelo base esta en BF16 safetensors) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (y variantes i1/imatrix en repo separado) |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | MIT en tags; license_name "other" enlazando a la licencia de Moonlight-16B-A3B-Instruct |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base esta en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Moonlight-16B-A3B-Instruct, del que deriva esta cuantizacion, emplea una arquitectura de transformer con mezcla de expertos (MoE) en la que solo se activa una fraccion de los parametros por token, lo que reduce el coste computacional de la inferencia manteniendo una capacidad total de aproximadamente 16.000 millones de parametros. La variante "OBLITERATED" se ha obtenido aplicando tecnicas de abliteracion sobre el modelo instruct original, un proceso que modifica los pesos para eliminar la tendencia a rechazar peticiones, alterando potencialmente el comportamiento de seguridad y la calidad en determinadas tareas.
+El modelo base declarado es OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1, que a su vez deriva de MoonshotAI/Moonlight-16B-A3B-Instruct. El nombre "A3B" sugiere una arquitectura MoE con aproximadamente 3B parametros activos sobre un total de ~16B, aunque este dato no se confirma explicitamente en la informacion proporcionada. La variante "OBLITERATED" es una version "abliterated", tecnica que elimina o reduce la direccion de rechazo en el espacio de activaciones para producir un modelo sin las restricciones de seguridad tipicas del modelo alineado original.
 
-No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del modelo base. La publicacion de mradermacher se limita a la conversion y cuantizacion de los pesos a formato GGUF mediante herramientas de la familia llama.cpp, sin reentrenamiento adicional.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otros metodos de alineacion en el modelo original o en la variante abliterated. La cuantizacion GGUF realizada por mradermacher es un proceso de conversion y compresion de pesos, no de entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Razonamiento y respuesta a instrucciones, heredado del modelo instruct original.
-- Generacion de codigo y matematicas (capacidad esperable del modelo base, aunque no verificada en la informacion disponible).
-- Soporte de conversaciones multi-turno mediante plantillas de chat compatibles con llama.cpp.
-- Ejecucion local en hardware de consumo gracias a las cuantizaciones de bajo bit.
-- No se documenta soporte explicito de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion proporcionada.
-- Capacidades multilingues limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Generacion de texto conversacional en ingles (tag "conversational" y "en").
+- Razonamiento y generacion de codigo, heredadas del modelo base Moonlight-16B-A3B-Instruct, aunque no se detallan capacidades especificas en la informacion disponible.
+- Comportamiento sin rechazo (abliterated): el modelo tiende a no negarse a peticiones que el modelo alineado original rechazaria.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado; otros idiomas no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionarse en una estacion de trabajo con una unica GPU de consumo usando la cuantizacion Q4_K_M (10,6 GB), lo que permite conversaciones multi-turno sin depender de servicios en la nube.
-- Prototipado de aplicaciones de chat: gracias a su tamano moderado y a la disponibilidad de cuantizaciones ligeras, es adecuado para iterar rapidamente en el diseno de prompts y flujos conversacionales en ingles.
-- Investigacion sobre alineamiento y seguridad: al tratarse de una version abliterated, resulta util para estudiar como la eliminacion del rechazo afecta al comportamiento del modelo en tareas sensibles, siempre en entornos controlados.
-- Generacion de texto en entornos con recursos limitados: la cuantizacion Q2_K (6,7 GB) permite ejecutar el modelo en equipos con 8 GB de VRAM o en CPU, aunque con perdida de calidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un rango amplio de cuantizaciones que permite medir el impacto de la compresion en la calidad de salida para un mismo modelo base.
-- Despliegue en pipelines de generacion de texto por lotes: con llama.cpp o servidores compatibles, el modelo puede procesar grandes volumenes de texto en ingles sin coste por token.
-- Fine-tuning ligero sobre la version BF16: el modelo base en BF16 (no esta cuantizacion) puede servir como punto de partida para ajustes especificos, aunque requiere hardware de mayor capacidad.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin las capas de rechazo, util para analizar sesgos, jailbreaks y mecanismos de refusal en entornos controlados de laboratorio.
+- Generacion de texto creativo sin restricciones: para proyectos de escritura donde se necesita un modelo que no filtre contenido sensible, con la responsabilidad legal que ello implica.
+- Evaluacion comparativa de cuantizaciones: al ofrecer 11 variantes GGUF, permite medir el impacto de la cuantizacion (Q2_K a Q8_0) en calidad y velocidad sobre el mismo modelo base.
+- Despliegue local en hardware de consumo: las variantes Q4_K_S (9,8 GB) y Q4_K_M (10,6 GB) permiten ejecutar el modelo en GPUs de 12-16 GB de VRAM mediante llama.cpp u Ollama.
+- Fine-tuning y experimentacion academica: al estar en formato GGUF y derivar de un modelo abliterated, sirve como base para estudios de destilacion, red-teaming o analisis de representaciones internas.
+- Prototipado de chatbots en ingles: el tag "conversational" y el soporte en llama.cpp lo hacen adecuado para prototipos de chat local en ingles, siempre que el caso de uso no requiera moderacion de contenido.
+- Benchmarking de cuantizacion en produccion: permite comparar perplejidad y latencia entre variantes para elegir el equilibrio calidad/tamano optimo en un pipeline concreto.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +53,52 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q2_K 6,7 GB; Q3_K_S 7,7 GB; Q3_K_M 8,4 GB; Q3_K_L 8,7 GB; IQ4_XS 8,9 GB; Q4_K_S 9,8 GB; Q4_K_M 10,6 GB; Q5_K_S 11,4 GB; Q5_K_M 12,1 GB; Q6_K 14,4 GB; Q8_0 17,1 GB.
-- GPU recomendadas: RTX 3060 12 GB o superior para cuantizaciones Q4; RTX 4090 24 GB para Q6_K y Q8_0; A100 o H100 para la version BF16 completa (aproximadamente 32 GB en BF16).
-- Cabe en GPU de consumo: si, desde GTX 1660 6 GB con Q2_K (con posible offload parcial a CPU) hasta RTX 4090 con Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF (por ejemplo, llama-cpp-python o text-generation-webui). No es compatible directamente con vLLM ni TGI en formato GGUF sin conversion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; dependeran del hardware y de la cuantizacion elegida.
+- VRAM estimada para inferencia (segun tamano de cuantizacion):
+  - Q2_K (6,7 GB): ~7-8 GB de VRAM.
+  - Q3_K_S (7,7 GB): ~8-9 GB.
+  - Q3_K_M (8,4 GB): ~9-10 GB.
+  - Q3_K_L (8,7 GB): ~9-10 GB.
+  - IQ4_XS (8,9 GB): ~9-10 GB.
+  - Q4_K_S (9,8 GB): ~10-11 GB.
+  - Q4_K_M (10,6 GB): ~11-12 GB.
+  - Q5_K_S (11,4 GB): ~12-13 GB.
+  - Q5_K_M (12,1 GB): ~13-14 GB.
+  - Q6_K (14,4 GB): ~15-16 GB.
+  - Q8_0 (17,1 GB): ~18-19 GB.
+- GPU recomendadas: RTX 4090 (24 GB) para Q6_K/Q8_0; RTX 4080/4070 Ti (16 GB) para Q4_K_M/Q5_K_M; RTX 3060 12 GB o RTX 4070 (12 GB) para Q4_K_S; GPUs de 8 GB para Q2_K/Q3_K_S. Para el modelo en BF16 completo (~32 GB) se necesitan A100 40 GB, H100 o dos GPUs de 24 GB.
+- Cabe en consumer GPU: si, desde Q2_K en GPUs de 8 GB hasta Q8_0 en GPUs de 24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base en BF16 puede servirse con transformers, vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF (este) | 16B totales, ~3B activos | no disponible | other | GGUF | Version abliterated cuantizada |
-| Moonlight-16B-A3B-Instruct (original) | 16B totales, ~3B activos | no disponible | other | safetensors BF16 | Modelo base sin abliterar, con alineamiento de seguridad |
-| Modelos densos de ~7-8B | 7-8B | variable | variable | safetensors, GGUF | Menor capacidad total, pero menor requisito de memoria en cuantizaciones altas |
-| Modelos MoE de ~20-30B | 20-30B totales | variable | variable | safetensors, GGUF | Mayor capacidad, pero mayor requisito de VRAM |
-
-La comparacion detallada de rendimiento con alternativas concretas no esta disponible en la informacion proporcionada.
+| Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF (este) | ~16B (MoE) | no disponible | MIT / other | GGUF | Variante abliterated, 11 cuantizaciones |
+| OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1 | ~16B (MoE) | no disponible | other | BF16 | Modelo base sin cuantizar |
+| MoonshotAI/Moonlight-16B-A3B-Instruct | ~16B (MoE, ~3B activos) | no disponible | MIT (segun enlace) | safetensors | Modelo original alineado |
+| mradermacher/Moonlight-16B-OBLITERATED-Full-BF16-v1-i1-GGUF | ~16B (MoE) | no disponible | MIT / other | GGUF (imatrix) | Variantes con cuantizacion ponderada/imatrix |
 
 ## Limitaciones y advertencias
 
-- Al ser una version abliterated, el modelo ha sido modificado para eliminar el rechazo a peticiones, lo que puede aumentar el riesgo de generar contenido inapropiado, danino o no alineado con politicas de seguridad.
-- La abliteracion puede degradar la calidad del modelo en tareas que requieren matices o cautela, y puede introducir comportamientos impredecibles.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas para esta variante.
-- Idiomas soportados limitados al ingles segun la etiqueta del repositorio.
-- Licencia "other" heredada del modelo original; es imprescindible revisar los terminos de MoonshotAI antes de cualquier uso comercial.
-- No se documentan resultados de benchmarks ni evaluaciones de seguridad para esta cuantizacion concreta.
-- El repositorio tiene un tamano de 114,9 GB, por lo que la descarga completa requiere espacio considerable en disco; conviene descargar solo la cuantizacion necesaria.
-- No se garantiza compatibilidad con todas las herramientas de inferencia; el formato GGUF esta pensado para llama.cpp y derivados.
+- Modelo abliterated: la eliminacion de la direccion de rechazo reduce las salvaguardas de seguridad, lo que aumenta el riesgo de generar contenido danino, sesgado o ilegal. No es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como cualquier LLM, puede inventar informacion.
+- Idioma: solo se declara ingles; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea inferior.
+- Contexto: la longitud de contexto no esta disponible en la informacion proporcionada; no se debe asumir un valor concreto.
+- Licencia: los tags indican MIT pero el campo license_name es "other" y enlaza a la licencia de Moonlight-16B-A3B-Instruct; conviene revisar los terminos exactos antes de uso comercial.
+- Cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M como "fast, recommended".
+- El repositorio ocupa 114,9 GB en total; descargar todas las variantes requiere espacio considerable.
+- No hay informacion sobre sesgos especificos, datos de entrenamiento ni evaluaciones de seguridad del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF
-- Modelo base (OBLITERATUS): https://huggingface.co/OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1
-- Modelo original de Moonshot AI: https://huggingface.co/MoonshotAI/Moonlight-16B-A3B-Instruct
+- Repositorio GGUF: https://huggingface.co/mradermacher/Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF
+- Modelo base (BF16): https://huggingface.co/OBLITERATUS/Moonlight-16B-OBLITERATED-Full-BF16-v1
+- Modelo original Moonlight-16B-A3B-Instruct: https://huggingface.co/MoonshotAI/Moonlight-16B-A3B-Instruct
 - Licencia del modelo original: https://huggingface.co/MoonshotAI/Moonlight-16B-A3B-Instruct/blob/main/LICENSE
-- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Moonlight-16B-OBLITERATED-Full-BF16-v1-i1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Variantes imatrix/weighted: https://huggingface.co/mradermacher/Moonlight-16B-OBLITERATED-Full-BF16-v1-i1-GGUF
+- Pagina de resumen del autor: https://hf.tst.eu/model#Moonlight-16B-OBLITERATED-Full-BF16-v1-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes del cuantizador: https://huggingface.co/mradermacher/model_requests

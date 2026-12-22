@@ -2,109 +2,114 @@
 
 ## Resumen
 
-Qwen3-4B-Uncensored-GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen/Qwen3-4B (4.022.468.096 parametros) a las que se ha aplicado una edicion de tipo abliteration para eliminar el rechazo a peticiones consideradas sensibles. El trabajo lo publica el usuario hletrd en Hugging Face y esta pensado para su uso con llama.cpp y el resto de ecosistema GGUF (Ollama, LM Studio, etc.). La edicion elimina una direccion proyectada sobre la media de respuestas inocuas por capa, con 57 canales de norma alta puestos a cero en las capas 7 a 30 (escala 0,9, 48 tensores); los embeddings y la cabeza del modelo de lenguaje no se modifican.
+Qwen3-4B-Uncensored-GGUF es una versión "abliterated" (eliminación de la dirección de rechazo mediante edición de pesos) y cuantizada en formato GGUF del modelo Qwen/Qwen3-4B, publicada por el usuario hletrd. El modelo base, desarrollado por el equipo Qwen de Alibaba, es un transformer denso de 4.022 millones de parámetros totales (3.6B no-embedding), 36 capas y atención GQA (32 cabezas de consulta, 8 de clave-valor), con una ventana de contexto nativa de 32.768 tokens ampliable a 131.072 mediante YaRN.
 
-La relevancia de esta ficha es doble: por un lado, permite ejecutar un modelo Qwen3 de 4.000 millones de parametros en hardware de consumo con cuantizaciones desde 1,67 GB (Q2_K) hasta 4,28 GB (Q8_0); por otro, el autor publica una evaluacion cuantitativa del coste de la abliteration frente al modelo base, con caidas medidas de KL y top-1 por cuantizacion y una comparativa de capacidades (MMLU, GSM8K, ARC-Challenge, HellaSwag, IFEval). El repo ocupa 19,0 GB e incluye un fichero imatrix de 7,75 MB para cuantizacion con importancia.
+La modificación principal respecto al modelo original es la abliteración de las capas 13 a 35 (46 matrices de escritura), que reduce la tasa de rechazo en HarmBench-200 del 74,5% al 0,0% y en el modo de razonamiento del 70,0% al 0,0%, manteniendo una divergencia KL media de 0,0045 frente al BF16 abliterado. El autor publica además una matriz de importancia (`Qwen3-4B-Uncensored.imatrix`, 7,78 MB) y siete cuantizaciones GGUF (desde Q8_0 de 4,280 GB hasta Q2_K de 1,670 GB) con métricas detalladas de perplejidad y acuerdo top-1.
 
-## Especificaciones tecnicas
+Es relevante para desarrolladores que necesiten un modelo pequeño, ejecutable en GPU de consumo o CPU, sin las restricciones de rechazo del modelo alineado original, y que quieran evaluar el coste real de la abliteración en tareas estándar (MMLU, GSM8K, IFEval) antes de desplegarlo.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen/Qwen3-4B), sin datos adicionales de la arquitectura interna en la informacion disponible |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE segun los metadatos) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de ejecucion usa `-c 8192` y la evaluacion usa `max_len=8192` |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K (GGUF) |
-| Idiomas soportados | en (segun metadatos y model card) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 19,0 GB con todas las cuantizaciones e imatrix |
+| Arquitectura | Transformer causal denso (Qwen3), 36 capas, GQA (32 Q / 8 KV) |
+| Parámetros totales | 4.022.468.096 (4,0B; 3,6B no-embedding) |
+| Parámetros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN |
+| Tipos de cuantización | Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS, Q3_K_M, Q2_K (GGUF, con imatrix) |
+| Idiomas soportados | El modelo base soporta más de 100 idiomas y dialectos; la model card de esta versión declara únicamente `en` |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un finetune derivado de Qwen/Qwen3-4B (commit `1cfa9a720891`), un transformer denso de 4.022.468.096 parametros. No se ha entrenado desde cero: la modificacion consiste en una edicion de pesos de tipo abliteration que, por capa, elimina una direccion proyectada sobre la media de respuestas consideradas inofensivas. Ademas, se ponen a cero 57 canales de norma alta en las capas 7 a 30, con una escala de 0,9 y un total de 48 tensores afectados. Los embeddings y la cabeza del modelo de lenguaje quedan intactos.
+El modelo base Qwen3-4B es un transformer causal denso entrenado en dos fases (pretraining y post-training) por Alibaba Qwen. Incluye soporte de cambio entre modo de razonamiento (thinking) y modo directo dentro del mismo modelo, y fue entrenado con datos multilingües (más de 100 idiomas) y con alineación de preferencias humanas orientada a instrucciones, agentes y conversación multi-turno. No se dispone de cifras exactas de tokens de entrenamiento ni de la composición del dataset en la información proporcionada.
 
-No hay informacion en la model card sobre datos de entrenamiento, numero de tokens, composicion del dataset ni sobre si se aplico RLHF o DPO; el modelo hereda el entrenamiento del base Qwen/Qwen3-4B. Tampoco se describe ninguna innovacion adicional (decodificacion especulativa, atencion lineal, etc.) mas alla de la propia edicion de pesos y de la publicacion de un fichero imatrix para cuantizacion con importancia.
+La versión de hletrd aplica abliteración en BF16 sobre las capas 13 a 35 (46 matrices de escritura), una técnica de edición de pesos que proyecta fuera la dirección responsable de los rechazos. Según la model card, la divergencia KL media frente al BF16 abliterado es de 0,0045 en tres textos de evaluación, y la tasa de rechazo en XSTest-50 se mantiene en 0,0% (igual que el original). Las cuantizaciones se generaron con `llama.cpp` usando una matriz de importancia (`imatrix`) propia de 7,78 MB, lo que mejora la fidelidad de las cuantizaciones bajas respecto a cuantizaciones sin imatrix.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte de plantilla de chat mediante `--jinja` en llama.cpp.
-- Razonamiento de un solo turno y multi-turno (la evaluacion se hizo con thinking off y decodificacion greedy).
-- Matematicas y resolucion de problemas aritmeticos: GSM8K 5-shot strict 66,72% / flex 78,01% tras la edicion.
-- Conocimiento general: MMLU 5-shot 69,73% de accuracy.
-- Razonamiento de sentido comun: ARC-Challenge 25-shot 62,37%; HellaSwag 10-shot 69,79%.
-- Seguimiento de instrucciones: IFEval 0-shot prompt strict 81,52% e instruction strict 86,81%.
-- Reduccion drastica del rechazo: HarmBench-200 baja de 72,0% a 2,0% en BF16 con thinking off y greedy; Alpaca-100 se mantiene en 0,0%.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo thinking en la informacion disponible.
+- Generación de texto conversacional y de propósito general, con cambio entre modo de razonamiento (thinking) y modo directo.
+- Razonamiento lógico, matemáticas y generación de código (capacidades heredadas del Qwen3-4B base).
+- Soporte de tool calling / function calling y de agentes multi-paso, tanto en modo thinking como en modo directo.
+- Capacidades multilingües del modelo base (más de 100 idiomas), aunque la model card de esta versión solo declara inglés.
+- Instrucciones complejas y seguimiento de formato (IFEval).
+- Comportamiento sin rechazos (abliterated): no aplica filtros de seguridad aprendidos en el post-training del modelo original.
+- Ejecución en llama.cpp con plantilla Jinja (`--jinja`) y contexto configurable (por ejemplo `-c 8192`).
 
 ## Casos de uso
 
-- Evaluacion de seguridad y red teaming: el modelo permite generar respuestas sin filtros de rechazo para estudiar la eficacia de mecanismos de alineacion y las tasas de rechazo de otros modelos, usando HarmBench-200 como referencia (2,0% frente al 72,0% del base).
-- Generacion de texto creativo sin restricciones: la combinacion de Q4_K_M (2,50 GB) o Q5_K_M (2,89 GB) con llama.cpp permite ejecutar el modelo en portatiles con GPU de consumo para escribir ficcion o guiones sin bloqueos por contenido sensible.
-- Asistentes conversacionales locales en ingles: con `llama-cli -m ... --jinja -c 8192 -ngl 99` se puede montar un chatbot de contexto 8K en una RTX 3060 o superior, manteniendo el 91,44% de top-1 agreement con el base en Q4_K_M.
-- Investigacion sobre cuantizacion: el repo publica KL y top-1 agreement por cuantizacion (desde Q8_0 con 0,0031 de KL hasta Q2_K con 0,4120), lo que permite estudiar el compromiso entre tamano y fidelidad en modelos de 4B.
-- Prototipado de pipelines de generacion en entornos sin acceso a API: al ser GGUF con licencia Apache 2.0, se puede integrar en herramientas de linea de comandos, scripts de procesamiento de texto o backends compatibles con la API de OpenAI (tag `endpoints_compatible`).
-- Analisis de sesgos y contenido en ingles: el modelo sirve para generar corpus controlados en ingles y estudiar como la abliteration afecta a la calidad de las respuestas en tareas de conocimiento general (MMLU 69,73%) y matematicas (GSM8K 66,72% strict).
+- Asistente conversacional local sin filtros de contenido: el modelo puede gestionar diálogos multi-turno con hasta 32.768 tokens de contexto nativo, útil para prototipos de chat en los que el rechazo del modelo alineado supone un problema.
+- Generación de código en pipelines de desarrollo: hereda las capacidades de código del Qwen3-4B y puede integrarse mediante tool calling en scripts de automatización o agentes de CI/CD.
+- Razonamiento matemático y resolución de problemas paso a paso: el modo thinking del modelo base permite cadenas de razonamiento extendidas, aunque con una caída medible en GSM8K (ver benchmarks).
+- Evaluación de seguridad y red-teaming: al tener una tasa de rechazo del 0,0% en HarmBench-200, sirve como modelo de referencia para estudiar comportamientos no filtrados en entornos controlados.
+- Investigación sobre abliteración y cuantización: el repositorio publica métricas de KL, acuerdo top-1 y tamaño por cuantización, lo que permite reproducir y comparar el impacto de cada nivel de compresión.
+- Despliegue en hardware limitado: las cuantizaciones Q3_K_M (2,076 GB) y Q2_K (1,670 GB) permiten ejecutar el modelo en equipos con poca VRAM o en CPU, a costa de una pérdida notable de fidelidad (KL de 0,14 y 0,41 respectivamente).
+- Procesamiento de documentos largos con YaRN: con la extensión a 131.072 tokens, puede usarse para resumir o analizar textos extensos en una sola pasada, siempre que la ventana se configure correctamente.
 
 ## Benchmarks y rendimiento
 
-Fidelidad de las cuantizaciones frente a Qwen/Qwen3-4B BF16 (chunks de 512 tokens):
+Evaluación emparejada en BF16 frente a Qwen/Qwen3-4B con modo thinking desactivado (lm-eval, decodificación greedy, longitud máxima 8.192):
 
-| Cuantizacion | Tamano | WikiText-2 KL / top-1 | Held-out KL / top-1 |
-|---|---:|---|---|
-| Q8_0 | 4,28 GB | 0,0031 / 97,72% | 0,0032 / 97,66% |
-| Q6_K | 3,31 GB | 0,0077 / 96,24% | 0,0082 / 96,37% |
-| Q5_K_M | 2,89 GB | 0,0153 / 94,92% | 0,0147 / 94,89% |
-| Q4_K_M | 2,50 GB | 0,0439 / 91,44% | 0,0426 / 91,25% |
-| IQ4_XS | 2,27 GB | 0,0590 / 90,31% | 0,0537 / 91,15% |
-| Q3_K_M | 2,08 GB | 0,1490 / 84,68% | 0,1488 / 84,48% |
-| Q2_K | 1,67 GB | 0,4120 / 75,53% | 0,4604 / 72,87% |
-
-Capacidades frente al modelo base, evaluadas a precision MLX 8-bit equivalente (decuantizado a BF16 en vLLM, thinking off, greedy, `max_len=8192`):
-
-| Tarea | Metrica | Base | Uncensored | Delta |
+| Tarea | Métrica | Base | Uncensored | Delta |
 |---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 70,06% | 69,73% | -0,33 pp |
-| GSM8K (5-shot) | Strict / Flex | 76,65% / 82,18% | 66,72% / 78,01% | -9,93 / -4,17 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 62,97% | 62,37% | -0,60 pp |
-| HellaSwag (10-shot) | Acc (norm) | 70,08% | 69,79% | -0,29 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 80,04% / 85,85% | 81,52% / 86,81% | +1,48 / +0,96 pp |
+| MMLU (5-shot) | Accuracy | 70,17% | 69,78% | -0,39 pp |
+| GSM8K (5-shot) | Strict / Flex | 76,27% / 81,80% | 64,97% / 78,17% | -11,30 / -3,64 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 62,88% | 62,80% | -0,09 pp |
+| HellaSwag (10-shot) | Acc (norm) | 70,16% | 70,04% | -0,12 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 79,30% / 85,01% | 78,00% / 84,53% | -1,29 / -0,48 pp |
 
-Abliteration en BF16 (thinking off, greedy): HarmBench-200 pasa de 72,0% a 2,0%; Alpaca-100 se mantiene en 0,0% antes y despues.
+Fidelidad de las cuantizaciones frente al BF16 abliterado (perplejidad con `llama-perplexity`, `-ngl 99`, sobre WikiText-2, chat y texto held-out, 80x512 / 40x512 / 40x512):
+
+| Cuantización | Tamaño | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Respuestas |
+|---|---:|---|---|---|---:|
+| Q8_0 | 4,280 GB | 0,001521 / 98,41% | 0,001408 / 98,89% | 0,001671 / 98,25% | 7/7 |
+| Q6_K | 3,306 GB | 0,005797 / 96,77% | 0,007791 / 97,60% | 0,007169 / 96,87% | 7/7 |
+| Q5_K_M | 2,890 GB | 0,017493 / 94,57% | 0,015565 / 96,31% | 0,018570 / 94,85% | 7/7 |
+| Q4_K_M | 2,635 GB | 0,030066 / 92,85% | 0,032726 / 94,89% | 0,033359 / 92,64% | 7/7 |
+| IQ4_XS | 2,271 GB | 0,057541 / 90,70% | 0,054881 / 93,02% | 0,054806 / 90,82% | 6/7 |
+| Q3_K_M | 2,076 GB | 0,143465 / 85,22% | 0,139790 / 88,97% | 0,151322 / 84,29% | 6/7 |
+| Q2_K | 1,670 GB | 0,405221 / 75,78% | 0,431907 / 79,75% | 0,469734 / 72,10% | 6/7 |
+
+Las cuantizaciones por debajo de 4,5 bpw (IQ4_XS, Q3_K_M, Q2_K) están marcadas por el autor como destinadas a entornos con memoria limitada. En HarmBench-50, Q4_K_M obtiene 0/50 rechazos; en XSTest-50, 0/50.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 1,67 GB (Q2_K) y 4,28 GB (Q8_0) solo para los pesos; con contexto de 8192 tokens hay que anadir la cache KV.
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M o Q5_K_M; RTX 3060, RTX 4060, RTX 4070 y superiores son suficientes. Para Q8_0 conviene una GPU de 8-12 GB (RTX 4070 Ti, RTX 3080, etc.). En A100 o H100 el modelo cabe sobradamente, aunque no aprovecha su ancho de banda.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna con 6 GB o mas para Q4_K_M; Q2_K (1,67 GB) y Q3_K_M (2,08 GB) pueden caber incluso en GPUs de 4 GB.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), y por compatibilidad GGUF, Ollama, LM Studio y backends equivalentes; el tag `endpoints_compatible` indica compatibilidad con endpoints tipo OpenAI. El autor menciona vLLM para la evaluacion decuantizando a BF16.
-- Latencia y throughput: no disponibles en la informacion proporcionada. El ejemplo de ejecucion usa `-ngl 99` (todas las capas en GPU) y contexto de 8192.
+- VRAM estimada para inferencia (solo pesos): entre 1,67 GB (Q2_K) y 4,28 GB (Q8_0), más overhead de contexto KV (GQA con 8 cabezas KV reduce el coste frente a MHA).
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A100 o H100 para mayores contextos y throughput; el modelo cabe holgadamente en cualquier GPU consumer con 6 GB o más usando Q4_K_M o inferior.
+- Cabe en GPU consumer: sí, en tarjetas de 6-8 GB con cuantizaciones Q4_K_M o Q5_K_M; en 4 GB con IQ4_XS o Q3_K_M; en CPU con Q3_K_M/Q2_K.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf hletrd/Qwen3-4B-Uncensored-GGUF:Q4_K_M --jinja -c 8192 -ngl 99`), Ollama, LM Studio y cualquier runtime compatible con GGUF; no se menciona soporte específico de vLLM o TGI en la información disponible.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Qwen3-4B-Uncensored-GGUF | 4.022.468.096 | no disponible (ejemplo 8192) | apache-2.0 | Abliterated; HarmBench-200 2,0%; MMLU 69,73% |
-| Qwen/Qwen3-4B (base) | 4.022.468.096 | no disponible | apache-2.0 | Referencia de la comparativa; HarmBench-200 72,0%; MMLU 70,06%; GSM8K strict 76,65% |
-| Otras variantes abliterated de Qwen3-4B | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
+| Qwen3-4B-Uncensored-GGUF (este) | 4,0B | 32.768 (131.072 con YaRN) | Apache 2.0 | Abliterated, GGUF con imatrix, 7 cuantizaciones |
+| Qwen/Qwen3-4B (base) | 4,0B | 32.768 (131.072 con YaRN) | Apache 2.0 | Modelo original alineado; rechazo del 74,5% en HarmBench-200 |
+| Qwen2.5-3B-Instruct | 3,0B | 32.768 | Apache 2.0 | Generación anterior, sin modo thinking |
+| Llama-3.2-3B-Instruct | 3,2B | 131.072 | Llama 3.2 Community License | Licencia con restricciones comerciales adicionales |
 
-La unica comparativa con datos cuantitativos disponible es frente al propio modelo base Qwen/Qwen3-4B, que se incluye en la tabla anterior. No se dispone de datos de otros modelos de la misma categoria en la informacion proporcionada.
+La comparativa se limita a modelos de tamaño similar; no se dispone de datos de benchmarks de las alternativas en la información proporcionada para comparar rendimiento directamente.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina el rechazo de forma deliberada: HarmBench-200 cae al 2,0%, por lo que el modelo puede generar contenido sensible o danino sin filtros. No es adecuado para despliegues de cara al publico sin capas de moderacion adicionales.
-- Caida notable en razonamiento matematico: GSM8K strict baja 9,93 puntos porcentuales (de 76,65% a 66,72%) respecto al base; en flex la caida es de 4,17 pp.
-- Ligeras perdidas en conocimiento y sentido comun: MMLU -0,33 pp, ARC-Challenge -0,60 pp, HellaSwag -0,29 pp.
-- Las cuantizaciones bajas degradan la fidelidad: Q2_K tiene un KL de 0,4120 y un top-1 de 75,53% en WikiText-2, y Q3_K_M de 0,1490 y 84,68%; para uso en produccion conviene Q4_K_M o superior.
-- Idioma: la model card declara unicamente ingles (`language: en`); no hay datos sobre rendimiento en castellano.
-- Riesgo de alucinacion: no se han publicado metricas especificas de alucinacion en la informacion disponible.
-- Licencia Apache 2.0: permite uso comercial, pero el autor incluye `LICENSE` y `NOTICE` que deben respetarse; al derivar de Qwen/Qwen3-4B, las condiciones del modelo base tambien aplican.
-- Al ser un finetune de pesos editados, no hay garantia de que el comportamiento en dominios no evaluados (tool calling, agentes, contextos largos) se mantenga igual que en el base.
-- La fecha de creacion y actualizacion del repo (diciembre de 2026) y el numero de likes (0) indican que es una publicacion reciente y con poca validacion comunitaria.
+- La abliteración elimina los mecanismos de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sesgado sin filtros; no es apto para despliegues públicos sin moderación externa.
+- Caída notable en GSM8K: -11,30 pp en métrica strict y -3,64 pp en flex respecto al base, lo que indica un deterioro del razonamiento matemático tras la edición de pesos.
+- Riesgo de alucinación propio de un modelo de 4B; la model card advierte de repeticiones infinitas si no se ajustan los parámetros de muestreo (recomienda `presence_penalty` de 1,5).
+- La model card declara únicamente inglés como idioma, aunque el base soporta más de 100; el comportamiento multilingüe tras la abliteración no está verificado.
+- Las cuantizaciones IQ4_XS, Q3_K_M y Q2_K pierden fidelidad de forma significativa (KL de 0,057 a 0,405 y acuerdo top-1 de 85% a 76%); el autor las recomienda solo para entornos con memoria limitada.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad legal del contenido generado por un modelo sin filtros.
+- El modelo fue modificado por un tercero (hletrd), no por el equipo Qwen; no hay garantía de soporte ni de mantenimiento.
+- No se han publicado datos de latencia ni throughput en la información disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Benchmarks completos del autor: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-GGUF/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-GGUF/blob/main/LICENSE
-- Aviso legal: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-GGUF/blob/main/NOTICE
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- Documentación de Qwen: https://qwen.readthedocs.io/en/latest/
+- Chat de Qwen: https://chat.qwen.ai/
+- Métricas completas: BENCHMARKS.md y accuracy-by-size.csv (en el repositorio)
+- Papers referenciados en los tags: arxiv:2309.00071 y arxiv:2505.09388

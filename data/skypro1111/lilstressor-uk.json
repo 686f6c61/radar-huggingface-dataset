@@ -1,0 +1,91 @@
+{
+  "schema": 2,
+  "id": "skypro1111/lilstressor-uk",
+  "slug": "skypro1111-lilstressor-uk",
+  "author": "skypro1111",
+  "url": "https://huggingface.co/skypro1111/lilstressor-uk",
+  "created_at": "2026-12-21T11:09:29.000Z",
+  "updated_at": "2026-12-22T00:40:04.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "onnx",
+  "languages": [
+    "uk"
+  ],
+  "tags": [
+    "onnx",
+    "ukrainian",
+    "word-stress",
+    "accentuation",
+    "tts",
+    "homographs",
+    "pytorch",
+    "wasm",
+    "pure-neural",
+    "token-classification",
+    "uk",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 65,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 181430235,
+  "storage_human": "181 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Ukrainian Word Stress",
+      "dataset": "UNLP 2025 Ukrainian Word Stress",
+      "metric": "Official Macro-F1 (Heteronyms)",
+      "value": 80.94
+    },
+    {
+      "task": "Ukrainian Word Stress",
+      "dataset": "UNLP 2025 Ukrainian Word Stress",
+      "metric": "PR#3 Macro-F1 (Doublet-Aware)",
+      "value": 87.44
+    },
+    {
+      "task": "Ukrainian Word Stress",
+      "dataset": "UNLP 2025 Ukrainian Word Stress",
+      "metric": "Heteronym Accuracy",
+      "value": 92.91
+    },
+    {
+      "task": "Ukrainian Word Stress",
+      "dataset": "UNLP 2025 Ukrainian Word Stress",
+      "metric": "Word Accuracy",
+      "value": 97.1
+    },
+    {
+      "task": "Ukrainian Word Stress",
+      "dataset": "UNLP 2025 Ukrainian Word Stress",
+      "metric": "Unambiguous Word Accuracy",
+      "value": 99.46
+    },
+    {
+      "task": "Ukrainian Word Stress",
+      "dataset": "UNLP 2025 Ukrainian Word Stress",
+      "metric": "Sentence Accuracy",
+      "value": 77.68
+    }
+  ],
+  "sources": []
+}

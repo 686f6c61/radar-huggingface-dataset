@@ -9,15 +9,15 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": "trellis",
+  "library": "radiance",
   "languages": [
     "en",
     "zh"
   ],
   "tags": [
-    "trellis",
     "radiance",
     "iqr",
+    "trellis",
     "gptq",
     "amd",
     "rocm",

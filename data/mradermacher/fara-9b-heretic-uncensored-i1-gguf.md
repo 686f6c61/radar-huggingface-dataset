@@ -2,48 +2,54 @@
 
 ## Resumen
 
-Fara-9B-Heretic-Uncensored-i1-GGUF es una cuantizacion en formato GGUF del modelo FerroLoop/Fara-1.5-9B-Heretic-Uncensored, realizada por el usuario mradermacher con el metodo i1 (imatrix) para llama.cpp. El modelo base es un vision-language de aproximadamente 8.950 millones de parametros, orientado a tareas de computer-use (CUA), automatizacion de navegador y uso como agente web multimodal.
+`mradermacher/fara-9b-heretic-uncensored-i1-GGUF` es una coleccion de cuantizaciones GGUF (generadas con el metodo imatrix de mradermacher) del modelo base `FerroLoop/Fara-1.5-9B-Heretic-Uncensored`. Se trata de un modelo de vision-lenguaje de aproximadamente 9B de parametros orientado a tareas de computer-use (CUA), automatizacion de navegador y agentes web, con etiquetas que indican que ha sido "abliterated"/"decensored" (eliminacion de mecanismos de rechazo) y posteriormente sometido a "capability-healing" y "authorization-healing" mediante LoRA.
 
-La variante "Heretic-Uncensored" deriva de una version "abliterated" o "decensored" del modelo Fara, es decir, con las capas de rechazo eliminadas o atenuadas. El modelo esta etiquetado como compatible con Transformers, con licencia MIT y solo soporte de ingles. La relevancia actual radica en su uso como agente de automatizacion web local, ejecutable en GPU de consumo gracias a las cuantizaciones GGUF de 3 a 7,5 GB.
+El modelo esta pensado para desarrolladores que necesitan ejecutar agentes que interactuan con interfaces graficas y navegadores, y que requieren un modelo de vision-lenguaje desplegable en hardware local o en servidores con GPU de consumo. Al estar distribuido en GGUF, puede ejecutarse con llama.cpp, Ollama y otros runtimes compatibles, lo que reduce la barrera de entrada frente a pesos en safetensors.
+
+La relevancia actual radica en la combinacion de tres factores: soporte multimodal (vision-lenguaje), orientacion explicita a agentes de navegador y computer-use, y una licencia MIT permisiva. No obstante, la informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada, por lo que muchas especificaciones deben marcarse como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (vision-language, multimodal) |
-| Parametros totales | 8.953.803.264 (~8,95B) |
-| Parametros activos | no aplica (no es MoE, segun la informacion disponible) |
+| Arquitectura | no disponible (modelo multimodal vision-lenguaje; arquitectura interna no detallada en la model card) |
+| Parametros totales | no disponible (el identificador sugiere ~9B, pero no hay confirmacion en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-Q3_K_S, i1-IQ3_XS, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-IQ4_NL, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Tipos de cuantizacion | i1 imatrix: IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (tambien existe repositorio estatico con cuantizaciones no imatrix) |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (repositorio de cuantizaciones); el modelo base esta en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna, el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base FerroLoop/Fara-1.5-9B-Heretic-Uncensored. Los metadatos indican que es un modelo multimodal de vision-lenguaje orientado a computer-use, con etiquetas que mencionan "magentic" y "fara", lo que sugiere entrenamiento con datos de interaccion de agentes y automatizacion de navegador.
+La model card no detalla la arquitectura interna del modelo base mas alla de las etiquetas `multimodal`, `vision-language`, `computer-use`, `cua`, `web-agent` y `magentic`. El identificador `9B` sugiere un transformer de aproximadamente 9.000 millones de parametros, pero no se confirma el numero exacto, la composicion de capas, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
 
-La variante "Heretic-Uncensored" ha sido modificada mediante tecnicas de abliteracion o decensoring para reducir los rechazos del modelo. La cuantizacion i1 de mradermacher utiliza una matriz de importancia (imatrix) generada con el archivo `fara-9b-heretic-uncensored.imatrix.gguf` para optimizar la calidad de las cuantizaciones de baja precision.
+En cuanto al entrenamiento, las etiquetas indican un proceso en varias fases: el modelo original fue sometido a "abliteration" (eliminacion de direcciones de rechazo en los pesos) para producir la variante "Heretic Uncensored", y posteriormente se aplicaron adaptadores LoRA de "capability-healing" y "authorization-healing" para recuperar capacidades y ajustar el comportamiento de autorizacion. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO.
+
+Las cuantizaciones de este repositorio son de tipo imatrix (i1), generadas por mradermacher a partir del modelo base, lo que implica que se calculo una matriz de importancia para mejorar la calidad de las cuantizaciones de baja precision. El repositorio incluye tambien el fichero `imatrix.gguf` (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles.
-- Capacidades de vision-lenguaje (procesamiento de imagenes junto con texto).
-- Computer-use (CUA): interpretacion de pantallas y generacion de acciones para controlar interfaces.
-- Automatizacion de navegador y web-agent: interaccion con paginas web como agente.
-- Soporte de agentes y razonamiento multipaso (etiquetas "agent" y "magentic").
-- Compatible con endpoints y despliegue en servidores de inferencia.
-- Capacidad de cuantizacion a multiples niveles de precision (desde IQ1_S hasta Q6_K).
+- Capacidades de vision-lenguaje: el modelo es multimodal y acepta entradas de imagen (la model card indica que es un modelo de vision y que los ficheros `mmproj` estan en el repositorio estatico).
+- Computer-use (CUA): interaccion con interfaces graficas y entornos de escritorio.
+- Automatizacion de navegador (browser-automation) y agentes web.
+- Soporte de agentes y razonamiento multi-paso, segun las etiquetas `agent` y `magentic`.
+- Comportamiento "uncensored"/"decensored": el modelo ha sido modificado para reducir los rechazos ante peticiones.
+- Soporte de tool calling / function calling: no confirmado explicitamente en la informacion disponible.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Modo de razonamiento extendido (thinking mode): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Automatizacion de tareas de navegador: el modelo puede analizar capturas de pantalla y generar acciones para completar flujos web repetitivos (formularios, extraccion de datos, navegacion) en un entorno local sin depender de APIs externas.
-- Agente de computer-use en escritorio: integrado con frameworks de agentes, puede interpretar el estado de la pantalla y decidir clics, escritura o navegacion para automatizar procesos de escritorio.
-- Asistente de pruebas de interfaz: en pipelines de QA, el modelo puede recorrer una aplicacion web o de escritorio, verificar elementos visuales y reportar discrepancias.
-- Scraping asistido por vision: cuando la estructura HTML es compleja o dinamica, el modelo puede localizar visualmente los elementos relevantes en la pagina y extraer la informacion.
-- Prototipado de agentes de investigacion: con su soporte de razonamiento multipaso y vision, sirve para construir agentes que consultan multiples fuentes web y sintetizan resultados.
-- Despliegue en entornos con recursos limitados: las cuantizaciones de 3 a 5,8 GB permiten ejecutar el modelo en GPU de consumo (por ejemplo, RTX 3060 12 GB o RTX 4070) para tareas de agente web en local.
-- Generacion de texto sin censura para investigacion: la variante abliterated permite estudiar el comportamiento del modelo en dominios sensibles sin filtros de rechazo, bajo responsabilidad del investigador.
+- Automatizacion de navegador para tareas repetitivas: el modelo puede interpretar capturas de pantalla y decidir acciones sobre paginas web, integrándose en pipelines de scraping o rellenado de formularios donde se requiere comprension visual del DOM renderizado.
+- Agentes de computer-use en escritorio: adecuado para pilotar aplicaciones de escritorio mediante vision, por ejemplo en tareas de QA automatizado o pruebas de regresion de interfaces.
+- Asistentes de soporte tecnico con contexto visual: puede analizar capturas de pantalla enviadas por usuarios y sugerir pasos de resolucion, aprovechando su naturaleza vision-lenguaje.
+- Generacion de codigo asistida por capturas: util para convertir mockups o capturas de interfaces en codigo HTML/CSS, aunque la calidad no esta verificada con benchmarks.
+- Investigacion sobre alineacion y seguridad: al ser una variante "abliterated" con "capability-healing", sirve como objeto de estudio para analizar el efecto de la eliminacion de rechazos y su recuperacion posterior.
+- Despliegue en entornos con recursos limitados: las cuantizaciones IQ2/IQ3 permiten ejecutar el modelo en GPUs de consumo o incluso en CPU, facilitando prototipado local de agentes web.
+- Evaluacion de agentes en entornos simulados: puede integrarse en frameworks de evaluacion de agentes (por ejemplo, entornos tipo Magentic) para medir tasas de exito en tareas multi-paso.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +57,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 3,0 GB (i1-IQ1_S) hasta 7,5 GB (i1-Q6_K) solo para los pesos; anadir margen para el contexto y la proyeccion multimodal (mmproj).
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070 12 GB, RTX 4090 24 GB para cuantizaciones superiores; A100/H100 para despliegue en servidor con mayor contexto y concurrencia.
-- Cabe en GPU de consumo: si, desde cuantizaciones IQ1/IQ2 en GPUs de 4-6 GB, y Q4_K_M/Q5_K_M en GPUs de 8-12 GB (considerando el mmproj de vision).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base es compatible con Transformers y vLLM/TGI (no verificado para esta cuantizacion).
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano de los ficheros GGUF (no confirmada por el autor), las cuantizaciones van desde ~3,0 GB (IQ1_S) hasta ~7,5 GB (Q6_K); a ello hay que sumar la VRAM del proyector multimodal (`mmproj`) y la memoria para el contexto KV.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs con 8-12 GB de VRAM usando cuantizaciones Q4_K_M (~5,8 GB) o inferiores, siempre que se anada el proyector multimodal y el contexto. No confirmado por el autor.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers. No se menciona soporte explicito de vLLM o TGI para la version GGUF.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Fara-9B-Heretic-Uncensored-i1-GGUF (este) | ~8,95B | no disponible | si | MIT | GGUF en HF |
-| FerroLoop/Fara-1.5-9B-Heretic-Uncensored (base) | ~8,95B | no disponible | si | MIT | safetensors en HF |
-| mradermacher/fara-9b-heretic-uncensored-GGUF (static) | ~8,95B | no disponible | si | MIT | GGUF estatico en HF |
-| Otros modelos CUA de ~9B | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base que permitan una comparativa rigurosa. Se indica "no disponible" para la comparativa con alternativas de la misma categoria (modelos vision-lenguaje de ~9B orientados a computer-use), ya que no hay informacion verificable en la model card.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Al ser una variante "uncensored/abliterated", el modelo puede generar contenido sensible o inapropiado sin filtros; requiere supervision y politicas de uso responsables en produccion.
-- Riesgo de alucinacion en tareas de agente web y computer-use: las acciones generadas deben validarse antes de ejecutarse en sistemas reales.
-- Las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
-- El modelo es multimodal y requiere el archivo mmproj correspondiente, disponible en el repositorio estatico, para el procesamiento de imagenes.
-- No se dispone de informacion sobre la longitud de contexto maxima ni sobre el rendimiento en benchmarks, lo que dificulta evaluar su idoneidad para tareas de contexto largo.
-- La licencia MIT permite uso comercial, pero el modelo base y la modificacion abliterated pueden conllevar implicaciones eticas y legales que el usuario debe evaluar.
+- El modelo ha sido sometido a "abliteration" (eliminacion de mecanismos de rechazo), lo que implica que puede generar contenido que otros modelos rechazarian; esto supone un riesgo relevante para uso en produccion sin filtros adicionales.
+- Las etiquetas "capability-healing" y "authorization-healing" sugieren que se intento recuperar capacidades tras la abliteration, pero no hay datos que cuantifiquen el exito de ese proceso.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de computer-use y agentes web, las alucinaciones sobre el estado de la interfaz pueden provocar acciones erroneas.
+- Limitacion de idioma: solo ingles segun el campo `language: en`; no se garantiza un rendimiento adecuado en castellano.
+- Longitud de contexto no disponible: no se puede planificar el uso en conversaciones o documentos largos sin verificacion previa.
+- Licencia MIT: permisiva para uso comercial, pero el modelo base y los adaptadores LoRA pueden tener condiciones adicionales no detalladas en esta ficha; conviene revisar la licencia del modelo base `FerroLoop/Fara-1.5-9B-Heretic-Uncensored`.
+- El repositorio ocupa 111,7 GB en total por incluir todas las cuantizaciones; descargar solo el fichero GGUF necesario.
+- Los ficheros `mmproj` (proyector multimodal) no estan en este repositorio, sino en el repositorio estatico enlazado; sin ellos, el modelo no puede procesar imagenes.
+- No se proporcionan datos de entrenamiento ni de evaluacion, lo que dificulta la reproducibilidad y la confianza en produccion.
 
 ## Enlaces
 
-- Repositorio GGUF i1: https://huggingface.co/mradermacher/fara-9b-heretic-uncensored-i1-GGUF
-- Repositorio GGUF estatico (incluye mmproj): https://huggingface.co/mradermacher/fara-9b-heretic-uncensored-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/fara-9b-heretic-uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/FerroLoop/Fara-1.5-9B-Heretic-Uncensored
-- Pagina de descargas del autor: https://hf.tst.eu/model#fara-9b-heretic-uncensored-i1-GGUF
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/fara-9b-heretic-uncensored-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#fara-9b-heretic-uncensored-i1-GGUF
+- README de referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

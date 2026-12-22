@@ -25,11 +25,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 250,
+  "downloads_30d": 344,
   "trending_score": 0,
   "parameters": 126489603040,
   "parameters_human": "126.49B",
-  "storage_bytes": 104717378529,
+  "storage_bytes": 104716751421,
   "storage_human": "104.7 GB",
   "context_length": null,
   "base_model": "inclusionAI/Ling-3.2-air",

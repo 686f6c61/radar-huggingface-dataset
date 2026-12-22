@@ -5,7 +5,7 @@
   "author": "ks46",
   "url": "https://huggingface.co/ks46/CosyVoice-Vi",
   "created_at": "2026-12-08T08:41:11.000Z",
-  "updated_at": "2026-12-16T02:21:12.000Z",
+  "updated_at": "2026-12-21T13:41:47.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "tensorboard",
+    "onnx",
     "region:us"
   ],
   "likes": 0,
@@ -22,11 +23,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 81217940529,
-  "storage_human": "81.2 GB",
+  "storage_bytes": 179203796983,
+  "storage_human": "179.2 GB",
   "context_length": null,
   "base_model": "FunAudioLLM/Fun-CosyVoice3-0.5B-2512",
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": true,
   "disabled": false,

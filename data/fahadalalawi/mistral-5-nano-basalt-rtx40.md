@@ -2,111 +2,102 @@
 
 ## Resumen
 
-Mistral-5-Nano-Basalt-RTX40 es un empaquetado cuantizado del modelo Mistral 5 Nano Preview (95B parámetros totales, aproximadamente 7B activos por token) realizado por FahadAlAlawi para ejecutarse con el runtime Basalt-RTX40 sobre GPUs NVIDIA RTX 40-Series (arquitectura Ada, `sm_89`). Se distribuye como un único archivo `.basalt` autocontenido de 59,2 GB que incluye pesos, tokenizador, formato de chat, codificador de visión y el bloque MTP (Multi-Token Prediction) del lanzamiento original de Mistral.
+Mistral-5-Nano-Basalt-RTX40 es un empaquetado cuantizado en un unico fichero del checkpoint de Mistral 5 Nano Preview (mistralai/NemoChonk-Nano-95B-A7B-Preview), un modelo MoE de 95.000 millones de parametros totales con aproximadamente 7.000 millones activos por token. Lo publica FahadAlAlawi dentro del ecosistema Basalt-RTX40, un runtime orientado a GPU NVIDIA de la serie RTX 40 (arquitectura Ada, sm_89) que descarga a RAM del sistema los expertos que no caben en VRAM.
 
-El modelo base es una arquitectura híbrida poco convencional: de sus 72 bloques, 32 son mezcladores DeltaProduct, 8 son atención dispersa (sparse attention), 28 son capas MoE y 4 son MLP densas, más el bloque MTP. Soporta entrada de texto e imágenes, llamadas a herramientas y un modo de razonamiento con esfuerzo configurable (`low`, `high`, `max`). La ventana de contexto alcanza hasta 1.048.576 tokens según el runtime.
+El modelo integra texto, imagenes, uso de herramientas (tool calling) y un bloque MTP (multi-token prediction) que actua como drafter para decodificacion especulativa verificada por el modelo principal. Su relevancia practica es que permite ejecutar un MoE de 95B con cuantizacion MXFP4 de los expertos (59,2 GB en disco) en una GPU consumer de 16 GB como la RTX 4080, apoyandose en RAM del sistema, con ventanas de contexto de hasta 1.048.576 tokens.
 
-Su relevancia radica en que demuestra que un modelo MoE de 95B puede ejecutarse en una GPU de consumo (RTX 4080 de 16 GB) apoyándose en RAM del sistema para los expertos que no caben en VRAM, con velocidades de decodificación superiores a 100 tok/s medidas por el autor.
+La distribucion se hace en un unico fichero `.basalt` autocontenido (pesos, tokenizer, formato de chat, encoder de vision y bloque MTP) que requiere el runtime Basalt-RTX40, no otros runners habituales como llama.cpp, vLLM u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 32 DeltaProduct mixers, 8 sparse attention, 28 MoE, 4 dense MLP, más bloque MTP |
-| Parametros totales | 95B (aproximadamente) |
-| Parametros activos | Aproximadamente 7B por token |
-| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`); 32.768 por defecto |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados y bloque MTP), MXFP8 (proyecciones, expertos compartidos, MLP densas, cabeza de salida), BF16 (embeddings, routers, torre de visión), F32 (norms, convoluciones cortas) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Hibrida: 72 bloques (32 mixers DeltaProduct, 8 atencion dispersa, 28 MoE y 4 MLP densos) mas bloque MTP |
+| Parametros totales | 95B (segun el modelo base NemoChonk-Nano-95B-A7B-Preview) |
+| Parametros activos | Aproximadamente 7B por token (MoE, top 10 de 512 expertos por capa) |
+| Longitud de contexto | Hasta 1.048.576 tokens (`--max-context`, por defecto 32.768) |
+| Tipos de cuantizacion | MXFP4 en expertos enrutados y bloque MTP; MXFP8 en proyecciones de atencion dispersa, expertos compartidos, MLP densos, mixers DeltaProduct y cabeza de salida; BF16 en embeddings, routers y torre de vision; F32 en normas y convoluciones cortas |
+| Idiomas soportados | No disponible |
 | Licencia | Mistral 5 Ecosystem Open-Weight License (MIT modificada) |
-| Formato de pesos | `.basalt` (archivo único autocontenido, 59,2 GB / 55,15 GiB) |
+| Formato de pesos | Fichero unico `.basalt` (59,2 GB / 55,15 GiB), SHA-256 `a4112e8130f4ac34979a4e3b41ef93327786e5cb85a8ccc64d8a25a653fcc200` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, `mistralai/NemoChonk-Nano-95B-A7B-Preview` (revisión `9cd610c3f4de49ebdaed5ca745acee74757713d6`), emplea una arquitectura híbrida con 72 bloques que combina mezcladores DeltaProduct (una variante de atención lineal/SSM), atención dispersa, capas MoE y MLP densas. Las capas MoE tienen 512 expertos por capa, top-10 de enrutado, dimensión oculta de 3.072, anchura de experto de 4.096 y latente de 768. El bloque MTP permite decodificación especulativa: el drafter propone tokens y el modelo principal los verifica, garantizando que la salida sea la del modelo principal.
+La arquitectura es un transformer hibrido con dos mecanismos de mezcla de secuencia: 32 bloques DeltaProduct (mixers lineales de estado recurrente) y 8 bloques de atencion dispersa, intercalados con 28 capas MoE y 4 capas MLP densas. Cada capa MoE enruta entre 512 expertos con top-10, con dimension oculta de 3.072, ancho de experto de 4.096 y latente de 768. Se anade un bloque MTP que predice varios tokens por paso y sirve de drafter en decodificacion especulativa: el bloque MTP propone y el modelo principal verifica, de modo que la salida es la del modelo principal.
 
-La cuantización de este empaquetado conserva los bits MXFP4 originales de los expertos enrutados sin modificar y redondea el resto (proyecciones de atención dispersa, expertos compartidos, MLP densas, mezcladores DeltaProduct, cabeza de salida) a MXFP8 con escalas de bloque 32. Los embeddings, routers, proyecciones latentes y pesos de la torre de visión se mantienen en BF16. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+La cuantizacion preserva los bits MXFP4 originales de los expertos enrutados y redondea como maximo una vez desde BF16 el resto de componentes. Los detalles de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO) no estan disponibles en la informacion proporcionada; el modelo base procede de un checkpoint de Mistral en estado preview.
 
 ## Capacidades
 
-- Generación de texto con modo de razonamiento obligatorio (etiquetas think): el modelo siempre piensa primero, con esfuerzo configurable `low`, `high` (por defecto) o `max`.
-- Comprensión de imágenes: la torre de visión se activa con `--vision dynamic`; sin esa opción, las peticiones con imágenes se rechazan.
-- Llamadas a herramientas (tool calling / function calling): las llamadas se devuelven como `tool_calls`, tanto completas como en streaming.
-- Decodificación especulativa mediante bloque MTP (`--spec 4` por defecto, `--spec 0` para desactivarla).
-- Contexto extenso de hasta 1.048.576 tokens, con caché KV opcional en INT8 (`--kv int8`).
-- Capacidades multilingües: no disponible (los idiomas no están documentados en la información proporcionada).
-- Capacidades de agente y razonamiento multi-paso: no disponible explícitamente, aunque el soporte de tool calling y el modo de razonamiento apuntan a ese uso.
+- Generacion de texto y razonamiento en modo pensamiento obligatorio, con esfuerzo de razonamiento configurable en `low`, `high` (por defecto) y `max`.
+- Entrada de imagenes mediante torre de vision, merger y adapter en BF16, activada con `--vision dynamic`.
+- Tool calling: las llamadas se devuelven como `tool_calls`, completas o en streaming.
+- Decodificacion especulativa con bloque MTP (`--spec 4` por defecto, `--spec 0` la desactiva).
+- Contexto largo de hasta 1.048.576 tokens, con cache KV opcional en INT8 (`--kv int8`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1.048.576 tokens) y devolver `tool_calls` para integrarse con sistemas de ticketing o CRM.
-- Asistentes de código en estaciones de trabajo con GPU RTX 40: con 95B totales y 7B activos, puede ejecutarse localmente en una RTX 4080 de 16 GB apoyándose en RAM del sistema, con velocidades superiores a 100 tok/s.
-- Análisis de documentos extensos con imágenes: la combinación de contexto de 256K o más y visión permite procesar informes con figuras, capturas o diagramas (el autor midió 106,5 tok/s con una imagen de 360x200 PNG a 256K de contexto).
-- Pipelines de agentes con uso de herramientas: el soporte de tool calling completo y en streaming facilita integrar el modelo en frameworks de agentes que requieren invocar APIs externas.
-- Razonamiento con presupuesto de cómputo variable: el esfuerzo de razonamiento (`low`, `high`, `max`) permite ajustar latencia frente a calidad según la tarea, útil en entornos de producción con SLA estrictos.
-- Prototipado e investigación en arquitecturas híbridas: al ser un empaquetado de un MoE con DeltaProduct y atención dispersa, sirve para estudiar el comportamiento de estas arquitecturas en hardware de consumo.
-- Despliegue en entornos con VRAM limitada: la gestión de expertos en RAM del sistema permite ejecutar modelos de 95B en GPUs consumer donde no cabrían en VRAM.
+- Analisis de documentos extensos: con hasta 1.048.576 tokens de contexto, el modelo puede procesar libros tecnicos, expedientes o bases de codigo completas en una sola peticion, usando los mixers DeltaProduct para mantener coste lineal en secuencia.
+- Asistente de codigo con herramientas: el soporte de `tool_calls` en streaming permite integrarlo en agentes que ejecutan comandos, consultan APIs o editan ficheros en pipelines de desarrollo.
+- Atencion al cliente automatizada: conversaciones multi-turno con contexto largo y razonamiento configurable, ajustando `reasoning_effort=low` para respuestas rapidas o `max` para casos complejos.
+- Analisis de imagenes en produccion: con `--vision dynamic` puede describir capturas, diagramas o documentos escaneados; en el benchmark del autor, una peticion de imagen a 256K de contexto rindio 106,5 tok/s con `media_ms=353,9`.
+- Despliegue en estaciones de trabajo con GPU consumer: al apoyarse en RAM del sistema para los expertos, es viable en equipos con RTX 4080 de 16 GB y 64 GB de RAM, sin necesidad de GPUs de centro de datos.
+- Prototipado de agentes multi-paso: el modo de pensamiento con esfuerzo ajustable y la verificacion por MTP permiten iterar sobre tareas de razonamiento encadenado con latencia controlada.
+- Evaluacion de modelos MoE de gran escala en local: util para investigadores que quieran medir el comportamiento de un MoE de 95B/A7B en hardware Ada sin acceso a clusters.
 
 ## Benchmarks y rendimiento
 
-Rendimiento medido por el autor en una RTX 4080 de 16 GB de VRAM con 64 GB de RAM del sistema, Windows 11, KV en FP8, unos 53 GiB de RAM libres, endpoint `/v1/chat/completions`, temperatura 0 y `reasoning_effort=low`:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica metricas de calidad de la cuantizacion y de velocidad en una RTX 4080 de 16 GB con 64 GB de RAM:
 
 | Metrica | Resultado |
 |---|---|
-| Velocidad de decodificación máxima a 8K de contexto (`--spec 4`) | 120,2 tok/s (en caliente; primera petición 100,9) |
-| Velocidad de decodificación a 256K de contexto con visión | 109,6 tok/s (en caliente; primera petición 96,5) |
-| Petición con imagen a 256K de contexto (360x200 PNG, 112 tokens de imagen) | 106,5 tok/s, `media_ms=353,9` |
-| Velocidad máxima de prefill (`--max-context 262144 --vision dynamic`) | 1.852 tok/s con 30.751 tokens de prompt (16,6 s) |
-| Progreso del primer chunk de 16K en el prompt de 30,7K | 1.827 tok/s (al final de la lectura: 1.914 tok/s) |
-| Decodificación con `--spec 0` a 8K y 53 GiB libres | 91,0-96,0 tok/s |
-| Decodificación con `--spec 0` a 256K sin visión | 88,2-93,9 tok/s |
-
-Calidad reportada en la evaluación de precisión original (card de `jesdga/Mistral-5-Nano-Basalt`, no re-ejecutada localmente en la build Ada):
-
-| Metrica | Valor |
-|---|---|
-| KLD | 0,00601 |
+| KLD frente a la referencia | 0,00601 |
 | Acuerdo top-1 | 97,32% |
-| Ratio de PPL | 1,00529 |
+| Ratio de perplejidad | 1,00529 |
+| Decode a 8K de contexto (`--spec 4`) | 128,4 tok/s en caliente (104,8 en la primera peticion) |
+| Decode a 256K de contexto con vision | 115,6 tok/s en caliente (97,7 en la primera peticion) |
+| Peticion de imagen a 256K (360x200 PNG, 112 tokens de imagen) | 106,5 tok/s, `media_ms=353,9` |
+| Prefill maximo | 1.886 tok/s con prompt de 30.751 tokens (16,3 s) |
+| Decode con `--spec 0` a 8K / 256K | 91,0-96,0 tok/s / 88,2-93,9 tok/s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Las metricas de calidad (KLD, top-1, PPL) proceden de la evaluacion original del pack card de jesdga/Mistral-5-Nano-Basalt y no se reejecutaron en la build Ada. Las cifras de velocidad son mediciones HTTP del endpoint de chat, no una fila completa de `basalt-bench`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo pesa 59,2 GB; los expertos enrutados que no caben en VRAM se cargan desde RAM del sistema. En la RTX 4080 de 16 GB del autor, con 53 GiB de RAM libre, todos los expertos residen en RAM (sin capa SSD).
-- GPU recomendadas: NVIDIA RTX 40-Series (Ada, `sm_89`) según el runtime Basalt-RTX40; el autor probó con RTX 4080 de 16 GB. No se mencionan A100, H100 ni otras gamas.
-- Cabe en GPU consumer: sí, en RTX 40-Series con suficiente RAM del sistema (64 GB en la prueba del autor).
-- Opciones de despliegue: runtime Basalt-RTX40 (requiere build con soporte Mistral 5, sincronización v0.9.0 con PR #56 o posterior; v0.3.13 es anterior). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 120,2 tok/s de decodificación a 8K y 109,6 tok/s a 256K con visión; prefill de hasta 1.852 tok/s en un prompt de 30,7K tokens (mediciones del autor en RTX 4080).
+- VRAM: el fichero pesa 59,2 GB, por lo que no cabe completo en ninguna GPU consumer; el runtime descarga a RAM del sistema los expertos que no caben en VRAM. Con una RTX 4080 de 16 GB y 64 GB de RAM (unos 51 GiB libres) el modelo funciona completamente desde RAM, sin capa SSD.
+- GPU recomendadas: NVIDIA RTX 40 (Ada, sm_89), validado en RTX 4080 de 16 GB. No hay datos de rendimiento en A100, H100 ni otras series.
+- GPU consumer: si, en RTX 40 con suficiente RAM del sistema; el autor advierte que el modelo es intensivo en memoria.
+- Despliegue: exclusivamente con Basalt-RTX40 (`basalt serve Mistral-5-Nano-Preview-MXFP4.basalt --vision dynamic --max-context 262144`). No se mencionan soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 128,4 tok/s de decode a 8K y 115,6 tok/s a 256K en RTX 4080; prefill de hasta 1.886 tok/s. La primera peticion tras la carga es mas lenta por el calentamiento de las copias de expertos.
+- Opciones utiles: `--kv int8` para cache KV en INT8, `--spec 0` para desactivar la decodificacion especulativa, `--max-context` para fijar la ventana.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato / runtime |
 |---|---|---|---|---|
-| Mistral-5-Nano-Basalt-RTX40 | 95B totales / ~7B activos | Hasta 1.048.576 tokens | Mistral 5 Ecosystem Open-Weight License (MIT modificada) | Hugging Face, runtime Basalt-RTX40 |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base) | 95B totales / ~7B activos | No disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face |
-| jesdga/Mistral-5-Nano-Basalt | 95B totales / ~7B activos | No disponible | No disponible | Hugging Face |
+| Mistral-5-Nano-Basalt-RTX40 | 95B totales, ~7B activos (MoE) | Hasta 1.048.576 tokens | Mistral 5 Ecosystem Open-Weight License | `.basalt` / Basalt-RTX40 |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales, ~7B activos (MoE) | No disponible | Mistral 5 Ecosystem Open-Weight License | Checkpoint original (BF16/MXFP4) |
+| jesdga/Mistral-5-Nano-Basalt | 95B totales, ~7B activos (MoE) | No disponible | Mistral 5 Ecosystem Open-Weight License | Pack Basalt (referencia de calidad) |
 
-No se dispone de datos de benchmarks comparativos frente a otras alternativas en la información proporcionada.
+No se dispone de datos de benchmarks comparativos frente a otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible.
-- Limitaciones de contexto o idioma: los idiomas soportados no están documentados; el contexto máximo de 1.048.576 tokens depende del ajuste `--max-context` (por defecto 32.768).
-- Restricciones de licencia: la licencia exige una licencia comercial de Mistral para negocios de Model-as-a-Service y para organizaciones con ingresos superiores a 1.000 millones de dólares. El aviso de licencia debe conservarse.
-- El modelo es intensivo en memoria y depende de RAM del sistema para los expertos que no caben en VRAM.
-- Requiere el runtime Basalt-RTX40 con soporte Mistral 5 (build con sincronización v0.9.0 o posterior); la versión v0.3.13 no lo soporta.
-- La entrada de imágenes requiere `--vision dynamic`; sin esa opción las peticiones con imágenes se rechazan.
-- Las mediciones de velocidad son del sistema de prueba del autor (RTX 4080, Windows 11) y varían con el calentamiento y la carga del prompt; la primera petición tras la carga es más lenta.
-- La evaluación de calidad (KLD, acuerdo top-1, ratio de PPL) proviene de la card original y no se re-ejecutó en la build Ada.
-- El modelo siempre piensa primero: no se puede desactivar el modo de razonamiento, solo ajustar su esfuerzo.
+- Dependencia total del runtime Basalt-RTX40 y de GPUs Ada (sm_89); no hay soporte documentado para otros runners ni para GPUs de otras arquitecturas.
+- Consumo intensivo de memoria: requiere RAM del sistema abundante (del orden de 50 GiB libres en el caso medido) porque los expertos no caben en VRAM.
+- La cuantizacion MXFP4 de los expertos introduce una perdida pequena pero no nula (KLD 0,00601, acuerdo top-1 del 97,32%), evaluada solo en el pack original y no reejecutada en esta build.
+- El modelo siempre piensa antes de responder, lo que anade tokens de razonamiento y latencia; el esfuerzo se controla con `reasoning_effort`.
+- Las peticiones con imagenes se rechazan si no se activa `--vision dynamic`.
+- Licencia: es una MIT modificada que exige conservar el aviso; se necesita licencia comercial de Mistral para negocios de Model-as-a-Service y para organizaciones con mas de 1.000 millones de dolares de ingresos.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el modelo base es un checkpoint en estado preview.
+- Idiomas soportados no disponibles; no se puede confirmar el rendimiento en castellano.
+- Las mediciones de velocidad son puntuales sobre el endpoint HTTP y varian con el calentamiento y la carga del prompt.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/FahadAlAlawi/Mistral-5-Nano-Basalt-RTX40
+- Modelo en Hugging Face: https://huggingface.co/FahadAlAlawi/Mistral-5-Nano-Basalt-RTX40
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
 - Repositorio Basalt-RTX40: https://github.com/FahadAlAlawi/Basalt-RTX40
-- PR de sincronización v0.9.0: https://github.com/FahadAlAlawi/Basalt-RTX40/pull/56
-- Empaquetado de referencia: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+- Pack de referencia de calidad: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt

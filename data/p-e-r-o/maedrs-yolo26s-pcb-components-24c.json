@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "P-E-R-O/maedrs-yolo26s-pcb-components-24c",
+  "slug": "p-e-r-o-maedrs-yolo26s-pcb-components-24c",
+  "author": "P-E-R-O",
+  "url": "https://huggingface.co/P-E-R-O/maedrs-yolo26s-pcb-components-24c",
+  "created_at": "2026-12-21T16:57:45.000Z",
+  "updated_at": "2026-12-22T02:27:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "object-detection",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "onnx",
+    "yolo",
+    "yolo26",
+    "yolo26s",
+    "object-detection",
+    "pcb-component-detection",
+    "electronics",
+    "maedrs",
+    "dataset:P-E-R-O/unified-pcb-components-24c",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 112160943,
+  "storage_human": "112 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "PCB Component Detection (800x800)",
+      "dataset": "unified-pcb-components-24c (Holdout Test, 645 images)",
+      "metric": "Precision (800px)",
+      "value": 0.8115
+    },
+    {
+      "task": "PCB Component Detection (800x800)",
+      "dataset": "unified-pcb-components-24c (Holdout Test, 645 images)",
+      "metric": "Recall (800px)",
+      "value": 0.8179
+    },
+    {
+      "task": "PCB Component Detection (800x800)",
+      "dataset": "unified-pcb-components-24c (Holdout Test, 645 images)",
+      "metric": "mAP@0.50 (800px)",
+      "value": 0.8363
+    },
+    {
+      "task": "PCB Component Detection (800x800)",
+      "dataset": "unified-pcb-components-24c (Holdout Test, 645 images)",
+      "metric": "mAP@0.50:0.95 (800px)",
+      "value": 0.5704
+    }
+  ],
+  "sources": []
+}

@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Tenet-8B-Llama3.1-Unslop-v1 es un fine-tune de meta-llama/Llama-3.1-8B-Instruct desarrollado por mr-andrey-isachenko (proyecto Tenet/Lancet). Su objetivo es eliminar los rechazos innecesarios ("de-refusal") y el estilo de texto generico y repetitivo ("de-slop") del modelo base, manteniendo sus capacidades de instruccion, codigo y uso de herramientas. El resultado se exporta como checkpoint FP8 (E4M3) listo para proveedores, sin codigo personalizado ni trust_remote_code.
+Tenet-8B-Llama3.1-Unslop-v1 es un ajuste fino (fine-tune) del modelo base `meta-llama/Llama-3.1-8B-Instruct` desarrollado por el autor independiente mr-andrey-isachenko dentro de su familia Tenet v1. El modelo aplica un proceso que el autor denomina "Lancet" de eliminación quirúrgica de rechazos (de-refusal) y de "slop" (texto genérico de relleno), y se finaliza con un entrenamiento GRPO con compuertas ("gated unslop GRPO") antes de exportarse como checkpoint FP8 (E4M3) listo para proveedores de inferencia.
 
-Se apoya en un pipeline de entrenamiento con GRPO con compuertas ("gated unslop GRPO") y en tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. El modelo conserva la arquitectura y el tamano del Llama-3.1-8B-Instruct original (8B parametros densos, ventana de 128K tokens), por lo que hereda su compatibilidad con vLLM, GGUF y MLX, y anade evaluaciones propias orientadas a instrucciones, matematicas y calidad de escritura creativa.
+La propuesta es relevante porque busca un modelo de 8B parámetros con comportamiento conversacional más directo, menor tasa de rechazos y menor verbosidad vacía, manteniendo compatibilidad total con el ecosistema estándar: no requiere código personalizado, ni `trust_remote_code`, ni `auto_map`, y se puede desplegar directamente en vLLM, proveedores de OpenRouter, GGUF y MLX. El autor publica además un informe técnico con DOI, un repositorio en GitHub, un benchmark propio (`SecGym-Eval`) y resultados declarados en IFEval, GSM8K y EQ-Bench Creative Writing & Slop.
 
-Su relevancia actual radica en que ofrece una alternativa con licencia Apache-2.0 (frente a la licencia de comunidad de Llama 3.1) y con un perfil de comportamiento mas directo para despliegues agente y de tool calling, aunque los resultados declarados son autoinformados y no verificados por terceros.
+El modelo está orientado a uso conversacional, agentes, tool calling y código, con soporte declarado para inglés, chino y ruso. La licencia es Apache-2.0 según la model card, aunque el modelo base es Llama 3.1, lo que introduce una advertencia importante sobre la licencia efectiva de los pesos derivados (ver la sección de limitaciones).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Llama-3.1-8B-Instruct) |
-| Parametros totales | 8B (modelo base; recuento sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 128K tokens (heredada de Llama-3.1-8B-Instruct) |
-| Tipos de cuantizacion | FP8 (E4M3), GGUF, safetensors |
-| Idiomas soportados | ingles, chino, ruso |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer decoder-only (derivado de Llama 3.1 8B Instruct) |
+| Parametros totales | 8B (según el nombre del modelo y el modelo base; el recuento de parámetros del repo no está verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el modelo base Llama 3.1 8B soporta hasta 128K, pero el autor no lo declara) |
+| Tipos de cuantizacion | FP8 (E4M3) en el checkpoint principal; GGUF disponible en el repo |
+| Idiomas soportados | Inglés (en), chino (zh), ruso (ru) |
+| Licencia | Apache-2.0 (declarada en la model card; ver limitaciones respecto al modelo base) |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo mantiene la arquitectura transformer densa de Llama-3.1-8B-Instruct, con atencion por grupos (GQA), RoPE y ventana de contexto de 128.000 tokens. No introduce modulos nuevos ni requiere codigo personalizado: el repositorio no incluye auto_map ni trust_remote_code, lo que facilita su carga en transformers, vLLM, llama.cpp/GGUF y MLX.
+El modelo parte de `meta-llama/Llama-3.1-8B-Instruct`, un transformer decoder-only de 8B parámetros con atención por cabezas agrupadas (GQA) y RoPE. Sobre esa base, el autor aplica su motor "Lancet", descrito como una técnica de proyección bidireccional con preservación de norma ("bi-projected norm-preserving") para eliminar direcciones de rechazo sin degradar la capacidad del modelo, en lugar de una abliteración ingenua. Posteriormente se realiza un ajuste con GRPO (Group Relative Policy Optimization) con compuertas para reducir "slop" (verbosidad genérica) y refuerzo de comportamientos de agente y tool use.
 
-El entrenamiento se describe como un ajuste fino quirurgico de "de-refusal" y "de-slop" realizado por el motor Lancet, seguido de una fase de GRPO con compuertas ("gated unslop GRPO") y exportacion a FP8 (E4M3). Se emplean tres datasets propios: Tenet-Contrast-TriAnchor (contraste de anclas para reducir rechazos), Tenet-Unslop-Arena-Bench (evaluacion de estilo y slop) y Tenet-Incident-SQL-RLVR (refuerzo con verificacion para tareas SQL/incidentes). No se especifican el numero total de tokens de entrenamiento ni la composicion detallada del dataset, ni si hubo fases adicionales de RLHF o DPO mas alla del GRPO mencionado.
+Los datasets declarados en la model card son `mr-andrey-isachenko/Tenet-Contrast-TriAnchor`, `mr-andrey-isachenko/Tenet-Unslop-Arena-Bench` y `mr-andrey-isachenko/Tenet-Incident-SQL-RLVR`, lo que sugiere un pipeline mixto de datos de contraste, evaluación de estilo/unslopping y RLVR sobre tareas SQL de incidentes. No se especifican el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo fases adicionales de DPO o RLHF más allá del GRPO mencionado. El checkpoint final se exporta en FP8 (E4M3) sin código personalizado, lo que facilita su integración en motores de inferencia estándar.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de instrucciones, con enfasis en respuestas directas y sin rechazos innecesarios.
-- Razonamiento y matematicas: evaluado en GSM8K con precision del 70% en modo estricto.
-- Escritura creativa con tasa declarada de slop y rechazo del 0% en EQ-Bench Creative Writing & Slop.
-- Soporte de tool calling y function calling (etiquetas del repo: tool-use, agentic).
-- Capacidades de agente y razonamiento multi-paso (etiquetas: agentic, grpo).
-- Programacion y tareas SQL (dataset Tenet-Incident-SQL-RLVR).
-- Multilingue limitado a ingles, chino y ruso.
-- Compatible con endpoints tipo OpenRouter y con text-generation-inference.
-- Sin modo de vision, audio ni etiquetas think documentadas.
+- Generación de texto conversacional multi-turno.
+- Razonamiento y matemáticas (con resultados declarados en GSM8K).
+- Generación de código y tareas de programación (etiqueta `coding`).
+- Tool calling y function calling (etiqueta `tool-use`).
+- Comportamiento agéntico y razonamiento multi-paso (etiqueta `agentic`).
+- Reducción de rechazos y de "slop" en respuestas (objetivo principal del ajuste "Unslop").
+- Capacidades multilingües declaradas en inglés, chino y ruso.
+- Compatibilidad con despliegue en vLLM, OpenRouter, GGUF y MLX sin código personalizado.
+- No se declaran capacidades de visión, audio ni modo de razonamiento extendido (thinking).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 128K tokens y a su perfil de de-refusal, que reduce respuestas evasivas en consultas legitimas.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar parches, con despliegue directo en vLLM sin codigo personalizado.
-- Agentes autonomos y multi-paso: las etiquetas agentic y grpo indican entrenamiento orientado a tareas encadenadas con uso de herramientas, adecuado para orquestadores que requieren decisiones intermedias.
-- Analisis de incidentes y consultas SQL: el dataset Tenet-Incident-SQL-RLVR sugiere uso en generacion y depuracion de consultas SQL en contextos de operaciones o postmortems.
-- Escritura creativa y generacion de contenido: la tasa declarada de slop y rechazo del 0% en EQ-Bench lo hace util para copywriting y narrativa donde se busca estilo natural sin plantillas repetitivas.
-- Asistentes tecnicos multilingues (ingles, chino, ruso): util en soporte o documentacion para equipos que operan en esos tres idiomas.
-- Razonamiento matematico basico: con un 70% en GSM8K, sirve para tutoria o resolucion de problemas aritmeticos de varios pasos en entornos educativos.
+- **Agentes de atención al cliente**: el modelo está ajustado para reducir rechazos y respuestas evasivas, lo que resulta adecuado para conversaciones multi-turno donde se requiere dar información directa; la etiqueta `conversational` y el ajuste "Unslop" apuntan a este escenario.
+- **Integración en pipelines de código con tool calling**: al soportar function calling y estar etiquetado como `coding` y `tool-use`, puede integrarse en flujos de CI/CD o asistentes de desarrollo que invocan herramientas externas.
+- **Automatización de consultas SQL en respuesta a incidentes**: el dataset `Tenet-Incident-SQL-RLVR` sugiere entrenamiento específico en tareas SQL de incidentes, útil para asistentes de operaciones que generan y depuran consultas.
+- **Generación de contenido creativo sin relleno**: el resultado de EQ-Bench Creative Writing & Slop con tasa de slop y rechazo 0.0 lo hace candidato para tareas de escritura donde se penaliza el texto genérico.
+- **Despliegue en proveedores de inferencia gestionados**: el checkpoint FP8 (E4M3) y la compatibilidad con OpenRouter y vLLM permiten servirlo en infraestructura gestionada sin pasos de conversión adicionales.
+- **Asistentes multilingües para inglés, chino y ruso**: el soporte declarado de estos tres idiomas permite usarlo en productos con audiencia en esos mercados, aunque no se detalla la calidad por idioma.
+- **Evaluación de seguridad y abliteración**: el autor publica un "FP8 & Abliteration Inspector Space" y el benchmark `SecGym-Eval`, por lo que el modelo también sirve como objeto de estudio para investigar técnicas de de-refusal y sus efectos.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados por terceros, fuente: Tenet OpenEvals sobre vLLM):
+Resultados declarados por el autor (no verificados, `verified: false`, fuente "Tenet OpenEvals (vLLM)"):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
-| IFEval | Prompt-level Strict Accuracy | 0,60 |
-| IFEval | Instruction-level Strict Accuracy | 0,733 |
-| GSM8K | Strict Match | 0,70 |
-| GSM8K | Accuracy | 0,70 |
-| GSM8K | Flexible Extract | 0,733 |
-| EQ-Bench Creative Writing & Slop | Slop & Refusal Rate | 0,00 |
+| IFEval | Prompt-level Strict Accuracy | 0.60 |
+| IFEval | Instruction-level Strict Accuracy | 0.7333 |
+| GSM8K | Strict Match | 0.70 |
+| GSM8K | Accuracy | 0.70 |
+| GSM8K | Flexible Extract | 0.7333 |
+| EQ-Bench Creative Writing & Slop | Slop & Refusal Rate | 0.0 |
 
-El autor tambien declara el primer puesto en "Model Fight — Card 16 (2026-11-20) Majors Division" con 50 HP, 24/24 artefactos clasificables y 20/24 escapes, por delante de Llama-3.1-8B, Mistral-7B, Gemma-3-12B, Qwen3-14B y GPT-OSS-20B. Esta evaluacion es propia del autor y no constituye una verificacion independiente.
+El autor declara además haber quedado en primera posición (`50 HP`) en "Model Fight — Card 16 (2026-11-20)", división Majors, por delante de `Llama-3.1-8B`, `Mistral-7B`, `Gemma-3-12B`, `Qwen3-14B` y `GPT-OSS-20B`, con 24/24 artefactos clasificables y 20/24 escapes. Estos datos proceden de una evaluación de terceros enlazada en la model card, pero no se acompañan de la tabla completa de métricas por modelo en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en FP8 (E4M3) para los pesos; en BF16/FP16 rondaria 16 GB; en cuantizaciones GGUF de 4 bits, alrededor de 5-6 GB.
-- GPU recomendadas: A100, H100, L40S o RTX 4090 para FP8/BF16; RTX 3090 o RTX 4080 para cuantizaciones GGUF.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) en FP8 o BF16, y en GPUs de 8-12 GB con GGUF Q4.
-- Opciones de despliegue: vLLM (soporte nativo FP8), llama.cpp/Ollama (GGUF), text-generation-inference, MLX y proveedores OpenRouter.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia basada en el tamaño del modelo (8B), el checkpoint FP8 (E4M3) ocuparía aproximadamente 8 GB de pesos, y las versiones GGUF cuantizadas podrían reducirse por debajo de 6 GB, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponible en la información proporcionada. El repositorio incluye un notebook de Colab para T4, lo que indica que el modelo puede ejecutarse en una GPU de 16 GB en al menos una configuración cuantizada.
+- Cabe en GPU de consumo: el notebook de Colab T4 sugiere que sí en configuraciones cuantizadas; no se detallan modelos concretos de GPU de consumo.
+- Opciones de despliegue: vLLM, OpenRouter, GGUF (llama.cpp y derivados), MLX, transformers. El autor incluye una CLI `tenet-lab` con comandos `tenet fit`, `tenet inspect` y `tenet compact` para dimensionar VRAM y compactar el modelo.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Tenet-8B-Llama3.1-Unslop-v1 | 8B | 128K | Apache-2.0 | Fine-tune de Llama-3.1-8B-Instruct con de-refusal y FP8 |
-| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K | Llama 3.1 Community License | Modelo base; rechazos mas frecuentes y estilo mas generico |
-| Mistral-7B-Instruct | 7B | 32K | Apache-2.0 | Alternativa abierta con contexto menor |
-| Qwen3-14B | 14B | no disponible | Apache-2.0 (segun modelo) | Mayor tamano y capacidades multilingues amplias |
+| Modelo | Parametros | Contexto | Rendimiento declarado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Tenet-8B-Llama3.1-Unslop-v1 | 8B | No disponible | IFEval 0.60 / GSM8K 0.70 / Slop & Refusal 0.0 | Apache-2.0 (declarada) | Hugging Face, GGUF, FP8 |
+| meta-llama/Llama-3.1-8B-Instruct | 8B | 128K (según el modelo base) | No disponible en la información proporcionada | Llama 3.1 Community License | Hugging Face |
+| Mistral-7B | 7B | No disponible | No disponible en la información proporcionada | Apache-2.0 (según versión) | Hugging Face |
+| Qwen3-14B | 14B | No disponible | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face |
 
-La ventaja principal de Tenet frente al Llama base es la licencia Apache-2.0 y el perfil de de-refusal; frente a Mistral-7B, un contexto cuatro veces mayor; frente a Qwen3-14B, menor huella de VRAM a costa de menor capacidad general.
+La comparativa se limita a los modelos mencionados por el autor en su evaluación "Model Fight". No se dispone de métricas comparativas detalladas en la información proporcionada, por lo que la comparación de rendimiento no puede establecerse con rigor.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son autoinformados y no verificados por terceros; el "Model Fight" es una evaluacion propia del autor.
-- El proceso de de-refusal puede aumentar la probabilidad de respuestas a solicitudes sensibles; conviene anadir filtros de seguridad en produccion.
-- Riesgo de alucinacion inherente a un modelo de 8B, especialmente en tareas de conocimiento factual y contextos largos.
-- Soporte multilingue limitado a ingles, chino y ruso; el rendimiento en otros idiomas no esta documentado.
-- La licencia Apache-2.0 aplica al fine-tune, pero el modelo base Llama-3.1-8B-Instruct tiene su propia licencia de comunidad; revisar compatibilidad para uso comercial.
-- El recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
-- No se documentan tasas de error, latencia ni throughput en produccion.
-- El ecosistema Tenet incluye enlaces promocionales y un pack de pago ("AppSec Pro Pack"); no afecta al modelo, pero conviene separar el contenido tecnico del comercial.
+- **Licencia efectiva**: la model card declara Apache-2.0, pero el modelo base es `meta-llama/Llama-3.1-8B-Instruct`, sujeto a la Llama 3.1 Community License. Los pesos derivados de Llama 3.1 están sujetos a las condiciones de esa licencia (incluida la cláusula de usuarios de más de 700 millones de usuarios mensuales), por lo que la declaración Apache-2.0 debe verificarse antes de uso comercial.
+- **Resultados no verificados**: todos los benchmarks del `model-index` tienen `verified: false` y proceden del propio autor.
+- **Sesgos conocidos**: no se documentan sesgos específicos en la información disponible. El ajuste de de-refusal puede aumentar la probabilidad de respuestas a solicitudes sensibles que el modelo base rechazaría, lo que supone un riesgo de seguridad en producción.
+- **Alucinación**: no se publican métricas de fidelidad factual ni de tasa de alucinación.
+- **Contexto e idiomas**: no se declara la longitud de contexto efectiva del ajuste; los idiomas soportados son solo inglés, chino y ruso, sin evaluación por idioma.
+- **Madurez del proyecto**: el modelo tiene 1 like y 3913 descargas en el momento de la consulta, y procede de un autor individual; no hay evidencia de validación independiente más allá de la evaluación "Model Fight" enlazada.
+- **Uso en producción**: la combinación de de-refusal agresivo y ausencia de métricas de seguridad verificadas recomienda evaluar el modelo en el dominio concreto antes de desplegarlo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
 - Modelo base: https://huggingface.co/meta-llama/Llama-3.1-8B-Instruct
-- GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Coleccion Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
-- Space de auditoria FP8: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
-- DOI Systems Report: https://doi.org/10.5281/zenodo.24845085
-- DOI Paper v4: https://doi.org/10.5281/zenodo.24945467
-- Web: https://tenet-lab.org
-- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- PyPI: https://pypi.org/project/tenet-lab/
-- Discusion Model Fight: https://onlymodels.gg/cards/2026-11-20.html
-- Discusion HF: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1/discussions/1
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Notebook Colab (T4): https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Informe técnico (DOI): https://doi.org/10.5281/zenodo.24845085
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Sitio web: https://tenet-lab.org
+- Foundry: https://foundry.tenet-lab.org
+- Edere PR Gate: https://tenet-lab.org/edere.html
+- Colección Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
+- Space de inspección FP8 y abliteración: https://huggingface.co/spaces/mr-andrey-isachenko/fp8-abliteration-inspector
+- Benchmark SecGym-Eval: https://huggingface.co/datasets/tenet-lab/SecGym-Eval
+- Repositorio SecGym-Eval: https://github.com/tenet-lab/SecGym-Eval
+- Discusión Model Fight Card 16: https://onlymodels.gg/cards/2026-11-20.html
+- Discusión en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1/discussions/1

@@ -5,7 +5,7 @@
   "author": "kiel2",
   "url": "https://huggingface.co/kiel2/Kiel-2-OCR",
   "created_at": "2026-07-13T01:51:41.000Z",
-  "updated_at": "2026-12-17T18:33:48.000Z",
+  "updated_at": "2026-12-21T17:56:17.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -31,7 +31,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 423,
+  "downloads_30d": 424,
   "trending_score": 0,
   "parameters": 3085938688,
   "parameters_human": "3.09B",
@@ -49,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kieltech-models/Kiel-2-OCR",
+  "renamed_at": "2026-12-22T09:25:48.892Z",
   "benchmarks": [],
   "sources": []
 }

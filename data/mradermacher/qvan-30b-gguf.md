@@ -2,50 +2,56 @@
 
 ## Resumen
 
-QVan-30B es un modelo multimodal de vision-lenguaje y voz (texto a voz y voz a texto) orientado a patrimonio cultural vietnamita, con soporte para chino y para escrituras históricas como chu nom y han nom. Lo desarrolla el usuario vantbhp y esta ficha corresponde a la cuantizacion GGUF publicada por mradermacher, que permite ejecutar el modelo en hardware local mediante llama.cpp y derivados.
+QVan-30B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo QVan-30B, publicado por el usuario mradermacher a partir del modelo base vantbhp/QVan-30B. Se trata de un modelo multimodal de aproximadamente 27.000 millones de parametros (etiquetado como "30B") orientado a lengua vietnamita y escritura chu-nom/han-nom, con capacidades declaradas de vision-lenguaje, reconocimiento y sintesis de voz y redaccion academica. La model card lo vincula a la familia Qwen3 y a una tecnica denominada "turboquant", con referencia al preprint arXiv:2612.20962.
 
-El modelo parte de una base tipo Qwen3 con unos 27.000 millones de parametros (etiquetado comercialmente como 30B) e incorpora componentes multimodales (archivos mmproj) para procesar imagen y audio. Su interes actual radica en ser una de las pocas propuestas abiertas centradas en lenguas y escrituras minoritarias del sudeste asiatico, con licencia no comercial que restringe su uso en produccion comercial.
+El interes de esta publicacion es practico: el repositorio original en pesos completos ocupa cientos de gigabytes, mientras que las cuantizaciones GGUF permiten ejecutar el modelo en hardware de consumo o en servidores modestos mediante llama.cpp y derivados. El repositorio ofrece 12 cuantizaciones estaticas (desde Q2_K de 11,3 GB hasta Q8_0 de 28,8 GB) mas dos ficheros mmproj para el componente multimodal.
 
-La ficha se centra en la version GGUF, que ofrece un rango amplio de cuantizaciones (desde Q2_K de 11,3 GB hasta Q8_0 de 28,8 GB) para adaptarse a distintos presupuestos de VRAM.
+La licencia es CC BY-NC-SA 4.0, lo que restringe el uso comercial, y el pipeline declarado en el Hub es text-to-speech, aunque las etiquetas indican un modelo multimodal mas amplio. No se han publicado en la informacion disponible datos de contexto, arquitectura interna ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3, segun tags) con componentes de vision y audio |
-| Parametros totales | 27.016.584.704 (~27,0B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
-| Idiomas soportados | vietnamita (vi), chino (zh); escrituras chu nom y han nom |
-| Licencia | cc-by-nc-sa-4.0 (no comercial, compartir igual) |
-| Formato de pesos | GGUF (safetensors en el modelo base vantbhp/QVan-30B) |
+| Arquitectura | No disponible (etiquetado como familia Qwen3; se menciona "turboquant" sin detalle) |
+| Parametros totales | 27.016.584.704 (metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | Vietnamita (vi), ingles (en), chino (zh) |
+| Licencia | CC BY-NC-SA 4.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors/transformers |
+| Tamano del repo | 190,7 GB |
+| Pipeline declarado | text-to-speech |
+| Cuantizador | mradermacher (variantes i1/imatrix en repositorio separado) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que QVan-30B se construye sobre una arquitectura de tipo Qwen3 (tag `qwen3`), con extensiones multimodales para vision-lenguaje, reconocimiento de voz (speech-to-text) y sintesis de voz (text-to-speech). Los tags mencionan tambien `turboquant` y `triton`, lo que sugiere el uso de kernels optimizados en Triton y alguna tecnica de cuantizacion propia, aunque no se detalla su funcionamiento. Existe una referencia a un articulo en arXiv (arxiv:2612.20962) asociada al modelo.
+La informacion disponible no detalla la arquitectura interna del modelo base. Las etiquetas de la model card apuntan a la familia Qwen3 y a una tecnica llamada "turboquant", asociada al preprint arXiv:2612.20962, pero no se describe en que consiste ni como afecta al entrenamiento o a la inferencia. Tampoco se indica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se especifica la innovacion tecnica concreta que diferencia a QVan de su base Qwen3 mas alla del enfoque en patrimonio cultural vietnamita.
+Lo que si se deduce de las etiquetas es que el modelo es multimodal: incluye un componente de vision-lenguaje (los ficheros mmproj en GGUF) y capacidades de voz (speech-to-text y text-to-speech). El pipeline del Hub figura como text-to-speech, lo que sugiere que la tarea principal registrada es la sintesis de voz, aunque el conjunto de etiquetas abarca mas modalidades. El enfasis declarado en vietnamita, chu-nom y han-nom indica un entrenamiento orientado a patrimonio cultural y escritura historica vietnamita, un nicho poco cubierto por los modelos generalistas.
+
+Las cuantizaciones de este repositorio son estaticas (quantize_version 2, convert_type hf) y se generaron a partir de los pesos en transformers del modelo base. Existe un repositorio hermano con cuantizaciones ponderadas/imatrix (QVan-30B-i1-GGUF) que suele ofrecer mejor calidad a igual tamano.
 
 ## Capacidades
 
-- Generacion de texto conversacional en vietnamita y chino.
-- Procesamiento de escrituras historicas chu nom y han nom, orientado a documentos de patrimonio cultural.
-- Capacidades de vision-lenguaje mediante los archivos mmproj (interpretacion de imagenes).
-- Reconocimiento de voz (speech-to-text).
-- Sintesis de voz (text-to-speech), indicada como pipeline principal en los metadatos.
-- Soporte multimodal combinado (imagen, audio y texto).
-- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito.
+- Generacion de texto conversacional en vietnamita, ingles y chino.
+- Procesamiento de escritura chu-nom y han-nom, orientado a patrimonio cultural y documentos historicos.
+- Vision-lenguaje: interpretacion de imagenes mediante el componente mmproj incluido en el repositorio.
+- Reconocimiento de voz a texto (speech-to-text) segun las etiquetas declaradas.
+- Sintesis de voz (text-to-speech), tarea registrada como pipeline principal en el Hub.
+- Redaccion academica, segun la etiqueta "academic-writing".
+- Capacidades multimodales combinadas (texto, imagen y voz) en un unico modelo.
+- No se documenta soporte explicito de tool calling, function calling ni modos de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Digitalizacion y transcripcion de documentos historicos en chu nom y han nom: el modelo puede procesar imagenes de manuscritos y generar transcripciones o traducciones al vietnamita moderno, aprovechando su entrenamiento especifico en estas escrituras.
-- Museos y archivos patrimoniales: generacion de fichas descriptivas y catalogacion asistida de piezas a partir de imagenes y textos, con salida en vietnamita.
-- Aplicaciones de accesibilidad linguistica: conversion de texto a voz en vietnamita para lectores de pantalla o guias turisticas interactivas en espacios culturales.
-- Asistentes conversacionales locales para investigacion linguistica: despliegue en estaciones de trabajo con llama.cpp para consultas sobre corpus historicos sin depender de la nube.
-- Prototipado de pipelines voz-texto-voz: el modelo cubre ambas direcciones (STT y TTS), lo que permite construir demos integradas de interaccion hablada en vietnamita.
-- Analisis de imagenes de artefactos culturales: descripcion automatica de fotografias de objetos de museo mediante el componente de vision.
-- Evaluacion academica de modelos multilingues en lenguas de bajos recursos: uso como referencia en estudios comparativos sobre vietnamita y escrituras historicamente marginadas.
+- Digitalizacion y transcripcion de documentos en chu-nom/han-nom: el modelo puede procesar imagenes de manuscritos o textos historicos vietnamitas y generar transcripciones o traducciones, aprovechando su especializacion declarada en estas escrituras.
+- Asistencia a la investigacion en patrimonio cultural: investigadores pueden usar el modelo para resumir, traducir o anotar corpus historicos vietnamitas, con salida en vietnamita, ingles o chino.
+- Redaccion academica asistida: la etiqueta "academic-writing" sugiere uso para borradores, revision de estilo o generacion de secciones en contextos universitarios, especialmente en vietnamita.
+- Accesibilidad mediante sintesis de voz: al declararse pipeline text-to-speech, puede integrarse en aplicaciones que conviertan texto vietnamita en audio para lectura o asistencia.
+- Transcripcion de audio a texto: para actas, entrevistas o material oral en vietnamita, usando la capacidad speech-to-text declarada.
+- Analisis de imagenes con descripcion textual: el componente mmproj permite consultas visuales (descripcion de imagenes, extraccion de texto en imagenes) en un entorno local con llama.cpp.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (17 GB) o Q5_K_M (19,6 GB) permiten ejecutar el modelo en GPUs de consumo de gama alta o en CPU con suficiente RAM, sin depender de la nube.
 
 ## Benchmarks y rendimiento
 
@@ -53,42 +59,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni mmproj): aproximadamente 11,3 GB en Q2_K, 15,8 GB en Q4_K_S, 17,0 GB en Q4_K_M, 22,3 GB en Q6_K y 28,8 GB en Q8_0.
-- Los archivos mmproj anaden entre 0,7 GB (Q8_0) y 1,0 GB (f16) cuando se usa el modo multimodal.
-- Cabe en GPU de consumo: si en tarjetas de 16 GB con Q4_K_S o Q3_K_M (con margen limitado para contexto), en 24 GB (RTX 3090, RTX 4090) con Q4_K_M o Q5_K_M, y en 32 GB o mas con Q6_K o Q8_0.
-- GPU de datacenter recomendadas para cuantizaciones altas y contexto largo: A100 40/80 GB, H100, L40S.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si soportan la arquitectura Qwen3 multimodal.
-- Latencia y throughput estimados: no disponibles. El repo pesa 190,7 GB en total porque incluye todas las cuantizaciones; conviene descargar solo el archivo necesario.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni el componente mmproj): Q2_K ~11,3 GB; Q3_K_M ~13,7 GB; IQ4_XS ~15,6 GB; Q4_K_S ~15,8 GB; Q4_K_M ~17,0 GB; Q5_K_M ~19,6 GB; Q6_K ~22,3 GB; Q8_0 ~28,8 GB. Anadir entre 0,7 y 1,0 GB para el fichero mmproj si se usa la parte multimodal.
+- GPU recomendadas: para Q4_K_M o Q5_K_M, una RTX 4090 (24 GB) o una RTX 3090 (24 GB) permiten cargar el modelo completo con margen limitado para el contexto; para Q8_0 se requiere una A100 40 GB, H100 o similar, o bien descarga parcial a CPU.
+- Cabe en GPU de consumo: si, en tarjetas de 16-24 GB con cuantizaciones Q3 a Q5; en tarjetas de 12 GB solo con Q2_K o Q3_K_S y contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio base usa transformers. No se documenta soporte de vLLM o TGI para estos GGUF.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| QVan-30B (GGUF) | ~27,0B | no disponible | Multimodal vietnamita/chu nom | cc-by-nc-sa-4.0 | Hugging Face (mradermacher) |
-| Qwen3-30B-A3B | ~30B (MoE) | no disponible | Texto generalista multilingue | Apache 2.0 (segun publicacion de Qwen) | Hugging Face |
-| Qwen2.5-VL-32B | ~32B | no disponible | Vision-lenguaje generalista | Apache 2.0 (segun publicacion de Qwen) | Hugging Face |
+No se dispone de datos suficientes para una comparativa rigurosa: no hay benchmarks publicados ni especificaciones de contexto del modelo base. Como referencia estructural, se comparan caracteristicas verificables frente a otros modelos de tamano similar en formato GGUF.
 
-La comparativa se limita a modelos de la familia Qwen3/Qwen2.5 por ser la base declarada; no hay datos de benchmarks publicados para QVan-30B que permitan comparar rendimiento numerico. La diferencia clave es el enfoque especializado en vietnamita y escrituras historicas frente a los modelos generalistas, a cambio de una licencia no comercial.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| QVan-30B-GGUF | ~27,0 B | No disponible | CC BY-NC-SA 4.0 | GGUF | Multimodal (vision, voz), foco vietnamita/chu-nom |
+| Qwen3-30B-A3B (referencia de familia) | ~30 B (MoE) | No disponible en esta ficha | Apache 2.0 | GGUF/safetensors | Modelo generalista de la misma familia declarada |
+| Llama 3.1 8B Instruct | 8 B | 128k | Llama 3.1 Community | GGUF/safetensors | Menor tamano, generalista, sin foco vietnamita |
+| Gemma 2 27B | 27 B | 8k | Gemma Terms | GGUF/safetensors | Tamano comparable, generalista, sin multimodalidad de voz |
+
+La comparativa debe tomarse como orientativa: no hay datos de rendimiento de QVan-30B que permitan afirmar superioridad o inferioridad frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Licencia cc-by-nc-sa-4.0: prohibido el uso comercial y obligacion de compartir igual; no apta para productos en produccion comercial sin permiso del autor.
-- El modelo esta orientado a vietnamita y chino; el rendimiento en otros idiomas, incluido el castellano, no esta documentado y previsiblemente sera limitado.
-- No hay benchmarks publicados, por lo que la calidad real frente a modelos generalistas es desconocida.
-- Riesgo de alucinacion en transcripciones de escrituras historicas poco representadas en los datos de entrenamiento.
-- Las cuantizaciones Q2_K y Q3_K degradan notablemente la calidad; para uso serio se recomienda Q4_K_M o superior.
-- El pipeline declarado es text-to-speech, pero el uso real depende de la configuracion multimodal (mmproj) y del runner; la documentacion de la cuantizacion es generica y no detalla el procedimiento exacto.
-- No se documenta soporte de tool calling ni de agentes, lo que limita su integracion en flujos automatizados complejos.
-- El tamano total del repositorio (190,7 GB) puede dificultar la descarga; conviene seleccionar archivos individuales.
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial y obligacion de compartir derivados bajo la misma licencia. Es un caveat critico para produccion.
+- No se han publicado benchmarks, por lo que el rendimiento real en tareas concretas es desconocido.
+- No se documenta la longitud de contexto, dato esencial para planificar aplicaciones de contexto largo.
+- El pipeline declarado (text-to-speech) no refleja necesariamente todas las capacidades del modelo; conviene verificar el comportamiento real de cada modalidad.
+- La especializacion en vietnamita y chu-nom implica que el rendimiento en otros idiomas, incluido el espanol, puede ser limitado.
+- Riesgo de alucinacion no cuantificado; en tareas de transcripcion de escrituras historicas conviene validacion humana.
+- El repositorio ocupa 190,7 GB en total; descargar solo la cuantizacion necesaria para evitar consumo innecesario de disco.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) degradan la calidad; para uso serio se recomienda Q4_K_M o superior, o las variantes imatrix del repositorio i1.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/QVan-30B-GGUF
 - Modelo base: https://huggingface.co/vantbhp/QVan-30B
-- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/QVan-30B-i1-GGUF
-- Pagina de descarga del cuantizador: https://hf.tst.eu/model#QVan-30B-GGUF
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/QVan-30B-i1-GGUF
+- Pagina de resumen del cuantizador: https://hf.tst.eu/model#QVan-30B-GGUF
+- Preprint referenciado: arXiv:2612.20962 (sin URL directa en la informacion disponible)
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Articulo referenciado en tags: arxiv:2612.20962 (no se proporciona URL directa)
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

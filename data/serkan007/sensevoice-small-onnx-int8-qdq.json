@@ -9,7 +9,7 @@
   "license": "funasr-model-license",
   "license_family": "unknown",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": "tensorrt",
+  "library": "onnx-asr",
   "languages": [
     "zh",
     "en",
@@ -18,12 +18,12 @@
     "ko"
   ],
   "tags": [
-    "tensorrt",
+    "onnx-asr",
     "onnx",
     "sensevoice",
-    "onnx-asr",
     "ctc",
     "funasr",
+    "tensorrt",
     "qdq",
     "int8",
     "audio",

@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "id": "LanLanHuang/Dexter-CN-M2-0.8B",
+  "slug": "lanlanhuang-dexter-cn-m2-0-8b",
+  "author": "LanLanHuang",
+  "url": "https://huggingface.co/LanLanHuang/Dexter-CN-M2-0.8B",
+  "created_at": "2026-12-22T03:31:23.000Z",
+  "updated_at": "2026-12-22T03:38:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gui-agent",
+    "computer-use",
+    "vla",
+    "spatial-grounding",
+    "dexter",
+    "qwen3_5",
+    "system1",
+    "fovea",
+    "chinese-gui",
+    "30hz-control",
+    "robotics",
+    "zh",
+    "en",
+    "dataset:LanLanHuang/Dexter-CN-Spatial-V3",
+    "dataset:ServiceNow/GroundCUA",
+    "dataset:agentsea/wave-ui",
+    "base_model:SteelmanLabs/Dexter-1-0.8B",
+    "base_model:finetune:SteelmanLabs/Dexter-1-0.8B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2235205420,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "SteelmanLabs/Dexter-1-0.8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "2D GUI Spatial Grounding",
+      "dataset": "Dexter-CN Phase 0 Held-out (1.38M px)",
+      "metric": "Mask Hit@1",
+      "value": 95.1
+    },
+    {
+      "task": "2D GUI Spatial Grounding",
+      "dataset": "Dexter-CN Phase 0 Held-out (1.38M px)",
+      "metric": "Distractor Misclick Rate (DMR)",
+      "value": 1.34
+    },
+    {
+      "task": "2D GUI Spatial Grounding",
+      "dataset": "Dexter-CN Phase 0 Held-out (1.38M px)",
+      "metric": "Median Pixel Error (P50 px)",
+      "value": 1.86
+    },
+    {
+      "task": "2D GUI Spatial Grounding",
+      "dataset": "Dexter-CN Eval7 V3 Cross-Res (1.38M px)",
+      "metric": "Mask Hit@1",
+      "value": 96.69
+    },
+    {
+      "task": "2D GUI Spatial Grounding",
+      "dataset": "Dexter-CN Eval7 V3 Cross-Res (1.38M px)",
+      "metric": "Cold-Start 2-Step Servo Hit@1",
+      "value": 92.25
+    },
+    {
+      "task": "2D GUI Spatial Grounding",
+      "dataset": "Dexter-CN Eval7 V3 Cross-Res (1.38M px)",
+      "metric": "Cold-Start P50 Error (px)",
+      "value": 1.1
+    },
+    {
+      "task": "4K Professional Desktop Grounding",
+      "dataset": "ScreenSpot-Pro (Full 1,581, Zero-Leakage)",
+      "metric": "English 2-Step Servo Hit@1 (Full 1,581)",
+      "value": 25.93
+    },
+    {
+      "task": "4K Professional Desktop Grounding",
+      "dataset": "ScreenSpot-Pro (Full 1,581, Zero-Leakage)",
+      "metric": "Chinese 2-Step Servo Hit@1 (Full 1,581)",
+      "value": 18.15
+    },
+    {
+      "task": "4K Professional Desktop Grounding",
+      "dataset": "ScreenSpot-Pro (Full 1,581, Zero-Leakage)",
+      "metric": "English tile2x2_fast_top2 Hit@1 (n=300 Stratified)",
+      "value": 30
+    },
+    {
+      "task": "4K Professional Desktop Grounding",
+      "dataset": "ScreenSpot-Pro (Full 1,581, Zero-Leakage)",
+      "metric": "English tile3x2_top3_fovea Hit@1 (n=300 Stratified)",
+      "value": 31
+    }
+  ],
+  "sources": []
+}

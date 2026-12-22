@@ -2,93 +2,96 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit es un repack cuantizado en formato MLX de 4 bits del checkpoint oficial `meta-models/Muse-Glimmer-1.5-30B-INT4` de Meta, publicado por el usuario seudonym. El modelo base es un transformer denso causal de 29,6B parámetros con 52 capas que incorpora un codificador de percepción visual ViT-G/14 de ~1,8B parámetros, lo que le permite procesar entradas de imagen y texto (pipeline `image-text-to-text`).
+Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit es un repack cuantizado en formato MLX de 4 bits del checkpoint oficial `meta-models/Muse-Glimmer-1.5-30B-INT4` de Meta, publicado por el usuario seudonym. Se trata de un modelo multimodal denso de 29,6B parámetros (transformer causal de 52 capas más un codificador visual ViT-G/14 de ~1,8B) orientado a tareas de image-text-to-text, con soporte de tool calling y decodificación especulativa mediante el drafter DFlash-2.
 
-La particularidad de este repack es que preserva de forma bit-exacta los códigos de cuantización `uint4` entrenados por Meta mediante Quantization-Aware Distillation (QAD), evitando la degradación de perplejidad del +3,1 % al +3,7 % que introduce una re-cuantización PTQ ingenua. Para ello, el script `convert_glimmer15_mlx.py` realiza un reempaquetado algebraico desde el formato `fractional_q4` con `group_size=256` de Meta hacia el formato afín nativo de MLX con `group_size=64`, lo que desbloquea los kernels Q4 de prefill del Neural Accelerator (NAX) de Apple M5 y la poda `DraftVocabulary` de DFlash-2 en oMLX 0.8.7+.
+Su relevancia radica en que preserva de forma bit-exacta los códigos de cuantización `uint4` obtenidos por Meta mediante Quantization-Aware Distillation (QAD), evitando la degradación de perplejidad del +3,1% al +3,7% que introduce una re-cuantización PTQ ingenua. El repack reorganiza los sub-bloques de `group_size=256` a `group_size=64` para desbloquear los kernels Q4 de prefill de la Neural Accelerator (NAX) de Apple M5 en oMLX 0.8.7+ y mlx 0.32.5+, con escalas y sesgos en `bfloat16`.
 
-El resultado ocupa 17,40 GB (16,21 GiB) en cuatro shards safetensors y está pensado para ejecutarse en Apple Silicon con `mlx-vlm` u oMLX, con una ventana de contexto de hasta 1M+ tokens y un borrador especulativo DFlash-2 opcional de 1,87 GB.
+El repositorio ocupa 17,40 GB (16,21 GiB) en cuatro shards safetensors y está pensado exclusivamente para Apple Silicon. Incluye el script de conversión `convert_glimmer15_mlx.py` para auditar o reproducir la conversión desde los checkpoints originales de Meta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso causal (52 capas, hidden_size=6656, intermediate_size=19968, SwiGLU, gated attention, 32 cabezas Q / 2 KV, head_dim=128) + ViT-G/14 Perception Encoder (50 capas) |
+| Arquitectura | Transformer causal denso (52 capas, hidden_size=6656, intermediate_size=19968, SwiGLU, gated attention, 32 Q heads / 2 KV heads, head_dim=128) + ViT-G/14 Perception Encoder (50 capas, ~1,8B) |
 | Parametros totales | 29,6B (lenguaje) + ~1,8B (vision) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | Hasta 1M+ tokens (max_position_embeddings: 1048576); atención híbrida 3:1 con 39 capas locales de ventana deslizante 2048 y 13 capas globales |
-| Tipos de cuantizacion | 4-bit afín MLX (gs=64) en el LM; 4-bit (gs=32) y 8-bit (gs=32) en capas del vision tower; capas sin cuantizar en BF16 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 4 shards, 17,38 GB, 2872 tensores) |
+| Longitud de contexto | 128K (cache KV de ~1,74 GB en BF16 completo) |
+| Tipos de cuantizacion | 4-bit affine (gs=64) en el language model; vision tower con capas 4-bit (gs=32) y 8-bit (gs=32); capas no cuantizadas en bfloat16 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (MLX, `uint32` empaquetado), 4 shards, 2.872 tensores |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso causal de 29,6B parámetros con 52 capas, `hidden_size=6656`, `intermediate_size=19968`, activación SwiGLU, atención con compuertas (gated attention) y configuración GQA de 32 cabezas de consulta frente a 2 de clave/valor con `head_dim=128`. La atención sigue un patrón híbrido 3:1: 39 capas locales con ventana deslizante de 2048 tokens y 13 capas globales de atención completa, con RoPE θ=500.000 aplicado solo en las capas locales. El vocabulario es de 202.048 tokens. El componente visual es un Perception Encoder ViT-G/14 de ~1,8B parámetros y 50 capas (referencia arXiv:2504.13181).
+El modelo base es un transformer causal denso de 29,6B parámetros con 52 capas, dimensión oculta de 6656, tamaño intermedio de 19968, activación SwiGLU y atención con compuertas (gated attention). La configuración de atención es híbrida 3:1, con 39 capas locales de ventana deslizante y el resto de atención completa; emplea 32 cabezas de consulta y 2 de clave/valor con `head_dim=128`. El componente visual es un Perception Encoder ViT-G/14 de 50 capas y ~1,8B de parámetros (referenciado en arXiv:2504.13181).
 
-El checkpoint original de Meta fue entrenado con Quantization-Aware Distillation (QAD) en formato `fractional_q4` con `group_size=256`, según la fórmula w = (q + offset) · scale con q en {0,…,15}. Este repack no re-cuantiza desde BF16: reinterpreta los nibbles `uint8` empaquetados de Meta directamente como palabras `uint32` de MLX (sin alterar ningún código de 4 bits), replica cada scale y bias fraccional de `gs=256` sobre 4 sub-bloques consecutivos de `gs=64`, y convierte scales y biases de FP16 a BF16 (redondeo medio relativo ~0,5 %, 1 ULP de BF16, error RMS relativo verificado < 1 %). En el vision tower se preservan los códigos `int4_affine` (gs=32) de Meta y los `int8` simétricos se desplazan sin pérdida con +128. Las 718 tensores restantes (RMSNorms, compuertas de atención, adaptador y proyección de visión, patch embedder, normas) se copian en BF16 sin re-cuantizar. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+El checkpoint original de Meta fue entrenado con Quantization-Aware Distillation (QAD) en formato `fractional_q4` con `group_size=256`. El repack de seudonym no re-cuantiza: reinterpreta los nibbles `uint8` empaquetados de Meta como palabras `uint32` de MLX sin alterar ningún código de 4 bits, replica cada escala y sesgo fraccional a lo largo de cuatro sub-bloques `gs=64` y convierte escalas y sesgos de `float16` a `bfloat16` (error relativo RMS verificado inferior al 1%). Esta conversión es algebraica y está documentada en el script `convert_glimmer15_mlx.py`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
 - Generación de texto y razonamiento en modalidad conversacional multi-turno.
-- Comprensión de imagen y texto combinados (pipeline `image-text-to-text` mediante Perception Encoder ViT-G/14).
+- Comprensión de imagen y texto (pipeline `image-text-to-text`) mediante el Perception Encoder ViT-G/14.
 - Soporte de tool calling / function calling, según las etiquetas del repositorio.
-- Decodificación especulativa mediante el borrador DFlash-2 emparejado (1,87 GB / 1,74 GiB), con poda `DraftVocabulary` en oMLX 0.8.7+.
-- Contexto largo de hasta 1M+ tokens gracias a la atención híbrida 3:1 con ventana local de 2048 y capas globales.
-- Ejecución optimizada en Apple Silicon con kernels Q4 `gs=64` del Neural Accelerator (NAX) de Apple M5 y `quantized_matmul` nativo en BF16.
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Decodificación especulativa con el drafter DFlash-2 emparejado (`seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit`, 1,87 GB / 1,74 GiB), con poda de `DraftVocabulary` en oMLX 0.8.7+.
+- Ventana de contexto de 128K tokens con cache KV de ~1,74 GB en BF16.
+- Ejecución optimizada en Apple Silicon mediante kernels Q4 `gs=64` de la Neural Accelerator (NAX) de Apple M5 y `quantized_matmul` nativo de MLX.
+- Capacidades multilingües: no disponible (los idiomas no están declarados en la información proporcionada).
 
 ## Casos de uso
 
-- Asistente visual conversacional en local: el modelo acepta imágenes y texto y mantiene conversaciones multi-turno con hasta 1M+ tokens de contexto, adecuado para análisis de documentos extensos con figuras o capturas de pantalla en un Mac con Apple Silicon.
-- Automatización de atención al cliente con soporte de imágenes: puede gestionar hilos largos de conversación e interpretar capturas o fotos enviadas por el usuario gracias al Perception Encoder y a la ventana de contexto extendida.
-- Generación y revisión de código con tool calling: las etiquetas del repositorio indican soporte de llamadas a funciones, lo que permite integrarlo en flujos de agentes que consultan herramientas externas o ejecutan pasos encadenados.
-- Procesamiento de documentos técnicos con contexto largo: la combinación de 1M+ tokens y atención híbrida permite resumir o responder preguntas sobre manuales, papers o informes extensos sin truncar el contenido.
-- Inferencia especulativa de baja latencia en Apple M5: el emparejamiento con el borrador DFlash-2 y los kernels NAX `gs=64` reducen la latencia de prefill y decodificación en equipos con Neural Accelerator.
-- Despliegue local con privacidad de datos: al ejecutarse con `mlx-vlm` u oMLX sobre Apple Silicon, permite procesar información sensible sin enviar datos a servicios en la nube.
-- Evaluación e investigación de cuantización: el script `convert_glimmer15_mlx.py` incluido permite auditar y reproducir la conversión desde los checkpoints de Meta, útil para estudiar el impacto de QAD frente a PTQ.
+- Asistente multimodal local en Mac con Apple Silicon: el modelo puede procesar imágenes y texto en conversaciones multi-turno con hasta 128K tokens de contexto, aprovechando los kernels NAX de M5 para el prefill y el drafter DFlash-2 para acelerar la generación.
+- Automatización de flujos con tool calling: la etiqueta `tool-calling` indica soporte para function calling, lo que permite integrarlo en agentes que invocan APIs externas o herramientas locales en un entorno de escritorio.
+- Análisis de documentos con imágenes: extracción y resumen de información de capturas, diagramas o páginas escaneadas combinando el Perception Encoder con el modelo de lenguaje de 29,6B.
+- Prototipado de investigación en cuantización: el script `convert_glimmer15_mlx.py` y la preservación bit-exacta de códigos QAD permiten reproducir y auditar el proceso de repack como referencia para estudios de cuantización.
+- Evaluación de decodificación especulativa: el emparejamiento con el drafter DFlash-2 y la poda de `DraftVocabulary` sirven para medir aceleraciones de throughput en entornos MLX.
+- Despliegue en estaciones de trabajo sin GPU dedicada: al ejecutarse sobre Apple Silicon con MLX, permite inferencia local de un modelo de ~31,4B parámetros totales sin depender de CUDA.
+- Generación asistida de código y texto técnico en local: el modelo de lenguaje denso de 29,6B puede usarse para tareas de generación de texto y código, aunque no se han publicado benchmarks específicos en la información disponible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas de fidelidad de la conversión: degradación de perplejidad evitada del +3,1 % al +3,7 % respecto a una re-cuantización PTQ ingenua, error RMS relativo verificado < 1 % en scales y biases, y ~0,5 % de redondeo medio relativo al pasar scales de FP16 a BF16.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo reporta métricas de fidelidad de la conversión: degradación de perplejidad del +3,1% al +3,7% evitada frente a re-cuantización PTQ ingenua, error relativo RMS inferior al 1% en escalas y sesgos, y ~0,5% de error medio relativo por redondeo a `bfloat16` (1 ULP de BF16).
 
 ## Requisitos de hardware
 
-- Peso objetivo: 17,40 GB (16,21 GiB) en cuatro shards safetensors; con el borrador DFlash-2 (1,87 GB / 1,74 GiB) el total combinado es de 19,28 GB (~17,95 GiB).
-- Caché KV: ~1,74 GB a 128K de contexto en BF16 completo.
-- Plataforma objetivo: Apple Silicon con `mlx-vlm` u oMLX 0.8.7+ y `mlx 0.32.5+`; los kernels Q4 `gs=64` del Neural Accelerator requieren Apple M5.
-- VRAM/unified memory estimada: no disponible de forma explícita; por el tamaño de pesos y caché KV, se necesita un equipo con al menos ~20 GB de memoria unificada para pesos más borrador, más margen para activaciones y contexto.
-- GPU recomendadas: no disponible para GPUs NVIDIA/AMD; el formato MLX está orientado a Apple Silicon.
-- Opciones de despliegue: `mlx-vlm`, oMLX 0.8.7+, y el borrador DFlash-2 para decodificación especulativa. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/unified memory estimada: 17,40 GB (16,21 GiB) de pesos objetivo + 1,87 GB (1,74 GiB) del drafter DFlash-2 = 19,28 GB (~17,95 GiB) combinados, más ~1,74 GB de cache KV a 128K de contexto en BF16 completo.
+- GPU recomendadas: Apple Silicon con Neural Accelerator, específicamente Apple M5 para los kernels Q4 `gs=64` de prefill. No se mencionan GPU NVIDIA (A100, H100, RTX 4090) porque el formato es MLX.
+- Cabe en GPU de consumo: sí, en equipos Apple Silicon con memoria unificada suficiente (el repo combinado ronda los 19,3 GB, por lo que se requiere un Mac con al menos 24-32 GB de memoria unificada para operar con holgura).
+- Opciones de despliegue: oMLX 0.8.7+, mlx-vlm, mlx 0.32.5+. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / plataforma | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit (este) | 29,6B + ~1,8B vision | 1M+ tokens | MLX 4-bit, Apple Silicon | Apache 2.0 | Repack QAD bit-exacto con kernels NAX M5 y DFlash-2 |
-| meta-models/Muse-Glimmer-1.5-30B-INT4 | 29,6B + ~1,8B vision | 1M+ tokens | Checkpoint original de Meta, `fractional_q4` gs=256 | No disponible en la información | Fuente del repack; no optimizado para MLX |
-| meta-models/Muse-Glimmer-1.5-30B | 29,6B + ~1,8B vision | 1M+ tokens | BF16 sin cuantizar | No disponible en la información | Modelo base completo, mayor huella de memoria |
+| seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit | 29,6B + ~1,8B vision | 128K | MLX 4-bit (gs=64) | apache-2.0 | Repack bit-exacto QAD para Apple Silicon, 17,40 GB |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | 29,6B + ~1,8B vision | no disponible | INT4 `fractional_q4` gs=256 | apache-2.0 | Checkpoint oficial de Meta, base del repack |
+| seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit | 29,6B + ~1,8B vision | no disponible | MLX 6-bit + BF16 vision | apache-2.0 | Hermano de 6 bits casi sin pérdida, 27,17 GB |
+| seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit | drafter de 1,87 GB | no disponible | MLX 4-bit | apache-2.0 | Drafter DFlash-2 emparejado para decodificación especulativa |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+No se han proporcionado modelos comparables de otros fabricantes en la información disponible.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se documenta; como modelo generativo de 30B, debe asumirse riesgo estándar en producción.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingüe.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y el checkpoint INT4 de Meta se listan sin licencia explícita en la información disponible, por lo que conviene verificar los términos upstream antes de desplegar.
-- El repack está orientado exclusivamente a Apple Silicon (MLX); no es directamente utilizable en vLLM, llama.cpp ni GPUs NVIDIA sin conversión adicional.
-- Los kernels NAX `gs=64` y la poda `DraftVocabulary` requieren Apple M5 y oMLX 0.8.7+ / `mlx 0.32.5+`; en hardware anterior se pierde parte de la optimización.
-- La conversión de scales y biases de FP16 a BF16 introduce ~0,5 % de redondeo medio relativo (1 ULP de BF16), aunque el error RMS relativo verificado es < 1 %.
-- El modelo no tiene descargas ni likes registrados en el momento de la ficha (0/0), lo que indica que es un repack reciente sin validación comunitaria extensa.
-- El recuento de parámetros no está verificado por la plataforma; el tamaño de pesos y la VRAM no deben inferirse únicamente del alcance del recuento.
+- Exclusivo para Apple Silicon y el stack MLX (oMLX, mlx-vlm); no es desplegable directamente en CUDA, vLLM, llama.cpp ni Ollama.
+- Requiere versiones mínimas de runtime: oMLX 0.8.7+ y mlx 0.32.5+ para aprovechar los kernels NAX y la poda de `DraftVocabulary`.
+- Las escalas y sesgos se convierten de `float16` a `bfloat16`, con ~0,5% de error medio relativo (1 ULP de BF16); la model card lo describe como casi sin pérdida, pero no es una conversión exacta en esos tensores.
+- La cuantización a 4 bits del language model implica una pérdida de precisión intrínseca frente al modelo en BF16, aunque se evita la degradación adicional de la re-cuantización PTQ.
+- Los idiomas soportados no están declarados, por lo que no se puede garantizar cobertura multilingüe.
+- No hay benchmarks publicados de MMLU, HumanEval, GSM8K ni similares en la información disponible, lo que impide validar el rendimiento real frente a alternativas.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Licencia apache-2.0, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base de Meta (`meta-models/Muse-Glimmer-1.5-30B`) antes de producción.
+- El recuento de parámetros del repositorio está marcado como no verificado en la información de Hugging Face; el tamaño de 29,6B proviene de la model card.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAD-INT4-MLX-4bit
-- Borrador DFlash-2 emparejado: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
-- Checkpoint base INT4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Checkpoint base BF16 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Modelo base oficial: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Modelo base sin cuantizar: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Drafter DFlash-2 emparejado: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-QAT-INT4-DFlash2-MLX-4bit
+- Hermano de 6 bits: https://huggingface.co/seudonym/Muse-Glimmer-1.5-30B-oQ6e-MLX-6bit
+- Colección completa: https://huggingface.co/collections/seudonym/muse-glimmer-15-30b-mlx-dflash-2-6b25cda7faec90e5a1c9dd13
 - Paper del Perception Encoder: https://arxiv.org/abs/2504.13181
-- Paper de referencia sobre cuantización KV: https://arxiv.org/abs/2609.19969
-- Script de conversión incluido en el repositorio: `convert_glimmer15_mlx.py`
+- Paper referenciado en las etiquetas: https://arxiv.org/abs/2609.19969
+- Script de conversión: `convert_glimmer15_mlx.py` (incluido en el repositorio)

@@ -2,108 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-dondon-GGUF es una colección de cuantizaciones GGUF de baja precisión del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario kaitchup. Se trata de un modelo de tipo Mixture of Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura del modelo base. El objetivo de esta publicación es ofrecer versiones comprimidas que permitan ejecutar el modelo en GPU de consumo y en configuraciones con VRAM limitada mediante llama.cpp y kaiLLM.
+Qwen4-35B-A3B-dondon-GGUF es una coleccion de cuantizaciones GGUF de baja precision del modelo Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros con aproximadamente 3.000 millones de parametros activos por token. La publica el usuario kaitchup dentro de su proyecto "dondon", orientado a ofrecer versiones cuantizadas de precision mixta para llama.cpp y kaiLLM.
 
-La propuesta técnica se basa en cuantización de precisión mixta por capa: cada capa utiliza un formato GGML seleccionado según su presupuesto de tamaño, con escalas y capas densas ajustadas de extremo a extremo frente a la referencia BF16. El embedding de tokens (`token_embd.weight`, 1,02 GB) se mantiene sin cuantizar en BF16 y puede descargarse a CPU. Se ofrecen cinco checkpoints de 7,99 GB a 23,98 GB en GPU, empaquetados en el formato GGUF dividido en dos shards de Unsloth, con una tabla de n-gramas Engram de 11,52 GB en IQ4_NL y un encoder de visión separado.
+El objetivo es reducir el peso en VRAM del modelo base hasta rangos de 8 a 24 GB en GPU, manteniendo la mayor fidelidad posible frente a BF16. Para ello se aplica una asignacion de precision por capa (mixed-precision GGML) ajustada de extremo a extremo contra el modelo en BF16, manteniendo `token_embd.weight` sin cuantizar (1,02 GB en BF16) y separando el codificador de vision, el borrador MTP y la tabla Engram (n-gram) en ficheros independientes.
 
-La relevancia actual radica en que permite desplegar un modelo MoE de 35B en hardware de consumo (por ejemplo, GPUs de 12-24 GB de VRAM) con pérdidas de calidad acotadas y medibles, algo crítico para desarrolladores que necesitan evaluar modelos grandes sin acceso a infraestructura de centro de datos.
+Es relevante porque permite ejecutar un MoE de 35B en GPU de consumo (por ejemplo, 12 GB o 16 GB de VRAM) con perdidas medidas frente a BF16, y porque el autor publica evaluaciones held-out detalladas (KL@10, EAR@10 y GPQA Diamond) para cada checkpoint, algo poco habitual en cuantizaciones comunitarias.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer; arquitectura exacta no disponible |
-| Parámetros totales | 56.376.690.560 (según metadatos del Hub) |
-| Parámetros activos | Aproximadamente 3.000 millones (según nomenclatura A3B) |
+| Arquitectura | Mezcla de expertos (MoE), transformer; el modelo base es Qwen4-35B-A3B |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B |
+| Parametros activos | Aproximadamente 3.000 millones (segun la denominacion A3B del modelo base) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | IQ2_XXS, IQ2_XS, Q2_K_S, Q3_K_S, Q5_K_S (precisión mixta por capa); embedding en BF16; Engram en IQ4_NL; MTP en Q8_0 |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | IQ2_XXS, IQ2_XS, Q2_K_S, Q3_K_S, Q5_K_S (precision mixta por capa); `token_embd` en BF16; MTP en Q8_0; Engram en IQ4_NL (intercambiable por Q5_1, Q8_0 o BF16) |
+| Idiomas soportados | No disponibles |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dividido en 2 shards, layout de Unsloth) |
+| Formato de pesos | GGUF (split en 2 shards, layout de Unsloth); mmproj de vision en GGUF BF16; MTP drafter en GGUF Q8_0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un modelo de lenguaje de arquitectura Mixture of Experts con 56.376 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La model card de esta cuantización no detalla la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO; esos datos corresponden al modelo base y no están disponibles en la información proporcionada.
+El modelo base Qwen4-35B-A3B es un transformer con arquitectura de mezcla de expertos (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La cuantizacion dondon no modifica la arquitectura: cada capa recibe un formato GGML de precision mixta elegido segun su presupuesto de tamano, y las escalas y capas densas se ajustan de extremo a extremo contra el modelo en BF16.
 
-La innovación técnica de esta publicación reside en la cuantización de precisión mixta por capa: cada capa usa un formato GGML distinto elegido para ajustarse a un presupuesto de tamaño, con escalas y capas densas optimizadas de extremo a extremo contra la referencia BF16. Además, el checkpoint incluye un borrador MTP (Multi-Token Prediction) integrado en Q8_0 de 0,92 GB para decodificación especulativa, una tabla Engram de n-gramas de 11,52 GB en IQ4_NL (intercambiable por Q5_1, Q8_0 o BF16) y un encoder de visión separado en BF16 de 0,90 GB. El embedding de tokens se mantiene en BF16 (1,02 GB) y puede descargarse a CPU con `-ot token_embd.weight=CPU` en llama.cpp.
+Elementos tecnicos destacables del paquete:
+
+- `token_embd.weight` (1,02 GB) se mantiene sin cuantizar en BF16 y puede descargarse a CPU con `-ot token_embd.weight=CPU` en llama.cpp.
+- Se incluye un MTP (multi-token prediction) en Q8_0 de 0,92 GB para decodificacion especulativa, y un drafter MTP independiente opcional de 2,01 GB.
+- Se empaqueta una tabla Engram (n-gram) de 11,52 GB en IQ4_NL procedente de Unsloth, intercambiable por Q5_1, Q8_0 o BF16.
+- El codificador de vision (`mmproj-BF16.gguf`, 0,90 GB) se distribuye por separado.
+- El autor indica que los checkpoints IQ2_XXS (8 GB) e IQ2_XS (10 GB) no se actualizaron y no los recomienda para tareas agenticas; Q2_K_S (12 GB) y Q3_K_S (16 GB) si recibieron mejor asignacion de bits y ajuste de extremo a extremo.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto en inglés y multilingüe (según la evaluación de la model card, que incluye texto web en inglés y multilingüe).
-- Razonamiento avanzado, con evaluación específica en GPQA Diamond.
-- Generación de código, incluyendo código de generación de vóxeles 3D (conjunto `voxel-dev`).
-- Razonamiento matemático y seguimiento de instrucciones.
-- Conversación multi-turno (pipeline `conversational`).
-- Capacidades de agente y razonamiento multi-paso, con evaluación en el conjunto `hc2-L` de razonamiento difícil y código agéntico.
-- Capacidades de visión mediante el encoder `mmproj-BF16.gguf` separado (0,90 GB).
-- Decodificación especulativa mediante el borrador MTP integrado (Q8_0) o el borrador independiente `mtp-Qwen4-35B-A3B-Q8_0.gguf` (2,01 GB).
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y resolucion de problemas: el autor evalua checkpoints en tareas de razonamiento extendido y GPQA Diamond.
+- Generacion de codigo, incluida generacion de codigo de vóxeles 3D (`voxel-dev` en la evaluacion del autor).
+- Matematicas e instrucciones complejas (conjuntos `hc2` y `hc2-L` de la evaluacion).
+- Capacidades multimodales: se distribuye un codificador de vision `mmproj-BF16.gguf` (0,90 GB) para entrada de imagenes en llama.cpp.
+- Decodificacion especulativa mediante MTP (multi-token prediction) integrado en Q8_0 o drafter independiente.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Soporte de tool calling y agentes: no consta explicitamente en la informacion disponible; el autor advierte que los checkpoints IQ2 no se recomiendan para tareas agenticas, lo que sugiere que los de mayor precision si se usan en ese contexto.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de modelos grandes en GPU de consumo: con el checkpoint IQ2_XXS (7,99 GB en GPU) o Q2_K_S (12,00 GB en GPU), un desarrollador puede probar un MoE de 35B en una RTX 4090 o en una GPU de 16 GB, algo inviable con pesos en BF16.
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno (pipeline `conversational`) y razonamiento multi-paso; la ventana de contexto no está especificada, por lo que debe verificarse antes de desplegar.
-- Generación de código en producción: el modelo se evalúa en código agéntico (`hc2-L`) y generación de código de vóxeles 3D (`voxel-dev`), lo que permite integrarlo en pipelines de asistencia de código con llama.cpp.
-- Razonamiento matemático y científico: la evaluación en GPQA Diamond (hasta 88,1% en Q2_K_S) indica capacidad para preguntas de nivel posgrado; útil en herramientas de apoyo a investigación.
-- Despliegue en entornos con VRAM limitada: los checkpoints de 7,99-15,99 GB permiten servir el modelo en servidores con una sola GPU de 16-24 GB usando llama.cpp o kaiLLM.
-- Procesamiento multimodal: con el encoder de visión `mmproj-BF16.gguf` (0,90 GB) se pueden añadir capacidades de visión a un pipeline de texto existente.
-- Decodificación especulativa para reducir latencia: el borrador MTP integrado (Q8_0) o el independiente (2,01 GB) permiten acelerar la inferencia en llama.cpp.
-- Ajuste fino o destilación sobre modelos cuantizados: la disponibilidad de cinco niveles de cuantización con métricas de fidelidad (KL@10, EAR@10) facilita elegir el punto de equilibrio entre tamaño y calidad.
+- Ejecucion local de un MoE de 35B en GPU de consumo: con el checkpoint Q2_K_S (12,00 GB en GPU) o Q3_K_S (15,99 GB en GPU) se puede servir el modelo en tarjetas de 16 GB o 24 GB con llama.cpp, manteniendo una fidelidad frente a BF16 medida (EAR@10 del 86,37% en `hc2` para Q2_K_S).
+- Asistente de programacion en estacion de trabajo: el modelo base es un MoE con unos 3.000 millones de parametros activos, lo que reduce el coste por token; con Q3_K_S o Q5_K_S se puede integrar en editores o CLIs locales usando llama.cpp y el drafter MTP para acelerar la generacion.
+- Analisis de imagenes en local: cargando `mmproj-BF16.gguf` junto al checkpoint se habilita entrada multimodal para tareas como descripcion de capturas, extraccion de texto de imagenes o revision de diagramas, sin salir del entorno local.
+- Evaluacion y comparacion de cuantizaciones: el paquete incluye heatmaps de precision por capa y metricas held-out (KL@10, EAR@10, GPQA Diamond), lo que permite a un equipo de investigacion medir el impacto de la cuantizacion en su propia carga de trabajo antes de elegir checkpoint.
+- Despliegue con descarga parcial de pesos a CPU: gracias a `-ot token_embd.weight=CPU` y a la separacion de la tabla Engram y del MTP, se puede ajustar el reparto GPU/CPU para encajar el modelo en memorias limitadas.
+- Generacion de codigo 3D/voxel: el autor evalua explicitamente `voxel-dev`; un estudio o proyecto de generacion de escenas voxel puede usar el checkpoint Q3_K_S o Q5_K_S como generador local.
+- Procesamiento por lotes de texto en ingles y multilingue: la evaluacion del autor cubre siete lenguajes naturales y cinco lenguajes de programacion, por lo que el modelo es apto para tareas de clasificacion, resumen o extraccion en varios idiomas, aunque los idiomas concretos no se detallan.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona evaluación held-out frente a BF16 con KV cache en BF16 y Engram en BF16. KL@10 y EAR@10 miden la concordancia con BF16 en razonamiento, código, matemáticas, seguimiento de instrucciones, conversación, libros y texto web en inglés y multilingüe (`hc2`), razonamiento difícil y código agéntico extendido (`hc2-L`), y generación de código de vóxeles 3D (`voxel-dev`).
+Datos publicados por el autor en la model card (evaluacion held-out frente a BF16, con KV cache en BF16 y Engram en BF16):
 
-| Checkpoint | On-GPU GB | Shard 1 GB (sin Engram) | `hc2` KL@10 ↓ | `hc2` EAR@10 ↑ | `hc2-L` EAR@10 ↑ | `voxel-dev` EAR@10 ↑ | GPQA Diamond (%) ↑ |
+| Checkpoint | On-GPU GB | Shard 1 GB (sin Engram) | `hc2` KL@10 (menor mejor) | `hc2` EAR@10 | `hc2-L` EAR@10 | `voxel-dev` EAR@10 | GPQA Diamond (%) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| dondon IQ2_XXS | 7,99 | 9,92* | 0,3170 | 81,15% | 80,73% | 85,18% | 73,2 |
-| dondon IQ2_XS | 9,99 | 11,92* | 0,2160 | 84,83% | 84,36% | 88,95% | 81,8 |
-| dondon Q2_K_S | 12,00 | 13,93* | 0,2176 | 86,37% | 85,71% | 90,63% | 88,1 |
-| dondon Q3_K_S | 15,99 | 17,92* | 0,1046 | 90,57% | 89,97% | 93,83% | 87,4 |
-| dondon Q5_K_S | 23,98 | 25,91* | 0,0513 | 93,65% | 93,10% | 95,99% | 87,9 |
-| chimachima IQ2_XXS | 8,00 | 9,93* | 0,1957 | 85,81% | 85,21% | 87,80% | 80,6 |
-| chimachima IQ2_XS | 9,92 | 11,85* | 0,2249 | 86,62% | 85,93% | 89,36% | 82,8 |
-| chimachima Q2_K_S | 11,92 | 13,85* | 0,1530 | 89,21% | 88,49% | 91,85% | 85,4 |
-| chimachima Q3_K_S | 15,92 | 17,85* | 0,0879 | 92,1... (dato truncado en la información disponible) | | | |
+| dondon IQ2_XXS | 7,99 | 9,92 | 0,3170 | 81,15% | 80,73% | 85,18% | 73,2 |
+| dondon IQ2_XS | 9,99 | 11,92 | 0,2160 | 84,83% | 84,36% | 88,95% | 81,8 |
+| dondon Q2_K_S | 12,00 | 13,93 | 0,2176 | 86,37% | 85,71% | no disponible en el extracto | no disponible en el extracto |
 
-Nota: los datos de la fila `chimachima Q3_K_S` están incompletos en la información proporcionada. El asterisco indica archivos que incluyen pesos MTP (`blk.40`).
+Notas: "On-GPU GB" excluye `token_embd.weight` (1,02 GB en BF16), la tabla Engram externa y los pesos MTP. El autor indica que evaluo 15 GGUFs de Qwen4 frente a BF16 procesando 12,6 millones de tokens por fichero, en siete lenguajes naturales y cinco lenguajes de programacion. Los resultados completos de Q3_K_S y Q5_K_S no aparecen en el extracto disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: de 7,99 GB (IQ2_XXS) a 23,98 GB (Q5_K_S) en GPU, excluyendo el embedding BF16 (1,02 GB, descargable a CPU), el Engram (11,52 GB) y el MTP (0,92 GB integrado o 2,01 GB separado).
-- GPU recomendadas: RTX 4090 (24 GB) para Q5_K_S; RTX 4080/4070 Ti (16 GB) para Q3_K_S; RTX 4060 Ti (16 GB) o RTX 4070 (12 GB) para Q2_K_S; GPUs de 8-10 GB para IQ2_XXS/IQ2_XS.
-- Cabe en GPU de consumo: sí, desde el checkpoint IQ2_XXS (7,99 GB) hasta Q5_K_S (23,98 GB), según el modelo de GPU.
-- Opciones de despliegue: llama.cpp y kaiLLM. La model card recomienda kaiLLM con el checkpoint `chimachima` para mayor precisión y velocidad en inferencia por lotes.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. La decodificación especulativa mediante MTP integrado o separado está orientada a reducir latencia.
+- VRAM en GPU por checkpoint (excluyendo `token_embd`, Engram y MTP): IQ2_XXS 7,99 GB; IQ2_XS 9,99 GB; Q2_K_S 12,00 GB; Q3_K_S 15,99 GB; Q5_K_S 23,98 GB.
+- Tamano de descarga del shard 1 (incluye `token_embd` BF16 y MTP Q8_0): 9,92 GB (IQ2_XXS), 11,92 GB (IQ2_XS), 13,93 GB (Q2_K_S), 17,92 GB (Q3_K_S), 25,91 GB (Q5_K_S).
+- Shard 2 (tabla Engram IQ4_NL): 11,52 GB en todos los checkpoints; intercambiable por Q5_1, Q8_0 o BF16.
+- Ficheros adicionales: `mmproj-BF16.gguf` 0,90 GB (vision) y drafter MTP independiente 2,01 GB (opcional).
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por los tamanos, Q2_K_S y Q3_K_S encajan en GPUs de consumo de 16 GB y 24 GB respectivamente; IQ2_XXS e IQ2_XS encajan en GPUs de 8 GB y 10 GB, aunque el autor no las recomienda para tareas agenticas.
+- Opciones de despliegue: llama.cpp y kaiLLM. El autor recomienda, si se puede usar kaiLLM, el checkpoint chimachima (`kaitchup/Qwen4-35B-A3B-chimachima-kaiPTQ`), mas preciso y rapido en inferencia por lotes con el mismo tamano en GPU.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-dondon-GGUF (este) | 56,4B totales / ~3B activos | No disponible | Apache 2.0 | Hugging Face, llama.cpp, kaiLLM | Cuantización mixta por capa, 5 checkpoints (7,99-23,98 GB) |
-| Qwen4-35B-A3B-chimachima-kaiPTQ | 56,4B totales / ~3B activos | No disponible | Apache 2.0 | Hugging Face | Misma base, más preciso y rápido en inferencia por lotes con kaiLLM |
-| Unsloth Qwen4-35B-A3B-GGUF (UD-*) | 56,4B totales / ~3B activos | No disponible | Apache 2.0 | Hugging Face | Formato GGUF estándar de Unsloth; embedding en IQ4_NL (0,29 GB) |
-| ISTA-DASLab GSQ-RCO | 56,4B totales / ~3B activos | No disponible | No disponible | Hugging Face | Cuantización alternativa de la misma base |
+| Qwen4-35B-A3B-dondon (este) | 35B MoE (~3B activos) | No disponible | Apache 2.0 | GGUF cuantizado (precision mixta) | Multiples checkpoints de 8 a 24 GB en GPU; evaluacion KL/EAR y GPQA publicada |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE (~3B activos) | No disponible | Apache 2.0 | Safetensors (BF16) | Referencia de calidad; requiere mucha mas VRAM |
+| kaitchup/Qwen4-35B-A3B-chimachima-kaiPTQ | 35B MoE (~3B activos) | No disponible | Apache 2.0 | kaiPTQ (kaiLLM) | Segun el autor, mas preciso y rapido en inferencia por lotes que dondon al mismo tamano en GPU |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B MoE (~3B activos) | No disponible | Apache 2.0 | GGUF (UD-*) | Fuente de la tabla Engram IQ4_NL; `token_embd` en IQ4_NL (0,29 GB) |
 
 ## Limitaciones y advertencias
 
-- Los checkpoints IQ2_XXS (8 GB) e IQ2_XS (10 GB) no están actualizados y no se recomiendan para tareas agénticas, según la model card.
-- La cuantización de baja precisión introduce degradación medible: el KL@10 frente a BF16 es de 0,3170 en IQ2_XXS frente a 0,0513 en Q5_K_S.
-- La tabla Engram (11,52 GB) es un componente adicional que debe descargarse y gestionarse aparte; su omisión o sustitución afecta al rendimiento.
-- El embedding de tokens se mantiene en BF16 (1,02 GB); si no se descarga a CPU, consume VRAM adicional.
-- La evaluación de la model card es del propio autor; se recomienda validar los números antes de confiar en ellos, tal como indica el propio autor.
-- No hay información sobre sesgos, idiomas soportados ni longitud de contexto en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse la licencia del modelo base Qwen/Qwen4-35B-A3B.
-- El tamaño total del repositorio es de 248,8 GB, lo que implica un coste de almacenamiento y descarga considerable si se quieren todos los checkpoints.
+- Los checkpoints IQ2_XXS (8 GB) e IQ2_XS (10 GB) no se actualizaron con el ajuste de extremo a extremo y el autor no los recomienda para tareas agenticas.
+- La cuantizacion de baja precision introduce degradacion medible: KL@10 de 0,3170 y EAR@10 de 81,15% en IQ2_XXS frente a valores de Q2_K_S (KL@10 0,2176, EAR@10 86,37%).
+- La tabla Engram (11,52 GB en IQ4_NL) se descarga aparte y ocupa mas que varios de los checkpoints; hay que planificar el almacenamiento y la memoria en consecuencia.
+- El modelo base no publica en esta informacion datos sobre sesgos, idiomas soportados ni riesgo de alucinacion; no disponibles.
+- La licencia Apache 2.0 permite uso comercial, pero se hereda del modelo base Qwen/Qwen4-35B-A3B; conviene verificar las condiciones del modelo base antes de produccion.
+- El autor advierte explicitamente: "probar el modelo uno mismo antes de confiar en sus numeros".
+- El tamano del repo es de 328,4 GB, lo que implica un coste de descarga y almacenamiento considerable si se quieren todos los checkpoints.
+- La evaluacion se realizo con KV cache en BF16 y Engram en BF16; configuraciones distintas (por ejemplo, KV cache cuantizada) pueden degradar los resultados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kaitchup/Qwen4-35B-A3B-dondon-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Checkpoint chimachima (recomendado con kaiLLM): https://huggingface.co/kaitchup/Qwen4-35B-A3B-chimachima-kaiPTQ
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio kaiLLM: https://github.com/the-kaitchup/kaiLLM
+- Checkpoint chimachima (kaiPTQ): https://huggingface.co/kaitchup/Qwen4-35B-A3B-chimachima-kaiPTQ
 - GGUF de Unsloth (tabla Engram): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF/tree/main/engram
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- kaiLLM: https://github.com/the-kaitchup/kaiLLM
+- Guia de cuantizacion de Qwen4-35B-A3B: https://kaitchup.substack.com/p/qwen4-35b-a3b-quantization-guide
+- Comparativa de GGUFs y requisitos de VRAM: https://kaitchup.substack.com/p/qwen4-35b-a3b-gguf-vram-requirements-comparison
 - Newsletter del autor: https://kaitchup.substack.com/subscribe
 - Apoyo al autor: https://buymeacoffee.com/kaitchup
-- Paper arXiv 2505.22988: https://arxiv.org/abs/2505.22988
-- Paper arXiv 2406.11235: https://arxiv.org/abs/2406.11235
+- Papers referenciados en los tags: arxiv:2505.22988 y arxiv:2406.11235

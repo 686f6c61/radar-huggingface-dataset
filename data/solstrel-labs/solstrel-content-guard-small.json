@@ -5,7 +5,7 @@
   "author": "Solstrel-Labs",
   "url": "https://huggingface.co/Solstrel-Labs/solstrel-content-guard-small",
   "created_at": "2026-12-21T03:16:16.000Z",
-  "updated_at": "2026-12-21T03:49:48.000Z",
+  "updated_at": "2026-12-21T03:54:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -57,7 +57,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": 35746183,
   "parameters_human": "35.7M",

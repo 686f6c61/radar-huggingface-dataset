@@ -2,51 +2,60 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF es una cuantización comunitaria en formato GGUF del modelo DeepSeek-V4.1-Flash-1214, publicada por AtomicChat el 14 de diciembre de 2026. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE (mixture of experts) y 748.494.643.824 parámetros totales según los metadatos del Hub, orientado a ejecución local con llama.cpp y la aplicación Atomic Chat. El repositorio ocupa 902,1 GB e incluye múltiples recetas de cuantización (GSQ-RCO) con tablas Engram de precisión variable y un proyector de visión opcional.
+DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF es una cuantización en formato GGUF del modelo multimodal DeepSeek-V4.1-Flash-1214, publicada por AtomicChat para su ejecución local con llama.cpp y su aplicación Atomic Chat. El modelo base es un transformer de tipo Mixture of Experts (MoE) con capacidad image-text-to-text, es decir, acepta texto e imágenes como entrada y genera texto. Los pesos completos declarados en los metadatos del Hub suman 748.494.643.824 parámetros (unos 748,5 mil millones).
 
-La relevancia de esta publicación radica en que permite ejecutar localmente un modelo de casi 750.000 millones de parámetros mediante cuantizaciones agresivas de 2 a 3 bits por peso, con variantes que van de 222,88 GB a 303,70 GB en siete shards. El autor reporta métricas de acuerdo top-1 frente al modelo original en texto y código, así como pruebas de generación de texto en 8 × A100 80 GB con llama.cpp. La licencia declarada es MIT.
+La relevancia de esta publicación radica en que ofrece recetas de cuantización agresivas (de 1,75 a 2,80 bits por peso en el backbone) que reducen un modelo de este tamaño a entre 222,88 GB y 303,70 GB, repartidos en siete shards por descarga, lo que lo hace desplegable en nodos de 8 × A100 80 GB. La model card documenta métricas de acuerdo top-1 frente al modelo de referencia en texto y código, así como comparativas entre variantes de cuantización y precisión de la tabla Engram.
+
+La ficha se centra en la cuantización GGUF; los datos de entrenamiento, contexto nativo o benchmarks académicos del modelo base no están disponibles en la información proporcionada.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), multimodal image-text-to-text |
+| Arquitectura | Mixture of Experts (MoE) multimodal image-text-to-text (según tags) |
 | Parámetros totales | 748.494.643.824 (metadatos del Hub) |
 | Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa -c 8192) |
-| Tipos de cuantización | GSQ-RCO: IQ1_M, IQ2_XXS, IQ2_XS, Q2_K-Fast, con tablas Engram IQ4_NL, Q3_K y Q2_K; backbone entre 1,752 y 2,799 bits/peso |
+| Longitud de contexto | no disponible (el ejemplo de la model card usa `-c 8192`) |
+| Tipos de cuantización | IQ1_M, IQ2_XXS, IQ2_XS, Q2_K-Fast; tablas Engram en IQ4_NL, Q3_K y Q2_K |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (7 shards por variante) |
+| Formato de pesos | GGUF (llama.cpp), 7 shards por descarga; proyector de visión BF16 opcional |
+| Tamaño del repo | 902,1 GB |
+| Tamaño por descarga | 222,88 GB a 303,70 GB |
+| Bits por peso (backbone) | 1,752 a 2,799 |
+| Bits por peso (global) | 2,382 a 3,246 |
+| Cuantizado por | AtomicChat |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es deepseek-ai/DeepSeek-V4.1-Flash-1214, de arquitectura MoE según las etiquetas del repositorio, con capacidad multimodal image-text-to-text. La cuantización GSQ-RCO de AtomicChat separa el backbone del modelo de unas tablas denominadas Engram, que se cuantizan con precisión independiente (IQ4_NL, Q3_K o Q2_K). Cada descarga incluye su tabla Engram y consta de siete ficheros GGUF; el proyector de visión en BF16 y el modelo borrador DSpark son descargas opcionales separadas.
+La información disponible describe el modelo como un MoE multimodal con pipeline `image-text-to-text`. La cuantización emplea una receta denominada GSQ-RCO que combina cuantización del backbone con una tabla adicional llamada Engram, almacenada en precisiones independientes (IQ4_NL, Q3_K o Q2_K según la variante). El runtime de referencia es llama.cpp (build a1029209), con soporte de `--jinja`, flash attention (`-fa on`) y offload completo de capas (`-ngl 99`). La model card menciona además un modelo borrador opcional DSpark para decodificación especulativa y un proyector de visión BF16 separado para entrada de imagen.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO. El autor tampoco documenta innovaciones de inferencia más allá de la compatibilidad con decodificación especulativa mediante el borrador DSpark y el soporte de tablas Engram IQ4_NL en Maya DS4 r7. Las pruebas de generación de texto se realizaron con llama.cpp en el commit a1029209 sobre 8 × A100 80 GB.
+No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset, uso de RLHF/DPO ni innovaciones de atención del modelo base. La model card tampoco documenta el mecanismo interno de Engram ni el número de expertos o parámetros activos. Las métricas publicadas son de fidelidad de cuantización (acuerdo top-1 y KL p99 frente al modelo de referencia), no de rendimiento de tareas.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat, con plantilla Jinja (--jinja en llama-server).
-- Entrada de imágenes junto con texto (pipeline image-text-to-text), mediante el proyector de visión BF16 opcional.
-- Generación de código, con métricas de acuerdo top-1 reportadas específicamente para código.
+- Generación de texto conversacional en formato chat (soporte de plantilla Jinja mediante `--jinja`).
+- Entrada multimodal de imagen y texto mediante el proyector de visión BF16 opcional.
+- Generación de código, con métricas de acuerdo top-1 en código superiores al 88 % en todas las variantes.
 - Ejecución local en llama.cpp y en la aplicación Atomic Chat.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Decodificación especulativa opcional con el modelo borrador DSpark.
-- No se documentan capacidades de tool calling, agentes, modo de razonamiento con etiquetas think, audio ni multilingüismo.
+- Compatibilidad con endpoints (`endpoints_compatible` según tags).
+- Capacidades de tool calling, agentes, razonamiento multi-paso o modo thinking: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local con imágenes: el modelo acepta texto e imágenes en el mismo turno, por lo que puede describir capturas, diagramas o documentos escaneados sin salir del equipo, usando el proyector de visión BF16 junto con la cuantización elegida.
-- Generación de código en estaciones de trabajo con múltiples GPU: la variante IQ2_XS con Engram IQ4_NL obtiene el mayor acuerdo top-1 en código reportado (93,372 %), lo que la hace adecuada para autocompletado y revisión de código en entornos con 8 × A100 80 GB.
-- Despliegue en clústeres con VRAM limitada: la variante IQ2_XXS-Engram-Q3_K ocupa 222,88 GB, la más pequeña del repositorio, y permite servir el modelo en configuraciones de 4 a 8 GPU de 80 GB con cuantización de 2,382 bits/peso globales.
-- Procesamiento de documentos con texto e imagen: al combinar entrada multimodal y contexto configurable (el ejemplo usa 8192 tokens), puede extraer información de PDFs con gráficos o tablas en flujos internos de análisis documental.
-- Experimentación en investigación sobre cuantización extrema: las seis recetas publicadas con métricas de top-1 en texto y código y KL p99 permiten estudiar el compromiso entre tamaño, precisión de expertos y precisión de tablas Engram.
-- Servidor HTTP local compatible con API: llama-server expone el modelo en 127.0.0.1:8956 con --jinja, de modo que puede integrarse como backend de aplicaciones internas sin depender de servicios en la nube.
+- Despliegue local de un MoE de gran escala en nodos de 8 × A100 80 GB: la variante IQ2_XXS-Engram-Q3_K (222,88 GB) permite cargar el modelo completo con offload total en un nodo de 640 GB de VRAM, usando llama-server con `-ngl 99`.
+- Asistencia de código en entornos con requisitos de privacidad: la variante IQ2_XS con Engram IQ4_NL alcanza un 93,372 % de acuerdo top-1 en código, adecuada para autocompletado y generación de código sin salida a la nube.
+- Análisis de documentos con imágenes: el pipeline image-text-to-text y el proyector BF16 permiten extraer información de capturas, diagramas o documentos escaneados en flujos locales.
+- Chat conversacional multi-turno: la plantilla Jinja y el servidor compatible con API permiten integrar el modelo en aplicaciones de chat con historial, ajustando `-c` al presupuesto de memoria.
+- Evaluación de recetas de cuantización: las métricas top-1 y KL p99 por variante permiten a investigadores comparar el compromiso entre tamaño y fidelidad antes de elegir un despliegue.
+- Servicio de inferencia compatible con endpoints: los tags `endpoints_compatible` y el servidor HTTP de llama.cpp facilitan exponer el modelo tras una API interna.
+- Prototipado de agentes multimodales: la combinación de entrada de imagen y texto sirve para prototipos que requieren interpretar capturas y responder en texto, aunque el soporte de tool calling no está documentado.
 
 ## Benchmarks y rendimiento
 
-El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K), sino métricas de acuerdo top-1 frente al modelo original por variante de cuantización:
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí publica métricas de fidelidad de cuantización frente al modelo de referencia:
 
 | Descarga | Engram | Tamaño | Shards | Bits/peso backbone | Bits/peso global | Texto top-1 | Código top-1 |
 |---|---|---:|---:|---:|---:|---:|---:|
@@ -57,38 +66,33 @@ El autor no publica benchmarks estándar (MMLU, HumanEval, GSM8K), sino métrica
 | IQ2_XS | IQ4_NL | 292,17 GB | 7 | 2,632 | 3,123 | 88,980 % | 93,372 % |
 | Q2_K-Fast | IQ4_NL | 303,70 GB | 7 | 2,799 | 3,246 | 89,611 % | 93,344 % |
 
-El autor señala que IQ2_XXS con Engram Q3_K ahorra 8,60 GB frente a IQ1_M y mejora el acuerdo top-1 en 3,196 puntos en texto y 1,401 en código. La variante de 246,09 GB (IQ2_XS-Engram-Q2_K) ahorra 2,91 GB frente a IQ2_XXS con Engram IQ4_NL, con una mejora de 3,334 puntos en texto y 1,042 en código (intervalo de confianza pareado al 95 % de −0,554 a +2,614 puntos); el KL p99 en código sube de 1,775 a 1,857. No se han publicado resultados de benchmarks estándar en la información disponible.
+Comparativas declaradas en la model card: IQ2_XXS con Engram Q3_K ahorra 8,60 GB frente a IQ1_M y mejora el acuerdo top-1 en 3,196 puntos en texto y 1,401 en código. IQ2_XS con Engram Q2_K ahorra 2,91 GB frente a IQ2_XXS con Engram IQ4_NL, con un aumento de 3,334 puntos en texto y 1,042 en código (intervalo de confianza del 95 % emparejado de −0,554 a +2,614 puntos); el KL p99 en código sube de 1,775 a 1,857. La velocidad de inferencia no fue medida.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el tamaño de los pesos va de 222,88 GB a 303,70 GB, a lo que hay que sumar el contexto KV y el proyector de visión opcional. El autor indica que la RAM y VRAM en ejecución dependen del contexto y de las opciones de offload.
-- GPU recomendadas: el autor probó generación de texto en 8 × A100 80 GB (640 GB de VRAM agregada) con llama.cpp.
-- GPU de consumo: no cabe en ninguna GPU consumer individual; la variante más pequeña (222,88 GB) requiere repartir los shards entre varias GPU o usar offload a RAM del sistema.
-- Opciones de despliegue: llama.cpp (llama-server, probado en el commit a1029209), aplicación Atomic Chat y Maya DS4 r7 (con soporte de tablas Engram IQ4_NL). No se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput: no se han publicado; el autor indica explícitamente que la velocidad de inferencia no se ha medido y que "Fast" describe la receta de cuantización, no el rendimiento.
-- Comando de ejemplo del autor: llama-server -m ...-00001-of-00007.gguf -ngl 99 -fa on -c 8192 -np 1 --jinja.
+- VRAM estimada: entre 222,88 GB (IQ2_XXS-Engram-Q3_K) y 303,70 GB (Q2_K-Fast) solo para pesos; el consumo real de RAM y VRAM depende del contexto y de los ajustes de offload.
+- Configuración validada: 8 × A100 80 GB (640 GB totales) con llama.cpp build a1029209 y `-ngl 99`.
+- GPU recomendadas: nodos multi-GPU de clase A100/H100 80 GB; no cabe en GPU de consumo individual.
+- Proyector de visión BF16 opcional y modelo borrador DSpark opcionales, con tamaño no disponible.
+- Opciones de despliegue: llama.cpp (`llama-server`), aplicación Atomic Chat; se menciona una API externa (Uncensored API) para acceso gestionado.
+- Latencia y throughput: no disponibles; la model card indica explícitamente que la velocidad de inferencia no se ha medido.
+- Nota de compatibilidad: el runtime Maya DS4 r7 soporta tablas Engram IQ4_NL, pero no las variantes terminadas en `-Engram-Q3_K` y `-Engram-Q2_K`; estas últimas no se probaron de extremo a extremo en Maya.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214 (base) | 748,5 B | no disponible | referencia para las métricas top-1 | no disponible en esta ficha | Hugging Face (deepseek-ai) |
-| DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF (este) | 748,5 B | no disponible | 81,957–89,611 % texto top-1; 88,662–93,372 % código top-1 | MIT | Hugging Face, 36.553 descargas |
-| DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF | no disponible | no disponible | no disponible | no disponible | Hugging Face (AtomicChat) |
-| DeepSeek V4.1 Flash 1214 Uncensored vía API | no disponible | no disponible | no disponible | no disponible | aimlapi.com |
-
-No se dispone de datos de modelos de otros fabricantes para una comparativa homogénea; la comparación se limita a variantes del mismo modelo base y a la versión uncensored del mismo autor.
+No hay datos de modelos comparables en la información proporcionada. La única comparación interna disponible es entre las propias variantes de cuantización de esta publicación (ver tabla de benchmarks). En cuanto a alternativas publicadas por el mismo autor, la model card menciona DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF como variante sin censura, sin datos de parámetros ni rendimiento.
 
 ## Limitaciones y advertencias
 
-- Las cuantizaciones de 2 a 3 bits por peso implican pérdida de precisión: incluso la mejor variante en texto (Q2_K-Fast, 89,611 %) y en código (IQ2_XS, 93,372 %) se aleja del modelo original, y IQ1_M cae a 81,957 % en texto.
-- El autor no ha probado de extremo a extremo en Maya las carpetas con tablas Engram Q3_K y Q2_K, aunque verificó las cabeceras GGUF.
-- No hay datos sobre sesgos, idiomas soportados, riesgo de alucinación ni longitud de contexto máxima; la model card no los documenta.
-- La licencia MIT se declara en el repositorio de cuantización, pero no consta la licencia del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 en la información disponible; conviene verificarla antes de uso comercial.
-- El tamaño del repositorio (902,1 GB) y de cada descarga (222,88–303,70 GB) exige almacenamiento y ancho de banda considerables; cada variante requiere descargar los siete shards de una misma carpeta.
-- El proyector de visión y el borrador DSpark son descargas opcionales separadas; sin el proyector no hay capacidad de imagen.
-- No se han publicado mediciones de latencia ni throughput, por lo que no es posible estimar costes de producción a partir de la información disponible.
-- Existe una versión uncensored del mismo modelo publicada por el mismo autor; no debe confundirse con este repositorio.
+- La cuantización a 1,75-2,80 bits por peso en el backbone implica degradación medible: el acuerdo top-1 en texto cae hasta el 81,957 % en IQ1_M frente al 89,611 % de Q2_K-Fast.
+- La variante IQ2_XS-Engram-Q2_K tiene un intervalo de confianza del 95 % en código que cruza cero (−0,554 a +2,614 puntos), por lo que la mejora en código no es concluyente.
+- Las variantes `-Engram-Q3_K` y `-Engram-Q2_K` no están soportadas por Maya DS4 r7 y no se probaron de extremo a extremo en Maya.
+- La model card no documenta el comportamiento del modelo base en tareas de razonamiento, matemáticas o multilingüismo; no hay datos de idiomas soportados.
+- No se documenta soporte de tool calling ni de agentes; no asumir su disponibilidad en producción.
+- El tamaño de descarga (222-304 GB) y el repo (902,1 GB) exigen infraestructura multi-GPU y almacenamiento considerable; no es viable en equipos de consumo.
+- Licencia MIT según los metadatos, pero la model card no detalla condiciones adicionales del modelo base ni del proyector de visión; conviene verificar la licencia del modelo base antes de uso comercial.
+- La model card incluye enlaces de afiliación y promoción de servicios externos; no constituyen documentación técnica.
+- No hay datos de sesgos conocidos ni de tasas de alucinación.
 
 ## Enlaces
 
@@ -96,9 +100,10 @@ No se dispone de datos de modelos de otros fabricantes para una comparativa homo
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-deepseek-locally
 - Aplicación Atomic Chat: https://atomic.chat/
-- Discord de Atomic Chat: https://discord.gg/8wGSsvmg4V
-- GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- X de Atomic Chat: https://x.com/atomic_chat_hq
-- Variante uncensored en Hugging Face: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF
-- API de la variante uncensored: https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
-- llama.cpp (commit de referencia): https://github.com/ggml-org/llama.cpp/tree/a10292098171621ff1daae85e880f6db0c0aeea4
+- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
+- Discord: https://discord.gg/8wGSsvmg4V
+- X (Twitter): https://x.com/atomic_chat_hq
+- Variante sin censura: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1017-Uncensored-GSQ-RCO-GGUF
+- API gestionada: https://aimlapi.com/uncensored-ai-api
+- llama.cpp (build de referencia): https://github.com/ggml-org/llama.cpp/tree/a10292098171621ff1daae85e880f6db0c0aeea4
+- Proyector de visión BF16: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GSQ-RCO-GGUF/resolve/main/mmproj-DeepSeek-V4.1-Flash-1214-BF16.gguf

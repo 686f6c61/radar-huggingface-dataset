@@ -25,11 +25,11 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 307,
+  "downloads_30d": 522,
   "trending_score": 0,
   "parameters": 34660608768,
   "parameters_human": "34.66B",
-  "storage_bytes": 17621436874,
+  "storage_bytes": 17621028571,
   "storage_human": "17.6 GB",
   "context_length": null,
   "base_model": "ornith-ai/Ornith-1.5-35B-A3B",

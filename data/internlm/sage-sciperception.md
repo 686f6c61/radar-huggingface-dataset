@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Sage-SciPerception (书生·元征) es una coleccion de proyectores cientificos desarrollada por InternLM que conecta representaciones de datos cientificos con el espacio de entrada de modelos de lenguaje. No es un modelo generativo autonomo, sino un conjunto de modulos que transforman estructuras cristalinas, espectros, secuencias biologicas y biosenales en tokens comprensibles para un LLM, permitiendo analisis en lenguaje natural y respuestas cientificas estructuradas.
+Sage-SciPerception (书生·元征) es un conjunto de proyectores multimodales desarrollados por InternLM que conectan representaciones cientificas con el espacio de entrada de modelos de lenguaje. No es un modelo de lenguaje en si, sino una coleccion de checkpoints que traducen senales cientificas —estructuras cristalinas en formato CIF, espectros (IR, Raman, UV-Vis), secuencias de proteinas y RNA, y bioseriales como ECG— a tokens que un LLM puede procesar en lenguaje natural.
 
-El repositorio acompana al informe tecnico Sage S2.1 Flash y se organiza por modalidad, tarea y version del modelo de lenguaje asociado. Cada checkpoint incluye en su `config.json` el modelo de lenguaje compatible y la representacion de entrada esperada. Las tareas cubiertas incluyen prediccion de propiedades de materiales, etiquetado de secuencias biomoleculares, identificacion de estructura molecular a partir de espectros y clasificacion de senales fisiologicas.
+El repositorio acompana al informe tecnico Sage S2.1 Flash (arXiv:2611.21072) y se publica bajo licencia Apache 2.0 con soporte para ingles y chino. Cada proyector esta indexado por modalidad, tarea y version del modelo de lenguaje compatible (en los ejemplos publicados, glm-5.3-flash), lo que permite acoplar percepcion cientifica a distintos backbones sin reentrenar el LLM.
 
-El proyecto se distribuye bajo licencia Apache 2.0, con pesos en formato safetensors y un tamano de repositorio de aproximadamente 0,2 GB, lo que refleja que los proyectores son modulos ligeros acoplados a un LLM externo. La documentacion indica que se iran anadiendo modalidades, tareas y versiones de modelos compatibles de forma continua.
+Su relevancia actual radica en que cubre tareas de percepcion cientifica que los LLM estandar no pueden abordar directamente (prediccion de energia de formacion, identificacion de estructura molecular a partir de espectros, clasificacion de ECG, etiquetado de sitios de interfaz proteina-proteina), con metricas publicadas por checkpoint y un framework de inferencia documentado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Proyectores multimodales acoplados a un LLM (no se especifica la arquitectura interna del proyector) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en, zh |
+| Arquitectura | Proyectores multimodales sobre LLM backbone (no disponible la arquitectura interna del proyector) |
+| Parametros totales | No disponible (repo de 1.1 GB en total, repartido entre multiples proyectores) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (con `config.json` por checkpoint) |
+| Formato de pesos | safetensors (PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Sage-SciPerception se compone de proyectores entrenados que mapean representaciones cientificas al espacio de entrada de un modelo de lenguaje. Cada proyector esta asociado a una modalidad concreta (estructura cristalina en formato CIF, espectros IR/Raman/UV-Vis, secuencias de proteinas, senales ECG) y a una tarea especifica. El diseno modular permite sustituir o ampliar proyectores sin reentrenar el LLM subyacente, y los checkpoints publicados estan vinculados a la version glm-5.3-flash del modelo de lenguaje segun las rutas del repositorio.
+Sage-SciPerception se estructura como una familia de proyectores entrenados que mapean representaciones cientificas al espacio de entrada de un modelo de lenguaje. Cada checkpoint incluye un `config.json` que registra el modelo de lenguaje compatible y la representacion de entrada esperada. Los proyectores se organizan por modalidad (CIF, protein-seq, spectra, ECG), tarea (JARVIS-DFT, MPBind, QM9S, SciTS PHU01) y version del LLM backbone (glm-5.3-flash en los ejemplos publicados).
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Se enlaza un dataset de entrenamiento (`internlm/Sage-SciPerception-Training`) y un informe tecnico (arXiv:2611.21072), pero la informacion proporcionada no incluye esos detalles. No se documentan innovaciones de decodificacion especulativa ni mecanismos de atencion alternativos.
+El entrenamiento se apoya en el dataset publicado en `internlm/Sage-SciPerception-Training`. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica la innovacion tecnica concreta del proyector (tipo de capa, dimension de proyeccion, mecanismo de alineamiento). El proyecto se presenta como un framework en expansion continua de modalidades, tareas y versiones de LLM compatibles.
 
 ## Capacidades
 
-- Percepcion de estructuras cristalinas: prediccion de energia de formacion a partir de geometrias atomicas en formato CIF.
+- Percepcion de estructuras cristalinas en formato CIF para prediccion de propiedades materiales (energia de formacion).
 - Identificacion de estructura molecular a partir de espectros combinados (IR, Raman, UV-Vis).
 - Etiquetado de sitios de interfaz proteina-proteina a nivel de residuo.
-- Clasificacion de biosenales, incluyendo senales ECG.
-- Analisis de secuencias biologicas y anotaciones a nivel de residuo.
-- Salidas en lenguaje natural y respuestas cientificas estructuradas a traves del LLM acoplado.
-- Soporte multilingue limitado a ingles y chino.
-- No se documenta soporte de tool calling, function calling ni razonamiento agente multi-paso en la informacion disponible.
+- Clasificacion de bioseriales tipo ECG.
+- Refinamiento iterativo de interfaces de RNA guiado por feedback experimental.
+- Analisis en lenguaje natural de entradas cientificas proyectadas al espacio del LLM.
+- Generacion de respuestas cientificas estructuradas.
+- Soporte multilingue en ingles y chino.
+- Integracion con modelos de lenguaje mediante checkpoints versionados por backbone.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Prediccion de propiedades de materiales: dado un archivo CIF de una estructura cristalina, el proyector la mapea al espacio del LLM para estimar energia de formacion, util en cribado de candidatos en descubrimiento de materiales.
-- Identificacion de moleculas por espectroscopia: a partir de espectros IR, Raman y UV-Vis combinados, el sistema sugiere estructuras moleculares, aplicable en laboratorios de quimica analitica.
-- Anotacion de interfaces proteina-proteina: el proyector de secuencias permite localizar residuos implicados en interfaces, util en biologia estructural y diseno de farmacos.
-- Clasificacion de ECG: integracion de senales fisiologicas en un flujo con LLM para clasificar patrones electrocardiograficos y generar informes en lenguaje natural.
-- Asistencia en investigacion documental cientifica: combinar la percepcion de datos experimentales con la capacidad conversacional del LLM para explicar resultados a investigadores.
-- Prototipado de interfaces cientifico-LLM: usar los proyectores publicados como base para experimentar con nuevas modalidades o tareas antes de entrenar proyectores propios.
+- Prediccion de energia de formacion de materiales: dado un CIF cristalino, el proyector lo mapea al espacio del LLM y este devuelve una estimacion de energia de formacion (MAD/MAE de 15.03 en JARVIS-DFT), util para cribado temprano de candidatos en discovery de materiales.
+- Identificacion de moleculas a partir de espectros: combinando IR, Raman y UV-Vis, el proyector QM9S permite al LLM proponer la estructura molecular (Acc@1 de 49.75%), aplicable en laboratorios de quimica analitica que necesitan interpretar espectros sin un especialista humano.
+- Anotacion de sitios de interfaz proteina-proteina: sobre secuencias de proteinas, el proyector MPBind marca residuos de interfaz (F1 por proteina de 61.12%), util en pipelines de biologia estructural para priorizar mutaciones o diseno de anticuerpos.
+- Clasificacion de ECG en entornos clinicos o de investigacion: el proyector SciTS PHU01 procesa bioseriales ECG y devuelve clasificacion (Macro-F1 de 71.53%), aprovechable en sistemas de triaje o analisis retrospectivo de cohortes.
+- Diseno iterativo de interfaces de RNA: el ejemplo de refinamiento de RNA muestra un bucle donde el LLM propone revisiones de diseno guiadas por feedback experimental, adecuado para laboratorios de biologia sintetica que iteran constructos.
+- Asistente cientifico conversacional: integrando varios proyectores en un mismo LLM backbone, un investigador puede subir un CIF, un espectro y una secuencia en la misma conversacion y obtener analisis cruzado en lenguaje natural.
+- Documentacion y explicabilidad cientifica: al mapear senales cientificas al espacio del LLM, el modelo puede generar explicaciones textuales de predicciones, util para informes regulatorios o articulos cientificos asistidos.
 
 ## Benchmarks y rendimiento
 
-| Tarea / benchmark | Metrica | Resultado |
-|---|---|---|
-| JARVIS-DFT (energia de formacion) | MAD/MAE | 15,03 |
-| MPBind (sitios de interfaz PPI) | F1 por proteina (%) | 61,12 |
-| QM9S (identificacion de estructura molecular) | Acc@1 (%) | 49,75 |
-| SciTS PHU01 (clasificacion ECG) | Macro-F1 (%) | 71,53 |
-| GUE splice | no disponible (entrada truncada) | no disponible |
+| Benchmark / tarea | Metrica | Resultado | Proyector |
+|---|---|---:|---|
+| JARVIS-DFT (energia de formacion) | MAD/MAE | 15.03 | glm-5.3-flash / cif / jarvis |
+| MPBind (sitios de interfaz PPI) | F1 por proteina (%) | 61.12 | glm-5.3-flash / protein-seq / mpbind |
+| QM9S (identificacion de estructura molecular) | Acc@1 (%) | 49.75 | glm-5.3-flash / spectra / qm9s |
+| SciTS PHU01 (clasificacion ECG) | Macro-F1 (%) | 71.53 | glm-5.3-flash / ecg / phu01 |
 
-No se proporcionan comparaciones con modelos alternativos en la informacion disponible.
+No se han publicado en la informacion disponible resultados comparativos frente a modelos externos.
 
 ## Requisitos de hardware
 
-- El repositorio completo ocupa aproximadamente 0,2 GB, por lo que los pesos de los proyectores son ligeros y caben holgadamente en cualquier GPU consumer.
-- El requisito dominante es el modelo de lenguaje acoplado (glm-5.3-flash), cuyos requisitos de VRAM no se detallan en la informacion disponible.
-- GPU recomendadas: no disponible de forma especifica; depende del LLM asociado.
-- Cabe en GPU consumer: los proyectores si; el LLM depende de su tamano y cuantizacion, no especificados.
-- Opciones de despliegue: no se documentan frameworks concretos (vLLM, llama.cpp, Ollama, TGI) en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repo completo ocupa 1.1 GB, por lo que cada proyector individual deberia ser ligero, pero la VRAM total dependera del LLM backbone al que se acople (glm-5.3-flash u otros).
+- GPU recomendadas: no disponible; dependera del backbone LLM seleccionado. Para el proyector en si, cualquier GPU consumer moderna deberia ser suficiente.
+- Cabe en GPU consumer: previsiblemente si para el proyector aislado; el backbone LLM determinara el requisito real.
+- Opciones de despliegue: el proyecto publica guia de inferencia y CLI en su documentacion; no se especifican integraciones concretas con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables en la documentacion proporcionada. Sage-SciPerception es un conjunto de proyectores cientificos, una categoria poco comun, y la model card no incluye comparaciones con alternativas.
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sage-SciPerception | Proyectores cientificos multimodales | No disponible | No disponible | Apache 2.0 | Hugging Face (internlm) |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Sage-SciPerception | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone en la informacion proporcionada de modelos directamente comparables en la misma categoria (proyectores cientificos multimodales para LLM).
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere un LLM compatible (glm-5.3-flash segun los checkpoints publicados) para funcionar.
-- Cobertura limitada a ingles y chino; no se documenta soporte de castellano.
-- Solo se publican proyectores para un subconjunto de modalidades y tareas; el resto esta pendiente.
-- Riesgo de alucinacion heredado del LLM acoplado en las respuestas en lenguaje natural.
-- No se documentan sesgos conocidos ni evaluaciones de robustez fuera de los benchmarks listados.
-- Los resultados de benchmarks son especificos de cada tarea y no deben extrapolarse a dominios no evaluados.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del LLM subyacente, que puede tener su propia licencia.
-- No se detallan requisitos de hardware ni latencias, lo que dificulta planificar despliegues en produccion.
+- No es un modelo autonomo: requiere un LLM backbone compatible (los checkpoints publicados apuntan a glm-5.3-flash) y el `config.json` de cada proyector debe respetarse.
+- Las metricas publicadas son por tarea y por proyector; no hay evaluacion agregada ni comparativa frente a baselines externos en la informacion disponible.
+- Acc@1 de 49.75% en QM9S indica que la identificacion de estructura molecular a partir de espectros aun tiene margen de mejora y no es fiable como sustituto de analisis humano en contextos criticos.
+- Macro-F1 de 71.53% en clasificacion ECG: no apta para uso clinico sin validacion adicional y supervision profesional.
+- Solo se declaran idiomas ingles y chino; el comportamiento en castellano no esta documentado.
+- No se detallan sesgos conocidos ni tasas de alucinacion del LLM backbone asociado.
+- Licencia Apache 2.0 permite uso comercial, pero las condiciones del LLM backbone al que se acople el proyector pueden imponer restricciones adicionales.
+- El proyecto se describe como en expansion continua; la API, los checkpoints y las versiones de LLM compatibles pueden cambiar.
+- No se documenta soporte de tool calling ni de agentes multi-paso en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/internlm/Sage-SciPerception
-- Documentacion: https://internlm.github.io/Sage-SciPerception/
 - Dataset de entrenamiento: https://huggingface.co/datasets/internlm/Sage-SciPerception-Training
+- Documentacion: https://internlm.github.io/Sage-SciPerception/
+- Pagina del proyecto Sage S2.1 Flash: https://internlm.github.io/Sage-S2.1-Flash/
 - GitHub: https://github.com/InternLM/Sage-SciPerception
-- Informe tecnico (arXiv): https://huggingface.co/papers/2611.21072
-- Pagina del proyecto Sage-S2.1-Flash: https://internlm.github.io/Sage-S2.1-Flash/
+- Paper (arXiv): https://huggingface.co/papers/2611.21072
 - README en chino: https://huggingface.co/internlm/Sage-SciPerception/blob/main/README_zh.md

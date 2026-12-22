@@ -2,102 +2,100 @@
 
 ## Resumen
 
-NVIDIA-Nemotron-3.5-Bolt-E4B-ROCmFPX es una cuantizacion en formato GGUF del modelo NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, un modelo de lenguaje pequeno de NVIDIA obtenido mediante post-entrenamiento a partir de Google Gemma 4 E4B. Lo publica el usuario Harsha001 en Hugging Face, no NVIDIA, y emplea los tipos de peso de baja precision de ROCmFPX, un fork de llama.cpp orientado a GPU AMD (Vulkan y HIP/ROCm).
+NVIDIA-Nemotron-3.5-Bolt-E4B-ROCmFPX es una cuantizacion GGUF del modelo nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16, un modelo de lenguaje pequeno de NVIDIA obtenido mediante post-entrenamiento a partir de Google Gemma 4 E4B. La cuantizacion la publica el usuario Harsha001 y utiliza los formatos ROCmFPX y ROCmFP4, tipos de peso de baja precision implementados en un fork de llama.cpp orientado a GPU AMD (Vulkan y HIP/ROCm), con especial atencion a Strix Halo (gfx1151) y RX 7900 (gfx1100).
 
-El modelo base tiene 7.518.069.290 parametros de pesos completos y el repositorio ocupa 23,1 GB, con cuatro variantes cuantizadas de entre 4,05 GB y 7,80 GB. El objetivo de esta publicacion es ofrecer pesos de 8, 6 y 4 bits ejecutables en hardware AMD, en particular en iGPU Strix Halo (gfx1151), con calidad medida frente al modelo BF16 de referencia mediante divergencia KL y coincidencia de siguiente token.
+El modelo base tiene 7.518.069.290 parametros y el repositorio ocupa 23,1 GB, con cuatro variantes cuantizadas que van de 4,05 GB a 7,80 GB. La relevancia de esta publicacion radica en que ofrece una via para ejecutar un modelo de ~7,5B en hardware AMD con memoria limitada, con metricas de degradacion medidas frente a BF16 (KLD y coincidencia del siguiente token). No es una publicacion oficial de NVIDIA y los archivos requieren una version concreta del fork HV3002/ROCmFPX.
 
-Su relevancia actual es practica: permite ejecutar un modelo conversacional de ~7,5 mil millones de parametros en GPU AMD de consumo o en APU con memoria unificada, aunque exige un fork concreto de llama.cpp (commit b130d4995 o posterior) y, segun el propio autor, los ficheros todavia no se han probado en hardware AMD real.
+La ficha se centra en las cuantizaciones publicadas; los detalles de arquitectura, entrenamiento y capacidades del modelo base no aparecen en la informacion disponible y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base derivado de Google Gemma 4 E4B, post-entrenado por NVIDIA); detalles internos no disponibles |
-| Parametros totales | 7.518.069.290 (pesos completos, metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de ejecucion usa -c 32768) |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q6_K_ROCMFPX (pesos ROCmFPX Q6_0_ROCMFPX, 6 bits), Q4_0_ROCMFP4_STRIX (4 bits, receta para gfx1151), Q4_0_ROCMFP4_FAST (4 bits, una escala por bloque) |
+| Arquitectura | no disponible (modelo base derivado de Google Gemma 4 E4B; etiqueta "gemma4" en el repo) |
+| Parametros totales | 7.518.069.290 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible en la model card; el ejemplo de ejecucion usa `-c 32768` |
+| Tipos de cuantizacion | Q8_0_ROCMFPX (7,80 GB), Q6_K_ROCMFPX / tipo real Q6_0_ROCMFPX (6,21 GB), Q4_0_ROCMFP4_STRIX (5,06 GB), Q4_0_ROCMFP4_FAST (4,05 GB); Q3_0_ROCMFPX no publicado (4,21 GB) |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW-1.1 (etiquetada como "other" en el Hub), la misma que el modelo base |
-| Formato de pesos | GGUF (variantes ROCmFPX), con imatrix; modelo base en BF16 |
-| Tamano de los ficheros | 7,80 GB (Q8_0), 6,21 GB (Q6_K), 5,06 GB (Q4_0 STRIX), 4,05 GB (Q4_0 FAST) |
-| Tamano del repositorio | 23,1 GB |
-| Libreria / pipeline | gguf / text-generation |
-| Descargas / likes | 6081 descargas, 0 likes |
+| Licencia | OpenMDW-1.1 (campo `license: other`, `license_name: openmdw-1.1`) |
+| Formato de pesos | GGUF (libreria `gguf`), con tipos de peso ROCmFPX/ROCmFP4 |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta cuantizacion no describe la arquitectura interna del modelo base. Indica que NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 es un modelo pequeno de NVIDIA post-entrenado a partir de Google Gemma 4 E4B, con pipeline de generacion de texto y pesos en BF16. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo base en la documentacion proporcionada. La model card indica que NVIDIA-Nemotron-3.5-Bolt-E4B es un modelo pequeno post-entrenado a partir de Google Gemma 4 E4B, sin detallar el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas del modelo base.
 
-El proceso de cuantizacion si esta documentado: (1) conversion del BF16 a GGUF con el script `convert_hf_to_gguf.py` del fork; (2) calculo de una importance matrix a partir del fichero BF16 sobre un texto de calibracion general (`calibration_datav3`) en fragmentos de 512 tokens; (3) cuantizacion con `llama-quantize --imatrix`, una ejecucion por tipo, usando HV3002/ROCmFPX. El autor senala que no fueron necesarias escalas por tensor porque los pesos del modelo son lo bastante grandes para las escalas de bloque de ROCmFPX. La evaluacion de calidad se hizo decodificando cada cuantizacion a F16 con el codigo CPU del fork y puntuando en la misma GPU NVIDIA donde corrio la referencia BF16, de modo que las cifras miden solo los pesos; los kernels de GPU AMD pueden dar resultados ligeramente distintos.
+Lo que si se documenta es el proceso de cuantizacion: conversion del BF16 a GGUF con el script `convert_hf_to_gguf.py` del fork, generacion de una importance matrix a partir del archivo BF16 sobre el corpus de calibracion `calibration_datav3` en fragmentos de 512 tokens, y cuantizacion con `llama-quantize --imatrix`, una ejecucion por tipo. No fueron necesarias escalas por tensor porque los pesos del modelo son lo bastante grandes para las escalas de bloque de ROCmFPX. La evaluacion de calidad se realizo decodificando cada cuantizacion con el codigo CPU del fork a F16 y puntuando en la misma GPU que la referencia BF16, de modo que las cifras miden unicamente el efecto de los pesos; los kernels de GPU AMD calculan la misma matematica en otro orden y pueden variar ligeramente los resultados.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno (tag `conversational`, pipeline text-generation).
-- Uso como modelo de chat mediante plantilla Jinja (`--jinja` en llama-server).
-- Capacidad multimodal del modelo base: la model card indica que estos GGUF solo contienen el modelo de lenguaje y que, para imagenes, debe usarse el proyector de vision (`mmproj-*.gguf`) de unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF con la opcion `--mmproj`; no se ha probado con estos ficheros.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- Tool calling, function calling, modo agente, razonamiento multi-paso, capacidades matematicas y cobertura multilingue: no disponibles en la informacion proporcionada.
+- Generacion de texto conversacional: el repositorio esta etiquetado como `conversational` y `text-generation`; los cuatro archivos responden correctamente a una pregunta de chat sencilla segun el autor.
+- Capacidad multimodal no incluida: los GGUF publicados contienen solo el modelo de lenguaje. Para imagenes hay que usar el proyector de vision (`mmproj-*.gguf`) de unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF con `--mmproj`, combinacion no probada con estos archivos.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; el campo de idiomas del repositorio no esta informado.
+- Modo de razonamiento o etiquetas think: no disponible en la informacion proporcionada.
+- Compatibilidad con endpoints: el repositorio incluye la etiqueta `endpoints_compatible`.
 
 ## Casos de uso
 
-- Asistente conversacional local en APU Strix Halo: con el fichero Q6_K (6,21 GB) y una ventana de 32768 tokens, el modelo cabe en la memoria unificada de una APU gfx1151 y permite mantener conversaciones largas sin depender de la nube.
-- Prototipado de aplicaciones de chat en GPU AMD de consumo: el fichero Q4_0_ROCMFP4_FAST (4,05 GB) reduce el uso de memoria al minimo para pruebas rapidas de prompts e integracion con `llama-server`, aceptando una perdida de calidad mayor (KLD 0,2783, 80,25 % de coincidencia de siguiente token).
-- Servidor de inferencia compatible con API de endpoints: el tag `endpoints_compatible` y el uso de `llama-server` permiten exponer el modelo como servicio HTTP para aplicaciones internas o pipelines de pruebas.
-- Evaluacion de cuantizaciones de baja precision en hardware AMD: el repositorio incluye metricas KLD y "same top" frente a BF16, lo que sirve como banco de pruebas para comparar kernels Vulkan/HIP y recetas de cuantizacion en gfx1151 o RX 7900 (gfx1100).
-- Flujos de generacion de texto en entornos con memoria limitada: cuando no se dispone de GPU NVIDIA ni de suficiente VRAM para el BF16, las variantes de 4 y 6 bits permiten desplegar el modelo en equipos con 6-8 GB de memoria.
-- Integracion multimodal con proyector externo: combinando estos GGUF con el `mmproj` de unsloth se podria habilitar entrada de imagenes en el modelo base, aunque el autor advierte que esa combinacion no esta probada.
+- Inferencia local en equipos AMD con memoria limitada: las variantes Q4 (4,05-5,06 GB) y Q6 (6,21 GB) permiten cargar un modelo de ~7,5B en GPU AMD con 8-16 GB de VRAM o en APU Strix Halo, usando el fork ROCmFPX con backend Vulkan o HIP.
+- Servidor de chat con llama-server: el ejemplo oficial arranca `llama-server` con `-ngl 999 -fa on --jinja -c 32768`, adecuado para exponer una API compatible con OpenAI en un entorno de desarrollo o laboratorio.
+- Prototipado de asistentes conversacionales: el modelo esta etiquetado como conversacional y responde a preguntas de chat; sirve para validar pipelines de dialogo antes de pasar a modelos mayores.
+- Evaluacion de cuantizaciones de baja precision: las metricas KLD y "same top" publicadas permiten comparar el impacto de 4 y 6 bits en un modelo pequeno y decidir el compromiso memoria/calidad en produccion.
+- Flujos de vision en local (con caveats): combinando estos GGUF con el `mmproj` de unsloth se podria habilitar entrada de imagen, aunque el autor indica que esa combinacion no se ha probado.
+- Investigacion sobre formatos ROCmFPX/ROCmFP4: el repositorio sirve como caso de referencia para validar el fork HV3002/ROCmFPX en nuevos objetivos AMD (gfx1151, gfx1100) y medir su comportamiento frente a BF16.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica metricas de fidelidad de la cuantizacion frente al BF16, medidas en WikiText-2 test, 40 fragmentos de 512 tokens:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor publica metricas de fidelidad de cuantizacion frente al BF16 en WikiText-2 test (40 fragmentos de 512 tokens):
 
-| Fichero | Tamano | KLD | Same top | Tipo |
+| Archivo | Tamano | KLD | Same top | Notas |
 |---|---:|---:|---:|---|
-| NVIDIA-Nemotron-3.5-Bolt-E4B-Q8_0_ROCMFPX.gguf | 7,80 GB | 0,0209 | 95,12 % | 8 bits |
-| NVIDIA-Nemotron-3.5-Bolt-E4B-Q6_K_ROCMFPX.gguf | 6,21 GB | 0,0348 | 93,10 % | 6 bits (recomendado) |
-| NVIDIA-Nemotron-3.5-Bolt-E4B-Q4_0_ROCMFP4_STRIX.gguf | 5,06 GB | 0,2557 | 81,17 % | 4 bits, receta Strix Halo (gfx1151) |
-| NVIDIA-Nemotron-3.5-Bolt-E4B-Q4_0_ROCMFP4_FAST.gguf | 4,05 GB | 0,2783 | 80,25 % | 4 bits, una escala por bloque |
+| Q8_0_ROCMFPX | 7,80 GB | 0,0209 | 95,12% | 8 bits |
+| Q6_K_ROCMFPX (Q6_0_ROCMFPX) | 6,21 GB | 0,0348 | 93,10% | Recomendado; casi tan fiel como 8 bits |
+| Q4_0_ROCMFP4_STRIX | 5,06 GB | 0,2557 | 81,17% | Mejor 4 bits; receta ajustada a Strix Halo (gfx1151) |
+| Q4_0_ROCMFP4_FAST | 4,05 GB | 0,2783 | 80,25% | 4 bits orientado a velocidad (una escala por bloque) |
+| Q3_0_ROCMFPX | 4,21 GB | 0,3582 | no disponible | No publicado: mayor que FAST y mas lejos de BF16 |
 
-KLD es la divergencia KL media de la distribucion del siguiente token respecto a BF16 (menor es mejor) y "same top" es la frecuencia con la que la cuantizacion elige el mismo siguiente token. Ademas, el autor indica que la variante Q3_0_ROCMFPX (4,21 GB, KLD 0,3582) no se publica porque es mayor que Q4_0_ROCMFP4_FAST y esta mas lejos del BF16. No hay datos de latencia ni throughput.
+KLD es la divergencia KL media de la distribucion del siguiente token respecto a BF16 (menor es mejor); "same top" es la frecuencia con la que la cuantizacion elige el mismo siguiente token. El autor senala que en un modelo tan pequeno el salto de calidad de 6 a 4 bits es notable y recomienda usar 4 bits solo si la memoria es escasa.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente el tamano del fichero mas la cache KV; entre 4,05 GB (Q4 FAST) y 7,80 GB (Q8_0) de pesos, con margen adicional para contexto (el ejemplo usa 32768 tokens).
-- GPU objetivo: AMD con Vulkan o HIP/ROCm; el autor cita explicitamente Strix Halo (gfx1151) y RX 7900 (gfx1100).
-- Cabe en GPU de consumo: si, en GPU AMD con 8-12 GB de VRAM o en APU con memoria unificada; no se indica compatibilidad con GPU NVIDIA para estos ficheros.
-- Opciones de despliegue: exclusivamente el fork HV3002/ROCmFPX de llama.cpp (commit b130d4995 o posterior), compilado con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`; llama.cpp estandar, LM Studio, Ollama y otras builds de ROCmFPX pueden no cargar los ficheros.
-- Ejemplo de ejecucion: `llama-server -m NVIDIA-Nemotron-3.5-Bolt-E4B-Q6_K_ROCMFPX.gguf -ngl 999 -fa on --jinja -c 32768`.
-- Latencia y throughput: no disponibles.
-- Advertencia clave: los ficheros no se han probado en hardware AMD real.
+- VRAM estimada para inferencia: aproximadamente el tamano del archivo mas la cache KV y overhead; 4,05 GB (Q4 FAST), 5,06 GB (Q4 STRIX), 6,21 GB (Q6) y 7,80 GB (Q8) para los pesos, con contexto configurable (el ejemplo usa 32.768 tokens, lo que anade memoria de cache).
+- GPU recomendadas: el autor menciona Strix Halo (`gfx1151`) y RX 7900 (`gfx1100`); el backend puede ser Vulkan o HIP/ROCm. No se han probado los archivos en hardware AMD segun la model card.
+- GPU consumer: cabe en GPU AMD con 8 GB o mas en cuantizacion Q4/Q6; en Q8 se necesita al menos ~8-10 GB efectivos considerando cache. No hay datos de ejecucion en NVIDIA para estas cuantizaciones (la referencia BF16 si se ejecuto en NVIDIA con kernels estandar).
+- Opciones de despliegue: exclusivamente el fork HV3002/ROCmFPX en el commit `b130d4995` o posterior, compilando `llama-server` con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`. llama.cpp estandar, LM Studio, Ollama y otras builds ROCmFPX pueden no cargar estos archivos.
+- Latencia y throughput: no disponibles para estos archivos. La model card menciona, como referencia ajena a este modelo, unos 21 tokens por segundo para DeepSeek-V4.1-Flash-1214 en un Strix Halo de 128 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Estado |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
 |---|---|---|---|---|---|
-| NVIDIA-Nemotron-3.5-Bolt-E4B-ROCmFPX (este) | 7,52 mil millones | no disponible | GGUF ROCmFPX 8/6/4 bits | OpenMDW-1.1 | Publicado, sin probar en AMD |
-| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | 7,52 mil millones | no disponible | BF16 | OpenMDW-1.1 | Modelo base oficial |
-| unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF | 7,52 mil millones | no disponible | GGUF estandar + mmproj | OpenMDW-1.1 | Publicado, incluye vision |
+| NVIDIA-Nemotron-3.5-Bolt-E4B-ROCmFPX (este) | 7,52B | no disponible | GGUF ROCmFPX/ROCmFP4 (4,05-7,80 GB) | OpenMDW-1.1 | Requiere fork HV3002/ROCmFPX; no probado en AMD |
+| nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 | 7,52B | no disponible | BF16 (modelo base) | OpenMDW-1.1 | Referencia oficial de NVIDIA |
+| unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF | 7,52B | no disponible | GGUF estandar; incluye `mmproj` de vision | OpenMDW-1.1 (heredada del base) | Compatible con llama.cpp estandar; soporte de imagen |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes mas alla de las metricas KLD/same top del propio repositorio.
 
 ## Limitaciones y advertencias
 
-- No es una publicacion oficial de NVIDIA; todo el credito del modelo corresponde a sus autores.
-- Los ficheros requieren el fork HV3002/ROCmFPX (commit b130d4995 o posterior); llama.cpp estandar, LM Studio, Ollama y otras builds de ROCmFPX pueden no cargarlos.
-- No se han probado en hardware AMD real; las metricas de calidad se obtuvieron decodificando con codigo CPU y evaluando en GPU NVIDIA.
-- Solo texto: no incluye el proyector de vision; para imagenes hay que usar el `mmproj` de unsloth, combinacion no probada con estos ficheros.
-- La cuantizacion de 4 bits degrada notablemente la calidad en un modelo de este tamano (KLD 0,2557-0,2783 frente a 0,0348 en 6 bits); el autor recomienda Q6_K y reservar los 4 bits para casos con memoria muy ajustada.
-- El fichero Q6_K se nombra como Q6_K por conveniencia de listado, pero sus pesos son ROCmFPX Q6_0_ROCMFPX, no Q6_K estandar.
-- Sesgos, riesgo de alucinacion, cobertura de idiomas y restricciones comerciales concretas: no disponibles; deben consultarse en la model card del modelo base NVIDIA-Nemotron-3.5-Bolt-E4B-BF16 y en la licencia OpenMDW-1.1.
-- La model card incluye una promocion de otro modelo del mismo autor (DeepSeek-V4.1-Flash-1214 para Strix Halo) que no forma parte de este repositorio.
+- No es una publicacion oficial de NVIDIA; el credito del modelo corresponde a sus autores.
+- Los archivos no se han probado en hardware AMD segun la propia model card; el rendimiento real en GPU AMD es desconocido.
+- Dependencia estricta del fork HV3002/ROCmFPX en el commit `b130d4995` o posterior; llama.cpp estandar, LM Studio, Ollama y otras builds pueden no cargarlos.
+- El archivo Q6 se llama `Q6_K_ROCMFPX` por conveniencia de listado en Hugging Face, pero sus pesos son del tipo ROCmFPX `Q6_0_ROCMFPX`, no un `Q6_K` estandar.
+- Solo texto: los GGUF no incluyen el proyector de vision; la combinacion con el `mmproj` de unsloth no esta probada.
+- Degradacion de calidad notable en 4 bits (KLD 0,2557-0,2783 frente a 0,0348 en 6 bits); el autor desaconseja 4 bits salvo restriccion de memoria.
+- Las metricas de calidad se obtuvieron decodificando en CPU a F16; los kernels AMD pueden producir diferencias ligeras.
+- Riesgo de alucinacion, sesgos y limitaciones de idioma del modelo base: no documentados en la informacion disponible.
+- Licencia OpenMDW-1.1: revisar los terminos en https://openmdw.ai/license/1-1/ y la model card original de NVIDIA antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Harsha001/NVIDIA-Nemotron-3.5-Bolt-E4B-ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/NVIDIA-Nemotron-3.5-Bolt-E4B-ROCmFPX
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
 - GGUF con proyector de vision: https://huggingface.co/unsloth/NVIDIA-Nemotron-3.5-Bolt-E4B-GGUF
 - Fork ROCmFPX (HV3002): https://github.com/HV3002/ROCmFPX
 - ROCmFPX (charlie12345): https://github.com/charlie12345/ROCmFPX
 - Licencia OpenMDW-1.1: https://openmdw.ai/license/1-1/
-- Modelo promocionado por el autor: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Modelo mencionado en la model card: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

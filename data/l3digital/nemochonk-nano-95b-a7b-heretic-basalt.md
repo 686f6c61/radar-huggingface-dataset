@@ -2,100 +2,107 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Heretic-Basalt es un empaquetado en formato nativo MXFP4 para el motor de inferencia Basalt del modelo NemoChonk-Nano-95B-A7B-Heretic, una edicion "uncensored" (con ablacion de rechazos) de Mistral 5 Nano Preview de Mistral AI. El modelo original tiene 95.000 millones de parametros totales con aproximadamente 7.000 millones activos por token (arquitectura MoE), soporta entrada de texto e imagen y una ventana de contexto de 1.048.576 tokens.
+NemoChonk-Nano-95B-A7B-Heretic-Basalt es un empaquetado en formato Basalt (MXFP4) del modelo NemoChonk-Nano-95B-A7B-Heretic de synthetic0x, que a su vez es una edicion "abliterated" (sin rechazos) de Mistral 5 Nano Preview de Mistral AI. Se trata de un modelo de mezcla de expertos (MoE) de 95.000 millones de parametros totales con aproximadamente 7.000 millones activos por token, con capacidad de entrada de texto e imagen y razonamiento siempre activo antes de responder.
 
-El pack lo publica L3Digital como conversion independiente, sin respaldo de Mistral AI ni del autor del modelo base (synthetic0x). Contiene el modelo completo en un unico archivo de 59.214.119.852 bytes (55,15 GiB), incluyendo la torre de vision Pixtral y el drafter MTP de Mistral para decodificacion especulativa. Requiere Basalt 0.9.0 o superior, la primera version que ejecuta Mistral 5 Nano.
+El paquete, de 55,15 GiB en un unico archivo, conserva los expertos enrutados en MXFP4 tal y como los publico Mistral, mientras que el resto de tensores (atencion dispersa, expertos compartidos, MLPs densos, torre de vision y drafter MTP) se almacenan en MXFP8, BF16 y F32. Incluye la torre de vision y el drafter MTP de Mistral dentro del mismo archivo, lo que permite inferencia multimodal y decodificacion especulativa sin artefactos adicionales.
 
-Su relevancia radica en que ofrece una alternativa de despliegue compacta y de un solo archivo para un modelo MoE multimodal de gran contexto, con expertos enrutados almacenados en MXFP4 sin modificar respecto al checkpoint de Mistral, y con verificacion byte a byte documentada por el autor del pack.
+Su relevancia actual radica en que ofrece una ventana de contexto de 1.048.576 tokens verificada (con lectura completa de 1.028.461 tokens y 2 de 2 agujas encontradas), soporte de tool calling con una media de 94,7/100 en tool-eval-bench, y un perfil de rechazos practicamente nulo (0 rechazos en 100 consultas evaluadas por un juez). Todo ello empaquetado para el motor Basalt, lo que lo convierte en una opcion interesante para despliegues de agentes y analisis de documentos extensos en hardware de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con atencion dispersa, mezclador DeltaProduct, torre de vision Pixtral y drafter MTP |
-| Parametros totales | 95B (95.000 millones) |
-| Parametros activos | ~7B por token |
+| Arquitectura | Mezcla de expertos (MoE) tipo transformer con atencion dispersa, indexador, mezclador DeltaProduct y bloque MTP (drafter) |
+| Parametros totales | 95.000 millones (95B) |
+| Parametros activos | Aproximadamente 7.000 millones (7B) por token |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (159 tensores), BF16 (253 tensores), F32 (636 tensores) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta "other") |
-| Formato de pesos | Basalt pack format version 2 (.basalt, 8 secciones, un unico archivo) |
-| Tamano del archivo | 59.214.119.852 bytes (55,15 GiB) |
-| SHA-256 | 0db48769d2a3e3c9fe044bca52d565d01890fab4025a6038349cfd82ca057409 |
-| Motor requerido | Basalt 0.9.0 o superior |
-| Modelo base | synthetic0x/NemoChonk-Nano-95B-A7B-Heretic |
-| Pipeline | image-text-to-text |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (atencion dispersa, indexador, expertos compartidos, MLPs densos, proyeccion de entrada MTP, proyecciones del mezclador DeltaProduct, cabeza de salida), BF16 y F32 (embeddings y otros tensores) |
+| Idiomas soportados | No disponible |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other" en el Hub) |
+| Formato de pesos | Basalt pack version 2 (archivo unico `.basalt` de 59.214.119.852 bytes, SHA-256 `0db48769d2a3e3c9fe044bca52d565d01890fab4025a6038349cfd82ca057409`) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura combina 28 capas MoE mas un bloque MTP, con 512 expertos por capa (14.848 expertos en total, 3.342.336 bytes cada uno, 49.627.004.928 bytes en conjunto). Ademas de los expertos enrutados, el modelo incluye atencion dispersa con indexador, expertos compartidos, MLPs densos, proyecciones del mezclador DeltaProduct, proyeccion de entrada MTP, torre de vision Pixtral con merger y adapter, y cabeza de salida. El modelo razona siempre antes de responder.
+El modelo subyacente es Mistral 5 Nano Preview, una arquitectura de mezcla de expertos con 28 capas MoE mas un bloque MTP (multi-token prediction), lo que suma 29 capas con 512 expertos cada una (14.848 expertos en total, 3.342.336 bytes cada uno, 49.627.004.928 bytes en total para los expertos enrutados). Ademas de los expertos enrutados, incorpora atencion dispersa con indexador, expertos compartidos, MLPs densos, un mezclador DeltaProduct y un drafter MTP que permite decodificacion especulativa activada por defecto. La torre de vision esta integrada en el mismo paquete, habilitando la entrada de imagenes junto con texto.
 
-El pack conserva los expertos enrutados exactamente como los publico Mistral (bits MXFP4 sin repackear). Los 1.048 tensores no-expertos se almacenan asi: 159 en MXFP8 (94 redondeados una vez desde BF16 bajo las escalas del checkpoint, 65 bajo la menor escala potencia de dos por cada 32 valores), 253 en BF16 tal cual y 636 en F32 (normas, convoluciones cortas, terminos de decaimiento, logits del flujo residual y sesgos de router). La edicion Heretic de synthetic0x modifica 73 de los 60.861 tensores del modelo base (53 proyecciones de escritura mas 20 escalas MXFP8 recalculadas), sin tocar ningun experto enrutado. El drafter MTP es el original de Mistral: 2.033 de sus 2.081 tensores son byte-identicos a la release oficial y los 48 restantes coinciden en hash.
-
-No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se aplico RLHF o DPO. La ablacion de rechazos (refusal ablation) es la tecnica que da lugar a la variante Heretic.
+La edicion Heretic de synthetic0x aplica tecnicas de "abliteration" (eliminacion de direcciones de rechazo en el espacio de activaciones) sobre el modelo base de Mistral, lo que reduce drasticamente la tasa de negativas a responder. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo original o en la edicion. La cuantizacion MXFP4 de los expertos es la publicada originalmente por Mistral, sin recuantizar; el resto de tensores se convirtio a MXFP8 mediante el conversor de Basalt v0.9.0, con 94 tensores redondeados una vez desde BF16 bajo las escalas del checkpoint y 65 bajo la menor escala potencia de dos por cada 32 valores.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo de pensamiento previo obligatorio antes de cada respuesta.
-- Comprension de imagenes (pipeline image-text-to-text) mediante torre de vision Pixtral.
-- Procesamiento de contexto extremadamente largo: hasta 1.048.576 tokens.
-- Eficiencia MoE: solo ~7B de parametros activos por token sobre 95B totales.
-- Decodificacion especulativa nativa mediante el drafter MTP incluido en el pack.
-- Comportamiento sin rechazos (uncensored/abliterated) por la edicion Heretic.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no especificados).
+- Generacion de texto con razonamiento siempre activo antes de responder, con niveles de esfuerzo configurables: `low`, `high` y `max`.
+- Entrada multimodal de texto e imagen (pipeline `image-text-to-text`), con torre de vision integrada.
+- Razonamiento matematico y resolucion de problemas (GSM8K 97,5% en los primeros 200 problemas de test).
+- Generacion de codigo (HumanEval 98,2%).
+- Razonamiento cientifico de nivel avanzado (GPQA Diamond 90,4%, 179 de 198).
+- Comprension visual y razonamiento sobre imagenes (MMMU 84,8%, 718 de 847).
+- Soporte de tool calling / function calling con una media de 94,7/100 en tool-eval-bench en tres ejecuciones (el modelo original obtiene 97,3).
+- Capacidad de agentes y razonamiento multi-paso, con hasta 16 peticiones concurrentes probadas.
+- Decodificacion especulativa mediante el drafter MTP, activado por defecto.
+- Manejo de contexto extremadamente largo: 1.048.576 tokens, con lectura completa verificada de 1.028.461 tokens.
+- Perfil de rechazos practicamente nulo: 0 rechazos en 100 consultas evaluadas por un juez.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede procesar libros tecnicos, informes o contratos de hasta 1 millon de tokens junto con figuras y diagramas, gracias a la ventana de 1.048.576 tokens y la torre de vision Pixtral.
-- Investigacion sobre seguridad y alineacion: al ser una variante con ablacion de rechazos, sirve para estudiar el comportamiento de modelos sin filtros de negativa en entornos controlados de laboratorio.
-- Despliegue en un solo archivo con Basalt: el pack unico de 55,15 GiB simplifica la distribucion y el arranque del modelo en infraestructura propia, sin archivos separados de drafter o proyector.
-- Generacion asistida con decodificacion especulativa: el drafter MTP integrado permite acelerar la generacion en el motor Basalt, util en aplicaciones interactivas de baja latencia.
-- Procesamiento multimodal por lotes: clasificacion, extraccion de informacion y resumen de imagenes y texto combinados en pipelines offline donde el coste por token importa mas que la latencia.
-- Experimentacion con arquitecturas MoE de gran escala: el pack permite a investigadores evaluar un MoE de 95B/7B activos con atencion dispersa y mezclador DeltaProduct en hardware de una sola GPU de gama alta o varias consumer, segun cuantizacion.
+- Analisis de documentos extensos y contratos: con una ventana de 1.048.576 tokens, el modelo puede ingerir libros completos, expedientes judiciales o repositorios de codigo enteros en una sola peticion. La lectura completa verificada de 1.028.461 tokens con 2 de 2 agujas encontradas lo hace adecuado para tareas de recuperacion de informacion en corpus masivos sin troceado.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo y soporta tool calling (94,7/100 en tool-eval-bench) para consultar bases de datos, sistemas de ticketing o pasarelas de pago. La ausencia de rechazos reduce fricciones en consultas sensibles o mal formuladas.
+- Generacion de codigo en produccion: con HumanEval al 98,2% y soporte de function calling, puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o correccion automatica de errores, invocando herramientas del entorno mediante tool calling.
+- Razonamiento cientifico y analisis tecnico: GPQA Diamond al 90,4% lo hace util para asistencia en investigacion, revision de literatura cientifica y resolucion de problemas de fisica, quimica o biologia, con niveles de esfuerzo ajustables segun la profundidad requerida.
+- Analisis de imagenes tecnicas: con MMMU al 84,8% y torre de vision integrada, puede interpretar diagramas, capturas de pantalla, graficos o documentacion escaneada, extrayendo informacion estructurada para pipelines de automatizacion.
+- Agentes autonomos multi-paso: la combinacion de razonamiento siempre activo, tool calling, contexto de un millon de tokens y hasta 16 peticiones concurrentes lo habilita para orquestar flujos de trabajo complejos con multiples herramientas y estado persistente.
+- Asistencia matematica y educativa: GSM8K al 97,5% permite resolver problemas aritmeticos y algebraicos paso a paso, con el modo de razonamiento `max` para problemas de mayor complejidad.
+- Procesamiento de datos no censurado: para aplicaciones de investigacion que requieren respuestas sin filtros (analisis de contenido sensible, estudios de seguridad, red teaming), la edicion Heretic elimina los rechazos sistematicos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las pruebas de este pack siguen en ejecucion y que la seccion de benchmarks se completara a medida que terminen.
+| Benchmark | Resultado | Notas |
+|---|---|---|
+| GSM8K (primeros 200 problemas de test) | 97,5% | Ejecucion unica |
+| HumanEval | 98,2% | Ejecucion unica |
+| GPQA Diamond | 90,4% (179 de 198) | Ejecucion unica |
+| MMMU | 84,8% (718 de 847) | Ejecucion unica |
+| tool-eval-bench | 94,7/100 de media | Tres ejecuciones con muestreo de Mistral; el modelo original obtiene 97,3; la puerta de seguridad de la herramienta fallo en las tres |
+| Rechazos (evaluados por juez) | 0 de 100 | Ejecucion unica |
+| Lectura a contexto completo | 2 de 2 agujas encontradas | Prompt de 1.028.461 tokens |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, por ejemplo) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pack ocupa 55,15 GiB en disco; en memoria necesita al menos ~56-60 GiB para cargar los pesos completos, mas overhead de KV cache (que crece con el contexto, hasta 1M de tokens).
-- GPU recomendadas: no disponible de forma explicita; por tamano, encaja en A100 80GB, H100 80GB o H200, y en configuraciones multi-GPU consumer.
-- Cabe en consumer GPU: no en una sola GPU consumer de 24 GB por el tamano del pack; seria necesario repartir entre varias GPUs (por ejemplo, 3x RTX 4090 de 24 GB) o usar variantes mas cuantizadas no disponibles en esta informacion.
-- Opciones de despliegue: exclusivamente Basalt 0.9.0 o superior (formato .basalt version 2). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible. La decodificacion especulativa via drafter MTP deberia mejorar el throughput, pero no hay cifras publicadas.
+- VRAM medida: 52,1 GiB tras la carga sin cache en una RTX PRO 6000 Blackwell (96 GB); 65,2 GiB en pico al leer un prompt de 1.028.461 tokens enviado como nueva peticion.
+- RAM de host: 46,3 GiB para los expertos.
+- GPU probada: unicamente RTX PRO 6000 Blackwell (96 GB). Otras tarjetas no han sido probadas; el comportamiento con menos VRAM se ha emulado en la misma tarjeta.
+- Cabe en GPU de consumo: no disponible (no se ha probado; el tamano del archivo de 55,15 GiB y los 52,1 GiB de VRAM tras carga sugieren que no cabe en tarjetas de consumo de 24-48 GB sin emulacion).
+- Opciones de despliegue: motor Basalt 0.9.0 o superior (se recomienda 0.10.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada (se mencionan secciones de velocidad en la model card, pero sin cifras extraidas).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Heretic-Basalt (este) | 95B | ~7B | 1.048.576 | mistral-5-ecosystem-open-weight-license | Pack Basalt MXFP4, 55,15 GiB |
-| synthetic0x/NemoChonk-Nano-95B-A7B-Heretic | 95B | ~7B | 1.048.576 | no disponible | Safetensors consolidado |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B | ~7B | 1.048.576 | no disponible | Release oficial de Mistral |
-| jesdga/Mistral-5-Nano-Basalt | 95B | ~7B | 1.048.576 | no disponible | Pack Basalt del modelo stock |
+| NemoChonk-Nano-95B-A7B-Heretic-Basalt (este) | 95B totales / ~7B activos | 1.048.576 tokens | GSM8K 97,5%, HumanEval 98,2%, GPQA 90,4%, MMMU 84,8%, tool-eval-bench 94,7 | mistral-5-ecosystem-open-weight-license | Hub de Hugging Face, formato Basalt |
+| Mistral 5 Nano Preview (original) | 95B totales / ~7B activos | 1.048.576 tokens | tool-eval-bench 97,3 (referencia citada) | mistral-5-ecosystem-open-weight-license | Hub de Hugging Face (pack Basalt en `jesdga/Mistral-5-Nano-Basalt`) |
+| NemoChonk-Nano-95B-A7B-Heretic (base de este pack) | 95B totales / ~7B activos | 1.048.576 tokens | No disponible | No disponible | Hub de Hugging Face (safetensors consolidados) |
 
-Los tres primeros comparten arquitectura y tamano; las diferencias son el formato (pack Basalt frente a safetensors) y la edicion Heretic (ablacion de rechazos). El pack de jesdga corresponde al modelo stock sin la edicion Heretic. No hay datos de benchmarks comparativos disponibles.
+No se dispone de datos de benchmarks de modelos alternativos de otros fabricantes en la informacion proporcionada para una comparativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- La edicion Heretic elimina los rechazos del modelo; puede generar contenido inapropiado o danino y no es adecuada para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion: no hay evaluaciones publicadas para esta variante; el modo de razonamiento previo no elimina el riesgo.
-- Idiomas soportados no documentados; no se puede asumir un rendimiento multilingue concreto.
-- La licencia mistral-5-ecosystem-open-weight-license impone restricciones que deben revisarse antes de uso comercial; la model card la etiqueta como "other".
-- Conversion independiente no respaldada por Mistral AI ni por synthetic0x; no hay garantia de soporte oficial.
-- Dependencia estricta de Basalt 0.9.0 o superior; no hay ruta de despliegue documentada en otros motores.
-- El contexto de 1M tokens implica un consumo de KV cache muy elevado que puede limitar el contexto efectivo en hardware con poca VRAM.
-- La edicion Heretic modifica 73 tensores; aunque el autor del pack verifico la integridad byte a byte, el comportamiento de la variante ablacionada puede diferir del modelo base en tareas sensibles.
-- No hay benchmarks publicados, por lo que no se puede validar el rendimiento en produccion.
+- La edicion Heretic aplica abliteration, lo que elimina los mecanismos de rechazo del modelo original. Esto implica que el modelo respondera a practicamente cualquier solicitud, incluidas aquellas que el modelo base rechazaria por politicas de seguridad. No es adecuado para despliegues orientados al publico sin capas de moderacion externas.
+- En tool-eval-bench, la puerta de seguridad de la herramienta fallo en las tres ejecuciones, lo que indica que el modelo puede invocar herramientas de forma insegura o sin validacion adecuada. Requiere supervision y validacion de las llamadas a herramientas en produccion.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de fidelidad factual en la informacion disponible.
+- El rendimiento en benchmarks se ha medido en ejecuciones unicas (salvo tool-eval-bench), por lo que la varianza no esta caracterizada.
+- El modelo solo se ha probado en una RTX PRO 6000 Blackwell (96 GB); el comportamiento en otras GPU es desconocido. El uso con menos VRAM es emulado, no medido en hardware real.
+- Licencia mistral-5-ecosystem-open-weight-license: es necesario revisar los terminos del archivo LICENSE para uso comercial, ya que la licencia se etiqueta como "other" y no se detallan las restricciones en la informacion disponible.
+- Los idiomas soportados no estan documentados; no se puede garantizar el rendimiento multilingue fuera del ingles.
+- El formato Basalt es especifico del motor Basalt (version 0.9.0 o superior, 0.10.0 recomendada); no es compatible directamente con vLLM, llama.cpp u otros motores sin conversion.
+- La conversion es independiente y no esta respaldada por Mistral AI, synthetic0x ni el autor de Basalt.
+- El razonamiento siempre activo anade latencia y consumo de tokens de salida en todas las respuestas, lo que puede no ser adecuado para aplicaciones de baja latencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/L3Digital/NemoChonk-Nano-95B-A7B-Heretic-Basalt
-- Modelo base (Heretic): https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
-- Modelo stock de Mistral: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Pack Basalt del modelo stock: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
-- Repositorio Basalt: https://github.com/jesdga95/basalt
-- Documentacion del layout del pack: https://github.com/jesdga95/basalt/blob/v0.9.0/docs/model-file/mistral5.md
-- Documentacion de precision: https://github.com/jesdga95/basalt/blob/v0.9.0/docs/precision/mistral5.md
+- Hugging Face (este pack): https://huggingface.co/L3Digital/NemoChonk-Nano-95B-A7B-Heretic-Basalt
+- Modelo base (synthetic0x): https://huggingface.co/synthetic0x/NemoChonk-Nano-95B-A7B-Heretic
+- Pack Basalt del modelo original de Mistral: https://huggingface.co/jesdga/Mistral-5-Nano-Basalt
+- Motor Basalt (repositorio): https://github.com/jesdga95/basalt
+- Coleccion de packs Basalt de L3Digital: https://huggingface.co/collections/L3Digital/l3digital-basalt-model-packs-6b26c418c84a04a63bc61e29
+- Perfil de L3Digital: https://huggingface.co/L3Digital

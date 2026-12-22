@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "MLRS/spell-mt-unified",
+  "slug": "mlrs-spell-mt-unified",
+  "author": "MLRS",
+  "url": "https://huggingface.co/MLRS/spell-mt-unified",
+  "created_at": "2026-12-21T13:46:40.000Z",
+  "updated_at": "2026-12-21T16:48:57.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "other",
+  "library": null,
+  "languages": [
+    "mt"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "gec",
+    "grammar-error-correction",
+    "text2text-generation",
+    "token-classification",
+    "other",
+    "mt",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 72,
+  "trending_score": 0,
+  "parameters": 127480739,
+  "parameters_human": "127.5M",
+  "storage_bytes": 1529979750,
+  "storage_human": "1.5 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

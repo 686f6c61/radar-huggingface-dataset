@@ -2,50 +2,49 @@
 
 ## Resumen
 
-AES-1.5B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo AES-1.5B, publicada por el usuario mradermacher. No se trata de un modelo original, sino de una derivacion cuantizada del modelo base `jerryjiang-hit/AES-1.5B`, orientado a razonamiento matematico y entrenado mediante aprendizaje por refuerzo segun las etiquetas de la model card.
+AES-1.5B es un modelo de lenguaje de 1.777 millones de parametros orientado al razonamiento matematico y entrenado mediante aprendizaje por refuerzo (reinforcement learning). El modelo original ha sido desarrollado por el usuario jerryjiang-hit y esta disponible en Hugging Face bajo el identificador `jerryjiang-hit/AES-1.5B`. La ficha que nos ocupa corresponde a la version cuantizada en formato GGUF realizada por mradermacher, un conocido creador de cuantizaciones para llama.cpp.
 
-El modelo base cuenta con aproximadamente 1.020 millones de parametros (1,5B en la nomenclatura del autor) y esta etiquetado como modelo en ingles, con soporte para transformers y con la referencia al paper arXiv:2611.11901. La publicacion incluye cuantizaciones generadas con matrices de importancia (imatrix) y cuantizaciones estaticas disponibles en un repositorio hermano.
+Esta publicacion concreta (`mradermacher/AES-1.5B-i1-GGUF`) ofrece cuantizaciones con metodo imatrix, que aplican una matriz de importancia para preservar mejor la calidad en niveles de compresion bajos. El repositorio incluye un amplio abanico de variantes que van desde IQ1_S (0,6 GB) hasta Q6_K (1,6 GB), lo que permite ejecutar el modelo en hardware muy modesto, incluidas GPU de consumo e incluso CPU.
 
-Su relevancia radica en que permite ejecutar un modelo de razonamiento matematico de 1,5B en hardware de consumo mediante llama.cpp u Ollama, aunque la informacion disponible sobre el modelo base y sus resultados es muy limitada: el repositorio no incluye tarjeta de modelo detallada, licencia explicita ni datos de benchmarks.
+Su relevancia radica en que permite desplegar un modelo de razonamiento matematico de 1.777 millones de parametros en entornos con recursos limitados, con soporte para conversacion y con la posibilidad de ejecutarlo localmente mediante llama.cpp u Ollama. El modelo esta etiquetado como compatible con endpoints y su idioma declarado es el ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (inferida del pipeline transformers; detalles no disponibles) |
-| Parametros totales | 1.020.404 (aproximadamente 1,02 mil millones, segun metadatos del Hub) |
+| Arquitectura | no disponible (modelo base de tipo transformer segun metadatos de transformers) |
+| Parametros totales | 1.777.088.000 |
 | Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q4_0, Q4_1, Q4_K_S, Q4_K_M, small-IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M (segun la model card) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones derivadas de pesos en formato Hugging Face) |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base AES-1.5B se entreno mediante aprendizaje por refuerzo (etiqueta `reinforcement-learning`) y esta orientado a tareas de razonamiento y matematicas (etiquetas `reasoning` y `math`). El pipeline declarado en el Hub es `reinforcement-learning`. No se dispone de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+La informacion disponible no detalla la arquitectura interna del modelo base `jerryjiang-hit/AES-1.5B` mas alla de que se distribuye a traves de la libreria `transformers` y que su pipeline declarado es `reinforcement-learning`. Los metadatos indican que el entrenamiento se ha realizado con tecnicas de aprendizaje por refuerzo, lo cual es coherente con las etiquetas `reasoning`, `math` y `reinforcement-learning` del repositorio. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas adicionales como RLHF o DPO.
 
-El repositorio aqui descrito es una derivacion cuantizada: mradermacher genera cuantizaciones GGUF a partir de los pesos originales del modelo base, usando en este caso cuantizaciones ponderadas con matriz de importancia (imatrix) para mejorar la calidad de los formatos de baja precision. La model card menciona que las cuantizaciones estaticas estan disponibles en el repositorio `mradermacher/AES-1.5B-GGUF`.
+La innovacion tecnica principal de esta ficha es la cuantizacion imatrix realizada por mradermacher, que genera una matriz de importancia (`imatrix`) a partir de datos de calibracion para ponderar los tensores durante la cuantizacion. Esto produce cuantizaciones de mayor calidad que las estaticas equivalentes en tamano, especialmente en niveles bajos (IQ1, IQ2, IQ3). El repositorio incluye el propio fichero imatrix (`AES-1.5B.imatrix.gguf`, 0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones. No se dispone de informacion sobre innovaciones arquitectonicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Razonamiento y resolucion de problemas matematicos, segun las etiquetas del repositorio.
-- Entrenamiento con aprendizaje por refuerzo orientado a tareas de razonamiento.
-- Ejecucion local mediante llama.cpp y formatos GGUF compatibles con Ollama y otros runners.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
+- Generacion de texto y conversacion multi-turno (etiqueta `conversational`).
+- Razonamiento matematico, segun las etiquetas `math` y `reasoning` del modelo.
+- Entrenamiento orientado a razonamiento mediante aprendizaje por refuerzo.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- Soporte multilingue limitado al ingles (`en`); no se declaran otros idiomas.
+- No se dispone de informacion sobre soporte de tool calling, function calling, capacidades de agente, vision, audio ni modo de razonamiento explicito (etiquetas think).
 
 ## Casos de uso
 
-- Tutoria de matematicas en local: el modelo puede desplegarse con llama.cpp u Ollama en un portatil o equipo de sobremesa para resolver ejercicios de aritmetica y algebra paso a paso, aprovechando su entrenamiento con refuerzo en tareas matematicas y su tamano reducido de 1,5B.
-- Prototipado de razonamiento en entornos sin GPU: al ser un modelo de 1,5B con cuantizaciones desde IQ1 hasta Q6_K, puede ejecutarse en CPU con latencia aceptable para pruebas de concepto de pipelines de razonamiento.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye un fichero imatrix y multiples formatos, lo que permite medir el impacto de la cuantizacion en la calidad de respuestas matematicas en un banco de pruebas propio.
-- Generacion de explicaciones de problemas matematicos en aplicaciones educativas: integrado via API local de llama.cpp, puede servir como motor de respuestas en una aplicacion de estudio para usuarios angloparlantes.
-- Filtrado y clasificacion de problemas matematicos: el modelo puede usarse para etiquetar o reformular enunciados en un corpus en ingles antes de pasarlos a un modelo mayor.
-- Experimentacion en investigacion sobre RL para razonamiento: al estar etiquetado como modelo de aprendizaje por refuerzo y referenciar un paper (arXiv:2611.11901), sirve como punto de partida reproducible para estudiar el comportamiento de modelos pequenos entrenados con RL.
+- Resolucion de problemas matematicos en local: el modelo puede emplearse para resolver ejercicios y explicar pasos intermedios gracias a su entrenamiento con refuerzo en tareas de razonamiento, ejecutandose en un portatil o equipo de sobremesa con cuantizaciones Q4_K_M (1,2 GB).
+- Generacion de codigo asistida en entornos sin conexion: al ser un modelo de 1.777 millones de parametros cuantizado en GGUF, puede integrarse en editores o scripts locales mediante llama.cpp para autocompletado y explicacion de fragmentos de codigo, sin depender de servicios en la nube.
+- Prototipado rapido de asistentes conversacionales: su etiqueta `conversational` y su compatibilidad con endpoints permiten montar un chatbot de pruebas en minutos usando Ollama o llama.cpp server, ideal para validar flujos antes de invertir en modelos mayores.
+- Educacion y tutoria de matematicas: el modelo puede desplegarse en aulas o plataformas educativas con hardware modesto para ofrecer explicaciones paso a paso, aprovechando su enfoque en razonamiento y su bajo requisito de VRAM.
+- Evaluacion de tecnicas de cuantizacion: al ofrecer un abanico completo de variantes imatrix (de IQ1_S a Q6_K), este repositorio sirve como banco de pruebas para investigadores que quieran medir el impacto de la cuantizacion en tareas de razonamiento matematico.
+- Despliegue en dispositivos perifericos o embebidos: las variantes IQ2 e IQ3 (0,7-1,0 GB) permiten ejecutar el modelo en Raspberry Pi, mini-PC o moviles con llama.cpp, habilitando asistentes de calculo offline.
+- Fine-tuning ligero o destilacion: al estar disponible el modelo base en transformers, se puede partir de el para ajustes especificos en dominios matematicos o educativos antes de cuantizar de nuevo.
 
 ## Benchmarks y rendimiento
 
@@ -53,39 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre aproximadamente 0,5 GB y 1,2 GB segun la cuantizacion elegida (las cuantizaciones IQ1/IQ2 ocupan menos de 1 GB; Q6_K se acerca a 1,2 GB para un modelo de 1,5B). El tamano exacto de cada fichero no se detalla en la informacion proporcionada.
-- GPU recomendadas: cualquier GPU consumer con 2 GB o mas de VRAM es suficiente; tambien es viable en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1060 6GB, RTX 3060, RTX 4090, etc.), e incluso en iGPU con suficiente memoria compartida.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el repositorio tambien declara compatibilidad con endpoints (`endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 0,6 GB (IQ1_S) y 1,6 GB (Q6_K) solo para pesos; anadir aproximadamente 0,5-1 GB adicional para la cache KV segun la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M o inferiores; RTX 3060, RTX 4060, GTX 1660 o superiores son suficientes con margen. En GPU de datacenter (A100, H100) el modelo ocupa una fraccion minima de memoria y puede ejecutarse con lotes grandes.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna (incluso integradas con 2-4 GB de VRAM compartida) usando cuantizaciones Q4 o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con la API de OpenAI mediante llama.cpp server. Al ser GGUF, no es directamente compatible con vLLM o TGI en su forma cuantizada.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (1.777 millones de parametros), en una RTX 4090 se esperan decenas de tokens por segundo, pero no se aportan cifras oficiales.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| AES-1.5B-i1-GGUF (este) | ~1,02B | no disponible | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen2.5-Math-1.5B | 1,5B | 32K (segun documentacion publica del modelo) | no comparado en la informacion disponible | Apache 2.0 (segun documentacion publica) | Hugging Face, GGUF de terceros |
-| DeepSeek-R1-Distill-Qwen-1.5B | 1,5B | 32K (segun documentacion publica del modelo) | no comparado en la informacion disponible | MIT (segun documentacion publica) | Hugging Face, GGUF de terceros |
+| AES-1.5B (i1-GGUF) | 1.777 millones | no disponible | no disponible | GGUF (imatrix) | Hugging Face, 4332 descargas |
+| AES-1.5B (base) | 1.777 millones | no disponible | no disponible | transformers | Hugging Face (`jerryjiang-hit/AES-1.5B`) |
+| AES-1.5B-GGUF (estatico) | 1.777 millones | no disponible | no disponible | GGUF estatico | Hugging Face (`mradermacher/AES-1.5B-GGUF`) |
 
-La comparativa se ofrece como referencia de categoria (modelos de ~1,5B orientados a razonamiento y matematicas); no se dispone de datos de rendimiento del modelo AES-1.5B para establecer una comparacion cuantitativa.
+No se dispone de informacion sobre modelos comparables de otros autores en la documentacion proporcionada. Las alternativas mas directas son las otras dos distribuciones del mismo modelo base (version transformers y version GGUF estatica), que difieren en el metodo de cuantizacion y en el formato de pesos, no en capacidades.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar entrenado solo en ingles, el rendimiento en otros idiomas sera previsiblemente pobre.
-- Riesgo de alucinacion: no cuantificado; como modelo pequeno de 1,5B, es esperable una tasa de error elevada en problemas complejos, aunque no hay datos publicados que lo confirmen.
-- Limitaciones de contexto o idioma: solo ingles segun los metadatos; la longitud de contexto no esta documentada.
-- Restricciones de licencia para uso comercial: la licencia no esta disponible, por lo que no puede asumirse su uso comercial sin consultar al autor del modelo base.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no incluye tarjeta de modelo detallada; el tamano del repo figura como 0.0 GB en los metadatos, lo que sugiere que los ficheros pueden no estar subidos o los metadatos estar incompletos. Se recomienda verificar la disponibilidad real de los ficheros GGUF antes de integrarlo en cualquier pipeline.
-- Al ser una cuantizacion de terceros, la calidad final depende del proceso de cuantizacion y del formato elegido; las cuantizaciones de muy baja precision (IQ1, IQ2) degradan notablemente el razonamiento matematico.
+- Sesgos conocidos: no se documentan sesgos especificos, pero al estar entrenado unicamente en ingles y con foco en matematicas, es probable que presente sesgos linguisticos y de dominio.
+- Riesgo de alucinacion: como todo modelo de lenguaje de 1.777 millones de parametros, tiene una capacidad limitada de verificacion factual; su uso en produccion para tareas factuales requiere validacion externa.
+- Limitaciones de contexto o idioma: el idioma declarado es solo ingles; no se especifica la longitud de contexto, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: la licencia no esta disponible en la informacion proporcionada, por lo que no se puede confirmar si permite uso comercial; es imprescindible consultar el repositorio del modelo base antes de desplegarlo en produccion.
+- Caveat importante: las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "mostly desperate". Para uso real se recomienda Q4_K_M o superior.
+- El modelo no declara soporte de tool calling ni capacidades de agente, por lo que no es adecuado para flujos que dependan de function calling.
+- El pipeline declarado (`reinforcement-learning`) es inusual para un modelo de generacion de texto y puede indicar que la ficha del modelo base no esta completamente estandarizada; conviene revisar la model card original.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/AES-1.5B-i1-GGUF
+- Repositorio Hugging Face (esta ficha): https://huggingface.co/mradermacher/AES-1.5B-i1-GGUF
 - Modelo base: https://huggingface.co/jerryjiang-hit/AES-1.5B
 - Cuantizaciones estaticas: https://huggingface.co/mradermacher/AES-1.5B-GGUF
-- Pagina de resumen del modelo: https://hf.tst.eu/model#AES-1.5B-i1-GGUF
-- Paper referenciado: arXiv:2611.11901
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Pagina de resumen del modelo cuantizado: https://hf.tst.eu/model#AES-1.5B-i1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Paper referenciado en etiquetas (arXiv 2611.11901): https://arxiv.org/abs/2611.11901

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "MikCil/Minerva-350M-base-v1.0-GGUF",
+  "slug": "mikcil-minerva-350m-base-v1-0-gguf",
+  "author": "MikCil",
+  "url": "https://huggingface.co/MikCil/Minerva-350M-base-v1.0-GGUF",
+  "created_at": "2026-12-21T17:32:21.000Z",
+  "updated_at": "2026-12-21T17:33:25.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "it",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "llama.cpp",
+    "minerva",
+    "text-generation",
+    "it",
+    "en",
+    "base_model:sapienzanlp/Minerva-350M-base-v1.0",
+    "base_model:quantized:sapienzanlp/Minerva-350M-base-v1.0",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 129,
+  "trending_score": 0,
+  "parameters": 351573120,
+  "parameters_human": "351.6M",
+  "storage_bytes": 374454592,
+  "storage_human": "374 MB",
+  "context_length": 16384,
+  "base_model": "sapienzanlp/Minerva-350M-base-v1.0",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

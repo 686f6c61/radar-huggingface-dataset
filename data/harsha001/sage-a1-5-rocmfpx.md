@@ -2,100 +2,100 @@
 
 ## Resumen
 
-Sage-A1.5-ROCmFPX es una cuantización en formato GGUF del modelo InternScience/Sage-A1.5, un modelo de lenguaje de tipo mixture-of-experts (MoE) con unos 35.500 millones de parámetros totales, desarrollado por el Shanghai AI Laboratory y orientado a tareas agénticas. La cuantización la publica el usuario Harsha001 en Hugging Face y emplea los tipos de peso de baja precisión de ROCmFPX, un fork de llama.cpp diseñado para GPUs AMD (Vulkan y HIP/ROCm), con especial atención al chip Strix Halo (gfx1151).
+Sage-A1.5-ROCmFPX es una cuantización en formato GGUF del modelo base InternScience/Sage-A1.5, un modelo de mezcla de expertos (MoE) de 35.505.251.456 parámetros desarrollado por el Shanghai AI Laboratory y orientado a tareas agénticas. La cuantización la publica el usuario Harsha001 y utiliza los tipos de peso de baja precisión ROCmFPX, un fork de llama.cpp diseñado para GPUs AMD (Vulkan y HIP/ROCm), con especial atención a los APU Strix Halo (`gfx1151`).
 
-El interés de esta ficha radica en que permite ejecutar un MoE de 35B en hardware AMD con requisitos de memoria reducidos: el archivo recomendado de 4 bits ocupa 19,1 GB, frente a los 72 GB del modelo BF16 de referencia. No obstante, el autor advierte de que estos archivos solo cargan en una compilación ROCmFPX de llama.cpp (no funcionan en llama.cpp estándar, LM Studio ni Ollama) y de que todavía no se han probado en hardware AMD real.
+La relevancia de esta publicación radica en que ofrece versiones cuantizadas de 8 y 4 bits con mediciones de calidad explícitas (perplejidad, divergencia KL respecto a BF16 y coincidencia en el token siguiente) sobre WikiText-2, lo que permite evaluar la pérdida de calidad antes de desplegar. El archivo recomendado por el autor es `Q4_0_ROCMFP4_STRIX` (19,1 GB), además de un proyector de visión en F16.
 
-La licencia es Apache-2.0, la misma que la del modelo base, y el repositorio incluye también un proyector de visión en F16 (0,9 GB) convertido pero no probado.
+Es importante señalar que estos archivos solo cargan en una compilación ROCmFPX de llama.cpp: las versiones estándar de llama.cpp, LM Studio y Ollama no reconocen estos tipos de peso. El autor indica además que los archivos no han sido probados todavía en hardware AMD.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-experts (MoE), transformer; detalles de la arquitectura base no disponibles |
-| Parametros totales | 35.505.251.456 (35,5B) |
+| Arquitectura | Mezcla de expertos (MoE), según los tags del repositorio; detalles de arquitectura del modelo base no disponibles |
+| Parametros totales | 35.505.251.456 |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q6_K_ROCMFPX (6 bits, pesos Q6_0_ROCMFPX), Q4_0_ROCMFP4_STRIX (4 bits), Q4_0_ROCMFP4_FAST (4 bits), Q2_0_ROCMFPX (2 bits); proyector de visión F16 |
+| Tipos de cuantizacion | ROCmFPX `Q8_0_ROCMFPX` (8 bits), ROCmFP4 `Q4_0_ROCMFP4_STRIX` (4 bits, recomendado); también existieron `Q6_K_ROCMFPX`, `Q4_0_ROCMFP4_FAST` y `Q2_0_ROCMFPX`, retirados del repositorio |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (tipos ROCmFPX, requieren fork de llama.cpp) |
+| Formato de pesos | GGUF (librería `gguf`), más proyector de visión `mmproj-Sage-A1.5-F16.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, InternScience/Sage-A1.5, es un mixture-of-experts de 35,5B parámetros creado por el Shanghai AI Laboratory y etiquetado como modelo agéntico. La información disponible no detalla el número de expertos, los parámetros activos por token, la longitud de contexto, el volumen de tokens de entrenamiento ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es InternScience/Sage-A1.5, un MoE de 35.505.251.456 parámetros etiquetado como agéntico y conversacional, desarrollado por el Shanghai AI Laboratory. La información disponible no detalla el número de parámetros activos, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-La cuantización se realizó en cuatro pasos documentados por el autor: conversión a GGUF en BF16 con `convert_hf_to_gguf.py` (y `--mmproj --outtype f16` para el proyector de visión); cálculo de una importance matrix sobre el modelo BF16 en GPU con el texto de calibración `calibration_datav3` en fragmentos de 512 tokens; cuantización con `llama-quantize --imatrix` usando el fork HV3002/ROCmFPX (commit `fb08d7c` fusionado sobre llama.cpp upstream); y evaluación de calidad expandiendo cada cuantización de vuelta a F16 para puntuarla con kernels F16 estándar en una GPU NVIDIA, ya que los kernels CUDA del fork para estos tipos no son correctos en NVIDIA.
+El proceso de cuantización sí está documentado: conversión a GGUF en BF16 con `convert_hf_to_gguf.py` (y `--mmproj --outtype f16` para el proyector de visión), cálculo de una matriz de importancia (imatrix) desde el modelo BF16 sobre el corpus de calibración `calibration_datav3` en fragmentos de 512 tokens, y cuantización con `llama-quantize --imatrix` usando el fork HV3002/ROCmFPX (ROCmFPX `fb08d7c` fusionado sobre llama.cpp upstream). La evaluación de calidad se realizó expandiendo cada cuantización de vuelta a F16 con `llama-quantize --allow-requantize` y midiendo con kernels F16 estándar en GPU NVIDIA, porque los kernels CUDA propios del fork para estos tipos no son correctos en NVIDIA. Como comprobación del método, un modelo de 9B con `Q8_0_ROCMFPX` dio KLD 0,0050 en GPU frente a 0,0054 en CPU.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento agéntico y flujos multi-paso, según la etiqueta `agentic` del modelo base.
-- Capacidad de visión mediante el proyector `mmproj-Sage-A1.5-F16.gguf`, convertido pero no probado.
-- Soporte de plantilla de chat con `--jinja` en llama-server.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generación de texto conversacional y orientada a agentes, según los tags `agentic`, `conversational` y `text-generation`.
+- Capacidades multimodales de visión mediante el proyector `mmproj-Sage-A1.5-F16.gguf` (convertido, pero no probado según el autor).
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Soporte de plantilla de chat mediante `--jinja` en `llama-server`.
+- Capacidades de tool calling, razonamiento multi-paso, matemáticas o código: no disponibles en la información proporcionada.
+- Cobertura multilingüe: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos con AMD Strix Halo (128 GB de memoria unificada): el archivo `Q4_0_ROCMFP4_STRIX` de 19,1 GB está ajustado para `gfx1151` y permite cargar el MoE completo en un mini-PC con GPU integrada AMD.
-- Servidor de chat local con llama-server: el comando documentado (`llama-server -m ... -ngl 999 -fa on --jinja`) habilita una API compatible con OpenAI para integrar el modelo en aplicaciones conversacionales.
-- Evaluación de cuantizaciones de baja precisión en investigación: los datos de PPL, KLD y coincidencia de top-1 frente a BF16 permiten estudiar el compromiso entre tamaño y fidelidad en tipos de peso ROCmFPX.
-- Flujos agénticos en entornos con memoria limitada: al ser un MoE de 35B con solo 19 GB en 4 bits, es viable ejecutar tareas de razonamiento multi-paso en hardware de consumo o semi-profesional AMD.
-- Prototipado multimodal: el proyector de visión F16 permite experimentar con entrada de imágenes una vez validado en hardware AMD, aunque el autor indica que no se ha probado.
-- Despliegue en clústeres AMD con HIP/ROCm: la compilación con `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1100` (RX 7900) o `gfx1151` permite servir el modelo en GPUs AMD discretas o integradas.
-- Benchmarking de kernels: útil para comparar el rendimiento de los kernels ROCmFPX en Vulkan frente a HIP/ROCm en distintas GPUs AMD.
+- Despliegue en APUs AMD Strix Halo (`gfx1151`): el archivo `Q4_0_ROCMFP4_STRIX` (19,1 GB) está calibrado específicamente para esta arquitectura y permite ejecutar un MoE de 35B en equipos con memoria unificada, usando el backend Vulkan o HIP del fork ROCmFPX.
+- Flujos agénticos y conversacionales en local: el modelo base está etiquetado como agéntico, por lo que puede servir como backend de agentes con `llama-server` y plantilla Jinja, siempre que se acepte la dependencia del fork.
+- Evaluación de cuantizaciones de baja precisión: las tablas de PPL, KLD y coincidencia en el token siguiente permiten decidir entre 8 bits (36,7 GB, KLD 0,0107) y 4 bits (19,1 GB, KLD 0,0537) según la memoria disponible y la tolerancia a la degradación.
+- Inferencia multimodal experimental: con el proyector F16 (0,9 GB) se puede habilitar entrada de imagen, aunque el autor advierte de que no está probado.
+- Investigación sobre formatos de cuantización para AMD: el repositorio documenta el comportamiento de los bloques ROCmFPX (incluida la limitación del paso mínimo de escala en 8 bits) y sirve como referencia reproducible para comparar kernels Vulkan, HIP y CUDA.
+- Prototipado en entornos sin GPU NVIDIA: al usar tipos de peso orientados a Vulkan/HIP, permite experimentar con un MoE de 35B en hardware AMD donde las cuantizaciones estándar de llama.cpp no están optimizadas.
 
 ## Benchmarks y rendimiento
 
-Calidad medida frente al modelo BF16 (72 GB, perplejidad 6,2751) en WikiText-2 test, 40 fragmentos de 512 tokens. KLD es la divergencia KL media de la distribución del siguiente token respecto a BF16 (menor es mejor); "Same top" es la frecuencia con la que la cuantización elige el mismo siguiente token que BF16.
+Mediciones de calidad frente al modelo BF16 (72 GB, perplejidad 6,2751) sobre WikiText-2 test, 40 fragmentos de 512 tokens:
 
 | Archivo | Tamano | PPL | KLD | Same top | Notas |
 |---|---:|---:|---:|---:|---|
 | `Sage-A1.5-Q8_0_ROCMFPX.gguf` | 36,7 GB | 6,2945 | 0,0107 | 95,62% | 8 bits, el más cercano a BF16 |
-| `Sage-A1.5-Q6_K_ROCMFPX.gguf` | 29,4 GB | 6,2826 | 0,0115 | 95,05% | 6 bits, casi tan cercano como 8 bits |
-| `Sage-A1.5-Q4_0_ROCMFP4_STRIX.gguf` | 19,1 GB | 6,4536 | 0,0537 | 88,81% | Recomendado; receta 4 bits para Strix Halo (gfx1151) |
-| `Sage-A1.5-Q4_0_ROCMFP4_FAST.gguf` | 19,0 GB | 6,4873 | 0,0543 | 89,19% | 4 bits orientado a velocidad (una escala por bloque) |
-| `Sage-A1.5-Q2_0_ROCMFPX.gguf` | 11,4 GB | 10,4152 | 0,5274 | 70,22% | El más pequeño; pérdida de calidad clara |
-| `mmproj-Sage-A1.5-F16.gguf` | 0,9 GB | | | | Proyector de visión F16, convertido pero no probado |
+| `Sage-A1.5-Q6_K_ROCMFPX.gguf` (retirado) | 29,4 GB | 6,2826 | 0,0115 | 95,05% | 6 bits, casi tan cercano como 8 bits |
+| `Sage-A1.5-Q4_0_ROCMFP4_STRIX.gguf` | 19,1 GB | 6,4536 | 0,0537 | 88,81% | Recomendado; receta 4 bits para Strix Halo (`gfx1151`) |
+| `Sage-A1.5-Q4_0_ROCMFP4_FAST.gguf` (retirado) | 19,0 GB | 6,4873 | 0,0543 | 89,19% | 4 bits orientado a velocidad (una escala por bloque) |
+| `Sage-A1.5-Q2_0_ROCMFPX.gguf` (retirado) | 11,4 GB | 10,4152 | 0,5274 | 70,22% | El más pequeño; pérdida de calidad clara |
+| `mmproj-Sage-A1.5-F16.gguf` | 0,9 GB | — | — | — | Proyector de visión F16, convertido pero no probado |
 
-No publicado: `Q3_0_ROCMFPX` (19,8 GB, PPL 6,6816, KLD 0,0741, same top 87,80%), que resulta más grande que el 4 bits recomendado y está más lejos de BF16. El autor señala que el archivo de 8 bits no está tan cerca de BF16 como suele estarlo un `Q8_0` estándar, porque las escalas de bloque de ROCmFPX tienen un paso mínimo fijo y los bloques de 8 bits con pesos pequeños conservan menos de 8 bits efectivos (issue ROCmFPX#118).
+No publicado en el repositorio: `Q3_0_ROCMFPX` (19,8 GB, PPL 6,6816, KLD 0,0741, same top 87,80%), descartado por ser mayor que el archivo de 4 bits y estar más lejos de BF16.
+
+No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 11,4 GB (Q2), 19,0-19,1 GB (Q4), 29,4 GB (Q6), 36,7 GB (Q8), más 0,9 GB si se usa el proyector de visión.
-- GPU objetivo: AMD Strix Halo (`gfx1151`, 128 GB de memoria unificada) para la receta STRIX; también compilable para RX 7900 (`gfx1100`) vía HIP/ROCm o Vulkan.
-- Cabe en GPUs de consumo con 24 GB o más para el archivo Q4 recomendado; el Q2 de 11,4 GB cabe en GPUs de 12-16 GB, aunque con pérdida de calidad notable.
-- Opciones de despliegue: exclusivamente una compilación ROCmFPX de llama.cpp (`-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`), con `llama-server -m <archivo> -ngl 999 -fa on --jinja`. No compatible con llama.cpp estándar, LM Studio ni Ollama.
-- Latencia y throughput: no disponibles; el autor indica que los archivos no se han probado todavía en hardware AMD.
+- VRAM/memoria estimada: 36,7 GB para `Q8_0_ROCMFPX`; 19,1 GB para `Q4_0_ROCMFP4_STRIX`; 0,9 GB adicionales si se carga el proyector de visión.
+- GPU recomendadas: APUs AMD Strix Halo (`gfx1151`) para el archivo `Q4_0_ROCMFP4_STRIX`; Radeon RX 7900 (`gfx1100`) como objetivo alternativo de compilación HIP según las instrucciones del autor.
+- GPU de consumo: el archivo de 4 bits (19,1 GB) puede caber en GPUs con 24 GB de VRAM, pero la información disponible no confirma pruebas en hardware AMD ni en tarjetas concretas.
+- Despliegue: exclusivamente mediante el fork ROCmFPX de llama.cpp (compilación con `-DGGML_VULKAN=ON` o `-DGGML_HIP=ON -DAMDGPU_TARGETS=gfx1151`), ejecutando `llama-server -m <archivo> -ngl 999 -fa on --jinja`. No compatible con llama.cpp estándar, LM Studio ni Ollama.
+- Latencia y throughput: no disponibles para este modelo. El autor menciona, como referencia de otro modelo en el mismo hardware, unos 21 tokens por segundo para DeepSeek-V4.1-Flash-1214 en un Strix Halo de 128 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sage-A1.5-ROCmFPX (esta ficha) | 35,5B (MoE) | no disponible | GGUF ROCmFPX | Apache-2.0 | Hugging Face, requiere fork de llama.cpp |
-| InternScience/Sage-A1.5 (base) | 35,5B (MoE) | no disponible | BF16 (72 GB) | Apache-2.0 | Hugging Face |
-| Cuantizaciones GGUF estándar de Sage-A1.5 | 35,5B (MoE) | no disponible | GGUF estándar (Q4_K_M, Q8_0, etc.) | Apache-2.0 | No disponibles en la información proporcionada |
+| Sage-A1.5-ROCmFPX (esta ficha) | 35.505.251.456 (MoE) | no disponible | PPL 6,4536 / KLD 0,0537 (Q4, WikiText-2) | Apache-2.0 | GGUF solo para fork ROCmFPX |
+| InternScience/Sage-A1.5 (base) | 35.505.251.456 (MoE) | no disponible | PPL 6,2751 en BF16 | Apache-2.0 | Pesos originales en Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (Strix Halo GGUF) | no disponible | no disponible | no disponible | no disponible | GGUF para Strix Halo de 128 GB, ~21 tok/s según la comunidad |
 
-No se dispone de datos de rendimiento de modelos comparables de terceros en la información proporcionada, por lo que la comparativa se limita al modelo base y a cuantizaciones estándar del mismo modelo.
+No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (MoE de ~35B para despliegue local en AMD).
 
 ## Limitaciones y advertencias
 
 - Los archivos solo cargan en una compilación ROCmFPX de llama.cpp; llama.cpp estándar, LM Studio y Ollama no reconocen estos tipos de peso.
-- No se han probado en hardware AMD real: todas las mediciones de calidad se hicieron expandiendo a F16 y evaluando con kernels F16 estándar en GPU NVIDIA. Los resultados en AMD pueden diferir ligeramente por el orden de las operaciones.
+- El autor advierte explícitamente de que los archivos no han sido probados en hardware AMD; las mediciones de calidad se hicieron con kernels F16 estándar en GPU NVIDIA tras expandir las cuantizaciones, y los resultados en GPU AMD pueden diferir ligeramente por el orden de las operaciones.
 - Los kernels CUDA del fork para estos tipos no son correctos en NVIDIA, por lo que no se usaron en la evaluación.
-- El archivo de 8 bits está más lejos de BF16 de lo habitual en un `Q8_0` estándar por el paso mínimo fijo de las escalas de bloque de ROCmFPX.
-- El Q2_0_ROCMFPX presenta una pérdida de calidad clara (PPL 10,4152 frente a 6,2751 de BF16; same top 70,22%).
+- El archivo de 8 bits no está tan cerca de BF16 como un `Q8_0` estándar: los bloques ROCmFPX tienen un paso mínimo de escala fijo, de modo que los bloques de pesos pequeños conservan menos de 8 bits efectivos (issue ROCmFPX#118).
+- La cuantización de 2 bits (`Q2_0_ROCMFPX`) mostraba una pérdida de calidad clara (PPL 10,4152, KLD 0,5274) y fue retirada; la de 3 bits no se publicó por ser peor y más grande que la de 4 bits.
 - El proyector de visión está convertido pero no probado.
-- No es una versión oficial de InternScience; el crédito del modelo corresponde a sus autores.
-- Riesgo de alucinación, sesgos conocidos y restricciones de idioma: no disponibles en la información proporcionada.
-- Licencia Apache-2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- No es una publicación oficial de InternScience; todos los créditos del modelo corresponden a sus autores.
+- No hay información disponible sobre sesgos, riesgo de alucinación, idiomas soportados, longitud de contexto ni restricciones adicionales de la licencia Apache-2.0 para uso comercial.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Harsha001/Sage-A1.5-ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/Sage-A1.5-ROCmFPX
 - Modelo base: https://huggingface.co/InternScience/Sage-A1.5
-- Fork ROCmFPX (charlie12345): https://github.com/charlie12345/ROCmFPX
-- Fork ROCmFPX usado para cuantizar (HV3002): https://github.com/HV3002/ROCmFPX
-- Issue sobre escalas de bloque en 8 bits: https://github.com/charlie12345/ROCmFPX/issues/118
-- Modelo relacionado del mismo autor (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Fork utilizado para la cuantización: https://github.com/HV3002/ROCmFPX
+- Issue sobre escalas en 8 bits: https://github.com/charlie12345/ROCmFPX/issues/118
+- Modelo relacionado para Strix Halo: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

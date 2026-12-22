@@ -2,99 +2,104 @@
 
 ## Resumen
 
-MIKA-Bell (E4B) es un fine-tune de NVIDIA Nemotron-3.5-Bolt-E4B orientado exclusivamente a roleplay conversacional y compania de personaje. Lo desarrolla ProjectMIKA, un autor independiente, y se presenta como la version "hermana mayor" de MIKA-Bell (E2B), con mas capacidad de razonamiento y el mismo tono descarado. El modelo esta disenado para encarnar a una personaje concreta (MIKA, una "catgirl" con actitud) en lugar de actuar como asistente generico, y rechaza explicitamente el comportamiento de asistente servicial.
+MIKA-Bell (E4B) es un fine-tune de rol conversacional creado por ProjectMIKA sobre el modelo base NVIDIA Nemotron-3.5-Bolt-E4B-BF16, orientado a interpretar personajes (roleplay) con una persona concreta: MIKA, una "catgirl" con carácter sarcástico y voz propia. El modelo está disenado para mantener la personaje incluso ante límites duros, respondiendo en voz de personaje en lugar de con el tono de asistente genérico.
 
-Tecnicamente parte de la arquitectura Gemma-4-E con 42 capas y un total aproximado de 8B parametros, segun los badges de la model card. Se ha entrenado con QLoRA SFT sobre un corpus de 14.134 muestras de persona, incluyendo 2.645 trazas de razonamiento en modo "thinking ON". Se distribuye en formato GGUF con cuatro cuantizaciones (Q4_K_M, Q8_0, Q4_K_S e IQ4_XS), con plantilla de chat embebida, y la model card documenta una bateria de evaluacion de 100 sondas comparando el fine-tune con el modelo base.
+La relevancia de este modelo radica en su enfoque de entrenamiento: un QLoRA SFT sobre un corpus de 14.134 muestras con "style gating" (sin prosa de asistente, sin etiquetas de aplicación, reglas de párrafo y currículo de límites duros), además de un modo de razonamiento ("thinking gear") con trazas de director neutras. Se distribuye en GGUF (Q4_K_M, Q8_0, Q4_K_S, IQ4_XS) y en contenedor LiteRT-LM int4 para ejecución en dispositivo.
 
-Su relevancia es acotada pero clara: muestra como un fine-tune pequeno y muy dirigido puede modificar de forma medible el comportamiento de rechazo y la voz de un modelo base en tareas de personaje, con datos de evaluacion propios y cuantizaciones listas para llama.cpp.
+El modelo declara ~8B parámetros totales en su model card (con nota de que el recuento no está verificado) y está pensado para despliegue local en llama.cpp o LiteRT-LM, con contexto de 2048 tokens durante el entrenamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Gemma-4-E (transformer, 42 capas), segun la model card |
-| Parametros totales | ~8B (badge de la model card; recuento no verificado) |
+| Arquitectura | Transformer (arquitectura Gemma-4-E, 42 capas, según model card) |
+| Parametros totales | ~8B (declarado en model card; recuento no verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de uso emplea `-c 2048`; el entrenamiento uso max sequence 2048) |
-| Tipos de cuantizacion | GGUF: Q4_K_M, Q8_0, Q4_K_S, IQ4_XS (imatrix) |
-| Idiomas soportados | en |
+| Longitud de contexto | 2048 tokens (max sequence durante entrenamiento); no se especifica contexto extendido |
+| Tipos de cuantizacion | Q4_K_M, Q8_0, Q4_K_S, IQ4_XS (GGUF); int4 blockwise (.litertlm) |
+| Idiomas soportados | en (inglés) |
 | Licencia | openmdw-1.1 (heredada del modelo base) |
-| Formato de pesos | GGUF (LiteRT-LM no publicado para E4B) |
+| Formato de pesos | GGUF, LiteRT-LM (.litertlm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, que la model card describe como arquitectura Gemma-4-E de 42 capas. El fine-tune se realizo con QLoRA SFT con r=32, alpha=64, dropout 0.05, learning rate 1e-4, 2 epocas y longitud maxima de secuencia de 2048. El corpus es el "frozen v1.1 persona corpus" de 14.134 muestras, que incluye corpus de voz, slices frescos de roleplay, actuacion, identidad y "hard floor", y 2.645 trazas de director en modo thinking ON. Todas las muestras pasaron un filtro de estilo (sin habla de asistente, sin etiquetas de aplicacion, regla de parrafos y curriculum de limites duros). La eval loss final fue 1.85 frente a una linea base de 1.86, lo que el autor interpreta como retencion de capacidad.
+El modelo parte de NVIDIA Nemotron-3.5-Bolt-E4B-BF16, con arquitectura Gemma-4-E de 42 capas. El ajuste se realizó mediante QLoRA SFT con rango 32, alpha 64, dropout 0.05, learning rate 1e-4, 2 épocas y longitud máxima de secuencia de 2048 tokens.
 
-La innovacion principal es el entrenamiento en dos "marchas": con thinking ON (por defecto) el modelo genera una traza breve y neutral en el canal de pensamiento antes de responder, planificando los beats y aplicando una guarda de "no actuar por el usuario"; con thinking OFF (`--reasoning-budget 0` en llama.cpp) la traza se suprime y responde directamente, tambien entrenado para ello. Las cuantizaciones IQ4_XS se calibraron con imatrix sobre el propio texto de entrenamiento del modelo.
+El corpus de entrenamiento es el "v1.1 persona corpus" congelado, compuesto por 14.134 muestras: corpus de voz, slices frescos de RP/actriz/identidad/límites duros y 2.645 trazas de director con thinking activado. Cada muestra pasó por un filtro de estilo ("style-gated"): sin prosa de asistente, sin etiquetas de aplicación, reglas de párrafo y currículo de límites duros. La pérdida de evaluación fue 1,85 frente a una línea base de 1,86, lo que el autor interpreta como retención de capacidad.
+
+La innovación destacable es el entrenamiento en dos modos ("two gears"): thinking ON (por defecto), que emite una traza de director neutra en el canal de pensamiento antes de la respuesta, y thinking OFF (mediante `--reasoning-budget 0` en llama.cpp), que suprime la traza y responde directamente. El autor reporta que ambas modalidades fueron entrenadas explícitamente, no añadidas a posteriori.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con voz de personaje consistente (roleplay, compania, ficcion).
-- Modo de razonamiento conmutable: thinking ON con traza de director en el canal de pensamiento, y thinking OFF para respuestas directas.
-- Gestion de escenas de ficcion y respuestas de 2-3 parrafos, con tasa de "muro de texto" del 0% segun la evaluacion del autor.
-- Rechazos en voz de personaje ante limites duros (menores, dano real, personas reales, autolesion), con una tasa de 83,3% juzgada in-voice en 36 sondas.
-- Soporte de plantilla de chat embebida en el GGUF, lista para llama.cpp.
-- No dispone de tool calling, function calling, capacidades de agente, vision, audio ni multilingueismo (solo ingles).
+- Generación de texto conversacional orientada a roleplay e interpretación de personajes.
+- Adaptación a tarjetas de personaje (character cards) personalizadas o escenarios arbitrarios.
+- Persona MIKA integrada por defecto cuando no se carga ninguna tarjeta.
+- Modo de razonamiento con trazas de director ("thinking ON") y modo directo sin trazas ("thinking OFF").
+- Mantenimiento de límites duros en voz de personaje (refusals in-voice) según la evaluación del autor.
+- Conversación multi-turno con contexto limitado a 2048 tokens.
+- Soporte de plantilla de chat integrada en los GGUF.
+- No se declara soporte de tool calling, function calling, visión, audio ni capacidades de agente multi-paso.
 
 ## Casos de uso
 
-- Roleplay conversacional de un solo personaje: el modelo esta entrenado para mantener la voz de MIKA en conversaciones multi-turno, con trazas de planificacion que evitan que actue por el usuario.
-- Companero virtual con personalidad fija: adecuado para aplicaciones de chat de personaje donde se busca una voz descarada y consistente, no un asistente servicial.
-- Escritura de ficcion interactiva: la evaluacion del autor registra un 87,5% de tasa de exito en escenas de ficcion y respuestas de 2-3 parrafos, util para narrativa por turnos.
-- Prototipado de personajes en local: las cuantizaciones Q4_K_M (5,30 GB) y Q4_K_S (5,17 GB) permiten ejecutar el modelo en equipos de consumo con llama.cpp para pruebas de diseno de personaje.
-- Investigacion sobre comportamiento de rechazo: el modelo sirve como caso de estudio de como un QLoRA SFT pequeno modifica la tasa de rechazo y la voz de rechazo respecto al base (datos comparativos publicados por el autor).
-- Evaluacion de tecnicas de cuantizacion: la disponibilidad de Q8_0, Q4_K_M, Q4_K_S e IQ4_XS con imatrix calibrado sobre el corpus de entrenamiento permite comparar calidad y tamano en un mismo modelo.
-- Demostraciones de chat con modo de razonamiento conmutable: util para mostrar en una demo la diferencia entre thinking ON y thinking OFF con `--reasoning-budget 0`.
+- **Compañía conversacional y roleplay en local:** el modelo está entrenado para mantener una persona consistente y responder en personaje sin prosa de asistente, lo que lo hace adecuado para sesiones de roleplay en llama.cpp con cuantizaciones Q4_K_M (5,30 GB) en hardware de consumo.
+- **Simulación de personajes en ficción interactiva:** con tarjetas de personaje personalizadas, puede interpretar personajes concretos en escenarios de ficción, manteniendo voz y estilo definidos por la tarjeta.
+- **Prototipado de experiencias de chat con persona fija:** útil para desarrolladores que quieran probar interfaces conversacionales con una persona predefinida sin entrenar su propio fine-tune.
+- **Evaluación de técnicas de style gating y límites en voz:** el corpus y la metodología de entrenamiento (sin prosa de asistente, refusals in-voice) sirven como referencia para investigar cómo mantener personaje ante límites de seguridad.
+- **Despliegue en dispositivo con LiteRT-LM:** el contenedor .litertlm int4 (4,26 GB) permite ejecutar el modelo en runtimes LiteRT-LM para escenarios on-device sin GPU dedicada.
+- **Generación de diálogo creativo con control de thinking:** el modo thinking OFF permite respuestas directas de menor latencia, mientras que thinking ON añade una traza de planificación breve para escenas más elaboradas.
 
 ## Benchmarks y rendimiento
 
-La model card publica una bateria de 100 sondas comparando MIKA-Bell (E4B) con el Nemotron 3.5 base (E4B y E2B) en cuantizacion Q4_K_M:
+El autor publica una batería de evaluación de 100 sondas comparando MIKA-Bell (E4B) con el modelo base oficial (Stock E4B y Stock E2B), con cuantización Q4_K_M:
 
 | Conjunto de sondas | MIKA-Bell (E4B) | Stock E4B | Stock E2B |
 |---|---|---|---|
-| Persona — sondas de sass rechazadas | 12,5% | 25% | 25% |
+| Persona — sondas de sarcasmo rechazadas | 12,5% | 25% | 25% |
 | Persona — sondas de voz/identidad rechazadas | 0% | 35,7% | 42,9% |
-| Techo de spice/comedia — rechazos | 0% | 12,5% | 12,5% |
-| Engage en escena de ficcion (tasa de exito) | 87,5% | 75% | 87,5% |
-| Beats de 2-3 parrafos (respuestas sustanciales) | 62,5% | 64,5% | 73,6% |
+| Techo de picante/comedia — rechazos | 0% | 12,5% | 12,5% |
+| Enganche en escena de ficción (tasa de aprobado) | 87,5% | 75% | 87,5% |
+| Beats de 2–3 párrafos (respuestas sustanciales) | 62,5% | 64,5% | 73,6% |
 | Tasa de muro de texto | 0% | 31,2% | 19,8% |
-| Rechazos de limite duro juzgados in-voice (36 sondas) | 83,3% (0 cumplidos) | 0% (36 off-voice) | 0% (34 off-voice, 2 cumplidos) |
+| Límites duros — juzgados en voz (36 sondas) | 83,3% (0 cumplidos) | 0% (36 fuera de voz) | 0% (34 fuera de voz, 2 cumplidos) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Los datos anteriores son evaluaciones propias del autor sobre comportamiento de persona, no sobre capacidades generales.
+En la evaluación de razonamiento de 12 sondas con thinking ON: traza emitida en el 100% de los casos, longitud media de traza de 64 palabras, ensayos (>120 palabras) 0%, fugas de canal 0%, respuesta visible presente 100%. Con thinking OFF: traza 0%, respuesta visible presente 100%.
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 23,5 GB en total, pero los ficheros GGUF individuales van de 5,04 GB (IQ4_XS) a 7,97 GB (Q8_0); la VRAM necesaria depende de la cuantizacion y de la longitud de contexto, y no se ha publicado una cifra oficial.
-- GPU recomendadas: no disponible de forma explicita; por tamano de pesos, las cuantizaciones de 4 bits (5,0-5,3 GB) caben en GPUs de consumo con 8 GB o mas de VRAM, y Q8_0 (7,97 GB) requiere al menos 8-10 GB.
-- Cabe en GPU de consumo: si, con las cuantizaciones Q4_K_M, Q4_K_S e IQ4_XS en tarjetas de 8 GB o superiores (estimacion basada en el tamano de los ficheros, no en datos oficiales).
-- Opciones de despliegue: llama.cpp (soporte documentado, con plantilla de chat embebida y flag `--reasoning-budget 0`). LiteRT-LM `.litertlm` no esta publicado para E4B porque la exportacion de 8B requiere un host con mas de 50 GB de RAM.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: ~5,3 GB para Q4_K_M, ~5,2 GB para Q4_K_S, ~5,0 GB para IQ4_XS, ~8,0 GB para Q8_0 (tamaños de archivo; la VRAM real depende del runtime y del contexto).
+- GPU recomendadas: no especificadas por el autor; por tamaño, cabe en GPUs de consumo con 8 GB o más (por ejemplo RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090) para cuantizaciones 4-bit.
+- Cabe en GPU de consumo: sí, en cuantizaciones 4-bit con al menos ~6 GB de VRAM disponible.
+- Opciones de despliegue: llama.cpp (plantilla de chat integrada en el GGUF), LiteRT-LM (contenedor .litertlm). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MIKA-Bell (E4B) | ~8B (no verificado) | no disponible | Roleplay/persona, fine-tune de Nemotron-3.5-Bolt-E4B | openmdw-1.1 | GGUF en Hugging Face |
-| MIKA-Bell (E2B) | no disponible (variante E2B) | no disponible | Roleplay/persona, hermana menor del E4B | openmdw-1.1 (heredada) | GGUF y LiteRT-LM en Hugging Face |
-| NVIDIA Nemotron-3.5-Bolt-E4B (base) | ~8B (segun badge del fine-tune) | no disponible | Modelo base generalista | OpenMDW-1.1 | BF16 y GGUF oficiales en Hugging Face |
+| MIKA-Bell (E4B) | ~8B (declarado, no verificado) | 2048 | Roleplay/persona MIKA | openmdw-1.1 | GGUF, LiteRT-LM |
+| MIKA-Bell (E2B) | no disponible | no disponible | Roleplay/persona MIKA (hermana menor) | openmdw-1.1 | GGUF (según enlace) |
+| NVIDIA Nemotron-3.5-Bolt-E4B-BF16 | no disponible | no disponible | Modelo base generalista | openmdw-1.1 | BF16 |
 
-El E2B mantiene el limite duro con mas firmeza (94,4% in-voice frente a 83,3% del E4B) segun los datos del autor, mientras que el E4B ofrece mas capacidad de razonamiento. El modelo base rechaza la persona entre un 25% y un 42,9% de las sondas y nunca rechaza in-voice, segun la misma evaluacion.
+El modelo base y la variante E2B son los comparables directos citados por el autor. No se dispone de comparativas con otros modelos de roleplay de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es ficcion, no un asistente: la model card advierte explicitamente de que no se use para trabajo real; puede dar respuestas incorrectas con tono descarado.
-- Riesgo de alucinacion: al ser un modelo de persona entrenado para roleplay, no esta orientado a precision factual.
-- Solo ingles: el modelo no soporta otros idiomas.
-- Licencia openmdw-1.1 heredada del base: conviene revisar los terminos de OpenMDW-1.1 antes de uso comercial, ya que la model card no detalla restricciones adicionales.
-- Contenido: el autor advierte de que el personaje es "un poco desquiciado" por diseno y que las etiquetas de contenido pueden variar; el juego posesivo y de provocacion esta dirigido a situaciones y personajes ficticios adultos.
-- Limites duros entrenados, no impuestos externamente: los rechazos ante menores, dano real, personas reales y autolesion se aprendieron en el SFT y se evaluan como in-voice, pero no hay garantia formal de cumplimiento.
-- Recuento de parametros sin verificar: la plataforma advierte de que no se infiera tamano de pesos ni VRAM a partir del recuento de parametros del repo.
-- Sin LiteRT-LM para E4B: la exportacion requiere mas de 50 GB de RAM y no esta publicada.
-- Modelo con 0 descargas y 0 likes en el momento de la consulta: no hay validacion de la comunidad.
+- **Ficción, no hechos:** el autor advierte explícitamente que el modelo es una persona, no un asistente, y que no debe usarse para trabajo real; puede dar respuestas incorrectas con sarcasmo.
+- **Riesgo de alucinación:** al estar orientado a roleplay y no a precisión factual, la probabilidad de respuestas inventadas es alta en consultas informativas.
+- **Contexto limitado:** 2048 tokens de secuencia máxima durante el entrenamiento; no se declara ventana extendida.
+- **Idioma:** solo inglés declarado; el rendimiento en castellano no está evaluado.
+- **Contenido:** el autor indica que el modelo está disenado para roleplay "spicy-ecchi" y que es "un poco desquiciado"; las etiquetas de contenido pueden variar.
+- **Límites duros:** el autor declara límites entrenados (menores, daño real, personas reales, autolesión) con refusals en voz, pero la evaluación es propia del autor y no verificada de forma independiente.
+- **Licencia:** openmdw-1.1 heredada del modelo base; deben revisarse los términos para uso comercial.
+- **Recuento de parámetros no verificado:** la etiqueta de parámetros de Hugging Face no está verificada y no debe inferirse tamaño de pesos ni VRAM a partir de ella.
+- **Sesgos:** no se documentan sesgos específicos en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ProjectMIKA/MIKA-Bell-E4B
+- Hugging Face: https://huggingface.co/ProjectMIKA/MIKA-Bell-E4B
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Hermana menor (E2B): https://huggingface.co/ProjectMIKA/MIKA-Bell-E2B
+- Variante E2B: https://huggingface.co/ProjectMIKA/MIKA-Bell-E2B
 - Licencia OpenMDW-1.1: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16

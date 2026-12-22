@@ -2,52 +2,49 @@
 
 ## Resumen
 
-DistilQwen3-1.7B-uncensored-GGUF es la variante cuantizada en formato GGUF del modelo DistilQwen3-1.7B-uncensored, desarrollado por Convergent Intelligence LLC (Research Division) bajo el identificador de autor `reaperdoesntknow`. Se trata de un modelo derivado de la familia Qwen3 de 1.7B de parametros, obtenido mediante destilacion de conocimiento (knowledge distillation) desde un profesor mayor (Qwen3-30B-A3B, segun la documentacion del portfolio del autor) y posteriormente ajustado para eliminar restricciones de rechazo ("uncensored").
+DistilQwen3-1.7B-uncensored-GGUF es la variante cuantizada en formato GGUF del modelo DistilQwen3-1.7B-uncensored, desarrollado por Convergent Intelligence LLC (Research Division) bajo el identificador de autor reaperdoesntknow. Se trata de un modelo derivado de Qwen3-1.7B obtenido mediante destilacion de conocimiento (knowledge distillation) y posteriormente ajustado para eliminar las restricciones de rechazo ("uncensored"), orientado a despliegue en entornos de borde (edge) y CPU.
 
-El modelo esta pensado para despliegue en el borde (edge) y en entornos con recursos limitados: su tamano de 1.7B de parametros (2.031.739.904 pesos segun los metadatos del Hub) y su empaquetado en GGUF permiten ejecucion en CPU y en GPU de consumo. La ficha tecnica del autor menciona un marco matematico propio ("Discrepancy Calculus" y "Topological Knowledge Distillation") que, segun afirma, se preserva tras la cuantizacion.
+El modelo cuenta con aproximadamente 2.031 millones de parametros segun los metadatos del Hub y se distribuye en un repositorio de 9,0 GB que agrupa multiples niveles de cuantizacion GGUF. Su relevancia actual radica en que ofrece una alternativa ligera, con licencia Apache 2.0 y compatible con endpoints, para tareas conversacionales en hardware con recursos limitados, donde no es viable ejecutar modelos de mayor tamano.
 
-Su relevancia actual radica en la combinacion de tres factores: un modelo pequeno y ligero, una licencia permisiva (Apache 2.0) y una variante sin filtros de contenido, lo que lo hace atractivo para investigacion sobre alineacion, evaluacion de seguridad y despliegues locales donde se requiere control total sobre el comportamiento del modelo.
+La model card documenta que la metodologia de destilacion empleada (denominada Discrepancy Calculus y Topological Knowledge Distillation) se preserva a traves de la cuantizacion, ya que los limites estructurales detectados durante el entrenamiento quedan fijados en los pesos y no dependen de la precision numerica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3); detalles especificos no disponibles |
-| Parametros totales | 2.031.739.904 (aproximadamente 1.7B, segun metadatos del Hub) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (varias cuantizaciones; niveles concretos no disponibles) |
-| Idiomas soportados | no disponibles |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer derivado de Qwen3-1.7B (no se detalla la arquitectura interna en la informacion disponible) |
+| Parametros totales | 2.031.739.904 (aproximadamente 2,03 mil millones) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (multiples niveles; el repositorio ocupa 9,0 GB, lo que indica varias cuantizaciones) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (derivado del modelo base en formato Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna mas alla de indicar que es un derivado de Qwen3 y que se ha obtenido mediante destilacion de conocimiento. El autor hace referencia a un marco matematico propio, "Discrepancy Calculus" y "Topological Knowledge Distillation", con un operador de discrepancia Df(x) y una descomposicion BV que, segun afirma, informan el pipeline de entrenamiento. Segun la documentacion del portfolio, la destilacion se realizo desde Qwen3-30B-A3B hacia modelos de 1.7B y 0.6B, con tres variantes de profesor (Instruct, Thinking y Coder), aunque no se especifica el numero de tokens de entrenamiento ni la composicion del dataset.
+El modelo es una variante cuantizada en GGUF del modelo DistilQwen3-1.7B-uncensored, que a su vez deriva de Qwen3-1.7B. Segun la model card, el entrenamiento se basa en destilacion de conocimiento (knowledge distillation) con una metodologia propia del laboratorio denominada Discrepancy Calculus y Topological Knowledge Distillation, en la que un operador de discrepancia Df(x) y una descomposicion BV guian la deteccion de limites estructurales durante el entrenamiento. La model card indica que esos limites estructurales quedan integrados en los pesos y se conservan tras la cuantizacion.
 
-La variante "uncensored" implica un ajuste adicional orientado a reducir los rechazos del modelo base, pero no se documentan en la informacion disponible ni el metodo (por ejemplo, DPO, SFT con datos sin filtrar) ni los datos empleados. Tampoco se detalla si hubo RLHF. La cuantizacion a GGUF se presenta como una transformacion que preserva las "fronteras estructurales" aprendidas durante el entrenamiento, afirmacion del autor que no viene acompanada de evaluaciones cuantitativas en la informacion proporcionada.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre el uso de tecnicas de alineacion como RLHF o DPO. Tampoco se detalla en la informacion proporcionada si el modelo emplea mecanismos de razonamiento extendido (la model card no menciona etiquetas think). El ajuste "uncensored" indica que se ha reducido el comportamiento de rechazo del modelo base, aunque no se documenta el procedimiento concreto.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag `conversational` aparece en los metadatos del Hub).
-- Razonamiento y generacion de codigo: heredados de la familia Qwen3, aunque no se documentan capacidades especificas en la ficha.
-- Destilacion de conocimiento: el modelo se presenta como resultado de un proceso de distillation, con el tag `knowledge-distillation`.
-- Orientado a despliegue en el borde (`edge`): pensado para ejecucion local con recursos limitados.
-- Variante "uncensored": reduce los rechazos del modelo base, lo que permite respuestas sobre temas que el modelo original filtraria.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision o audio: no disponibles.
+- Generacion de texto conversacional en un unico turno o multi-turno (pipeline etiquetado como "conversational").
+- Destilacion de conocimiento desde un modelo de mayor tamano (Qwen3-30B-A3B, segun la coleccion DistilQwen del autor), lo que transfiere capacidades del profesor al estudiante de 1,7B.
+- Orientado a despliegue en borde (tags "edge" y "convergentintel"), con enfasis en ejecucion en CPU.
+- Compatible con endpoints (tag "endpoints_compatible"), lo que facilita su integracion en servicios de inferencia.
+- Comportamiento "uncensored": menor tasa de rechazo ante peticiones que el modelo base declinaria.
+- No se documentan en la informacion disponible capacidades de vision, audio, tool calling, function calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- **Investigacion sobre alineacion y seguridad**: el modelo permite estudiar el efecto de eliminar filtros de rechazo en un modelo pequeno, comparando su comportamiento con el Qwen3 base en conjuntos de prompts sensibles. Su tamano de 1.7B facilita ejecutar experimentos controlados en una sola GPU.
-- **Despliegue local en CPU o GPU de consumo**: al estar en formato GGUF, puede ejecutarse con llama.cpp u Ollama en portatiles y equipos sin GPU dedicada, lo que resulta adecuado para prototipos y demos offline.
-- **Generacion de texto conversacional en el borde**: integrable en aplicaciones de chat local o asistentes personales donde no se quiere depender de una API externa y se acepta un modelo de 1.7B con menor calidad que modelos mayores.
-- **Evaluacion de cuantizacion**: el repositorio GGUF permite medir la degradacion de calidad entre cuantizaciones en un modelo destilado, un caso de uso frecuente en investigacion de eficiencia.
-- **Generacion de codigo en entornos aislados**: aunque no hay benchmarks publicados, la herencia de Qwen3 y la variante de destilacion desde un profesor Coder (segun el portfolio del autor) lo hacen candidato para asistencia de codigo en entornos sin conexion.
-- **Fine-tuning posterior**: con licencia Apache 2.0 y pesos abiertos, puede servir como base para ajustes especificos (SFT o LoRA) en dominios concretos, aprovechando su bajo coste de entrenamiento.
-- **Analisis de sesgos y contenido**: util para estudiar como un modelo sin censura responde a prompts adversarios y para construir clasificadores de seguridad que detecten respuestas no filtradas.
+- Asistente conversacional local en dispositivos de borde: con aproximadamente 2 mil millones de parametros y formato GGUF, el modelo puede ejecutarse en portatiles, mini-PC o incluso moviles con cuantizaciones bajas, gestionando conversaciones multi-turno sin conexion a la nube.
+- Prototipado rapido de chatbots: al ser compatible con endpoints y estar disponible en GGUF, permite desplegar un servicio conversacional en minutos con llama.cpp u Ollama para validar flujos de producto antes de invertir en modelos mayores.
+- Generacion de texto en entornos con restricciones de privacidad: al ejecutarse localmente, los datos del usuario no salen del dispositivo, lo que resulta adecuado para aplicaciones donde la confidencialidad es critica.
+- Investigacion sobre destilacion de conocimiento: el modelo sirve como caso de estudio reproducible de la metodologia Discrepancy Calculus del autor, con un modelo base documentado y una coleccion asociada.
+- Evaluacion de comportamiento "uncensored": util para investigadores que estudian tasas de rechazo, sesgos y alineacion en modelos pequenos ajustados para eliminar restricciones.
+- Despliegue en pipelines de CI/CD o entornos de pruebas: su tamano reducido y su licencia Apache 2.0 permiten incluirlo en tests automatizados de generacion de texto sin costes elevados de infraestructura.
+- Educacion y demostraciones: adecuado para ensenar conceptos de cuantizacion GGUF, destilacion y despliegue local en cursos y talleres.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: para un modelo de 1.7B en GGUF, las cuantizaciones de 4 bits suelen ocupar en torno a 1-1.5 GB de memoria; las de 8 bits, alrededor de 2 GB; y en FP16, unos 3.5 GB. Estas cifras son estimaciones basadas en el tamano de parametros, no datos publicados en la ficha.
-- **GPU recomendadas**: cualquier GPU con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050) puede ejecutar cuantizaciones de 4 bits; para FP16 se recomienda al menos 6-8 GB (RTX 3060, RTX 4060). En entornos de servidor, A100 o H100 no son necesarias para este tamano.
-- **Cabe en GPU de consumo**: si, en practicamente cualquier GPU consumer moderna con cuantizacion de 4 bits, y tambien en CPU (el repo ocupa 9.0 GB en total porque incluye multiples cuantizaciones).
-- **Opciones de despliegue**: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (por ejemplo, LM Studio). Los tags del Hub incluyen `endpoints_compatible`, lo que sugiere compatibilidad con endpoints de inferencia estandar.
-- **Latencia y throughput estimados**: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa basada en el tamano de 2,03 mil millones de parametros, las cuantizaciones GGUF de 4 bits suelen ocupar alrededor de 1,2-1,5 GB y las de 8 bits alrededor de 2,2-2,5 GB, aunque el repositorio de 9,0 GB agrupa varias cuantizaciones.
+- GPU recomendadas: no se especifican en la informacion disponible. Por tamano, el modelo es ejecutable en GPUs consumer como RTX 3060, RTX 4060 o superiores, asi como en A100/H100 si se busca mayor throughput.
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM en cuantizaciones de 4 bits; el tag "edge" sugiere que tambien esta pensado para CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el tag "endpoints_compatible" indica compatibilidad con endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| DistilQwen3-1.7B-uncensored-GGUF | ~1.7B | no disponible | Apache 2.0 | GGUF | Variante uncensored destilada de Qwen3; 4290 descargas |
-| DistilQwen3-1.7B-uncensored | ~1.7B | no disponible | Apache 2.0 | HF (safetensors) | Modelo fuente sin cuantizar; 148 descargas |
-| Qwen3-1.7B (base) | 1.7B | no disponible en esta informacion | Apache 2.0 | safetensors, GGUF | Modelo original de Qwen; con filtros de seguridad |
-| Qwen3-1.7B-Coder-Distilled-SFT | ~1.7B | no disponible | Apache 2.0 | HF | Misma familia, orientado a codigo; 508 descargas |
-| Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF | ~0.6B | no disponible | Apache 2.0 | GGUF | Version mas pequena de la misma metodologia; 203 descargas |
+| DistilQwen3-1.7B-uncensored-GGUF | 2,03B | No disponible | Apache 2.0 | GGUF | Hugging Face (5.047 descargas) |
+| DistilQwen3-1.7B-uncensored | No disponible | No disponible | Apache 2.0 | Hugging Face | Hugging Face (148 descargas) |
+| Qwen3-1.7B-Thinking-Distil | No disponible | No disponible | No disponible | No disponible | Hugging Face (501 descargas) |
+| Qwen3-1.7B-Coder-Distilled-SFT | No disponible | No disponible | No disponible | No disponible | Hugging Face (508 descargas) |
+
+Los tres modelos comparables pertenecen al mismo laboratorio (Convergent Intelligence / reaperdoesntknow) y comparten la base Qwen3-1.7B. No se dispone de datos de benchmarks que permitan comparar su rendimiento.
 
 ## Limitaciones y advertencias
 
-- **Sesgos conocidos**: no se documentan evaluaciones de sesgo; al ser una variante "uncensored", es probable que reproduzca y amplifique contenido toxico o sesgado presente en los datos de entrenamiento.
-- **Riesgo de alucinacion**: como todo modelo de 1.7B, la probabilidad de alucinacion es alta en tareas de conocimiento factual; no hay evaluaciones publicadas que lo cuantifiquen.
-- **Limitaciones de contexto e idioma**: la longitud de contexto y los idiomas soportados no estan documentados en la informacion disponible, lo que impide garantizar su comportamiento fuera del ingles o en contextos largos.
-- **Restricciones de licencia**: la licencia Apache 2.0 permite uso comercial, pero la ausencia de filtros de seguridad traslada al desplegador la responsabilidad legal sobre el contenido generado.
-- **Caveats para produccion**: el modelo procede de un autor con un portfolio de 41 modelos y 2.781 descargas totales; la documentacion tecnica es escasa (sin benchmarks, sin detalles de entrenamiento verificables) y las afirmaciones sobre "Discrepancy Calculus" no estan respaldadas por evaluaciones publicadas. No se recomienda su uso en produccion sin una evaluacion propia de calidad y seguridad.
-- **Cuantizacion**: no se especifican los niveles de cuantizacion incluidos ni la degradacion esperada; el repo de 9.0 GB sugiere varias variantes, pero deben verificarse antes de desplegar.
+- Al tratarse de un modelo "uncensored", es previsible que genere contenido que los modelos alineados rechazarian; esto implica riesgos de seguridad y de cumplimiento en aplicaciones comerciales o expuestas al publico.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual; los modelos de 1,7B suelen tener tasas de alucinacion superiores a modelos mayores.
+- La informacion disponible no detalla los idiomas soportados ni la longitud de contexto, lo que limita la planificacion de despliegues multilingues o con ventanas largas.
+- La licencia Apache 2.0 permite uso comercial, pero el ajuste "uncensored" puede requerir revisiones adicionales de contenido en produccion.
+- La model card incluye afirmaciones matematicas (Discrepancy Calculus, Topological Knowledge Distillation) sin documentacion tecnica detallada ni resultados verificables en la informacion proporcionada; conviene tratarlas con cautela.
+- El modelo tiene solo 3 likes y 5.047 descargas, lo que indica una adopcion limitada y poca validacion por parte de la comunidad.
+- No se dispone de informacion sobre el procedimiento de cuantizacion ni sobre posibles perdidas de calidad derivadas de ella.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored-GGUF
-- Modelo base (sin cuantizar): https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored
+- Hugging Face: https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored-GGUF
+- Modelo base: https://huggingface.co/reaperdoesntknow/DistilQwen3-1.7B-uncensored
 - Coleccion DistilQwen: https://huggingface.co/collections/reaperdoesntknow/distilqwen-69bf40ec669117e3f069ef1c
+- Metodologia (DOI): https://doi.org/10.57967/hf/8165
 - Perfil del autor: https://huggingface.co/reaperdoesntknow
-- Metodologia "Structure Over Scale": https://doi.org/10.57967/hf/8165
 - Modelo relacionado Qwen3-1.7B-Thinking-Distil: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Thinking-Distil
 - Modelo relacionado Qwen3-1.7B-Coder-Distilled-SFT: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT
-- Modelo relacionado Qwen3-1.7B-Coder-Distilled-SFT-GGUF: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Coder-Distilled-SFT-GGUF
-- Modelo relacionado Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF: https://huggingface.co/reaperdoesntknow/Qwen3-0.6B-Distilled-30B-A3B-Thinking-SFT-GGUF
-- Modelo relacionado LFM2.5-1.2B-Distilled-SFT: https://huggingface.co/reaperdoesntknow/LFM2.5-1.2B-Distilled-SFT

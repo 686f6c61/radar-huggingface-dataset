@@ -2,100 +2,85 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por el equipo Qwen, con 35.000 millones de parametros totales de los cuales solo 3.000 millones estan activos por token. A esto anade una tabla de embeddings n-gram de 20.000 millones de parametros, capacidad de lectura de imagenes y una ventana de contexto nativa de 1 millon de tokens. La ficha que nos ocupa, `abacusai/Qwen4-35B-A3B-GGUF`, es una recuantizacion en formato GGUF realizada por Abacus.AI para su uso en llama.cpp, Ollama y LM Studio.
+Qwen4-35B-A3B-GGUF es la colección de cuantizaciones en formato GGUF del modelo Qwen4-35B-A3B, publicada por Abacus.AI para su uso con llama.cpp, Ollama y LM Studio. El modelo original lo desarrolla el equipo Qwen y es un mixture-of-experts (MoE) de 35.000 millones de parámetros totales de los que solo 3.000 millones están activos por token, lo que permite inferencia con un coste computacional cercano al de un modelo de 3B pese a la capacidad de uno de 35B.
 
-El repositorio ofrece siete tamanos de cuantizacion (desde IQ3_M hasta Q8_0), el proyector de vision y la cabeza de prediccion multi-token (MTP) como dos ficheros draft que aceleran la decodificacion hasta 1,6 veces en llama.cpp. La innovacion practica mas relevante es que la tabla n-gram, que ocupa aproximadamente dos quintas partes de cada fichero, permanece en disco: llama.cpp lee solo las filas que necesita cada token, de modo que la GPU aloja mucha menos memoria de la que sugiere el tamano del fichero.
+La particularidad más destacable es que añade una tabla de embeddings n-gram de 20.000 millones de parámetros (aproximadamente dos quintos del tamaño de cada fichero), que llama.cpp mantiene en disco y lee solo las filas necesarias por token; por eso el Q4_K_M de 36,0 GB se ejecuta en 21,8 GiB de VRAM con contexto de 32K. Además, el modelo es multimodal (lee imágenes) y tiene una ventana de contexto nativa de 1 millón de tokens.
 
-Es relevante ahora porque permite ejecutar un modelo MoE multimodal de contexto millonario en hardware de consumo: el fichero Q4_K_M de 36,0 GB corre en 21,8 GiB de VRAM con contexto de 32K. La licencia Apache 2.0 y la compatibilidad con endpoints lo hacen apto para despliegues comerciales sin friccion.
+Abacus.AI publica siete tamaños de cuantización desde IQ3_M hasta Q8_0, junto con el proyector de visión y la cabeza de multi-token prediction (MTP) como dos ficheros draft pequeños que aceleran la decodificación hasta 1,6 veces en llama.cpp. El repositorio acumula 33.290 descargas y está bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con tabla de embeddings n-gram, vision y cabeza MTP |
-| Parametros totales | 55.518.065.792 (35B del modelo base + 20B de la tabla n-gram) |
+| Arquitectura | Mixture-of-Experts (MoE) con tabla de embeddings n-gram y cabeza MTP; multimodal image-text-to-text |
+| Parametros totales | 35B (modelo base); 55.518.065.792 parametros en los pesos completos segun metadatos del Hub |
 | Parametros activos | 3B por token |
-| Longitud de contexto | 1.000.000 tokens (nativo) |
-| Tipos de cuantizacion | IQ3_M, Q3_K_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (siete tamanos) |
+| Longitud de contexto | 1M tokens nativa |
+| Tipos de cuantizacion | IQ3_M, Q3_K_M, IQ4_XS, Q4_K_M, Q8_0 y otros hasta siete tamanos (IQ3_M a Q8_0); incluye imatrix |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); pesos originales en BF16 |
-| Tamano del repo | 279,6 GB |
-| Proyector de vision | Incluido como fichero separado |
-| Cabeza MTP | Incluida como dos ficheros draft |
-| Herramienta de conversion | llama.cpp b12969 (74e7f44) |
-| Imatrix | Incluida (`imatrix.gguf`, calibrada con `calibration_datav3` de bartowski) |
+| Formato de pesos | GGUF (safetensors en el modelo base Qwen/Qwen4-35B-A3B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de tipo mixture-of-experts: de sus 35.000 millones de parametros solo se activan 3.000 millones por token, lo que reduce el coste computacional de la inferencia manteniendo la capacidad del modelo completo. Ademas del tronco MoE incorpora una tabla de embeddings n-gram de 20.000 millones de parametros que anade capacidad de memorizacion y recuperacion de secuencias. Dispone de un proyector de vision para entrada image-text-to-text y una cabeza de prediccion multi-token (MTP) que permite decodificacion especulativa.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parámetros totales y 3.000 millones activos por token. Incorpora una tabla de embeddings n-gram de 20.000 millones de parámetros que representa cerca de dos quintos del tamaño de cada fichero GGUF; llama.cpp la deja en disco y lee únicamente las filas que necesita cada token, de modo que la memoria GPU requerida es muy inferior al tamaño del fichero. El modelo es multimodal (pipeline image-text-to-text) y soporta una ventana de contexto nativa de 1 millón de tokens.
 
-La recuantizacion de Abacus.AI se genero a partir de los pesos BF16 de Qwen con llama.cpp b12969, la version que introdujo soporte para Qwen4, aplicando una importance matrix derivada del corpus de calibracion `calibration_datav3` de bartowski. Cada fichero fue validado en llama-server con cuatro peticiones: modo thinking activado, modo thinking desactivado, una imagen y una llamada a herramienta. Los detalles de entrenamiento del modelo base (numero de tokens, composicion del dataset, fases de RLHF o DPO) no estan disponibles en la informacion proporcionada.
+Las cuantizaciones se construyeron con llama.cpp b12969 (commit 74e7f44, la release que añadió soporte para Qwen4) a partir de los pesos BF16 de Qwen, usando una importance matrix generada con el texto de calibración `calibration_datav3` de bartowski (`imatrix.gguf`, incluido en el repo). El repositorio incluye además el proyector de visión y la cabeza de multi-token prediction (MTP) como dos ficheros draft pequeños que permiten decodificación especulativa con hasta 1,6 veces más velocidad en llama.cpp. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto de hasta 1 millon de tokens.
-- Razonamiento con modo thinking activable y desactivable (etiquetas think).
-- Comprension de imagenes mediante el proyector de vision incluido (pipeline image-text-to-text).
-- Tool calling y function calling, verificado en las pruebas de validacion del autor.
-- Decodificacion especulativa mediante la cabeza MTP, con hasta 1,6 veces mas velocidad en llama.cpp.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Generación de texto y razonamiento en modo thinking (etiquetas think) y sin thinking.
+- Comprensión de imágenes (image-text-to-text) mediante el proyector de visión incluido.
+- Soporte de tool calling / function calling (verificado en las pruebas del autor con una petición de tool call).
+- Decodificación especulativa mediante la cabeza MTP incluida, con hasta 1,6x de aceleración en llama.cpp.
+- Contexto nativo de 1M tokens para conversaciones y documentos largos.
+- Capacidades multilingües: no disponible (los idiomas no están listados en la información proporcionada).
+- Compatible con endpoints (tag `endpoints_compatible`) y con el ecosistema llama.cpp, Ollama y LM Studio.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: la ventana de 1 millon de tokens permite mantener historiales completos de conversacion y documentacion de producto en contexto sin truncar, con el modo thinking desactivado para respuestas de baja latencia.
-- Analisis de documentos extensos con imagenes: contratos, informes o papers que combinan texto y figuras pueden procesarse en una sola pasada gracias al contexto nativo de 1M tokens y al proyector de vision.
-- Generacion de codigo en produccion: el soporte de tool calling permite integrar el modelo en pipelines de CI/CD para revision de parches, generacion de tests y llamadas a herramientas del repositorio.
-- Asistentes agenticos multi-paso: la cabeza MTP acelera la decodificacion en bucles de razonamiento largos, y el tool calling habilita la orquestacion de acciones externas.
-- Despliegue en estaciones de trabajo con GPU de consumo: la cuantizacion IQ3_M (16,5 GiB de VRAM) permite ejecutar el modelo en GPUs de 20 GB como la RTX 4090, con la tabla n-gram permaneciendo en disco.
-- Procesamiento por lotes en servidores sin GPU de gama alta: el fichero Q4_K_M corre en 21,8 GiB con contexto de 32K, lo que lo hace viable en una sola A100 de 40 GB o en configuraciones multi-GPU de consumo.
-- Analisis de imagenes en local con Ollama o LM Studio: el proyector de vision incluido permite flujos de image-text-to-text sin depender de APIs externas.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1M tokens, lo que permite mantener el historial completo de un cliente sin truncar.
+- Análisis de documentos largos: con 1M tokens de contexto nativo, se pueden procesar informes, contratos o bases de código extensas en una sola pasada.
+- Generación de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para revisión, generación y corrección de código.
+- Asistentes multimodales: al leer imágenes, sirve para tareas de extracción de información de capturas, diagramas o documentos escaneados.
+- Despliegue en hardware de consumo: las cuantizaciones IQ3_M (16,5 GiB de VRAM) y Q4_K_M (21,8 GiB a 32K de contexto) permiten ejecutar el modelo en GPUs de 20-24 GB con llama.cpp, Ollama o LM Studio.
+- Agentes con razonamiento multi-paso: la combinación de tool calling, modo thinking y contexto largo lo hace adecuado para agentes que encadenan varias llamadas a herramientas.
+- Inferencia acelerada en servidor: la cabeza MTP permite decodificación especulativa con hasta 1,6x de velocidad en llama.cpp, útil para reducir latencia en producción.
 
 ## Benchmarks y rendimiento
 
-La model card no publica resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K u otros). Si incluye metricas de calidad de cuantizacion frente a los pesos BF16:
+No se han publicado resultados de benchmarks en la información disponible. El autor incluye métricas de calidad de cuantización (KLD frente a BF16) para cada fichero:
 
-| Cuantizacion | Tamano | VRAM GPU | KLD medio | KLD 99% | Mismo token top-1 |
+| Cuantizacion | Tamano fichero | VRAM GPU | Mean KLD | 99% KLD | Same top token |
 |---|---|---|---|---|---|
 | IQ3_M | 27,7 GB | 16,5 GiB | 0,1616 | 1,582 | 83,9% |
 | Q3_K_M | 29,0 GB | 17,7 GiB | 0,1572 | 1,524 | 84,7% |
 | IQ4_XS | 31,0 GB | no disponible | no disponible | no disponible | no disponible |
-| Q4_K_M | 36,0 GB | 21,8 GiB (contexto 32K) | no disponible | no disponible | no disponible |
-
-No se han publicado resultados de benchmarks de capacidad en la informacion disponible.
+| Q4_K_M | 36,0 GB | 21,8 GiB (a 32K) | no disponible | no disponible | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 16,5 GiB para IQ3_M, 17,7 GiB para Q3_K_M y 21,8 GiB para Q4_K_M con contexto de 32K. La tabla n-gram se lee desde disco, por lo que la VRAM necesaria es muy inferior al tamano del fichero.
-- GPU recomendadas: RTX 4090 (24 GB) para IQ3_M y Q3_K_M; A100 40 GB o H100 para Q4_K_M y superiores con contextos amplios.
-- Cabe en GPU de consumo: si, al menos las cuantizaciones IQ3_M y Q3_K_M en GPUs de 20-24 GB.
-- Opciones de despliegue: llama.cpp (llama-server), Ollama y LM Studio; el tag `endpoints_compatible` sugiere integracion con endpoints gestionados.
-- Aceleracion: la cabeza MTP incluida como ficheros draft permite decodificacion especulativa con hasta 1,6 veces mas velocidad en llama.cpp.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: 16,5 GiB con IQ3_M, 17,7 GiB con Q3_K_M y 21,8 GiB con Q4_K_M a 32K de contexto. La tabla de n-gram se queda en disco, por lo que la VRAM necesaria es muy inferior al tamaño del fichero.
+- GPU recomendadas: GPUs de 20 GB o más para IQ3_M y Q3_K_M; GPUs de 24 GB (RTX 4090, RTX 3090) para Q4_K_M a 32K de contexto; A100/H100 para contextos mayores o Q8_0.
+- Cabe en consumer GPU: sí, en GPUs de 20-24 GB con las cuantizaciones IQ3_M, Q3_K_M y Q4_K_M.
+- Opciones de despliegue: llama.cpp (llama-server, build b12969 o superior), Ollama y LM Studio. El repo es compatible con endpoints.
+- Latencia y throughput: no disponible de forma absoluta; el autor indica que la cabeza MTP acelera la decodificación hasta 1,6 veces en llama.cpp.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Vision | Licencia | Formato |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta ficha, GGUF) | 55,5B / 3B | 1M | Si | Apache 2.0 | GGUF |
-| Qwen4-35B-A3B (BF16 original) | 55,5B / 3B | 1M | Si | Apache 2.0 | safetensors |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada.
+No se dispone de información sobre modelos comparables en la información proporcionada. Como referencia, el propio autor compara las cuantizaciones entre sí: IQ3_M y Q3_K_M tienen un drift (KLD) equivalente dentro del error de medida, por lo que se recomienda IQ3_M por ser 1,3 GB más pequeño.
 
 ## Limitaciones y advertencias
 
-- La tabla n-gram representa cerca de dos quintas partes de cada fichero; el rendimiento depende de la velocidad de disco al leer las filas necesarias por token, por lo que un almacenamiento lento puede penalizar la latencia.
-- Las cuantizaciones bajas (IQ3_M, Q3_K_M) presentan una divergencia medible frente a BF16: KLD medio en torno a 0,16 y coincidencia del token top-1 de aproximadamente el 84%, lo que puede afectar a tareas sensibles a la precision.
-- No se han publicado datos sobre sesgos, tasas de alucinacion ni cobertura idiomatica; deben evaluarse empiricamente antes de un despliegue en produccion.
-- El contexto nativo de 1M tokens no implica que la calidad se mantenga en toda la ventana; no hay datos publicados de rendimiento en contextos largos.
-- Aunque la licencia es Apache 2.0, conviene revisar las condiciones del modelo base Qwen4-35B-A3B antes de un uso comercial.
-- El modelo requiere llama.cpp b12969 o posterior para el soporte de Qwen4; versiones anteriores no cargaran los pesos correctamente.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Riesgo de alucinación: no disponible; como cualquier modelo generativo, debe validarse en producción.
+- Limitaciones de contexto o idioma: los idiomas soportados no están documentados en la información disponible.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribución.
+- Caveats para producción: las cuantizaciones de 3 bits (IQ3_M, Q3_K_M) presentan un drift medible frente a BF16 (Mean KLD ~0,16, 99% KLD ~1,5, ~84% de mismo token top); para tareas sensibles a la precisión conviene usar Q4_K_M o superior. El repo ocupa 279,6 GB por incluir los siete tamaños, el proyector de visión, la cabeza MTP y la imatrix.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/abacusai/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Pagina de Abacus.AI: https://abacus.ai
+- Página del autor: https://abacus.ai
 - Perfil de Abacus.AI en Hugging Face: https://huggingface.co/abacusai

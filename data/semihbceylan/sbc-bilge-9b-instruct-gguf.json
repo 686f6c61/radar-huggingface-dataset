@@ -31,8 +31,8 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1,
-  "downloads_30d": 3143,
+  "likes": 2,
+  "downloads_30d": 3188,
   "trending_score": 0,
   "parameters": 9031693312,
   "parameters_human": "9.03B",
@@ -52,5 +52,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Spider Solitaire Bleu",
+      "url": "https://www.spidersolitaire.fr/jouer/spidersolitairebleu.php",
+      "snippet": "Spider Solitaire Bleu Joué : Ce jeu a été joué pour l'instant 1596788 fois. Instructions : Spider Solitaire Bleu a 3 niveaux différents et …"
+    }
+  ]
 }

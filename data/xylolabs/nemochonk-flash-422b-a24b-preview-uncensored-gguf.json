@@ -28,11 +28,11 @@
     "imatrix"
   ],
   "likes": 1,
-  "downloads_30d": 17240,
+  "downloads_30d": 29390,
   "trending_score": 0,
   "parameters": 422234747987,
   "parameters_human": "422.23B",
-  "storage_bytes": 1061402688287,
+  "storage_bytes": 1061402385709,
   "storage_human": "1061.4 GB",
   "context_length": 1048576,
   "base_model": "mistralai/NemoChonk-Flash-422B-A24B-Preview",

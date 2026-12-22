@@ -2,112 +2,106 @@
 
 ## Resumen
 
-Agents-A1-Abliterated-MTP-ROCmFP4-GGUF es un repositorio de cuantizaciones GGUF del modelo Agents-A1 (35B-A3B MoE) de InternScience, en su variante "abliterated" (sin mecanismos de rechazo) y con un bloque Multi-Token-Prediction (MTP) injertado para decodificación especulativa. Lo publica el usuario kingjones777 y está optimizado específicamente para AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151, "Strix Halo"), con formatos ROCmFP4/ROCmFPX que funcionan tanto en backend HIP (ROCm) como Vulkan desde un mismo binario.
+Agents-A1-Abliterated-MTP-ROCmFP4-GGUF es una recopilación de cuantizaciones GGUF en formato ROCmFP4/ROCmFPX del modelo Agents-A1 (35B-A3B MoE) de InternScience, sobre el que se ha aplicado un proceso de abliteración (eliminación de rechazos) por parte de huihui-ai y al que se ha injertado un bloque de Multi-Token-Prediction (MTP) extraído del trabajo de SC117. El repositorio, publicado por el usuario kingjones777, no entrena ni modifica el modelo base: añade el injerto MTP, la escalera de cuantización ROCmFP4 y una compilación de doble backend (HIP/ROCm y Vulkan) orientada específicamente a AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151, Strix Halo).
 
-El modelo base tiene 35.505.251.456 parámetros totales con arquitectura MoE (aproximadamente 3B activos según la nomenclatura 35B-A3B), y el autor reporta métricas concretas en su hardware objetivo: 1703,8 tok/s de prompt processing y 86,7 tok/s de generación con el bloque MTP activo. El repositorio ocupa 122,2 GB e incluye cinco variantes de cuantización (Q4 y Q6) más un proyector de visión BF16.
-
-Su relevancia radica en ser una de las pocas builds públicas que combinan abliteration, MTP funcional y cuantización FP4 nativa para GPUs AMD integradas de gran memoria unificada, un nicho poco cubierto frente al ecosistema dominado por CUDA.
+La relevancia actual del proyecto radica en que el checkpoint original de InternScience no incluye capa MTP, por lo que ninguna build abliterada podía hacer decodificación especulativa. Al injertar el bloque MTP en BF16 antes de cuantizar, el modelo acepta borradores con una tasa de 0,963 (longitud media aceptada de 3,44 de 4) y mejora el rendimiento en un 19,0 % en Vulkan y un 20,0 % en ROCm. El modelo es un MoE de 35.505.251.456 parámetros con contexto configurable de hasta 131.072 tokens y licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer con bloque MTP |
-| Parametros totales | 35.505.251.456 |
-| Parametros activos | no disponible (nomenclatura 35B-A3B sugiere ~3B) |
-| Longitud de contexto | 131.072 tokens (según comando de ejemplo de Super Roc) |
-| Tipos de cuantizacion | ROCmFP4 (Q4_0, 4,39-4,65 BPW), ROCmFPX (Q6_0, 6,61-7,58 BPW), MTP en 4 u 8 bits |
+| Arquitectura | MoE (Mixture of Experts), transformer con bloque MTP injertado para decodificación especulativa |
+| Parametros totales | 35.505.251.456 (35,5B) |
+| Parametros activos | no disponible (etiquetado como 35B-A3B en la model card, lo que sugiere ~3B activos, pero no se confirma en los metadatos) |
+| Longitud de contexto | 131.072 tokens (configurado en el comando de servicio; no se especifica el máximo nativo) |
+| Tipos de cuantizacion | ROCmFP4, ROCmFPX (escalera de cuantizaciones; MTPq8 con bloque MTP a 8 bits y STRIX_LEAN con bloque MTP a 4 bits; cuantizaciones Q4_0) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (ftype 102, 106, 114, 116) + mmproj BF16 para visión |
+| Formato de pesos | GGUF (con archivo mmproj BF16 para entrada de imagen) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Agents-A1 de InternScience, un transformer MoE de 35.505 millones de parámetros totales. La nomenclatura "35B-A3B" indica aproximadamente 3.000 millones de parámetros activos por token. El checkpoint original de InternScience no incluye capa MTP, por lo que el autor de este repositorio injertó un bloque MTP en BF16 antes de cuantizar, extrayéndolo del trabajo de SC117 (Agents-A1-Uncensored-MTP-APEX-GGUF). La abliteration procede de huihui-ai (Huihui-Agents-A1-abliterated-GGUF).
+El modelo base es un transformer de tipo Mixture of Experts (MoE) de 35,5B parámetros totales, etiquetado como 35B-A3B, lo que indica aproximadamente 3B parámetros activos por token. Sobre esa base, huihui-ai aplicó abliteración para eliminar los mecanismos de rechazo, y SC117 aportó el bloque MTP que se injertó en BF16 antes de la cuantización. El repositorio añade además la cuantización ROCmFP4/ROCmFPX y una compilación de doble backend que permite ejecutar el mismo archivo tanto en HIP (ROCm) como en Vulkan mediante un flag en tiempo de ejecución.
 
-La innovación técnica principal es la decodificación especulativa mediante MTP: el bloque acepta borradores con una tasa de 0,963 (longitud media aceptada de 3,44 de 4 tokens), lo que aporta +19,0 % en Vulkan y +20,0 % en ROCm según las mediciones del autor. Las cuantizaciones ROCmFP4/ROCmFPX son formatos de 4 y 6 bits desarrollados por el equipo ROCmFPX (Carlo Pasquale) para GPUs AMD, y el binario Super Roc permite alternar entre HIP y Vulkan en tiempo de ejecución con un flag `-dev`. No hay datos disponibles sobre el número de tokens de entrenamiento, composición del dataset ni si hubo RLHF/DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo original. La innovación técnica destacable es el injerto del bloque MTP, que habilita decodificación especulativa con una tasa de aceptación de 0,963 y una longitud media aceptada de 3,44 de 4 tokens, lo que se traduce en mejoras de rendimiento del 19,0 % en Vulkan y del 20,0 % en ROCm. El modelo también soporta entrada de imagen mediante el archivo mmproj en BF16.
 
 ## Capacidades
 
-- Generación de texto conversacional con ventana de contexto de hasta 131.072 tokens.
-- Razonamiento multi-paso y modo "thinking" (aunque desaconsejado, ver limitaciones).
-- Generación de código: el autor reporta 123,5 tok/s en prompts de código con el drafter activo.
-- Tool calling / function calling: 7/7 llamadas correctas en modo `tool_choice` required y auto.
-- Capacidades de agente y razonamiento multi-paso.
-- Visión: soportada mediante el proyector `mmproj-Agents-A1-Abliterated-BF16.gguf` (0,84 GiB), heredado sin abliterar ni cuantizar.
-- Decodificación especulativa con MTP (bloque en 4 u 8 bits).
-- Modelo "abliterated/uncensored": sin mecanismos de rechazo entrenados.
-- Capacidades multilingües: no disponible.
+- Generación de texto conversacional y razonamiento multi-turno.
+- Generación de código, con rendimiento medido de 123,5 tok/s en generación de código con el drafter activado.
+- Soporte de tool calling / function calling: 7/7 llamadas correctas con `tool_choice` en modo required y 7/7 en modo auto.
+- Capacidades de agente y razonamiento multi-paso (el nombre del modelo, Agents-A1, sugiere orientación a agentes).
+- Capacidades multilingües: no disponibles (no se especifican idiomas).
+- Modo de pensamiento (thinking) con etiquetas think, aunque desaconsejado en la práctica (ver limitaciones).
+- Entrada de imagen mediante el archivo mmproj BF16.
+- Decodificación especulativa mediante el bloque MTP injertado.
+- Ejecución en doble backend HIP (ROCm) y Vulkan desde un único binario.
 
 ## Casos de uso
 
-- Inferencia local en AMD Strix Halo: el modelo está diseñado para Ryzen AI Max+ 395 con 128 GB de memoria unificada, donde las cuantizaciones Q4 (17,88-18,93 GiB) dejan amplio margen para contexto largo y el proyector de visión.
-- Asistentes de código en local: con 123,5 tok/s en generación de código y tool calling verificado 7/7, es adecuado para autocompletado, refactorización y agentes de código en entornos sin GPU NVIDIA.
-- Agentes autónomos con contexto largo: la ventana de 131.072 tokens permite mantener historiales extensos de conversación o repositorios completos en memoria.
-- Atención al cliente automatizada: conversaciones multi-turno con contexto largo y tool calling para consultar sistemas internos, siempre con `enable_thinking: false`.
-- Procesamiento de documentos con visión: el proyector BF16 permite entrada de imágenes para extracción de información de capturas, diagramas o documentos escaneados.
-- Pipelines de CI/CD con función de agente: el soporte de tool calling y la licencia Apache 2.0 permiten integrarlo en automatizaciones de revisión de código o generación de tests.
-- Investigación sobre modelos sin censura: la variante abliterated es útil para estudiar comportamientos de modelos sin rechazo en entornos controlados.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un contexto de hasta 131.072 tokens, lo que permite mantener historiales largos de interacción sin truncar. La abliteración reduce los rechazos en dominios sensibles, aunque esto debe evaluarse con cautela en producción.
+- Generación de código en producción: con 123,5 tok/s en generación de código y soporte de tool calling verificado (7/7 en ambos modos), puede integrarse en pipelines de CI/CD para sugerencias, revisión o generación de parches.
+- Despliegue local en hardware AMD Strix Halo: el modelo está optimizado para Ryzen AI Max+ 395 con 128 GB de memoria, con procesamiento de prompt de 1.703,8 tok/s y generación de 86,7 tok/s, lo que lo hace viable en estaciones de trabajo sin GPU dedicada de datacenter.
+- Agentes autónomos con razonamiento multi-paso: el soporte de tool calling y la ventana de contexto larga permiten construir agentes que encadenan llamadas a herramientas y mantienen estado entre pasos.
+- Asistencia multimodal con entrada de imagen: mediante el archivo mmproj BF16 se puede procesar imagen junto con texto, útil para tareas de análisis visual asistido.
+- Investigación sobre modelos sin censura: la combinación de abliteración y MTP lo hace adecuado para estudiar el impacto de la eliminación de rechazos en el comportamiento del modelo y en la decodificación especulativa.
+- Servicio de inferencia local vía Lemonade o Super Roc: la integración documentada con Lemonade permite desplegar el modelo como servicio local con configuración mínima.
 
 ## Benchmarks y rendimiento
 
-Mediciones del autor en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, Super Roc 0.22.8:
-
-| Medición | MTPq8 con drafter | Archivo anterior sin drafter |
+| Medición | Archivo MTPq8, drafter activado | Archivo anterior, sin drafter |
 |---|---:|---:|
-| Prompt processing, 1566 tokens | 1703,8 tok/s | 1808,1 tok/s |
+| Procesamiento de prompt, prompt de 1.566 tokens | 1.703,8 tok/s | 1.808,1 tok/s |
 | Generación tras ese prompt (hasta 256 tokens) | 86,7 tok/s | 75,9 tok/s |
-| Generación de código (6 prompts, media) | 123,5 tok/s | 75,6 tok/s |
-| Tokens borrador aceptados | 954/1141 | sin drafter |
-| Tool calls correctas (required / auto) | 7/7 / 7/7 | 7/7 / 7/7 |
+| Generación de código, 6 prompts, hasta 256 tokens, media (rango) | 123,5 tok/s (121,5-125,9) | 75,6 tok/s (75,6-75,6) |
+| Tokens borrador aceptados en esos prompts | 954/1.141 | sin drafter |
+| Llamadas a herramienta correctas, tool_choice required / auto | 7/7 / 7/7 | 7/7 / 7/7 |
 
-Comparativa Super Roc vs llama.cpp (archivo STRIX_LEAN, sin drafter):
-
-| Medición | llama.cpp (ROCmFPX) | Super Roc 0.22.8 | Diferencia |
+| Medición | llama.cpp (build ROCmFPX) | Super Roc 0.22.8 | Diferencia |
 |---|---:|---:|---:|
-| Prompt processing, 2048 tokens | 1319,63 tok/s | 1971,22 tok/s | +49 % |
-| Prompt processing, 8192 tokens | 1180,51 tok/s | 2032,97 tok/s | +72 % |
+| Procesamiento de prompt, 2.048 tokens | 1.319,63 tok/s | 1.971,22 tok/s | +49 % |
+| Procesamiento de prompt, 8.192 tokens | 1.180,51 tok/s | 2.032,97 tok/s | +72 % |
 | Generación, 256 tokens | 63,25 tok/s | 75,84 tok/s | +20 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Todas las mediciones se realizaron en AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151), 128 GB, ROCm 7.2.4, una petición a la vez, temperatura 0 y caché de prompt en frío. La tasa de aceptación del MTP es de 0,963 con longitud media aceptada de 3,44 de 4. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 17,88-18,93 GiB para Q4 ROCmFP4; 26,94-30,89 GiB para Q6 ROCmFPX; más 0,84 GiB del proyector de visión y el espacio de caché KV para contexto largo.
-- GPU objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151), 128 GB de memoria unificada.
-- No cabe en GPUs consumer de 8-16 GB en las variantes Q4 más grandes; las Q4 LEAN (17,88 GiB) podrían caber en GPUs de 24 GB (RTX 3090/4090) si el backend lo soporta, aunque no está verificado en la información disponible.
-- Backends: Super Roc (motor propio del autor, HIP y Vulkan), llama.cpp con build ROCmFPX, Lemonade como frontend.
-- Throughput medido: 1703,8 tok/s de prompt processing y 86,7 tok/s de generación (Q4 con drafter MTP en Strix Halo); 123,5 tok/s en generación de código.
-- Latencia: no disponible.
+- VRAM estimada: no disponible de forma explícita; el tamaño del repositorio es de 122,2 GB, por lo que las cuantizaciones individuales son sustancialmente menores. El modelo está diseñado para ejecutarse en 128 GB de memoria unificada (Ryzen AI Max+ 395).
+- GPU recomendadas: AMD Ryzen AI Max+ 395 (Radeon 8060S, gfx1151) es el objetivo principal. Hay una build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201).
+- Cabe en GPU de consumo: sí, en el caso de Strix Halo con 128 GB de memoria unificada; en GPUs con menos memoria el motor puede mantener capas en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc (motor local para Strix Halo), llama.cpp (build ROCmFPX), Lemonade (con configuración de binario ROCm) y Vulkan como backend alternativo.
+- Latencia y throughput estimados: procesamiento de prompt de 1.703,8 tok/s (prompt de 1.566 tokens) y generación de 86,7 tok/s con drafter; 123,5 tok/s en generación de código; hasta 2.032,97 tok/s en procesamiento de prompt de 8.192 tokens con Super Roc.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Agents-A1-Abliterated-MTP-ROCmFP4 (este) | 35,5B totales, MoE | 131.072 | Apache 2.0 | GGUF, ROCm/Vulkan |
-| InternScience/Agents-A1 (base) | 35,5B totales, MoE | no disponible | no disponible | Hugging Face |
-| Huihui-Agents-A1-abliterated-GGUF | 35,5B totales, MoE | no disponible | no disponible | GGUF |
-| SC117/Agents-A1-Uncensored-MTP-APEX-GGUF | 35,5B totales, MoE | no disponible | no disponible | GGUF con MTP |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Agents-A1-Abliterated-MTP-ROCmFP4-GGUF | 35,5B totales (35B-A3B MoE) | 131.072 tokens (configurado) | 86,7 tok/s generación, 123,5 tok/s código, 1.703,8 tok/s prompt (Strix Halo) | Apache 2.0 | Hugging Face, GGUF |
+| InternScience/Agents-A1 (base) | 35,5B (35B-A3B MoE) | no disponible | sin MTP, sin decodificación especulativa | no disponible en la información | Hugging Face |
+| huihui-ai/Huihui-Agents-A1-abliterated-GGUF | 35,5B (35B-A3B MoE) | no disponible | abliterado sin MTP | no disponible en la información | Hugging Face |
+| SC117/Agents-A1-Uncensored-MTP-APEX-GGUF | 35,5B (35B-A3B MoE) | no disponible | con bloque MTP | no disponible en la información | Hugging Face |
 
-La diferencia clave frente a las alternativas es la combinación de MTP funcional con cuantización ROCmFP4/ROCmFPX optimizada para gfx1151 y el soporte dual HIP/Vulkan en un mismo binario. No hay datos de rendimiento comparativo con modelos de otros fabricantes en la información disponible.
+Los tres modelos comparables son variantes del mismo modelo base. La diferencia principal de esta ficha es la combinación de abliteración, MTP injertado y cuantización ROCmFP4 optimizada para Strix Halo, con mediciones publicadas de rendimiento.
 
 ## Limitaciones y advertencias
 
-- Con `enable_thinking` activado, el modelo devuelve un campo `content` vacío en la mayoría de prompts no relacionados con código, porque no termina de razonar dentro de un presupuesto de tokens razonable. El autor confirma que el checkpoint original sin abliterar hace lo mismo. Es obligatorio usar `enable_thinking: false`.
-- La abliteration elimina los mecanismos de rechazo del modelo; esto implica riesgos de generar contenido inapropiado y responsabilidad del operador en producción.
-- El bloque MTP y las cuantizaciones ROCmFP4/ROCmFPX son trabajo de terceros (huihui-ai, SC117, ROCmFPX) y este repositorio solo añade el injerto MTP, la escalera de cuantización y las mediciones.
-- Las cuantizaciones FP4 pueden degradar la calidad frente a BF16; no se han publicado evaluaciones de calidad (perplejidad, benchmarks) en la información disponible.
-- El proyector de visión no fue abliterado ni cuantizado, por lo que puede conservar comportamientos de rechazo en la rama multimodal.
-- El modelo está optimizado para un hardware muy concreto (Strix Halo); el rendimiento en otras GPUs AMD o NVIDIA no está documentado.
-- No hay información sobre idiomas soportados ni sobre sesgos conocidos.
-- La licencia Apache 2.0 permite uso comercial, pero las responsabilidades derivadas de la abliteration recaen en el usuario.
+- Con el modo thinking activado, el modelo devuelve un campo `content` vacío en la mayoría de prompts que no son de código, porque no deja de razonar dentro de un presupuesto de tokens razonable. El checkpoint original sin abliterar hace exactamente lo mismo. Se recomienda establecer `enable_thinking: false`.
+- La abliteración elimina los mecanismos de rechazo, lo que puede producir respuestas inapropiadas o inseguras en dominios sensibles; debe evaluarse antes de usar en producción.
+- No se especifican los idiomas soportados ni el número de tokens de entrenamiento.
+- El modelo está optimizado para hardware AMD Strix Halo; en otras GPUs el rendimiento no está medido y puede requerir mantener capas en memoria del sistema.
+- La tasa de aceptación del MTP (0,963) y las mejoras de rendimiento se midieron con temperatura 0 y una petición a la vez; el comportamiento en cargas concurrentes no está documentado.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las variantes de las que deriva pueden tener condiciones adicionales no detalladas en la información disponible.
+- El repositorio tiene 122,2 GB, lo que implica un coste de almacenamiento considerable para descargar todas las cuantizaciones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Agents-A1-Abliterated-MTP-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/InternScience/Agents-A1
-- Abliteration upstream: https://huggingface.co/huihui-ai/Huihui-Agents-A1-abliterated-GGUF
-- MTP upstream: https://huggingface.co/SC117/Agents-A1-Uncensored-MTP-APEX-GGUF
+- Abliteración de huihui-ai: https://huggingface.co/huihui-ai/Huihui-Agents-A1-abliterated-GGUF
+- MTP de SC117: https://huggingface.co/SC117/Agents-A1-Uncensored-MTP-APEX-GGUF
 - Motor Super Roc: https://github.com/kingjones30/superroc
+- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes para otras GPUs AMD: https://github.com/kingjones30/superroc/issues/4
 - Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- ROCmFPX: https://github.com/charlie12345/ROCmFPX

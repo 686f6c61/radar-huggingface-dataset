@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "apus-ailab/APUS-Reflex4-10M",
+  "slug": "apus-ailab-apus-reflex4-10m",
+  "author": "apus-ailab",
+  "url": "https://huggingface.co/apus-ailab/APUS-Reflex4-10M",
+  "created_at": "2026-12-21T06:34:57.000Z",
+  "updated_at": "2026-12-21T15:47:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [
+    "en",
+    "zh"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen4_moe",
+    "apus",
+    "reflex4",
+    "multimodal",
+    "long-context",
+    "decision-making",
+    "image-text-to-text",
+    "en",
+    "zh",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:finetune:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 12,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 57240558390,
+  "parameters_human": "57.24B",
+  "storage_bytes": 114704257856,
+  "storage_human": "114.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Apus — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Apus",
+      "snippet": "Le genre Apus regroupe 20 espèces de martinets de l' Ancien Monde, oiseaux de la famille des Apodidae (sous-famille des Apodinae)."
+    },
+    {
+      "title": "APUS-APUCES – CENTRE DE SOINS DE LA FAUNE SAUVAGE …",
+      "url": "https://www.apus-apuces.fr/",
+      "snippet": "Lumière sur la Faune Apus-Apuces ! Notre centre de soins pour la faune sauvage est mis à l’honneur grâce à une vidéo mettant en …"
+    },
+    {
+      "title": "Apus apus - INPN",
+      "url": "https://inpn.mnhn.fr/explorer/especes/apus_apus/3551",
+      "snippet": "Apus apus (Linnaeus, 1758) MENACES : Liste rouge nationale : variable selon les territoires et populations."
+    },
+    {
+      "title": "Martinet noir — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Martinet_noir",
+      "snippet": "Le Martinet noir (Apus apus) ou parfois simplement martinet est une espèce d' oiseaux de la famille des Apodidae."
+    },
+    {
+      "title": "Apus – Les esprits sacrés des montagnes des Andes | PeruMagazin",
+      "url": "https://www.perumagazin.de/fr/pages/apus",
+      "snippet": "Les Apus sont des montagnes sacrées et des entités montagneuses puissantes du monde andin. Ils peuvent protéger les …"
+    }
+  ]
+}

@@ -5,7 +5,7 @@
   "author": "chleba",
   "url": "https://huggingface.co/chleba/breadwen4-35b-a3b-lora",
   "created_at": "2026-12-16T21:57:11.000Z",
-  "updated_at": "2026-12-21T05:49:17.000Z",
+  "updated_at": "2026-12-21T20:12:58.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

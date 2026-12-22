@@ -5,7 +5,7 @@
   "author": "openrobobench",
   "url": "https://huggingface.co/openrobobench/so101-cube3cm-into-box-act",
   "created_at": "2026-12-18T02:04:20.000Z",
-  "updated_at": "2026-12-21T06:11:17.000Z",
+  "updated_at": "2026-12-22T03:20:10.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "robotics",
@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 30,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 51668614,
   "parameters_human": "51.7M",

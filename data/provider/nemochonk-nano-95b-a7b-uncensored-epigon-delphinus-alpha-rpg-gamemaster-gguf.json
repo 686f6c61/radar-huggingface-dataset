@@ -1,0 +1,88 @@
+{
+  "schema": 2,
+  "id": "Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF",
+  "slug": "provider-nemochonk-nano-95b-a7b-uncensored-epigon-delphinus-alpha-rpg-gamemaster-gguf",
+  "author": "Provider",
+  "url": "https://huggingface.co/Provider/NemoChonk-Nano-95B-A7B-Uncensored-Epigon-Delphinus-Alpha-RPG-GameMaster-GGUF",
+  "created_at": "2026-12-22T03:55:52.000Z",
+  "updated_at": "2026-12-22T11:04:42.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "epigon",
+    "delphinus",
+    "mistral",
+    "nemochonk",
+    "moe",
+    "mxfp4",
+    "rp",
+    "roleplay",
+    "storywriting",
+    "creative-writing",
+    "sillytavern",
+    "open-game-master",
+    "ttrpg",
+    "dnd",
+    "tool-calling",
+    "function-calling",
+    "dpo",
+    "deslopped",
+    "uncensored",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 85,
+  "trending_score": 0,
+  "parameters": 95192439439,
+  "parameters_human": "95.19B",
+  "storage_bytes": 58024536448,
+  "storage_human": "58.0 GB",
+  "context_length": 1048576,
+  "base_model": "NemoChonk-Nano-95B-A7B-Uncensored-HF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "PROVIDER | English meaning - Cambridge Dictionary",
+      "url": "https://dictionary.cambridge.org/dictionary/english/provider",
+      "snippet": "PROVIDER definition: 1. someone who provides something: 2. someone who provides something: 3. a company or…. Learn more."
+    },
+    {
+      "title": "provider | Flutter package - Pub",
+      "url": "https://pub.dev/packages/provider",
+      "snippet": "Dec 10, 2026 · ProxyProvider is a provider that combines multiple values from other providers into a new object and sends the result …"
+    },
+    {
+      "title": "Définition de provider | Dictionnaire français - La langue française",
+      "url": "https://www.lalanguefrancaise.com/dictionnaire/definition/provider",
+      "snippet": "Définitions de « provider » Définition - La langue française Un « provider » est un terme anglais utilisé pour désigner un fournisseur …"
+    },
+    {
+      "title": "PROVIDER Definition & Meaning - Merriam-Webster",
+      "url": "https://www.merriam-webster.com/dictionary/provider",
+      "snippet": "Nov 18, 2026 · The meaning of PROVIDER is one that provides; especially : breadwinner. How to use provider in a sentence."
+    },
+    {
+      "title": "Provider - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Provider",
+      "snippet": "This disambiguation page lists articles associated with the title Provider. If an internal link incorrectly led you here, you may wish to …"
+    }
+  ]
+}

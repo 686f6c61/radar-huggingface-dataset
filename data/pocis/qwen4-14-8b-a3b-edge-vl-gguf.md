@@ -2,111 +2,109 @@
 
 ## Resumen
 
-Qwen4-14.8B-A3B-Edge-VL-GGUF es un paquete GGUF derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario pocis, orientado a dispositivos edge con unos 16 GB de RAM. El modelo aplica una poda progresiva del 62,5 % de los expertos enrutados del MoE original (de 256 a 96 expertos, manteniendo `top_k=8`) junto con destilacion por divergencia KL para recuperar calidad, y una cuantizacion mixta alineada con Q4_0 pensada para ARMv8.2-A con `dotprod` y para inferencia general en CPU/GPU.
+Qwen4-14.8B-A3B-Edge-VL-GGUF es un paquete GGUF multimodal derivado de Qwen/Qwen4-35B-A3B, publicado por el usuario pocis en Hugging Face. Se trata de una version podada y cuantizada del modelo base, disenada para inferencia en dispositivos edge con 16 GB de RAM, incluyendo SoCs ARM64 como el RK3588. El modelo combina una arquitectura MoE (Mixture of Experts) con vision nativa, y se distribuye como un conjunto de ficheros GGUF para su uso con llama.cpp.
 
-La propuesta tecnica combina tres piezas: un backbone MoE podado y cuantizado de 8,48 GiB, un proyector de vision multimodal `mmproj` en F16 de 0,84 GiB y una tabla PLE/Engram externa de 20,27 GiB que se carga de forma perezosa mediante `mmap` desde NVMe. El resultado es un modelo multimodal image-text-to-text que puede ejecutarse en Linux ARM64 de gama edge con `llama.cpp`, manteniendo la ventana de contexto configurable (el script de ejemplo usa 16.384 tokens con cache KV cuantizada a q8_0).
+La relevancia de este modelo radica en su enfoque de compresion agresiva: mediante poda estructurada de expertos MoE (se retienen 96 de 256 expertos enrutados, un 37,5%), destilacion con divergencia KL para recuperar calidad, y cuantizacion mixta Q4_0/Q4_K/Q6_K/Q8_0, consigue reducir el modelo base de 35B parametros a 14.891.840.640 parametros totales con 3B activos, manteniendo capacidades multimodales de vision, OCR y tool calling. Ademas, utiliza una tabla de embeddings externa (PLE/Engram) de 20,27 GiB que se carga de forma perezosa mediante mmap desde SSD, lo que permite ejecutar el modelo en equipos con memoria limitada.
 
-Su relevancia actual radica en que demuestra una via practica para llevar un MoE multimodal de 35B de parametros totales a un dispositivo de 16 GB sin perder la capacidad de vision, a costa de una degradacion medible en perplejidad (WikiText-2 PPL de 11,37 frente a 9,88 de la variante de 18,9B del mismo autor).
+El modelo esta orientado a aplicaciones edge como asistentes de consola, OCR en dashboards, agentes de vision en tiempo real y procesamiento multimodal en dispositivos Linux ARM64, con soporte opcional de aceleracion por NPU en RK3588.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (backbone con componentes SSM segun la model card; proyector de vision `mmproj` + tabla PLE/Engram externa) |
-| Parametros totales | 14.891.840.640 (14,8B segun metadatos del Hub) |
-| Parametros activos | A3B (top_k = 8 expertos enrutados activos) |
-| Longitud de contexto | No fijada en la model card; el script de ejemplo usa `-c 16384` |
-| Tipos de cuantizacion | Mixta: Q4_0 (capas medias, alineada con QAT), Q4_K (capas de frontera), Q6_K y Q8_0 (atencion, SSM, routers y expertos compartidos); proyector de vision en F16; PLE/Engram en Q4_0 |
-| Idiomas soportados | No disponibles (la model card incluye evaluacion en chino, C-Eval STEM/CS) |
+| Arquitectura | MoE (Mixture of Experts) con vision multimodal, derivada de Qwen4-35B-A3B |
+| Parametros totales | 14.891.840.640 (14,8B) |
+| Parametros activos | 3B (A3B), top_k=8 expertos activos |
+| Longitud de contexto | No especificada en la model card; el script de ejemplo usa -c 16384 |
+| Tipos de cuantizacion | Mixta: Q4_0 (capas medias, alineada con QAT), Q4_K (capas frontera), Q6_K y Q8_0 (atencion, SSM, routers, expertos compartidos); mmproj en F16; tabla PLE/Engram en Q4_0 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (mas `chat_template.jinja` y `run_edge_server.sh`) |
+| Formato de pesos | GGUF (llama.cpp), con ficheros separados para backbone, mmproj y tabla PLE/Engram |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B, un MoE con 256 expertos enrutados y 3B parametros activos. Sobre esa base se aplica una poda estructurada progresiva que retiene 96 expertos (37,5 % del total) y mantiene `top_k=8`, acompanada de destilacion por divergencia KL para recuperar la distribucion de salida del modelo original. La cuantizacion es mixta y no uniforme: Q4_0 en las capas medias (alineada con un esquema QAT), Q4_K en las capas de frontera y Q6_K/Q8_0 en atencion, modulos SSM, routers y expertos compartidos, lo que sugiere una arquitectura hibrida con componentes SSM ademas de atencion.
+El modelo deriva de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal. La version Edge-VL aplica poda estructurada de expertos: retiene 96 de los 256 expertos enrutados (37,5%) y mantiene top_k=8 expertos activos, resultando en 14,8B parametros totales y aproximadamente 3B activos. Tras la poda, se aplica destilacion con divergencia KL para recuperar la calidad del modelo original. La cuantizacion es mixta: Q4_0 en capas medias (alineada con QAT), Q4_K en capas frontera, y Q6_K/Q8_0 en atencion, SSM, routers y expertos compartidos. Se conserva la vision nativa mediante un proyector multimodal (mmproj) en F16 de 0,84 GiB.
 
-La innovacion principal es la separacion de la tabla PLE/Engram como fichero externo de 20,27 GiB que se mapea en memoria (`--ple --load-mode mmap --lazy-mode on`) desde SSD NVMe, de modo que solo las paginas efectivamente accedidas ocupan RAM. El paquete conserva el proyector de vision en F16 (`mmproj-Qwen4-Edge-VL-F16.gguf`) y se ejecuta en `llama.cpp` con `--mmproj --image-min-tokens 1024`. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+Una innovacion destacable es la tabla externa de Per-Layer Embedding (PLE/Engram) de 20,27 GiB en Q4_0, que se carga mediante mmap perezoso desde SSD, permitiendo ejecutar el modelo en dispositivos con 16 GB de RAM. Ademas, se incluye un encoder de vision precompilado para la NPU de 3 nucleos del RK3588 (qwen4_vit_512_fp16.rknn, 0,88 GiB, 512x512 a 256 tokens de vision, cosine 0,998974 frente a FP32), con scripts de exportacion ONNX/RKNN y un parche minimo para llama.cpp/tools/mtmd. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con plantilla de chat oficial de Qwen4.
-- Razonamiento y matematicas: GSM8K con 86,0 % en un subconjunto de 50 tareas.
-- Generacion de codigo: HumanEval Python Pass@1 de 60,0 % en un subconjunto de 40 tareas.
-- Vision multimodal: comprension de imagenes y OCR mediante el proyector `mmproj` (OCRBench 86,7 % en 30 imagenes reales; 100,0 % en capturas de consola/dashboard).
-- Tool calling estructurado en JSON: 81,2 % de coincidencia estricta exacta.
-- Seguimiento de instrucciones: IFEval estricto de 70,4 %.
-- Capacidad multilingue parcial: evaluacion en chino (C-Eval STEM/CS 46,7 %); el resto de idiomas no esta documentado.
-- Soporte de contexto largo mediante cache KV cuantizada (q8_0) y `-fa on` en llama.cpp.
-- Ejecucion en CPU/ARM64 y en GPU (CUDA, Metal, Vulkan) cambiando `-ngl`.
+- Generacion de texto y razonamiento multimodal (image-text-to-text).
+- Comprension de imagenes y OCR, con soporte de vision nativa mediante mmproj.
+- Tool calling estructurado en JSON (81,2% de exactitud estricta en la evaluacion del autor).
+- Seguimiento de instrucciones (IFEval 70,4% en modo estricto).
+- Generacion de codigo en Python (HumanEval Pass@1 60,0% en subconjunto de 40 tareas).
+- Razonamiento matematico (GSM8K 86,0% en subconjunto de 50 tareas).
+- Capacidades multilingues: no disponibles en la informacion proporcionada; se reporta C-Eval (subconjunto STEM/CS en chino) con 46,7%.
+- Soporte de contexto largo mediante flag -c 16384 en llama-server y cuantizacion de cache KV (q8_0).
+- Aceleracion opcional de vision por NPU RK3588 (encoder ViT en 3,51s, 11x-60x mas rapido que CPU).
+- Modo texto solo disponible omitiendo --mmproj (ahorra 0,84 GiB de RAM).
 
 ## Casos de uso
 
-- Asistente de consola en dispositivos edge ARM64: el modelo cabe en unos 16 GB de RAM gracias al `mmap` perezoso de la tabla PLE, y permite un asistente local sin conexion con contexto de 16K tokens.
-- Digitalizacion y OCR de documentos en campo: con `mmproj` y `--image-min-tokens 1024` se pueden procesar capturas de pantalla, tickets o formularios en un dispositivo portatil, con un OCRBench del 86,7 % en el subconjunto evaluado.
-- Automatizacion de tool calling en agentes locales: el 81,2 % de coincidencia estricta en JSON estructurado lo hace adecuado para pipelines de function calling en entornos sin acceso a API en la nube.
-- Soporte tecnico en dispositivos de bajo consumo: conversaciones multi-turno con contexto de 16K y cuantizacion Q4_0 optimizada para ARMv8.2-A con `dotprod`, reduciendo el coste energetico frente a un modelo denso equivalente.
-- Analisis de paneles y dashboards industriales: la evaluacion de vision OCR sobre consolas/dashboards alcanza el 100 % en el conjunto de prueba del autor, lo que encaja con monitorizacion visual en planta.
-- Prototipado de agentes con razonamiento matematico: GSM8K del 86,0 % en 50 tareas permite resolver problemas aritmeticos de varios pasos en local antes de escalar a un modelo mayor.
-- Evaluacion comparativa de tecnicas de poda MoE: el paquete sirve como referencia reproducible para investigar el compromiso entre expertos retenidos, perplejidad y tamano en disco dentro de la familia Edge-VL del mismo autor.
+- OCR en dashboards y consolas edge: el modelo puede leer paneles de control, capturas de consola y documentos escaneados con una puntuacion de 100% en el subconjunto de vision OCR de consola/dashboard del autor, y 86,7% en OCRBench (30 imagenes reales). Adecuado para dispositivos ARM64 con 16 GB de RAM donde no cabe un modelo multimodal de mayor tamano.
+- Agentes de vision en tiempo real: combinado con el encoder ViT en NPU RK3588 (3,51s por imagen, 9,05x de aceleracion end-to-end), permite procesar flujos de camara o video en dispositivos edge para tareas de deteccion y descripcion, como demuestra el ejemplo de agente YOLO11n + LLM del repositorio companion.
+- Asistente de consola con tool calling: con 81,2% de exactitud estricta en JSON tool-calling, el modelo puede integrarse en scripts de automatizacion Linux para invocar herramientas, parsear salidas estructuradas y ejecutar acciones multi-paso en entornos de servidor sin GPU.
+- Generacion de codigo en pipelines CI/CD: con HumanEval Pass@1 del 60,0% en subconjunto de 40 tareas, es util para autocompletado, generacion de tests y correccion de codigo Python en entornos de integracion continua con recursos limitados.
+- Razonamiento matematico en aplicaciones educativas o de calculo: GSM8K del 86,0% en subconjunto de 50 tareas lo hace adecuado para asistentes de resolucion de problemas aritmeticos en dispositivos sin conexion.
+- Procesamiento de documentos con contexto largo: la ventana de 16384 tokens configurada en el script de ejemplo permite resumir y extraer informacion de documentos extensos, con cache KV cuantizada a q8_0 para reducir el consumo de memoria.
+- Despliegue en dispositivos con RAM limitada mediante mmap: la tabla PLE/Engram externa de 20,27 GiB cargada de forma perezosa desde SSD permite ejecutar el modelo en equipos de 16 GB, habilitando asistentes multimodales en hardware de bajo coste.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en `llama.cpp` con `--ple` y `--mmproj --image-min-tokens 1024`:
+Datos publicados por el autor en la model card, evaluados en llama.cpp con --ple y --mmproj --image-min-tokens 1024:
 
 | Benchmark | Resultado |
 |---|---|
 | WikiText-2 PPL (32 chunks, menor es mejor) | 11,37 |
-| Structured JSON Tool-Calling (strict exact) | 81,2 % |
-| IFEval (instruction strict) | 70,4 % |
-| HumanEval (Python Pass@1, subconjunto de 40 tareas) | 60,0 % |
-| GSM8K (subconjunto de 50 tareas) | 86,0 % |
-| C-Eval (subconjunto STEM/CS en chino) | 46,7 % |
-| OCRBench (subconjunto de 30 imagenes reales) | 86,7 % |
-| Edge Console / Dashboard Vision OCR | 100,0 % |
+| Structured JSON Tool-Calling (Strict Exact) | 81,2% |
+| IFEval (Instruction Strict) | 70,4% |
+| HumanEval (Python Pass@1, subconjunto de 40 tareas) | 60,0% |
+| GSM8K (subconjunto de 50 tareas) | 86,0% |
+| C-Eval (subconjunto STEM/CS en chino) | 46,7% |
+| OCRBench (subconjunto de 30 imagenes reales) | 86,7% |
+| Edge Console / Dashboard Vision OCR | 100,0% |
 
-Comparativa dentro de la familia Edge-VL del mismo autor:
-
-| Variante | Expertos / top_k | Tamano GGUF | WikiText-2 PPL |
-|---|---|---|---|
-| Qwen4-18.9B-A3B-Edge-VL-GGUF | 128 / 8 | 10,60 GiB | 9,88 |
-| Qwen4-14.8B-A3B-Edge-VL-GGUF | 96 / 8 | 8,48 GiB | 11,37 |
-| Qwen4-10.8B-A2.7B-Edge-VL-GGUF | 64 / 6 | 6,67 GiB | 17,86 |
-| Qwen4-8.8B-A2.7B-Edge-VL-GGUF | 48 / 6 | 5,61 GiB | 23,93 |
+No se han publicado resultados de benchmarks comparativos con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: unos 16 GB de RAM en clase edge; el backbone ocupa 8,48 GiB, el proyector de vision 0,84 GiB y la tabla PLE/Engram 20,27 GiB se mapea de forma perezosa desde SSD, con unos 5,5 GiB de margen para contexto largo y cache de paginas NVMe.
-- GPU recomendadas: el autor indica que con `-ngl 99` funciona en CUDA, Metal y Vulkan; no se especifican modelos concretos de GPU (A100, H100, RTX 4090, etc.).
-- Cabe en GPU de consumo: no hay datos especificos; con `-ngl 99` en una GPU con al menos ~10 GB de VRAM el backbone y el proyector caben, pero el PLE externo sigue dependiendo de `mmap` sobre almacenamiento.
-- Opciones de despliegue: `llama.cpp` (se recomienda compilar la version mas reciente con soporte de PLE de Qwen4 y multimodal), `llama-server` con el script `run_edge_server.sh`; no se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el script de ejemplo usa `-t 4` y `--no-mlock`, y recomienda `taskset` en SoCs ARM64 big.LITTLE para fijar nucleos de rendimiento.
-- Cache KV: el ejemplo usa `-ctk q8_0 -ctv q8_0` con `-fa on` y `-c 16384`.
+- VRAM/RAM estimada: el autor indica un objetivo de 16 GB de RAM para dispositivos edge, con aproximadamente 5,5 GiB de margen para contexto largo y cache de paginas NVMe. El backbone GGUF ocupa 8,48 GiB, el mmproj 0,84 GiB y la tabla PLE/Engram externa 20,27 GiB (cargada por mmap desde SSD).
+- GPU recomendadas: no se especifican modelos concretos; el script de ejemplo usa -ngl 0 (CPU) y menciona configurar -ngl 99 para CUDA, Metal o Vulkan.
+- Cabe en GPU consumer: no disponible como dato explicito; el modelo esta disenado para CPU/ARM64, aunque puede descargarse a GPU con -ngl 99.
+- Opciones de despliegue: llama.cpp (llama-server), con soporte de PLE y multimodal; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: el encoder ViT en NPU RK3588 tarda 3,51s (frente a aproximadamente 38s-210s en CPU de 4x Cortex-A76, 11x-60x mas rapido), con 9,05x de aceleracion end-to-end multimodal. No se proporcionan cifras de tokens por segundo para generacion de texto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (PPL / benchmarks) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-14.8B-A3B-Edge-VL (este) | 14,8B totales, A3B activos | 16K en el ejemplo | PPL 11,37; GSM8K 86,0 %; HumanEval 60,0 %; OCRBench 86,7 % | Apache-2.0 | Hugging Face, GGUF |
-| Qwen4-18.9B-A3B-Edge-VL | 18,9B totales, A3B activos | No disponible | PPL 9,88 | Apache-2.0 | Hugging Face, GGUF |
-| Qwen4-10.8B-A2.7B-Edge-VL | 10,8B totales, A2.7B activos | No disponible | PPL 17,86 | Apache-2.0 | Hugging Face, GGUF |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales, A3B activos | No disponible | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
+Variantes de la misma familia publicadas por el mismo autor:
+
+| Variante | Expertos / top_k | Tamano GGUF | WikiText-2 PPL (menor es mejor) | Categoria |
+|---|---|---|---|---|
+| Qwen4-18.9B-A3B-Edge-VL-GGUF | 128 / 8 | 10,60 GiB | 9,88 | Flagship recomendado |
+| Qwen4-14.8B-A3B-Edge-VL-GGUF | 96 / 8 | 8,48 GiB | 11,37 | Balanced recomendado |
+| Qwen4-10.8B-A2.7B-Edge-VL-GGUF | 64 / 6 | 6,67 GiB | 17,86 | Ultra-compacto (experimental) |
+| Qwen4-8.8B-A2.7B-Edge-VL-GGUF | 48 / 6 | 5,61 GiB | 23,93 | Extremo-compacto (experimental) |
+
+Modelo base de referencia: Qwen/Qwen4-35B-A3B (35B parametros totales, 3B activos). No se dispone de datos comparativos con modelos de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda del 62,5 % de expertos degrada la perplejidad de forma apreciable: 11,37 frente a 9,88 de la variante de 18,9B, lo que se traduce en menor calidad en tareas abiertas.
-- Los benchmarks publicados usan subconjuntos pequenos (40 tareas de HumanEval, 50 de GSM8K, 30 imagenes de OCRBench), por lo que la varianza es alta y las cifras no son directamente comparables con evaluaciones completas.
-- C-Eval STEM/CS en chino se queda en 46,7 %, lo que indica un rendimiento limitado en ese dominio y posiblemente en idiomas distintos del ingles.
-- Riesgo de alucinacion no cuantificado; no hay datos de calibracion ni de tasas de error factual.
-- La tabla PLE/Engram de 20,27 GiB depende de `mmap` sobre NVMe; en almacenamiento lento o sin soporte de `mmap` perezoso el rendimiento caera de forma significativa.
-- Requiere una version reciente de `llama.cpp` con soporte de PLE de Qwen4 y multimodal; versiones antiguas no cargaran el modelo.
-- Licencia Apache-2.0 heredada del modelo base: permite uso comercial, pero el autor no ofrece garantias ni soporte.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni el proceso de destilacion KL mas alla de la descripcion general.
+- La poda agresiva de expertos (37,5% retenidos) y la cuantizacion Q4_0 implican una perdida de calidad respecto al modelo base Qwen4-35B-A3B; el PPL de WikiText-2 de 11,37 es superior al de la variante 18.9B (9,88) y al del modelo original.
+- El rendimiento en chino (C-Eval 46,7%) es notablemente inferior al de otras tareas, lo que sugiere limitaciones en capacidades multilingues o en el subconjunto evaluado.
+- Los benchmarks de HumanEval (40 tareas) y GSM8K (50 tareas) se evaluaron sobre subconjuntos reducidos, por lo que los resultados pueden no ser representativos del rendimiento completo.
+- La tabla PLE/Engram externa de 20,27 GiB requiere almacenamiento SSD y carga por mmap; sin ella el modelo no funciona correctamente, y el rendimiento depende de la velocidad del almacenamiento.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como modelo generativo de 14,8B con poda, se recomienda validacion en produccion.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo deriva de Qwen/Qwen4-35B-A3B y esta sujeto a las condiciones de la licencia del modelo base.
+- El soporte de vision en NPU RK3588 requiere aplicar un parche a llama.cpp (mtmd-rknn.h) y compilar con soporte especifico; no es un despliegue estandar.
+- No se especifican sesgos conocidos ni limitaciones de contexto mas alla de los 16384 tokens del ejemplo; se recomienda verificar en la model card del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/pocis/Qwen4-14.8B-A3B-Edge-VL-GGUF
-- Variante flagship 18.9B: https://huggingface.co/pocis/Qwen4-18.9B-A3B-Edge-VL-GGUF
+- Hugging Face: https://huggingface.co/pocis/Qwen4-14.8B-A3B-Edge-VL-GGUF
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Repositorio companion en GitHub: https://github.com/Wither033/Qwen4-14.8B-A3B-Edge-VL-GGUF
+- Variante 18.9B: https://huggingface.co/pocis/Qwen4-18.9B-A3B-Edge-VL-GGUF
 - Variante 10.8B: https://huggingface.co/pocis/Qwen4-10.8B-A2.7B-Edge-VL-GGUF
 - Variante 8.8B: https://huggingface.co/pocis/Qwen4-8.8B-A2.7B-Edge-VL-GGUF
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Instrucciones de parche NPU RK3588: npu_rk3588/README.md (incluido en el repositorio de Hugging Face)

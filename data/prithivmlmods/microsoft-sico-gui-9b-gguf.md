@@ -2,96 +2,94 @@
 
 ## Resumen
 
-Sico-GUI-9B es un agente GUI multimodal de pesos abiertos desarrollado por Microsoft Sico, publicado el 4 de diciembre de 2026. Esta ficha cubre la version cuantizada en GGUF distribuida por el usuario prithivMLmods. El modelo parte de la base Qwen3.5-9B (ventana de contexto de 262.144 tokens) y se especializa en operar interfaces de Android: recibe capturas de pantalla junto con la instruccion de la tarea y el historial de pasos, y emite una traza de razonamiento, un resumen del paso y una accion estructurada en XML (click, type, scroll, navigate o answer) con coordenadas normalizadas en el rango [0, 1000].
+Sico-GUI-9B es un agente GUI multimodal de 9.197 millones de parametros publicado por Microsoft Sico el 4 de diciembre de 2026, orientado a la automatizacion de interfaces Android. Se construye sobre el modelo base Qwen/Qwen3.5-9B, con una ventana de contexto de 262.144 tokens, y se entrena mediante siete rondas de co-evolucion datos-modelo (Data-Model Co-Evolution). Su funcion es observar capturas de pantalla de Android junto con instrucciones de tarea e historial de pasos, y emitir una traza de razonamiento, un resumen del paso y una accion estructurada en XML mediante tool call (click, type, scroll, navigate o answer), con coordenadas normalizadas al rango [0, 1000].
 
-Su relevancia radica en que aborda el problema del control de dispositivos moviles por parte de agentes autonomos con un modelo de tamano contenido (9B), lo que permite despliegue local o en hardware modesto. En el benchmark AndroidWorld de 116 tareas alcanza un 61,5 % de exito medio, lo que supone una mejora de 16,1 puntos porcentuales sobre su base Qwen3.5-9B (45,4 %). Se distribuye bajo licencia MIT junto con sus hermanos de 0,8B, 2B y 4B, y con el arnes de ejecucion ADB de Sico, de codigo abierto.
+El modelo se entrena con LoRA supervised fine-tuning sobre las capas de lenguaje, manteniendo congelados el codificador de vision y el proyector, sobre 89.577 ejemplos acumulados de trayectorias y de State Machine Graph (SMG) en 8 GPU NVIDIA H20. En el benchmark AndroidWorld, de 116 tareas, alcanza una tasa media de exito del 61,5 %, lo que supone una mejora de 16,1 puntos porcentuales frente a su base Qwen3.5-9B (45,4 %). Se publica bajo licencia MIT junto con sus hermanos de 0,8B, 2B y 4B y un arnes de ejecucion Sico ADB de codigo abierto.
 
-La version aqui descrita es la conversion a GGUF realizada por prithivMLmods, que incluye 18 ficheros de cuantizacion (desde IQ3_XS hasta BF16), un fichero de matriz de importancia (imatrix) y el proyector multimodal mmproj en BF16, pensados para su uso con llama.cpp y llama-cli. El modelo tiene 8.953.803.264 parametros reales segun los safetensors del modelo base.
+Esta ficha corresponde a la cuantizacion GGUF realizada por prithivMLmods, que empaqueta pesos en formatos IQ2, IQ3, IQ4 y K-quants, e incluye variantes con Multi-Token Prediction (MTP) para decodificacion especulativa local sin modelo draft separado. Es relevante ahora porque permite desplegar un agente de computer-use de 9B en hardware de consumo, con contexto muy largo para historiales de interaccion y aceleracion de inferencia integrada en los propios pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (base Qwen3.5-9B) con encoder de vision y proyector congelados; capas de lenguaje adaptadas mediante LoRA SFT |
-| Parametros totales | 8.953.803.264 (8,95B) |
+| Arquitectura | Transformer multimodal vision-language (base Qwen/Qwen3.5-9B), con MTP (Multi-Token Prediction) en variantes GGUF |
+| Parametros totales | 9.197.093.888 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 262.144 tokens (heredada de Qwen3.5-9B) |
-| Tipos de cuantizacion | BF16, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_K_S, Q4_K_M, Q5_0, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mas imatrix y mmproj-bf16 |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | 262.144 tokens |
+| Tipos de cuantizacion | BF16, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L (y otras variantes K-quant del repo) |
+| Idiomas soportados | en |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (repo de cuantizacion); el modelo base se distribuye en safetensors via Transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer multimodal construido sobre Qwen3.5-9B. La parte de vision (encoder y proyector) permanece congelada durante el ajuste; solo se entrenan las capas del modelo de lenguaje mediante LoRA con supervision (SFT). El entrenamiento se realizo en 8 GPUs NVIDIA H20 y acumulo 89.577 ejemplos de trayectorias y de capacidades de UI modeladas como State Machine Graph (SMG). El proceso se estructuro en siete rondas de "Data-Model Co-Evolution", es decir, iteraciones en las que el modelo genera trayectorias que se filtran y reincorporan al conjunto de datos para la siguiente ronda.
+Sico-GUI-9B parte de Qwen/Qwen3.5-9B y anade capacidad de agente GUI sobre Android: recibe capturas de pantalla, instrucciones de tarea e historial de pasos, y produce una traza de razonamiento, un resumen de paso y una tool call XML con una de cinco acciones (click, type, scroll, navigate, answer) con coordenadas normalizadas a [0, 1000]. El entrenamiento se realizo con LoRA supervised fine-tuning sobre las capas de lenguaje, manteniendo congelados el codificador de vision y el proyector, lo que preserva las capacidades visuales del base mientras se especializa la politica de accion.
 
-La entrada combina la captura de pantalla de Android, la instruccion de la tarea y el historial de pasos; la salida es una traza de razonamiento, un resumen del paso y una llamada de herramienta en XML con la accion y las coordenadas normalizadas. La model card indica explicitamente que no se emplea decodificacion especulativa MTP. El arnes de ejecucion Sico ADB es de codigo abierto y permite desplegar el modelo con vLLM y Transformers.
+El proceso de datos se estructura en siete rondas de Data-Model Co-Evolution, acumulando 89.577 ejemplos de trayectorias y de State Machine Graph (SMG) de capacidades UI, entrenados en 8 GPU NVIDIA H20. Las variantes GGUF de esta ficha incorporan MTP (Multi-Token Prediction) con cabeceras adicionales en el propio modelo que predicen varios tokens futuros en un forward pass, habilitando decodificacion especulativa local sin un modelo draft independiente. Las cuantizaciones IQ emplean calibracion por matriz de importancia (imatrix) para preservar calidad a baja precision.
 
 ## Capacidades
 
-- Generacion de trazas de razonamiento antes de actuar (modo de razonamiento explicito en la salida).
-- Comprension de capturas de pantalla de Android (vision-lenguaje) para localizar elementos de interfaz.
-- Emision de acciones estructuradas en XML: click, type, scroll, navigate y answer, con coordenadas normalizadas en [0, 1000].
-- Soporte de tool calling / function calling mediante el esquema XML de acciones.
-- Razonamiento multi-paso con historial de acciones previas para tareas de varios turnos.
-- Control de dispositivos Android a traves del arnes ADB de Sico.
-- Capacidad multilingue limitada al ingles segun la model card.
-- No se documentan capacidades de audio ni de generacion de codigo general fuera del contexto de agentes GUI.
+- Generacion de texto y razonamiento multimodal: interpreta capturas de pantalla de Android junto con instrucciones en lenguaje natural.
+- Agente GUI de un solo paso y multi-paso: emite trazas de razonamiento, resumen de paso y accion estructurada en XML.
+- Tool calling estructurado: acciones click, type, scroll, navigate y answer con coordenadas normalizadas a [0, 1000].
+- Soporte de agentes y razonamiento multi-paso con historial de interaccion, aprovechando la ventana de 262.144 tokens.
+- Computer-use y mobile-agent: disenado especificamente para control de interfaz Android mediante el arnes Sico ADB.
+- Vision-language: entrada image-text-to-text con codificador de vision congelado del base Qwen3.5-9B.
+- Decodificacion especulativa mediante MTP en las variantes GGUF con MTP-repacking.
+- Capacidades multilingues: limitadas a ingles segun los metadatos del modelo.
 
 ## Casos de uso
 
-- Automatizacion de pruebas de aplicaciones Android: el modelo recibe capturas de la app bajo prueba y ejecuta secuencias de click, type y scroll para recorrer flujos de usuario de forma autonoma, reduciendo la escritura manual de scripts de UI testing.
-- Asistencia a usuarios en movil: integrado en un agente que interpreta la pantalla y guia o ejecuta pasos (configurar ajustes, rellenar formularios) a partir de instrucciones en lenguaje natural, gracias a la salida estructurada de acciones.
-- RPA movil en empresas: sustitucion de flujos de automatizacion basados en coordenadas fijas por un agente que localiza elementos visualmente y se adapta a cambios de layout, con el arnes ADB como capa de ejecucion.
-- Investigacion en agentes computer-use: banco de pruebas reproducible sobre AndroidWorld para estudiar estrategias de razonamiento multi-paso y co-evolucion de datos, con pesos abiertos y licencia MIT.
-- Despliegue en local o en el borde: las cuantizaciones de 4 a 6 bits (4,3-7,4 GB) permiten ejecutar el agente en estaciones de trabajo o servidores modestos con llama.cpp, sin depender de APIs externas.
-- Evaluacion comparativa de modelos GUI: la familia de 0,8B, 2B, 4B y 9B permite medir el efecto del tamano y de las rondas de entrenamiento sobre la tasa de exito en tareas de interfaz.
-- Generacion de datos sinteticos de interaccion: el modelo puede producir trayectorias etiquetadas (accion, coordenadas, resumen) que alimenten pipelines de entrenamiento de otros agentes GUI.
+- Automatizacion de pruebas de aplicaciones Android: el modelo ejecuta secuencias de interaccion sobre la UI a partir de instrucciones en lenguaje natural, generando acciones click/type/scroll/navigate que el arnes Sico ADB aplica sobre el dispositivo, util para QA de regresion sin scripts fragiles.
+- Agentes de asistencia en movil: integrado en un asistente que traduce peticiones del usuario en pasos concretos sobre apps instaladas, aprovechando el historial de pasos y la ventana de 262.144 tokens para mantener contexto de sesiones largas.
+- RPA (automatizacion robotica de procesos) en entornos Android: ejecucion de flujos repetitivos (rellenar formularios, navegar menus, extraer datos visibles) con la accion answer para devolver resultados estructurados.
+- Investigacion en agentes de computer-use: banco de pruebas reproducible sobre AndroidWorld (116 tareas) para estudiar politicas de accion, co-evolucion datos-modelo y decodificacion especulativa con MTP.
+- Despliegue en dispositivo o edge: las variantes IQ2/IQ3 (3,36-5,15 GB) permiten ejecutar el agente en equipos con poca VRAM o RAM, manteniendo la politica de accion para tareas de baja complejidad.
+- Generacion de datos sinteticos de trayectorias UI: el modelo puede producir trazas de razonamiento y acciones etiquetadas sobre capturas, utiles para ampliar datasets de entrenamiento de otros agentes GUI.
+- Evaluacion comparativa de cuantizaciones: el repo ofrece un abanico de IQ2 a Q4 y BF16 que permite medir el impacto de la precision en la tasa de exito de tareas AndroidWorld en pipelines de investigacion.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Sico-GUI-9B | Qwen3.5-9B (base) | Mejora |
+| Benchmark | Sico-GUI-9B | Qwen3.5-9B (base) | Diferencia |
 |---|---|---|---|
-| AndroidWorld (116 tareas, tasa de exito media) | 61,5 % | 45,4 % | +16,1 pp |
+| AndroidWorld (116 tareas, tasa media de exito) | 61,5 % | 45,4 % | +16,1 pp |
 
-No se han publicado en la informacion disponible resultados de otros benchmarks (MMLU, HumanEval, GSM8K u otros) ni datos de latencia o throughput.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: IQ3_XS 4,3 GB; IQ3_S 4,42 GB; IQ3_M 4,47 GB; Q3_K_S 4,26 GB; Q3_K_M 4,68 GB; Q3_K_L 5,03 GB; IQ4_XS 5,26 GB; Q4_0 5,31 GB; Q4_K_S 5,36 GB; IQ4_NL 5,47 GB; Q4_K_M 5,68 GB; Q5_0 6,31 GB; Q5_K_S 6,31 GB; Q5_K_M 6,49 GB; Q6_K 7,36 GB; Q8_0 9,53 GB; BF16 17,9 GB. Hay que sumar el proyector multimodal mmproj-bf16 (922 MB).
-- GPU recomendadas: A100 o H100 para BF16 y despliegue con vLLM; RTX 4090 (24 GB) para Q6_K, Q8_0 y BF16 con margen; RTX 3090 o 4080 (16-24 GB) para cuantizaciones de 5-6 bits.
-- Cabe en GPU de consumo: si, desde GPUs de 8 GB con cuantizaciones IQ3 o Q3, y de forma holgada en 12-16 GB con Q4_K_M o Q5_K_M.
-- Opciones de despliegue: llama.cpp y llama-cli (formato nativo de estos ficheros), vLLM y Transformers para el modelo base, y el arnes Sico ADB para la ejecucion de acciones en Android. No se documenta soporte explicito de Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto ni vision): BF16 ~18,4 GB; IQ4_NL ~5,61 GB; IQ4_XS ~5,4 GB; Q3_K_L ~5,15 GB; IQ3_M ~4,61 GB; IQ3_S ~4,56 GB; IQ3_XS ~4,43 GB; Q3_K_S ~4,36 GB; IQ3_XXS ~4,15 GB; Q2_K ~4,01 GB; IQ2_M ~3,84 GB; IQ2_S ~3,67 GB; IQ2_XS ~3,53 GB; IQ2_XXS ~3,36 GB.
+- Overhead adicional por el codificador de vision, el proyector, la cache KV (contexto de hasta 262.144 tokens) y buffers de runtime: no disponible en la informacion proporcionada.
+- GPU recomendadas: para BF16, GPU de datacenter como A100 80 GB, H100 o H20 (el entrenamiento se realizo en 8 x NVIDIA H20); para cuantizaciones IQ4/IQ3, GPU de consumo con 8-12 GB de VRAM como RTX 4070, RTX 4080 o RTX 4090; las variantes IQ2 pueden caber en GPU de 6-8 GB o en CPU con RAM suficiente.
+- Cabe en consumer GPU: si, en cuantizaciones IQ4 (5,4-5,6 GB) o inferiores; BF16 requiere GPU de datacenter o consumer de 24 GB con margen limitado.
+- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, vLLM (el modelo base se despliega via vLLM y Transformers), Text Generation Inference (tag text-generation-inference), Transformers con soporte GGUF.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada; las variantes MTP estan orientadas a acelerar la inferencia local mediante decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento GUI | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sico-GUI-9B | 8,95B | 262.144 tokens | 61,5 % en AndroidWorld | MIT | Pesos abiertos (GGUF y safetensors) |
-| Qwen3.5-9B (base) | 9B | 262.144 tokens | 45,4 % en AndroidWorld | no disponible en la informacion | Pesos abiertos |
-| Sico-GUI-4B | 4B (aproximado) | no disponible | no disponible | MIT | Pesos abiertos |
-| Sico-GUI-2B | 2B (aproximado) | no disponible | no disponible | MIT | Pesos abiertos |
-| Sico-GUI-0.8B | 0,8B (aproximado) | no disponible | no disponible | MIT | Pesos abiertos |
+| Sico-GUI-9B (esta ficha, GGUF) | 9,197 B | 262.144 tokens | AndroidWorld 61,5 % | MIT | GGUF en Hugging Face (prithivMLmods); base en microsoft/Sico-GUI-9B |
+| Qwen/Qwen3.5-9B (base) | no disponible en la informacion | 262.144 tokens | AndroidWorld 45,4 % | no disponible en la informacion | Hugging Face |
+| Sico-GUI-0.8B / 2B / 4B (hermanos) | 0,8 B / 2 B / 4 B | no disponible | no disponible | MIT | publicados junto al 9B segun la model card |
 
-No se dispone de datos de benchmarks de los modelos hermanos ni de otros agentes GUI comparables en la informacion proporcionada.
+No se dispone de datos de otros agentes GUI comparables (parametros, contexto, rendimiento o licencia) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente para interfaces Android; su uso en escritorio, iOS u otras plataformas no esta validado.
-- Idioma limitado al ingles: las instrucciones en castellano pueden degradar la precision de las acciones.
-- Riesgo de alucinacion en la localizacion de elementos: las coordenadas normalizadas pueden apuntar a zonas incorrectas de la pantalla, especialmente en interfaces no vistas durante el entrenamiento.
-- Sesgos no documentados: la model card no detalla analisis de sesgos ni evaluaciones de robustez frente a pantallas adversarias.
-- La tasa de exito del 61,5 % implica que cerca de cuatro de cada diez tareas fallan; en produccion se requiere supervision, reintentos y mecanismos de recuperacion.
-- El proceso de cuantizacion GGUF puede degradar la precision de las acciones respecto al modelo en BF16; las cuantizaciones de 3 bits son las mas expuestas.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3.5-9B, no detalladas en la informacion disponible.
-- La fecha de creacion del repositorio (diciembre de 2026) y el reducido numero de descargas sugieren una validacion comunitaria todavia escasa.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al derivar de Qwen3.5-9B y entrenarse sobre datos de UI Android, puede heredar sesgos del base y de la distribucion de apps y trayectorias del dataset.
+- Riesgo de alucinacion: como agente de accion, puede emitir coordenadas o acciones incorrectas sobre la UI; la evaluacion en AndroidWorld reporta un 61,5 % de exito, lo que implica un 38,5 % de tareas no resueltas en ese benchmark.
+- Limitaciones de contexto o idioma: solo ingles segun los metadatos; la ventana de 262.144 tokens es amplia, pero el coste de cache KV a contextos muy largos no esta cuantificado en la informacion disponible.
+- Restricciones de licencia: MIT, permisiva para uso comercial; el repo de cuantizacion hereda la licencia MIT del modelo base.
+- Caveats para produccion: las cuantizaciones IQ2 y Q2_K tienen perdida de calidad notable segun la propia model card; las variantes MTP requieren runtime compatible con MTP-repacking para aprovechar la decodificacion especulativa; el despliegue en dispositivo depende del arnes Sico ADB y de permisos de depuracion USB; el repo GGUF ocupa 184,6 GB por incluir todas las variantes, por lo que conviene descargar solo el archivo necesario.
+- Fecha de publicacion del modelo base (4 de diciembre de 2026) y del repo (creado el 4 de diciembre de 2026, actualizado el 21 de diciembre de 2026): verificar disponibilidad y soporte de runtime en el momento de la evaluacion.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-9B-GGUF
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-9B
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Perfil del cuantizador: https://huggingface.co/prithivMLmods
-- Benchmark AndroidWorld: no disponible en la informacion proporcionada
-- Arnes Sico ADB: no disponible enlace directo en la informacion proporcionada
+- Archivo BF16: https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-9B-GGUF/blob/main/microsoft-Sico-GUI-9B.BF16.gguf
+- Archivo IQ4_NL (recomendado): https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-9B-GGUF/blob/main/microsoft-Sico-GUI-9B.IQ4_NL.gguf
+- Archivo IQ4_XS (recomendado): https://huggingface.co/prithivMLmods/microsoft-Sico-GUI-9B-GGUF/blob/main/microsoft-Sico-GUI-9B.IQ4_XS.gguf
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.5-9B
+- Paper, blog, repositorio del arnes Sico ADB y demos: no disponible en la informacion proporcionada.

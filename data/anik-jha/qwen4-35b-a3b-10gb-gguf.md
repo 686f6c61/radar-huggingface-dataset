@@ -2,103 +2,90 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-10GB-GGUF es una redistribución podada y cuantizada del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario anik-jha. El modelo base es un mixture-of-experts (MoE) con 256 expertos por capa y 8 activos por token; esta versión aplica la técnica REAP (expert pruning) para conservar únicamente 66 expertos por capa (64 seleccionados por relevancia en texto de código más 2 restaurados y reentrenados), reduciendo el archivo de pesos de 23,0 GB a 7,6 GB. El objetivo declarado es ejecutar un MoE de 35B parámetros totales en una GPU de 10 GB con contexto de 32K.
+Qwen4-35B-A3B-10GB-GGUF es una compilación GGUF podada del modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token. El autor, anik-jha, aplica una técnica de poda de expertos (REAP) que reduce los 256 expertos por capa del modelo original a 66, más un adaptador LoRA de recuperación entrenado para acercar las capas podadas al comportamiento del modelo sin podar. El resultado es un archivo de 7,6 GB (frente a los 23,0 GB del Q4_K_XL sin podar) que, junto con el adaptador de 0,6 GB, ocupa 8,8 GB de VRAM con 32K de contexto, lo que permite ejecutarlo en GPUs de 10 GB.
 
-La build incorpora un adaptador LoRA de recuperación (0,6 GB) que corrige las capas podadas acercándolas al modelo sin podar, además de una tabla n-gram externa (10,7 GB) que permanece en disco y se lee bajo demanda mediante mmap. Según la model card, el conjunto (modelo + adaptador) ocupa 8,8 GB de VRAM con contexto de 32K y 10,4 GB con 128K.
-
-Es relevante porque demuestra que el pruning agresivo de expertos combinado con adaptadores de recuperación puede mantener capacidades de código competitivas: el autor reporta 87/130 en LiveCodeBench frente a 65/130 de un recorte plano del 25% sin adaptador. La licencia es Apache 2.0. No se especifican los idiomas soportados.
+La relevancia de esta ficha radica en que demuestra una vía práctica para llevar modelos MoE grandes a hardware de consumo mediante poda selectiva de expertos y recuperación con LoRA, manteniendo una calidad de código competitiva: en LiveCodeBench resuelve 87 de 130 problemas frente a los 65 de una poda uniforme al 25% sin adaptador. Requiere llama.cpp con soporte para Qwen4 (PR #33626) y una tabla n-gram (`--ple`) que el modelo consulta durante la inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), 256 expertos por capa, 8 activos por token en el modelo original; 66 expertos por capa en esta build podada |
-| Parametros totales | 35B (modelo base Qwen4-35B-A3B); no se especifica el recuento tras el pruning |
-| Parametros activos | 3B (modelo base, nomenclatura A3B); no se especifica tras el pruning |
-| Longitud de contexto | 32K verificado con 8,8 GB de VRAM; 128K con 10,4 GB |
-| Tipos de cuantizacion | GGUF UD-Q4_K_XL (modelo), adaptador GGUF, tabla n-gram en IQ4_NL; caché KV en q8_0 |
+| Arquitectura | Transformer de mezcla de expertos (MoE), 256 expertos por capa en el modelo base; 66 expertos por capa en esta compilación podada (64 seleccionados + 2 restaurados y reentrenados) |
+| Parametros totales | 35B (modelo base Qwen4-35B-A3B); el modelo card no indica el recuento tras la poda |
+| Parametros activos | 3B (modelo base, A3B) |
+| Longitud de contexto | 32.768 tokens en la configuración de prueba; soporta hasta 128K según la tabla de memoria del autor |
+| Tipos de cuantizacion | UD-Q4_K_XL para el modelo; adaptador GGUF; tabla n-gram en IQ4_NL; caché de contexto en q8_0 (opcional) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); adaptador LoRA en GGUF; tabla n-gram en archivo GGUF separado |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 256 sub-redes (expertos) por capa, de las cuales se activan 8 por token. Esta build aplica REAP (expert pruning): se ejecutaron 3,10 millones de tokens de texto con carga de código para puntuar la relevancia de cada experto, se conservaron los 64 mejores por capa y se restauraron los 2 siguientes del ranking, que se reentrenaron junto con un adaptador LoRA de recuperación. Los expertos representan el 89% del tamaño del archivo original, por lo que su eliminación es lo que permite la reducción de 23,0 GB a 7,6 GB.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 256 expertos por capa, de los cuales se activan 8 por token. Esta compilación aplica poda de expertos REAP: se ranquearon los expertos según su importancia en texto con alta proporción de código (3,10 millones de tokens según el model card, que queda truncado) y se conservaron 66 por capa: los 64 más relevantes más los 2 siguientes, restaurados y reentrenados. El archivo de modelo pasa de 23,0 GB a 7,6 GB.
 
-El adaptador LoRA se entrena para acercar las capas podadas a las del modelo sin podar y se carga en llama.cpp con `--lora-scaled` a escala 1. La receta contra el bucle repetitivo incluye tres componentes: el adaptador, dos flags de muestreo (`--presence-penalty 1.5 --repeat-last-n 20480`) y un mecanismo de stop-and-redraw implementado en `redraw.py`, que detiene una respuesta cuando el texto termina con el mismo fragmento repetido seis veces seguidas (fragmento de hasta 6.000 caracteres, repeticiones de al menos 200 caracteres) y la vuelve a generar con nueva semilla, hasta tres intentos. El modelo base razona antes de responder por defecto (etiquetas think).
+El proceso de recuperación consta de tres componentes: un adaptador LoRA (`--lora-scaled`) entrenado para acercar las capas podadas al modelo sin podar; dos flags de muestreo (`--presence-penalty 1.5 --repeat-last-n 20480`) para mitigar bucles de repetición; y un script `redraw.py` que detiene respuestas que empiezan a repetirse y las vuelve a generar con nueva semilla hasta tres veces. El modelo requiere además una tabla n-gram (`--ple`) de 10,7 GB que permanece en disco y se lee bajo demanda mediante mmap, sin ocupar VRAM.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso con modo de razonamiento previo a la respuesta.
-- Generación de código: entrenado y evaluado específicamente en tareas de programación de concurso (LiveCodeBench, HumanEval+, MBPP+).
-- Razonamiento sobre problemas algorítmicos y matemáticos implícitos en tareas de código.
-- Conversación multi-turno (tag `conversational`).
-- Compatible con endpoints (tag `endpoints_compatible`) y con el servidor `llama-server` de llama.cpp.
-- Soporte de plantilla de chat vía `--jinja`.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento: el modelo razona antes de responder por defecto (etiquetas think), con 32.768 tokens permitidos por intento en la configuración evaluada.
+- Generación de código: especializado en código tras la poda selectiva sobre texto con alta proporción de código; evaluado en LiveCodeBench, HumanEval+ y MBPP+.
+- Razonamiento multi-paso: soportado mediante el modo de razonamiento nativo del modelo base.
+- Conversación multi-turno: pipeline `text-generation` con plantilla de chat Jinja (`--jinja`).
 - Tool calling / function calling: no disponible en la información proporcionada.
-- Visión o audio: no disponible; el modelo base se describe como text-generation.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia de código en GPU de consumo: un desarrollador con una GPU de 10 GB puede ejecutar un MoE de 35B en local con contexto de 32K, útil para autocompletado, refactorización y explicación de código sin depender de la nube.
-- Resolución de problemas de programación de concurso: el modelo está evaluado en LiveCodeBench y HumanEval+, por lo que encaja en entornos de práctica algorítmica y generación de soluciones en Python y otros lenguajes.
-- Generación de tests unitarios: con contexto de 32K puede recibir un módulo completo y producir casos de prueba; el adaptador y el redraw mitigan las repeticiones en salidas largas.
-- Integración en pipelines de CI/CD como revisor de parches: el servidor llama.cpp expone una API compatible con endpoints, lo que permite invocarlo desde scripts de revisión automática.
-- Prototipado de agentes de código en local: la ventana de 128K (10,4 GB de VRAM) permite mantener historiales largos de conversación y ficheros de proyecto en contexto.
-- Educación y experimentación con MoE podados: el repositorio incluye `selections/` con los expertos conservados y `eval/provenance.json` con hashes y registros de entrenamiento, lo que facilita reproducir y estudiar el pruning.
-- Despliegue en estaciones de trabajo sin GPU de datacenter: al leer la tabla n-gram desde disco con mmap, el proceso del servidor usa 0,8 GB de RAM además de la caché de fichero del sistema.
+- Asistente de código en GPU de consumo: con 8,8 GB de VRAM a 32K de contexto, el modelo cabe en GPUs de 10 GB (por ejemplo, RTX 3080 10 GB o RTX 4070) y puede usarse como autocompletado o generación de funciones en entornos de desarrollo locales sin depender de la nube.
+- Generación de código en producción con presupuesto de memoria limitado: el archivo de 7,6 GB más el adaptador de 0,6 GB permiten desplegar un MoE de 35B en instancias con 10-16 GB de VRAM, útil cuando no hay acceso a A100/H100.
+- Resolución de problemas de programación competitiva: el modelo resuelve 87 de 130 problemas de LiveCodeBench en la evaluación del autor, adecuado para pipelines de generación y verificación de soluciones.
+- Servidor local con llama.cpp: el comando `llama-server` documentado expone una API compatible con endpoints, integrable en herramientas de chat o IDE mediante el cliente `redraw.py` para evitar repeticiones.
+- Evaluación de técnicas de poda de MoE: el repositorio incluye `selections/` (expertos conservados por capa) y `eval/provenance.json` (hashes, versión de llama.cpp, mediciones de memoria), útil para investigadores que quieran reproducir o comparar recetas de poda.
+- Prototipado de agentes con contexto largo: con 128K de contexto el modelo usa 10,4 GB de VRAM, lo que permite conversaciones largas o análisis de repositorios completos en hardware de gama alta de consumo.
 
 ## Benchmarks y rendimiento
 
-Datos reportados por el autor en la model card (misma configuración de muestreo en ambas columnas):
-
-| Benchmark | Recorte plano 25% | Esta build |
+| Benchmark | Poda uniforme 25% (sin adaptador) | Esta compilación |
 |---|---|---|
 | LiveCodeBench (130 problemas) | 65 | 87 |
 | HumanEval+ (164 problemas) | 126 | 135 |
 | MBPP+ (378 problemas) | 233 | 233 |
 
-El autor indica que la mejora en LiveCodeBench es de +17 puntos (intervalo del 95%: +8 a +25), con 29 problemas resueltos que el recorte plano falló y 7 fallados que este resolvió. No se han publicado resultados frente al modelo sin podar en la información disponible.
+Los datos provienen de la evaluación del autor con la misma configuración de muestreo (temperatura 0.6, top-p 0.95, top-k 20, min-p 0, presence-penalty 1.5, repeat-last-n 20480) y `redraw.py` con hasta tres intentos. La diferencia en LiveCodeBench es de +17 puntos (rango del 95%: +8 a +25). No se han publicado resultados frente al modelo sin podar en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: 8,8 GB con contexto de 32K (modelo 7,6 GB + adaptador 0,6 GB, caché KV en q8_0); 10,4 GB con contexto de 128K; 9,1 GB a 32K si la caché KV se deja en 16 bits.
-- RAM del proceso servidor: 0,8 GB, más la caché de fichero del sistema para las filas de la tabla n-gram leídas desde disco.
-- Almacenamiento: el archivo de modelo figura como 8,19 GB en el listado de Hugging Face (7,6 GB en la convención del autor), más 0,6 GB de adaptador y 10,7 GB de tabla n-gram que permanece en disco.
-- GPU: cualquier GPU con al menos ~9-10 GB de VRAM; el autor menciona explícitamente una GPU de 10 GB. No se especifican modelos concretos (RTX 4090, A100, etc.).
-- Cabe en GPU de consumo de gama alta con 10 GB o más; existe una variante de 16 GB que conserva la mitad de los expertos.
-- Despliegue: llama.cpp (`llama-server`) con soporte de Qwen4 (PR #33626, commit verificado `a274a3948`). Requiere `--ple` para cargar la tabla n-gram, `--lora-scaled` para el adaptador y `-lm mmap -lzm on` para mantener la tabla en disco.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: 8,8 GB con 32K de contexto (modelo + adaptador, caché en q8_0); 10,4 GB con 128K de contexto; 9,1 GB a 32K si la caché de contexto va en 16 bits.
+- GPU recomendadas: cualquier GPU con 10 GB o más de VRAM; el autor verificó el funcionamiento en una GPU de 10 GB. Con más memoria existe una versión de 16 GB que conserva la mitad de los expertos.
+- Cabe en GPU de consumo: sí, en modelos de 10 GB o superiores (RTX 3080 10 GB, RTX 4070, RTX 4080, RTX 4090).
+- Opciones de despliegue: llama.cpp (build con soporte Qwen4, PR #33626, verificado con el commit `a274a3948`) mediante `llama-server`; requiere `--ple` con la tabla n-gram, `--lora-scaled` con el adaptador, `-lm mmap -lzm on` para la tabla y `-ctk q8_0 -ctv q8_0 -fa on` para la caché.
+- Latencia y throughput: no disponibles. El proceso servidor usó 0,8 GB de RAM además de la caché de ficheros del sistema operativo para las filas de la tabla n-gram leídas.
+- Almacenamiento: el repositorio ocupa 20,4 GB; la tabla n-gram de 10,7 GB permanece en disco.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | VRAM (32K) | Licencia | Notas |
+| Modelo | Parámetros | Contexto | Rendimiento en código | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-10GB-GGUF (esta build) | 35B MoE, 66 expertos/capa | 32K-128K | 8,8 GB | Apache 2.0 | Podado con REAP + adaptador LoRA |
-| Qwen4-35B-A3B-16GB-GGUF | 35B MoE, ~128 expertos/capa | no disponible | no disponible | Apache 2.0 | Misma receta, conserva la mitad de expertos |
-| Qwen4-35B-A3B sin podar (unsloth UD-Q4_K_XL) | 35B MoE, 256 expertos/capa | no disponible | 23,1 GB | Apache 2.0 | Referencia de calidad; no cabe en 10 GB |
-
-No se dispone de datos de benchmarks del modelo sin podar ni de la variante de 16 GB en la información proporcionada, por lo que la comparación de rendimiento se limita a las cifras de código del recorte plano frente a esta build.
+| Qwen4-35B-A3B (sin podar, UD-Q4_K_XL de unsloth) | 35B totales / 3B activos | 32K-128K | No evaluado en la información disponible | Apache 2.0 | Hugging Face; 23,0 GB de archivo, 23,1 GB de VRAM a 32K |
+| Qwen4-35B-A3B-10GB-GGUF (esta compilación) | 35B base, 66 expertos por capa | 32K-128K | LiveCodeBench 87/130, HumanEval+ 135/164, MBPP+ 233/378 | Apache 2.0 | Hugging Face; 7,6 GB de archivo, 8,8 GB de VRAM a 32K |
+| Qwen4-35B-A3B-16GB-GGUF (misma receta, 16 GB) | 35B base, la mitad de expertos | 32K-128K | No disponible | Apache 2.0 | Hugging Face; requiere ~16 GB de VRAM |
 
 ## Limitaciones y advertencias
 
-- El pruning elimina el 74% de los expertos por capa; aunque el adaptador recupera parte de la calidad, no se han publicado comparaciones directas con el modelo sin podar en la información disponible.
-- El modelo tiende a entrar en bucles repetitivos durante el razonamiento si no se aplican los dos flags de penalización y el mecanismo de stop-and-redraw; el autor advierte que las aplicaciones de chat no lo hacen por defecto.
-- El adaptador es obligatorio: el archivo de modelo sin el adaptador no fue evaluado y su calidad es desconocida.
-- La tabla n-gram (`--ple`) es imprescindible para que el modelo arranque; sin ella el servidor no inicia.
-- La configuración de muestreo recomendada (temperatura 0,6, top-p 0,95, top-k 20) difiere de la temperatura por defecto de Qwen (1,0); usar los valores por defecto puede degradar los resultados.
-- Riesgo de alucinación inherente a los modelos de lenguaje; no se documentan evaluaciones de factualidad.
-- Sesgos conocidos: no disponibles.
-- Idiomas soportados: no disponibles; el entrenamiento de selección de expertos se centró en texto con carga de código, lo que puede degradar el rendimiento en otros dominios.
-- Requiere una versión reciente de llama.cpp con soporte de Qwen4; builds anteriores no cargarán el modelo.
-- La licencia Apache 2.0 permite uso comercial, pero se heredan las condiciones del modelo base Qwen4-35B-A3B, que conviene verificar.
+- La poda agresiva de expertos (de 256 a 66 por capa) puede provocar bucles de repetición durante el razonamiento; el autor lo mitiga con flags de penalización y `redraw.py`, pero las aplicaciones de chat deben implementar esa lógica o el modelo puede degradarse.
+- El adaptador es obligatorio: el archivo de modelo sin adaptador no fue evaluado y no se recomienda su uso aislado.
+- La tabla n-gram (`--ple`) es obligatoria; sin ella el modelo no arranca. Ocupa 10,7 GB en disco y debe permanecer accesible.
+- Las puntuaciones de benchmarks provienen de la evaluación del propio autor, no de una evaluación independiente.
+- Los idiomas soportados no están documentados en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la tabla n-gram provienen de Qwen y unsloth respectivamente; conviene verificar sus términos.
+- El modelo requiere una versión reciente de llama.cpp con soporte Qwen4 (PR #33626); versiones anteriores no lo cargarán.
+- El recuento de parámetros tras la poda no está verificado ni documentado; no debe inferirse el tamaño de pesos ni la VRAM a partir del recuento del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-GGUF
-- Variante de 16 GB: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Paper de la receta (REAP): https://arxiv.org/abs/2611.20419
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de soporte Qwen4 en llama.cpp: PR #33626 (merged 2026-12-03)
+- Versión de 16 GB: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-GGUF
+- Paper de la receta de poda: https://arxiv.org/abs/2611.20419
+- llama.cpp (PR #33626, soporte Qwen4): https://github.com/ggml-org/llama.cpp/pull/33626

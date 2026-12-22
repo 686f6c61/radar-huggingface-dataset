@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit",
+  "slug": "unsloth-muse-glimmer-1-5-30b-unsloth-bnb-4bit",
+  "author": "unsloth",
+  "url": "https://huggingface.co/unsloth/Muse-Glimmer-1.5-30B-unsloth-bnb-4bit",
+  "created_at": "2026-12-21T11:14:59.000Z",
+  "updated_at": "2026-12-21T11:15:15.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "muse_glimmer",
+    "image-text-to-text",
+    "conversational",
+    "arxiv:2504.13181",
+    "arxiv:2609.19969",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "4-bit",
+    "bitsandbytes",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 29776626688,
+  "parameters_human": "29.78B",
+  "storage_bytes": 22236104815,
+  "storage_human": "22.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Unsloth - Run and Train Models Locally",
+      "url": "https://unsloth.ai/",
+      "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
+    },
+    {
+      "title": "GitHub - unslothai/unsloth: Run and train LLMs and diffusion models ...",
+      "url": "https://github.com/unslothai/unsloth",
+      "snippet": "Dec 9, 2026 · Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
+    },
+    {
+      "title": "Introducing Unsloth Desktop | Unsloth Documentation",
+      "url": "https://unsloth.ai/docs/desktop",
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …Read more"
+    },
+    {
+      "title": "unsloth (Unsloth) – Models - Hugging Face",
+      "url": "https://huggingface.co/unsloth/models",
+      "snippet": "Team members 3 unsloth 's models 1,507 Sort: Recently updated unsloth/Qwen4-35B-A3B-GGUF ... unsloth/Qwen4-35B-A3B-FP8"
+    },
+    {
+      "title": "unsloth/Qwen3.6-35B-A3B-GGUF · Hugging Face",
+      "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF",
+      "snippet": "Image-Text-to-Text model with 35B parameters. Download, explore files and run it on Hugging Face."
+    }
+  ]
+}

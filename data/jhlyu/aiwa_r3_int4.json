@@ -46,7 +46,7 @@
   "disabled": false,
   "removed": true,
   "removed_at": "2026-12-18T12:26:51.365Z",
-  "removal_pattern": "isolated",
+  "removal_pattern": "account_gone",
   "renamed_to": "jhlyu/aiwa_r4_int4",
   "renamed_at": "2026-11-26T10:10:43.986Z",
   "benchmarks": [],

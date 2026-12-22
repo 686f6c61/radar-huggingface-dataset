@@ -2,110 +2,122 @@
 
 ## Resumen
 
-MiniCPM5-1B-GGUF es la distribucion en formato GGUF de MiniCPM5-1B, un modelo de lenguaje causal denso de 1.080.632.832 parametros desarrollado por OpenBMB y cuantizado por Xylolabs para su uso con llama.cpp. Se trata del primer checkpoint de la serie MiniCPM5, disenado especificamente para despliegue local y en dispositivo, con una arquitectura Transformer estandar de tipo LlamaForCausalLM de 24 capas y una ventana de contexto de 131.072 tokens.
+MiniCPM5-1B-GGUF es la distribucion en formato GGUF del modelo MiniCPM5-1B de OpenBMB, publicada por Xylolabs para su uso con llama.cpp y runtimes derivados (Ollama, LM Studio, entre otros). El modelo base es un Transformer denso de 1B de parametros, disenado para despliegue local y en dispositivo, y el repositorio ofrece un abanico de cuantizaciones que van desde Q8_0 (1,15 GB) hasta IQ2_XXS (389 MB), generadas con matriz de importancia (imatrix) y, en varios casos, con OBS/GPTQ.
 
-La relevancia de esta publicacion reside en que ofrece cuantizaciones optimizadas con matriz de importancia (imatrix) y GPTQ/OBS que reducen el peso de los ficheros hasta 533 MB manteniendo una divergencia KL baja respecto al BF16 original, lo que permite ejecutar el modelo en GPU de consumo y en equipos con memoria limitada. Ademas, el modelo incorpora un modo de razonamiento hibrido con etiquetas think que se activa mediante el parametro `enable_thinking`, de modo que el mismo checkpoint actua como asistente rapido o como razonador deliberado.
+La relevancia de esta ficha radica en que permite ejecutar un modelo de la clase 1B con razonamiento hibrido (modo "thinking" activable mediante plantilla de chat) en GPUs de solo 4 GB de VRAM o en Apple Silicon, manteniendo una ventana de contexto de hasta 32K tokens. El autor publica metricas de divergencia KL frente a BF16 para cada cuantizacion, lo que facilita elegir el compromiso entre tamano y fidelidad numerica.
 
-La model card de Xylolabs documenta el rendimiento de cada cuantizacion frente al BF16 y recomienda llama.cpp b12847 o superior. El modelo base esta publicado bajo licencia Apache 2.0 y el repositorio acumula 14.794 descargas.
+El modelo se distribuye bajo licencia Apache 2.0, lo que habilita uso comercial sin restricciones adicionales, y cuenta con 20.863 descargas en el Hub en el momento de redactar esta ficha.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal denso, `LlamaForCausalLM` (24 capas, GQA 16 cabeceras Q / 2 KV) |
-| Parametros totales | 1.080.632.832 (679.552.512 sin embeddings) |
+| Arquitectura | Transformer denso (segun la model card del modelo base) |
+| Parametros totales | 1.080.632.832 (metadatos del Hub) |
 | Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, MIX-Q6_K, MIX-Q4_K_M, MIX-IQ4_NL, MIX-IQ4_XS, MIX-Q3_K_M, MIX-Q3_K_S, MIX-IQ3_XS |
-| Idiomas soportados | no disponibles |
+| Longitud de contexto | hasta 32K tokens (segun la model card, con `-c 32768`) |
+| Tipos de cuantizacion | Q8_0, MIX-Q6_K, Q5_K_M, MIX-Q4_K_M, Q4_K_S, MIX-IQ4_NL, MIX-IQ4_XS, MIX-Q3_K_M, IQ3_M, IQ3_S, MIX-Q3_K_S, MIX-IQ3_XS, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS |
+| Idiomas soportados | no disponibles en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (repo de 10,5 GB; ficheros individuales de 533 MB a 1,15 GB) |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-MiniCPM5-1B es un modelo causal denso con arquitectura estandar `LlamaForCausalLM`: 24 capas, atencion con Grouped Query Attention (16 cabeceras de query y 2 de key/value) y 1.080.632.832 parametros totales, de los cuales 679.552.512 corresponden a pesos no de embedding. La ventana de contexto alcanza los 131.072 tokens. El checkpoint publicado como MiniCPM5-1B es la version final tras post-entrenamiento con RL y OPD (on-policy distillation), segun la model card upstream; existen tambien checkpoints intermedios SFT-only y Base.
+El modelo base MiniCPM5-1B es un Transformer denso de 1B de parametros perteneciente a la serie MiniCPM5 de OpenBMB. La model card del modelo base indica que el checkpoint final se obtuvo tras un post-entrenamiento con RL y OPD (on-policy distillation), y que existen checkpoints intermedios SFT-only y Base (solo pre-entrenamiento). No se detalla en la informacion proporcionada el numero exacto de tokens de entrenamiento ni la composicion del dataset.
 
-La informacion disponible no detalla el numero de tokens de entrenamiento ni la composicion del dataset. En cuanto a la cuantizacion, Xylolabs genera los ficheros con matriz de importancia y, en la actualizacion del 7 de diciembre de 2026, aplico OBS/GPTQ a MIX-IQ4_XS, MIX-IQ4_NL, MIX-Q4_K_M, MIX-Q6_K y Q8_0. El 17 de diciembre de 2026 se elimino el fichero BF16 sin alterar las cuantizaciones.
+La innovacion destacable en esta distribucion es el proceso de cuantizacion: Xylolabs emplea matriz de importancia (imatrix) para las variantes "MIX" y, segun el changelog del 2026-12-07, reconstruyo MIX-IQ4_XS, MIX-IQ4_NL, MIX-Q4_K_M, MIX-Q6_K y Q8_0 con OBS/GPTQ. El autor publica la divergencia KL media frente a BF16 sobre tres particiones de texto de igual peso, lo que permite evaluar la perdida de fidelidad de cada cuantizacion de forma objetiva. El modelo base incorpora razonamiento hibrido mediante etiquetas think en la plantilla de chat, activable con el parametro `enable_thinking`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo hibrido: plantilla de chat con etiquetas think activable o desactivable mediante `enable_thinking`.
-- Razonamiento deliberado en tareas complejas, segun la model card upstream con mayor ventaja en razonamiento dificil.
-- Generacion de codigo, con ventaja destacada frente a modelos open source de la misma clase de tamano.
-- Uso de herramientas en modo agente (agentic tool use), senalado como uno de los puntos fuertes del modelo.
-- Conversacion multi-turno con contexto de hasta 131.072 tokens.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- No se documentan capacidades de vision ni de audio.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento hibrido: modo rapido (asistente) y modo deliberativo con etiquetas think, conmutable mediante `enable_thinking`.
+- Uso de herramientas y function calling (la model card del modelo base destaca ventaja en "agentic tool use").
+- Generacion de codigo.
+- Razonamiento matematico y tareas de razonamiento dificil.
+- Capacidades agenticas y razonamiento multi-paso.
+- Capacidades multilingues: no disponibles en la informacion proporcionada (la model card del modelo base enlaza documentacion en chino e ingles, pero no se detalla la cobertura de idiomas).
+- Ejecucion local en dispositivo y escenarios con recursos limitados.
 
 ## Casos de uso
 
-- Asistente de codigo en local: con 1.080 millones de parametros y cuantizacion Q8_0 de 1,15 GB, el modelo puede ejecutarse en portatiles y estaciones de trabajo sin GPU dedicada, sirviendo para autocompletado y generacion de fragmentos de codigo en el editor.
-- Agente de herramientas en flujos automatizados: la model card destaca el uso de herramientas agentico como fortaleza, lo que permite integrarlo en pipelines que invocan APIs mediante function calling con contexto de hasta 131.072 tokens.
-- Razonamiento en dos niveles dentro de una misma aplicacion: el parametro `enable_thinking` permite usar el mismo checkpoint como asistente rapido para consultas simples y como razonador deliberado para problemas complejos, sin cambiar de modelo.
-- Atencion al cliente en dispositivo: el contexto largo y el tamano reducido permiten mantener conversaciones multi-turno con historial extenso en entornos con memoria limitada, usando cuantizaciones IQ3 o IQ4 de entre 533 y 666 MB.
-- Procesamiento de documentos largos: la ventana de 131.072 tokens posibilita resumir, extraer informacion o responder preguntas sobre documentos extensos en una sola pasada.
-- Experimentacion academica y prototipado: la licencia Apache 2.0 y la disponibilidad de checkpoints Base, SFT y final facilitan estudios de post-entrenamiento (RL, OPD) y ajuste fino sobre un modelo de 1B.
-- Aplicaciones de escritorio y juguete de escritorio: la model card upstream menciona MiniCPM Desk Pet, una mascota de escritorio impulsada por MiniCPM5-1B, como ejemplo de despliegue local interactivo.
+- Asistente local en portatil o Mac con Apple Silicon: usando Q8_0 (1,15 GB) o MIX-Q4_K_M (688 MB) se puede ejecutar un asistente conversacional con hasta 32K de contexto en equipos sin GPU dedicada, aprovechando la compatibilidad con llama.cpp y Metal.
+- Agente de automatizacion con tool calling en entornos con poca VRAM: el modelo soporta function calling y razonamiento multi-paso, por lo que puede integrarse en flujos donde el presupuesto de memoria es inferior a 2 GB, usando MIX-IQ4_XS (639 MB) o MIX-Q3_K_M (583 MB).
+- Generacion de codigo asistida en el IDE: con Q5_K_M (787 MB) o MIX-Q4_K_M se obtiene un modelo de autocompletado y explicacion de codigo que cabe en cualquier GPU consumer y responde con baja latencia.
+- Clasificacion y extraccion de informacion en pipelines de datos: el modelo puede procesar lotes de texto con contexto largo (hasta 32K) para tareas de etiquetado, resumen o extraccion estructurada en servidores sin GPU.
+- Chatbot de atencion al cliente en dispositivo: la ventana de 32K permite mantener conversaciones largas con historial extenso, y el modo thinking permite activar razonamiento deliberado solo en consultas complejas.
+- Prototipado rapido de aplicaciones de IA en entornos educativos o de investigacion: la licencia Apache 2.0 y el reducido tamano de los archivos (desde 389 MB) facilitan la distribucion y el despliegue en aulas o laboratorios con hardware modesto.
+- Razonamiento matematico en entornos offline: el modo thinking del modelo base permite resolver problemas paso a paso en equipos aislados sin conexion, usando Q6_K o Q8_0 para preservar la fidelidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card de Xylolabs si publica una evaluacion de fidelidad de las cuantizaciones frente al BF16, con KL media sobre tres particiones de texto equiponderadas y respuestas evaluadas por coincidencia de clave:
+La model card de esta distribucion publica metricas de fidelidad de cuantizacion (divergencia KL media frente a BF16 y aciertos de "key answers" sobre 6 preguntas), no benchmarks de capacidad del modelo (MMLU, HumanEval, GSM8K, etc.).
 
-| Cuantizacion | Fichero | Bytes | KL media | Respuestas clave |
-|---|---|---|---|---|
-| Q8_0 | `MiniCPM5-1B-Q8_0.gguf` | 1.153.137.728 | 0,0013 | 2/6 |
-| MIX-Q6_K | `MiniCPM5-1B-MIX-Q6_K.gguf` | 891.833.408 | 0,0042 | 3/6 |
-| MIX-Q4_K_M | `MiniCPM5-1B-MIX-Q4_K_M.gguf` | 688.061.504 | 0,0314 | 3/6 |
-| MIX-IQ4_NL | `MiniCPM5-1B-MIX-IQ4_NL.gguf` | 666.133.568 | 0,0425 | 4/6 |
-| MIX-IQ4_XS | `MiniCPM5-1B-MIX-IQ4_XS.gguf` | 638.927.936 | 0,0469 | 4/6 |
-| MIX-Q3_K_M | `MiniCPM5-1B-MIX-Q3_K_M.gguf` | 582.894.400 | 0,1620 | 3/6 |
-| MIX-Q3_K_S | `MiniCPM5-1B-MIX-Q3_K_S.gguf` | 548.073.280 | 0,2695 | 4/6 |
-| MIX-IQ3_XS | `MiniCPM5-1B-MIX-IQ3_XS.gguf` | 533.401.408 | 0,2858 | 4/6 |
+| Cuantizacion | Tamano (bytes) | KL media | Key answers |
+|---|---|---|---|
+| Q8_0 | 1.153.137.728 | 0,0013 | 2/6 |
+| MIX-Q6_K | 891.833.408 | 0,0042 | 3/6 |
+| Q5_K_M | 786.813.760 | 0,0225 | no disponible |
+| MIX-Q4_K_M | 688.061.504 | 0,0314 | 3/6 |
+| Q4_K_S | 667.804.256 | 0,0910 | no disponible |
+| MIX-IQ4_NL | 666.133.568 | 0,0425 | 4/6 |
+| MIX-IQ4_XS | 638.927.936 | 0,0469 | 4/6 |
+| MIX-Q3_K_M | 582.894.400 | 0,1620 | 3/6 |
+| IQ3_M | 562.176.832 | 0,3024 | no disponible |
+| IQ3_S | 549.329.728 | 0,3429 | no disponible |
+| MIX-Q3_K_S | 548.073.280 | 0,2695 | 4/6 |
+| MIX-IQ3_XS | 533.401.408 | 0,2858 | 4/6 |
+| IQ3_XXS | 489.517.888 | 0,6240 | no disponible |
+| IQ2_M | 459.989.824 | 1,0908 | no disponible |
+| IQ2_S | 442.073.920 | 1,7406 | no disponible |
+| IQ2_XS | 408.933.184 | 3,0157 | no disponible |
+| IQ2_XXS | 388.657.984 | 4,0619 | no disponible |
 
-Las cuantizaciones por debajo de 4,5 bits por peso (Q3_K_M, Q3_K_S e IQ3_XS) estan marcadas por el autor como destinadas a uso con memoria limitada.
+Las variantes por debajo de 4,5 bits por peso estan marcadas en la model card como "for memory-limited use". No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el fichero mas grande (Q8_0, 1,15 GB) cabe en cualquier GPU de 24 GB con contexto de 32K, segun la model card. Las cuantizaciones IQ4 y Q3 ocupan entre 533 y 666 MB, por lo que caben en GPU de consumo de 4-8 GB junto con la cache KV.
-- GPU recomendadas: la model card indica que todos los ficheros caben en una GPU de 24 GB con contexto de 32K; en GPU de 24 GB o mas recomienda usar Q8_0.
-- GPU de consumo: el tamano de los ficheros permite inferencia en tarjetas consumer; no se especifican modelos concretos en la informacion disponible.
-- Opciones de despliegue: llama.cpp (b12847 o superior), Ollama y LM Studio segun la lista de modelos de la model card upstream; existe tambien una version MLX de 4 bits para Apple Silicon.
-- Comando de ejemplo: `llama-cli -m MiniCPM5-1B-MIX-Q4_K_M.gguf -c 32768 -ngl 99 --min-p 0`.
+- VRAM estimada para inferencia: desde aproximadamente 0,5 GB (IQ2_XXS, 389 MB de pesos mas overhead) hasta 1,3 GB (Q8_0, 1,15 GB de pesos mas overhead).
+- La model card indica que cabe en GPUs de 4 GB o mas y en Apple Silicon Macs con hasta 32K de contexto usando Q8_0 (1,15 GB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090); tambien A100/H100 para despliegues en servidor, aunque el modelo es de clase 1B y no requiere GPU de datacenter.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna con 4 GB o mas de VRAM, y en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp (b12847 o superior, segun la model card), Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` del Hub sugiere compatibilidad con endpoints gestionados.
+- Comando de ejemplo de la model card: `llama-cli -m MiniCPM5-1B-MIX-Q4_K_M.gguf -c 32768 -ngl 99 --min-p 0`.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se han publicado en la informacion disponible datos de comparacion con modelos concretos de la misma clase de tamano. La model card upstream afirma que MiniCPM5-1B alcanza SOTA open source en la clase de 1B dentro de su conjunto de comparacion, con ventaja en uso de herramientas agentico, generacion de codigo y razonamiento dificil, pero no se detallan los modelos rivales ni sus cifras.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| MiniCPM5-1B-GGUF (este) | 1,08B | hasta 32K | Apache 2.0 | GGUF (17 cuantizaciones) | Razonamiento hibrido, tool calling, metricas KL por cuantizacion |
+| MiniCPM5-1B (base) | 1,08B | hasta 32K | Apache 2.0 | safetensors (BF16) | Checkpoint de referencia; tambien existen SFT y Base |
+| Alternativas de clase 1B | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de modelos comparables en la informacion disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| MiniCPM5-1B (este) | 1.080.632.832 | 131.072 | Apache 2.0 | GGUF, MLX, BF16, ModelScope |
-| Alternativas de 1B | no disponible | no disponible | no disponible | no disponible |
+La model card del modelo base menciona que MiniCPM5-1B alcanza SOTA en su clase de tamano en el conjunto de comparacion empleado por OpenBMB, con ventaja en uso de herramientas, generacion de codigo y razonamiento dificil, pero no se detallan los modelos concretos frente a los que se compara en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: no se cuantifica en la informacion proporcionada; como modelo de 1B, conviene validar sus salidas en tareas factuales.
-- Limitaciones de contexto e idioma: la lista de idiomas soportados no esta disponible; el contexto maximo es de 131.072 tokens, pero el ejemplo de ejecucion usa 32.768.
-- Licencia: Apache 2.0, que permite uso comercial con las obligaciones de atribucion y aviso correspondientes; deben revisarse los ficheros LICENSE y NOTICE del repositorio.
-- Cuantizaciones de baja precision: las variantes por debajo de 4,5 bits por peso (Q3_K_M, Q3_K_S, IQ3_XS) presentan una KL media de 0,16 a 0,29 frente al BF16, muy superior a la de Q8_0 (0,0013) o Q4_K_M (0,0314), y el autor las recomienda solo para uso con memoria limitada.
-- Version de runtime: los ficheros requieren llama.cpp b12847 o superior.
-- El fichero BF16 fue retirado del repositorio el 17 de diciembre de 2026; quienes necesiten precision completa deben acudir al modelo base `openbmb/MiniCPM5-1B`.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al ser un modelo entrenado con datos web, es esperable que herede sesgos de esos datos, pero no se documentan.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; en modelos de 1B el riesgo de alucinacion es mayor que en modelos de mayor tamano, especialmente en tareas de conocimiento factual.
+- Limitaciones de contexto o idioma: la ventana de contexto es de hasta 32K tokens, pero no se documenta la cobertura de idiomas ni su calidad relativa.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; deben revisarse los archivos LICENSE y NOTICE del repositorio.
+- Cuantizaciones por debajo de 4,5 bits por peso (MIX-Q3_K_M, IQ3_M, IQ3_S, MIX-Q3_K_S, MIX-IQ3_XS, IQ3_XXS, IQ2_M, IQ2_S, IQ2_XS, IQ2_XXS) muestran divergencias KL elevadas (hasta 4,06 en IQ2_XXS) y la model card las recomienda solo para entornos con memoria muy limitada.
+- El archivo BF16 completo (2,17 GB) fue eliminado del repositorio el 2026-12-17; para obtener maxima fidelidad debe usarse Q8_0 o el modelo base en safetensors.
+- Requiere llama.cpp b12847 o superior; versiones anteriores pueden no soportar los archivos MIX.
+- El parametro `--min-p 0` aparece en el comando de ejemplo de la model card; debe respetarse para reproducir el comportamiento esperado.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Xylolabs/MiniCPM5-1B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/MiniCPM5-1B-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-1B
 - Checkpoint SFT: https://huggingface.co/openbmb/MiniCPM5-1B-SFT
 - Checkpoint Base: https://huggingface.co/openbmb/MiniCPM5-1B-Base
-- GGUF oficial: https://huggingface.co/openbmb/MiniCPM5-1B-GGUF
-- Version MLX: https://huggingface.co/openbmb/MiniCPM5-1B-MLX
 - ModelScope: https://www.modelscope.cn/models/OpenBMB/MiniCPM5-1B
-- Informe tecnico MiniCPM: https://arxiv.org/pdf/2506.07900
-- Documentacion MiniCPM: https://openbmb.cn/docs/
+- Informe tecnico MiniCPM (arXiv 2506.07900): https://arxiv.org/pdf/2506.07900
+- Documentacion OpenBMB: https://openbmb.cn/docs/
 - Repositorio GitHub: https://github.com/OpenBMB/MiniCPM
 - UltraData: https://ultradata.openbmb.cn/
 - MiniCPM Desk Pet: https://github.com/OpenBMB/MiniCPM-Desk-Pet
 - Demo online: https://huggingface.co/spaces/openbmb/MiniCPM5-1B-Demo
-- Model card en chino: https://huggingface.co/openbmb/MiniCPM5-1B/blob/main/README-cn.md
+- BENCHMARKS.md (metricas por cuantizacion): https://huggingface.co/Xylolabs/MiniCPM5-1B-GGUF/blob/main/BENCHMARKS.md
+- CSV de precision: https://huggingface.co/Xylolabs/MiniCPM5-1B-GGUF/blob/main/accuracy-by-size.csv
 - Repositorio de cuantizacion Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

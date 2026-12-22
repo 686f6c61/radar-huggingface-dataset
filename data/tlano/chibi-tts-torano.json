@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "tlano/chibi-tts-torano",
+  "slug": "tlano-chibi-tts-torano",
+  "author": "tlano",
+  "url": "https://huggingface.co/tlano/chibi-tts-torano",
+  "created_at": "2026-12-22T10:20:58.000Z",
+  "updated_at": "2026-12-22T10:21:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "tts",
+    "chibi-tts",
+    "japanese",
+    "ja",
+    "base_model:simulacra-inc/chibi-tts",
+    "base_model:finetune:simulacra-inc/chibi-tts",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4532683,
+  "parameters_human": "4.5M",
+  "storage_bytes": 18149356,
+  "storage_human": "18 MB",
+  "context_length": null,
+  "base_model": "simulacra-inc/chibi-tts",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

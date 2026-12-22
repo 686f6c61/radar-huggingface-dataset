@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "khaschan/whisper_large_v3_urdu",
+  "renamed_at": "2026-12-22T09:25:19.956Z",
   "benchmarks": [],
   "sources": []
 }

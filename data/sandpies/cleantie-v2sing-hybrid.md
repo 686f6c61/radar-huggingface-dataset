@@ -2,103 +2,96 @@
 
 ## Resumen
 
-`sandpies/cleantie-v2Sing-hybrid` es una coleccion de checkpoints derivados de MiniMax-H3 en su variante Ref2VA, empaquetados como ficheros unicos (`diffusion-single-file`) para su uso directo en ComfyUI. El autor, sandpies, publica una familia de modelos de generacion de audio y video a partir de imagen y referencias (pipeline `image-to-video`), con tres lineas principales en la serie V2: `Handtie-V2-Core`, `Handtie-V2-NsfwPLUS` y `SilktieX10Eros-Pure`.
+CleanTie & HandTie es una familia de checkpoints derivados de MiniMax-H3 Ref2VA, un modelo de difusion para generacion de audio y video a partir de imagen o referencia, distribuidos en formato de archivo unico para ComfyUI. El autor, sandpies, publica una suite de variantes cuantizadas (INT8, W6, W4W6, BF16) optimizadas para inferencia en 8 pasos y con un peso minimo de 14,3 GiB, lo que reduce de forma sustancial los requisitos de VRAM respecto al modelo base.
 
-El modelo base es MiniMax-H3, sobre el que se aplican fusiones de pesos y ajustes LoRA procedentes de varios modelos derivados (entre ellos `WarmBloodAban/Minimax-h3_Singularity`, `Pika-Labs/Pika-H3-Flex`, `ZhengmingYu/DMAD` y `TenStrip/10Eros-Max`). La propuesta tecnica de la serie V2 es una "espina dorsal" dual-K con enrutado inyectado en las capas `b25..49 K`, `adaln_proj` en FP32 y proteccion `NoTR` del refinador de tokens, calibrada mediante captura hessiana con ponderacion sigma en forma de U de 24 elementos y 4 pasadas.
+La relevancia actual del repositorio radica en su enfoque de "rebase" sobre el backbone MiniMax-H3: la serie V3 reconstruye el modelo desde cero sobre `Minimax-h3_Singularity_V3` e introduce bloqueos selectivos de atencion (bloques 0-7, 25-49 y 40-49) para preservar la fidelidad de audio y evitar regresiones del modelo base. El repositorio acumula 76.917 descargas y 48 likes, y su tamano total asciende a 1949,2 GB.
 
-La relevancia practica del repositorio esta en la oferta de cuantizaciones agresivas con metricas de error publicadas: INT8 MinMaxxed (21,41 GiB, NRMSE medio 0,2859–0,2875 %), W6_g16 HQ (19,29 GiB), W4W6 Compact (14,26 GiB, apto para GPU de 16 GB) y BF16 (37,54 GiB). El repositorio completo ocupa 1.341,5 GB y acumula 62.978 descargas y 42 likes. La licencia es la MiniMax-H3 Community License Agreement, no una licencia permisiva estandar.
+No se dispone de datos sobre arquitectura interna detallada, numero de parametros, longitud de contexto ni idiomas soportados en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion para generacion conjunta de audio y video (Ref2VA / FL2VA) sobre MiniMax-H3; sin detalles de backbone en la informacion disponible |
-| Parametros totales | No disponible de forma explicita; inferible del tamano BF16 (37,54 GiB por checkpoint), pero no confirmado por el autor |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible (no aplica en el sentido habitual de LLM; no se especifica duracion maxima de clip) |
-| Tipos de cuantizacion | BF16, INT8 (MinMaxxed, calibrado con Hessian), W6_g16 (HQ), W4W6 Compact (W4 y W6 combinados), GPTQ, convrot; cuantizacion en 8 pasos "turbo" |
-| Idiomas soportados | No disponibles (el modelo es de audio y video; no se detalla cobertura de idiomas de audio) |
-| Licencia | MiniMax-H3 Community License Agreement (`other`) |
-| Formato de pesos | Safetensors en fichero unico (`diffusion-single-file`), compatible con ComfyUI; tambien LoRA |
+| Arquitectura | Modelo de difusion para generacion de audio y video (pipeline image-to-video, familia MiniMax-H3 Ref2VA) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16, INT8 (MinMaxxed), W6 (G16 HQ), W4W6 (compact), GPTQ, convrot |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community-license-agreement (etiquetada como `other`) |
+| Formato de pesos | safetensors (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un derivado de fusion de MiniMax-H3 Ref2VA, una arquitectura de difusion que genera video y audio de forma conjunta condicionada por imagen y referencias. La serie V2 introduce lo que el autor denomina "V2 Spine": una combinacion `FL2VA x Singularity V2` con enrutado dual-K inyectado en las capas `b25..49 K` para mejorar el agarre de multiples referencias, proyeccion `adaln_proj` en FP32 y una proteccion `NoTR` sobre el refinador de tokens. Sobre esa espina se aplican donantes de pesos y LoRA (por ejemplo `10Eros_v1raw_ortho`, `MysticV5`, `S3_filtered` y `Anatomy_V2_Lean`) para ajustar el comportamiento de movimiento, anatomia y textura.
+El modelo se basa en MiniMax-H3 en su variante Ref2VA (referencia a video y audio), un pipeline de difusion que genera video y audio condicionado por una imagen o referencia. La serie V3 del repositorio realiza un "rebase" completo sobre el backbone `DataifyResearch/Minimax-h3_Singularity_V3` en BF16 sin ruido, en lugar de aplicar un parche sobre V2. Sobre esa base se aplican bloqueos de atencion selectivos: el `token_refiner` y `condition_proj` se fijan a 0,80 de Ref2VA y 0,20 de FL2VA; se anula la inyeccion de `K` de SingV3 en los bloques 25 a 49; se mantiene un ancla temprana escalonada en los bloques 0 a 7; y se preserva la cola de audio pura en los bloques 40 a 49 con `mlp.fc2` fijado y `adaln_proj` en FP32 con separacion de modalidades.
 
-El entrenamiento o calibracion relevante documentado es el proceso de cuantizacion: captura hessiana ponderada por sigma en forma de U con 24 elementos y 4 pasadas, que produce los checkpoints INT8 con un NRMSE medio de 0,2859–0,2875 % sobre el conjunto de calibracion `H_train`. En una validacion fuera de muestra (`H_val`, 4 escenas neutrales SFW), el INT8 calibrado reduce el error medio de activacion de 0,7600 % (INT8 ingenuo) a 0,4614 %, es decir, un 39,28 % menos, con la peor capa pasando de 1,2104 % a 0,9765 %. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; al tratarse de un modelo de difusion, esos terminos no aplican en su sentido habitual.
+Los checkpoints turbo de 8 pasos integran una pasada FP32 `1.0x PureTurbo_NoTR` y reportan verificacion sobre un conjunto held-out neutral `H_val` con NRMSE entre -39,14% y -39,34% frente a INT8 ingenuo. Se mencionan LoRAs aplicadas (por ejemplo `Anatomy_V2_Lean` y `10Eros_Max_raw_v1.0_ref2va`) y una receta de doble K (`Dual-K`). No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion conjunta de audio y video a partir de imagen y referencias (`ref2va`, `fl2va`), con audio estereo a 32 kHz segun la model card.
-- Inferencia en 8 pasos en modo turbo (`lcm` / `beta_57`, `shift_video 12.0`, `shift_audio 3.0`).
-- Soporte de multiples referencias ("multi-ref grip") mediante el enrutado dual-K de la espina V2.
-- Control de movimiento y anatomia ajustable segun la variante elegida (Core, NsfwPLUS, SilktieX10Eros-Pure).
-- Estilo anime y ajuste de textura de piel (la variante Pure busca acabar con el "doble turbo" y obtener piel mate natural).
-- Soporte de LoRA y de fusion de pesos para crear derivados.
-- Compatibilidad con ComfyUI como fichero unico de difusion.
-- No disponible: soporte de tool calling, agentes, razonamiento multi-paso o capacidades de LLM; el modelo no es un modelo de lenguaje.
+- Generacion de video a partir de imagen o referencia (pipeline image-to-video).
+- Generacion conjunta de audio y video (audio-video-generation), con cola de audio preservada en los bloques 40 a 49.
+- Inferencia turbo en 8 pasos, con variantes "unturbo" disponibles para ajuste fino.
+- Soporte de cuantizacion multiple: BF16, INT8 MinMaxxed, W6 G16 HQ y W4W6 compact, hasta 14,3 GiB.
+- Compatibilidad con ComfyUI mediante archivos unicos de difusion.
+- Variantes con LoRA de anatomia y de estilo (por ejemplo `Anatomy_V2_Lean`, `10Eros_Max_raw_v1.0_ref2va`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni soporte multilingue.
 
 ## Casos de uso
 
-- Generacion de clips animados con audio sincronizado en ComfyUI: el modelo produce video y audio estereo de 32 kHz en 8 pasos, lo que permite iterar rapido en flujos de trabajo de animacion o storyboard.
-- Creacion de contenido con multiples personajes o referencias: el enrutado dual-K de la espina V2 esta disenado para mantener la fidelidad de varias referencias simultaneas, util en escenas con dos o mas sujetos.
-- Prototipado de video para produccion audiovisual: la variante INT8 MinMaxxed (21,41 GiB) cabe en GPU de 24 GB con offload y ofrece un error de cuantizacion inferior al 0,3 % respecto a BF16, adecuada para previsualizaciones fieles.
-- Despliegue en estaciones de trabajo con GPU de 16 GB: la variante W4W6 Compact (14,26 GiB) permite ejecutar el modelo en tarjetas consumer de gama alta sin renunciar por completo a la calidad (W6 con 0,74 % de NRMSE).
-- Ajuste fino de estilo mediante LoRA: el repositorio incluye y soporta LoRA, de modo que un estudio puede entrenar adaptadores para un estilo concreto sobre la espina V2 sin reentrenar el modelo completo.
-- Investigacion sobre cuantizacion de modelos de difusion: las metricas publicadas de NRMSE en `H_train` y `H_val` con metodologia hessiana y validacion fuera de muestra sirven como referencia reproducible para comparar esquemas de cuantizacion.
-- Generacion de contenido para animacion de estilo anime: la variante SilktieX10Eros-Pure esta orientada a textura mate y ausencia de brillo artificial, apropiada para produccion de animacion 2D/3D estilizada.
+- Generacion de clips anime a partir de una imagen de referencia: los checkpoints etiquetados como `anime` y `ref2va` permiten producir video con audio a partir de una sola referencia visual, usando la inferencia turbo de 8 pasos para reducir tiempos de generacion.
+- Prototipado rapido en ComfyUI: al distribuirse como archivos unicos en safetensors, se pueden cargar directamente en flujos de ComfyUI sin conversion previa, lo que acelera la iteracion de prompts y estilos.
+- Despliegue en GPU de gama alta con VRAM limitada: la variante W4W6 compact de 14,3 GiB permite ejecutar el modelo en tarjetas consumer de 24 GB, algo inviable con el backbone BF16 completo.
+- Produccion de video con audio sincronizado: la preservacion de la cola de audio pura en los bloques 40 a 49 esta orientada a mantener coherencia audio-video en clips generados.
+- Ajuste de estilo mediante LoRA: las variantes `SilkTie`, `HandTie`, `InkTie` y `MotionTie` permiten seleccionar estilos concretos sin reentrenar el modelo base.
+- Investigacion sobre cuantizacion de modelos de difusion: el repositorio publica metricas NRMSE sobre `H_val` para comparar recetas de cuantizacion (INT8, W6, W4W6), util como referencia para estudiar el impacto de la cuantizacion en modelos de video.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estandar de generacion (FVD, CLIP score, etc.) en la informacion disponible. Los unicos datos cuantitativos son metricas de error de cuantizacion:
+Los unicos datos de rendimiento publicados en la informacion disponible son las metricas NRMSE sobre el conjunto held-out neutral `H_val` para las variantes V3:
 
-| Variante | Tamano | VRAM objetivo | NRMSE medio V2 (vs BF16) |
+| Variante | Receta | Neutral `H_val` (INT8 MinMaxxed) | Mejora vs INT8 ingenuo |
 |---|---|---|---|
-| INT8 MinMaxxed | 21,41 GiB | 24 GB+ / offload | 0,2859–0,2875 % (`H_train`); 0,4614 % en `H_val` |
-| W6_g16 HQ | 19,29 GiB | 24 GB justos | 0,5912–0,5928 % |
-| W4W6 Compact | 14,26 GiB | GPU de 16 GB | W4 2,07 % / W6 0,74 % |
-| BF16 Master (8 pasos turbo) | 37,54 GiB | 48 GB+ | 0,0000 % (referencia) |
-| BF16 Unturbo (base / fusion) | 37,54 GiB | 48 GB+ | 0,0000 % (referencia) |
+| Handtie-V3-Spine | Spine V3 puro (0% LoRA de anatomia) | 0,7552% -> 0,4581% | -39,34% |
+| Handtie-V3-Core | Spine V3 + 1,0x CoreTrio | 0,7559% -> 0,4600% | -39,14% |
+| Handtie-V3-NsfwPLUS | Spine V3 + 1,0x Anatomy_V2_Lean | 0,7554% -> 0,4594% | -39,18% |
+| SilkTie-V3 | Spine V3 x 10Eros_Max_raw_v1.0_ref2va + 1,0x PureTurbo_NoTR | 0,7561% -> 0,4587% | -39,33% |
 
-No se han publicado resultados de benchmarks estandar de calidad de video o audio en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 14,26 GiB (W4W6 Compact), 19,29 GiB (W6_g16 HQ), 21,41 GiB (INT8 MinMaxxed) y 37,54 GiB (BF16) por checkpoint, segun los tamanos de fichero publicados.
-- GPU recomendadas: BF16 requiere 48 GB o mas (A6000, A100 80 GB, H100); INT8 y W6 encajan en 24 GB (RTX 3090/4090, L4, A10G) con offload de CPU; W4W6 Compact apunta a GPU de 16 GB (RTX 4060 Ti 16 GB, RTX 4080, T4 con margen ajustado).
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) con las variantes INT8 o W6 y en RTX 4060 Ti 16 GB con la variante W4W6 Compact.
-- Opciones de despliegue: ComfyUI como destino principal (formato `diffusion-single-file`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
-- Latencia y throughput: no disponibles; la model card solo indica que la inferencia se realiza en 8 pasos en modo turbo.
+- VRAM estimada: la variante W4W6 compact ocupa 14,3 GiB, lo que permite inferencia en GPUs de 16 GB o superiores; las variantes BF16 requieren bastante mas VRAM (no se especifica la cifra exacta).
+- GPU recomendadas: no se indican modelos concretos en la informacion proporcionada; por el tamano de las variantes cuantizadas, encajan en RTX 4090 (24 GB) y GPUs de datacenter como A100 o H100 para las versiones BF16.
+- Cabe en GPU consumer: si, al menos la variante W4W6 compact de 14,3 GiB en tarjetas de 16 GB o mas.
+- Opciones de despliegue: ComfyUI (formato diffusion-single-file); no se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo de difusion.
+- Latencia y throughput: no disponibles; se menciona inferencia turbo en 8 pasos, pero sin cifras de tiempo por clip.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos equivalentes de generacion conjunta de audio y video. Como referencia estructural, el propio modelo base MiniMax-H3 Ref2VA y los derivados citados en `base_model` (`Pika-H3-Flex`, `Minimax-h3_Singularity`, `10Eros-Max`, `DMAD`) son las alternativas mas cercanas, pero no se publican en la informacion disponible sus parametros, contexto, rendimiento ni licencia comparables.
-
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| cleantie-v2Sing-hybrid | No disponible | No disponible | Metricas de cuantizacion NRMSE | MiniMax-H3 Community License | Hugging Face, 62.978 descargas |
-| MiniMax-H3 (base) | No disponible | No disponible | No disponible | MiniMax-H3 Community License | Hugging Face (MiniMaxAI) |
-| Pika-H3-Flex | No disponible | No disponible | No disponible | No disponible | Hugging Face (Pika-Labs) |
-| Minimax-h3_Singularity | No disponible | No disponible | No disponible | No disponible | Hugging Face (WarmBloodAban) |
+| CleanTie & HandTie (este repo) | no disponible | no disponible | NRMSE H_val -39,14% a -39,34% vs INT8 | MiniMax-H3 Community License | Hugging Face, safetensors |
+| MiniMaxAI/MiniMax-H3 (base) | no disponible | no disponible | no disponible | MiniMax-H3 Community License | Hugging Face |
+| DataifyResearch/Minimax-h3_Singularity_V3 | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Pika-Labs/Pika-H3-Flex | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia restrictiva: MiniMax-H3 Community License Agreement, no una licencia permisiva; el uso comercial requiere revisar los terminos del acuerdo enlazado en la model card.
-- Contenido explicito: dos de las tres variantes V2 (`Handtie-V2-NsfwPLUS` y `SilktieX10Eros-Pure`) estan orientadas a contenido NSFW o a mayor respuesta a acciones explicitas; no son aptas para despliegues sin moderacion.
-- Riesgo de artefactos y alucinacion visual: como todo modelo de difusion, puede generar anatomia incorrecta, incoherencias temporales o desincronizacion entre audio y video; la model card solo reporta validacion SFW en 4 escenas.
-- Metricas limitadas: los NRMSE publicados miden fidelidad de cuantizacion frente a BF16, no calidad perceptual del video o audio generado; no hay benchmarks estandar.
-- Idiomas de audio: no se especifica cobertura de idiomas, por lo que la generacion de voz o audio en castellano no esta garantizada.
-- Tamano del repositorio: 1.341,5 GB en total; descargar el repositorio completo es inviable en muchos entornos, conviene bajar solo el checkpoint y la variante necesarios.
-- Requisitos de VRAM altos en BF16 (37,54 GiB) y necesidad de offload en GPU de 24 GB con las variantes INT8 y W6.
-- Dependencia de ComfyUI y del ecosistema de ficheros unicos de difusion; no hay soporte documentado para servidores de inferencia de LLM.
-- Fechas de creacion y actualizacion del repositorio (noviembre y diciembre de 2026) no permiten verificar antiguedad ni mantenimiento a largo plazo.
+- La serie V3 esta marcada como experimental: no ha completado la validacion visual en vivo y V2 sigue siendo la version recomendada para uso diario.
+- El modelo base y sus derivados se distribuyen bajo la MiniMax-H3 Community License Agreement, con restricciones que deben revisarse antes de uso comercial.
+- El repositorio incluye variantes con contenido para adultos (etiquetas `NsfwPLUS`, `10Eros`) y LoRAs de anatomia, lo que exige control de acceso y filtrado en entornos de produccion.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de fidelidad semantica en la informacion disponible.
+- Idiomas soportados: no disponibles; el modelo es de generacion audiovisual, no de texto.
+- El tamano total del repositorio (1949,2 GB) implica costes de almacenamiento y descarga elevados; conviene descargar solo la variante necesaria.
+- La cuantizacion INT8 y W4W6 introduce perdida de calidad frente a BF16; las metricas NRMSE publicadas solo cubren el conjunto `H_val` neutral.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid
+- Repositorio Hugging Face: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid
 - Modelo base MiniMax-H3: https://huggingface.co/MiniMaxAI/MiniMax-H3
-- Licencia MiniMax-H3 Community License Agreement: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
-- Carpeta Handtie-V2-Core: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/Handtie-V2-Core
-- Carpeta Handtie-V2-NsfwPLUS: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/Handtie-V2-NsfwPLUS
-- Carpeta SilktieX10Eros-Pure: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/v2/SilktieX10Eros-Pure
-- Validacion fuera de muestra (`val_rescore.json`): https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/blob/main/v2/Handtie-V2-NsfwPLUS/handtie_v2_nsfwplus_turbo_int8_minmaxxed.val_rescore.json
+- Licencia MiniMax-H3 Community: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Backbone Singularity V3: https://huggingface.co/DataifyResearch/Minimax-h3_Singularity_V3
+- Carpeta experimental V3: https://huggingface.co/sandpies/cleantie-v2Sing-hybrid/tree/main/experimental_v3

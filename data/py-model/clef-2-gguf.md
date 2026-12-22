@@ -2,97 +2,96 @@
 
 ## Resumen
 
-Clef 2 GGUF es la conversión a formato GGUF de Cloudflare/clef-2, un modelo de decisión multimodal (image-text-to-text) desarrollado originalmente por Cloudflare y empaquetado por py-model para su ejecución local con llama.cpp y la aplicación Verdict en Apple Silicon. A diferencia de un modelo generativo al uso, Clef 2 no produce respuestas conversacionales: recibe texto, JSON o imágenes junto con un conjunto de preguntas y devuelve, en una sola pasada, la probabilidad de cada respuesta permitida mediante una cabeza de decisión conjunta (joint decision head).
+Clef 2 GGUF es la conversion a formato GGUF, realizada por PyModel, del modelo Cloudflare/clef-2. Se trata de un modelo de decision multimodal (pipeline `image-text-to-text`) construido sobre el backbone Qwen4-35B-A3B con una cabeza de decision conjunta (joint decision head). En lugar de generar texto conversacional, el modelo puntua en una sola pasada las respuestas candidatas a un conjunto de preguntas sobre texto, JSON e imagenes, devolviendo probabilidades a traves de la Decisions API de Verdict.
 
-El modelo se apoya en un backbone Qwen4-35B-A3B (arquitectura MoE) y suma una cabeza de decisión en BF16 y un proyector visual también en BF16. Con 55.627.241.604 parámetros totales en los metadatos del Hub, la conversión Q4_K_M ocupa 33,08 GB y requiere al menos 36 GB de memoria unificada en Mac Apple Silicon (48 GB recomendados). La relevancia actual radica en que ofrece una alternativa local y cuantizada para tareas de clasificación y scoring probabilístico estructurado (por ejemplo, estimar la probabilidad de que una reseña describa un defecto), sin necesidad de enviar datos a la nube.
+El modelo cuenta con 55.627.241.604 parametros totales en los metadatos del Hub y una arquitectura de mezcla de expertos (MoE) heredada de Qwen4-35B-A3B. Su relevancia actual radica en que ofrece una alternativa especializada a los LLM generativos para tareas de clasificacion y evaluacion estructurada: en vez de pedir al modelo que "responda", se le pide que asigne probabilidades a opciones predefinidas, lo que reduce la variabilidad de la salida y facilita la integracion en pipelines de decision automatizados.
 
-La licencia es Apache 2.0 y el repo acumula 6416 descargas. Existe además una versión experimental IQ1_M orientada a Mac de 16 GB, solo para texto y JSON, no verificada en ese hardware.
+La distribucion esta pensada exclusivamente para Apple silicon (macOS 14+) mediante la aplicacion Verdict 0.17.0 o superior, que incluye un `llama-server` parcheado. Las builds estandar de `llama.cpp` no incorporan los parches necesarios para Clef 2, por lo que el modelo no es ejecutable con el runtime generico sin modificaciones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Backbone Qwen4-35B-A3B (MoE) con cabeza de decisión conjunta y proyector visual separado |
+| Arquitectura | Transformer MoE con cabeza de decision conjunta (joint decision head), backbone Qwen4-35B-A3B |
 | Parametros totales | 55.627.241.604 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la configuración de ejemplo del servidor usa un límite de 2.048 tokens por slot; el contexto máximo del modelo no se indica) |
-| Tipos de cuantizacion | Q4_K_M (expertos), IQ4_NL (embeddings de token por capa), BF16 (cabeza de decisión y proyector visual); IQ1_M experimental solo texto/JSON |
+| Parametros activos | no disponible (el backbone se denomina Qwen4-35B-A3B, pero no se detalla el numero exacto de parametros activos) |
+| Longitud de contexto | no disponible (el ejemplo de despliegue usa un batch de 32.768 tokens) |
+| Tipos de cuantizacion | Q4_K_M (expertos enrutados), IQ4_NL (tabla PLE), Q8_0 (expertos compartidos, atencion y embeddings), BF16 (cabeza de decision y proyector de vision); variante experimental IQ1_M |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 56,0 GB |
-| Archivos principales | `clef-2-Q4_K_M.gguf` (33,08 GB) y `mmproj-clef-2-BF16.gguf` (0,90 GB) |
-| Modelo base | Cloudflare/clef-2 (commit 0fe0dd3) |
-| Pipeline | image-text-to-text |
+| Formato de pesos | GGUF (llama.cpp) + proyector de vision GGUF separado (mmproj) |
 
 ## Arquitectura y entrenamiento
 
-La conversión parte de Cloudflare/clef-2, cuyo backbone es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE). Sobre ese backbone, Clef 2 incorpora una cabeza de decisión conjunta que puntúa simultáneamente todas las preguntas y respuestas permitidas en una única pasada, en lugar de generar texto token a token. El modelo se acompaña de un proyector visual independiente en BF16 (`mmproj-clef-2-BF16.gguf`) que habilita la entrada de imágenes.
+Clef 2 se basa en el backbone Qwen4-35B-A3B, un modelo de mezcla de expertos, al que Cloudflare anade una cabeza de decision conjunta que evalua simultaneamente todas las preguntas planteadas en una unica pasada. El modelo no genera texto libre: produce probabilidades para las respuestas permitidas de cada pregunta, lo que lo convierte en un "decision model" orientado a clasificacion y evaluacion estructurada. La conversion de PyModel mantiene la cabeza de decision y el proyector de vision en BF16, cuantiza los expertos enrutados a Q4_K_M, la tabla PLE (per-layer token embedding, de 11 GB y carga perezosa) a IQ4_NL, y deja los expertos compartidos, la atencion y los embeddings de tokens en Q8_0.
 
-La cuantización realizada por py-model usa Q4_K_M para los pesos de los expertos e IQ4_NL para los embeddings de token por capa, manteniendo en BF16 tanto la cabeza de decisión como el proyector visual para preservar la precisión de las probabilidades. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. La model card indica que la conversión se generó con el conversor parcheado de Verdict y que el servidor requiere los parches de Clef 2 de Verdict, ya que las builds estándar de llama.cpp pueden carecer de soporte.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas adicionales mas alla de la propia cabeza de decision conjunta y del uso de una tabla PLE con carga perezosa para reducir el consumo de memoria en el despliegue.
 
 ## Capacidades
 
-- Clasificación y scoring probabilístico: devuelve la probabilidad de cada respuesta permitida a un conjunto de preguntas en una sola pasada.
-- Entrada multimodal: acepta texto, JSON e imágenes (hasta 32 imágenes por petición si caben en el contexto configurado; el selector de la app admite hasta cuatro).
-- Decisiones conjuntas: todas las preguntas se puntúan de forma conjunta; no se debe especificar `mode`.
-- Integración con agentes mediante MCP (el build de Verdict incluye la opción "Connect an Agent").
-- API de decisiones (`/v1/decisions`) con respuestas estructuradas tipo `answers.<pregunta>.noul`.
-- No genera chat completions: el modelo produce probabilidades, no texto libre.
-- Soporte de texto y JSON en la variante IQ1_M experimental (sin visión).
+- Evaluacion conjunta de multiples preguntas en una sola pasada, devolviendo probabilidades por respuesta candidata.
+- Procesamiento multimodal: texto, JSON e imagenes mediante el proyector de vision incluido (mmproj-clef-2-BF16.gguf).
+- Clasificacion y tareas de decision estructurada (tipos de pregunta como `noul`, segun el ejemplo de la model card).
+- Soporte de entrada en JSON para preguntas y estado de la conversacion.
+- No genera chat completions: el modelo esta disenado para la Decisions API de Verdict.
+- Capacidades multilingues: no disponible.
+- Tool calling, agentes y razonamiento multi-paso: no disponible (no es el proposito del modelo).
 
 ## Casos de uso
 
-- Clasificación de reseñas de producto: enviar el texto de una reseña como `state` y una pregunta tipo "¿describe un defecto?" para obtener la probabilidad de "sí" (en la prueba Q4_K_M del autor, aproximadamente 0,93 para el ejemplo de batería que dejó de cargar).
-- Moderación de contenido: puntuar simultáneamente varias preguntas sobre un mismo texto (toxicidad, spam, contenido sensible) en una única pasada gracias a la cabeza de decisión conjunta.
-- Inspección visual automatizada: adjuntar imágenes (hasta 32 por petición) junto a preguntas de clasificación, por ejemplo para detectar defectos visibles en fotografías de producto.
-- Enrutamiento y triaje en pipelines: usar las probabilidades como señal para decidir si un caso pasa a revisión humana o a un flujo automatizado, integrándolo vía API local en el puerto 8012.
-- Extracción de decisiones sobre JSON estructurado: evaluar campos de un JSON (estado de un pedido, categoría de una incidencia) con preguntas definidas y umbrales de probabilidad configurables.
-- Asistente local para agentes MCP: conectar un cliente MCP al servidor de Verdict para que un agente consulte decisiones probabilísticas sin salir del Mac.
-- Evaluación de riesgo en atención al cliente: estimar la probabilidad de que un mensaje implique reembolso, queja grave o escalado, usando el contexto de conversación como `state`.
+- Clasificacion de incidencias de soporte: el modelo puede evaluar un texto de queja o ticket y devolver la probabilidad de que exista un defecto de producto, como muestra el ejemplo de la model card (probabilidad aproximada de 0.93 en la prueba con Q4_K_M).
+- Moderacion de contenido estructurado: dado un JSON con campos de un envio, el modelo puntua en una pasada si cumple una serie de criterios definidos como preguntas, lo que simplifica pipelines de validacion.
+- Revision documental con imagenes: al incluir proyector de vision, puede evaluar documentos escaneados o capturas y responder preguntas de verificacion sobre ellos.
+- Enrutamiento de decisiones en aplicaciones locales: en un entorno Apple silicon, Verdict expone un servidor local (puerto 8012 por defecto) que permite integrar el modelo en flujos de decision sin depender de la nube.
+- Evaluacion de respuestas candidatas: util para seleccionar entre varias respuestas generadas por otro modelo, asignando probabilidades a cada opcion.
+- Analisis de calidad de datos: puntuar registros de un dataset respecto a criterios predefinidos (por ejemplo, si contienen informacion sensible) mediante preguntas conjuntas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta una comparación de fidelidad de la cuantización: en un M5 Max, el modelo Q4 coincidió en las 21 respuestas principales con la referencia BF16 en 10 casos de texto, JSON, contexto largo e imagen, con una diferencia absoluta máxima de probabilidad de 0,0681.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona mediciones de latencia y huella de memoria en un Apple M5 Max (128 GB de memoria unificada) con el `llama-server` de Verdict, 40 capas, un slot y un batch de 32.768 tokens, pero los valores concretos no aparecen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: al menos 36 GB en Apple Silicon para Q4_K_M (48 GB recomendados); la variante IQ1_M apunta a 16 GB pero no está verificada en ese hardware.
-- Espacio en disco: 34 GB para los dos archivos de Q4_K_M (33,08 GB + 0,90 GB) más espacio para la app y builds; 23 GB para IQ1_M (incluye una tabla de embeddings de 10,73 GiB que el servidor lee desde disco).
-- GPU recomendadas: Apple Silicon (M5 Max probado por el autor); no se indican requisitos para GPU NVIDIA o AMD.
-- Requisitos de sistema: macOS 14 o posterior, Xcode 26 o command line tools (Swift 6.2), Git y CMake para compilar Verdict.
-- Opciones de despliegue: aplicación Verdict con servidor parcheado (API en el puerto 8012 por defecto), cliente MCP; las builds estándar de llama.cpp pueden no soportar Clef 2.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria unificada: al menos 36 GB de memoria unificada para la variante Q4_K_M con vision (48 GB recomendados); 34 GB de espacio libre en disco para los dos archivos (Q4_K_M de 33,08 GB y proyector de vision de 0,90 GB).
+- Variante experimental IQ1_M: 22,04 GB de pesos, solo para texto y JSON.
+- GPU recomendadas: Apple silicon con macOS 14+ (medido en Apple M5 Max con 128 GB). No se indica soporte para GPU NVIDIA, AMD ni otros aceleradores.
+- Cabe en GPU de consumo: si, en equipos Apple silicon con memoria unificada suficiente (36-48 GB); no se documenta compatibilidad con GPUs de consumo tipo RTX.
+- Opciones de despliegue: aplicacion Verdict 0.17.0 o superior (macOS 14+, Apple silicon) o el `llama-server` parcheado de Verdict compilado desde fuente. Las builds estandar de `llama.cpp` no son compatibles.
+- Latencia y throughput: no disponible (la model card referencia una grafica de latencia y huella en M5 Max, pero sin cifras en el texto proporcionado).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tipo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Clef 2 GGUF (Q4_K_M) | 55,6 B totales (MoE, activos no disponibles) | no disponible | Decisión multimodal (texto/JSON/imagen) | Apache 2.0 | GGUF para llama.cpp/Verdict en Apple Silicon |
-| Cloudflare/clef-2 (BF16) | 55,6 B totales | no disponible | Decisión multimodal | Apache 2.0 | Pesos originales en Hugging Face |
-| Clef 2 IQ1_M (experimental) | no disponible | no disponible | Decisión solo texto/JSON | Apache 2.0 | GGUF, servidor Verdict parcheado |
+| Clef 2 GGUF (este) | 55,6 B totales (MoE) | no disponible | Decision multimodal con probabilidades | Apache 2.0 | GGUF para Verdict en Apple silicon |
+| Cloudflare/clef-2 | no disponible | no disponible | Modelo original de decision multimodal | Apache 2.0 | Pesos originales en Hugging Face |
+| Decider Flash v1.3 GGUF | no disponible | no disponible | Modelo de decision para Verdict | no disponible | GGUF para Verdict (py-model) |
+| Qwen4-35B-A3B | 35 B (A3B, MoE) | no disponible | LLM generativo base | no disponible | Pesos en Hugging Face |
 
-No se dispone de información sobre modelos comparables de otras familias con la misma tarea de decisión probabilística conjunta.
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de rendimiento para establecer una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- El modelo no genera chat completions; solo produce probabilidades sobre respuestas permitidas. No debe usarse como modelo conversacional.
-- Requiere los parches de Clef 2 de Verdict; las builds estándar de llama.cpp pueden no funcionar.
-- La comparación Q4 frente a BF16 es limitada (10 casos) y mide solo acuerdo de conversión; hay que validar con datos propios antes de tomar decisiones.
-- La variante IQ1_M es experimental, solo texto/JSON y no está verificada en Mac de 16 GB.
-- El contexto máximo del modelo no está documentado; la configuración de ejemplo limita a 2.048 tokens por slot.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos.
-- La licencia Apache 2.0 permite uso comercial, pero la dependencia de un servidor parcheado de Verdict condiciona el despliegue en producción.
-- El tamaño del repo (56 GB) y los requisitos de memoria (36-48 GB) excluyen su uso en equipos de gama media.
+- El modelo no genera chat completions; solo produce probabilidades a traves de la Decisions API de Verdict. No es adecuado para tareas generativas.
+- Requiere Verdict 0.17.0 o superior y Apple silicon con macOS 14+; las builds estandar de `llama.cpp` no funcionan sin los parches de Verdict.
+- El consumo de memoria es elevado: al menos 36 GB de memoria unificada (48 GB recomendados) para la variante Q4_K_M con vision.
+- La variante IQ1_M es experimental y solo cubre texto y JSON, sin vision.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico; al tratarse de un modelo de probabilidades, el riesgo se traslada a la calibracion de las puntuaciones.
+- La licencia Apache 2.0 permite uso comercial, pero la dependencia del runtime Verdict y de Apple silicon limita el despliegue en infraestructura estandar.
+- No hay datos publicados de benchmarks que permitan validar el rendimiento frente a alternativas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/py-model/clef-2-GGUF
 - Modelo base: https://huggingface.co/Cloudflare/clef-2
-- Commit del modelo base: https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df
+- Snapshot de pesos originales: https://huggingface.co/Cloudflare/clef-2/tree/0fe0dd34811ce7402715d7f37ea48ae3147394df
 - Backbone Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Aplicación Verdict: https://github.com/PyModel/verdict
-- Pull request de soporte de Clef 2: https://github.com/PyModel/verdict/pull/68
-- Ejemplos de uso de Verdict: https://github.com/PyModel/verdict/blob/43ce01b6907b7f6d8c6dcad7d3fc16f1101c8c59/README.md#usage
-- Variante IQ1_M: https://huggingface.co/py-model/clef-2-GGUF/blob/main/clef-2-IQ1_M.gguf
-- CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/en/guides/cli
+- Pesos Q4_K_M: https://huggingface.co/py-model/clef-2-GGUF/blob/main/clef-2-Q4_K_M.gguf
+- Proyector de vision: https://huggingface.co/py-model/clef-2-GGUF/blob/main/mmproj-clef-2-BF16.gguf
+- Modelo relacionado (Decider Flash v1.3 GGUF): https://huggingface.co/py-model/pplx-decider-flash-v1.3-GGUF
+- Descarga de Verdict para Mac: https://verdict.pymodel.com/download
+- Web de Verdict: https://verdict.pymodel.com/
+- Repositorio de Verdict en GitHub: https://github.com/PyModel/verdict
+- Releases de Verdict: https://github.com/PyModel/verdict/releases/latest
+- Release Verdict 0.17.0: https://github.com/PyModel/verdict/releases/tag/v0.17.0
+- Referencia de Verdict: https://github.com/PyModel/verdict/blob/main/REFERENCE.md

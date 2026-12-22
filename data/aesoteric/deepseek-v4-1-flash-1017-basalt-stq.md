@@ -2,51 +2,50 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1017-Basalt-STQ es una cuantizacion empaquetada en formato `.basalt` del modelo DeepSeek-V4.1-Flash-1017, un transformer de tipo mezcla de expertos (MoE) desarrollado originalmente por DeepSeek. El pack lo distribuye el usuario `aesoteric` bajo licencia MIT y esta pensado para servir el modelo en local sobre GPUs NVIDIA Hopper y Blackwell mediante el runtime `aesoteric-labs/basalt`. Se trata de una variante "uncensored": incorpora pesos densos ablacionados (abliteration `OBLITERATUS`) procedentes de `pqhaz/DeepSeek-V4.1-Flash-1017-heretic` parcheados in-place.
+DeepSeek-V4.1-Flash-1017-Basalt-STQ es una cuantizacion de un solo archivo en formato `.basalt` del modelo MoE DeepSeek-V4.1-Flash-1017, publicada por el usuario aesoteric. El paquete ocupa aproximadamente 279 GiB (unos 299 GB) y aplica una cuantizacion STQ (Sushi Trellis Quant) de 2,14 bits por peso (bpw) sobre los expertos enrutados, combinada con pesos densos "uncensored" obtenidos mediante abliteracion OBLITERATUS del checkpoint heretic de pqhaz.
 
-El pack aplica cuantizacion STQ (Sushi Trellis Quant) a 2.14 bits por peso (bpw) en los expertos enrutados, combinada con una columna vertebral no experta en cuantizacion GGUF Q5_K y un "Engram" tambien Q5_K. El resultado es un unico fichero de aproximadamente 279 GiB (~299 GB) que, segun el autor, permite inferencia local en una sola GPU con pooling de KV unificado, vision, tool calling y APIs compatibles con OpenAI y Anthropic.
+El objetivo del autor es habilitar inferencia local de un modelo de gran escala en una unica GPU NVIDIA Hopper (sm_90a, como la H200) o Blackwell (sm_100a en B200, sm_120 en RTX PRO 6000 / RTX 5090, sm_121 en DGX / RTX Spark), con pooling de KV unificado, soporte de vision, tool calling y APIs compatibles con OpenAI y Anthropic a traves del motor de inferencia open source `aesoteric-labs/basalt`.
 
-Su relevancia actual radica en que reduce un modelo MoE de gran tamano a un unico fichero servible en hardware de gama alta de consumo profesional (RTX PRO 6000, RTX 5090) o de datacenter (H200, B200), con contexto configurable de hasta 262.144 tokens en el ejemplo de servicio y soporte declarado de hasta 1M de contexto en la API del proveedor. No se dispone de informacion sobre el numero de parametros totales ni activos del modelo base en la informacion proporcionada.
+Es relevante porque demuestra una via practica de servir un modelo MoE de cientos de miles de millones de parametros en hardware de estacion de trabajo o un unico nodo, reduciendo el peso en disco a unos 299 GB frente a lo que exigiria un checkpoint en precision completa, y porque el autor mantiene tambien una API alojada con contexto de 1M tokens y retencion cero de datos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mezcla de expertos) con vision, segun tags y model card; detalles internos no disponibles |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (MoE, pero sin cifra publicada en la informacion) |
-| Longitud de contexto | 262.144 tokens en el ejemplo de servicio (`--max-context 262144`); el proveedor anuncia hasta 1M en su API, pero el limite del pack local no se especifica |
-| Tipos de cuantizacion | STQ (Sushi Trellis Quant) a 2.14 bpw en expertos enrutados; Q5_K en columna vertebral no experta y Engram; variantes STQ de 1,75 bpw y 2,75 bpw disponibles en el repo upstream |
+| Arquitectura | MoE (Mixture of Experts) transformer; cuantizacion STQ-FullLoopCoda en formato `.basalt` |
+| Parametros totales | no disponible (el modelo base es DeepSeek-V4.1-Flash-1017; no se declara el numero exacto) |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262.144 tokens en el ejemplo de servicio (`--max-context 262144`); la API alojada anuncia 1M tokens |
+| Tipos de cuantizacion | STQ (Sushi Trellis Quant) a 2,14 bpw en expertos enrutados; backbone no experto y Engram en Q5_K (Dynamic V3.1 UD-Q2_K_XL de Unsloth); KV cache en FP8 (`--kv fp8`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` (fichero unico, ~279 GiB / ~299 GB) |
+| Formato de pesos | `.basalt` (archivo unico, ~279 GiB / ~299 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos (MoE) de DeepSeek, segun indican los tags `moe` y `deepseek`. La model card no detalla el numero de capas, dimensiones ocultas, numero de expertos ni el total de tokens de entrenamiento, por lo que estos datos deben considerarse no disponibles. Tampoco se especifica si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion, ni la composicion de su dataset.
+El modelo base es un transformer con arquitectura Mixture of Experts (MoE), segun las etiquetas del repositorio (`moe`) y la descripcion del autor. La cuantizacion es un proceso en varias capas: los expertos enrutados se cuantizan con STQ (Sushi Trellis Quant) calibrado a 2,14 bpw, mientras que el backbone no experto y el modulo Engram se toman del GGUF de Unsloth en Q5_K. Los pesos densos se sustituyen in-place por los del checkpoint heretic de pqhaz, obtenido mediante abliteracion OBLITERATUS, lo que elimina las capas de rechazo del modelo original.
 
-La innovacion tecnica de este pack reside en la cadena de cuantizacion y empaquetado. Los expertos enrutados se cuantizan con STQ (Sushi Trellis Quant) a 2.14 bpw, calibrado a partir de los packs `beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ` de 1,75 y 2,7 bpw. La columna vertebral no experta y el Engram usan Q5_K derivado del GGUF de Unsloth (Dynamic V3.1 UD-Q2_K_XL). Sobre esa base se parchean in-place los pesos densos ablacionados de `pqhaz/DeepSeek-V4.1-Flash-1017-heretic` (abliteration `OBLITERATUS`). El runtime `basalt` implementa pooling de KV unificado y soporte de KV en FP8 (`--kv fp8`), y permite servir el pack con APIs compatibles con OpenAI y Anthropic. El autor declara que el pack completo cabe en ~146 GiB combinados de VRAM y RAM de host sin spill a SSD.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base. Como innovaciones tecnicas destacables del runtime, el motor `basalt` implementa pooling de KV unificado, cache KV en FP8, soporte de vision, tool calling y APIs compatibles con OpenAI y Anthropic, con compilacion especifica para las arquitecturas CUDA Hopper y Blackwell.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, segun el pipeline `text-generation`.
-- Capacidades de vision declaradas en la model card ("vision, tool calling").
-- Soporte de tool calling / function calling.
-- Servido mediante APIs compatibles con OpenAI (`/v1/chat/completions`) y con Anthropic Messages API.
-- Contexto largo: ejemplo de servicio con `--max-context 262144` y pooling de KV unificado.
-- Variante "uncensored": pesos densos ablacionados que reducen los rechazos del modelo base.
-- Capacidades multilingues: no disponibles (no se especifican idiomas).
-- Modo thinking: no se menciona en la informacion disponible.
+- Generacion de texto en modo conversacional y de completado.
+- Razonamiento multi-paso y agentes, con soporte de tool calling / function calling segun la model card.
+- Vision: entrada de imagenes a traves de la API compatible con OpenAI y Anthropic.
+- Contexto largo: hasta 262.144 tokens en el ejemplo de servicio local y 1M tokens en la API alojada.
+- Capacidades multilingues: no se detallan idiomas concretos en la informacion disponible.
+- Modo "uncensored": los pesos densos han sido abliterados para reducir rechazos, lo que cambia el comportamiento en consultas sensibles.
+- Compatibilidad de API: endpoints OpenAI (`/v1/chat/completions`) y Anthropic Messages.
 
 ## Casos de uso
 
-- Servicio local de asistente conversacional de contexto largo: el pack permite servir un MoE con ventana de 262.144 tokens en una sola GPU Hopper o Blackwell, adecuado para analisis de documentos extensos y conversaciones multi-turno prolongadas.
-- Procesamiento de documentos con vision: al declarar soporte de vision, puede emplearse para extraer y razonar sobre contenido de imagenes y PDFs en pipelines locales sin salida a la nube.
-- Automatizacion de agentes con tool calling: la API compatible con OpenAI permite integrarlo en frameworks de agentes que invocan funciones externas, con pooling de KV unificado para sesiones largas.
-- Sustitucion de API en entornos con requisitos de privacidad: al ejecutarse en local con licencia MIT, encaja en escenarios donde los datos no pueden salir de la infraestructura propia.
-- Investigacion sobre alineacion y comportamiento: la variante abliterada permite estudiar respuestas sin los rechazos del modelo original, util para evaluaciones de robustez y sesgos.
-- Despliegue en estaciones de trabajo con RTX PRO 6000 o RTX 5090: el autor indica que ~146 GiB de VRAM y RAM combinadas bastan, lo que habilita servir el modelo en hardware profesional de escritorio.
-- Integracion en backends compatibles con Anthropic: la API Anthropic Messages permite conectar el pack a herramientas ya construidas para ese protocolo.
+- Asistente de codigo local con contexto largo: el modelo puede mantener conversaciones sobre repositorios completos gracias a la ventana de 262.144 tokens en local y 1M en la API, con tool calling para ejecutar comandos o editar archivos.
+- Agente autonomo multi-paso: la combinacion de tool calling, vision y contexto extendido permite construir agentes que inspeccionan capturas de pantalla, llaman a herramientas y planifican tareas largas.
+- Analisis de documentos extensos: informes, contratos o expedientes de cientos de miles de tokens caben en una sola pasada sin troceado, reduciendo perdida de contexto entre fragmentos.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial largo y entrada de imagenes (por ejemplo, capturas de error) servidas mediante API compatible con OpenAI.
+- Investigacion sobre alineacion y abliteracion: el checkpoint permite estudiar el efecto de la abliteracion OBLITERATUS sobre el comportamiento del modelo en dominios sensibles, comparandolo con el pack original no abliterado de florian862-art.
+- Evaluacion de cuantizacion extrema: util para medir la degradacion de calidad de STQ a 2,14 bpw frente a variantes de 1,75 bpw y 2,75 bpw del mismo modelo base.
+- Despliegue en estacion de trabajo con una sola GPU: con 96 GiB de VRAM (RTX PRO 6000) y 192+ GiB de RAM se puede servir el modelo sin spill a SSD, lo que facilita prototipado y demos privadas.
 
 ## Benchmarks y rendimiento
 
@@ -54,45 +53,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el autor indica ~146 GiB combinados de VRAM y RAM de host para mantener todos los pesos activos sin spill a SSD. Ejemplos citados: 96 GiB de RTX PRO 6000 + 192+ GiB de RAM, o 141 GiB de H200 + 192+ GiB de RAM.
-- GPU soportadas: NVIDIA Hopper `sm_90a` (H200) y Blackwell `sm_100a` (B200), `sm_120` (RTX PRO 6000 / RTX 5090) y `sm_121` (DGX/RTX Spark).
-- GPU de consumo: si, en RTX 5090 y RTX PRO 6000, siempre que se combine con suficiente RAM de host.
-- Almacenamiento: ~279 GiB (~299 GB) en SSD NVMe rapido.
-- Despliegue: runtime `aesoteric-labs/basalt` (compilado con CMake y CUDA), servido con `bin/basalt serve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM y RAM combinadas: aproximadamente 146 GiB entre VRAM y RAM del host para mantener todos los pesos activos en memoria sin spill a SSD. Ejemplos citados: 96 GiB de RTX PRO 6000 + 192+ GiB de RAM, o 141 GiB de H200 + 192+ GiB de RAM.
+- GPU compatibles: NVIDIA Hopper `sm_90a` (H200) y Blackwell `sm_100a` (B200), `sm_120` (RTX PRO 6000 / RTX 5090) y `sm_121` (DGX / RTX Spark).
+- Almacenamiento: unos 279 GiB (~299 GB) en SSD NVMe rapido para el archivo `.basalt`.
+- No cabe en GPUs consumer de gama media; la RTX 5090 aparece como objetivo de compilacion `sm_120`, pero el requisito conjunto de VRAM y RAM del host es elevado.
+- Despliegue: motor `aesoteric-labs/basalt` compilado con `-DBASALT_MODELS=deepseek41` y `-DCMAKE_CUDA_ARCHITECTURES` segun la GPU (90 para H200, 100 para B200, 120 por defecto en x86-64). El comando `bin/basalt serve` expone APIs OpenAI y Anthropic; el ejemplo usa `--kv fp8 --max-context 262144 --max-running 8`.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Alternativa sin hardware propio: API alojada `DeepSeek-V4.1-Flash-1214-aeso` en app.aesoteric.ai, con 1M de contexto, retencion cero de datos y precios de 0,32 USD/M de entrada (0,008 USD/M en cache, descuento del 97,5 %) y 1,31 USD/M de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-Basalt-STQ (este) | no disponible (MoE) | 262.144 en ejemplo de servicio | STQ 2,14 bpw + Q5_K | MIT | Hugging Face, ~299 GB |
-| florian862-art/DeepSeek-V4.1-Flash-1017-STQ-Basalt | no disponible (MoE) | no disponible | STQ 1,75 / 2,75 bpw | MIT | Hugging Face |
-| beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw | no disponible (MoE) | no disponible | STQ 1,75 bpw | MIT | Hugging Face |
-| unsloth/DeepSeek-V4.1-Flash-1017-GGUF | no disponible (MoE) | no disponible | GGUF (UD-Q2_K_XL) | MIT | Hugging Face |
-
-Las alternativas listadas son variantes del mismo modelo base con distintas cuantizaciones y formatos; no se dispone de datos de rendimiento comparativo entre ellas.
+| aesoteric/DeepSeek-V4.1-Flash-1017-Basalt-STQ | no disponible (MoE) | 262.144 en local; 1M en API alojada | STQ 2,14 bpw, `.basalt` (~299 GB) | MIT | Hugging Face, 10.071 descargas |
+| florian862-art/DeepSeek-V4.1-Flash-1017-STQ-Basalt | no disponible (MoE) | no disponible | STQ 1,75 bpw, FullLoopCoda y 2,75 bpw, `.basalt` | MIT | Hugging Face; version no abliterada |
+| aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt | no disponible (MoE) | no disponible | STQ 2,724 bpw, `.basalt`; Ampere/Hopper/Blackwell; `--proj-edit` FP32 opcional | MIT | Hugging Face; checkpoint mas reciente |
+| beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw y 2.7bpw | no disponible (MoE) | no disponible | STQ calibrado, 1,75 y 2,7 bpw | MIT | Hugging Face |
+| unsloth/DeepSeek-V4.1-Flash-1017-GGUF | no disponible (MoE) | no disponible | GGUF Dynamic V3.1 UD-Q2_K_XL | MIT | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos del modelo base ni sobre el efecto de la abliteracion en la calidad o la seguridad de las respuestas.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documenta mitigacion especifica.
-- La cuantizacion a 2,14 bpw en los expertos puede degradar la calidad respecto al modelo en precision completa; no se aportan metricas de perdida.
-- El pack esta restringido a GPUs Hopper y Blackwell; no funciona en arquitecturas anteriores (Ampere, Ada) segun los requisitos declarados.
-- Requiere compilar un runtime especifico (`aesoteric-labs/basalt`), lo que limita la portabilidad frente a formatos como GGUF o safetensors.
-- La variante "uncensored" puede generar contenido no filtrado; debe evaluarse su idoneidad antes de usarla en produccion.
-- Licencia MIT permite uso comercial, pero se recomienda revisar `LICENSE` y `NOTICE` para la atribucion completa de los componentes upstream.
-- Idiomas soportados no documentados; el rendimiento fuera del ingles y el chino es incierto.
+- La cuantizacion a 2,14 bpw es extremadamente agresiva; no hay benchmarks publicados que cuantifiquen la perdida de calidad frente al modelo base o a variantes de mayor bpw.
+- Los pesos densos han sido abliterados (OBLITERATUS): el modelo puede producir contenido que el checkpoint original rechazaria, con implicaciones legales y de seguridad en productos comerciales.
+- La etiqueta "uncensored" no garantiza ausencia de sesgos; los sesgos del modelo base y del proceso de abliteracion no estan documentados.
+- Riesgo de alucinacion inherente a modelos de lenguaje de gran escala; no se aportan evaluaciones de fidelidad.
+- Idiomas soportados no declarados; no se puede asumir buen rendimiento fuera de los idiomas del modelo base.
+- Restricciones de hardware severas: requiere GPU Hopper o Blackwell y unos 146 GiB combinados de VRAM y RAM; no es desplegable en GPUs consumer habituales.
+- El formato `.basalt` solo es soportado por el motor `aesoteric-labs/basalt`, lo que limita la portabilidad frente a GGUF o safetensors.
+- El repositorio apunta a un checkpoint mas nuevo (1214, 2,724 bpw) con soporte para Ampere, por lo que esta ficha corresponde a una version anterior (1017) que puede quedar desactualizada.
+- La licencia MIT se aplica al paquete, pero conviene revisar el archivo NOTICE para las atribuciones de los componentes upstream (Unsloth, Sushi, heretic, basalt).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1017-Basalt-STQ
+- Repositorio Hugging Face: https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1017-Basalt-STQ
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Pack STQ upstream: https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1017-STQ-Basalt
-- Pesos ablacionados: https://huggingface.co/pqhaz/DeepSeek-V4.1-Flash-1017-heretic
-- STQ calibrado 1,75 bpw: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw
-- STQ calibrado 2,7 bpw: https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-2.7bpw
-- Repo Sushi: https://github.com/beamivalice/sushi
+- Pack STQ-Basalt original (no abliterado): https://huggingface.co/florian862-art/DeepSeek-V4.1-Flash-1017-STQ-Basalt
+- Pesos densos uncensored (heretic / OBLITERATUS): https://huggingface.co/pqhaz/DeepSeek-V4.1-Flash-1017-heretic
+- Checkpoint mas reciente (1214, 2,7 bpw): https://huggingface.co/aesoteric/DeepSeek-V4.1-Flash-1214-Uncensored-STQ-2.7bpw-Basalt
+- Expertos STQ calibrados (1,75 bpw): https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-1.75bpw
+- Expertos STQ calibrados (2,7 bpw): https://huggingface.co/beamster/DeepSeek-V4.1-Flash-1017-Sushi-STQ-2.7bpw
+- Herramienta Sushi: https://github.com/beamivalice/sushi
 - GGUF de Unsloth: https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1017-GGUF
-- Runtime Basalt (aesoteric-labs): https://github.com/aesoteric-labs/basalt
-- Runtime Basalt (jesdga95): https://github.com/jesdga95/basalt
-- API del proveedor: https://aesoteric.ai
+- Motor de inferencia basalt (aesoteric-labs): https://github.com/aesoteric-labs/basalt
+- Motor de inferencia basalt (jesdga95): https://github.com/jesdga95/basalt
+- API alojada: https://app.aesoteric.ai
+- Documentacion de la API: https://docs.aesoteric.ai

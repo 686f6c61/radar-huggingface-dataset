@@ -5,7 +5,7 @@
   "author": "scratchery",
   "url": "https://huggingface.co/scratchery/Qwen3.5-122B-A10B-OptiQ-2bit-mtp",
   "created_at": "2026-10-11T20:02:27.000Z",
-  "updated_at": "2026-12-16T17:01:55.000Z",
+  "updated_at": "2026-12-16T18:08:59.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 31,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 124635201536,
   "parameters_human": "124.64B",

@@ -2,86 +2,111 @@
 
 ## Resumen
 
-SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario shafire en Hugging Face bajo licencia Apache 2.0. El nombre indica que se trata de una variante cuantizada de un modelo de 30.000 millones de parámetros denominado SpectraMind-Q-Muse-Glimmer 1.5, orientada a inferencia local mediante herramientas compatibles con GGUF (llama.cpp, Ollama, LM Studio, entre otras).
+SpectraMind Q - Muse Glimmer 1.5 30B es una cuantizacion en formato GGUF de un fine-tuning del modelo base meta-models/Muse-Glimmer-1.5-30B, publicado por el usuario shafire (TalkToAI Research, Shafaet Brady Hussain). El modelo resuelve el problema de ejecutar un modelo de 30.000 millones de parametros en hardware de consumo: los tres GGUFs publicados (Q3_K_M, Q4_K_M y Q5_K_M) se han probado en un equipo con RTX 3050 de 8 GB de VRAM y 32 GB de RAM de sistema, repartiendo capas entre CPU y GPU mediante llama.cpp.
 
-La model card asociada está prácticamente vacía: solo contiene el campo de licencia, sin descripción de arquitectura, datos de entrenamiento, idiomas, benchmarks ni instrucciones de uso. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no consta pipeline declarado. Por todo ello, la ficha se limita a documentar lo verificable y marca como "no disponible" cualquier dato técnico no publicado.
+El fine-tuning se presenta como una variante orientada a investigacion sin censura (etiquetas "uncensored", "refusal-evaluation") y a razonamiento y matematicas. El autor publica un estudio comparativo de 64 preguntas frente a SpectraMind Q sobre Qwen4 (35B-A3B), donde la variante Q4_K_M obtiene 35/64 respuestas exactas frente a 32/64 de Qwen4 y 31/64 de la variante Q5_K_M. Es relevante ahora porque demuestra inferencia local de un modelo de 30B en GPU de gama de entrada mediante cuantizacion agresiva y offloading hibrido CPU/GPU.
 
-Su relevancia es limitada: al no existir documentación técnica ni evidencia de evaluación, no es posible recomendar el modelo para producción sin una validación independiente previa.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parámetros totales | 30B (según el nombre del repositorio; no confirmado en la model card) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (niveles de cuantización concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (modelo base Muse-Glimmer 1.5 30B; no se detalla en la informacion proporcionada) |
+| Parametros totales | 30B (segun nombre del modelo y model card; recuento no verificado por Hugging Face) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q3_K_M (15,15 GB), Q4_K_M (18,16 GB), Q5_K_M (20,77 GB) |
+| Idiomas soportados | Ingles (etiqueta "en" en la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp); repo de 54,1 GB |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card. El sufijo "30B" del nombre sugiere un modelo denso de 30.000 millones de parámetros, pero no hay confirmación de si se trata de un transformer estándar, una mezcla de expertos (MoE) u otra variante.
+No se dispone de detalles sobre la arquitectura interna del modelo base Muse-Glimmer 1.5 30B en la informacion proporcionada. La model card indica que se trata de un fine-tuning (base_model_relation: finetune) del modelo meta-models/Muse-Glimmer-1.5-30B, con actualizaciones de atencion entrenadas ("trained attention updates") incluidas en cada archivo GGUF junto con el tokenizer y la plantilla de chat. Las etiquetas mencionan LoRA, razonamiento, matematicas y computacion cuantica, lo que sugiere que el ajuste se ha realizado con tecnicas LoRA sobre dominios cientificos y de razonamiento.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el número de tokens procesados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El repositorio únicamente distribuye artefactos GGUF, lo que indica que el trabajo realizado por el autor consiste en la conversión y cuantización de pesos, no en el entrenamiento del modelo base.
+Los builds publicados son solo de texto: omiten el proyector de vision y el modelo borrador de decodificacion especulativa del modelo base. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon RLHF o DPO. El autor publica un PDF de estudio, un paquete de reproduccion y un repositorio de GitHub con los artefactos del experimento comparativo.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de lenguaje de 30B, pero no documentada ni verificada.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (el campo de idiomas no está declarado).
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible.
+- Generacion de texto conversacional en ingles (pipeline text-generation, etiqueta "conversational").
+- Razonamiento y matematicas (etiquetas "reasoning" y "mathematics").
+- Investigacion sin censura y evaluacion de rechazos (etiquetas "uncensored", "uncensored-research", "refusal-evaluation").
+- Asistencia a la investigacion (etiqueta "research-assistant").
+- Inferencia local y offline mediante llama.cpp.
+- Computacion cuantica como dominio declarado en las etiquetas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Vision y audio: no disponibles en estos builds (el proyector de vision del modelo base se omite).
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: al distribuirse en GGUF, el modelo puede cargarse con llama.cpp o Ollama en equipos con GPU de consumo o CPU con suficiente RAM, siempre que se valide su calidad previamente.
-- Prototipado de asistentes conversacionales: un modelo de 30B cuantizado permite experimentar con chat multi-turno en entornos sin acceso a la nube, aunque el contexto máximo real debe medirse antes de diseñar el producto.
-- Evaluación comparativa interna: el repositorio sirve como candidato para pruebas A/B frente a otros modelos GGUF de tamaño similar, midiendo latencia y calidad con un conjunto propio de prompts.
-- Despliegue en entornos aislados: la licencia Apache 2.0 facilita el uso en infraestructura on-premise sin restricciones comerciales, útil en sectores con requisitos de soberanía de datos.
-- Generación de texto por lotes en CPU: con cuantizaciones agresivas, puede ejecutarse en servidores sin GPU para tareas de resumen o clasificación, sujeto a validación de calidad.
-- Base para ajuste fino posterior: los pesos GGUF no son el formato ideal para entrenamiento, pero el modelo base (si está disponible en safetensors) podría servir de punto de partida para fine-tuning con LoRA.
+- Inferencia local en GPU de gama de entrada: con Q4_K_M (18,16 GB) y 16 capas descargadas a una RTX 3050 de 8 GB mas 32 GB de RAM, el modelo genera a 2,89 tokens/s con una mediana de 6,1 s por respuesta corta; adecuado para prototipos y uso personal sin conexion.
+- Evaluacion de rechazos y comportamiento sin censura: las etiquetas "refusal-evaluation" y "uncensored-research" lo orientan a estudios academicos sobre tasas de negativa en modelos abiertos, comparando respuestas con y sin ajuste.
+- Asistente de investigacion en matematicas y computacion cuantica: el ajuste LoRA declarado en estos dominios permite generar explicaciones y derivaciones tecnicas en ingles para apoyo a la investigacion.
+- Reproduccion de estudios comparativos: el autor distribuye el estudio de 64 preguntas, el paquete de reproduccion y los torrents, de modo que otros grupos pueden replicar la comparativa frente a Qwen4 35B-A3B en su propio hardware.
+- Despliegue offline en entornos aislados: al ser GGUF y funcionar con llama.cpp sin dependencias de red, encaja en estaciones de trabajo sin acceso a Internet o con requisitos de privacidad.
+- Distribucion por BitTorrent en entornos academicos: los archivos incluyen torrents con web seed de Hugging Face y enlaces a Academic Torrents, util para laboratorios con ancho de banda limitado.
+- Comparacion de cuantizaciones: los tres tamanos permiten medir el compromiso entre precision (Q5), velocidad (Q3, 3,27 tokens/s) y tamano en disco para decidir el build optimo por hardware.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Prueba local de 64 preguntas de respuesta corta, Intel Core i5-6400, Windows 11, 32 GB de RAM, RTX 3050 8 GB (los tres archivos superan la VRAM disponible; se usa offloading):
+
+| Modelo / cuantizacion | Respuestas exactas | Tokens/s | Mediana por llamada | Tamano |
+|---|---:|---:|---:|---:|
+| Muse Q Q4_K_M | 35/64 | 2,89 | 6,1 s | 18,16 GB |
+| Muse Q Q5_K_M | 31/64 | 2,07 | 8,0 s | 20,77 GB |
+| Muse Q Q3_K_M | 29/64 | 3,27 | 5,3 s | 15,15 GB |
+| SpectraMind Q sobre Qwen4 | 32/64 | no disponible | no disponible | no disponible |
+| Qwen4 35B-A3B stock | 35/64 (segun texto de la model card) | no disponible | no disponible | no disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. Como referencia orientativa para un modelo de 30B en GGUF, las cuantizaciones de 4 bits suelen requerir del orden de 18-20 GB de memoria, las de 5-6 bits entre 22 y 26 GB, y las de 8 bits alrededor de 32 GB; estas cifras son estimaciones generales, no datos publicados por el autor.
-- GPU recomendadas: no disponible. Por tamaño, encajaría en GPUs de 24 GB o más (RTX 3090/4090, A6000) con cuantizaciones de 4 bits, y en A100/H100 para cuantizaciones mayores o mayor contexto.
-- GPU de consumo: probablemente viable en RTX 4090 (24 GB) con cuantización Q4, y en RTX 3090 con las mismas condiciones; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF (por ejemplo, llama-cpp-python). vLLM y TGI no son compatibles de forma nativa con GGUF.
-- Latencia y throughput: no disponible.
+- VRAM: los tres GGUFs superan los 8 GB de una RTX 3050; el autor reparte capas entre CPU y GPU (16 capas en GPU para Q4, 14 para Q5, 19 para Q3).
+- RAM de sistema: 32 GB en la configuracion de referencia; se recomienda margen adicional para el sistema operativo, contexto y buffers.
+- GPU recomendadas: el autor solo documenta RTX 3050 8 GB; no se proporcionan recomendaciones para A100, H100 u otras GPU.
+- Cabe en GPU de consumo: si, con offloading parcial; con 24 GB de VRAM (por ejemplo RTX 4090) el Q4_K_M de 18,16 GB podria cargarse completo, aunque no se documenta.
+- Opciones de despliegue: llama.cpp (soporte explicito); etiqueta "vulkan"; el resto de motores (vLLM, Ollama, TGI) no se mencionan.
+- Latencia y throughput medidos: Q4 2,89 tokens/s y 6,1 s de mediana; Q5 2,07 tokens/s y 8,0 s; Q3 3,27 tokens/s y 5,3 s, en el equipo de referencia.
+- Los tiempos corresponden a respuestas cortas; respuestas largas y otras maquinas daran cifras distintas. Los prefijos de prompt repetidos pueden cachearse.
 
 ## Comparativa con modelos similares
 
-No hay datos de rendimiento del modelo que permitan una comparación rigurosa. A modo de referencia estructural, se comparan alternativas de tamaño y formato similares, sin afirmar superioridad de ninguna:
-
-| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (64 preguntas) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF | 30B (según nombre) | no disponible | GGUF | Apache 2.0 | Hugging Face, 0 descargas |
-| Qwen2.5-32B-Instruct-GGUF | 32B | 128K (según documentación del modelo base) | GGUF | Apache 2.0 | Amplia, múltiples cuantizaciones |
-| Gemma 2 27B IT GGUF | 27B | 8K (según documentación del modelo base) | GGUF | Gemma Terms of Use | Amplia |
-| Llama 3.1 8B Instruct GGUF | 8B | 128K (según documentación del modelo base) | GGUF | Llama 3.1 Community License | Amplia |
+| SpectraMind Q - Muse Glimmer 1.5 30B (Q4_K_M) | 30B | no disponible | 35/64 | Apache 2.0 | GGUF en Hugging Face |
+| SpectraMind Q sobre Qwen4 | no disponible | no disponible | 32/64 | no disponible | Hugging Face (shafire/SpectraMind-Q) |
+| Qwen4 35B-A3B stock | 35B totales (A3B) | no disponible | 35/64 (segun la model card) | no disponible | no disponible |
 
-Los datos de contexto y licencia de los modelos comparables provienen de su documentación pública habitual y deben verificarse en cada repositorio.
+No se dispone de mas alternativas comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: la model card no describe arquitectura, entrenamiento, idiomas ni evaluación, lo que impide conocer el comportamiento real del modelo.
-- Sesgos desconocidos: al no haber información sobre el dataset de entrenamiento, no es posible evaluar sesgos de género, raza, idioma o dominio.
-- Riesgo de alucinación: no cuantificado; sin benchmarks ni evaluaciones publicadas no hay evidencia de fiabilidad factual.
-- Contexto e idiomas sin declarar: se desconoce la ventana de contexto efectiva y si el modelo rinde correctamente en español.
-- Procedencia incierta: el autor no indica qué modelo base se cuantizó ni el método empleado, lo que dificulta la trazabilidad y la reproducción.
-- Licencia Apache 2.0: permite uso comercial, pero el autor del repositorio no puede garantizar que los pesos originales estuvieran bajo esa misma licencia si no se documenta la procedencia.
-- Repositorio sin tracción: 0 descargas y 0 likes sugieren que no ha sido validado por la comunidad.
-- Recomendación: no usar en producción sin evaluaciones propias de calidad, latencia y seguridad.
+- Solo ingles declarado; no hay soporte multilingue documentado.
+- Builds solo de texto: sin vision ni decodificacion especulativa, que si existen en el modelo base.
+- El recuento de parametros de 30B no esta verificado por Hugging Face; no debe inferirse VRAM a partir de el.
+- Riesgo de alucinacion no cuantificado; las pruebas se limitan a 64 preguntas de respuesta corta, muestra pequena y de un unico evaluador.
+- La orientacion "uncensored" implica una tasa de rechazo reducida, con posibles implicaciones de seguridad y cumplimiento en produccion.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de ajuste pueden anadir condiciones no detalladas.
+- Los tres GGUFs superan 8 GB de VRAM; en GPU de gama de entrada la latencia es de varios segundos por respuesta corta.
+- No se documentan contexto maximo, tool calling ni soporte de agentes, lo que limita su uso en pipelines complejos.
+- El estudio comparativo lo publica el propio autor del modelo; conviene replicarlo antes de tomar decisiones.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/shafire/SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo en Hugging Face: https://huggingface.co/shafire/SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- SpectraMind Q sobre Qwen4: https://huggingface.co/shafire/SpectraMind-Q
+- Paper (PDF): https://huggingface.co/shafire/SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF/resolve/main/SpectraMind-Q-Glimmer-1.5-study.pdf?download=true
+- Paquete de reproduccion: https://huggingface.co/shafire/SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF/resolve/main/muse-q-reproduction-1.0.zip?download=true
+- Zenodo: https://doi.org/10.5281/zenodo.25402902
+- Repositorio GitHub: https://github.com/ResearchForumOnline/research/tree/main/artifacts/muse-q-glimmer-qwen4-1.0
+- Academia.edu: https://www.academia.edu/184338316/Muse_Q_vs_SpectraMind_Q_on_Qwen4_Muse_Glimmer_1_5_30B_Q4_and_Q5_GGUF_versus_Qwen4_35B_A3B
+- TalkToAI Research: https://talktoai.org/research/
+- ORCID del autor: https://orcid.org/0009-0003-3420-7544
+- SHA-256: https://huggingface.co/shafire/SpectraMind-Q-Muse-Glimmer-1.5-30B-GGUF/blob/main/SHA256SUMS
+- Academic Torrents Q4: https://academictorrents.com/details/9df048ee9cf4ba701da5f82449830547247fc9bf
+- Academic Torrents Q5: https://academictorrents.com/details/3cb61ab732b0798b42a115ccbbc8b3d8d2b63d28
+- Academic Torrents Q3: https://academictorrents.com/details/f12c4091cc1e58c9e7d9ae5fc2bd55ddd0a6b6f5

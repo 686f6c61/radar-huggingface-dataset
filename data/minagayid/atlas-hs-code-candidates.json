@@ -5,7 +5,7 @@
   "author": "minagayid",
   "url": "https://huggingface.co/minagayid/atlas-hs-code-candidates",
   "created_at": "2026-12-21T06:24:22.000Z",
-  "updated_at": "2026-12-21T06:24:22.000Z",
+  "updated_at": "2026-12-21T07:12:30.000Z",
   "license": "cc0-1.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -15,6 +15,7 @@
     "ar"
   ],
   "tags": [
+    "joblib",
     "customs",
     "hs-codes",
     "text-classification",
@@ -29,8 +30,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 0,
-  "storage_human": null,
+  "storage_bytes": 150520690,
+  "storage_human": "151 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],

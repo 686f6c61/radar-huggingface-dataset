@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Androde/Synchro-femto-1.0.0",
+  "slug": "androde-synchro-femto-1-0-0",
+  "author": "Androde",
+  "url": "https://huggingface.co/Androde/Synchro-femto-1.0.0",
+  "created_at": "2026-12-21T20:34:18.000Z",
+  "updated_at": "2026-12-21T22:23:35.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr",
+    "en",
+    "code"
+  ],
+  "tags": [
+    "safetensors",
+    "french",
+    "text-generation",
+    "code",
+    "fr",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 192,
+  "trending_score": 0,
+  "parameters": 59731200,
+  "parameters_human": "59.7M",
+  "storage_bytes": 119473816,
+  "storage_human": "119 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "vaishnav-kakade01/AuraMed-8B-GGUF",
+  "slug": "vaishnav-kakade01-auramed-8b-gguf",
+  "author": "vaishnav-kakade01",
+  "url": "https://huggingface.co/vaishnav-kakade01/AuraMed-8B-GGUF",
+  "created_at": "2026-12-21T19:09:10.000Z",
+  "updated_at": "2026-12-21T23:03:24.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "medical",
+    "clinical-reasoning",
+    "qwen3",
+    "function-calling",
+    "reasoning",
+    "en",
+    "arxiv:2412.18925",
+    "base_model:vaishnav-kakade01/AuraMed-8B",
+    "base_model:quantized:vaishnav-kakade01/AuraMed-8B",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 1,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 10054061344,
+  "storage_human": "10.1 GB",
+  "context_length": 40960,
+  "base_model": "vaishnav-kakade01/AuraMed-8B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "MedQA (USMLE, 4 options)",
+      "dataset": "MedQA (USMLE, 4 options)",
+      "metric": "accuracy (full test (1273))",
+      "value": 89.47
+    },
+    {
+      "task": "MedMCQA",
+      "dataset": "MedMCQA",
+      "metric": "accuracy (seeded(1234) random 500)",
+      "value": 73.2
+    },
+    {
+      "task": "PubMedQA (PQA-L)",
+      "dataset": "PubMedQA (PQA-L)",
+      "metric": "accuracy (seeded(1234) random 500)",
+      "value": 76.8
+    },
+    {
+      "task": "BFCL V4 (non-live + live AST)",
+      "dataset": "BFCL V4",
+      "metric": "Non-Live AST Acc",
+      "value": 80.19
+    },
+    {
+      "task": "BFCL V4 (non-live + live AST)",
+      "dataset": "BFCL V4",
+      "metric": "Live Acc",
+      "value": 78.24
+    }
+  ],
+  "sources": []
+}

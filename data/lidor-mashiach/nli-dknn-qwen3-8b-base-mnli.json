@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Lidor-Mashiach/NLI-DkNN-Qwen3-8B-Base-MNLI",
+  "slug": "lidor-mashiach-nli-dknn-qwen3-8b-base-mnli",
+  "author": "Lidor-Mashiach",
+  "url": "https://huggingface.co/Lidor-Mashiach/NLI-DkNN-Qwen3-8B-Base-MNLI",
+  "created_at": "2026-12-21T22:33:29.000Z",
+  "updated_at": "2026-12-21T22:52:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-classification",
+    "natural-language-inference",
+    "nli",
+    "interpretability",
+    "deep-k-nearest-neighbors",
+    "paraphrase-robustness",
+    "seed-2134331396",
+    "en",
+    "dataset:nyu-mll/multi_nli",
+    "base_model:Qwen/Qwen3-8B-Base",
+    "base_model:finetune:Qwen/Qwen3-8B-Base",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7568417792,
+  "parameters_human": "7.57B",
+  "storage_bytes": 15148305022,
+  "storage_human": "15.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-8B-Base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Natural Language Inference",
+      "dataset": "MNLI",
+      "metric": "Test accuracy",
+      "value": 0.9132
+    }
+  ],
+  "sources": []
+}

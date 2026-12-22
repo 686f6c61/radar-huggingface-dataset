@@ -5,7 +5,7 @@
   "author": "davolu",
   "url": "https://huggingface.co/davolu/modcluster-legal-contract-reviewer",
   "created_at": "2026-12-13T00:31:58.000Z",
-  "updated_at": "2026-12-14T14:55:38.000Z",
+  "updated_at": "2026-12-21T09:08:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "pytorch",
+    "onnx",
     "legal",
     "contracts",
     "nda",
@@ -29,11 +30,13 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 275595739,
-  "storage_human": "276 MB",
+  "storage_bytes": 317835721,
+  "storage_human": "318 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

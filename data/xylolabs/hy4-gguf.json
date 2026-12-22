@@ -33,11 +33,11 @@
     "conversational"
   ],
   "likes": 3,
-  "downloads_30d": 10330,
+  "downloads_30d": 9864,
   "trending_score": 0,
   "parameters": 769907408797,
   "parameters_human": "769.91B",
-  "storage_bytes": 2474916856457,
+  "storage_bytes": 2474916653365,
   "storage_human": "2474.9 GB",
   "context_length": 1048576,
   "base_model": "tencent/Hy4",

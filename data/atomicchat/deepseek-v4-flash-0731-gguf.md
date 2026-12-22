@@ -2,53 +2,59 @@
 
 ## Resumen
 
-DeepSeek-V4-Flash-0731 es un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por DeepSeek y distribuido en formato GGUF por AtomicChat. Cuenta con 284.334.567.511 parámetros totales y 13B activos por token, con 43 capas, 256 expertos enrutados (6 activos), un experto compartido, una longitud de contexto de 1M tokens y un vocabulario de 129.280 tokens. El modelo está entrenado con quantization-aware training (QAT): el checkpoint oficial ya almacena los expertos enrutados en MXFP4 y el resto en FP8 o BF16.
+DeepSeek-V4-Flash-0731-GGUF es la version cuantizada en formato GGUF del modelo DeepSeek-V4-Flash-0731, un modelo de lenguaje de tipo mixture of experts (MoE) desarrollado por DeepSeek y cuantizado por AtomicChat para su ejecucion local con llama.cpp. El modelo original cuenta con 284.334.567.511 parametros totales, de los cuales 13B estan activos por token, 43 capas, 256 expertos enrutados con 6 activos, un experto compartido, una longitud de contexto de 1M tokens y un vocabulario de 129.280 tokens.
 
-Esta ficha corresponde a la cuantización GGUF publicada por AtomicChat, que ofrece una escalera de cuantizaciones desde AD-BF16 (el peso original en contenedor GGUF, 162,1 GB) hasta AD-IQ1_M (70,2 GB, 1,81 bits por peso de experto). La relevancia de esta publicación radica en que permite ejecutar un modelo MoE de 284B en hardware mucho más modesto que el requerido por el checkpoint original, con métricas de degradación medidas (perplejidad, KLD, coincidencia top-1) para cada nivel de compresión. El modelo base está pensado para generación de texto conversacional en inglés y chino.
+La particularidad principal de este checkpoint es que fue entrenado con quantization-aware training (QAT): los pesos oficiales ya almacenan los expertos enrutados en MXFP4 (4,25 bits) y el resto en FP8 o BF16. Por ello, las cuantizaciones de AtomicChat no parten de un modelo en BF16 completo, sino de un modelo que ya ha sido entrenado a 4 bits, lo que condiciona la escalera de cuantizaciones disponibles (desde AD-BF16 sin perdida hasta AD-IQ1_M de ~1,8 bits por peso de experto).
+
+Es relevante ahora porque permite ejecutar un modelo de 284B parametros en hardware local mediante cuantizaciones de 70-160 GB, con datos publicados de perplejidad, divergencia KL y coincidencia top-1 frente a la referencia sin perdida, lo que facilita decisiones informadas sobre el compromiso calidad/tamano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) |
+| Arquitectura | Mixture of experts (MoE), transformer, 43 capas, 256 expertos enrutados con 6 activos y 1 experto compartido |
 | Parametros totales | 284.334.567.511 |
 | Parametros activos | 13B por token |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | AD-BF16, AD-MXFP4, AD-IQ3 (M_XL, M, S, XS, XXS), AD-IQ2 (M, S_XL, S, XS, XXS), AD-IQ1 (M_XL, M) |
+| Tipos de cuantizacion | GGUF: AD-BF16, AD-MXFP4, AD-IQ3_M_XL, AD-IQ3_M, AD-IQ3_S, AD-IQ3_XS, AD-IQ3_XXS, AD-IQ2_M, AD-IQ2_S_XL, AD-IQ2_S, AD-IQ2_XS, AD-IQ2_XXS, AD-IQ1_M_XL, AD-IQ1_M |
 | Idiomas soportados | en, zh |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
+| Vocabulario | 129.280 tokens |
+| Modelo base | deepseek-ai/DeepSeek-V4-Flash-0731 |
+| Tamano del repositorio | 1236,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer MoE de 43 capas con 256 expertos enrutados, de los cuales 6 se activan por token, más un experto compartido. El vocabulario tiene 129.280 tokens. El checkpoint oficial fue entrenado con quantization-aware training: los expertos enrutados ya se almacenan en MXFP4 (4,25 bits por peso de experto) y el resto del modelo en FP8 o BF16. Esto implica que el modelo fue entrenado en 4 bits y no tiene precisión sobrante que perder: los errores por debajo de 3 bits crecen más rápido que en un modelo entrenado en BF16.
+El modelo es un transformer de tipo mixture of experts con 43 capas, 256 expertos enrutados de los cuales 6 se activan por token, y un experto compartido. El modelo base fue sometido a quantization-aware training: el checkpoint oficial almacena los expertos enrutados en MXFP4 (4,25 bits por peso de experto) y el resto de pesos en FP8 o BF16. Los expertos representan aproximadamente el 96% de los parametros del modelo.
 
-La cuantización GGUF de AtomicChat es una repackaging verificada byte a byte del checkpoint original en el caso de AD-BF16, y una escalera de cuantizaciones con imatrix para los niveles inferiores. Los nombres siguen el número real de bits medios por peso de experto, no una clase de tamaño: por ejemplo, AD-IQ2_M a 2,79 bits carga el mismo presupuesto de expertos que otros publicadores etiquetan como IQ3_XXS. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO.
+Esta caracteristica tiene una consecuencia tecnica importante documentada por AtomicChat: al haber sido entrenado a 4 bits, el modelo no dispone de precision sobrante que sacrificar. Por eso la cuantizacion AD-BF16 no es una cuantizacion de "alta precision" en el sentido habitual, sino los pesos originales dentro de un contenedor GGUF verificados byte a byte. Por debajo de 3 bits los errores crecen mas rapido que en un modelo entrenado en BF16. La model card no proporciona el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y chino.
-- Razonamiento multi-turno con contexto de hasta 1M tokens.
-- Soporte de tool calling y function calling: el template de chat actualizado (28 Oct 2026) mantiene el razonamiento de turnos anteriores en el prompt a través de llamadas a herramientas y hace llegar el parámetro `reasoning_effort` al modelo.
-- Modo de razonamiento configurable mediante `reasoning_effort`.
-- Capacidades multilingües limitadas a inglés y chino según los metadatos del modelo.
-- No se dispone de información sobre capacidades de visión, audio o generación de código específica más allá de las capacidades generales de generación de texto.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento multi-turno con soporte de etiquetas think: la plantilla de chat actualizada (28 de octubre de 2026) conserva el razonamiento de turnos anteriores en el prompt a traves de llamadas a herramientas y permite controlar `reasoning_effort`.
+- Soporte de tool calling y function calling, con preservacion del razonamiento entre llamadas a herramientas segun el encoder de referencia de DeepSeek.
+- Capacidad de agentes y razonamiento multi-paso, derivada del soporte de tool calling y del razonamiento persistente entre turnos.
+- Contexto largo de hasta 1M tokens, adecuado para documentos extensos y conversaciones de muchas interacciones.
+- Capacidades multilingues limitadas a ingles y chino segun los metadatos del modelo.
+- Capacidad de vision, audio o multimodal: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 1M tokens, manteniendo el historial completo de la interacción sin truncar.
-- Asistentes de código en producción: soporta tool calling y puede integrarse en pipelines de CI/CD para revisión de código, generación de parches y explicación de errores, con la ventaja de que la cuantización IQ2_M (104 GB) reduce los requisitos de hardware frente al checkpoint original.
-- Análisis de documentos extensos: con 1M tokens de contexto, el modelo puede procesar libros completos, expedientes o bases de código enteras en una sola pasada, útil para resumen y extracción de información.
-- Agentes autónomos multi-paso: el soporte de tool calling y la persistencia del razonamiento entre llamadas a herramientas permiten construir agentes que encadenan acciones con estado.
-- Despliegue local en estaciones de trabajo con GPU de gran memoria: la escalera de cuantizaciones permite elegir el nivel de compresión según la VRAM disponible, desde AD-BF16 (162,1 GB) hasta AD-IQ1_M (70,2 GB).
-- Servicios de generación de texto en inglés y chino: el modelo está orientado a conversación en ambos idiomas, adecuado para productos bilingües en esos mercados.
-- Evaluación e investigación de cuantización: la publicación incluye métricas de perplejidad, KLD y coincidencia top-1 por nivel, útil para estudiar el impacto de la compresión en modelos entrenados con QAT.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a su ventana de 1M tokens, manteniendo el historial de razonamiento entre llamadas a herramientas sin perder informacion relevante.
+- Generacion de codigo en produccion: el soporte de tool calling y el razonamiento persistente entre llamadas permiten integrarlo en pipelines de CI/CD donde el modelo invoque herramientas de compilacion, tests o linters y conserve el contexto de cada paso.
+- Agentes autonomos de varios pasos: con `reasoning_effort` configurable y tool calling, puede orquestar tareas de investigacion o automatizacion que requieran encadenar varias llamadas a APIs externas.
+- Analisis de documentos extensos en ingles o chino: la ventana de 1M tokens permite procesar contratos, informes o bases de codigo completas sin fragmentacion agresiva.
+- Asistentes de programacion locales: las cuantizaciones AD-IQ2_M (104 GB) y AD-IQ1_M (70,2 GB) permiten ejecutar el modelo en estaciones de trabajo con GPU de gran memoria, ofreciendo un asistente de codigo con razonamiento y tool calling sin depender de APIs externas.
+- Traduccion y generacion bilingue ingles-chino: el modelo cubre ambos idiomas de forma nativa, adecuado para documentacion tecnica o soporte bilingue.
+- Prototipado de agentes con razonamiento explicito: la preservacion de las etiquetas think entre turnos facilita depurar y auditar el razonamiento del modelo en flujos de agentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card incluye métricas de calidad de cuantización medidas sobre wikitext-2:
+AtomicChat publica una tabla de calidad frente a tamano medida con perplejidad en wikitext-2, divergencia KL media frente a la referencia sin perdida (AD-BF16), coincidencia top-1 y variacion RMS de probabilidad:
 
-| Quant | Tamano | Bits por experto | PPL | Mean KLD | Top-1 match | Δp RMS |
+| Cuantizacion | Tamano | Bits por experto | PPL | KLD media | Top-1 match | Delta p RMS |
 |---|---:|---:|---:|---:|---:|---:|
 | AD-BF16 | 162,1 GB | 4,25 | 4,5289 | 0 | 100,000% | 0,000% |
 | AD-MXFP4 | 154,5 GB | 4,25 | 4,5446 | 0,1564 | 87,369% | 12,686% |
@@ -65,40 +71,46 @@ No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) 
 | AD-IQ1_M_XL | 72,8 GB | 1,89 | 6,1786 | 0,5351 | 75,162% | 24,695% |
 | AD-IQ1_M | 70,2 GB | 1,81 | 6,3813 | 0,5641 | 74,547% | 25,253% |
 
-PPL es la perplejidad sobre wikitext-2; Mean KLD mide la divergencia de la distribución de salida respecto a la referencia sin pérdida; Top-1 match es la frecuencia con la que elige el mismo siguiente token que la referencia; Δp RMS es el desplazamiento de confianza en puntos porcentuales. La model card advierte de que los valores absolutos no son comparables con los publicados por otros autores, ya que distintos corpus y longitudes de contexto los desplazan decenas de por ciento.
+La model card advierte de que los valores absolutos no son comparables con los publicados por otros autores (distintos corpus y longitudes de contexto los alteran en decenas de puntos porcentuales), pero los valores relativos dentro de la tabla si lo son. Tambien incluye una comparativa frente a otros publicadores, aunque el contenido de esa tabla esta truncado en la informacion disponible. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 70,2 GB (AD-IQ1_M) y 162,1 GB (AD-BF16) solo para los pesos, más overhead de contexto KV (el contexto de 1M tokens requiere memoria adicional significativa).
-- GPU recomendadas: para AD-BF16, configuraciones multi-GPU de 80 GB (A100/H100) o superiores; para niveles IQ2/IQ3, GPUs de 80-96 GB o configuraciones de dos GPUs de 48 GB.
-- No cabe en GPU consumer de una sola tarjeta (RTX 4090 con 24 GB) en ningún nivel de cuantización; requeriría offloading a CPU/RAM o configuraciones multi-GPU.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF), Atomic Chat, y servidores compatibles con endpoints según los tags del repositorio.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: entre 70,2 GB (AD-IQ1_M) y 162,1 GB (AD-BF16), segun la cuantizacion elegida; a ello hay que sumar la memoria del contexto KV, que con 1M tokens puede ser considerable.
+- GPU recomendadas: para las cuantizaciones de mayor tamano (AD-BF16, AD-MXFP4, AD-IQ3_M_XL) se requiere hardware multi-GPU de clase A100 80 GB o H100 80 GB; para AD-IQ2_M (104 GB) o AD-IQ1_M (70,2 GB) hace falta al menos una configuracion con 80-128 GB de VRAM agregada.
+- Cabe en consumer GPU: no en una unica RTX 4090 (24 GB); seria necesario repartir el modelo entre varias GPU o usar offload a RAM del sistema, con la penalizacion de latencia correspondiente.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF); la model card menciona tambien Atomic Chat como cliente recomendado; no se confirma soporte de vLLM, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para una comparativa con modelos de la misma categoría. La model card menciona que la escalera de cuantizaciones se midió contra otros publicadores en un mismo harness, pero los números de esos otros publicadores no están incluidos en la información disponible. Como referencia interna del propio ecosistema, la model card enlaza DeepSeek-V4.1-Flash-1214 y DeepSeek-V4.1-Flash-1214-Uncensored como versiones más recientes.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DeepSeek-V4-Flash-0731-GGUF (AtomicChat) | 284B totales, 13B activos | 1M | MIT | GGUF | Cuantizaciones desde AD-BF16 (162,1 GB) hasta AD-IQ1_M (70,2 GB) |
+| DeepSeek-V4.1-Flash-1214-GGUF (AtomicChat) | no disponible | no disponible | no disponible | GGUF | Version mas reciente citada en la model card |
+| DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF (AtomicChat) | no disponible | no disponible | no disponible | GGUF | Variante uncensored de la version 1214 |
+
+No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas; como modelo generativo de texto, existe riesgo inherente.
-- Limitaciones de idioma: solo inglés y chino según los metadatos; no se garantiza rendimiento en castellano.
-- Restricciones de licencia: MIT, permite uso comercial con atribución y sin garantías.
-- Caveat crítico de cuantización: el modelo fue entrenado en 4 bits (QAT), por lo que no tiene precisión sobrante; los errores por debajo de 3 bits crecen más rápido que en modelos entrenados en BF16. En AD-IQ1_M la coincidencia top-1 cae al 74,5% y la perplejidad sube a 6,38 frente a 4,53 de la referencia.
-- El contexto de 1M tokens implica un coste de memoria KV muy elevado; en la práctica, la ventana efectiva estará limitada por la VRAM disponible.
-- El template de chat se actualizó el 28 Oct 2026; es necesario redescargar el primer archivo de cada nivel (`*-00001-of-*`) para obtener el template corregido.
-- AD-BF16 no es una cuantización de "alta precisión" en el sentido habitual: es el peso original en contenedor GGUF, ya que los expertos están en MXFP4 de origen.
+- El modelo base fue entrenado con QAT a 4 bits; las cuantizaciones por debajo de 3 bits degradan la calidad mas rapido que en modelos entrenados en BF16. La tabla de calidad/tamano muestra caidas notables de coincidencia top-1 (hasta 74,5% en AD-IQ1_M) y aumentos de KLD superiores a 0,5 nats.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano u otros idiomas no esta documentado.
+- La model card no detalla sesgos conocidos, datos de entrenamiento ni evaluaciones de seguridad, por lo que existe riesgo de alucinacion y sesgos no caracterizados en produccion.
+- El contexto de 1M tokens implica un consumo elevado de memoria KV que puede reducir drasticamente la longitud efectiva en configuraciones de VRAM ajustada.
+- La cuantizacion mas pequena (AD-IQ1_M, 70,2 GB) presenta una perplejidad de 6,38 frente a 4,53 de la referencia sin perdida, lo que supone una degradacion sustancial de calidad.
+- Aunque la licencia es MIT, conviene verificar las condiciones del modelo base y de los pesos originales de DeepSeek antes de un uso comercial.
+- La model card indica que el 28 de octubre de 2026 se actualizo la plantilla de chat embebida; es necesario volver a descargar el primer fichero de cada rung (`*-00001-of-*`) para obtener la version actualizada.
+- El repositorio ocupa 1236,4 GB, por lo que descargar todas las cuantizaciones es impracticable; conviene seleccionar solo la cuantizacion deseada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AtomicChat/DeepSeek-V4-Flash-0731-GGUF
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4-Flash-0731
-- Guía de ejecución local: https://atomic.chat/blog/guides/how-to-run-deepseek-v4-flash-locally
+- Modelo base: deepseek-ai/DeepSeek-V4-Flash-0731 (no se proporciona URL directa en la informacion disponible)
+- Guia de ejecucion local: https://atomic.chat/blog/guides/how-to-run-deepseek-v4-flash-locally
 - Atomic Chat: https://atomic.chat/
-- Discord: https://discord.gg/8wGSsvmg4V
-- GitHub Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
-- X (Twitter): https://x.com/atomic_chat_hq
-- Versión más reciente (Flash 1214): https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF
-- Versión más reciente uncensored: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
-- API de Flash 1214 Uncensored: https://aimlapi.com/deepseek-v4-1-flash-1214-uncensored
+- Discord de AtomicChat: https://discord.gg/8wGSsvmg4V
+- Repositorio GitHub de Atomic Chat: https://github.com/AtomicBot-ai/Atomic-Chat
+- Perfil en X de AtomicChat: https://x.com/atomic_chat_hq
+- Version posterior DeepSeek-V4.1-Flash-1214-GGUF: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-GGUF
+- Version posterior uncensored: https://huggingface.co/AtomicChat/DeepSeek-V4.1-Flash-1214-Uncensored-GSQ-RCO-GGUF
+- API uncensored citada en la model card: https://aimlapi.com/uncensored-ai-api

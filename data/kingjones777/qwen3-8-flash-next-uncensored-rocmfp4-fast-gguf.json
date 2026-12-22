@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.8-Flash-Next-Uncensored-ROCmFP4-FAST-GGUF",
   "created_at": "2026-08-27T15:04:01.000Z",
-  "updated_at": "2026-12-20T20:52:43.000Z",
+  "updated_at": "2026-12-21T13:08:24.000Z",
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "text-generation",
@@ -30,7 +30,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 10,
+  "likes": 11,
   "downloads_30d": 1690,
   "trending_score": 0,
   "parameters": 176943899520,

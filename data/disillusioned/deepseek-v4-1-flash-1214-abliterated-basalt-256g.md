@@ -2,115 +2,109 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-abliterated-Basalt-256G es un empaquetado en formato Basalt v3 de un modelo MoE de DeepSeek, derivado de la release GGUF "abliterated" de OrcaRouter, que a su vez parte de los pesos base de DeepSeek-V4.1-Flash-1214. El autor del repositorio es disillusioned y el objetivo es ofrecer una variante de precisión mixta (etiquetada 256G) ejecutable en una GPU de consumo mediante offload dinámico de expertos desde NVMe.
+DeepSeek-V4.1-Flash-1214-abliterated-Basalt-256G es un empaquetado en formato Basalt v3 del modelo DeepSeek-V4.1-Flash-1214 en su variante "abliterated" (con el comportamiento de rechazo reducido), publicado por el usuario disillusioned. El modelo original lo desarrolla DeepSeek y la variante abliterada en GGUF la produce OrcaRouter; este repositorio la convierte a un único archivo `.basalt` de 347,06 GB con pesos en precisión mixta y una tabla Engram de 110,6 GB en cuantización IQ4_NL. Es un modelo solo de texto: se omiten los pesos de visión y de DSpark.
 
-El paquete es solo texto: incluye tokenizador, plantilla de chat y una tabla Engram de n-gramas de 110,6 GB en cuantización IQ4_NL, mientras que los pesos de visión y DSpark se han omitido. La reducción de comportamiento de rechazo ("abliteration") la realizó OrcaRouter sobre el modelo original; el pack de Basalt se limita a convertir y verificar esa release.
-
-Su relevancia práctica es que demuestra inferencia de un MoE grande con presupuesto de memoria muy ajustado (15,6 GiB en GPU, 7,8 GiB en RAM y 195,8 GiB de expertos respaldados por NVMe) sobre una RTX 5090 de 32 GB, con un rendimiento medido de 6,86-8,00 tok/s en decodificación. Es material de investigación, no un modelo listo para producción.
+La relevancia de este paquete es de infraestructura más que de modelado: demuestra la ejecución de un modelo MoE de gran tamaño en una GPU de consumo (RTX 5090 con 32 GB de VRAM) y 64 GB de RAM de sistema, descargando expertos en caliente desde una NVMe PCIe 5.0. El objetivo de memoria indicado por el autor, "256G", se refiere a la configuración de OrcaRouter y no al tamaño en disco.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con tabla Engram de n-gramas; pesos en precisión mixta |
+| Arquitectura | MoE (Mixture of Experts) de tipo transformer, con tabla Engram de n-gramas; formato de pesos Basalt v3 con precisión mixta |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens configurados (no probado a longitud completa) |
-| Tipos de cuantizacion | Expertos enrutados: IQ2_S, IQ3_XXS, IQ3_S, MXFP4; tabla Engram en IQ4_NL; KV cache en FP8 |
-| Idiomas soportados | en, zh |
+| Longitud de contexto | 131.072 tokens configurados en el ejemplo de arranque (no probado a longitud completa) |
+| Tipos de cuantizacion | Precisión mixta para expertos enrutados: IQ2_S, IQ3_XXS, IQ3_S y MXFP4; tabla Engram en IQ4_NL (110,6 GB); KV cache en FP8 en el ejemplo de despliegue |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | MIT |
-| Formato de pesos | Basalt (.basalt); origen en GGUF |
-| Tamano del repositorio | 347,1 GB (archivo único de 347,06 GB) |
-| Libreria | basalt (Basalt 0.8.0) |
-| Modelo base | orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF |
+| Formato de pesos | Basalt (`.basalt`, archivo único de 347,06 GB); el modelo base está en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de tipo mixture of experts con pesos en precisión mixta: los expertos enrutados se almacenan en cuatro formatos de cuantización distintos (IQ2_S, IQ3_XXS, IQ3_S y MXFP4) y se leen bajo demanda desde NVMe según qué expertos active cada token. Adicionalmente incorpora una tabla Engram de n-gramas de 110,6 GB cuantizada en IQ4_NL, que en la máquina de pruebas excede la RAM disponible (64 GB) y se lee desde disco solapada con otras operaciones.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con precisión mixta en los expertos enrutados. El empaquetado Basalt distribuye los pesos en tres niveles: 15,6 GiB en GPU, 7,8 GiB en RAM y 195,8 GiB de expertos respaldados en NVMe que se leen bajo demanda. Además incorpora una tabla Engram (modelo de n-gramas) de 110,6 GB en IQ4_NL que, en la máquina de pruebas, excede por sí sola los 64 GB de RAM disponibles.
 
-No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO; la model card no los documenta. La innovación destacable del empaquetado es el esquema de colocación de memoria de Basalt: 15,6 GiB de pesos en GPU, 7,8 GiB en RAM y 195,8 GiB de expertos en NVMe, con presupuesto configurable de expertos residentes en host (`--resident-budget-gib`) y reserva de RAM (`--ram-reserve-mib`). La variante "abliterated" proviene de OrcaRouter, que redujo el comportamiento de rechazo del modelo base; no se detalla la técnica empleada.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo original. La variante "abliterated" de OrcaRouter reduce el comportamiento de rechazo del modelo base; OrcaRouter atribuye a Unsloth el port de la plantilla de chat. El paquete incluye tokenizador y plantilla de chat, y omite explícitamente los pesos de visión y DSpark, por lo que es estrictamente solo texto.
 
 ## Capacidades
 
-- Generación de texto en inglés y chino; el paquete es solo texto (sin visión ni audio, ya que los pesos de visión y DSpark se omiten).
-- Razonamiento con modo "thinking" desactivable; las pruebas locales se ejecutaron con thinking off.
-- Llamada a herramientas (tool calling) y recuperación tras errores de herramienta: 5/5 y 2/2 en las comprobaciones locales con fixtures.
-- Salida estructurada: JSON (2/2) y esquemas (1/1) en las pruebas locales.
-- Seguimiento de instrucciones (2/2) y precisión de respuesta (5/6) en un conjunto reducido de 18 peticiones.
-- Procesamiento de entradas largas: se probó una petición de prefill de 5.015 tokens con resultado correcto.
-- No hay evidencia publicada de capacidades de agente multi-paso más allá de las pruebas de tool calling con fixtures.
+- Generación de texto en inglés y chino.
+- Razonamiento de varios pasos y modo "thinking", desactivable (los benchmarks del autor se midieron con thinking off).
+- Llamada a herramientas (tool calling) y recuperación tras errores de herramienta: 5/5 y 2/2 en las comprobaciones locales del autor.
+- Salida estructurada en JSON y cumplimiento de esquemas: 2/2 en JSON y 1/1 en schema.
+- Seguimiento de instrucciones: 2/2 en las pruebas locales.
+- Prefill de entradas largas (se probó una petición de 5.015 tokens).
+- Sin capacidades de visión ni audio: los pesos multimodales se omitieron en este empaquetado.
 
 ## Casos de uso
 
-- Investigación sobre alineación y rechazo: el modelo permite estudiar el efecto de la abliteración en un MoE grande, comparando respuestas con la versión original de DeepSeek-V4.1-Flash-1214 en condiciones controladas (greedy, seed fijo).
-- Evaluación de inferencia con offload NVMe: sirve como banco de pruebas para medir latencia y throughput de Basalt con expertos respaldados por disco en hardware de consumo (RTX 5090 + 64 GB RAM + NVMe PCIe 5.0).
-- Experimentos de cuantización mixta: al combinar IQ2_S, IQ3_XXS, IQ3_S y MXFP4 en distintos expertos, permite analizar el impacto de cada formato en calidad y velocidad de decodificación.
-- Generación de texto en inglés y chino en entornos de laboratorio: con 131.072 tokens de contexto configurados, es adecuado para tareas de resumen o análisis de documentos largos siempre que se acepte el rendimiento de 6,86-8,00 tok/s.
-- Pruebas de salida estructurada y tool calling: los resultados locales (JSON 2/2, schema 1/1, tool calls 5/5) lo hacen utilizable para validar pipelines de function calling antes de migrar a un modelo de producción.
-- Estudio de la tabla Engram: la tabla de n-gramas de 110,6 GB en IQ4_NL permite investigar el impacto de este componente en la perplejidad y en el coste de lectura desde disco.
+- Inferencia local de un MoE grande en hardware de consumo: con una RTX 5090 de 32 GB, 64 GB de RAM y una NVMe PCIe 5.0, el paquete arranca con 15,6 GiB en GPU y 7,8 GiB en RAM, leyendo el resto de expertos desde disco. Es adecuado para experimentación y evaluación en un único equipo.
+- Asistentes de código con salida estructurada: las comprobaciones locales de JSON (2/2), schema (1/1) y tool calls (5/5) indican que el modelo puede integrarse en pipelines que exigen respuestas parseables.
+- Agentes con uso de herramientas: el soporte de tool calling y de recuperación tras fallos de herramienta permite construir bucles de agente multi-paso, aunque a 6,86 tok/s en código conviene reservarlo a tareas por lotes.
+- Procesamiento de documentos largos en inglés o chino: el contexto configurado de 131.072 tokens permite resumir o extraer información de entradas extensas, con la cautela de que no se ha validado a longitud completa.
+- Investigación sobre alineación y comportamiento de rechazo: al ser una variante abliterated, sirve para estudiar cómo cambia la tasa de rechazo y la calidad de respuesta respecto al modelo original.
+- Evaluación de infraestructura de offload: útil para medir el impacto de la lectura de expertos desde NVMe y de la tabla Engram en RAM sobre la latencia y el throughput.
+- Generación de texto en entornos sin conexión: al ejecutarse con Basalt de forma local, encaja en despliegues aislados donde no se puede depender de una API externa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos son mediciones locales de Basalt 0.8.0 con un cliente, un warmup, KV en FP8, decodificación greedy, seed 42 y thinking off; el throughput es la mediana de cinco peticiones en streaming de 128 tokens:
+El autor publica mediciones locales de inferencia con Basalt 0.8.0 (un cliente, un warmup, KV en FP8, decodificación greedy, semilla 42, thinking off; mediana de cinco peticiones de 128 tokens en streaming):
 
-| Workload | Trials validos | Decode (tok/s) | TTFT (s) |
+| Carga | Pruebas validas | Decode (tok/s) | TTFT (s) |
 |---|---:|---:|---:|
-| Prose | 5/5 | 8,00 [5,67-8,25] | 5,30 |
-| Code | 5/5 | 6,86 [4,10-7,84] | 5,84 |
+| Prosa | 5/5 | 8,00 [5,67–8,25] | 5,30 |
+| Código | 5/5 | 6,86 [4,10–7,84] | 5,84 |
 
-Comprobaciones funcionales locales (18 peticiones, límite de 128 tokens, tool calls con fixtures nunca ejecutados):
+Comprobaciones funcionales locales (18 peticiones, límite de 128 tokens):
 
-| Check | 256G |
+| Comprobacion | Resultado |
 |---|---:|
-| Answer accuracy | 5/6 |
-| Instruction following | 2/2 |
+| Precisión de respuesta | 5/6 |
+| Seguimiento de instrucciones | 2/2 |
 | JSON | 2/2 |
 | Schema | 1/1 |
 | Tool calls | 5/5 |
-| Tool recovery | 2/2 |
+| Recuperación de herramienta | 2/2 |
 | Total | 17/18 |
 
-Escenarios teóricos con la tabla Engram completa en RAM (no medidos, con ahorros ilustrativos de 1 ms y 5 ms por token): Prose pasaría de 8,00 a 8,07 y 8,34 tok/s; Code de 6,86 a 6,91 y 7,10 tok/s. El autor advierte que no se pudo ejecutar un benchmark completo emparejado ni reproducir la calidad, rechazo y caveats del modelo upstream.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la información disponible. El propio autor advierte que no pudo confirmar el rendimiento de la suite completa ni reproducir las puntuaciones de calidad, rechazo y caveats del modelo original.
 
 ## Requisitos de hardware
 
-- Configuración probada: NVIDIA GeForce RTX 5090 con 32 GB de VRAM (Blackwell, SM 120), 64 GB de RAM de sistema y Samsung 9100 PRO de 2 TB en NVMe PCIe 5.0 para almacenamiento y lectura de expertos bajo demanda.
-- Colocación de pesos al arranque en Basalt 0.8.0: 15,6 GiB en GPU, 7,8 GiB en RAM y 195,8 GiB de expertos respaldados por NVMe (sin contar KV cache ni buffers temporales).
-- Presupuesto de host configurable: el ejemplo usa `--resident-budget-gib 8` y `--ram-reserve-mib 6144`; la memoria libre determina cuántos expertos se leen desde NVMe.
-- No cabe en GPU de consumo sin offload: requiere almacenamiento NVMe de alta velocidad (se recomienda PCIe 5.0) y al menos 64 GB de RAM para el esquema probado.
-- Despliegue: Basalt 0.8.0 (release oficial, sin compilación desde fuentes), con driver NVIDIA compatible, cuBLAS 13 y `uv`. El servidor se lanza con `./bin/basalt serve --model ... --kv fp8 --max-context 131072`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput medidos: TTFT mediano de 5,30 s (prosa) y 5,84 s (código); decodificación de 8,00 y 6,86 tok/s. En una petición Basalt esperó 30 s a que hubiera RAM libre, y los tiempos de primer token individuales pueden superar las medianas.
+- VRAM: 15,6 GiB de pesos en GPU en la configuración de arranque de 256G, más KV cache y buffers temporales.
+- RAM: 7,8 GiB de pesos en RAM más la reserva configurada (6 GiB en el ejemplo) y la tabla Engram de 110,6 GB, que excede los 64 GB de la máquina de pruebas.
+- Almacenamiento: 347,06 GB para el archivo `.basalt`; en las pruebas, SSD NVMe Samsung 9100 PRO de 2 TB sobre PCIe 5.0.
+- GPU probada: NVIDIA GeForce RTX 5090 de 32 GB (Blackwell, SM 120). No hay datos de otras GPU.
+- Despliegue: Basalt 0.8.0 (servidor con `basalt serve`, `--kv fp8`, `--max-context 131072`), con driver NVIDIA compatible, cuBLAS 13 y `uv`. No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: 8,00 tok/s en prosa y 6,86 tok/s en código; TTFT de 5,30 s y 5,84 s respectivamente. El autor indica que Basalt esperó 30 segundos por RAM libre antes de una petición y que los tiempos de primer token individuales pueden superar las medianas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-abliterated-Basalt-256G | no disponible | 131.072 configurados | 6,86-8,00 tok/s en RTX 5090 con offload NVMe | MIT | Hugging Face (formato Basalt) |
-| orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF | no disponible | no disponible | no disponible | no disponible | Hugging Face (GGUF) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | MIT | Hugging Face (pesos base) |
+| DeepSeek-V4.1-Flash-1214-abliterated-Basalt-256G | no disponible | 131.072 configurados | Basalt (`.basalt`, 347,06 GB) | MIT | Solo texto; expertos en IQ2_S/IQ3_XXS/IQ3_S/MXFP4; tabla Engram IQ4_NL |
+| orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF | no disponible | no disponible | GGUF | MIT (según modelo base) | Modelo base de este paquete; incluye pesos de visión y DSpark |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | MIT | Pesos originales sin abliterar |
 
-No se dispone de datos de parámetros, contexto ni benchmarks de las dos alternativas en la información proporcionada, por lo que la comparación cuantitativa no es posible.
+No se dispone de datos de parámetros, contexto ni benchmarks del modelo original ni de la variante GGUF en la información proporcionada, por lo que la comparativa se limita a formato, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": OrcaRouter redujo el comportamiento de rechazo, por lo que puede generar contenido dañino. El autor lo etiqueta explícitamente como uso de investigación y exige salvaguardas antes de cualquier despliegue.
-- Solo texto: los pesos de visión y DSpark se han omitido en este empaquetado.
-- Idiomas limitados a inglés y chino; no hay evidencia de rendimiento en castellano.
-- El límite de contexto de 131.072 tokens está configurado pero no se ha probado a longitud completa.
-- Rendimiento muy bajo para uso interactivo: 6,86-8,00 tok/s y TTFT de más de 5 s en la configuración probada; además, la espera por RAM libre puede añadir decenas de segundos.
-- La tabla Engram de 110,6 GB excede los 64 GB de RAM de la máquina de pruebas, lo que introduce lecturas desde disco cuyo coste no se aisló en los logs.
-- Las comprobaciones funcionales (17/18) son un conjunto reducido de 18 peticiones con fixtures; el propio autor advierte que no establecen paridad con benchmarks ni reproducen las métricas de calidad, rechazo y caveats del modelo upstream.
-- Requiere hardware y software específicos (Basalt 0.8.0, cuBLAS 13, NVMe PCIe 5.0); no hay soporte documentado en otros motores de inferencia.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; la única métrica es 5/6 en precisión de respuesta sobre 6 preguntas.
-- Licencia MIT heredada de los pesos base de DeepSeek; el uso comercial está permitido por la licencia, pero el comportamiento del modelo abliterated puede incumplir políticas de uso aceptable de plataformas de despliegue.
+- Modelo abliterated: OrcaRouter redujo el comportamiento de rechazo, por lo que puede generar contenido dañino. El autor recomienda revisar las notas de uso de la fuente y aplicar salvaguardas antes de desplegarlo.
+- Uso de investigación: la model card lo etiqueta explícitamente como "Research use".
+- Solo texto: los pesos de visión y DSpark se omitieron; no hay capacidades multimodales.
+- Idiomas limitados a inglés y chino.
+- Contexto de 131.072 tokens configurado pero no probado a longitud completa.
+- Rendimiento muy bajo para uso interactivo (6,86–8,00 tok/s) debido al offload de expertos a NVMe y a la tabla Engram fuera de RAM.
+- No se ha confirmado paridad con los benchmarks del modelo original; las comprobaciones locales (17/18) son insuficientes para establecerla.
+- La tabla Engram de 110,6 GB excede los 64 GB de RAM de la máquina de pruebas, lo que obliga a lecturas desde disco.
+- Licencia MIT: permite uso comercial, pero la naturaleza abliterated traslada al despliegue la responsabilidad sobre el filtrado de contenido.
+- Los tool calls de las pruebas usaron fixtures y nunca se ejecutaron realmente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-256G
-- Modelo base (GGUF abliterated de OrcaRouter): https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF
-- Revisión concreta del modelo base: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/tree/5eb4c98642af002456366f559d3b27419d2cc53b
-- Notas de uso del modelo base: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/5eb4c98642af002456366f559d3b27419d2cc53b/README.md
-- Pesos base de DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Release Basalt 0.8.0: https://github.com/jesdga95/basalt/releases/tag/v0.8.0
+- Repositorio en Hugging Face: https://huggingface.co/disillusioned/DeepSeek-V4.1-Flash-1214-abliterated-Basalt-256G
+- Modelo base GGUF (OrcaRouter): https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF
+- Notas de uso de la fuente: https://huggingface.co/orcarouter/DeepSeek-V4.1-Flash-1214-abliterated-GGUF/blob/5eb4c98642af002456366f559d3b27419d2cc53b/README.md
+- Pesos originales DeepSeek: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Release de Basalt 0.8.0: https://github.com/jesdga95/basalt/releases/tag/v0.8.0
 - Requisitos de plataforma de Basalt: https://github.com/jesdga95/basalt/blob/v0.8.0/docs/platforms.md#release-archives
-- Instalación de uv: https://docs.astral.sh/uv/getting-started/installation/

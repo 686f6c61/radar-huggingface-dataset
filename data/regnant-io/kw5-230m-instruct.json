@@ -5,7 +5,7 @@
   "author": "regnant-io",
   "url": "https://huggingface.co/regnant-io/kw5-230M-instruct",
   "created_at": "2026-10-28T15:28:25.000Z",
-  "updated_at": "2026-10-29T06:05:48.000Z",
+  "updated_at": "2026-12-22T11:54:34.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 42,
+  "downloads_30d": 31,
   "trending_score": 0,
   "parameters": 259095424,
   "parameters_human": "259.1M",

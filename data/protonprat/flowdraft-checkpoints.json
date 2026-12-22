@@ -18,7 +18,7 @@
     "flow-matching",
     "drafter",
     "base_model:Qwen/Qwen3-4B",
-    "base_model:finetune:Qwen/Qwen3-4B",
+    "base_model:drafter:Qwen/Qwen3-4B",
     "license:mit",
     "region:us"
   ],

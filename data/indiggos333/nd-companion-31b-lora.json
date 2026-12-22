@@ -5,7 +5,7 @@
   "author": "indiggos333",
   "url": "https://huggingface.co/indiggos333/nd-companion-31b-lora",
   "created_at": "2026-12-21T02:50:20.000Z",
-  "updated_at": "2026-12-21T02:57:46.000Z",
+  "updated_at": "2026-12-21T04:50:05.000Z",
   "license": "gemma",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -38,7 +38,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 12,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -34,7 +34,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 122,
+  "downloads_30d": 125,
   "trending_score": 0,
   "parameters": 35951822704,
   "parameters_human": "35.95B",
@@ -51,8 +51,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "endless-frontic/Fx-Phys",
+  "renamed_at": "2026-12-22T08:02:50.740Z",
   "benchmarks": [],
   "sources": [
     {

@@ -5,7 +5,7 @@
   "author": "huchukato",
   "url": "https://huggingface.co/huchukato/qwen35-9b-heretic-forge-GGUF",
   "created_at": "2026-12-19T18:37:05.000Z",
-  "updated_at": "2026-12-19T23:26:54.000Z",
+  "updated_at": "2026-12-21T12:15:20.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us",
     "conversational"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 3181,
   "trending_score": 0,
   "parameters": 8953803264,

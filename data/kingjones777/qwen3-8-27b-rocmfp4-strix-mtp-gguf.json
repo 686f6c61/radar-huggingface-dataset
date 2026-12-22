@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF",
   "created_at": "2026-08-14T19:54:32.000Z",
-  "updated_at": "2026-12-20T20:52:49.000Z",
+  "updated_at": "2026-12-21T13:05:45.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

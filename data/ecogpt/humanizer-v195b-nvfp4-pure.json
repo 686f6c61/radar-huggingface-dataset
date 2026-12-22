@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 0,
+  "downloads_30d": 92,
   "trending_score": 0,
   "parameters": 69321437800,
   "parameters_human": "69.32B",
-  "storage_bytes": 140258386048,
-  "storage_human": "140.3 GB",
+  "storage_bytes": 70129159040,
+  "storage_human": "70.1 GB",
   "context_length": null,
   "base_model": "mistralai/Mistral-Large-Instruct-2411",
   "formats": [

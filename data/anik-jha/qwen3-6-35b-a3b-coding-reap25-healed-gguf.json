@@ -5,7 +5,7 @@
   "author": "anik-jha",
   "url": "https://huggingface.co/anik-jha/Qwen3.6-35B-A3B-coding-reap25-healed-GGUF",
   "created_at": "2026-08-03T15:58:51.000Z",
-  "updated_at": "2026-12-13T14:38:10.000Z",
+  "updated_at": "2026-12-21T19:55:47.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

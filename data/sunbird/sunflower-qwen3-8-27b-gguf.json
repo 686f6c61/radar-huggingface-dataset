@@ -5,7 +5,7 @@
   "author": "Sunbird",
   "url": "https://huggingface.co/Sunbird/Sunflower-Qwen3.8-27B-GGUF",
   "created_at": "2026-12-16T16:32:32.000Z",
-  "updated_at": "2026-12-16T16:33:21.000Z",
+  "updated_at": "2026-12-21T19:10:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

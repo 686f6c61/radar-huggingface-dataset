@@ -26,11 +26,11 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 2077,
+  "downloads_30d": 2247,
   "trending_score": 0,
   "parameters": 55518000128,
   "parameters_human": "55.52B",
-  "storage_bytes": 47099827706,
+  "storage_bytes": 47099504967,
   "storage_human": "47.1 GB",
   "context_length": null,
   "base_model": "Qwen/Qwen4-35B-A3B",

@@ -9,7 +9,7 @@
   "license": "qwen-community-1.0",
   "license_family": "non-commercial",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",
@@ -30,7 +30,7 @@
     "license:other",
     "region:us"
   ],
-  "likes": 38,
+  "likes": 39,
   "downloads_30d": 0,
   "trending_score": 11,
   "parameters": null,

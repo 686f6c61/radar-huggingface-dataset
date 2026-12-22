@@ -1,0 +1,77 @@
+{
+  "schema": 2,
+  "id": "Scotland/Muse-Glimmer-1.5-30B-LLMRQ3",
+  "slug": "scotland-muse-glimmer-1-5-30b-llmrq3",
+  "author": "Scotland",
+  "url": "https://huggingface.co/Scotland/Muse-Glimmer-1.5-30B-LLMRQ3",
+  "created_at": "2026-12-22T08:00:35.000Z",
+  "updated_at": "2026-12-22T08:04:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "llm-rs",
+    "llmrquant",
+    "llmrq",
+    "dflash2",
+    "speculative-decoding",
+    "muse-glimmer",
+    "quantized",
+    "3-bit",
+    "cuda",
+    "rust",
+    "text-generation",
+    "base_model:meta-models/Muse-Glimmer-1.5-30B",
+    "base_model:quantized:meta-models/Muse-Glimmer-1.5-30B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 13303489443,
+  "storage_human": "13.3 GB",
+  "context_length": null,
+  "base_model": "meta-models/Muse-Glimmer-1.5-30B",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Scotland - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Scotland",
+      "snippet": "Scotland (Scots: Scotland; Scottish Gaelic: Alba) is a country that is part of the United Kingdom, consisting of the northern part of the …Read more"
+    },
+    {
+      "title": "Scotland | History, Capital, Map, Flag, Population, & Facts | Britannica",
+      "url": "https://www.britannica.com/place/Scotland",
+      "snippet": "2 days ago · Scotland is the most northerly of the four parts of the United Kingdom, occupying about one-third of the island of Great …Read more"
+    },
+    {
+      "title": "VisitScotland - Scotland's National Tourist Organisation",
+      "url": "https://www.visitscotland.com/",
+      "snippet": "Get all the information you need for your trip to Scotland! Discover new places to visit, find amazing things to do, pick your ideal …Read more"
+    },
+    {
+      "title": "Écosse — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/%C3%89cosse",
+      "snippet": "L 'Écosse (en anglais et en scots : Scotland ; en gaélique écossais : Alba, /ˈa l̪ ˠapə/ Écouter ⓘ) est une nation constitutive du …Read more"
+    },
+    {
+      "title": "The Official Gateway to Scotland | Scotland.org",
+      "url": "https://www.scotland.org/",
+      "snippet": "The official gateway to Scotland provides information on Scottish culture and living, working, studying, visiting, and doing business in …Read more"
+    }
+  ]
+}

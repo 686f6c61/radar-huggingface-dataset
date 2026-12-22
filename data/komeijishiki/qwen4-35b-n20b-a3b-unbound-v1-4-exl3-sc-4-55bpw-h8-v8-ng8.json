@@ -5,7 +5,7 @@
   "author": "komeijishiki",
   "url": "https://huggingface.co/komeijishiki/Qwen4-35B-N20B-A3B-Unbound-v1.4-EXL3-SC-4.55bpw-H8-V8-NG8",
   "created_at": "2026-12-21T01:56:51.000Z",
-  "updated_at": "2026-12-21T03:16:57.000Z",
+  "updated_at": "2026-12-21T03:17:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 15,
   "trending_score": 0,
   "parameters": 11220776576,
   "parameters_human": "11.22B",

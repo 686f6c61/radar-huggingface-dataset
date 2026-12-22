@@ -5,7 +5,7 @@
   "author": "kn0sti",
   "url": "https://huggingface.co/kn0sti/codemini",
   "created_at": "2026-12-20T14:14:19.000Z",
-  "updated_at": "2026-12-20T14:45:50.000Z",
+  "updated_at": "2026-12-21T12:00:56.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -33,7 +33,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 0,
+  "likes": 1,
   "downloads_30d": 250,
   "trending_score": 0,
   "parameters": 148264704,

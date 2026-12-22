@@ -30,12 +30,12 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4283,
+  "downloads_30d": 4286,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",
-  "storage_bytes": 24454074912,
-  "storage_human": "24.5 GB",
+  "storage_bytes": 130123413414,
+  "storage_human": "130.1 GB",
   "context_length": 1048576,
   "base_model": "thinkingmachines/Inkling-2-Mini",
   "formats": [

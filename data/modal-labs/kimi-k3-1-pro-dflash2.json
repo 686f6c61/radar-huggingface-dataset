@@ -27,7 +27,7 @@
     "text-generation",
     "arxiv:2602.06036",
     "base_model:moonshotai/Kimi-K3.1-Pro",
-    "base_model:finetune:moonshotai/Kimi-K3.1-Pro",
+    "base_model:drafter:moonshotai/Kimi-K3.1-Pro",
     "license:other",
     "text-generation-inference",
     "region:us"

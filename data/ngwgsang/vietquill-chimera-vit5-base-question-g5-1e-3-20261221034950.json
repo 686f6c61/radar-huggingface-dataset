@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "ngwgsang/vietquill-chimera-vit5-base-question-G5-1e-3-20261221034950",
+  "slug": "ngwgsang-vietquill-chimera-vit5-base-question-g5-1e-3-20261221034950",
+  "author": "ngwgsang",
+  "url": "https://huggingface.co/ngwgsang/vietquill-chimera-vit5-base-question-G5-1e-3-20261221034950",
+  "created_at": "2026-12-21T03:52:06.000Z",
+  "updated_at": "2026-12-21T05:01:41.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "t5",
+    "text2text-generation",
+    "generated_from_trainer",
+    "base_model:VietAI/vit5-base",
+    "base_model:finetune:VietAI/vit5-base",
+    "license:mit",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": 225997056,
+  "parameters_human": "226.0M",
+  "storage_bytes": 904023993,
+  "storage_human": "904 MB",
+  "context_length": null,
+  "base_model": "VietAI/vit5-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "国内有类似Overleaf的在线LaTeX编辑网站吗？",
+      "url": "https://www.zhihu.com/question/369723033",
+      "snippet": "Overleaf 官网如果不买会员几乎没法使用，文档才几页就编译不出来 [1]，逼你买会员。而且如果不配置科学的网络环境，国内用起来 …Read more"
+    },
+    {
+      "title": "用 LaTeX 做笔记是怎样的体验？ - 知乎",
+      "url": "https://www.zhihu.com/question/362654946",
+      "snippet": "坚持 TeX 主义一百年不动摇！ 他用短短的博客说明了四件事： 用 LaTeX 写文本和数学公式可以和老师在黑板上写得一样快：没有延 …Read more"
+    },
+    {
+      "title": "overleaf开会员怎么支付? - 知乎",
+      "url": "https://www.zhihu.com/question/651413058",
+      "snippet": "知乎用户 3 人赞同了该回答 参考这个就可以了 2026 Overleaf 官方低价渠道，不到 18元/月 12 赞同 · 4 评论 文章 发布于2026-02-14 …Read more"
+    },
+    {
+      "title": "有没有可以写中文电子书的 LaTeX 模板？ - 知乎",
+      "url": "https://www.zhihu.com/question/46553012",
+      "snippet": "1.有没有可以写中文电子书的 LaTeX 模板？希望有人能给推荐一下。 2.另外，我有英文的模板，好不容易能中文不乱码了，但是里面 …Read more"
+    },
+    {
+      "title": "overleaf 无法编译出 PDF 怎么办？ - 知乎",
+      "url": "https://www.zhihu.com/question/592117099",
+      "snippet": "Mar 27, 2023 · 在 Overleaf 中： • 使用 Fast Compile 模式时，文档可以编译成功，但图片显示为空白； • 使用 Normal Compile 模式 …Read more"
+    }
+  ]
+}

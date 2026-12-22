@@ -26,11 +26,11 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 242,
+  "downloads_30d": 312,
   "trending_score": 0,
   "parameters": 26895993856,
   "parameters_human": "26.90B",
-  "storage_bytes": 16016057444,
+  "storage_bytes": 16015422726,
   "storage_human": "16.0 GB",
   "context_length": null,
   "base_model": "RadixArk/DaisyRose-27B",

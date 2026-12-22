@@ -2,95 +2,98 @@
 
 ## Resumen
 
-SBC-Bilge-9B-Instruct-GGUF es la distribucion en formato GGUF del modelo SBC-Bilge-9B-Instruct, un modelo de chat en turco de 9.031.693.312 parametros derivado de Bilge-9B-Base, desarrollado por TUBITAK BILGEM. La version GGUF ha sido generada por el usuario semihbceylan y permite ejecutar el modelo en local con llama.cpp sin conexion a internet, lo que facilita su despliegue en equipos de consumo.
+SBC-Bilge-9B-Instruct-GGUF es la version cuantizada en formato GGUF de SBC-Bilge-9B-Instruct, un modelo de chat en turco afinado por el usuario semihbceylan a partir de Bilge-9B-Base, el modelo base de 9.031.693.312 parametros desarrollado por TUBITAK BILGEM. El modelo resuelve la necesidad de disponer de un asistente conversacional en turco que pueda ejecutarse localmente sin conexion mediante llama.cpp, con soporte de razonamiento hibrido (modo con etiquetas think activado o desactivado).
 
-El modelo resuelve el problema de disponer de un asistente conversacional de calidad en turco con capacidad de razonamiento hibrido: en preguntas complejas activa un modo de pensamiento interno (etiquetas think) antes de responder, y puede desactivarse para obtener respuestas directas. Es relevante porque combina un tamano manejable (9B) con cuantizaciones que caben en GPUs de consumo (Q4_K_M ocupa 5,5 GB y requiere unos 6 GB de RAM/VRAM), manteniendo un rendimiento solido en tareas de matematicas y razonamiento en turco.
+La relevancia actual radica en que ofrece una alternativa abierta y ejecutable en hardware de consumo para tareas en turco, con resultados medidos en conjuntos de prueba completos en turco (GSM8K-TR, ARC-TR, PIQA-TR). El repositorio incluye tres cuantizaciones (Q4_K_M, Q8_0 y BF16) con tamanos de 5,5 GB, 9,6 GB y 18,1 GB respectivamente, lo que permite desplegarlo desde un portatil con Apple Silicon hasta una GPU con 19 GB de VRAM.
 
-La ficha se centra en la version GGUF publicada en Hugging Face, cuyos archivos incluyen Q4_K_M, Q8_0 y BF16, con tokenizer y plantilla de chat propios de Bilge.
+Se trata de un trabajo comunitario independiente, no afiliado ni respaldado por TUBITAK BILGEM, distribuido bajo la licencia TUBITAK Bilge Community License 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivado de Bilge-9B-Base; detalles internos no disponibles) |
+| Arquitectura | no disponible (modelo base Bilge-9B-Base de TUBITAK BILGEM; no se detalla en la informacion proporcionada) |
 | Parametros totales | 9.031.693.312 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M, Q8_0, BF16 |
-| Idiomas soportados | Turco (tr) |
-| Licencia | bilge-community-1.0 (TUBITAK Bilge Community License) con Acceptable Use Policy |
+| Idiomas soportados | turco (tr) |
+| Licencia | bilge-community-1.0 (TUBITAK Bilge Community License) |
 | Formato de pesos | GGUF (llama.cpp) |
+| Tokenizer | propio de Bilge (`bilge`) |
+| Version minima de llama.cpp | b13209 |
+| Ajustes recomendados | temperature 0.6, top_p 0.9, repeat-penalty 1.0 (incluidos en los archivos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Bilge-9B-Base, desarrollado por TUBITAK BILGEM, y sobre el se aplico un ajuste fino con LoRA para obtener SBC-Bilge-9B-Instruct. La model card no detalla la arquitectura interna (numero de capas, dimensiones de atencion, tipo de atencion o si emplea innovaciones como atencion lineal), ni el numero de tokens de entrenamiento, la composicion del dataset o si se uso RLHF/DPO. Tampoco se especifica la longitud de contexto soportada.
+No se dispone de detalles sobre la arquitectura interna del modelo base Bilge-9B-Base en la informacion proporcionada (tipo de transformer, atencion, datos de entrenamiento, numero de tokens, uso de RLHF o DPO). Lo que si se documenta es el proceso de construccion de esta version GGUF: el adaptador LoRA de SBC-Bilge-9B-Instruct se fusiono con Bilge-9B-Base, y el modelo resultante se convirtio a GGUF mediante `convert_hf_to_gguf.py` (BF16) con llama.cpp en el commit `5303dd9c7`, y posteriormente se cuantizo con `llama-quantize` sin usar imatrix. Los archivos conservan el tokenizer propio de Bilge y su plantilla de chat.
 
-La innovacion destacable es el modo de razonamiento hibrido: el modelo puede generar razonamiento interno (etiquetas think) antes de la respuesta final en preguntas dificiles, y este comportamiento se puede desactivar mediante `--chat-template-kwargs '{"enable_thinking":false}'` para obtener respuestas directas. Los archivos GGUF se generaron con llama.cpp (commit `5303dd9c7`) usando `convert_hf_to_gguf.py` (BF16) y `llama-quantize` sin imatrix; conservan el tokenizer `bilge` y la plantilla de chat original. Los parametros de muestreo recomendados (temperature 0.6, top_p 0.9, repeat-penalty 1.0) estan incluidos en los archivos.
+La innovacion tecnica destacable es el modo de razonamiento hibrido: el modelo puede responder directamente o bien generar un bloque de razonamiento interno delimitado por etiquetas think antes de la respuesta final. Este comportamiento se controla mediante el parametro `enable_thinking` en la plantilla de chat (`--chat-template-kwargs '{"enable_thinking":false}'` para respuestas directas). Segun los resultados publicados, el modo con razonamiento mejora de forma notable el rendimiento en matematicas (GSM8K-TR pasa de 67,4 % a 74,0 %).
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en turco.
-- Razonamiento hibrido con modo de pensamiento activable o desactivable.
-- Resolucion de problemas matematicos (GSM8K-TR) y razonamiento comun (ARC-TR, PIQA-TR).
-- Generacion de codigo y asistencia tecnica (capacidad inferida del pipeline text-generation; no se detalla en la model card).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al turco segun los metadatos (`language: tr`).
-- Capacidades especiales: modo de pensamiento (thinking mode) con etiquetas think; sin vision ni audio indicados.
+- Generacion de texto conversacional en turco, con soporte de conversaciones multi-turno.
+- Razonamiento hibrido: modo con etiquetas think (razonamiento previo a la respuesta) y modo directo sin razonamiento, seleccionable por parametro.
+- Razonamiento matematico en turco (evaluado en GSM8K-TR).
+- Razonamiento de sentido comun y comprension linguistica en turco (evaluado en ARC-TR y PIQA-TR).
+- Ejecucion local sin conexion a internet mediante llama.cpp.
+- Servidor compatible con API de OpenAI mediante `llama-server` (endpoint en http://localhost:8080).
+- Compatibilidad con endpoints (tag `endpoints_compatible` en el Hub).
+- Capacidad multilingue: limitada al turco segun los metadatos del modelo.
+- No se documentan capacidades de vision, audio, tool calling ni uso de agentes en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional en turco para atencion al cliente: el modelo gestiona conversaciones multi-turno con contexto conversacional y puede desactivar el modo de pensamiento para respuestas rapidas y directas en consultas sencillas, activandolo en consultas complejas.
-- Resolucion de problemas matematicos en turco: con un 74,0% en GSM8K-TR en modo pensamiento, es adecuado para tutoria o generacion de explicaciones paso a paso en educacion.
-- Generacion de codigo y asistencia tecnica en turco: puede integrarse en editores o pipelines para explicar errores y proponer soluciones, aunque conviene validar la calidad fuera del turco.
-- Despliegue local sin conexion: gracias a la cuantizacion Q4_K_M (5,5 GB) se ejecuta en portatiles con llama.cpp, ideal para entornos con requisitos de privacidad o sin internet.
-- Servidor de API compatible con OpenAI: mediante `llama-server` se expone en `http://localhost:8080` para integrarlo en aplicaciones existentes que consuman APIs de chat.
-- Razonamiento en dominio educativo y divulgativo en turco: su rendimiento en ARC-TR (76,3%) lo hace util para responder preguntas de conocimiento general con explicaciones.
-- Prototipado de agentes conversacionales en turco: como base para experimentacion con tool calling y flujos multi-paso, siempre que se valide el soporte real de herramientas.
+- Asistente conversacional local en turco: el modelo puede atender conversaciones multi-turno completamente sin conexion mediante `llama-cli` o `llama-server`, lo que lo hace adecuado para entornos con requisitos de privacidad o sin acceso a internet.
+- Resolucion de problemas matematicos en turco: con el modo de razonamiento activado alcanza un 74,0 % en GSM8K-TR, por lo que es util como tutor o asistente de calculo para usuarios turcohablantes.
+- Integracion en aplicaciones mediante API compatible con OpenAI: `llama-server` expone un endpoint local que permite sustituir llamadas a APIs en la nube en prototipos y herramientas internas.
+- Despliegue en portatiles Apple Silicon: con la cuantizacion Q4_K_M (5,5 GB) se obtienen aproximadamente 19 token/s en un M4 Mac, lo que permite usar el modelo como asistente personal en equipos de consumo.
+- Evaluacion y experimentacion con razonamiento hibrido: la posibilidad de activar o desactivar el modo think permite comparar calidad frente a latencia en un mismo modelo, util para investigacion sobre tecnicas de razonamiento.
+- Procesamiento de texto en turco en entornos con GPU limitada: la version Q4_K_M cabe en unos 6 GB de RAM/VRAM, lo que permite ejecutarlo en GPUs de gama media o incluso en CPU.
+- Demo interactiva en navegador: el autor ofrece un Space de Hugging Face para probar el modelo sin instalacion, util para evaluacion rapida antes de desplegarlo.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos con el archivo Q8_0 en conjuntos de test completos en turco, modo greedy:
+Resultados medidos con el archivo Q8_0 de este repositorio, en conjuntos de prueba completos en turco y con decodificacion greedy:
 
-| Test | Bilge-9B-Base | Instruct, sin pensamiento | Instruct, con pensamiento |
+| Test | Bilge-9B-Base | Instruct, sin razonamiento | Instruct, con razonamiento |
 |---|---|---|---|
-| GSM8K-TR (1314 preguntas) | 56,2% | 67,4% | 74,0% |
-| ARC-TR (1167 preguntas) | 76,0% | 71,3% | 76,3% |
-| PIQA-TR (1833 preguntas) | 69,7% | 69,8% | No disponible |
+| GSM8K-TR (1314 preguntas) | 56,2 % | 67,4 % | 74,0 % |
+| ARC-TR (1167 preguntas) | 76,0 % | 71,3 % | 76,3 % |
+| PIQA-TR (1833 preguntas) | 69,7 % | 69,8 % | no disponible |
 
-El modo de pensamiento mejora GSM8K-TR en 6,6 puntos porcentuales respecto al modo directo y 17,8 puntos respecto al modelo base. En ARC-TR el modo directo empeora ligeramente respecto al base (71,3% frente a 76,0%), mientras que con pensamiento se recupera hasta 76,3%.
+Rendimiento de inferencia declarado: aproximadamente 19 token/s con Q4_K_M en un M4 Mac. No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: Q4_K_M ~6 GB, Q8_0 ~10,5 GB, BF16 ~19 GB (segun la model card).
-- GPU recomendadas: no se especifican modelos concretos; por tamano, Q4_K_M cabe en GPUs de consumo con 8 GB o mas (por ejemplo RTX 3060/4060/4090), Q8_0 requiere 12 GB o mas, y BF16 requiere 24 GB o mas (A100, H100, RTX 4090).
-- Cabe en GPU de consumo: si, con la cuantizacion Q4_K_M en GPUs de 8 GB o superiores.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), con soporte de API compatible con OpenAI; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ~19 tokens/s con Q4_K_M en un Mac M4 (dato de la model card). No se proporcionan datos para GPU.
-- Nota: se requiere la rama `master` de llama.cpp hasta la siguiente release.
+- VRAM/RAM estimada segun cuantizacion: Q4_K_M unos 6 GB; Q8_0 unos 10,5 GB; BF16 unos 19 GB.
+- GPU recomendadas: no se especifican modelos concretos en la informacion proporcionada; por tamano, las cuantizaciones Q4_K_M y Q8_0 caben en GPUs de consumo con 8-12 GB de VRAM, y BF16 requiere aproximadamente 19 GB (por ejemplo, GPUs de 24 GB).
+- Compatibilidad con GPU de consumo: si, con Q4_K_M (5,5 GB) y Q8_0 (9,6 GB); BF16 (18,1 GB) queda fuera de la mayoria de GPUs de consumo.
+- Despliegue: llama.cpp (version b13209 o superior), con `llama-cli` para chat y `llama-server` para API compatible con OpenAI; compilacion con `-DGGML_CUDA=ON` para NVIDIA.
+- Latencia y throughput: aproximadamente 19 token/s con Q4_K_M en un M4 Mac; no se proporcionan datos para GPU.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la informacion disponible. Como referencia de categoria, el propio modelo base Bilge-9B-Base se incluye en la tabla de benchmarks anterior (GSM8K-TR 56,2%, ARC-TR 76,0%, PIQA-TR 69,7%), pero no se dispone de datos de otros modelos comparables de 9B en turco.
+No se han proporcionado datos de modelos comparables en la informacion disponible. La unica comparacion documentada es interna, entre el modelo base Bilge-9B-Base y las dos variantes de Instruct (con y sin razonamiento), reflejada en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no se aportan medidas especificas.
-- Limitaciones de contexto e idioma: solo se declara soporte de turco (`language: tr`); la longitud de contexto no se especifica. El rendimiento fuera del turco no esta evaluado.
-- Restricciones de licencia: licencia `bilge-community-1.0` con Acceptable Use Policy; es necesario revisar `LICENSE` y `NOTICE` antes de uso comercial.
-- Caveat de autoria: es un trabajo comunitario independiente, sin afiliacion ni aprobacion de TUBITAK BILGEM.
-- En ARC-TR el modo sin pensamiento rinde por debajo del modelo base; conviene activar el modo de pensamiento para tareas de razonamiento.
-- Requiere version `master` de llama.cpp hasta la proxima release, lo que puede implicar inestabilidad en entornos de produccion.
-- Los archivos GGUF no usan imatrix, por lo que la calidad de las cuantizaciones puede diferir de las generadas con esa tecnica.
+- Idioma: el modelo esta disenado y evaluado exclusivamente para turco (tag `tr`); no se documenta rendimiento en otros idiomas.
+- Riesgo de alucinacion: no se documenta una evaluacion especifica de alucinacion; como modelo de 9B, cabe esperar errores factuales en dominios no cubiertos por sus datos de entrenamiento.
+- Sesgos: no se documentan sesgos conocidos en la informacion proporcionada.
+- Licencia: se aplica la TUBITAK Bilge Community License 1.0 junto con una Acceptable Use Policy; es necesario revisar `LICENSE` y `NOTICE` antes de cualquier uso comercial, ya que las condiciones concretas no se detallan en la informacion proporcionada.
+- Caracter comunitario: es un trabajo independiente no afiliado ni respaldado por TUBITAK BILGEM; la calidad del afinado no esta avalada por el desarrollador del modelo base.
+- Cuantizacion sin imatrix: los archivos se generaron con `llama-quantize` sin imatrix, lo que puede implicar una perdida de calidad algo mayor en las cuantizaciones bajas respecto a metodos con calibracion.
+- Requiere llama.cpp b13209 o superior; versiones anteriores no soportan el modelo.
+- No se documenta la longitud de contexto maxima ni capacidades de tool calling o agentes, por lo que no deben asumirse en produccion.
+- El modo de razonamiento incrementa la latencia al generar tokens adicionales dentro de las etiquetas think; para respuestas directas debe desactivarse explicitamente.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct-GGUF
-- Modelo base (Instruct): https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct
-- Modelo Bilge-9B-Base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
-- Licencia Bilge: https://bilge.gov.tr/license
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Archivo Q4_K_M: https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct-GGUF/blob/main/SBC-Bilge-9B-Instruct-Q4_K_M.gguf
-- Archivo Q8_0: https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct-GGUF/blob/main/SBC-Bilge-9B-Instruct-Q8_0.gguf
-- Archivo BF16: https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct-GGUF/blob/main/SBC-Bilge-9B-Instruct-BF16.gguf
+- Repositorio GGUF: https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct-GGUF
+- Modelo Instruct original: https://huggingface.co/semihbceylan/SBC-Bilge-9B-Instruct
+- Modelo base: https://huggingface.co/BILGEM-AI/Bilge-9B-base
+- Demo en navegador (Space): https://huggingface.co/spaces/semihbceylan/SBC-Bilge-9B-Instruct
+- Licencia: https://bilge.gov.tr/license
+- Releases de llama.cpp: https://github.com/ggml-org/llama.cpp/releases
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp

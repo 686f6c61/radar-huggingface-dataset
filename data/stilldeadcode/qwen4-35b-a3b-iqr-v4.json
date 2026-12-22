@@ -9,7 +9,7 @@
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",
@@ -28,7 +28,7 @@
   ],
   "likes": 74,
   "downloads_30d": 0,
-  "trending_score": 18,
+  "trending_score": 17,
   "parameters": null,
   "parameters_human": null,
   "storage_bytes": 1362437177344,

@@ -2,59 +2,55 @@
 
 ## Resumen
 
-Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF es una cuantización GGUF oficial, publicada por mr-andrey-isachenko (proyecto Tenet Lab), del modelo Tenet-26B-A4B-Gemma4-Unslop-v2, un fine-tune quirúrgico del modelo base google/gemma-4-26B-A4B-it. El objetivo declarado del ajuste es la "de-refusal" y la eliminación de "slop" (respuestas genéricas o de relleno), es decir, reducir los rechazos innecesarios y el estilo verboso típico de los modelos alineados, manteniendo capacidades conversacionales, de código, agentes y uso de herramientas.
+Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF es una cuantizacion GGUF en formato llama.cpp de Tenet-26B-A4B-Gemma4-Unslop-v2, un fine-tune del modelo google/gemma-4-26B-A4B-it realizado por mr-andrey-isachenko mediante su motor Lancet, orientado a reducir rechazos excesivos ("de-refusal") y eliminar relleno conversacional ("de-slop"). El modelo base es una arquitectura Mixture of Experts (MoE) de 25.233.142.046 parametros totales con aproximadamente 4B activos (segun la nomenclatura A4B), con soporte multimodal image-text-to-text y etiquetas think heredadas del base.
 
-Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 25.233.142.046 parámetros totales según los metadatos del Hub y una nomenclatura A4B que indica aproximadamente 4.000 millones de parámetros activos por token. El pipeline declarado es image-text-to-text, por lo que conserva la capacidad multimodal de visión del modelo base, y la model card declara soporte para inglés, chino y ruso. La licencia es Apache-2.0 y los pesos se distribuyen exclusivamente en formato GGUF, lo que permite ejecutarlo con llama.cpp, Ollama, LM Studio y Jan.
+La cuantizacion se ha generado con una receta de precision mixta protegida por CKA en lugar de un pase uniforme de llama-quantize, lo que segun el autor preserva mejor la estructura de representaciones del modelo original. El repositorio ocupa 103,2 GB e incluye multiples variantes de cuantizacion, con distribucion compatible con Ollama, LM Studio, Jan y llama.cpp. Cuenta con 20.256 descargas y licencia Apache-2.0.
 
-Su relevancia práctica radica en que ofrece una alternativa cuantizada con receta de precisión mixta "CKA-protected" (en lugar de un `llama-quantize` uniforme) para desplegar un MoE multimodal de 26B en hardware de consumo, con un ajuste orientado a agentes y tool calling. El repositorio ocupa 103,2 GB y acumula 18.422 descargas en el Hub, aunque no registra likes.
+Su relevancia practica radica en ofrecer una alternativa desplegable en hardware de consumo para tareas agenticas, tool-use y vision, con menos friccion conversacional que el modelo instruct original, aunque con un rendimiento muy desigual en benchmarks de razonamiento y matematicas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), multimodal image-text-to-text, derivada de google/gemma-4-26B-A4B-it |
-| Parametros totales | 25.233.142.046 (metadatos del Hub) |
-| Parametros activos | No disponible (la nomenclatura A4B sugiere ~4B activos, sin cifra oficial en la informacion) |
+| Arquitectura | Transformer Mixture of Experts (MoE), multimodal image-text-to-text |
+| Parametros totales | 25.233.142.046 |
+| Parametros activos | No disponible de forma explicita (denominacion A4B sugiere ~4B) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con receta CKA-protected de precisión mixta; disponible al menos Q4_K_M (según el ejemplo de Ollama) |
-| Idiomas soportados | en, zh, ru (declarados en la model card) |
+| Tipos de cuantizacion | GGUF (receta de precision mixta protegida por CKA; variantes Q4_K_M y otras) |
+| Idiomas soportados | Ingles, chino, ruso (en, zh, ru) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repositorio | 103,2 GB |
-| Pipeline | image-text-to-text |
-| Modelo base | google/gemma-4-26B-A4B-it (relacion: quantized) |
-| Cuantizado por | mr-andrey-isachenko |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización del fine-tune Tenet-26B-A4B-Gemma4-Unslop-v2, que a su vez parte de google/gemma-4-26B-A4B-it. La arquitectura subyacente es un transformer Mixture of Experts con ~25,2B parámetros totales y aproximadamente 4B activos por token (según la convención A4B del nombre), con capacidad multimodal de imagen y texto. La cuantización no se realizó con un `llama-quantize` uniforme, sino con una receta de precisión mixta denominada CKA-protected, que según el autor protege las capas o tensores más sensibles mediante análisis de similitud de representaciones (CKA, Centered Kernel Alignment) para reducir la degradación de calidad respecto a una cuantización homogénea.
+El modelo deriva de google/gemma-4-26B-A4B-it, un transformer MoE multimodal con capacidad image-text-to-text. Sobre esa base se aplica el pipeline Tenet Unslop v2 con el motor Lancet, descrito por el autor como un fine-tune quirurgico de de-refusal y de-slop. El repositorio referencia tres datasets propios: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere fases de contraste/alineamiento, evaluacion de estilo conversacional y refuerzo verificado por resultados (RLVR) sobre tareas SQL de incidentes.
 
-El ajuste "Lancet" (de-refusal / de-slop) se apoya en tres conjuntos de datos publicados por el autor: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. Este último sugiere entrenamiento con RLVR (Reinforcement Learning with Verifiable Rewards) sobre tareas de SQL e incidentes, y el primero apunta a un entrenamiento contrastivo con anclas triples. No se dispone en la información proporcionada del número de tokens de entrenamiento, la composición detallada del dataset, ni de si se aplicaron fases de RLHF, DPO u otras técnicas de alineación adicionales. Tampoco se detallan innovaciones como decodificación especulativa o atención lineal.
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus ni si se emplearon tecnicas concretas como RLHF, DPO o decodificacion especulativa. La innovacion destacada es la cuantizacion con proteccion CKA (Centered Kernel Alignment) frente a llama-quantize uniforme, orientada a mantener la fidelidad representacional en modelos MoE. El modelo conserva las etiquetas think del base y las capacidades de vision del original.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, chino y ruso.
-- Razonamiento y matemáticas, con resultados declarados en MATH-500 y GSM8K.
-- Generación y edición de código, orientada a escenarios de tipo SQL e incidentes según el dataset de RLVR.
-- Soporte de tool calling / function calling (etiqueta `tool-use`).
-- Flujos agénticos y razonamiento multi-paso (etiquetas `agentic` y `tool-use`).
-- Capacidades multimodales de visión: pipeline image-text-to-text (etiqueta `vision`).
-- Modo conversacional optimizado para reducir rechazos y respuestas de relleno ("unslop").
-- Compatibilidad con endpoints y con el ecosistema GGUF: llama.cpp, Ollama, LM Studio, Jan.
+- Generacion de texto conversacional multi-turno con etiquetas think.
+- Razonamiento matematico y resolucion de problemas (resultados irregulares, ver seccion de benchmarks).
+- Generacion y asistencia de codigo, incluyendo tareas SQL.
+- Tool calling y function calling.
+- Uso en flujos agenticos y razonamiento multi-paso.
+- Capacidad multimodal image-text-to-text (vision).
+- Multilinguee limitado a ingles, chino y ruso segun la model card.
+- Compatible con endpoints y con los runners de llama.cpp, Ollama, LM Studio y Jan.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con un tono menos restrictivo que el modelo base, lo que reduce fricción en consultas legítimas que otros modelos alineados rechazan por exceso de cautela. La longitud exacta de contexto no está disponible, por lo que conviene validar el límite real antes de desplegar.
-- Asistentes de código en pipelines de CI/CD: gracias al soporte de tool calling y a la orientación a agentes, puede invocarse desde un orquestador para generar parches, revisar diffs o ejecutar consultas SQL en herramientas internas.
-- Análisis de documentos con imágenes: al conservar el pipeline image-text-to-text, es adecuado para extraer información de capturas, diagramas o documentos escaneados en flujos de back office.
-- Agentes de operaciones e incidentes: el dataset Tenet-Incident-SQL-RLVR indica especialización en tareas de diagnóstico con SQL, útil para asistentes que consultan bases de datos de telemetría o tickets.
-- Despliegue local en estaciones de trabajo: al estar en GGUF y con cuantización Q4_K_M, puede ejecutarse en GPU de consumo o en Mac con memoria unificada mediante Ollama o LM Studio, sin depender de la nube.
-- Generación de contenido multilingüe en inglés, chino y ruso: útil para equipos que necesitan un único modelo para documentación técnica o soporte en esos tres idiomas.
-- Evaluación comparativa de ajustes de alineación: investigadores que estudian el efecto de la "de-refusal" y del de-slop pueden usar este modelo como referencia frente al Gemma-4 base en tareas de instrucciones y matemáticas.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con menos rechazos innecesarios que el instruct original, al haber sido ajustado para eliminar friccion conversacional ("de-slop").
+- Asistente de codigo y SQL en produccion: el entrenamiento sobre Tenet-Incident-SQL-RLVR lo hace adecuado para resolver consultas y depuracion de incidentes de bases de datos con tool calling.
+- Agentes autonomos con herramientas: las etiquetas agentic y tool-use permiten integrarlo en pipelines donde el modelo decide llamadas a APIs y encadena pasos.
+- Analisis de imagenes en local: al ser un VLM image-text-to-text cuantizado en GGUF, puede desplegarse en estaciones de trabajo sin GPU de datacenter para tareas de extraccion de informacion de diagramas o capturas.
+- Evaluacion de instrucciones estrictas: su buen resultado en IFEval (0,8799 prompt-level) lo hace util en generacion controlada con formatos y restricciones.
+- Prototipado en hardware de consumo: con variantes Q4_K_M y soporte Ollama, sirve para pruebas rapidas en Mac o GPUs de 16-24 GB.
+- Despliegue air-gapped: la licencia Apache-2.0 y el formato GGUF facilitan entornos sin conexion con llama.cpp.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (fuente: Tenet OpenEvals vLLM; métricas no verificadas):
+Resultados declarados por el autor (Tenet OpenEvals sobre vLLM, no verificados):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -64,56 +60,57 @@ Resultados declarados por el autor en la model card (fuente: Tenet OpenEvals vLL
 | GSM8K | Strict Match | 0,432904 |
 | GSM8K | Accuracy | 0,463988 |
 | GSM8K | Flexible Extract | 0,463988 |
-| GPQA Diamond | Accuracy | 0,323232 |
-| GPQA Diamond | Zero-shot Accuracy | 0,323232 |
+| GPQA Diamond | Accuracy / Zero-shot Accuracy | 0,323232 |
 | MMLU-Pro | Accuracy | 0,246032 |
 
-No se han publicado en la información disponible resultados de benchmarks comparativos frente al modelo base ni frente a otros modelos, ni métricas de HumanEval, MMLU clásico o tareas multimodales.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos ni mediciones de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Con ~25,2B parámetros totales, una cuantización Q4_K_M rondaría aproximadamente 14-16 GB de pesos, más overhead de contexto y de la torre de visión; una Q8 rondaría los 26-27 GB. Estas cifras son estimaciones basadas en el tamaño de parámetros, no datos publicados por el autor.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamaño, cabría esperar que una RTX 4090 (24 GB) ejecute Q4_K_M con contexto moderado, y que A100 40/80 GB o H100 ejecuten cuantizaciones superiores o contextos largos.
-- GPU de consumo: probablemente compatible con RTX 4090 y, en cuantizaciones más agresivas, con GPUs de 16 GB; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama (comando de ejemplo `ollama run hf.co/mr-andrey-isachenko/Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF:Q4_K_M`), LM Studio, Jan y endpoints compatibles.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 25,2B parametros totales y cuantizacion Q4_K_M el peso ronda los 14-16 GB, y variantes mayores pueden superar los 20 GB.
+- GPU recomendadas: no especificadas por el autor; por tamano, encajan A100 40/80 GB, H100, L40S y RTX 4090 24 GB para cuantizaciones bajas.
+- Cabe en GPU de consumo en cuantizaciones Q4 y menores (RTX 4090, 3090, 4080 16 GB con offload parcial).
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run hf.co/mr-andrey-isachenko/Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF:Q4_K_M`), LM Studio, Jan y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF | 25,2B totales (~4B activos, MoE) | No disponible | Apache-2.0 | GGUF | Fine-tune de-refusal/de-slop con cuantización CKA-protected |
-| google/gemma-4-26B-A4B-it | 25,2B totales (~4B activos, MoE) | No disponible | Apache-2.0 (según el modelo base) | safetensors | Modelo base oficial; alineación estándar y sin de-slop |
-| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF | ~14B (MoE) | No disponible | Apache-2.0 | GGUF | Variante v4 más pequeña (~9,66 GiB en Q4_K_M) del mismo autor |
-| Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF | ~4B (edge VLM) | No disponible | Apache-2.0 | GGUF | Variante edge (~4,97 GiB) para GPUs pequeñas o Mac |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF | 25,2B (MoE, ~4B activos) | No disponible | Apache-2.0 | GGUF en HF |
+| google/gemma-4-26B-A4B-it | 26B (MoE) | No disponible | Gemma license (base) | Pesos originales en HF |
+| Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF | 14B (MoE) | No disponible | Apache-2.0 | GGUF en HF (~9,66 GiB) |
+| Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF | E4B (Edge VLM) | No disponible | Apache-2.0 | GGUF en HF (~4,97 GiB) |
 
-La comparativa con modelos de otros fabricantes (Qwen, Llama, Mistral) no está disponible en la información proporcionada.
+No se dispone de datos de rendimiento de los modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Al tratarse de un ajuste de "de-refusal", el modelo puede producir respuestas que el modelo base rechazaría; es responsabilidad del desplegador aplicar sus propias salvaguardas y políticas de contenido.
-- Riesgo de alucinación no cuantificado: no hay benchmarks de fidelidad ni de tasas de alucinación en la información disponible.
-- Los resultados de benchmarks son declarados por el autor y figuran como no verificados; además, GSM8K (0,46 de accuracy) y MMLU-Pro (0,246) son valores bajos que conviene contrastar antes de usar el modelo en tareas de razonamiento exigentes.
-- La cuantización GGUF introduce pérdida de precisión adicional respecto al fine-tune original en safetensors; la receta CKA-protected mitiga pero no elimina este efecto.
-- Contexto máximo no documentado: no se puede asumir una ventana larga sin validación empírica.
-- Idiomas limitados a inglés, chino y ruso según la model card; el español no está declarado como soportado.
-- Licencia Apache-2.0: permisiva para uso comercial, pero conviene revisar las condiciones del modelo base google/gemma-4-26B-A4B-it y de los datasets empleados.
-- El repositorio ocupa 103,2 GB, lo que implica un coste de almacenamiento y descarga considerable si se quieren varias cuantizaciones.
-- No hay likes ni verificación de terceros en el Hub; el proyecto es de un autor individual y la documentación depende de sus propias evaluaciones.
+- Los benchmarks declarados no estan verificados (`verified: false`) y provienen del propio autor.
+- Rendimiento debil en GSM8K (0,46), GPQA Diamond (0,32) y MMLU-Pro (0,25), muy por debajo de lo esperado en un modelo de 26B; conviene validar antes de uso en razonamiento complejo.
+- El ajuste "de-refusal" puede incrementar la probabilidad de respuestas a solicitudes sensibles; revisar politicas de seguridad antes de produccion.
+- El ajuste "de-slop" puede alterar el estilo respecto al modelo base y afectar a tareas que requieran formato conservador.
+- Idiomas limitados a en, zh, ru; no se declara soporte de castellano.
+- Licencia Apache-2.0 en el repositorio, pero el modelo base google/gemma-4-26B-A4B-it tiene su propia licencia Gemma; verificar compatibilidad para uso comercial.
+- Repositorio de 103,2 GB con multiples cuantizaciones; seleccionar cuidadosamente la variante para evitar descargas innecesarias.
+- No se documentan longitud de contexto, datos de entrenamiento ni requisitos de hardware oficiales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-gemma-4-26B-A4B-it-Abliterated-Unslop-v2-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Fine-tune original: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A4B-Gemma4-Unslop-v2
-- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Tenet-26B-A4B-Gemma4-Unslop-v2: https://huggingface.co/mr-andrey-isachenko/Tenet-26B-A4B-Gemma4-Unslop-v2
+- Repositorio GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
 - Paquete PyPI: https://pypi.org/project/tenet-lab/
-- DOI del informe de sistemas: https://doi.org/10.5281/zenodo.24845085
-- DOI del paper v4: https://doi.org/10.5281/zenodo.24945467
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
 - Sitio web: https://tenet-lab.org
-- Foundry: https://foundry.tenet-lab.org
-- Colección HF Tenet v2: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
+- Coleccion Tenet v2 en HF: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v2-thinking-safe-tri-anchor-unslop-and-domain-cka-gguf-6b00aec98d01429c224654d4
+- Benchmark SecGym-Eval: https://huggingface.co/datasets/tenet-lab/SecGym-Eval
 - Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
 - Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
 - Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR
+- Foundry: https://foundry.tenet-lab.org
+- Gemma-4-14B-A4B Compact v4: https://huggingface.co/tenet-lab/Tenet-Gemma-4-14B-A4B-Compact-Terse-Unslop-v4-GGUF
+- Gemma-4-E4B v4: https://huggingface.co/tenet-lab/Tenet-Gemma-4-E4B-Terse-Unslop-v4-GGUF

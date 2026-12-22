@@ -5,7 +5,7 @@
   "author": "gzmo",
   "url": "https://huggingface.co/gzmo/Dory1.0-4B-RL-v4-GGUF",
   "created_at": "2026-12-05T12:42:07.000Z",
-  "updated_at": "2026-12-05T12:55:09.000Z",
+  "updated_at": "2026-12-21T15:50:51.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

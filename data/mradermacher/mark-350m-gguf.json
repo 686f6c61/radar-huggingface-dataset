@@ -21,8 +21,6 @@
     "tool-use",
     "assistant",
     "en",
-    "base_model:gszauer/Mark-350M",
-    "base_model:quantized:gszauer/Mark-350M",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"

@@ -2,109 +2,121 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-FiskQ-GGUF es una coleccion de cuantizaciones GGUF de cuatro niveles (IQ4_XS, IQ3_S, IQ3_XXS e IQ2_S) del modelo base Qwen/Qwen4-35B-A3B, un modelo MoE (mixture of experts) de 35.037.607.040 parametros totales con 3B parametros activos por token. La publica el usuario 0xref bajo licencia Apache-2.0 y esta orientada a inferencia en GPU de consumo mediante llama.cpp y Strata.
+Qwen4-35B-A3B-FiskQ-GGUF es un conjunto de cuantizaciones GGUF del modelo base Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.037.607.040 parámetros totales desarrollado por Qwen. Lo publica el usuario 0xref bajo el método de cuantización FiskQ V13, con el objetivo de ofrecer versiones comprimidas de baja pérdida que funcionen en GPUs de consumo y en llama.cpp sin necesidad de forks personalizados.
 
-El proyecto FiskQ (Fisher-Knapsack Quantization) es un pipeline de cuantizacion open source disenado para ejecutarse en una unica GPU de consumo con 16+ GB de VRAM en pocas horas, usando datasets publicos y codigo completamente abierto. Se presenta como una extension "domestica" del trabajo de ISTA-DASLab (GSQ+RCO) sobre cuantizacion GGUF de precision mixta con presupuesto restringido.
+El repositorio incluye cuatro cuantizaciones de pesos (IQ4_XS, IQ3_S, IQ3_XXS e IQ2_S) que van de 18,80 GB a 13,40 GB, además de un proyector de visión BF16 sin pérdida (`mmproj`) para entrada de imágenes. La propuesta diferencial es una curva de compromiso tamaño-calidad mejor que las alternativas de Unsloth Dynamic 3.1 e ISTA en todos los tamaños publicados, medida con divergencia KL en seis dominios.
 
-La relevancia practica es que permite ejecutar un modelo MoE de 35B en tarjetas de 16 GB (RTX 5070 Ti, 5080, 4080, 4070 Ti Super) con formatos GGML estandar, sin runtimes personalizados, y con el codigo de cuantizacion y evaluacion publicado bajo Apache-2.0.
+Es relevante ahora porque permite ejecutar un modelo MoE de 35B con capacidades de imagen-texto en GPUs de 16 y 24 GB, con velocidades declaradas de aproximadamente 109-113 tok/s en GPU de 16 GB, y con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer; modelo base Qwen4-35B-A3B |
-| Parametros totales | 35.037.607.040 (35,04B); tronco de 34,53B en 40 capas |
-| Parametros activos | 3B (A3B) |
-| Longitud de contexto | no disponible (se evalua con ventana de 4.096 tokens en benchmarks) |
-| Tipos de cuantizacion | IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS (formatos GGML estandar: IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS, Q4_K, Q5_K, Q6_K, Q8_0) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp / Strata); proyector de vision opcional en BF16 |
+| Arquitectura | MoE (mezcla de expertos), transformer; etiquetas `qwen4_moe`, `moe` |
+| Parametros totales | 35.037.607.040 |
+| Parametros activos | 3B (inferido del sufijo A3B del nombre; no confirmado en la model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de arranque usa `-c 32768`) |
+| Tipos de cuantizacion | IQ2_S, IQ3_XXS, IQ3_S, IQ4_XS (FiskQ V13); proyector de vision BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
+
+Tamanos de fichero por cuantizacion:
+
+| Fichero | Tamano | Calidad declarada |
+|---|---:|---|
+| Qwen4-35B-A3B-IQ4_XS.gguf | 18,80 GB | Casi sin perdida (KL 0,0394; Top-1 92,8 %) |
+| Qwen4-35B-A3B-IQ3_S.gguf | 16,60 GB | Alta calidad (KL 0,0533) |
+| Qwen4-35B-A3B-IQ3_XXS.gguf | 15,15 GB | Punto dulce para 16 GB (KL 0,0681) |
+| Qwen4-35B-A3B-IQ2_S.gguf | 13,40 GB | Ultracompacta (KL 0,1016) |
+| mmproj-Qwen4-35B-A3B-BF16.gguf | 0,90 GB | Codificador de vision opcional |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 35,04B de parametros totales y 3B activos por token, distribuidos en un tronco de 40 capas (34,53B) mas una tabla de embeddings de tokens (`token_embd`) en BF16 de 1,02 GB, que llama.cpp mantiene en RAM del sistema. El pipeline FiskQ aplica asignacion de presupuesto de precision por tensor mediante un problema de mochila (knapsack) guiado por la Fisher information (KL-Fisher), descenso por coordenadas sobre superbloques GGML en CUDA y recuperacion KL sobre el vocabulario completo (248.320 tokens).
+El modelo base Qwen4-35B-A3B es una arquitectura de mezcla de expertos con 35.037.607.040 parámetros totales, según los metadatos del Hub. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO; esos datos no están disponibles en la información proporcionada. Tampoco se especifica el mecanismo de atención ni innovaciones internas del modelo base.
 
-No se dispone de datos sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada. La innovacion tecnica destacable del release es el propio pipeline de cuantizacion: FiskQ es independiente de la arquitectura y esta disenado para adaptarse a otros modelos MoE y densos conectando el pase de capas del modelo objetivo y el mapa de tensores GGUF. La evaluacion se realiza con divergencia KL sobre vocabulario completo (248.320 tokens) y acuerdo Top-1 frente al modelo BF16 en seis dominios: FineWeb, WikiText-2 ciego, matematicas disjuntas, codigo disjunto, chat de razonamiento causal y contexto largo de 4.096 tokens, con enrutado MoE en FP32 y tabla PLE BF16 identica para todos los modelos comparados.
+La contribución del repositorio es la cuantización: FiskQ V13 produce GGUF estándar de llama.cpp, sin forks personalizados, y se acompaña de un fichero PLE BF16 obligatorio (`--ple Qwen4-35B-A3B-ngram-BF16.gguf`) que debe emparejarse con estas cuantizaciones, tal como ocurre con todos los GGUF del tronco Qwen4. El proyector de visión `mmproj` se ofrece en BF16 sin pérdida y se activa con `--mmproj`. El autor declara que el método está inspirado en ISTA-DASLab y que el código es abierto en GitHub.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline declarado: image-text-to-text).
-- Capacidad multimodal de imagen a texto mediante el proyector de vision opcional `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,90 GB), que se activa con la opcion `--mmproj` de llama.cpp.
-- Razonamiento y chat multi-turno (etiqueta `conversational`).
-- Contexto largo: se evalua explicitamente con ventana de 4.096 tokens en el benchmark de LongCtx.
-- Compatible con endpoints y con motores GGUF estandar (llama.cpp, Strata).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Cobertura multilingue: no disponible en la informacion proporcionada.
+- Generación de texto conversacional (etiqueta `conversational`).
+- Entrada de imagen y texto (`image-text-to-text`), mediante el proyector `mmproj` BF16.
+- Razonamiento y matemáticas: el benchmark de cuantización evalúa dominios de matemáticas, código, chat y contexto largo, lo que indica que el modelo base está orientado a estas tareas.
+- Generación de código: dominio evaluado explícitamente en la tabla de KL.
+- Contexto largo: dominio `LongCtx` evaluado en el benchmark de cuantización.
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- Soporte de plantillas de chat mediante `--jinja` en llama.cpp.
+- No se documenta en la información disponible soporte de tool calling, function calling, agentes o modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Despliegue local en GPU de consumo: con el tier IQ3_XXS (15,15 GB en GPU, 3,27 bpw) el modelo cabe en una RTX 5070 Ti, 5080, 4080 o 4070 Ti Super de 16 GB, lo que permite ejecutar un MoE de 35B en un PC de escritorio sin infraestructura de servidor.
-- Asistente conversacional con contexto largo: la ventana evaluada de 4.096 tokens y el formato GGUF compatible con llama.cpp permiten mantener conversaciones multi-turno con historial extenso en entornos locales.
-- Analisis de imagenes con el proyector de vision: cargando el `mmproj` BF16 junto con cualquiera de los cuatro tiers se habilita la entrada de imagenes para descripcion, extraccion de informacion o preguntas sobre documentos escaneados.
-- Generacion de codigo asistida en local: el tier IQ4_XS (18,80 GB, 4,12 bpw) es el de mayor fidelidad del release y esta pensado para estaciones de trabajo con 24 GB de VRAM (RTX 3090, 4090, 5090 o Mac con 32+ GB), adecuado para autocompletado y refactorizacion sin enviar codigo a la nube.
-- Razonamiento matematico y de chat: los benchmarks de Math KL y Chat KL muestran que el modelo conserva comportamiento de razonamiento incluso en cuantizaciones de 3,27 bpw, lo que lo hace util para tutoria o resolucion de problemas paso a paso en local.
-- Investigacion sobre cuantizacion: el codigo de FiskQ publicado en `code/` bajo Apache-2.0 y las recetas por tensor en `allocations/` permiten reproducir el pipeline y adaptarlo a otros modelos MoE o densos, sirviendo como base para experimentos de precision mixta.
-- Servidor de inferencia autoalojado: al usar formatos GGML estandar, los ficheros se pueden servir con llama.cpp o Strata en un endpoint interno compatible con clientes OpenAI-like, sin forks ni formatos propietarios.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en llama-server con plantilla `--jinja` y una ventana configurable (el ejemplo usa 32.768 tokens), lo que permite mantener historial de cliente y documentación de soporte en el mismo contexto.
+- Asistente de código en local: la cuantización IQ3_XXS (15,15 GB) cabe en una GPU de 16 GB y mantiene un KL de 0,0681 en el dominio de código, adecuada para autocompletado y revisión de parches en estaciones de trabajo sin acceso a la nube.
+- Análisis de documentos con imágenes: con `--mmproj mmproj-Qwen4-35B-A3B-BF16.gguf` el modelo procesa capturas, diagramas o facturas escaneadas y devuelve texto estructurado, útil en pipelines de extracción de datos.
+- Procesamiento de contexto largo en 24 GB: la variante IQ4_XS (18,80 GB) deja margen para KV cache amplia en una RTX 3090, 4090 o 5090, permitiendo resumir contratos o informes extensos con pérdida casi nula (KL 0,0394).
+- Despliegue en Mac de 24 GB: las variantes IQ3_S e IQ4_XS están indicadas por el autor para Mac de 32 GB y 24 GB respectivamente, lo que facilita prototipado local en portátiles Apple.
+- Evaluación de cuantizaciones en investigación: el repositorio publica `benchmarks.json` y `kl_summary.json` con KL por dominio, lo que permite reproducir la comparativa frente a Unsloth e ISTA en un pipeline de evaluación propio.
+- Servidor de inferencia ligero: llama-server con `-ngl 99 -fa on` ofrece aproximadamente 109 tok/s en GPU de 16 GB con IQ3_XXS, suficiente para aplicaciones interactivas de un solo usuario o pocos concurrentes.
 
 ## Benchmarks y rendimiento
 
-Resultados de divergencia KL frente al modelo BF16 (menor es mejor) y acuerdo Top-1 (mayor es mejor), sobre seis dominios:
+El autor publica una comparativa de divergencia KL (menor es mejor) y precisión Top-1 en seis dominios (FineWeb, WT2 OOD, Math, Code, Chat, LongCtx). No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
-| Modelo | Tamano fichero | FineWeb KL | WT2 OOD KL | Math KL | Code KL | Chat KL | LongCtx 4K KL | Media 6 dominios KL | Top-1 medio | PPL WT2 (llama.cpp) |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| FiskQ IQ4_XS | 18,80 GB | 0,04005 | 0,08973 | 0,03128 | 0,02748 | 0,02526 | 0,03157 | 0,04089 | 92,64% | 7,3815 ± 0,122 |
-| FiskQ IQ3_S | 16,60 GB | 0,05512 | 0,12186 | 0,04125 | 0,04126 | 0,03381 | 0,04172 | 0,05583 | 91,49% | 7,3563 ± 0,122 |
-| Unsloth UD-IQ3_XXS | 16,72 GB (17,22 GB) | 0,05293 | 0,10910 | 0,03976 | 0,03628 | 0,03076 | 0,06091 | 0,05496 | 91,26% | 7,2170 ± 0,117 |
-| FiskQ IQ3_XXS | 15,15 GB | 0,07235 | 0,16416 | 0,05758 | 0,05513 | 0,05350 | 0,05700 | 0,07662 | no disponible | no disponible |
+| Cuantizacion | Tamano | KL medio 6 dominios | Top-1 medio |
+|---|---:|---:|---:|
+| FiskQ V13 IQ4_XS | 18,80 GB | 0,03942 | 92,77 % |
+| FiskQ V13 IQ3_S | 16,60 GB | 0,05332 | 91,75 % |
+| Unsloth UD-IQ3_XXS | 16,72 GB | 0,05496 | 91,42 % |
+| FiskQ V13 IQ3_XXS | 15,15 GB | 0,06807 | 90,66 % |
+| ISTA GSQ+RCO IQ3_XXS | 15,05 GB | 0,09190 | 88,78 % |
+| Unsloth UD-IQ2_M | 14,59 GB | 0,07754 | 89,84 % |
+| FiskQ V13 IQ2_S | 13,40 GB | 0,10160 | 88,80 % |
 
-Notas de la metodologia publicada: todos los puntos se evaluaron en el mismo hardware y con los mismos splits ciegos; se uso la misma tabla PLE BF16 (`Qwen4-35B-A3B-ngram-BF16.gguf`) para todos los modelos, incluidos Unsloth y bartowski, y enrutado MoE en FP32 identico al de llama.cpp y Strata. El tamano y los bpw "en GPU" excluyen la tabla `token_embd` BF16 de 1,02 GB sobre el tronco de 34,53B. La tabla completa de la model card queda truncada en el material disponible, por lo que no se dispone de las filas restantes (tiers IQ2_S y baselines adicionales) ni de sus valores.
+Desglose por dominio de las cuantizaciones FiskQ V13:
+
+| Cuantizacion | FineWeb KL | WT2 OOD KL | Math KL | Code KL | Chat KL | LongCtx KL |
+|---|---:|---:|---:|---:|---:|---:|
+| IQ4_XS | 0,03396 | 0,08370 | 0,02744 | 0,02543 | 0,02398 | 0,04200 |
+| IQ3_S | 0,04451 | 0,11385 | 0,03692 | 0,03425 | 0,03179 | 0,05860 |
+| IQ3_XXS | 0,04868 | 0,14055 | 0,04914 | 0,04677 | 0,04747 | 0,07583 |
+| IQ2_S | 0,07349 | 0,21666 | 0,07493 | 0,06725 | 0,06669 | 0,11056 |
 
 ## Requisitos de hardware
 
-- VRAM estimada segun tier (tamano en GPU, excluyendo 1,02 GB de embeddings en RAM):
-  - IQ4_XS: 17,78 GB en GPU, fichero de 18,80 GB, 4,12 bpw. Recomendado: 24 GB de VRAM.
-  - IQ3_S: 15,58 GB en GPU, fichero de 16,60 GB, 3,61 bpw. Recomendado: 20-24 GB, o 16 GB con offload ligero.
-  - IQ3_XXS: 14,13 GB en GPU, fichero de 15,15 GB, 3,27 bpw. Recomendado: 16 GB de VRAM (punto dulce del release).
-  - IQ2_S: 12,38 GB en GPU, fichero de 13,40 GB, 2,87 bpw. Recomendado: 16 GB con margen amplio de KV, o 12 GB con offload ligero.
-  - Proyector de vision opcional: 0,90 GB en BF16.
-- GPU objetivo citadas: RTX 3090, 4090 y 5090 (24 GB) para IQ4_XS; RTX 5070 Ti, 5080, 4080 y 4070 Ti Super (16 GB) para IQ3_XXS; Mac con 32+ GB para IQ4_XS.
-- Cabe en GPU de consumo: si, desde 16 GB con IQ3_XXS o IQ2_S y desde 12 GB con offload ligero en IQ2_S.
-- Opciones de despliegue: llama.cpp y Strata (formatos GGML estandar, sin formatos personalizados). La model card menciona compatibilidad directa con ambos motores; no se detallan otras opciones como vLLM, Ollama o TGI.
-- Latencia y throughput: no disponible. Como referencia de calidad de inferencia se publica la perplejidad en WikiText-2 con llama.cpp (100 chunks): 7,3815 ± 0,122 para IQ4_XS y 7,3563 ± 0,122 para IQ3_S.
-- El propio pipeline de cuantizacion FiskQ requiere una GPU de consumo de 16+ GB de VRAM y "unas pocas horas" para producir el release completo.
+- VRAM estimada para inferencia (solo pesos, sin KV cache): 13,40 GB (IQ2_S), 15,15 GB (IQ3_XXS), 16,60 GB (IQ3_S), 18,80 GB (IQ4_XS); añadir 0,90 GB si se usa el proyector de visión.
+- GPU de 16 GB: RTX 4080, RTX 5070 Ti, RTX 5080; el autor indica IQ3_XXS como punto dulce y IQ2_S para contexto muy amplio.
+- GPU de 24 GB: RTX 3090, RTX 4090, RTX 5090; IQ4_XS como opción casi sin pérdida e IQ3_S para más contexto.
+- Mac: 24 GB para IQ3_S e IQ2_S; 32 GB para IQ4_XS.
+- No se indica compatibilidad con A100 u H100 en la información disponible.
+- Despliegue: llama.cpp (llama-server), con `-ngl 99 -fa on --jinja`; requiere el fichero PLE BF16 `Qwen4-35B-A3B-ngram-BF16.gguf` mediante `--ple`.
+- Throughput declarado: aproximadamente 109 tok/s con IQ3_XXS en GPU de 16 GB y aproximadamente 113 tok/s con IQ2_S en GPU de 16 GB.
+- Latencia no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (media 6 dominios KL) | Licencia | Disponibilidad |
+| Modelo / cuantizacion | Parametros | Contexto | KL medio | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-FiskQ-GGUF (IQ3_XXS) | 35,04B totales / 3B activos | no disponible | 0,07662 KL, Top-1 no disponible | Apache-2.0 | Hugging Face, 0 descargas, 1 like |
-| Unsloth UD-IQ3_XXS (Qwen4-35B-A3B) | 35,04B totales / 3B activos | no disponible | 0,05496 KL, Top-1 91,26% | no disponible | Hugging Face (referenciado en la model card) |
-| bartowski (Qwen4-35B-A3B, GGUF) | 35,04B totales / 3B activos | no disponible | no disponible (incluye PLE IQ4_NL de 11,5 GB en el mismo fichero) | no disponible | Hugging Face (referenciado en la model card) |
-| FiskQ IQ4_XS | 35,04B totales / 3B activos | no disponible | 0,04089 KL, Top-1 92,64% | Apache-2.0 | Hugging Face |
+| Qwen4-35B-A3B FiskQ IQ3_XXS | 35B totales (MoE) | No disponible | 0,06807 | Apache 2.0 | Hugging Face, GGUF |
+| Qwen4-35B-A3B Unsloth UD-IQ3_XXS | 35B totales (MoE) | No disponible | 0,05496 | Apache 2.0 | Hugging Face, GGUF |
+| Qwen4-35B-A3B ISTA GSQ+RCO IQ3_XXS | 35B totales (MoE) | No disponible | 0,09190 | Apache 2.0 | Hugging Face, GGUF |
+| Qwen4-35B-A3B Unsloth UD-IQ2_M | 35B totales (MoE) | No disponible | 0,07754 | Apache 2.0 | Hugging Face, GGUF |
 
-La comparativa directa disponible es con las cuantizaciones publicas de Unsloth y bartowski del mismo modelo base, evaluadas con la misma metodologia. Unsloth UD-IQ3_XXS obtiene mejor KL medio (0,05496 frente a 0,07662) con un fichero ligeramente mayor (17,22 GB frente a 15,15 GB), mientras que FiskQ IQ3_XXS gana en el dominio de contexto largo (0,05700 frente a 0,06091). La model card senala que Unsloth y bartowski incluyen la capa MTP opcional 41 (`blk.40`, ~0,5-0,7 GB) y que bartowski embebe una tabla PLE `IQ4_NL` de 11,5 GB en el mismo fichero, por lo que la comparacion se hace sobre el tronco de 40 capas.
+La comparativa se limita a cuantizaciones del mismo modelo base, ya que la información proporcionada no incluye modelos de otros fabricantes con los que contrastar.
 
 ## Limitaciones y advertencias
 
-- El modelo es una cuantizacion de terceros (0xref) sobre Qwen/Qwen4-35B-A3B; no es un release oficial de Qwen, y la calidad final depende del pipeline FiskQ, no del modelo original.
-- La cuantizacion introduce perdida de fidelidad medible: la KL media sube de 0,04089 (IQ4_XS) a 0,07662 (IQ3_XXS), y el dominio WikiText-2 OOD es el mas penalizado (0,16416 en IQ3_XXS).
-- El tier IQ2_S (2,87 bpw) no tiene resultados de benchmark en el material disponible; se desconoce su degradacion real.
-- La tabla de benchmarks de la model card esta truncada en la informacion proporcionada; faltan filas de comparacion y los valores de Top-1 y PPL de algunos tiers.
-- No hay datos sobre sesgos, idiomas soportados ni riesgo de alucinacion del modelo base en la informacion disponible.
-- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B y de los datasets empleados en la cuantizacion.
-- El repo ocupa 80,0 GB en total por incluir los cuatro tiers; descargar solo el fichero necesario.
-- La evaluacion se limita a 4.096 tokens de contexto; el rendimiento en ventanas mas largas no esta verificado.
-- El release tiene 0 descargas y 1 like en el momento de la consulta: no hay evidencia de comunidad ni de validacion independiente.
-- Los formatos GGML estandar garantizan compatibilidad con llama.cpp y Strata, pero no se documentan otras opciones de despliegue.
+- Las cuantizaciones de 2 y 3 bits introducen pérdida medible: IQ2_S presenta un KL medio de 0,1016 y un Top-1 de 88,80 %, con degradación especialmente marcada en WT2 OOD (0,21666) y LongCtx (0,11056).
+- Requiere un build reciente de llama.cpp y el fichero PLE BF16 `Qwen4-35B-A3B-ngram-BF16.gguf`; sin él la inferencia no es correcta según el autor.
+- La model card no documenta sesgos, riesgos de alucinación, idiomas soportados ni límites de contexto; deben evaluarse antes de producción.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen/Qwen4-35B-A3B deben verificarse por separado.
+- Los benchmarks publicados miden fidelidad de la cuantización frente al modelo original (KL y Top-1), no capacidad absoluta del modelo en tareas estándar.
+- El repositorio ocupa 128,8 GB en total, por lo que descargar todas las variantes exige espacio considerable.
+- El proyector de visión es opcional; sin `--mmproj` no hay entrada de imagen.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/0xref/Qwen4-35B-A3B-FiskQ-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Trabajo de referencia ISTA-DASLab (GSQ+RCO): https://huggingface.co/ISTA-DASLab
-- Codigo de cuantizacion y evaluacion: carpeta `code/` del repositorio (Apache-2.0)
-- Recetas por tensor: carpeta `allocations/` del repositorio
-- Checksums: `SHA256SUMS.txt` del repositorio
-- Curva Pareto de calidad frente a tamano: `assets/pareto_curve.png` del repositorio
+- Código FiskQ: https://github.com/daboisadasd/fiskq
+- ISTA-DASLab (inspiración): https://huggingface.co/ISTA-DASLab
+- Datos de benchmarks: `benchmarks.json` y `kl_summary.json` en el repositorio

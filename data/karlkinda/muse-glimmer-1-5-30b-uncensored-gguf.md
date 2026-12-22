@@ -2,91 +2,87 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-GGUF es una conversión a formato GGUF (cuantización Q8_0) del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, a su vez derivado mediante ablación direccional de meta-models/Muse-Glimmer-1.5-30B. Lo publica el usuario KarlKinda en Hugging Face y está pensado para su ejecución con llama.cpp, incluyendo un proyector de visión opcional para entrada de imagen y vídeo.
+Muse-Glimmer-1.5-30B-Uncensored-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, una version con ablacion direccional (abliterated) del modelo base meta-models/Muse-Glimmer-1.5-30B. Lo publica el usuario KarlKinda en Hugging Face y esta pensado para su uso con llama.cpp, con soporte opcional de entrada de imagen y video mediante un proyector multimodal separado.
 
-El modelo tiene 27.854.794.240 parámetros en los pesos completos (etiquetado comercialmente como 30B) y se distribuye bajo licencia Apache 2.0. Su principal rasgo diferencial es el proceso de "abliteración" (eliminación de la dirección de rechazo en el espacio de activaciones), que busca reducir las negativas del modelo a peticiones sensibles. La conversión Q8_0 ocupa 31,7 GB en el repositorio y permite ejecución local en GPUs de gama alta o en configuraciones con memoria unificada.
+El modelo cuenta con 27.854.794.240 parametros (aproximadamente 30B nominales) y se distribuye en tres cuantizaciones de texto (Q4_K_M, Q6_K y Q8_0) mas un proyector de vision en Q8_0. La licencia declarada es Apache 2.0 y la pipeline es image-text-to-text, lo que indica capacidades multimodales de entrada.
 
-Es relevante ahora porque combina tres tendencias: modelos multimodales de tamaño medio-grande, versiones "uncensored" para investigación sobre alineamiento y seguridad, y cuantizaciones GGUF listas para desplegar con llama.cpp sin infraestructura de servidor propietaria.
+Su relevancia radica en ofrecer una alternativa sin filtros de contenido (uncensored) en un formato directamente ejecutable en hardware de consumo y servidores, con una ventana de contexto configurable que en los ejemplos de uso se fija en 32768 tokens. El repositorio acumula 19.748 descargas y 2 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de la familia Muse-Glimmer, multimodal image-text-to-text; detalles de arquitectura no publicados en la información disponible) |
-| Parametros totales | 27.854.794.240 (~27,9B; etiquetado como 30B) |
+| Arquitectura | no disponible (modelo base de tipo transformer segun el formato GGUF; no se detalla en la informacion) |
+| Parametros totales | 27.854.794.240 (aproximadamente 30B nominales) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de uso con llama.cpp emplea `-c 32768` (32K) |
-| Tipos de cuantizacion | Q8_0 (texto y proyector de visión) |
+| Longitud de contexto | 32768 tokens en los ejemplos de uso de llama-server; no se especifica el maximo oficial |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0 (texto); Q8_0 para el proyector de vision |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Muse-Glimmer-1.5-30B. Los metadatos indican que es un modelo multimodal de tipo image-text-to-text, con un proyector de visión separado (`mmproj-...-Q8_0.gguf`) que se carga junto al modelo de texto mediante la opción `--mmproj` de llama.cpp. El pipeline declarado en el Hub es `image-text-to-text`, lo que confirma soporte de entrada de imagen (y, según la model card, también vídeo).
+La informacion disponible indica que el modelo deriva de meta-models/Muse-Glimmer-1.5-30B y que la variante Uncensored se obtuvo mediante ablacion direccional (directional ablation), una tecnica de edicion de pesos que elimina selectivamente direcciones asociadas a comportamientos de rechazo. No se especifican detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-El proceso de entrenamiento del modelo original no está documentado en la información proporcionada. Lo que sí se especifica es la técnica de modificación: una ablación direccional (abliteration) aplicada sobre meta-models/Muse-Glimmer-1.5-30B para producir la variante "Uncensored". Esta técnica identifica la dirección en el espacio de activaciones asociada al comportamiento de rechazo y la elimina o atenúa, reduciendo la tasa de negativas del modelo. La conversión a GGUF se realizó con `convert_hf_to_gguf.py` de llama.cpp en cuantización Q8_0.
+Las cuantizaciones Q4_K_M y Q6_K se generaron directamente desde BF16 con llama-quantize sin imatrix, y la conversion a GGUF se realizo con convert_hf_to_gguf.py de llama.cpp. El repositorio incluye un proyector multimodal (mmproj) en Q8_0 de 1,91 GiB que habilita la entrada de imagen y video.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta `conversational` en el Hub).
-- Entrada multimodal de imagen y vídeo mediante el proyector de visión opcional.
-- Razonamiento y generación de texto general (capacidades heredadas del modelo base, sin detalle publicado).
-- Ejecución local con llama.cpp y compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Comportamiento "uncensored": menor tasa de rechazo ante peticiones sensibles gracias a la ablación direccional.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
+- Generacion de texto conversacional (tag conversational en el Hub).
+- Entrada multimodal de imagen y video mediante el proyector mmproj opcional.
+- Razonamiento y generacion de codigo: no disponible (no se detalla en la informacion).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Modo de pensamiento (etiquetas think): no disponible.
+- Modelo sin filtros de contenido (uncensored / abliterated), orientado a respuestas sin rechazos.
 
 ## Casos de uso
 
-- Investigación sobre alineamiento y seguridad: el modelo permite estudiar el efecto de la ablación direccional sobre la tasa de rechazo comparando con el modelo base sin modificar, en entornos controlados de laboratorio.
-- Procesamiento local de documentos con imágenes: con el proyector `mmproj`, se pueden analizar capturas, diagramas o páginas escaneadas en un flujo offline con llama-server.
-- Análisis de vídeo en pipelines de investigación: la entrada de vídeo permite extraer descripciones o resúmenes de clips en entornos sin conexión a APIs externas.
-- Generación de texto creativo sin filtros editoriales: útil para escritura de ficción o guiones donde las restricciones de contenido del modelo base resultan limitantes, siempre con revisión humana.
-- Asistente conversacional local en estación de trabajo: con 32K de contexto y Q8_0, se puede desplegar un chatbot de uso personal con llama-server en una GPU de 24-48 GB o en un Mac con memoria unificada amplia.
-- Evaluación comparativa de cuantizaciones: la versión Q8_0 sirve como referencia de calidad casi sin pérdida para comparar con cuantizaciones menores (Q4, Q5) en estudios de degradación.
-- Prototipado de aplicaciones multimodales con endpoints compatibles: la etiqueta `endpoints_compatible` facilita integrarlo en servidores compatibles con la API de OpenAI para pruebas de concepto.
+- Asistente conversacional local sin filtros de contenido: el modelo puede gestionar dialogos multi-turno con contexto configurable de hasta 32768 tokens en llama-server, adecuado para entornos donde se requiere menor censura en las respuestas.
+- Analisis de imagenes y video: con el proyector mmproj en Q8_0 se puede procesar entrada visual para descripcion de imagenes, extraccion de informacion de capturas o analisis de fotogramas de video.
+- Despliegue en hardware de consumo: la cuantizacion Q4_K_M (15,77 GiB) permite ejecutar el modelo en GPUs de gama alta para consumidores con suficiente VRAM, usando llama.cpp.
+- Investigacion sobre ablacion direccional: el modelo sirve como caso de estudio para evaluar el efecto de la abliteration sobre el comportamiento y la calidad de las respuestas en un modelo de 30B.
+- Generacion de contenido creativo sin restricciones: util para escritura creativa o guiones donde se busca evitar rechazos del modelo base.
+- Prototipado de aplicaciones multimodales con llama.cpp: el formato GGUF y el proyector separado facilitan la integracion en pipelines locales de vision-lenguaje sin infraestructura de servidor compleja.
+- Evaluacion comparativa de cuantizaciones: los tres niveles (Q4_K_M, Q6_K, Q8_0) permiten medir el compromiso entre calidad y memoria en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en Q8_0: aproximadamente 30-32 GB para los pesos del modelo de texto, más 1-2 GB adicionales si se carga el proyector de visión.
-- GPU recomendadas: A100 40/80 GB, H100, RTX A6000 (48 GB), RTX 6000 Ada; en consumer, dos RTX 4090 (24 GB cada una) en configuración multi-GPU o una RTX 5090 (32 GB) al límite.
-- Cabe en consumer GPU: sí, en GPUs de 32 GB o mediante reparto entre dos GPUs de 24 GB; no cabe en una RTX 4090 individual a Q8_0 (habría que usar cuantizaciones menores no incluidas en este repo).
-- Mac con memoria unificada: viable en equipos con 48 GB o más (M2/M3/M4 Max o Ultra).
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), y cualquier frontend compatible con GGUF (Ollama, LM Studio, KoboldCpp) si se importa el archivo.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos de texto): Q4_K_M aproximadamente 16,94 GB, Q6_K aproximadamente 22,87 GB, Q8_0 aproximadamente 29,61 GB. El proyector de vision Q8_0 anade aproximadamente 2,06 GB adicionales.
+- GPU recomendadas: no disponibles de forma explicita en la informacion; por tamano de pesos, Q4_K_M y Q6_K son viables en GPUs de consumo de gama alta con VRAM suficiente, y Q8_0 requiere GPUs profesionales o de gama alta con 32 GB o mas.
+- Cabe en consumer GPU: si, en el caso de Q4_K_M y Q6_K en GPUs con VRAM suficiente (no se especifican modelos concretos en la informacion).
+- Opciones de despliegue: llama.cpp (llama-server), con soporte de GPU mediante -ngl 99. No se mencionan vLLM, Ollama ni TGI en la informacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-GGUF (este) | ~27,9B | no disponible (ejemplo a 32K) | Apache 2.0 | GGUF Q8_0 | Variante abliterada, multimodal con mmproj |
-| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | ~27,9B | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base sin cuantizar del que deriva este repo |
-| meta-models/Muse-Glimmer-1.5-30B | ~27,9B | no disponible | no disponible | no disponible | Modelo original antes de la ablación |
-| Otras variantes GGUF de modelos 30B abliterados | ~30B | variable | variable | GGUF | No se dispone de datos concretos en la información proporcionada |
+No se dispone de datos de rendimiento del modelo ni de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base meta-models/Muse-Glimmer-1.5-30B y la variante sin cuantizar OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored son las alternativas directas del mismo linaje, pero no se aportan datos comparativos de parametros activos, contexto, rendimiento ni licencia de esos modelos en la informacion disponible.
 
-No se dispone de datos de benchmarks ni de modelos comparables adicionales en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| KarlKinda/Muse-Glimmer-1.5-30B-Uncensored-GGUF | 27.854.794.240 | 32768 en ejemplos | Apache 2.0 | GGUF |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | no disponible | no disponible | no disponible | no disponible |
+| meta-models/Muse-Glimmer-1.5-30B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La ablación direccional puede degradar capacidades generales del modelo (razonamiento, coherencia, seguimiento de instrucciones) además de reducir los rechazos; no hay benchmarks publicados que cuantifiquen este efecto.
-- Riesgo de alucinación no evaluado: no se han publicado métricas de fidelidad ni de tasas de alucinación.
-- El modelo puede generar contenido sensible, ofensivo o inapropiado con mayor facilidad que el base; el despliegue en producción requiere filtros externos y políticas de uso claras.
-- Idiomas soportados no documentados; el rendimiento en castellano no está verificado.
-- Longitud de contexto real no confirmada: el ejemplo usa 32K, pero no se especifica el máximo entrenado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo abliterado en entornos regulados.
-- El repositorio solo incluye Q8_0; para GPUs consumer de 24 GB hará falta generar cuantizaciones menores (no incluidas).
-- El proyector de visión es opcional y debe cargarse explícitamente con `--mmproj`; sin él, el modelo funciona solo con texto.
-- Fecha de creación del repositorio en el Hub: 2026-12-18; verificar la vigencia y posibles actualizaciones.
+- Al ser un modelo uncensored/abliterated, puede generar contenido que otros modelos rechazarian; requiere politicas de uso y moderacion adecuadas en produccion.
+- La ablacion direccional puede degradar la calidad en tareas que dependian de los comportamientos eliminados; no hay benchmarks que cuantifiquen este efecto.
+- Riesgo de alucinacion: no evaluado en la informacion disponible.
+- Idiomas soportados no especificados; no se garantiza un rendimiento multilingue concreto.
+- La longitud de contexto de 32768 tokens aparece solo en los ejemplos de uso; no se confirma como maximo oficial del modelo.
+- Las cuantizaciones Q4_K_M y Q6_K se generaron sin imatrix, lo que puede implicar mayor perdida de calidad frente a cuantizaciones con matriz de importancia.
+- La licencia Apache 2.0 se declara en el repositorio, pero conviene verificar las condiciones del modelo base y de la variante uncensored antes de uso comercial.
+- No se dispone de informacion sobre soporte de tool calling, agentes ni modo de pensamiento, por lo que no debe asumirse su funcionamiento en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/KarlKinda/Muse-Glimmer-1.5-30B-Uncensored-GGUF
 - Modelo base (sin cuantizar): https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Modelo original antes de la ablación: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- llama.cpp (herramienta de conversión y ejecución): https://github.com/ggerganov/llama.cpp
+- Modelo original: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; sin URL directa en la informacion)

@@ -2,95 +2,98 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Agentic387 es un ajuste fino (post-entrenamiento) del modelo multimodal Qwen4-35B-A3B, publicado por el usuario nerkyor en Hugging Face bajo licencia Apache 2.0. Se trata de un modelo de arquitectura MoE dispersa (sparse MoE) con 56,85B de parametros almacenados, de los cuales solo unos 3B se activan por token, disenado especificamente para orquestacion agentica multi-turno, sintesis de documentos y razonamiento cientifico.
+`Qwen4-35B-A3B-Agentic387` es un ajuste posterior (post-training) del modelo multimodal `Qwen/Qwen4-35B-A3B` publicado por el usuario `nerkyor` en Hugging Face. Se trata de un modelo MoE disperso de 56.376.690.560 parámetros almacenados en el Hub, con un tronco de 40 capas, 256 expertos enrutados con top-8 y aproximadamente 3B de parámetros activos por token, más una torre de visión de 0,45B y una tabla estática PLE de 20,48B. El autor lo orienta a razonamiento científico, orquestación de herramientas y síntesis de documentos.
 
-El modelo combina un tronco MoE de 40 capas con 256 expertos enrutados (top-8), una tabla estatica de lookup PLE de 20,48B parametros, una cabeza especulativa MTP y una torre de vision. Segun la model card, el checkpoint STEP9 obtiene un 89,10% en un conjunto de 798 problemas (GPQA, MMLU y LiveCodeBench) y alcanza velocidades de decodificacion de 503,7 tok/s en un solo flujo sobre GPU Blackwell.
+El modelo se distribuye en un único repositorio de 499,0 GB con seis subdirectorios de cuantización (BF16, FP8, INT8 con W8A8/W8A16, NVFP4-NInfer, GGUF con cabezal MTP especulativo integrado e imatrix, y MLX para Apple Silicon). La licencia es Apache 2.0 y los idiomas declarados son inglés y chino.
 
-Su relevancia radica en el equilibrio entre capacidad de razonamiento, velocidad de inferencia y despliegue en hardware de consumo (241-246 tok/s en GPUs de 16-24 GB via llama.cpp), aunque el propio autor advierte de que no es recomendable como modelo principal para programacion competitiva pesada.
+Su relevancia actual radica en el equilibrio que propone: el autor reporta 503,7 tok/s en decodificación de un solo flujo y 4.719,8 tok/s en modo batched sobre una GPU Blackwell, con 241-246 tok/s en GPU de consumo de 16-24 GB mediante llama.cpp. No obstante, el propio autor advierte de que no recomienda este MoE como modelo principal de programación intensiva, sino para razonamiento científico, RAG y agentes multi-turno.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE dispersa: tronco de 40 capas con patron 10 x (3 GDN + 1 QSA), 256 expertos enrutados top-8, tabla PLE de capa 2, cabeza MTP y torre de vision |
-| Parametros totales | 56,85B almacenados (56.376.690.560 en metadatos del Hub); 35,04B en el tronco MoE |
-| Parametros activos | ~3B por token |
-| Longitud de contexto | 102.400 tokens (102,4K) en evaluacion; no se especifica contexto maximo nominal |
-| Tipos de cuantizacion | BF16, FP8 dinamico, Block128-FP8 (8,47 bpw), NVFP4-NInfer (4,83 bpw), GGUF (con imatrix), MLX |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer MoE disperso híbrido: 40 capas con 10 bloques de (3 GDN + 1 QSA), 256 expertos enrutados top-8, tabla estática PLE en capa 2, cabezal MTP y torre de visión |
+| Parametros totales | 56.376.690.560 (56,85B según la model card; 35,04B en el tronco MoE, 20,48B en la tabla PLE, 0,88B en el cabezal MTP, 0,45B en visión) |
+| Parametros activos | Aproximadamente 3B por token |
+| Longitud de contexto | No disponible de forma explícita en la información proporcionada; la evaluación usa 102.400 tokens de ventana |
+| Tipos de cuantizacion | BF16, FP8 (dinámico y Block128), INT8 (W8A8, W8A16), NVFP4, GGUF con imatrix, MLX; formatos compressed-tensors, marlin, ninfer |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (BF16, FP8, NVFP4), GGUF, MLX |
+| Formato de pesos | safetensors, GGUF, MLX; también NVFP4 y FP8/INT8 empaquetados |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre Qwen4-35B-A3B e incorpora una arquitectura hibrida: 30 de sus 40 capas usan recurrencia lineal de estado fijo GDN (gated delta network) sin capas de atencion completa, combinadas con capas QSA y un esquema MoE de 256 expertos con enrutamiento top-8. Ademas, 20,48B de parametros residen en una tabla estatica de lookup PLE (layer-2) y 0,88B en una cabeza MTP de decodificacion especulativa, junto con una torre de vision de 0,45B. Esta combinacion permite alta velocidad de decodificacion con un coste computacional activo bajo (~3B por token).
+El modelo parte de `Qwen/Qwen4-35B-A3B` y aplica un post-entrenamiento en dos fases: SFT (el hito intermedio `SFT v2` con 350 muestras y 44 pasos) seguido de RLOO (reinforcement learning con leave-one-out) para obtener el checkpoint final `STEP9`. El tronco combina atención QSA (atención lineal) con recurrencia GDN (gated delta network) en 30 de las 40 capas, sin capas de atención completa, lo que reduce el coste de memoria KV y habilita decodificación de alta velocidad. La tabla PLE de capa 2 actúa como memoria estática de n-gramas con 20,48B de parámetros que no se activan por token, de ahí la brecha entre parámetros totales y activos.
 
-El post-entrenamiento incluye SFT (checkpoint SFT v2: 350 muestras, 44 pasos) seguido de RLOO (reinforcement learning) hasta el checkpoint STEP9. La model card menciona etiquetas think y un modo de esfuerzo de razonamiento configurable (`reasoning_effort=xhigh`). El autor documenta una reduccion de truncamientos en el limite de generacion de 94K de 11 a 6 en 823 items emparejados, y de 8 a 3 en LiveCodeBench.
+Como innovaciones destacables, el repositorio integra un cabezal MTP (multi-token prediction) de 0,88B dentro de cada archivo GGUF, activable con `--spec-type draft-mtp` sin archivo borrador externo, y soporta decodificación especulativa. También incluye una torre de visión de 0,45B para entrada image-text-to-text y proyecciones mmproj en F16/BF16 para llama.cpp. La evaluación se realizó con `reasoning_effort=xhigh`, temperatura 1,0, top_p 0,95, top_k 20 y semilla 20260519.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal (imagen-texto-a-texto) en ingles y chino.
-- Razonamiento cientifico avanzado: GPQA 88,89% y MMLU 90,60% segun la model card.
-- Generacion de codigo: LiveCodeBench 82,00%; el autor recomienda modelos densos para programacion competitiva pesada.
-- Soporte de tool calling y orquestacion agentica multi-turno, con razonamiento multi-paso.
-- Modo de razonamiento configurable mediante etiquetas think y `reasoning_effort`.
-- Decodificacion especulativa integrada (cabeza MTP) para acelerar la generacion.
-- Capacidades de vision via torre dedicada (pipeline image-text-to-text).
+- Generación de texto, razonamiento científico y matemático (GPQA Diamond, MMLU, AIME en la evaluación).
+- Generación de código y resolución de problemas de programación (LiveCodeBench), aunque el autor no lo recomienda como modelo principal de programación intensiva.
+- Capacidad multimodal de entrada: pipeline image-text-to-text con torre de visión y proyectores mmproj.
+- Soporte de tool calling y orquestación de agentes multi-turno, con modo de razonamiento configurable (`reasoning_effort`).
+- Razonamiento multi-paso con ventana de contexto de hasta 102.400 tokens en las evaluaciones.
+- Decodificación especulativa nativa mediante cabezal MTP integrado en los GGUF.
+- Capacidades multilingües limitadas a inglés y chino.
+- Compatible con endpoints conversacionales (`endpoints_compatible`, `conversational`).
 
 ## Casos de uso
 
-- Orquestacion agentica multi-turno: el modelo puede gestionar flujos de herramientas encadenadas con contexto de 102,4K tokens, aprovechando su bajo coste activo (~3B) para mantener alta velocidad en sesiones largas.
-- Sintesis de documentos y RAG profundo: su tabla PLE de 20,48B parametros aporta recuerdo enciclopedico, adecuado para resumir y sintetizar grandes corpus recuperados.
-- Razonamiento cientifico y tecnico: con un 88,89% en GPQA, es util para asistencia en dominios de fisica, quimica y biologia donde se requiere precision conceptual.
-- Atencion al cliente automatizada: la ventana de 102,4K tokens permite mantener historiales extensos de conversacion sin perder contexto.
-- Analisis de imagenes combinado con texto: la torre de vision habilita tareas de descripcion, extraccion de informacion y respuesta a preguntas sobre imagenes.
-- Despliegue en hardware de consumo: con cuantizaciones GGUF y MLX, puede ejecutarse en GPUs de 16-24 GB y Apple Silicon a 241-246 tok/s en un solo flujo, util para prototipado local y asistentes personales.
-- Generacion de codigo asistida en pipelines: aunque no es su punto fuerte, puede integrarse en tareas de autocompletado y revision con tool calling.
+- Orquestación de agentes multi-turno: el modelo mantiene conversaciones largas con hasta 102.400 tokens de contexto y soporta tool calling, lo que permite encadenar llamadas a herramientas en flujos agénticos sin perder el hilo.
+- RAG y síntesis documental profunda: la tabla PLE de 20,48B y el tronco MoE favorecen el recuerdo enciclopédico y científico, adecuado para responder sobre corpus extensos con citas y contexto largo.
+- Razonamiento científico y matemático: los resultados reportados en GPQA Diamond (88,89%) y AIME (28/30) lo sitúan como candidato para asistencia en investigación y resolución de problemas técnicos.
+- Atención al cliente automatizada: la ventana de contexto amplia y el modo conversacional permiten gestionar diálogos multi-turno con historial extenso y consultas a sistemas internos vía function calling.
+- Despliegue en GPU de consumo: con cuantizaciones GGUF e imatrix, el autor reporta 241-246 tok/s en GPU de 16-24 GB, lo que lo hace viable para prototipos locales y estaciones de trabajo con llama.cpp u Ollama.
+- Procesamiento de documentos con imagen: el pipeline image-text-to-text permite extraer información de capturas, gráficos o páginas escaneadas combinadas con texto.
+- Servicio de alto rendimiento en servidor: con 503,7 tok/s en un flujo y 4.719,8 tok/s en batched sobre Blackwell, es adecuado para APIs con muchas peticiones concurrentes usando vLLM o SGLang.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (protocolo de paridad estricta, seed=20260519, reasoning_effort=xhigh, contexto 102,4K, juez grade_v2):
+Los datos provienen de la evaluación de paridad del autor (798 ítems: GPQA Diamond 198, MMLU 500, LiveCodeBench 100; protocolo `grade_v2`, contexto 102.400, generación máxima 94.208, semilla 20260519).
 
-| Modelo / Cuantizacion | GPQA (198) | MMLU (500) | LCB (100) | Total 798 (media macro) |
+| Modelo / cuantización | GPQA (198) | MMLU (500) | LCB (100) | Total 798 (media macro) |
 |---|---|---|---|---|
-| Qwen4-35B-A3B oficial (base, grade_v2) | 170 (85,86%) | 444 (88,80%) | 79 (79,00%) | 693/798 (84,55%) |
-| SFT v2 (350 muestras, 44 pasos) | 173 (87,37%) | 452 (90,40%) | 77 (77,00%) | 702/798 (84,92%) |
-| Agentic387 Dynamic FP8 (carga BF16/) | 176 (88,89%) | 453 (90,60%) | 82 (82,00%) | 711/798 (87,16%) |
-| Agentic387 Block128-FP8 (8,47 bpw, 56,0 GiB) | 172 (86,87%) | 448 (89,60%) | 80 (80,00%) | 700/798 (85,49%) |
-| Agentic387 NInfer NVFP4 (4,83 bpw, 32,0 GiB) | 174 | no disponible | no disponible | no disponible |
+| Qwen4-35B-A3B oficial (juez legacy) | 170 (85,86%) | 425 (85,00%) | 77 (77,00%) | 672/798 (84,21%) |
+| Qwen4-35B-A3B oficial (grade_v2 base) | 170 (85,86%) | 444 (88,80%) | 79 (79,00%) | 693/798 (86,84%, media 84,55%) |
+| SFT v2 (hito intermedio) | 173 (87,37%) | 452 (90,40%) | 77 (77,00%) | 702/798 (87,97%) |
+| Agentic387 Dynamic FP8 | 176 (88,89%) | 453 (90,60%) | 82 (82,00%) | 711/798 (89,10%, media 87,16%) |
 
-Adicionalmente, la model card cita AIME 28/30 (739/828 = 89,25% combinado con las tres suites). El resto de la tabla NVFP4 aparece truncado en la informacion disponible.
+El autor reporta además AIME 28/30 (739/828 = 89,25%) y una reducción de truncamientos por límite de generación de 94K de 11 a 6 sobre 823 ítems emparejados. La ganancia de media macro sobre la base oficial es de +2,61 puntos porcentuales. No se han publicado resultados de benchmarks adicionales fuera de los citados.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~112 GiB en BF16 (56,85B x 2 bytes), ~56,0 GiB en Block128-FP8 (8,47 bpw), ~32,0 GiB en NVFP4-NInfer (4,83 bpw); las cuantizaciones GGUF de menor bit permiten bajar a rangos de 16-24 GB.
-- GPUs recomendadas: Blackwell (SM120) para maximo rendimiento; el autor reporta 503,7 tok/s en un solo flujo y 4.719,8 tok/s en batch sobre una GPU Blackwell.
-- GPU de consumo: si cabe en GPUs de 16-24 GB via llama.cpp (241-246 tok/s en un solo flujo) y en Apple Silicon via MLX.
-- Opciones de despliegue: SGLang (FP8 dinamico y offline con MTP1), ninfer-serve (NVFP4 con MTP K=2), llama.cpp (GGUF con imatrix), MLX, y transformers.
-- Latencia y throughput: 503,7 tok/s single-stream y 4.719,8 tok/s batched en Blackwell; 241-246 tok/s single-stream en GPUs de 16-24 GB.
+- VRAM estimada: el repositorio completo ocupa 499,0 GB; en BF16 los pesos rondan los 113 GB (56,38B parámetros), en FP8 unos 56 GB y en INT8 similar; las cuantizaciones GGUF reducen el peso según el BPW elegido, aunque el dato exacto por tier no está detallado en la información proporcionada.
+- GPU recomendadas: el autor reporta 503,7 tok/s en un solo flujo y 4.719,8 tok/s en batched sobre una GPU Blackwell (SM120); para GPU de 16-24 GB reporta 241-246 tok/s con llama.cpp.
+- Cabe en GPU de consumo: sí, en el rango de 16-24 GB con cuantizaciones GGUF (el autor lo valida explícitamente en esa franja).
+- Opciones de despliegue: SGLang (con `--quantization fp8` y MTP1), vLLM, llama.cpp (con `--spec-type draft-mtp` y mmproj para visión), Ollama, MLX en Apple Silicon, motor NInfer para NVFP4.
+- Latencia y throughput: 503,7 tok/s en un flujo y 4.719,8 tok/s en batched sobre Blackwell; 241-246 tok/s en GPU de 16-24 GB con llama.cpp. No se detalla la latencia por token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (798 items) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B oficial | 56,85B (MoE, ~3B activos) | 102,4K (evaluado) | 693/798 (84,55%) | Apache 2.0 | Hugging Face |
-| Agentic387 (este modelo) | 56,85B (MoE, ~3B activos) | 102,4K (evaluado) | 711/798 (87,16%) | Apache 2.0 | Hugging Face, ModelScope |
-| Coder390 (dense, citado por el autor) | 27B | no disponible | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B-Agentic387 | 56,38B totales, ~3B activos | 102.400 en evaluación | GPQA 88,89%, MMLU 90,60%, LCB 82,00% | Apache 2.0 | Hugging Face, ModelScope |
+| Qwen4-35B-A3B (base oficial) | 56,85B totales, ~3B activos | no disponible | GPQA 85,86%, MMLU 88,80%, LCB 79,00% | Apache 2.0 | Hugging Face |
+| Qwen3.8-27B-Coder390 (denso, del mismo autor) | ~27B densos | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face |
 
-El autor posiciona explicitamente Agentic387 como alternativa a modelos densos de 27B para tareas agenticas y de razonamiento cientifico, no para programacion competitiva pesada.
+La comparación directa con el modelo base muestra una mejora de +3,03 pp en GPQA, +1,80 pp en MMLU y +3,00 pp en LiveCodeBench bajo el mismo protocolo. Frente a un modelo denso de 27B como Coder390, el autor indica que el MoE activa ~1/9 de los parámetros por token, por lo que recomienda el denso para programación competitiva y el MoE para razonamiento y agentes.
 
 ## Limitaciones y advertencias
 
-- El autor advierte de que no recomienda usar este MoE disperso como modelo principal de programacion pesada: solo ~3B parametros activos por token (1/9 de un circuito denso de 27B) y 30 de 40 capas con recurrencia lineal sin atencion completa.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: inherente a modelos de lenguaje; no se documentan tasas especificas.
-- Idiomas: solo ingles y chino; no hay soporte declarado para castellano.
-- Licencia Apache 2.0: permite uso comercial con atribucion, sin restricciones adicionales documentadas.
-- Caveats de produccion: el rendimiento reportado se basa en evaluacion con juez grade_v2 y protocolo de paridad estricto; las cifras de cuantizaciones NVFP4 estan parcialmente truncadas. El checkpoint recomendado es STEP9. El repositorio pesa 404,3 GB por consolidar cinco formatos de cuantizacion.
+- El autor advierte explícitamente de que no recomienda este MoE como modelo principal de programación intensiva o competitiva; sugiere un denso de atención completa para esa tarea.
+- 30 de las 40 capas usan recurrencia GDN de estado fijo y no hay capas de atención completa, lo que puede limitar tareas que requieran recuperación exacta de información dentro del contexto.
+- 20,48B de parámetros están en la tabla PLE estática y no se activan por token, por lo que la capacidad efectiva de cómputo por token es de ~3B.
+- Idiomas limitados a inglés y chino; no hay soporte declarado de español.
+- Riesgo de alucinación no cuantificado en la información proporcionada; como en todo modelo generativo, conviene validar salidas en producción.
+- Sesgos conocidos no documentados en la información disponible.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen4-35B-A3B.
+- El repositorio de 499,0 GB requiere planificación de almacenamiento y ancho de banda; las cuantizaciones específicas por tier no están detalladas.
+- El modelo está marcado como `base_model:quantized`, lo que implica que algunas cuantizaciones pueden no haber sido evaluadas de forma independiente (la propia model card indica que BF16 puro no se probó por separado).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/nerkyor/Qwen4-35B-A3B-Agentic387
 - ModelScope: https://modelscope.cn/models/Merkyor/Qwen4-35B-A3B-Agentic387
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo previo citado (Coder390): https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2
+- Modelo denso comparado por el autor: https://huggingface.co/nerkyor/Qwen3.8-27B-Coder390-EfficientThink-Opus5.5-GPT6Astra-Grok4.7-DSV4Pro-K3-SFT-RLOO-MTP-DFlash2

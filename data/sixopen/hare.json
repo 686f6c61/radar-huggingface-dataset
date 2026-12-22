@@ -35,11 +35,11 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 112,
+  "downloads_30d": 169,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 1204197304,
+  "storage_bytes": 1198608852,
   "storage_human": "1.2 GB",
   "context_length": null,
   "base_model": "Alibaba-NLP/gte-modernbert-base",

@@ -9,7 +9,7 @@
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "feature-extraction",
-  "library": null,
+  "library": "radiance",
   "languages": [],
   "tags": [
     "radiance",

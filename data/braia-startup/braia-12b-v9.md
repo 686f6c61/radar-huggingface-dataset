@@ -2,104 +2,101 @@
 
 ## Resumen
 
-BRaia-12B-v9 es un modelo de lenguaje de 12.000 millones de parámetros desarrollado por BRaia-Startup, especializado en atención al cliente en portugués de Brasil para pequeñas y medianas empresas. Está construido como un fine-tuning con LoRA/QLoRA sobre `google/gemma-4-12b-it` y se distribuye bajo licencia Apache 2.0.
+BRaia-12B-v9 es un modelo de lenguaje de 12.000 millones de parámetros especializado en atención al cliente en portugués de Brasil, desarrollado por BRaia-Startup. Está afinado (fine-tune) sobre el modelo base google/gemma-4-12b-it mediante técnicas de LoRA y QLoRA con Unsloth, y se distribuye bajo licencia Apache 2.0. Su propósito es gestionar conversaciones de atención al cliente en canales como WhatsApp, Instagram y sitios web, integrando llamadas a herramientas (function calling y MCP) para consultar catálogos, agendas y pedidos sin inventar precios, plazos ni disponibilidad.
 
-El modelo resuelve un problema concreto: gestionar conversaciones de atención al cliente en canales como WhatsApp, Instagram o web, consultando catálogo, agenda y pedidos mediante llamadas a herramientas (function calling y MCP) sin inventar precios, plazos ni stock. Su entrenamiento cubre 29 sectores comerciales y de servicios (moda, peluquería canina, pizzería, clínica, taller, inmobiliaria, hotel, etc.).
+El modelo está entrenado específicamente para 29 sectores de comercio y servicios (moda, peluquería canina, pizzería, clínica, taller mecánico, inmobiliaria, hotel, etc.) y se presenta como una solución lista para usar con el prompt y las herramientas propias de cada empresa, sin necesidad de reentrenamiento. La versión v9 fue entrenada desde cero con un conjunto de datos revisado conversación por conversación, y muestra mejoras notables en fidelidad a la fuente de datos y en el traspaso a agentes humanos cuando falta información.
 
-La versión v9 se entrenó desde cero sobre un conjunto de datos revisado conversación a conversación, y publica resultados propios medidos en GGUF Q4_K_M con llama.cpp. El repositorio incluye pesos en GGUF (Q2_K a BF16), MLX (4, 6 y 8 bits) y adaptadores LoRA, lo que permite desplegarlo tanto en GPU de consumo como en Apple Silicon.
+La relevancia actual del modelo radica en su enfoque práctico hacia el mercado de pymes brasileñas, con distribución en múltiples formatos (GGUF, MLX, LoRA) que permiten ejecutarlo localmente en hardware de consumo, y con integración específica para flujos de automatización como n8n.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tuning de `google/gemma-4-12b-it`) |
-| Parametros totales | 12.000 millones (según denominación del modelo; recuento no verificado) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_M, Q4_K_M, Q6_K, Q8_0, BF16; MLX: 4, 6 y 8 bits; LoRA (PEFT) |
-| Idiomas soportados | Portugués de Brasil (pt) |
+| Arquitectura | Transformer (fine-tune de google/gemma-4-12b-it) |
+| Parametros totales | 12B (según model card) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_M, Q4_K_M, Q6_K, Q8_0, BF16; MLX: 4, 6 y 8 bits |
+| Idiomas soportados | Portugués de Brasil (pt-BR) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | safetensors, GGUF, MLX, LoRA (PEFT) |
 
 ## Arquitectura y entrenamiento
 
-BRaia-12B-v9 parte del modelo base `google/gemma-4-12b-it` y se obtiene mediante fine-tuning con LoRA y QLoRA, según las etiquetas y la documentación del autor. El entrenamiento se realizó con Unsloth, y la v9 se entrenó desde cero con un conjunto de datos reconstruido: la base de la versión v8 se revisó conversación a conversación y se descartaron las conversaciones defectuosas. El dataset cubre 29 sectores de comercio y servicios y está orientado a diálogos de atención al cliente con herramientas externas (catálogo, agenda, pedidos).
+El modelo parte de google/gemma-4-12b-it y se afina mediante LoRA y QLoRA con Unsloth. La versión v9 fue entrenada desde cero (a diferencia de la v8.1, que era un ajuste corto sobre la v8), con un conjunto de datos reconstruido: la base de la v8 se revisó conversación por conversación y se descartaron las que contenían defectos. El entrenamiento cubre 29 ramos de comercio y servicios y está orientado a la gestión de conversaciones multi-turno con llamadas a herramientas (function calling y MCP).
 
-El modelo está diseñado para integrarse con sistemas de function calling y MCP, y para desplegarse en flujos de automatización como n8n. No se dispone de datos sobre el número de tokens de entrenamiento, la composición exacta del dataset ni si se aplicaron etapas de RLHF o DPO. Tampoco se documentan innovaciones arquitectónicas propias más allá del fine-tuning sobre Gemma 4.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición exacta del dataset ni sobre el uso de técnicas como RLHF o DPO. La model card menciona que el modelo está diseñado para seguir prompts largos y reglas de negocio, y que no genera código de herramienta cuando el prompt no define herramientas.
 
 ## Capacidades
 
-- Generación de texto conversacional en portugués de Brasil, con estilo breve y propio de atención por WhatsApp.
-- Llamada a herramientas (function calling) y soporte de MCP para consultar catálogo, agenda, pedidos y otras fuentes de la empresa.
-- Comportamiento orientado a agentes en flujos multi-paso, con integración documentada en n8n.
-- Gestión de conversaciones multi-turno con control de saludos según la hora del día.
-- Derivación a un agente humano cuando falta el dato solicitado (precio, plazo, stock, horario).
-- Cumplimiento de prompts largos y reglas de negocio de la empresa.
-- Capacidad de operar sin herramientas definidas en el prompt sin filtrar código de herramienta.
-- Capacidades multilingües: limitadas al portugués de Brasil según la model card.
+- Generación de texto conversacional en portugués de Brasil, con estilo de atención al cliente (respuestas cortas, educadas, sin frases hechas).
+- Llamadas a herramientas (function calling) y soporte de MCP para consultar catálogos, agendas, pedidos y otras fuentes de datos de la empresa.
+- Gestión de conversaciones multi-turno con contexto de negocio (reglas de empresa, precios, plazos, stock).
+- Traspaso a agentes humanos cuando falta información en la fuente de datos (94,1% en los tests propios de la v9).
+- Cumplimiento de reglas temporales (saludos según el reloj) en conversaciones de varios mensajes (7 de 30 errores en tests propios).
+- Integración con plataformas de automatización como n8n y canales como WhatsApp e Instagram.
+- Capacidad de razonamiento multi-paso para decidir si consultar una herramienta, responder directamente o escalar a un humano.
+- No se mencionan capacidades de visión, audio ni modo de razonamiento explícito (thinking mode).
 
 ## Casos de uso
 
-- Atención al cliente en WhatsApp: el modelo mantiene conversaciones multi-turno, consulta catálogo y agenda mediante function calling y deriva a un humano cuando falta información, evitando inventar precios o plazos.
-- Atención en Instagram y web: el mismo modelo puede gestionar mensajes directos y chats web usando el prompt y las herramientas de cada empresa, sin reentrenamiento.
-- Automatización con n8n: integración documentada con flujos de n8n para responder con datos de la tienda, recibir comandos del propietario por WhatsApp y enviar resúmenes diarios.
-- Comercio electrónico de moda: consulta de stock y precios reales desde el catálogo de la tienda, con derivación a la equipo en caso de datos ausentes (94,1% de derivación en el test del autor).
-- Clínicas y servicios con cita previa: gestión de agenda y horarios mediante herramientas, con control de saludos según la hora y derivación cuando no hay disponibilidad.
-- Restauración y pedidos (pizzerías, etc.): toma de pedidos consultando menú y disponibilidad, con escalado a personal cuando el cliente solicita algo fuera de catálogo.
-- Atención posventa y reclamaciones: el modelo puede gestionar reclamaciones y consultas posventa, aunque el autor advierte de una caída en la elección de herramienta correcta en estos casos, por lo que conviene reforzar el prompt.
-- Despliegue local en PYMES: ejecución en un PC con GPU de 12 GB o en un Mac con 16 GB mediante MLX, sin depender de servicios en la nube.
+- Atención al cliente en WhatsApp para pymes: el modelo gestiona conversaciones multi-turno consultando catálogo, precios y stock mediante function calling, y escala a un humano cuando no tiene el dato. Su entrenamiento en 29 sectores permite usarlo con el prompt y las herramientas de cada negocio sin reentrenar.
+- Automatización de Instagram y sitio web: integrado en flujos de n8n, responde consultas de productos, horarios y pedidos, manteniendo el estilo conversacional de un buen atendente.
+- Gestión de reclamaciones y posventa: el modelo puede seguir reglas de negocio para derivar reclamaciones al equipo correspondiente; la model card advierte que en la v9 bajó el acierto en la elección de herramienta para reclamación y posventa, por lo que conviene reforzar el prompt en esos casos.
+- Consulta de agenda y reservas: para clínicas, hoteles, talleres y otros servicios, el modelo puede consultar disponibilidad mediante herramientas y confirmar citas sin inventar horarios.
+- Soporte a integradores y agencias: el paquete de licencias y el programa de afiliados permiten a agencias desplegar el modelo para múltiples clientes con prompts y herramientas personalizadas.
+- Despliegue local en Mac o PC: gracias a los formatos GGUF y MLX, el modelo puede ejecutarse en un Mac con Apple Silicon (16 GB con MLX 4 bits) o en un PC con GPU de 12 GB o más, lo que facilita su uso en entornos con requisitos de privacidad.
+- Integración en pipelines de automatización con n8n: el modelo se conecta a flujos de trabajo que reciben mensajes de WhatsApp, consultan sistemas internos mediante MCP y devuelven respuestas o escalan incidencias.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en GGUF Q4_K_M con llama.cpp, mismo template embebido y mismo día de medición:
+Los resultados publicados en la model card corresponden a pruebas propias del autor, en GGUF Q4_K_M con llama.cpp, mismo template embebido y medidos el mismo día:
 
 | Test | v8.1 | v9 |
 |---|---|---|
 | Acierto general en 120 casos con fuente de datos | 83,3% | 91,7% |
-| Derivación a humano al pedir precio sin fuente (tienda de moda real) | 70,6% | 94,1% |
-| Saludo correcto según reloj (test de un mensaje) | 90% (136/150) | 93% (147/158) |
-| Conversaciones multi-mensaje con saludo incorrecto según reloj | 22/30 | 7/30 |
-| Sondaje general (18 preguntas × 3 rondas) | 51/54 | 53/54 |
-| Sondaje de comportamientos nuevos de v9 (15 casos × 3) | 44/45 | 42/45 |
-| Acción correcta (herramienta × texto), 627 pasos | 86,9% | 86,1% |
-| Herramienta correcta, 627 pasos | 88,2% | 81,0% |
+| Traspaso a equipo cuando pidieron precio sin fuente (tienda de moda real) | 70,6% | 94,1% |
+| Conversaciones largas con saludo incorrecto | 22/30 | 7/30 |
+| Valor inventado | no disponible | 0 |
+| Elección de herramienta correcta en replay | 88,2% | 81,0% |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el GGUF Q4_K_M ocupa 7,4 GB y requiere una GPU de 12 GB o más; el resto de cuantizaciones escala desde Q2_K hasta BF16.
-- GPU recomendadas: no se especifican modelos concretos; se indica una GPU de 12 GB como mínimo para Q4_K_M. En Apple Silicon, Mac con 16 GB mediante MLX.
-- Cabe en GPU de consumo: sí, en tarjetas de 12 GB o más con Q4_K_M; cuantizaciones menores (Q2_K, Q3_K_M) reducen el requisito.
-- Opciones de despliegue: llama.cpp, LM Studio, Ollama (`ollama run braia-startup/braia:12b-v9`), MLX en Mac (mlx-vlm), y transformers con los adaptadores LoRA sobre Gemma 4 12B.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el archivo Q4_K_M ocupa 7,4 GB y requiere una GPU de 12 GB o más; el modelo completo en BF16 no está cuantificado en la model card, pero el repositorio ocupa 95,4 GB.
+- GPU recomendadas: no se especifican modelos concretos; se indica una GPU de 12 GB o más para Q4_K_M.
+- Compatibilidad con GPU de consumo: sí, con cuantización Q4_K_M en GPUs de 12 GB o más; en Mac con Apple Silicon, MLX de 4 bits requiere 16 GB de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama (`ollama run braia-startup/braia:12b-v9`), LM Studio, MLX (mlx-vlm) en Mac, y transformers con safetensors.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| BRaia-12B-v9 | 12B | No disponible | Apache 2.0 | Atención al cliente en pt-BR con function calling |
-| BRaia-4B-v9 | 4B | No disponible | Apache 2.0 | Versión ligera de la misma familia, menor seguimiento de prompts largos |
-| google/gemma-4-12b-it | 12B | No disponible | No disponible | Modelo base generalista multilingüe |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| BRaia-12B-v9 | 12B | no disponible | 91,7% en 120 casos con fuente (test propio) | Apache 2.0 | Hugging Face, Ollama, GGUF, MLX |
+| BRaia-4B-v9 | 4B | no disponible | no disponible | Apache 2.0 | Hugging Face, Ollama |
+| google/gemma-4-12b-it (base) | 12B | no disponible | no disponible | no disponible | Hugging Face |
 
-El autor indica que la versión 12B sigue mejor los prompts largos y las reglas de negocio que la 4B, a cambio de mayor consumo de memoria y menor velocidad. No hay datos de rendimiento del modelo base Gemma 4 12B en la información disponible para comparar directamente.
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de rendimiento de los modelos alternativos en los mismos tests.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para portugués de Brasil y atención al cliente; su rendimiento fuera de ese dominio o idioma no está documentado.
-- Riesgo de alucinación en precios, plazos y stock si el prompt o las herramientas no están bien definidos; el autor reporta 0 valores inventados en sus pruebas, pero no hay garantía fuera de ese conjunto.
-- Caída en la elección de la herramienta correcta en la v9 (81,0% frente a 88,2% en la v8.1), especialmente en reclamaciones y posventa; en algunos casos el modelo pregunta por el detalle que falta antes de derivar, cuando la conversación de referencia derivaba directamente.
-- Para forzar la derivación de reclamaciones conviene reforzar la instrucción en el prompt.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base Gemma 4 tiene sus propias condiciones que deben verificarse antes de producción.
-- El recuento de parámetros no está verificado y el tamaño del repositorio (95,4 GB) incluye todos los formatos publicados.
-- No se dispone de información sobre sesgos, longitud de contexto máxima ni evaluación con benchmarks estándar.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: la model card indica que el modelo no inventa precios, plazos, stock ni horarios en los tests propios (valor inventado: 0), pero no se dispone de evaluación independiente.
+- Limitaciones de contexto o idioma: el modelo está entrenado únicamente para portugués de Brasil; no se especifica la longitud de contexto soportada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base google/gemma-4-12b-it puede tener sus propias condiciones que deben verificarse.
+- Caveat importante para producción: en la v9 la elección de la herramienta correcta en replay bajó de 88,2% a 81,0%, especialmente en reclamación y posventa; en algunos casos el modelo pregunta el detalle que falta antes de escalar, cuando la conversación de referencia escalaba directamente. Quien necesite que las reclamaciones siempre se deriven debe reforzar esa regla en el prompt.
+- El modelo está orientado a atención al cliente; su rendimiento fuera de ese dominio no está documentado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/BRaia-Startup/BRaia-12B-v9
-- Demo en el navegador: https://huggingface.co/spaces/BRaia-Startup/BRaia-demo
+- Demo en navegador: https://huggingface.co/spaces/BRaia-Startup/BRaia-demo
+- GitHub (guías y ejemplos): https://github.com/BRaia-Startup/braia
+- Página del producto: https://braia.ia.br
 - Página en Ollama: https://ollama.com/BRaia-Startup/braia
 - Colección BRaia v9: https://huggingface.co/collections/BRaia-Startup/braia-v9-atendimento-em-portugues-com-ferramentas-6b22a1e3ac73c5e0a9abaaf5
-- BRaia 4B v9: https://huggingface.co/BRaia-Startup/BRaia-4B-v9
-- Sitio del autor: https://braia.ia.br
-- Producto atendente BRaia: https://braia.ia.br/braia
+- Modelo BRaia 4B v9: https://huggingface.co/BRaia-Startup/BRaia-4B-v9
+- Encuesta de mejoras: https://braia.ia.br/enquete?origem=hf-12b
+- Atendente BRaia para n8n: https://braia.ia.br/braia

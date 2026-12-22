@@ -33,11 +33,11 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2678,
+  "downloads_30d": 5953,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",
-  "storage_bytes": 20753494722,
+  "storage_bytes": 20753183921,
   "storage_human": "20.8 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3-4B-Instruct-2507",
@@ -53,11 +53,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "冬泉魂精问题在冬泉打出的魂精都有什么种类，每种的各",
-      "url": "https://zhidao.baidu.com/question/1962238522413250700.html",
-      "snippet": "解法:跟冬泉谷永望镇里的 巫医 马艾里 (食人妖)接再要一个,会得到quot;玛艾里的容器quot;,带在身上打冬泉谷里特定的怪,会掉任务道 …Read more"
-    }
-  ]
+  "sources": []
 }

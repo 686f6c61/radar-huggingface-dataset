@@ -2,93 +2,99 @@
 
 ## Resumen
 
-Evaryx-Vortex-Coder-7B-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo base Evaryx-Vortex-Coder-7B, publicada por el usuario mradermacher. El modelo original lo desarrolla EvaryxTechnologies y, por su nombre y tamaño (7.615.616.512 parámetros según los metadatos del Hub, es decir, aproximadamente 7,6 mil millones), está orientado a tareas de generación de código y conversación. Esta publicación no es un modelo nuevo, sino una redistribución optimizada para inferencia local mediante llama.cpp y herramientas compatibles con GGUF.
+Evaryx-Vortex-Coder-7B-i1-GGUF es la version cuantizada en formato GGUF del modelo Evaryx-Vortex-Coder-7B, desarrollado por EvaryxTechnologies y cuantizado por mradermacher mediante el metodo imatrix (i1). Se trata de un modelo de 7.615.616.512 parametros (~7,6B) orientado a programacion, ingenieria de software, function calling, uso de herramientas y agentes de IA, con enfasis en desarrollo full-stack e integracion con herramientas como Cline.
 
-La relevancia de esta ficha radica en que permite ejecutar el modelo en hardware de consumo mediante cuantizaciones de 1 a 6 bits, incluyendo variantes con cuantización ponderada por imatrix (etiqueta `imatrix` en los metadatos), lo que mejora la calidad de las cuantizaciones de baja precisión. El repositorio ocupa 89 GB porque agrupa todas las variantes de cuantización en un único paquete, no porque el modelo requiera ese espacio en inferencia.
+El modelo base esta etiquetado como derivado de la familia Qwen2.5-Coder y fue entrenado con tecnicas de Unsloth, lo que lo situa en la categoria de modelos de codigo de ~7B parametros con licencia Apache 2.0, apto para uso comercial. Su relevancia actual radica en que ofrece una alternativa abierta y ligera para flujos agenticos de programacion que puede ejecutarse en hardware de consumo gracias a las multiples cuantizaciones disponibles (desde IQ1_S de 2,0 GB hasta Q6_K de 6,4 GB).
 
-No se dispone de información sobre la arquitectura interna del modelo base, su licencia, idiomas soportados ni datos de entrenamiento en la información proporcionada, por lo que esos apartados se marcan como no disponibles.
+La ficha se centra en la variante i1-GGUF publicada por mradermacher, que incluye 26 cuantizaciones distintas mas el fichero imatrix para generar cuantizaciones propias, con un repositorio de 89,0 GB y 5.193 descargas registradas.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer, no confirmado) |
-| Parámetros totales | 7.615.616.512 (según metadatos del Hub) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones del modelo base en safetensors/HF) |
+| Arquitectura | Transformer (derivado de Qwen2.5-Coder, segun etiquetas del modelo) |
+| Parametros totales | 7.615.616.512 (~7,6B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
+| Idiomas soportados | Ingles (segun campo `language: en` de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base esta en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta publicación no describe la arquitectura del modelo base Evaryx-Vortex-Coder-7B. Los metadatos del Hub indican un total de 7.615.616.512 parámetros, coherente con un modelo denso de aproximadamente 7,6B parámetros, pero no se confirma si emplea atención completa, atención lineal, mezcla de expertos u otra variante. Tampoco se detallan el número de capas, dimensiones ocultas, cabeceras de atención ni el tamaño de vocabulario.
+La informacion disponible indica que el modelo base pertenece a la familia Qwen2.5-Coder, lo que implica una arquitectura transformer decoder-only con atencion por ventanas deslizantes y RoPE, aunque la model card no detalla la configuracion exacta de capas, cabezas de atencion ni dimensiones ocultas. El modelo fue entrenado con Unsloth, framework de optimizacion de entrenamiento que reduce el uso de memoria y acelera el fine-tuning, lo que sugiere que Evaryx-Vortex-Coder-7B es un fine-tune del modelo Qwen2.5-Coder-7B orientado a tareas de programacion y agentes.
 
-Respecto al entrenamiento, no hay información sobre el número de tokens, la composición del dataset, el uso de RLHF o DPO, ni sobre técnicas de decodificación especulativa. Lo único documentado en esta publicación es el proceso de cuantización: se trata de cuantizaciones ponderadas con imatrix (`weighted/imatrix quants`) generadas con `quantize_version: 2` y `output_tensor_quantised: 1`, a partir del modelo original en formato Hugging Face (`convert_type: hf`). La etiqueta `nicoboss` aparece en los metadatos como referencia al método de cuantización empleado.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT especificas. Las cuantizaciones i1 de mradermacher emplean el metodo imatrix (importance matrix) con pesos ponderados, que mejora la calidad de las cuantizaciones de baja precision respecto a las cuantizaciones estaticas tradicionales; el repositorio incluye tambien el fichero imatrix (0,1 GB) para que los usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` en los metadatos indica que el modelo está ajustado o preparado para diálogo.
-- Generación de código: el nombre del modelo (Coder) sugiere especialización en tareas de programación, aunque no se documentan benchmarks que lo confirmen.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse a través de APIs compatibles con el formato de Hugging Face.
-- Inferencia local mediante GGUF: todas las cuantizaciones son ejecutables con llama.cpp y derivados.
-- Soporte de tool calling, agentes, razonamiento multi-paso, visión o audio: no disponible.
-- Capacidades multilingües: no disponible.
+- Generacion de codigo en multiples lenguajes, orientada a desarrollo full-stack (etiquetas `coding`, `full-stack`, `software-engineering`).
+- Razonamiento sobre codigo y resolucion de problemas de ingenieria de software.
+- Function calling y tool use: el modelo esta disenado para invocar herramientas externas y APIs (etiquetas `function-calling`, `tool-use`).
+- Soporte de agentes de IA y razonamiento multi-paso (etiqueta `ai-agents`).
+- Integracion con Cline, el asistente de programacion para VS Code (etiqueta `cline`).
+- Compatibilidad con Ollama y endpoints compatibles (etiquetas `ollama`, `endpoints_compatible`).
+- Capacidad conversacional (etiqueta `conversational`).
+- Capacidades multilingues: no disponible; la model card solo declara ingles.
 
 ## Casos de uso
 
-- Asistente de código en el IDE: el modelo puede integrarse en extensiones locales (por ejemplo, mediante llama.cpp u Ollama) para autocompletar y explicar código sin enviar datos a la nube, usando las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y memoria.
-- Chat conversacional en estación de trabajo: con la cuantización Q4_K_M (aproximadamente 4,5-5 GB de pesos para un modelo de 7,6B), puede ejecutarse en una GPU de consumo de 8 GB o en CPU con RAM suficiente.
-- Prototipado de pipelines de generación de código en CI: las variantes Q6_K o Q5_K_S permiten servir el modelo con llama.cpp server y exponer un endpoint compatible con la API de OpenAI para pruebas automatizadas.
-- Evaluación de calidad de cuantizaciones: el repositorio incluye 24 variantes desde IQ1_S hasta Q6_K, lo que permite comparar degradación de calidad frente a tamaño en un mismo modelo base.
-- Despliegue en entornos con memoria limitada: las cuantizaciones IQ2_XXS, IQ2_XS o IQ3_XXS permiten ejecutar el modelo en dispositivos con 4-6 GB de VRAM, a costa de pérdida de precisión.
-- Investigación sobre cuantización ponderada con imatrix: útil para estudiar el impacto de la cuantización por importancia en modelos de código de 7B.
+- Asistente de programacion en IDE: el modelo puede integrarse en Cline o extensiones similares para autocompletar, refactorizar y explicar codigo dentro de un flujo de trabajo de desarrollo, aprovechando su entrenamiento especifico en tareas de software engineering.
+- Agentes autonomos de resolucion de tareas: gracias al soporte de function calling y tool use, el modelo puede orquestar llamadas a herramientas (ejecucion de tests, consultas a APIs, edicion de ficheros) en pipelines multi-paso.
+- Generacion de codigo full-stack: la etiqueta `full-stack` indica que el modelo puede generar fragmentos de frontend y backend, util para prototipado rapido de aplicaciones web.
+- Automatizacion de revision de codigo: el modelo puede analizar diffs y sugerir correcciones o mejoras en un pipeline de CI/CD, con la ventaja de que las cuantizaciones Q4_K_M (4,8 GB) caben en GPUs de consumo.
+- Despliegue local con Ollama: al estar disponible en formato GGUF y etiquetado para Ollama, el modelo puede ejecutarse en estaciones de trabajo sin GPU dedicada o con GPUs modestas, lo que facilita entornos de desarrollo privados sin enviar codigo a servicios en la nube.
+- Chat tecnico de soporte a desarrolladores: el modelo puede responder preguntas sobre APIs, frameworks y errores de compilacion en conversaciones multi-turno, con la salvedad de que solo se declara soporte de ingles.
+- Generacion de tests unitarios: el modelo puede producir casos de prueba a partir de funciones o especificaciones, integrable en flujos de desarrollo guiados por tests.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~7,6B parámetros, pesos más overhead de contexto y KV cache):
-  - IQ1_S / IQ1_M: aproximadamente 2-3 GB.
-  - IQ2_XXS / IQ2_XS / IQ2_S / IQ2_M: aproximadamente 2,5-3,5 GB.
-  - Q2_K / Q2_K_S: aproximadamente 3-3,5 GB.
-  - IQ3_XXS / IQ3_XS / IQ3_S / IQ3_M / Q3_K_S / Q3_K_M / Q3_K_L: aproximadamente 3,5-4,5 GB.
-  - IQ4_XS / IQ4_NL / Q4_0 / Q4_1 / Q4_K_S / Q4_K_M: aproximadamente 4,5-5,5 GB.
-  - Q5_K_S / Q5_K_M: aproximadamente 5,5-6,5 GB.
-  - Q6_K: aproximadamente 6,5-7,5 GB.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100 o H100 para mayor throughput. Cualquier GPU con 8 GB o más puede ejecutar las cuantizaciones Q4 y Q5.
-- Cabe en GPU de consumo: sí, desde GPUs de 6-8 GB con cuantizaciones Q3/Q4; en GPUs de 4 GB solo caben las variantes IQ2/IQ3.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server), Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia segun cuantizacion (tamano del fichero GGUF, que incluye pesos pero no el overhead de contexto y KV cache):
+  - i1-IQ1_S: 2,0 GB (calidad muy baja, solo para entornos muy limitados).
+  - i1-IQ2_M: 2,9 GB.
+  - i1-IQ3_S: 3,6 GB.
+  - i1-IQ4_XS: 4,3 GB.
+  - i1-Q4_K_M: 4,8 GB (recomendada por el cuantizador como rapida y de buena calidad).
+  - i1-Q5_K_M: 5,5 GB.
+  - i1-Q6_K: 6,4 GB (practicamente equivalente a Q6_K estatico).
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de las cuantizaciones, las versiones Q4_K_M y Q5_K_M caben en GPUs de consumo con 8 GB o mas de VRAM (por ejemplo, RTX 3060 Ti, RTX 4060, RTX 4070), y las versiones Q6_K en GPUs de 8-12 GB. Para despliegues de mayor throughput se requeririan GPUs profesionales (A100, H100), pero no hay datos especificos de rendimiento.
+- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M o inferiores con GPUs de 8 GB o mas; las cuantizaciones IQ1/IQ2 permiten incluso GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama (etiqueta explicita), y cualquier runtime compatible con GGUF (LM Studio, koboldcpp, text-generation-webui). El modelo base puede desplegarse con transformers, vLLM o TGI si se usa el formato original.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base Evaryx-Vortex-Coder-7B ni de sus cuantizaciones, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas como Qwen2.5-Coder-7B, DeepSeek-Coder-6.7B o CodeLlama-7B. La comparación se limita a aspectos estructurales:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Evaryx-Vortex-Coder-7B-i1-GGUF | ~7,6B | No disponible | Apache 2.0 | GGUF (26 cuantizaciones) | Fine-tune de Qwen2.5-Coder orientado a agentes y Cline |
+| Qwen2.5-Coder-7B | ~7,6B | 32.768 tokens (segun documentacion publica de Qwen) | Apache 2.0 | Safetensors, GGUF | Modelo base de la familia; no especializado en agentes |
+| DeepSeek-Coder-V2-Lite | ~16B (MoE, 2,4B activos) | 128K (segun documentacion publica) | Licencia propia de DeepSeek | Safetensors, GGUF | Mayor contexto y arquitectura MoE, pero licencia mas restrictiva |
+| CodeLlama-7B | ~7B | 16K (segun documentacion publica) | Licencia propia de Llama | Safetensors, GGUF | Modelo de codigo de Meta, con restricciones de uso comercial |
 
-| Modelo | Parámetros | Contexto | Licencia | Formato disponible |
-|---|---|---|---|---|
-| Evaryx-Vortex-Coder-7B (esta publicación) | ~7,6B | no disponible | no disponible | GGUF (24 cuantizaciones) |
-| Qwen2.5-Coder-7B | 7,6B | 128K | Apache 2.0 | safetensors, GGUF |
-| DeepSeek-Coder-6.7B | 6,7B | 16K | Licencia propia permisiva | safetensors, GGUF |
-| CodeLlama-7B | 6,7B | 16K | Llama 2 Community | safetensors, GGUF |
-
-La ventaja diferencial de esta publicación es la amplitud de cuantizaciones (24 variantes con imatrix), superior a la mayoría de repositorios GGUF de modelos de 7B.
+Nota: los datos de contexto y licencia de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda; se incluyen solo como referencia orientativa.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; es imprescindible consultar la licencia del modelo base antes de usarlo en producción.
-- Idiomas no documentados: no se puede asumir soporte de castellano ni de otros idiomas distintos del inglés.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de la calidad del modelo en código, matemáticas o razonamiento.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de 7B; no hay datos de evaluación que lo cuantifiquen.
-- Cuantizaciones de muy baja precisión (IQ1, IQ2): pueden degradar notablemente la calidad de generación de código; se recomienda Q4_K_M o superior para tareas serias.
-- El repositorio ocupa 89 GB por incluir todas las variantes; descargar solo el archivo GGUF necesario.
-- Modelo base de autoría poco conocida (EvaryxTechnologies): sin documentación pública verificable sobre entrenamiento, datos o seguridad.
-- Fecha de creación en los metadatos (2026-12-19): conviene verificar la procedencia y el estado de mantenimiento del repositorio.
+- Sesgos conocidos: no disponible. Al ser un fine-tune de Qwen2.5-Coder, hereda los sesgos del modelo base, pero no se documentan sesgos especificos.
+- Riesgo de alucinacion: presente en cualquier modelo de lenguaje; en tareas de codigo puede generar APIs o funciones inexistentes. No hay evaluaciones publicadas que cuantifiquen este riesgo.
+- Limitaciones de contexto: la longitud de contexto no se especifica en la model card; no debe asumirse un contexto largo sin verificar la configuracion del modelo base.
+- Limitaciones de idioma: la model card solo declara ingles (`language: en`); el rendimiento en castellano no esta garantizado ni evaluado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, al derivar de Qwen2.5-Coder, conviene verificar que se cumplen las condiciones de la licencia del modelo base (tambien Apache 2.0).
+- Caveats para produccion: las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, Q2_K_S) degradan notablemente la calidad; el propio cuantizador las etiqueta como "for the desperate" o "very low quality". Para produccion se recomienda Q4_K_M o superior. El repositorio ocupa 89,0 GB en total, por lo que conviene descargar solo la cuantizacion necesaria.
+- El modelo esta etiquetado como `unsloth`, lo que sugiere fine-tuning con dicho framework; no hay informacion sobre el dataset de ajuste ni sobre evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Evaryx-Vortex-Coder-7B-i1-GGUF
+- Repositorio Hugging Face (cuantizaciones i1-GGUF): https://huggingface.co/mradermacher/Evaryx-Vortex-Coder-7B-i1-GGUF
 - Modelo base: https://huggingface.co/EvaryxTechnologies/Evaryx-Vortex-Coder-7B
+- Cuantizaciones estaticas (GGUF): https://huggingface.co/mradermacher/Evaryx-Vortex-Coder-7B-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Evaryx-Vortex-Coder-7B-i1-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelos del cuantizador: https://huggingface.co/mradermacher/model_requests

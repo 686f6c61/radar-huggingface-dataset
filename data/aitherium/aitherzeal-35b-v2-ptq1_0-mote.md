@@ -2,112 +2,102 @@
 
 ## Resumen
 
-AitherZeal-35B-v2-PTQ1_0-MoTE es un modelo de lenguaje multimodal de tipo Mixture-of-Ternary-Experts (MoTE) desarrollado por Aitherium, derivado del modelo base Qwen/Qwen4-35B-A3B (Apache-2.0) mediante destilacion secuencial y entrenamiento consciente de cuantizacion (QAT). El modelo emplea una representacion ternaria de pesos (formato PTQ1_0, tipo GGUF 143) con rotacion Walsh-Hadamard por bloques de 512 y aproximadamente 1,75 bits por peso en los expertos enrutados, lo que reduce el peso en GPU a unos 8,81 GiB manteniendo una ventana de contexto de hasta 1 millon de tokens.
+AitherZeal-35B-v2-PTQ1_0-MoTE es una cuantización ternaria (PTQ1_0) del modelo Qwen/Qwen4-35B-A3B, publicada por Aitherium bajo licencia ORRL-1.0. Se trata de un modelo de mezcla de expertos (MoE) multimodal con capacidades de visión, entrenado mediante destilación secuencial y QAT (Quantization-Aware Training) con congelación del profesor y dropout estocástico de router (p = 0,08). El objetivo es ofrecer un modelo de 35B con pesos ternarios (1,75 bpw en expertos enrutados) que quepa en GPUs de gama de consumo y estaciones de trabajo de 12 a 32 GB.
 
-El modelo esta disenado como solucion "flagship de estacion de trabajo" para codificacion agentica diaria, tool calling estilo OpenAI, vision nativa mediante proyector mmproj y decodificacion especulativa sin perdida con cabezas MTP (Multi-Token Prediction). Incluye ademas un artefacto podado de 128 expertos (5,49 GiB en GPU) orientado a portatiles con 12 GB de VRAM y proyectores visuales en Q8_0 y F16.
-
-Su relevancia actual radica en que demuestra que un modelo MoE de 35B puede ejecutarse en una unica GPU de consumo (RTX 5090) con contexto de 1M tokens, vision integrada y velocidades de 86-90 tok/s en batch=1, lo que lo posiciona como alternativa local a APIs propietarias para flujos agenticos y de vision por computador.
+El modelo destaca por su contexto declarado de 1 millón de tokens, soporte de decodificación especulativa mediante cabezas MTP (Multi-Token Prediction) de una capa, y capacidades de tool calling y visión nativa a través de proyectores mmproj. El repositorio incluye el GGUF principal (8,81 GiB en GPU), dos cabezas MTP, dos proyectores de visión y una variante podada de 128 expertos para portátiles de 12 GB. Según el autor, alcanza 73,8 % en una suite propia de 345 tareas y 148-179 tok/s en una RTX 5090.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Ternary-Experts (MoTE), transformer con expertos enrutados cuantizados a ternario (PTQ1_0) |
-| Parametros totales | 39.401.452.672 (segun metadatos del Hub) |
-| Parametros activos | 3B (denominacion A3B del modelo base) |
-| Longitud de contexto | Hasta 1.016.167 tokens (1M+) |
-| Tipos de cuantizacion | PTQ1_0 (GGUF tipo 143, ~1,75 bpw en expertos enrutados), Q5_0 para Per-Layer Embeddings, Q8_0 y F16 para proyectores visuales |
+| Arquitectura | Transformer MoE multimodal (MoTE, Mixture-of-Ternary-Experts) basado en Qwen4-35B-A3B |
+| Parametros totales | 39.401.452.672 (metadatos Hub); variante principal con 8,81 GiB en GPU y 21,93 GiB totales en GGUF |
+| Parametros activos | No disponible |
+| Longitud de contexto | 1.000.000 tokens (declarado; 1.016.167 tokens verificados por el autor) |
+| Tipos de cuantizacion | PTQ1_0 (tipo GGUF 143, rotacion Walsh-Hadamard por bloques de 512, 1,75 bpw en expertos enrutados); Q5_0 en Per-Layer Embeddings; Q8_0 y F16 en proyectores de vision |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en esta ficha) |
+| Licencia | ORRL-1.0 (other) |
+| Formato de pesos | GGUF (safetensors no disponible) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen4-35B-A3B y se somete a un proceso de dos etapas: destilacion secuencial a nivel de secuencia mediante SFT y, posteriormente, QAT con profesor congelado y divergencia KL simetrica, con dropout estocastico de router (p = 0,08) y exportacion a escala entrenada. La cuantizacion ternaria PTQ1_0 aplica rotacion Walsh-Hadamard por bloques de 512 sobre los expertos enrutados, alcanzando aproximadamente 1,75 bits por peso. Los Per-Layer Embeddings se almacenan en Q5_0 (13,11 GiB en RAM del host), lo que permite que los pesos en GPU ocupen 8,81 GiB.
+El modelo parte de Qwen/Qwen4-35B-A3B (Apache-2.0) y se somete a un proceso de dos etapas: destilacion secuencial a nivel de secuencia mediante SFT, seguida de Quantization-Aware Training con profesor congelado y divergencia KL simetrica. Durante el QAT se aplica dropout estocastico de router con probabilidad 0,08 y se exporta a escala entrenada con cuantizacion ternaria PTQ1_0. La rotacion Walsh-Hadamard por bloques de 512 se usa para reducir el error de cuantizacion en los expertos enrutados.
 
-El modelo incorpora cabezas MTP de una capa (blk.40 v2 de 236,08 MiB y v1 de 252,58 MiB) para decodificacion especulativa sin perdida, con 0 diferencias greedy verificadas en RTX 5090 y DGX Spark hasta 16K de contexto. La parte multimodal se resuelve con un ViT de 27 capas y un merger espacial 2x2, disponible en proyectores Q8_0 (580,7 MiB) y F16 (855,9 MiB) de VRAM. El modelo tambien soporta LoRAs intercambiables en caliente de 25-36 MiB.
+La arquitectura es un MoE multimodal con torre de vision de 27 capas ViT y un merger espacial 2x2. El repositorio incluye cabezas MTP de una capa para decodificacion especulativa (blk.40 v2 de 236,08 MiB y v1 de 252,58 MiB) que permiten entre 2,8 y 4,3 tokens por paso. Los Per-Layer Embeddings se almacenan en Q5_0 en RAM del host (13,11 GiB), lo que reduce la huella en GPU. No se especifican en la informacion disponible el numero de tokens de entrenamiento ni la composicion del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento en ingles.
-- Codificacion agentica y edicion de codigo JSON/codigo con tool calling estilo OpenAI (5/5 segun la model card).
-- Vision nativa image-text-to-text: OCR de planos de ingenieria y de calibradores (4/4 en las pruebas reportadas).
-- Razonamiento multi-paso y soporte de agentes con enrutado de herramientas (tool_reach=0,9333, workflow=0,9333, routing_model=0,9333 en AitherBench).
-- Contexto largo de hasta 1M+ tokens con 24/24 aciertos entre 36K y 1.016.167 tokens.
-- Decodificacion especulativa mediante cabezas MTP (2,8-4,3 tok/step en v2; hasta 179,33 tok/s en v1).
-- Soporte de LoRAs intercambiables en caliente para adaptacion por tarea.
-- Capacidad multilingue limitada al ingles.
+- Generacion de texto conversacional y razonamiento multi-paso.
+- Capacidades de codigo y edicion de JSON/codigo (el autor reporta 168-179 tok/s en estas tareas con MTP).
+- Vision nativa: entrada image-text-to-text con torre ViT de 27 capas y merger 2x2; OCR de planos de ingenieria y medidores (4/4 segun el autor).
+- Tool calling / function calling en formato OpenAI (5/5 segun el autor).
+- Soporte de agentes y razonamiento multi-paso (workflow y routing_model al 93,33 % en la suite del autor).
+- Contexto largo de hasta 1M tokens con KV cache en tq2 (4,805 GiB en RTX 5090).
+- Decodificacion especulativa mediante cabezas MTP con paridad greedy sin perdidas hasta 16K de contexto.
+- LoRAs intercambiables en caliente de 25-36 MiB.
+- Capacidad multimodal de audio: no disponible en esta variante (mencionada en otra variante de la familia).
 
 ## Casos de uso
 
-- **Codificacion agentica diaria en estacion de trabajo**: el modelo puede ejecutar bucles de edicion de codigo con tool calling y 1M de contexto, manteniendo 73,8% en la suite agentica AitherBench de 345 tareas y velocidades de 86,9-90,1 tok/s en batch=1 sobre una RTX 5090.
-- **Atencion al cliente automatizada multi-turno**: la ventana de 1M+ tokens permite mantener historiales extensos y documentacion de producto en contexto sin truncamiento, con TTFT en cache de 116-218 ms.
-- **Analisis de documentos tecnicos con vision**: los proyectores mmproj Q8_0/F16 habilitan OCR de planos de ingenieria y calibradores con 4/4 aciertos y codificacion de 118-127 ms en caliente, adecuado para pipelines de inspeccion documental.
-- **Generacion y edicion de codigo en produccion**: soporta tool calling estilo OpenAI y puede integrarse en pipelines CI/CD para generar, revisar y modificar codigo JSON o parches con hasta 179,33 tok/s usando la cabeza MTP v1.
-- **Despliegue en portatiles de 12 GB**: la variante podada de 128 expertos (5,49 GiB en GPU) ofrece 55-73 tok/s en un solo flujo, adecuada para asistentes locales en portatiles con GPU de gama media.
-- **Agentes autonomos con enrutado de herramientas**: el modelo alcanza 0,9333 en tool_reach y workflow, lo que lo hace apto para orquestadores que seleccionan entre APIs y funciones en tareas multi-paso.
-- **Investigacion con adaptadores LoRA**: los LoRAs de 25-36 MiB intercambiables en caliente permiten especializar el modelo por dominio sin recargar los pesos base.
+- Asistente de codigo en estacion de trabajo local: con 8,81 GiB en GPU y tool calling OpenAI, se puede integrar en editores y pipelines de CI/CD para autocompletado, refactorizacion y edicion de JSON/codigo con latencias de 168-179 tok/s en RTX 5090.
+- Agente autonomo multi-paso: el soporte de workflow y routing_model (93,33 % en la suite del autor) permite orquestar tareas encadenadas con llamadas a herramientas en entornos locales sin coste de API.
+- Analisis de documentos tecnicos con vision: la torre ViT y el merger 2x2 permiten OCR de planos de ingenieria y medidores (4/4 segun el autor) con codificacion visual de 118-127 ms en RTX 5090.
+- Procesamiento de contexto muy largo: con 1M de tokens y KV cache tq2 de 4,805 GiB, es adecuado para analisis de repositorios completos, contratos extensos o transcripciones largas en una sola pasada.
+- Despliegue en portatiles de 12 GB: la variante podada de 128 expertos (5,49 GiB en GPU, 18,61 GiB total) permite inferencia local a 55-73 tok/s en portatiles de 12 GB.
+- Servidor de inferencia con vLLM o llama.cpp: el formato GGUF y la compatibilidad con endpoints permiten exponer el modelo como API compatible con OpenAI en infraestructura propia.
+- Generacion aumentada por recuperacion (RAG) con vision: combina contexto de 1M tokens con entrada de imagenes para responder preguntas sobre documentos mixtos texto-imagen.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado | Notas |
-|---|---|---|
-| AitherBench 345 tareas (23 dimensiones) | 0,7377 +/- 0,0029 | 345/345 evaluadas; tool_reach=0,9333, workflow=0,9333, routing_model=0,9333 |
-| AitherBench 65 items (v2.1, referencia) | 0,8894 | Modelo hermano v2.1, no este artefacto |
-| Contexto largo 36K-1.016.167 tokens | 24/24 (100%) | RTX 5090, batch=1 |
-| Velocidad decode batch=1 | 86,9-90,1 tok/s | RTX 5090, KV en tq2 (4,805 GiB) |
-| TTFT en cache | 116-218 ms | RTX 5090 |
-| MTP v2 (blk.40) | 2,8-4,3 tok/step | 0 diferencias greedy en RTX 5090 y DGX Spark |
-| MTP v1 | 168,17 tok/s (codigo) / 179,33 tok/s (JSON/codigo) | 18/18 paridad greedy hasta 16K |
-| Vision encode en caliente | 118,14-126,82 ms | Proyectores Q8_0 y F16 |
-| Vision decode | 57,11-57,66 tok/s (132,93 tok/s E2E) | RTX 5090 |
-| OCR planos y calibradores | 4/4 (100%) | Pruebas reportadas por el autor |
-| Variante 128E podada | 66,7% (228/345) en AitherBench | 55-73 tok/s en portatil de 12 GB |
+Los datos disponibles provienen exclusivamente de la suite propia del autor (AitherBench, 345 tareas deterministas de 23 dimensiones) y de mediciones de velocidad en RTX 5090. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Resultado | Contexto |
+|---|---|---|
+| AitherBench (345 tareas) | 0,7377 +/- 0,0029 | Variante principal, RTX 5090 |
+| tool_reach | 0,9333 | AitherBench |
+| workflow | 0,9333 | AitherBench |
+| routing_model | 0,9333 | AitherBench |
+| Contexto largo (36K-1M+) | 24/24 (100 %) | 86,9-90,1 tok/s batch=1, TTFT 116-218 ms |
+| MTP v1 (codigo/JSON) | 168,17-179,33 tok/s | 18/18 paridad greedy hasta 16K |
+| MTP v2 (blk.40) | 2,8-4,3 tok/step | 0 diferencias greedy en RTX 5090 y DGX Spark |
+| Vision encode | 118,14-126,82 ms | 57,11-57,66 tok/s decode, 132,93 tok/s E2E |
+| Variante 128E podada | 66,7 % (228/345) | 55-73 tok/s en portatil 12 GB |
 
 ## Requisitos de hardware
 
-- **VRAM para inferencia**: 8,81 GiB para pesos en GPU del modelo principal (21,93 GiB totales en GGUF incluyendo 13,11 GiB de Per-Layer Embeddings en RAM del host); 5,49 GiB en GPU para la variante podada 128E (18,61 GiB totales).
-- **KV cache**: 4,805 GiB en tq2 para contexto de 1M tokens.
-- **Proyectores visuales**: 580,7 MiB (Q8_0) o 855,9 MiB (F16) adicionales de VRAM.
-- **GPU recomendadas**: RTX 5090 como referencia principal; DGX Spark verificado para MTP v2; portatiles de 12 GB para la variante 128E.
-- **Cabe en GPU de consumo**: si, en RTX 5090 y en portatiles de 12 GB con la variante podada.
-- **Opciones de despliegue**: GGUF con llama.cpp y derivados compatibles; la model card menciona endpoints_compatible y libreria gguf; no se detallan vLLM, TGI ni Ollama en la informacion disponible.
-- **Latencia y throughput**: 86,9-90,1 tok/s batch=1 en RTX 5090; 116-218 ms TTFT en cache; 168-179 tok/s con MTP v1; 55-73 tok/s en portatil de 12 GB con la variante 128E.
+- VRAM para inferencia: 8,81 GiB en GPU para la variante principal (21,93 GiB totales con 13,11 GiB de Per-Layer Embeddings en RAM del host); 5,49 GiB en GPU para la variante podada 128E (18,61 GiB totales); 580,7 MiB (Q8_0) o 855,9 MiB (F16) adicionales para el proyector de vision; 236-253 MiB para la cabeza MTP.
+- GPU recomendadas: RTX 5090 (mediciones del autor: 148-179 tok/s con MTP, 86,9-90,1 tok/s batch=1 en contexto largo); DGX Spark (verificado para MTP v2); estaciones de trabajo de 12-32 GB.
+- Cabe en GPU de consumo: si, en GPUs de 12 GB o mas (variante 128E para 12 GB; variante principal para 16-32 GB).
+- Opciones de despliegue: llama.cpp (formato GGUF), Ollama, vLLM (compatibilidad con endpoints), awzeal-core (runtime propio del autor, instalacion via `curl -fsSL a30.sh/zeal | sh`).
+- Latencia y throughput: TTFT en cache de 116-218 ms; 86,9-90,1 tok/s batch=1 en contexto largo; 168-179 tok/s con MTP en codigo/JSON; 132,93 tok/s E2E en vision; 55-73 tok/s en portatil de 12 GB.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AitherZeal-35B-v2-PTQ1_0-MoTE (este) | 39,4B totales / 3B activos | 1M+ | 0,7377 en AitherBench 345; 86,9-90,1 tok/s RTX 5090 | Apache-2.0 | Hugging Face (GGUF) |
-| AitherZeal-35B-v2.1-PTQ1_0-MoTE | 39,4B totales / 3B activos | 1M+ | 0,8894 en AitherBench 65; 128-145 tok/s RTX 5090 | Apache-2.0 | Hugging Face (GGUF) |
-| AitherZeal-35B-v2-128E-PTQ1_0-MoTE | 39,4B totales / 3B activos (128 expertos) | no disponible | 66,7% (228/345) en AitherBench; 55-73 tok/s portatil 12 GB | Apache-2.0 | Hugging Face (GGUF) |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B | no disponible en esta ficha | no disponible | Apache-2.0 | Hugging Face |
+| AitherZeal-35B-v2-PTQ1_0-MoTE | 39,4B totales (8,81 GiB GPU) | 1M | 73,8 % AitherBench (autor) | ORRL-1.0 | Hugging Face, GGUF |
+| AitherZeal-35B-v2.1-PTQ1_0-MoTE | 35B (MoE) | 1M | 0,8894 en AitherBench 65 items (autor) | ORRL-1.0 | Hugging Face |
+| AitherZeal-35B-Engineer-v1-Mixed | 35B (MoE) | no disponible | 75,42 % en codigo (autor) | ORRL-1.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B (MoE) | no disponible | no disponible | Apache-2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El modelo solo declara soporte de ingles; no se garantiza rendimiento multilingue.
-- La cuantizacion ternaria PTQ1_0 (1,75 bpw) introduce perdida de precision frente al modelo base; el rendimiento en tareas ajenas a AitherBench no esta verificado.
-- Los benchmarks reportados (AitherBench, OCR, contexto largo) proceden del autor y no de evaluaciones independientes.
-- El modelo puede alucinar en tareas de razonamiento abierto; no se han publicado tasas de alucinacion.
-- La variante 128E pierde aproximadamente 7 puntos porcentuales respecto al modelo completo en AitherBench (66,7% frente a 73,8%).
-- Los Per-Layer Embeddings requieren 13,11 GiB de RAM del host adicionales a la VRAM, lo que debe considerarse en despliegues con memoria limitada.
-- El contexto de 1M tokens consume 4,805 GiB de KV en tq2; contextos menores reducen este requisito pero no se detallan cifras.
-- Aunque la licencia es Apache-2.0, el modelo base Qwen/Qwen4-35B-A3B impone sus propios terminos que deben revisarse antes de uso comercial.
-- La decodificacion especulativa MTP requiere cargar cabezas adicionales (236-252 MiB) y solo se ha verificado paridad greedy hasta 16K de contexto.
+- Sesgos conocidos: no se documentan en la informacion disponible; al estar entrenado solo en ingles, el rendimiento en otros idiomas puede degradarse.
+- Riesgo de alucinacion: no se reportan tasas de alucinacion; los benchmarks son de una suite propia del autor, no de evaluaciones independientes.
+- Limitaciones de contexto o idioma: contexto declarado de 1M tokens, pero las mediciones de paridad greedy sin perdidas con MTP solo se verifican hasta 16K; el soporte multilingue se limita a ingles.
+- Restricciones de licencia: licencia ORRL-1.0 (other), no Apache-2.0 como el modelo base; es necesario revisar el archivo LICENSE antes de uso comercial.
+- Caveats para produccion: los datos de rendimiento provienen del autor y de su suite AitherBench, no de benchmarks estandar; el runtime awzeal-core es propio del autor; la cuantizacion ternaria PTQ1_0 puede afectar la precision en tareas fuera de las evaluadas; los Per-Layer Embeddings requieren 13,11 GiB de RAM del host adicionales.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Aitherium/AitherZeal-35B-v2-PTQ1_0-MoTE
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Modelo hermano v2.1: https://huggingface.co/Aitherium/AitherZeal-35B-v2.1-PTQ1_0-MoTE
-- Modelo frontier AitherApex-552B: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384
-- AitherBits-4B-v3-Omni: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
-- AitherBits-4B-v2-PTQ1_0: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
-- AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
-- Aither-AudioProj-v3-WhisperSmall: https://huggingface.co/Aitherium/Aither-AudioProj-v3-WhisperSmall
+- Variante v2.1: https://huggingface.co/Aitherium/AitherZeal-35B-v2.1-PTQ1_0-MoTE
+- Variante Engineer: https://huggingface.co/Aitherium/AitherZeal-35B-Engineer-v1-Mixed
+- Variante Orchestrator: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- AitherCore Anima 14B: https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32
+- AitherApex 552B: https://huggingface.co/Aitherium/AitherApex-552B-PTQ1_0-Full384
+- Repositorio awzeal-core: https://github.com/Aitherium/awzeal-core
+- Blog de ingenieria: https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/
 - Aither Model Forge: https://app.aitherium.com/forge/models
-- Aitherium pool: https://aitherium.com/pool
-- Repositorio aitherkvcache (GHA #49525330899): https://github.com/Aitherium/aitherkvcache/actions/runs/49525330899
-- Paper referenciado (arxiv:2504.11651): https://arxiv.org/abs/2504.11651
+- Paper referenciado (arxiv): https://arxiv.org/abs/2504.11651

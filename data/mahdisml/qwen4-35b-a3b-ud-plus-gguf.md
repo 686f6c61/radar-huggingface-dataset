@@ -2,87 +2,92 @@
 
 ## Resumen
 
-`mahdisml/Qwen4-35B-A3B-UD-PLUS-GGUF` es un repositorio de cuantizaciones GGUF publicado por el usuario mahdisml el 18 de diciembre de 2026, con un tamano total de 16,9 GB. Por el identificador se deduce que empaqueta una variante cuantizada del modelo Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts (MoE) de 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun la convencion de nomenclatura "A3B" habitual en la familia Qwen.
+Qwen4-35B-A3B UD-PLUS GGUF es una coleccion de cuantizaciones GGUF del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token (segun la nomenclatura A3B del identificador; no se dispone de ficha tecnica detallada del modelo base en la informacion proporcionada). El repositorio lo publica el usuario mahdisml como derivado de las cuantizaciones UD (Unsloth Dynamic) de Unsloth, con una modificacion concreta: sustituir determinados tensores por versiones de mayor precision.
 
-El sufijo "UD-PLUS" sugiere una cuantizacion de tipo Unsloth Dynamic (UD) en variante PLUS, un esquema de cuantizacion mixta que asigna mayor precision a determinadas capas consideradas criticas y reduce el numero de bits en las demas para minimizar la perdida de calidad. El repositorio no incluye model card, licencia, idiomas ni resultados de evaluacion, por lo que todos los datos tecnicos que no se derivan del nombre o del tamano del repo deben considerarse no disponibles.
+La modificacion consiste en reasignar el tensor de embedding de entrada (`input-embd`) y la capa de salida (`output.weight`) a Q8_0, y en algunas variantes tambien `attn_qkv_gate.weight` y los expertos compartidos. El autor sostiene que la cuantizacion IQ4_NL o Q5_K en la capa de entrada degrada la calidad de salida y que mantener la primera y la ultima capa en Q8_0 reduce errores y alucinaciones, siguiendo la practica habitual de bartowski. No se re-cuantiza ningun tensor: se intercambian tensores ya existentes de cuantizaciones mayores de Unsloth.
 
-La relevancia de este repositorio es practica: ofrece pesos en formato GGUF listos para su uso con llama.cpp, Ollama o LM Studio en hardware de consumo, algo especialmente interesante en un modelo MoE de 35B con solo 3B activos, que en inferencia se comporta en coste computacional como un modelo mucho mas pequeno.
+El interes practico del repositorio es que ofrece variantes ligeramente mas grandes que las de Unsloth (por ejemplo, UD-PLUS-Q4_K_XL ocupa 25,1 GB frente a 24,7 GB) con capas criticas en mayor precision, manteniendo compatibilidad con llama.cpp y con el resto de ficheros de la cuantizacion original. La licencia es Apache 2.0 y el repositorio acumula 5.304 descargas y 6 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (derivada del nombre Qwen4-35B-A3B; no confirmada en la model card) |
-| Parametros totales | 35.000 millones (derivado del nombre) |
-| Parametros activos | 3.000 millones (derivado del sufijo A3B) |
+| Arquitectura | Transformer Mixture of Experts (MoE), segun la nomenclatura del modelo base Qwen4-35B-A3B |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.000 millones (3B), segun la nomenclatura A3B |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF; variante UD-PLUS (Unsloth Dynamic, segun el nombre) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
-| Tamano del repositorio | 16,9 GB |
-| Fecha de creacion | 2026-12-18 |
-| Fecha de ultima actualizacion | 2026-12-18 |
-| Descargas | 0 |
-| Likes | 1 |
+| Tipos de cuantizacion | GGUF: UD-PLUS-Q2_K_XL, UD-PLUS-IQ4_XS, UD-PLUS-Q4_K_XL, Q8_K_XL (con embedding y output en BF16) |
+| Idiomas soportados | no disponible (el autor menciona tareas en persian y traduccion, pero no hay lista oficial) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp), con ficheros partidos; el repo pesa 104,6 GB en total |
+| Modelo base | Qwen/Qwen4-35B-A3B |
+| Tamanos por variante | Q2_K_XL: 16,9 GB; IQ4_XS: 21,1 GB; Q4_K_XL: 25,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no incluye model card ni detalles del proceso de entrenamiento. Por la nomenclatura del repositorio, se trata de una cuantizacion GGUF de un modelo Qwen4 de 35B con arquitectura Mixture of Experts y 3B de parametros activos, presumiblemente basada en transformers con enrutamiento de expertos por capa.
+El modelo base Qwen/Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts: 35.000 millones de parametros totales y unos 3.000 millones activos por token. La informacion proporcionada no incluye detalles sobre el numero de capas, dimensiones, numero de expertos, datos de entrenamiento, numero de tokens vistos ni si hubo RLHF o DPO. El identificador del modelo base y la nomenclatura A3B son los unicos datos disponibles sobre su arquitectura.
 
-El esquema UD-PLUS corresponde a la metodologia de cuantizacion dinamica de Unsloth, que combina distintos niveles de bits por tensor (por ejemplo, Q4_K_M, Q5_K_M o Q6_K en capas sensibles como las de atencion y los embeddings) para conservar calidad con un tamano de archivo reducido. El repositorio ocupa 16,9 GB, lo que es coherente con cuantizaciones de 4 a 5 bits para un modelo de 35B. No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones tecnicas especificas.
+Este repositorio no entrena ni ajusta el modelo: es un trabajo de cuantizacion post-entrenamiento. El autor parte de las cuantizaciones dinamicas UD de Unsloth y sustituye tensores concretos por versiones de cuantizaciones mayores del mismo modelo. En concreto, UD-PLUS-Q4_K_XL cambia `input-embd` de IQ4_NL a Q8_0 y `output.weight` de Q6_K a Q8_0 (24,7 GB a 25,1 GB); UD-PLUS-IQ4_XS cambia `input-embd` de Q5_K a Q8_0, `output.weight` de Q6_K a Q8_0 y `attn_qkv_gate.weight` de Q5_K a Q8_0 (20,5 GB a 21,1 GB); UD-PLUS-Q2_K_XL cambia ademas los expertos compartidos de Q5_K a Q8_0 (16,2 GB a 16,9 GB). Tambien se publica una variante Q8_K_XL que intercambia embedding de entrada y `output.weight` en BF16, con la advertencia explicita de que introduce una penalizacion de velocidad.
+
+La justificacion tecnica del autor es que la cuantizacion agresiva en la capa de entrada y en la proyeccion de salida degrada la calidad de forma desproporcionada respecto a su coste en bytes, y que las metricas de divergencia KL empleadas habitualmente para evaluar cuantizaciones son ruidosas. Frente a la cuantizacion GSQ-RCO IQ3_S, el autor senala que esta contiene tensores "muertos" (varios IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S en expertos, y atencion en Q4_K/Q5_K), mientras que UD-PLUS-Q2_K_XL mantiene los expertos gate/up en IQ3_XXS o superior, los down en IQ3_S o superior, y atencion y salida en Q8_0.
 
 ## Capacidades
 
-- Generacion de texto en un modelo MoE de 35B con 3B activos; las capacidades concretas (razonamiento, codigo, matematicas) no estan documentadas en el repositorio.
-- No hay informacion sobre soporte de tool calling o function calling.
-- No hay informacion sobre capacidades de agente o razonamiento multi-paso.
-- No hay informacion sobre idiomas soportados.
-- No hay informacion sobre modo thinking, vision, audio u otras capacidades especiales.
-- Al estar en formato GGUF, es compatible con los motores de inferencia que soportan este formato (llama.cpp, Ollama, LM Studio, entre otros).
+- Generacion de texto en formato GGUF compatible con llama.cpp.
+- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, sin detalle en la informacion disponible.
+- Capacidad multilingue: el autor menciona explicitamente tareas en persian y traduccion como casos donde la retencion de conocimiento se degrada con cuantizaciones agresivas, pero no hay lista oficial de idiomas.
+- Compatibilidad con el ecosistema llama.cpp: los ficheros de la cuantizacion de Unsloth (parte 2 o "engram") son compatibles con estas variantes.
+- No se documenta soporte de tool calling, function calling, agentes o modo de razonamiento extendido en la informacion proporcionada.
+- No se documentan capacidades de vision ni audio.
 
 ## Casos de uso
 
-- Inferencia local en GPU de consumo: al ser una cuantizacion GGUF de un MoE con 3B activos, permite ejecutar el modelo en tarjetas como RTX 4090 o incluso en configuraciones con menos VRAM usando offload parcial a CPU en llama.cpp.
-- Prototipado rapido con Ollama: el archivo GGUF se puede importar directamente en Ollama para crear un Modelfile y lanzar un servidor local compatible con la API de OpenAI, util para pruebas de concepto sin infraestructura en la nube.
-- Evaluacion comparativa de cuantizaciones: el sufijo UD-PLUS permite comparar la calidad de esta cuantizacion frente a otras variantes (Q4_K_M, Q5_K_M, Q8_0) del mismo modelo base, midiendo perplejidad y tareas de generacion.
-- Despliegue en estaciones de trabajo sin GPU dedicada: con 3B activos y cuantizacion de 4-5 bits, el modelo puede ejecutarse en CPU con llama.cpp a velocidades utilizables para tareas de generacion de texto no interactivas.
-- Generacion de texto offline y privacidad: al ejecutarse en local, es adecuado para escenarios donde no se pueden enviar datos a APIs externas, como procesamiento de documentos internos o analisis de texto confidencial.
-- Integracion en pipelines de desarrollo con LM Studio o llama.cpp server: se puede exponer un endpoint HTTP local para tareas de resumen, extraccion de informacion o generacion de borradores en herramientas de desarrollo.
+- Despliegue local en equipos con 24 GB de VRAM: la variante UD-PLUS-Q4_K_XL (25,1 GB) esta pensada para ejecutarse en GPUs consumer de gama alta como la RTX 4090, donde la mejora de precision en embedding y capa de salida reduce errores sin salir del presupuesto de memoria.
+- Inferencia en CPU con llama.cpp: la variante UD-PLUS-Q2_K_XL (16,9 GB) permite ejecutar el modelo en estaciones de trabajo sin GPU dedicada, manteniendo los tensores de atencion y salida en Q8_0 para limitar la degradacion.
+- Traduccion y procesamiento de idiomas con pocos recursos: el autor senala que las cuantizaciones agresivas perjudican la retencion de conocimiento en idiomas raros como el persian; estas variantes, con capas criticas en mayor precision, son adecuadas para tareas de traduccion en produccion donde la fidelidad es prioritaria.
+- Evaluacion comparativa de cuantizaciones: el repositorio sirve como referencia para medir el impacto de mantener embedding y output en Q8_0 frente a las cuantizaciones UD estandar de Unsloth, con variantes de distinto tamano (16,9, 21,1 y 25,1 GB).
+- Generacion de texto en pipelines de documentacion tecnica: el modelo base de 35B con 3B activos ofrece un equilibrio entre calidad y coste de inferencia adecuado para resumenes, redaccion y extraccion de informacion en lotes.
+- Servidores de inferencia con llama.cpp o Ollama: al ser GGUF compatible con el fichero de Unsloth, se puede integrar en despliegues existentes de llama.cpp sin cambiar el resto de la configuracion.
+- Aplicaciones de razonamiento y codigo en entornos con restricciones de licencia: la licencia Apache 2.0 del modelo base permite uso comercial sin las restricciones de licencias tipo Llama.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor critica explicitamente el uso de benchmarks ruidosos como la divergencia KL y no incluye tablas de MMLU, HumanEval, GSM8K ni similares. Las unicas comparaciones cuantitativas son de tamano de fichero y de tipos de cuantizacion por tensor.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 16,9 GB, por lo que la cuantizacion UD-PLUS requiere aproximadamente 17 GB de memoria para los pesos; con la cache KV y overhead de contexto, se recomienda un minimo de 20-24 GB de VRAM para ejecucion completa en GPU.
-- GPU recomendadas para ejecucion completa en GPU: RTX 4090 (24 GB), RTX 3090 (24 GB), A6000 (48 GB), A100 (40/80 GB), H100 (80 GB).
-- GPU de consumo: cabe en RTX 4090 y RTX 3090 (24 GB) con margen ajustado; en tarjetas de 16 GB seria necesario offload parcial a CPU o usar cuantizaciones mas agresivas (no presentes en este repo).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier motor compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa, por lo que no son opciones directas para este repositorio.
-- Latencia y throughput: no disponibles. Al ser un MoE con 3B activos, se espera un throughput superior al de un modelo denso de 35B, pero no hay mediciones publicadas en la informacion disponible.
+- VRAM estimada para inferencia: aproximadamente 17 GB para UD-PLUS-Q2_K_XL (16,9 GB de pesos), 21 GB para UD-PLUS-IQ4_XS (21,1 GB) y 25 GB para UD-PLUS-Q4_K_XL (25,1 GB), mas el margen para la cache KV, que depende del contexto y no se documenta.
+- GPU recomendadas: RTX 4090 (24 GB) para Q2_K_XL e IQ4_XS; Q4_K_XL requiere 25,1 GB de pesos, por lo que en una RTX 4090 de 24 GB habria que descargar capas a RAM o usar una GPU de 32 GB o superior (A100 40 GB, H100, RTX 5090). No hay datos oficiales de requisitos.
+- Cabe en GPU consumer: si, las variantes Q2_K_XL e IQ4_XS caben en una RTX 4090 de 24 GB; Q4_K_XL queda al limite y probablemente requiera offload parcial.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF; el autor indica compatibilidad con los ficheros de la cuantizacion de Unsloth.
+- Latencia y throughput estimados: no disponibles. El autor advierte que la variante Q8_K_XL con embedding y output en BF16 introduce una penalizacion de velocidad ("BF16 Slowdown").
+- Al ser un MoE con 3B parametros activos, el coste computacional por token es mucho menor que el de un modelo denso de 35B, aunque la memoria necesaria para cargar los pesos sigue siendo la del total.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|---|
-| mahdisml/Qwen4-35B-A3B-UD-PLUS-GGUF | 35B (derivado) | 3B (derivado) | no disponible | no disponible | GGUF | Repo HF, 0 descargas |
-| Modelo base Qwen4-35B-A3B | 35B (derivado) | 3B (derivado) | no disponible | no disponible | no disponible | No confirmado en la informacion |
-| Otras cuantizaciones GGUF del mismo modelo base | 35B (derivado) | 3B (derivado) | no disponible | no disponible | GGUF | No disponibles en la informacion |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B UD-PLUS (este repo) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Embedding y output en Q8_0; variantes de 16,9 a 25,1 GB |
+| Qwen4-35B-A3B UD (Unsloth) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Cuantizaciones originales; Q4_K_XL con embedding en IQ4_NL (24,7 GB) |
+| GSQ-RCO IQ3_S (Qwen4-35B-A3B) | 35B totales / 3B activos | no disponible | Apache 2.0 | GGUF | Cuantizacion agresiva no uniforme; segun el autor contiene tensores IQ1_M/IQ2_XXS en expertos |
+| Qwen4-35B-A3B base | 35B totales / 3B activos | no disponible | Apache 2.0 | safetensors (no confirmado) | Pesos originales en el repo Qwen/Qwen4-35B-A3B |
 
-No hay datos suficientes en la informacion proporcionada para comparar con alternativas concretas de otros autores o familias.
+La comparativa se limita a variantes de cuantizacion del mismo modelo base, ya que la informacion proporcionada no incluye otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye model card, por lo que se desconocen sesgos, idiomas soportados y comportamiento en dominios especificos.
-- La licencia no esta declarada en la informacion disponible; antes de cualquier uso comercial es imprescindible verificar la licencia del modelo base Qwen4-35B-A3B y los terminos de la cuantizacion.
-- El repositorio tiene 0 descargas y 1 like, lo que indica que no ha sido validado por la comunidad; no hay evidencia de calidad de la cuantizacion UD-PLUS en este caso concreto.
-- Al ser una cuantizacion de 4-5 bits (16,9 GB para 35B), es esperable cierta perdida de calidad frente a los pesos originales en precision completa, especialmente en tareas de razonamiento y codigo; no hay mediciones publicadas.
-- Riesgo de alucinacion no evaluado en la informacion disponible.
-- El sufijo "UD-PLUS" no esta documentado en el repositorio; la interpretacion como Unsloth Dynamic es una inferencia basada en la nomenclatura y debe verificarse.
-- La fecha de creacion (diciembre de 2026) y la ausencia de metadatos sugieren un repositorio reciente y poco revisado; conviene validar la integridad de los archivos GGUF antes de usarlos en produccion.
+- Las cuantizaciones por debajo de Q4 pueden degradar la retencion de conocimiento, especialmente en idiomas con pocos recursos y en tareas de traduccion, segun el propio autor.
+- La variante Q8_K_XL con embedding y output en BF16 introduce una penalizacion de velocidad que el autor advierte explicitamente.
+- El repositorio no es un modelo entrenado por mahdisml: es una modificacion de las cuantizaciones de Unsloth, y todo el trabajo de cuantizacion original corresponde a Unsloth.
+- No hay lista oficial de idiomas soportados ni datos de contexto; las capacidades de tool calling, agentes o razonamiento extendido no estan documentadas.
+- La licencia Apache 2.0 del modelo base permite uso comercial, pero conviene verificar los terminos del modelo base Qwen/Qwen4-35B-A3B en su ficha oficial, no incluida en la informacion disponible.
+- Los tamanos de fichero son aproximados y el repositorio completo ocupa 104,6 GB, por lo que hay que descargar solo la variante deseada y, en su caso, los ficheros complementarios de Unsloth.
+- Riesgo de alucinacion: no cuantificado; el autor afirma que mantener embedding y output en Q8_0 reduce errores y alucinaciones, pero no aporta mediciones.
+- Algunas variantes requieren descargar ficheros adicionales del repo de Unsloth ("part 2 o engram") para funcionar correctamente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mahdisml/Qwen4-35B-A3B-UD-PLUS-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Cuantizaciones originales de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Perfil de bartowski (referencia citada por el autor): https://huggingface.co/bartowski

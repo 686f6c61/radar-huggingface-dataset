@@ -5,7 +5,7 @@
   "author": "pragmaticcs",
   "url": "https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF",
   "created_at": "2026-12-19T14:36:22.000Z",
-  "updated_at": "2026-12-20T12:20:20.000Z",
+  "updated_at": "2026-12-21T19:56:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -41,7 +41,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1171,
+  "downloads_30d": 1405,
   "trending_score": 0,
   "parameters": 27525120,
   "parameters_human": "27.5M",

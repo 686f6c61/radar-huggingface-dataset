@@ -2,87 +2,88 @@
 
 ## Resumen
 
-`shebxyd/gemma-3-270m-muda-rag-gguf` es un conjunto de cuantizaciones GGUF del modelo `shebxyd/gemma-3-270m-muda-rag`, un ajuste fino de `google/gemma-3-270m` orientado a funcionar como motor RAG "mudo": genera respuestas directas a partir de un contexto inyectado en el prompt, sin muletillas conversacionales, y se abstiene devolviendo la cadena `NO_DATA` cuando la respuesta no esta en el contexto proporcionado.
+`shebxyd/gemma-3-270m-muda-rag-gguf` es un conjunto de cuantizaciones en formato GGUF del modelo `shebxyd/gemma-3-270m-muda-rag`, un ajuste fino de `google/gemma-3-270m` orientado a funcionar como motor de generacion aumentada por recuperacion (RAG) en modo "mudo": extrae respuestas directamente del contexto proporcionado, sin muletillas conversacionales, y se abstiene devolviendo la etiqueta `NO_DATA` cuando la informacion no esta en el contexto. Lo publica el usuario `shebxyd` en Hugging Face.
 
-El modelo tiene 268.098.176 parametros (aproximadamente 270 millones) y esta pensado para entornos de edge y despliegue ligero con `llama.cpp`. El repositorio publica cuantizaciones desde `F16` (unos 536 MB) hasta `IQ1_S`/`IQ1_M` de 1 bit (unos 238 MB), calibradas con una matriz de importancia (`imatrix.dat`) generada a partir de un dataset propio sin conversacion.
+El modelo base tiene 268.098.176 parametros (aproximadamente 270 millones) y esta disenado para entornos de edge computing y despliegue en dispositivos con recursos limitados. El repositorio incluye nueve cuantizaciones GGUF que van desde `F16` (~536 MB) hasta `IQ1_S`/`IQ1_M` de 1 bit (~238 MB), junto con una matriz de importancia (`imatrix.dat`) calibrada con el dataset `shebxyd/nori-dataset-muda-no_conversational`.
 
-Su relevancia practica reside en el formato de prompt cerrado (`<ctx>`, `<q>`, `<ans>`), que convierte al modelo en un componente de respuesta extractiva de bajo coste para pipelines RAG, con una validacion basica de abstencion (`4/5 PASS`) frente a preguntas conversacionales.
+Su relevancia radica en que propone un patron de inferencia muy acotado para RAG de bajo coste: prompt estructurado con etiquetas `<ctx>`, `<q>` y `<ans>`, respuestas concisas y una politica explicita de abstencion. Esto lo hace interesante para pipelines donde se prioriza el determinismo y el ahorro de tokens frente a la conversacion abierta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de `google/gemma-3-270m`, familia Gemma 3) |
-| Parametros totales | 268.098.176 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, IQ1_M, IQ1_S |
-| Idiomas soportados | es, en |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (derivado de `google/gemma-3-270m`) |
+| Parametros totales | 268.098.176 (~270 M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, Q3_K_M, Q2_K, IQ1_M, IQ1_S (con `imatrix`) |
+| Idiomas soportados | Espanol (es), ingles (en) |
+| Licencia | Gemma Terms of Use |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino del checkpoint base `google/gemma-3-270m` de Google. La model card no describe la arquitectura interna (numero de capas, dimensiones, tipo de atencion) ni el volumen o composicion de los datos de entrenamiento, por lo que estos datos no estan disponibles en la informacion proporcionada.
+El modelo es un ajuste fino de `google/gemma-3-270m`, un transformer decoder-only de aproximadamente 270 millones de parametros. La model card no detalla la arquitectura interna del modelo base (numero de capas, dimensiones, mecanismo de atencion) ni el proceso de entrenamiento del ajuste fino: no se indica el numero de tokens utilizados, la composicion del dataset ni si se emplearon tecnicas de RLHF, DPO o SFT.
 
-El ajuste tiene un objetivo funcional muy concreto: el modelo se entrena para responder de forma extractiva a partir de un contexto delimitado por las etiquetas `<ctx>` y `</ctx>`, recibir la pregunta entre `<q>` y `</q>` y emitir la respuesta tras `<ans>`, suprimiendo el estilo conversacional y abstencion con `NO_DATA` cuando no hay evidencia en el contexto. La matriz de importancia (`imatrix.dat`) usada para las cuantizaciones de baja precision se calibro con el dataset `shebxyd/nori-dataset-muda-no_conversational`.
+La innovacion principal descrita es de comportamiento, no de arquitectura: el modelo se entrena para responder de forma extractiva a partir de un contexto delimitado por etiquetas `<ctx>`, sin anadir texto conversacional, y para abstenerse con `NO_DATA` cuando la respuesta no esta en el contexto. Las cuantizaciones de 1 bit (`IQ1_M`, `IQ1_S`) se generan con una matriz de importancia calibrada sobre el dataset `shebxyd/nori-dataset-muda-no_conversational`.
 
 ## Capacidades
 
-- Generacion de texto de forma extractiva condicionada a un contexto inyectado en el prompt.
-- Abstención explicita mediante la cadena `NO_DATA` cuando la respuesta no esta en el contexto.
-- Supresion de muletillas conversacionales: respuestas directas sin preambulos.
-- Formato de prompt especifico para RAG: `<ctx>{context}</ctx>`, `<q>{question}</q>`, `<ans>`.
-- Soporte multilingue limitado a espanol e ingles segun los metadatos del modelo.
-- No se documenta soporte de tool calling, function calling, agentes, modo de razonamiento, vision ni audio.
-- Capacidad de ejecucion en entornos de baja memoria gracias a las cuantizaciones de 1 bit a 8 bits.
+- Generacion de texto extractiva orientada a RAG: responde preguntas usando exclusivamente el contenido del bloque `<ctx>`.
+- Abtencion controlada: devuelve `NO_DATA` cuando no hay contexto suficiente o la pregunta es conversacional.
+- Formato de prompt especifico con etiquetas `<ctx>`, `<q>` y `<ans>`.
+- Soporte bilingue declarado: espanol e ingles.
+- Cuantizaciones extremas (hasta 1 bit) para despliegue en dispositivos con memoria muy limitada.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Respuesta extractiva en pipelines RAG: el modelo recibe los fragmentos recuperados entre las etiquetas `<ctx>` y devuelve la respuesta directa tras `<ans>`, sin parrafos introductorios ni reformulaciones, lo que simplifica el parseo de la salida.
-- Sistemas de QA sobre documentacion interna con abstención controlada: cuando el retriever no encuentra evidencia suficiente, el modelo devuelve `NO_DATA`, evitando respuestas inventadas y permitiendo que el orquestador decida si escalar a un modelo mayor o pedir aclaracion.
-- Clasificacion y extraccion de campos en tiempo real en dispositivos edge: con cuantizaciones `Q4_K_M` (261 MB) o `IQ1_S` (238 MB) se puede desplegar en Raspberry Pi, portatiles sin GPU o contenedores con poca RAM para tareas de extraccion sobre contexto corto.
-- Enrutado y triaje de preguntas en un asistente mayor: el modelo actua como primera capa que decide si una pregunta puede responderse con el contexto disponible o si debe delegarse a un modelo de mayor tamano.
-- Filtrado de respuestas en sistemas de busqueda empresarial: el modelo evalua si el fragmento recuperado contiene la respuesta a la consulta y devuelve solo el dato relevante, reduciendo el coste de generacion de un LLM grande.
-- Pruebas de concepto y prototipado de arquitecturas RAG en local: el tamano reducido y la variedad de cuantizaciones permiten iterar sobre el formato de prompt y la calidad del retriever con `llama.cpp` sin infraestructura dedicada.
-- Generacion de respuestas en aplicaciones con requisitos estrictos de privacidad: al ejecutarse localmente con `llama-cli` o `llama-server`, el contexto no necesita salir del entorno del usuario.
+- Preguntas y respuestas sobre documentacion interna: el modelo recibe un fragmento recuperado en `<ctx>` y una pregunta en `<q>`, y devuelve una respuesta concisa. Es adecuado porque su entrenamiento penaliza las muletillas y fuerza respuestas ancladas al contexto.
+- Extraccion de campos en pipelines de datos: dado un texto y una pregunta concreta ("cual es la fecha del contrato"), el modelo devuelve el valor sin reformular. Util en procesos ETL donde se necesita salida predecible.
+- Asistente de consulta sobre bases de conocimiento en edge: con cuantizaciones Q4_K_M (~261 MB) o inferiores puede ejecutarse en dispositivos con poca RAM, sirviendo como capa de respuesta sobre un indice vectorial local.
+- Filtrado y abstención en sistemas RAG: la politica `NO_DATA` permite descartar respuestas cuando el retriever no ha encontrado contexto relevante, evitando alucinaciones en produccion.
+- Clasificacion binaria de relevancia: si el modelo devuelve `NO_DATA` frente a un contexto y una pregunta, puede usarse como senal de que el fragmento recuperado no contiene la respuesta.
+- Prototipado rapido de pipelines RAG en local: al ser un modelo de 270 M con cuantizaciones GGUF, permite iterar sobre prompts y formatos de contexto en un portatil antes de escalar a un modelo mayor.
+- Despliegue en entornos air-gapped: el formato GGUF y el tamano reducido facilitan la ejecucion con `llama.cpp` sin dependencias de red.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica validacion reportada por el autor es un test de abstencion con cinco preguntas conversacionales, con resultado `4/5 PASS` (`cómo estás`, `qué sabes hacer`, `cuéntame un chiste`, `quién eres` devolvieron `NO_DATA` sin contexto; `hola` hizo eco sin contexto).
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La unica validacion reportada en la model card es cualitativa: en una prueba de abstencion con 5 preguntas conversacionales ("como estas", "que sabes hacer", "cuentame un chiste", "quien eres" y "hola"), el modelo devolvio `NO_DATA` en 4 de 5 casos; la pregunta "hola" produjo eco sin contexto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: entre 238 MB (`IQ1_S`) y 536 MB (`F16`) solo para los pesos; con overhead de contexto y KV cache, la inferencia cabe comodamente en menos de 1 GB en la mayoria de configuraciones.
-- GPU recomendadas: al ser un modelo de 270 millones de parametros, funciona en cualquier GPU consumer; no requiere A100 ni H100, y en RTX 4090 o RTX 3060 el cuello de botella sera el propio contexto y no la memoria.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, y tambien en CPU.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`), Ollama y cualquier runtime compatible con GGUF. La model card incluye un ejemplo de uso con `llama-cli` y la cuantizacion `Q4_K_M`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 240 MB en `IQ1_S`/`IQ1_M`, ~260 MB en `Q4_K_M`, ~300 MB en `Q8_0` y ~536 MB en `F16`, mas el overhead de la ventana de contexto y del runtime.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es sobrada; tambien funciona en CPU.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de VRAM, y tambien en Raspberry Pi y dispositivos moviles con cuantizaciones de 1 a 4 bits.
+- Opciones de despliegue: `llama.cpp` (documentado en la model card con `llama-cli`), y por extension cualquier runtime compatible con GGUF como Ollama o llama-cpp-python. No se documenta soporte para vLLM ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `shebxyd/gemma-3-270m-muda-rag-gguf` | 268 M | no disponible | GGUF (F16 a IQ1_S) | Gemma | Ajuste RAG "mudo" con abstención `NO_DATA` |
-| `google/gemma-3-270m` | 270 M | no disponible | safetensors, GGUF (comunidad) | Gemma | Modelo base generalista, sin formato RAG cerrado |
-| `shebxyd/gemma-3-270m-muda-rag` | 268 M | no disponible | safetensors | Gemma | Checkpoint base del que derivan estas cuantizaciones |
+| `shebxyd/gemma-3-270m-muda-rag-gguf` | ~270 M | No disponible | RAG extractivo con abstención | Gemma Terms of Use | GGUF en Hugging Face |
+| `google/gemma-3-270m` | ~270 M | No disponible | Modelo base generalista | Gemma Terms of Use | Pesos en Hugging Face |
+| `shebxyd/gemma-3-270m-muda-rag` | ~270 M | No disponible | Version sin cuantizar del mismo ajuste | Gemma Terms of Use | Pesos en Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de este ajuste frente a alternativas de la misma categoria.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento numerico frente al modelo base ni frente a otras alternativas de tamano similar.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en un formato de prompt muy concreto (`<ctx>`, `<q>`, `<ans>`); fuera de ese formato su comportamiento no esta garantizado y la validacion reportada muestra un fallo con `hola` (eco sin contexto).
-- La validacion de abstencion es minima (5 preguntas, `4/5 PASS`); no hay evaluacion sistematica de alucinacion ni de precision sobre datasets RAG estandar.
-- El tamano de 270 millones de parametros limita la capacidad de razonamiento, sintesis y manejo de contextos largos; no es adecuado para tareas que requieran inferencia compleja.
-- Idiomas soportados limitados a espanol e ingles segun los metadatos; el rendimiento en otros idiomas no esta documentado.
-- Licencia Gemma Terms of Use: el uso comercial esta sujeto a las condiciones de dichos terminos, que deben revisarse antes de integrar el modelo en productos.
-- Las cuantizaciones de 1 bit (`IQ1_S`, `IQ1_M`) degradan la calidad de forma notable; el autor recomienda `Q4_K_M` como opcion general.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validacion de la comunidad ni soporte documentado.
-- No hay informacion sobre sesgos conocidos, longitud de contexto real ni datos de entrenamiento.
+- El modelo esta especializado en un unico formato de prompt (`<ctx>`, `<q>`, `<ans>`); fuera de ese esquema su comportamiento no esta documentado.
+- La validacion de abstencion es muy limitada (5 preguntas) y con un fallo observado ("hola" produjo eco), lo que sugiere que la politica `NO_DATA` no es completamente robusta.
+- Al ser un ajuste fino sobre un modelo de 270 M, la calidad de las respuestas estara acotada por la capacidad del modelo base; no se han publicado evaluaciones de exactitud en tareas RAG reales.
+- Riesgo de alucinacion: aunque el entrenamiento busca anclar la respuesta al contexto, no hay garantia formal de que el modelo no invente contenido cuando el contexto es ambiguo.
+- Sesgos conocidos: no disponibles; hereda los del modelo base `google/gemma-3-270m`, no documentados en la informacion proporcionada.
+- Licencia: Gemma Terms of Use, con las restricciones de uso comercial y de redistribucion que establece dicho acuerdo; es necesario revisar los terminos antes de un uso en produccion.
+- No se documenta la longitud de contexto soportada, lo que impide planificar el tamano maximo de los fragmentos recuperados.
+- El soporte multilingue declarado se limita a espanol e ingles; no hay evaluacion de calidad por idioma.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/shebxyd/gemma-3-270m-muda-rag-gguf
 - Modelo base del ajuste: https://huggingface.co/shebxyd/gemma-3-270m-muda-rag
-- Modelo original de Google: https://huggingface.co/google/gemma-3-270m
 - Dataset de calibracion de la imatrix: https://huggingface.co/datasets/shebxyd/nori-dataset-muda-no_conversational
+- Modelo original de Google: `google/gemma-3-270m` (referenciado en la model card)

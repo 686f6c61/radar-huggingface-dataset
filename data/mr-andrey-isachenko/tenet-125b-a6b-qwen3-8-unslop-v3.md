@@ -2,56 +2,56 @@
 
 ## Resumen
 
-Tenet-125B-A6B-Qwen3.8-Unslop-v3 es un ajuste fino (finetune) del modelo base Qwen/Qwen3.8-Flash-Next, publicado por el autor mr-andrey-isachenko bajo el paraguas del proyecto Tenet Lab. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 180.000 millones de parametros totales segun los metadatos del Hub, de los cuales aproximadamente 6.000 millones estarian activos por token (de ahi la nomenclatura "A6B"), orientado a generacion de texto, razonamiento, codigo, uso de herramientas (tool calling) y flujos agenticos.
+Tenet-125B-A6B-Qwen3.8-Unslop-v3 es un ajuste fino (finetune) del modelo base Qwen/Qwen3.8-Flash-Next, publicado por mr-andrey-isachenko dentro de su familia de modelos Tenet. Se trata de un modelo de mezcla de expertos (MoE) con aproximadamente 180.000 millones de parametros totales, etiquetado por el autor como 125B-A6B (lo que sugiere unos 6.000 millones de parametros activos por token, aunque este dato no aparece de forma explicita en los metadatos). El modelo esta orientado a generacion de texto conversacional, uso de herramientas (tool calling), agentes, codigo y decodificacion especulativa mediante MTP.
 
-El modelo incorpora tecnicas de entrenamiento especificas del proyecto Tenet, como "unslop" (eliminacion de respuestas genericas o de relleno), GRPO (Group Relative Policy Optimization) y decodificacion especulativa con MTP (Multi-Token Prediction). Su licencia Apache 2.0 permite uso comercial sin restricciones, lo que lo hace relevante para equipos que necesitan un modelo grande de codigo abierto con capacidades agenticas y soporte multilingue en ingles, chino y ruso.
+El ajuste incorpora tecnicas propias del autor etiquetadas como "lancet", "unslop" y "contrast-trianchor", entrenadas con GRPO sobre datasets especificos (Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR). El repositorio ocupa 360 GB y los pesos se distribuyen en formato safetensors, con una variante GGUF publicada en un repositorio complementario. La licencia es Apache-2.0 y los idiomas declarados son ingles, chino y ruso.
 
-La ficha se basa en la informacion publicada en el Hub y en la model card; los datos no disponibles se indican explicitamente.
+La relevancia actual del modelo radica en su enfoque en agentes y tool use con decodificacion especulativa y cuantizacion FP8, pensado para despliegue en vLLM y plataformas compatibles con endpoints tipo OpenRouter. No obstante, los resultados de benchmarks declarados por el autor son modestos en tareas de razonamiento y matematicas avanzadas, lo que conviene tener en cuenta antes de adoptarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Mixture of Experts), segun la nomenclatura A6B y los tags del modelo |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen/Qwen3.8-Flash-Next; el autor la etiqueta como "tenet / lancet" |
 | Parametros totales | 179.999.981.459 (~180B) segun metadatos del Hub |
-| Parametros activos | ~6B (inferido de la nomenclatura "A6B") |
+| Parametros activos | ~6B (deducido de la nomenclatura "A6B"; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | FP8 (tag fp8); GGUF oficial en repositorio companero (IQ2_XS, IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) |
+| Tipos de cuantizacion | FP8 (etiqueta), GGUF (IQ2_XS, IQ3_M, IQ4_XS, Q4_K_M, Q5_K_M, Q6_K, Q8_0) en repositorio complementario |
 | Idiomas soportados | en, zh, ru |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repositorio companero |
+| Formato de pesos | safetensors (repo principal); GGUF (repo complementario) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE con 180.000 millones de parametros totales y aproximadamente 6.000 millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso de tamano equivalente. El modelo base es Qwen/Qwen3.8-Flash-Next, sobre el que se aplica un ajuste fino con tecnicas del proyecto Tenet: "unslop" (reduccion de respuestas genericas), GRPO para optimizacion de politicas y un pipeline orientado a capacidades agenticas y uso de herramientas.
+El modelo es un finetune del base Qwen/Qwen3.8-Flash-Next, que el autor describe con etiquetas propias ("tenet", "lancet", "unslop"). La nomenclatura "125B-A6B" indica una arquitectura MoE con aproximadamente 180B de parametros totales y del orden de 6B activos por token, aunque la model card no detalla el numero exacto de expertos ni la configuracion de enrutamiento. El autor menciona "MTP" (multi-token prediction) y decodificacion especulativa como parte del diseno, orientados a reducir latencia en inferencia.
 
-Los datasets declarados en la model card son Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR, lo que sugiere entrenamiento con datos de contraste, evaluacion de estilo y refuerzo sobre tareas SQL/incidentes. El modelo incluye soporte de MTP (Multi-Token Prediction) para decodificacion especulativa, y se distribuye en formato FP8 para inferencia con vLLM. No se dispone de datos sobre el numero total de tokens de entrenamiento ni sobre la composicion detallada del dataset.
+El entrenamiento combina ajuste supervisado con refuerzo mediante GRPO, segun las etiquetas y los datasets declarados: Tenet-Contrast-TriAnchor, Tenet-Unslop-Arena-Bench y Tenet-Incident-SQL-RLVR. El autor advierte que los cuantizadores uniformes de terceros "comprimen las puertas del router MoE de forma uniforme y degradan la ortogonalidad del subespacio Lancet", y recomienda usar su GGUF "CKA-protected". No se especifican el numero de tokens de entrenamiento ni la composicion detallada del dataset.
 
 ## Capacidades
 
-- Generacion de texto conversacional multilingue (ingles, chino y ruso).
-- Razonamiento y resolucion de problemas matematicos (GSM8K, MATH-500).
-- Generacion de codigo y tareas de programacion (tag coding).
-- Tool calling y function calling (tag tool-use).
-- Flujos agenticos y razonamiento multi-paso (tag agentic).
-- Modo de razonamiento con etiquetas think (segun la model card del proyecto base y los tags).
-- Capacidades de vision imagen-texto (tag image-text-to-text y pipeline declarado en el Hub).
-- Decodificacion especulativa mediante MTP para reducir latencia.
-- Compatibilidad con endpoints y despliegue en vLLM y OpenRouter (tags endpoints_compatible, vllm, openrouter).
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y matematicas basicas (buen resultado en GSM8K).
+- Generacion de codigo y tareas de programacion (etiqueta "coding").
+- Tool calling / function calling (etiqueta "tool-use").
+- Uso en agentes y razonamiento multi-paso (etiqueta "agentic").
+- Decodificacion especulativa mediante MTP.
+- Capacidades multilingues limitadas a ingles, chino y ruso.
+- El tag "image-text-to-text" aparece en los metadatos del Hub, pero la model card no detalla capacidades de vision; no se puede confirmar su alcance multimodal.
+- Modo de razonamiento con etiquetas think (mencionado de forma implicita por la etiqueta "conversational" y el ecosistema Qwen; no confirmado en la model card).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno en ingles, chino y ruso, con soporte de tool calling para consultar sistemas internos (pedidos, tickets, bases de conocimiento) y mantener el contexto de la conversacion.
-- Generacion de codigo en produccion: integrable en pipelines de CI/CD y asistentes de IDE gracias a su soporte de tool calling y su capacidad de razonamiento multi-paso, permitiendo generar parches, explicar errores y proponer refactorizaciones.
-- Agentes autonomos de resolucion de incidentes: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico en tareas de diagnostico SQL e incidentes, adecuado para agentes que consultan bases de datos y proponen mitigaciones.
-- Analisis de imagenes y documentos: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o documentos escaneados en flujos de automatizacion documental.
-- Asistentes de investigacion y analisis matematico: con un 96,9% de acierto en GSM8K y un 53,2% en MATH-500, es util para tutoria matematica y resolucion de problemas de nivel escolar y universitario basico.
-- Evaluacion y moderacion de contenido generado: el ajuste "unslop" reduce respuestas genericas, lo que resulta util en sistemas que requieren respuestas concretas y no plantillas vacias.
-- Despliegue en entornos con GPU limitada mediante cuantizacion GGUF oficial (IQ2_XS a Q8_0), permitiendo ejecutar el modelo en estaciones de trabajo o servidores con VRAM reducida.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar sistemas internos (pedidos, tickets), gracias a su soporte de function calling y a los idiomas en, zh y ru.
+- Agentes de automatizacion de tareas: su etiqueta "agentic" y el entrenamiento con GRPO lo hacen adecuado para pipelines donde el modelo planifica y ejecuta pasos con herramientas, aunque requiere validacion por los resultados modestos en razonamiento.
+- Generacion de codigo asistida: integrable en editores o pipelines de CI/CD mediante endpoints compatibles con vLLM, usando tool calling para ejecutar tests o consultar documentacion.
+- Analisis de incidencias con SQL: el dataset Tenet-Incident-SQL-RLVR sugiere entrenamiento especifico para generar consultas SQL en contextos de incidentes, util en herramientas de observabilidad.
+- Evaluacion de instrucciones estrictas: con un 66,5 % de precision estricta en IFEval, puede usarse en tareas donde el formato de salida deba cumplirse, siempre con validacion posterior.
+- Despliegue en entornos con cuantizacion GGUF: la variante GGUF permite ejecutar el modelo en llama.cpp, Ollama o LM Studio en equipos con VRAM limitada, usando la escalera IQ2_XS a Q8_0.
+- Traduccion y asistencia multilingue en ingles, chino y ruso: util en soporte tecnico o documentacion para esos tres idiomas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados):
+Resultados declarados por el autor (Tenet OpenEvals sobre vLLM; no verificados de forma independiente):
 
 | Benchmark | Metrica | Valor |
 |---|---|---|
@@ -65,45 +65,53 @@ Resultados declarados por el autor en el model-index de la model card (no verifi
 | GPQA Diamond | Zero-shot Accuracy | 0,348485 |
 | MMLU-Pro | Accuracy | 0,512897 |
 
-Fuente declarada: Tenet OpenEvals (vLLM). No se han publicado resultados adicionales de benchmarks en la informacion disponible.
+No se han publicado en la informacion disponible resultados comparativos con otros modelos ni datos de HumanEval, MMLU clasico u otros benchmarks de codigo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con 180B parametros totales en FP8 se requiere aproximadamente 180 GB de VRAM para los pesos, mas overhead de KV cache y activaciones. Con cuantizaciones GGUF de 2 a 8 bits, el rango estimado va de ~45 GB (IQ2_XS) a ~180 GB (Q8_0).
-- GPU recomendadas: para FP8 completo, multiples H100 (80 GB) o A100 (80 GB) en configuracion tensor-parallel; para cuantizaciones bajas, una o dos RTX 4090 (24 GB) o A6000 (48 GB) podrian ser suficientes en IQ2_XS/IQ3_M.
-- Cabe en GPU consumer: si, en cuantizaciones IQ2_XS, IQ3_M o IQ4_XS, con limitaciones de calidad y contexto.
-- Opciones de despliegue: vLLM (soporte FP8 y MTP), llama.cpp, Ollama y LM Studio mediante los GGUF oficiales del repositorio companero; OpenRouter para acceso via API.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en FP8: del orden de 180 GB de pesos, por lo que se necesita al menos una GPU con 192 GB (H200, B200) o varias GPUs en tensor parallel.
+- VRAM en cuantizacion GGUF: desde aproximadamente 45-50 GB en IQ2_XS hasta unos 190 GB en Q8_0; Q4_K_M ronda los 100 GB.
+- GPU recomendadas: H100/H200/B200 para FP8 en vLLM; A100 80 GB en configuracion multi-GPU; en consumer GPU solo caben las cuantizaciones mas agresivas (IQ2_XS/IQ3_M) y aun asi requieren 2-3 GPUs de 24 GB o mas.
+- Despliegue: vLLM (soporte FP8 y endpoints compatibles con OpenRouter), llama.cpp, Ollama y LM Studio mediante el repositorio GGUF complementario.
+- Latencia y throughput: no disponibles; el autor menciona MTP y decodificacion especulativa como mecanismos para reducir latencia, sin cifras publicadas.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Tenet-125B-A6B-Qwen3.8-Unslop-v3 | ~180B totales / ~6B activos | no disponible | Apache 2.0 | Hugging Face, GGUF oficial |
-| Qwen3.8-Flash-Next (base) | no disponible | no disponible | no disponible | Hugging Face |
-| Modelos MoE de ~100-200B comparables | no disponible | no disponible | no disponible | no disponible |
+| Tenet-125B-A6B-Qwen3.8-Unslop-v3 | ~180B totales / ~6B activos | no disponible | Apache-2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen/Qwen3.8-Flash-Next (base) | no disponible en la informacion | no disponible | no disponible en la informacion | Hugging Face |
+| Alternativas MoE de tamano similar | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas. El modelo base Qwen/Qwen3.8-Flash-Next es la referencia directa, pero no se han publicado sus especificaciones en esta ficha.
+No se dispone de datos comparativos publicados en la informacion proporcionada para contrastar rendimiento frente a modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al ser un finetune de Qwen3.8-Flash-Next, hereda los sesgos del modelo base, no documentados aqui.
-- Riesgo de alucinacion: presente como en cualquier modelo de lenguaje; los resultados de GPQA Diamond (34,8%) y MMLU-Pro (51,3%) indican un rendimiento moderado en conocimiento cientifico y razonamiento experto, por lo que conviene validar respuestas en dominios especializados.
-- Limitaciones de contexto o idioma: solo se declaran ingles, chino y ruso; no hay soporte documentado para castellano. La longitud de contexto no esta disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no se identifican restricciones adicionales en la informacion disponible.
-- Caveats para produccion: los benchmarks son declarados por el autor y no estan verificados; la model card advierte de que cuantizadores uniformes de terceros degradan la ortogonalidad del subespacio Lancet y los gates del router MoE, por lo que se recomienda usar los GGUF oficiales con receta CKA-protected. El modelo se distribuye en FP8, lo que requiere hardware compatible para aprovechar el formato.
-- El repositorio ocupa 360 GB, lo que implica requisitos de almacenamiento considerables para descarga completa.
+- Los benchmarks declarados son del propio autor y no estan verificados de forma independiente; los valores en GPQA Diamond (34,8 %) y MMLU-Pro (51,3 %) son bajos para un modelo de este tamano, lo que sugiere riesgo de alucinacion en razonamiento cientifico y conocimiento general.
+- El modelo solo declara soporte para ingles, chino y ruso; no hay garantia de calidad en castellano.
+- El autor advierte que los cuantizadores uniformes de terceros degradan el rendimiento del router MoE; se recomienda usar exclusivamente su GGUF "CKA-protected".
+- La etiqueta "image-text-to-text" en los metadatos no esta respaldada por documentacion en la model card; no asumir capacidades de vision.
+- El repositorio ocupa 360 GB, lo que implica requisitos de almacenamiento y ancho de banda considerables.
+- Aunque la licencia es Apache-2.0, el modelo base Qwen/Qwen3.8-Flash-Next puede tener condiciones adicionales; conviene revisar la licencia del base antes de uso comercial.
+- El numero de parametros activos (~6B) es una deduccion de la nomenclatura y no esta confirmado explicitamente.
+- No hay informacion sobre sesgos conocidos ni sobre el proceso de evaluacion de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-125B-A6B-Qwen3.8-Unslop-v3
-- Repositorio GGUF oficial: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.8-Flash-Next-125B-A6B-Abliterated-Unslop-v3-GGUF
+- Repositorio GGUF complementario: https://huggingface.co/mr-andrey-isachenko/Tenet-Qwen3.8-Flash-Next-125B-A6B-Abliterated-Unslop-v3-GGUF
 - GitHub tenet-lab: https://github.com/mrAndreyIsachenko/tenet-lab
 - Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- PyPI tenet-lab: https://pypi.org/project/tenet-lab/
-- Paper v4 DOI: https://doi.org/10.5281/zenodo.24945467
-- Systems Report DOI: https://doi.org/10.5281/zenodo.24845085
-- Website: https://tenet-lab.org
+- PyPI: https://pypi.org/project/tenet-lab/
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
+- Web: https://tenet-lab.org
 - Foundry: https://foundry.tenet-lab.org
 - Coleccion HF Tenet v3: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v3-strata-and-tier-aware-moe-lancet-h21-h22-6b095c687e525659415bd6f1
+- Benchmark SecGym-Eval: https://huggingface.co/datasets/tenet-lab/SecGym-Eval
+- Repositorio SecGym-Eval: https://github.com/tenet-lab/SecGym-Eval
+- Edere PR Gate: https://tenet-lab.org/edere.html
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

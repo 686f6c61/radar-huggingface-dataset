@@ -31,8 +31,6 @@
     "pt",
     "es",
     "fr",
-    "base_model:nerdados/nerbot-sentinel-lite",
-    "base_model:quantized:nerdados/nerbot-sentinel-lite",
     "license:other",
     "endpoints_compatible",
     "region:us"

@@ -5,7 +5,7 @@
   "author": "inspiredlabs",
   "url": "https://huggingface.co/inspiredlabs/Cohere-Transcribe-2-Nano-532MB-Comparison",
   "created_at": "2026-12-20T16:10:19.000Z",
-  "updated_at": "2026-12-20T16:10:23.000Z",
+  "updated_at": "2026-12-21T19:34:08.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",

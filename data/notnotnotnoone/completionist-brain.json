@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "notnotnotnoone/completionist-brain",
+  "slug": "notnotnotnoone-completionist-brain",
+  "author": "notnotnotnoone",
+  "url": "https://huggingface.co/notnotnotnoone/completionist-brain",
+  "created_at": "2026-12-22T05:09:05.000Z",
+  "updated_at": "2026-12-22T05:10:20.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "gguf",
+    "completionist",
+    "autocomplete",
+    "text-generation",
+    "lora",
+    "en",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 292,
+  "trending_score": 0,
+  "parameters": 229693184,
+  "parameters_human": "229.7M",
+  "storage_bytes": 4604679190,
+  "storage_human": "4.6 GB",
+  "context_length": 128000,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

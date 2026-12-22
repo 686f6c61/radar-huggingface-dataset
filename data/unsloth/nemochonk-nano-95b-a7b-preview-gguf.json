@@ -122,9 +122,9 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 419,
-  "downloads_30d": 2414194,
-  "trending_score": 267,
+  "likes": 424,
+  "downloads_30d": 2649940,
+  "trending_score": 272,
   "parameters": 95192439439,
   "parameters_human": "95.19B",
   "storage_bytes": 283442597408,
@@ -152,12 +152,12 @@
     {
       "title": "GitHub - unslothai/unsloth: Run and train LLMs and diffusion models ...",
       "url": "https://github.com/unslothai/unsloth",
-      "snippet": "Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
+      "snippet": "Dec 9, 2026 · Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
     },
     {
       "title": "Introducing Unsloth Desktop | Unsloth Documentation",
       "url": "https://unsloth.ai/docs/desktop",
-      "snippet": "Introducing Unsloth Desktop Unsloth Desktop (Beta) is a free, open-source app for running and training AI models on your own local …"
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …"
     },
     {
       "title": "unsloth (Unsloth) – Models - Hugging Face",
@@ -165,9 +165,9 @@
       "snippet": "Team members 3 unsloth 's models 1,507 Sort: Recently updated unsloth/Qwen4-35B-A3B-GGUF ... unsloth/Qwen4-35B-A3B-FP8"
     },
     {
-      "title": "Unsloth, what's the catch? Seems too good to be true. - Reddit",
-      "url": "https://www.reddit.com/r/LocalLLaMA/comments/1ar7e4m/unsloth_whats_the_catch_seems_too_good_to_be_true/",
-      "snippet": "Feb 15, 2024 · Unsloth is free and Apache 2 open source licensed, is 2.2x faster, uses 70% less VRAM, has 0% degradation in …"
+      "title": "unsloth/Qwen3.6-35B-A3B-GGUF · Hugging Face",
+      "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF",
+      "snippet": "Image-Text-to-Text model with 35B parameters. Download, explore files and run it on Hugging Face."
     }
   ]
 }

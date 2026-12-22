@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "mouthfool/wav2vec2-large-lv60-greek-phone-onnx-fp16",
+  "slug": "mouthfool-wav2vec2-large-lv60-greek-phone-onnx-fp16",
+  "author": "mouthfool",
+  "url": "https://huggingface.co/mouthfool/wav2vec2-large-lv60-greek-phone-onnx-fp16",
+  "created_at": "2026-12-18T11:29:39.000Z",
+  "updated_at": "2026-12-18T11:30:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "wav2vec2",
+    "speech",
+    "phoneme-recognition",
+    "base_model:mouthfool/wav2vec2-large-lv60-greek-phone",
+    "base_model:quantized:mouthfool/wav2vec2-large-lv60-greek-phone",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 632294658,
+  "storage_human": "632 MB",
+  "context_length": null,
+  "base_model": "mouthful/wav2vec2-large-lv60-greek-phone",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lidl Beauvallon 69700 (adresse, téléphone et horaires) - Alternativi",
+      "url": "https://alternativi.fr/annuaire/lidl/beauvallon-69700",
+      "snippet": "Nov 8, 2026 · L'établissement Lidl à Beauvallon, situé dans le département du Rhône, représente un choix incontournable pour les …"
+    },
+    {
+      "title": "Lidl autour de moi : trouvez un magasin proche rapidement",
+      "url": "https://www.telephone.city/enseigne/lidl/",
+      "snippet": "5 days ago · Vous cherchez un Lidl autour de vous ? Accédez en quelques secondes aux magasins Lidl proches, avec leurs …"
+    },
+    {
+      "title": "LIDL Rhone-Alpes : Liste des magasins, horaires ouverture",
+      "url": "https://www.promoalert.com/magasin/lidl-rhone-alpes-horaires-telephone-adresse-21-0-0-2-0-0.html",
+      "snippet": "Dec 13, 2026 · Alors n'hésitez pas à consulter notre liste de tous les magasins Lidl se situant près de chez vous ! Venez retrouver à …"
+    }
+  ]
+}

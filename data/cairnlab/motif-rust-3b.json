@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "CairnLab/motif-rust-3b",
+  "slug": "cairnlab-motif-rust-3b",
+  "author": "CairnLab",
+  "url": "https://huggingface.co/CairnLab/motif-rust-3b",
+  "created_at": "2026-12-21T21:04:23.000Z",
+  "updated_at": "2026-12-21T22:32:42.000Z",
+  "license": "qwen-research",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "cairn",
+    "motif",
+    "rust",
+    "code",
+    "rlvr",
+    "local-ai",
+    "compiler-verified",
+    "text-generation",
+    "en",
+    "dataset:Fortytwo-Network/Strandset-Rust-v1",
+    "dataset:nuprl/MultiPL-E",
+    "dataset:CairnLab/cairn-verifiable-eval-traces",
+    "base_model:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-Coder-3B-Instruct",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 446,
+  "trending_score": 0,
+  "parameters": 3085938688,
+  "parameters_human": "3.09B",
+  "storage_bytes": 4939473053,
+  "storage_human": "4.9 GB",
+  "context_length": 32768,
+  "base_model": "Qwen/Qwen2.5-Coder-3B-Instruct",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Rust Code Generation (MultiPL-E humaneval-rs, Blind [0..29])",
+      "dataset": "humaneval-rs (Blind Held-Out [0..29], N=30)",
+      "metric": "Pass@1",
+      "value": 86.7
+    },
+    {
+      "task": "Rust Code Generation (MultiPL-E humaneval-rs, Blind [0..29])",
+      "dataset": "humaneval-rs (Blind Held-Out [0..29], N=30)",
+      "metric": "Compile@1",
+      "value": 100
+    },
+    {
+      "task": "Rust Code Generation (MultiPL-E humaneval-rs, Blind [0..29])",
+      "dataset": "humaneval-rs (Blind Held-Out [0..29], N=30)",
+      "metric": "ClippyClean@1",
+      "value": 100
+    },
+    {
+      "task": "Rust Code Generation (MultiPL-E humaneval-rs, Full N=156)",
+      "dataset": "humaneval-rs (Full N=156)",
+      "metric": "Pass@1",
+      "value": 68.6
+    },
+    {
+      "task": "Rust Code Generation (MultiPL-E humaneval-rs, Full N=156)",
+      "dataset": "humaneval-rs (Full N=156)",
+      "metric": "Compile@1",
+      "value": 88.5
+    },
+    {
+      "task": "Rust Code Generation (MultiPL-E humaneval-rs, Full N=156)",
+      "dataset": "humaneval-rs (Full N=156)",
+      "metric": "ClippyClean@1",
+      "value": 81.4
+    }
+  ],
+  "sources": []
+}

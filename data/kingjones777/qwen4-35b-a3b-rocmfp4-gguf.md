@@ -2,114 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-ROCmFP4-GGUF es una cuantización en 4 bits (formato ROCmFP4) del modelo Qwen/Qwen4-35B-A3B, un transformer de arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, publicado por el usuario kingjones777. El modelo base incorpora visión, tool calling y decodificación especulativa mediante MTP (multi-token prediction), y esta variante está optimizada específicamente para hardware AMD "Strix Halo", en concreto el Ryzen AI Max+ 395 con GPU integrada gfx1151 y ROCm.
+Qwen4-35B-A3B-ROCmFP4-GGUF es una cuantización de 4 bits en formato ROCmFP4 del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario kingjones777. Se trata de un modelo de mezcla de expertos (MoE) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos, con capacidades de visión y tool calling. El objetivo de esta publicación es ofrecer una versión optimizada para máquinas AMD "Strix Halo" (Ryzen AI Max+ 395, gfx1151) que pueda ejecutarse con memoria unificada.
 
-El problema que resuelve es el despliegue eficiente de un MoE de 35B en memoria unificada de 128 GiB sin GPU dedicada, manteniendo velocidades de generación superiores a 100 tok/s. La cuantización se construyó a partir del GGUF en BF16 y de la importance matrix (imatrix) publicados en el repositorio oficial, e incluye un archivo MTP derivado del Q8_0 oficial con la cabeza de salida en ROCmFP4.
+La relevancia de esta ficha radica en que documenta un flujo de trabajo completo de cuantización y aceleración sobre hardware AMD: cuantización ROCmFP4 con matriz de importancia (imatrix), decodificación especulativa mediante MTP (multi-token prediction) y DFlash2, y mediciones reales de rendimiento en un chip concreto. El repositorio ocupa 39,1 GB y acumula más de 10.000 descargas, lo que indica un interés notable en alternativas de inferencia local sobre GPUs AMD.
 
-Es relevante ahora porque demuestra que un MoE de 35B con visión y tool calling puede ejecutarse en un equipo de escritorio con APU AMD a velocidades de 114-141 tok/s en generación y más de 3.000 tok/s en procesamiento de prompt, con 222 tok/s agregados en 8 sesiones concurrentes, según las mediciones del autor con el motor Super Roc 0.26.0.
+La arquitectura subyacente es un transformer MoE con atención estándar y soporte multimodal, derivado del modelo base de Qwen. La ficha se centra en la versión cuantizada y en los datos de rendimiento publicados por el autor, que incluyen velocidades de procesamiento de prompt y generación medidas en condiciones concretas.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (según el modelo base Qwen4-35B-A3B) |
-| Parametros totales | 35B (según el nombre del modelo base; recuento no verificado) |
-| Parametros activos | Aproximadamente 3B (según la model card) |
-| Longitud de contexto | Hasta 65.536 tokens en los ejemplos de despliegue del autor (contexto máximo del modelo base: no disponible) |
-| Tipos de cuantizacion | ROCmFP4 (4 bits), con archivo MTP en Q8_0/ROCmFP4; el repo incluye variantes Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
+| Arquitectura | Transformer MoE (mezcla de expertos) con soporte de visión |
+| Parámetros totales | 35B (según el nombre del modelo base) |
+| Parámetros activos | ~3B (según la nomenclatura A3B del modelo base) |
+| Longitud de contexto | Hasta 65.536 tokens (configurado en el ejemplo de despliegue) |
+| Tipos de cuantización | ROCmFP4 (4 bits), Q4_0, imatrix, hcq8, ssmf32 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con mezcla de expertos (MoE) de 35B parámetros totales y unos 3B activos por token, lo que permite velocidades de inferencia propias de un modelo de 3B con la capacidad de representación de uno de 35B. Incluye soporte de visión y tool calling, y dispone de un mecanismo MTP (multi-token prediction) que actúa como drafter para decodificación especulativa.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. Esta configuración permite un rendimiento computacional cercano a un modelo denso de 3B mientras mantiene la capacidad representacional de un modelo de 35B. El modelo incluye capacidades de visión y tool calling, y soporta decodificación especulativa mediante MTP (multi-token prediction), lo que acelera la generación al predecir varios tokens por paso.
 
-Esta variante no es un reentrenamiento: es una cuantización a 4 bits en formato ROCmFP4 construida a partir del GGUF en BF16 y de la importance matrix (imatrix) publicados en el repositorio oficial ggml-org/Qwen4-35B-A3B-GGUF. El autor aplica además un "overlay" específico para gfx1151 y un archivo MTP derivado del Q8_0 oficial en el que la cabeza de salida se almacena en ROCmFP4. Los detalles de datos de entrenamiento, composición del dataset, RLHF/DPO y número de tokens del modelo base no están disponibles en la información proporcionada.
+La versión publicada por kingjones777 es una cuantización de 4 bits en formato ROCmFP4, construida a partir del GGUF en BF16 y la matriz de importancia (imatrix) publicados en el repositorio oficial de GGUF. El autor ha medido el rendimiento en un Ryzen AI Max+ 395 (gfx1151) con 128 GiB de memoria unificada y ROCm 7.13.0. Los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles en la información proporcionada.
+
+La innovación técnica destacable de esta publicación es el uso de decodificación especulativa con dos drafters (MTP y DFlash2) que se seleccionan según la longitud del prompt, junto con rutas de procesamiento de prompt optimizadas (checkpoints dentro de una pasada de prompt, proyecciones de salida en F16, recurrencia de instrucciones matriciales y filas con padding para longitudes no múltiplos de 128). Estas optimizaciones están implementadas en el motor Super Roc, no en el modelo en sí.
 
 ## Capacidades
 
-- Generación de texto con arquitectura MoE de 35B totales y ~3B activos.
-- Razonamiento y modo "thinking" (la model card menciona thinking off/on en las pruebas).
-- Generación de código: el autor reporta 126,0 tok/s de media en seis prompts de programación.
-- Tool calling y function calling (etiqueta `tool-calling`; verificado en las pruebas del autor con llamadas requeridas y automáticas).
-- Capacidades de visión: entrada de imágenes verificada en las pruebas del motor Super Roc 0.26.0 (etiqueta `vision`).
-- Soporte de agentes y razonamiento multi-paso (drafter DFlash2 "Agent" y receta `--recipe auto`).
-- Multilingüe: no disponible (idiomas no declarados en la model card).
-- Decodificación especulativa con dos drafters (DFlash2 y MTP), seleccionados por longitud de prompt.
-- Procesamiento de prompts largos: hasta 65.536 tokens de contexto en los ejemplos.
+- Generación de texto y razonamiento en modo conversacional y de completado.
+- Generación de código y matemáticas (el autor reporta pruebas con prompts de código).
+- Capacidades de visión (el modelo base incluye soporte multimodal).
+- Tool calling y function calling (verificado en las pruebas del autor).
+- Soporte de agentes y razonamiento multi-paso (etiquetas think mencionadas en la model card del modelo base).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Modo de razonamiento (thinking) activable o desactivable; las mediciones se hicieron con thinking desactivado.
+- Decodificación especulativa con MTP y DFlash2 para acelerar la generación.
 
 ## Casos de uso
 
-- Asistente de programación local en estación de trabajo AMD: con 126 tok/s en prompts de código y tool calling verificado, el modelo puede integrarse en un IDE o CLI de agente que ejecute herramientas (lectura de archivos, ejecución de tests) sin depender de la nube.
-- Atención al cliente multi-turno con contexto largo: la ventana de 65.536 tokens y la reutilización de caché (4.292 de 4.313 tokens reutilizados en el segundo turno según el autor) permiten conversaciones largas con historial extenso.
-- Procesamiento de documentos e imágenes: la capacidad de visión permite extraer información de capturas o documentos escaneados combinada con generación de texto.
-- Servidor de inferencia concurrente para equipos pequeños: 8 sesiones simultáneas a 221-222 tok/s agregados con `-j 8` y prompts ya en caché, adecuado para un equipo de desarrollo compartiendo un único nodo.
-- Pipelines de análisis de código en CI/CD: el modelo puede revisar diffs, generar resúmenes de cambios o sugerir correcciones mediante tool calling, ejecutándose en hardware local sin coste por token.
-- Prototipado de agentes con razonamiento multi-paso: el modo thinking y los drafters agent-tuned (DFlash2-Agent) están orientados a tareas de agente con varias llamadas a herramientas.
-- Evaluación e investigación de cuantizaciones: el repositorio incluye tablas de perplejidad y velocidades comparadas con el Q4_K_M oficial, útil para estudiar el impacto de ROCmFP4 en calidad y rendimiento.
+- Inferencia local en equipos AMD Strix Halo: el modelo está optimizado para Ryzen AI Max+ 395 con memoria unificada, permitiendo ejecutar un MoE de 35B en un equipo compacto con velocidades de generación de 90-158 tok/s según el tipo de petición.
+- Asistente de código en estación de trabajo: con tool calling y 65.536 tokens de contexto, puede integrarse en editores o pipelines de desarrollo para autocompletado y generación de código, con un rendimiento medido de 126 tok/s en prompts de código.
+- Procesamiento de prompts largos: el autor reporta 4.169 tok/s de procesamiento de prompt para 11.731 tokens, lo que lo hace adecuado para tareas de análisis de documentos extensos o resumen de repositorios.
+- Atención al cliente automatizada: la ventana de contexto de 65.536 tokens permite mantener conversaciones multi-turno con historial extenso; el autor verificó que el segundo turno reutiliza el 99,1 % del prompt desde caché.
+- Agentes autónomos con tool calling: el soporte de function calling verificado en las pruebas permite construir agentes que invocan herramientas externas en flujos multi-paso.
+- Análisis multimodal: las capacidades de visión del modelo base permiten procesar imágenes junto con texto, aunque el autor no publica mediciones específicas para tareas de visión.
+- Despliegue en servidor con concurrencia: el autor midió 222 tok/s agregados con ocho peticiones simultáneas, lo que permite servir a varios usuarios en un solo equipo.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de velocidad (no de benchmarks de calidad tipo MMLU o HumanEval) en Ryzen AI Max+ 395, gfx1151, ROCm 7.2.4, 128 GiB, con Super Roc 0.26.0, temperatura 0, 256 tokens generados, caché fría:
+Los datos de rendimiento publicados por el autor se refieren a velocidad de inferencia, no a benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.). No se han publicado resultados de benchmarks de calidad en la información disponible.
 
-| Prompt (tokens) | 0.25.0 MTP (prompt / generación) | 0.26.0 `--recipe auto` (prompt / generación) |
-|---|---:|---:|
-| 1.576 | 3.180,0 / 102,1 tok/s | 3.255,0 / 114,3 tok/s |
-| 13.394 | 3.130,1 / 99,3 tok/s | 3.159,9 / 123,1 tok/s |
-| 26.831 | 3.109,6 / 97,9 tok/s | 3.202,3 / 141,3 tok/s |
-| Seis prompts de código (media) | 99,5 tok/s | 126,0 tok/s |
+| Medición | Configuración | Resultado |
+|---|---|---|
+| Procesamiento de prompt (11.731 tokens) | Super Roc 0.26.3, ROCm 7.13 | 4.168,9 tok/s |
+| Generación, código corto (53 tokens prompt, 512 tokens) | Super Roc 0.26.3 | 157,7 tok/s |
+| Generación, prosa corta (42 tokens prompt, hasta 512 tokens) | Super Roc 0.26.3 | 90,6 tok/s |
+| Tokens draft aceptados | Super Roc 0.26.3 | 72,0 % |
+| Generación con prompts de 1.576 a 26.831 tokens | Super Roc 0.26.0 | 114,3 a 141,3 tok/s |
+| Generación en código (media de 6 prompts) | Super Roc 0.26.0 | 126,0 tok/s |
+| Ocho peticiones simultáneas | Super Roc 0.26.0 | 222 tok/s agregados |
+| Generación en Lemonade (media de 5 peticiones de código) | Super Roc 0.26.6, ROCm 10.2 | 156,4 tok/s |
+| Procesamiento de prompt (14.400-22.100 tokens) en Lemonade | Super Roc 0.26.6, ROCm 10.2 | 3.644 tok/s |
 
-Otras mediciones publicadas:
-
-| Prueba | ROCmFP4 + overlay | Q4_K_M oficial |
-|---|---:|---:|
-| Prompt 942 tokens (0.22.8): prompt / generación | 2.917,6 / 95,5 tok/s | 2.545,5 / 98,3 tok/s |
-| Prompt 2.112 tokens: prompt / generación | 3.255,3 / 93,8 tok/s | 2.797,6 / 88,5 tok/s |
-| Prompt 9.141 tokens: prompt / generación | 3.081,6 / 93,7 tok/s | 2.699,0 / 100,9 tok/s |
-| Prompt 36.061 tokens: prompt / generación | 3.059,3 / 100,4 tok/s | 2.664,1 / 92,2 tok/s |
-| Perplejidad long6k (prompt pass) | 5,1271 | 5,0726 |
-| Perplejidad long6k (token a token) | 5,1191 | 5,0927 |
-| 8 sesiones concurrentes (`-j 8`, 0.26.0) | 221-222 tok/s totales | no disponible |
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la información disponible.
+Nota del autor: con ROCm 10.2 el procesamiento de prompt es aproximadamente un 9 % inferior que con ROCm 7.13; recomienda usar una build con ROCm 7.13 hasta que se corrija.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: el autor lo ejecuta en Ryzen AI Max+ 395 con 128 GiB de memoria unificada; el tamaño del repo es de 37,3 GB, por lo que el archivo principal ocupa del orden de decenas de GB. No se indica un mínimo explícito.
-- GPU recomendadas: específicamente AMD Strix Halo (gfx1151, Ryzen AI Max+ 395) con ROCm 7.2.4. No hay datos para NVIDIA u otras GPU.
-- ¿Cabe en GPU de consumo? No hay datos sobre RTX 4090 u otras GPU de consumo; el diseño apunta a APUs AMD con memoria unificada grande, no a GPU discretas.
-- Opciones de despliegue: Super Roc (motor del autor, versiones 0.22.x a 0.26.0) con `superroc serve llm --recipe auto`; también se menciona el uso de GGUF, por lo que en principio es compatible con motores GGUF, aunque solo Super Roc está verificado en la información disponible.
-- Latencia y throughput: 114,3-141,3 tok/s de generación tras prompts de 1,6K a 27K tokens; 126,0 tok/s en código; 3.160-3.255 tok/s de procesamiento de prompt; 222 tok/s agregados con 8 sesiones concurrentes.
-- Drafters adicionales: DFlash2-Agent Q4_K_M (336.753.056 bytes, Apache-2.0) y archivo MTP incluido en el repo; el drafter añade carga y memoria extra.
+- VRAM estimada: el repositorio ocupa 39,1 GB; el autor indica que el modelo está pensado para Ryzen AI Max+ 395 con 128 GiB de memoria unificada. No se publica el tamaño exacto del archivo GGUF individual.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) es el objetivo principal y el único con mediciones publicadas. Existe una build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
+- GPU con menos memoria que el modelo: pueden mantener algunas capas en memoria del sistema a menor velocidad.
+- Consumer GPU: no se publican mediciones para GPUs de consumo NVIDIA; el modelo está orientado a AMD.
+- Opciones de despliegue: Super Roc (motor del autor, con `superroc serve llm --recipe auto`), Lemonade (mediciones publicadas). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información proporcionada.
+- Latencia y throughput: ver tabla de benchmarks. El autor reporta 157,7 tok/s en generación de código y 4.169 tok/s en procesamiento de prompt como mejores cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-ROCmFP4-GGUF (este) | 35B total / ~3B activos | hasta 65.536 en ejemplos | 114-141 tok/s gen., ~3.200 tok/s prompt en Ryzen AI Max+ 395 | Apache-2.0 | Hugging Face, GGUF |
-| Qwen/Qwen4-35B-A3B (base, BF16) | 35B total / ~3B activos | no disponible | no disponible | Apache-2.0 | Hugging Face |
-| ggml-org/Qwen4-35B-A3B-GGUF Q4_K_M oficial | 35B total / ~3B activos | no disponible | 87-101 tok/s gen., 2.485-2.798 tok/s prompt en las mismas pruebas | Apache-2.0 | Hugging Face, GGUF |
-| Qwen4-35B-A3B-DFlash2-GGUF (drafter) | 336 MB (archivo) | no aplica | no aplica (drafter) | Apache-2.0 | Hugging Face, GGUF |
+No se dispone de datos de benchmarks de calidad ni de comparativas directas con otros modelos en la información proporcionada. La model card incluye comparaciones únicamente entre versiones del mismo modelo y del mismo motor (Super Roc 0.25.0 vs 0.26.0 vs 0.26.3, y Super Roc vs Lemonade). No se conocen modelos comparables con datos verificables en la información disponible.
 
-La comparativa se limita a variantes del mismo modelo base, ya que no hay datos de modelos de otras familias en la información disponible.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-ROCmFP4-GGUF | 35B totales / ~3B activos | 65.536 tokens (configurado) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | No disponible | Apache 2.0 | Hugging Face |
+| Alternativas de la misma categoría | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; como todo modelo generativo, requiere verificación en producción.
-- Limitaciones de contexto o idioma: los idiomas soportados no están declarados; el contexto máximo del modelo base no está confirmado (los ejemplos usan 65.536 tokens).
-- Restricciones de licencia: Apache-2.0 permite uso comercial con atribución; el drafter DFlash2 también es Apache-2.0.
-- Hardware muy específico: las mediciones y optimizaciones (overlay, ROCmFP4, gfx1151) están orientadas a AMD Strix Halo con ROCm; el rendimiento en otras plataformas no está verificado.
-- Calidad de cuantización: la perplejidad en long6k es ligeramente superior a la del Q4_K_M oficial (5,1271 frente a 5,0726 en prompt pass), lo que indica una pequeña pérdida de calidad.
-- Dependencia de un motor concreto: las recetas `--recipe auto`, el overlay y el soporte de drafters están verificados en Super Roc; otros motores GGUF no están probados en la información disponible.
-- El recuento de parámetros no está verificado por Hugging Face; el tamaño real de los pesos debe comprobarse en los archivos del repo (37,3 GB en total).
-- Las pruebas de igualdad de respuestas (8 de 8 idénticas con y sin drafter) son del autor y en condiciones concretas (greedy, thinking off); no garantizan comportamiento idéntico en otros ajustes.
+- Sesgos conocidos: no se documentan sesgos específicos en la información proporcionada; al ser un modelo derivado de Qwen, hereda los sesgos del modelo base, que no se detallan.
+- Riesgo de alucinación: no se publican evaluaciones de fiabilidad o tasas de alucinación; las mediciones del autor son exclusivamente de velocidad.
+- Limitaciones de contexto o idioma: los idiomas soportados no están disponibles. La longitud de contexto configurada en el ejemplo es de 65.536 tokens, pero no se especifica si es el máximo del modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no se indican restricciones adicionales.
+- Caveats para producción: el motor Super Roc es un proyecto del autor (kingjones30/superroc) con builds específicas por versión de ROCm; el autor advierte que con ROCm 10.2 el procesamiento de prompt cae un 9 % respecto a ROCm 7.13. Las rutas de prompt de la versión 0.26.3 redondean valores de forma distinta (RMSE de logits de prompt de 0,45 frente a 0,44/0,41 de la receta 0.26.2), lo que puede afectar a la reproducibilidad exacta.
+- El modelo está optimizado para Strix Halo; en otras GPUs AMD solo hay build de vista previa sin mediciones publicadas.
+- La cuantización a 4 bits puede degradar la calidad respecto al modelo base en BF16; no se publican evaluaciones de calidad comparativas.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir el tamaño de los pesos ni la VRAM necesaria.
 
 ## Enlaces
 
-- Hugging Face (este modelo): https://huggingface.co/kingjones777/Qwen4-35B-A3B-ROCmFP4-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen4-35B-A3B-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF oficial: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
-- Drafter DFlash2: https://huggingface.co/agentionai/Qwen4-35B-A3B-DFlash2-GGUF
-- DFlash2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio del motor Super Roc: https://github.com/kingjones30/superroc
+- Build de vista previa para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
+- Repositorio del drafter DFlash2: https://huggingface.co/agentionai/Qwen4-35B-A3B-DFlash2-GGUF
+- Vídeo de demostración: https://huggingface.co/kingjones777/Qwen4-35B-A3B-ROCmFP4-GGUF/resolve/main/media/qwen4-35b-a3b.mp4

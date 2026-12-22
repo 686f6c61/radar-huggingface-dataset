@@ -2,95 +2,108 @@
 
 ## Resumen
 
-Xylolabs/Qwen3-VL-8B-Instruct-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo Qwen/Qwen3-VL-8B-Instruct, publicado por Xylolabs y orientado a su ejecución con llama.cpp. El modelo base es un modelo multimodal de 8.190.735.360 parámetros (aproximadamente 8,19 mil millones) desarrollado por el equipo Qwen, que combina generación de texto con comprensión de imágenes y vídeo. Esta versión GGUF resuelve el problema de desplegar un modelo de visión-lenguaje de 8B en hardware de consumo y estaciones de trabajo con GPU de 24 GB o Apple Silicon, manteniendo una calidad cercana al original en BF16.
+Qwen3-VL-8B-Instruct-GGUF es la version cuantizada en formato GGUF del modelo multimodal Qwen/Qwen3-VL-8B-Instruct, publicada por Xylolabs para su uso con llama.cpp. El modelo combina comprension de texto e imagen con 8.190.735.360 parametros, y esta pensado para ejecutarse en hardware de consumo y estaciones de trabajo con GPU de 16 GB o mas, o Apple Silicon.
 
-La relevancia de esta ficha radica en que ofrece cuantizaciones calibradas con imatrix desde Q2_K hasta Q8_0, con métricas explícitas de divergencia KL y acuerdo top-1 frente a la referencia BF16, lo que permite elegir el compromiso entre tamaño y fidelidad. El repositorio ocupa 76,3 GB en total y acumula 8.966 descargas. La licencia es Apache 2.0, lo que facilita el uso comercial.
+La relevancia de esta publicacion reside en la calibracion con imatrix y en la disponibilidad de un rango amplio de cuantizaciones, desde IQ1_S (2,12 GB) hasta Q8_0 (8,71 GB), junto con ficheros mmproj separados para la entrada multimodal. El autor publica metricas de divergencia KL y acuerdo top-1 frente a la referencia BF16 en WikiText-2 y texto reservado, lo que permite elegir el nivel de cuantizacion segun el compromiso entre tamano y fidelidad.
+
+Se distribuye bajo licencia Apache 2.0 y hereda del modelo base la arquitectura, el contexto y las capacidades de Qwen3-VL-8B-Instruct, del que esta ficha solo dispone de los metadatos y la model card del repositorio cuantizado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (visión-lenguaje) del modelo base Qwen3-VL-8B-Instruct; no se detalla en la información disponible |
-| Parametros totales | 8.190.735.360 (aproximadamente 8,19B) |
-| Parametros activos | No aplica (no es MoE según la información disponible) |
-| Longitud de contexto | Hasta 32K según la model card (en configuraciones de 24 GB+ con Q8_0) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0; proyector multimodal mmproj en BF16 y Q8_0 |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3-VL-8B-Instruct; multimodal texto-imagen) |
+| Parametros totales | 8.190.735.360 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | hasta 32K en configuracion Q8_0 con 16 GB+ de VRAM segun el autor |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K, IQ3_XXS, IQ3_S, IQ3_M, Q3_K_M, IQ4_XS, IQ4_NL, Q4_K_S, Q4_K_M, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp); mmproj Q8_0 y BF16 para entrada multimodal |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Qwen3-VL-8B-Instruct ni su proceso de entrenamiento (número de tokens, composición del dataset, RLHF/DPO). Lo que sí se documenta es el proceso de cuantización: Xylolabs genera cuantizaciones GGUF calibradas con imatrix a partir del checkpoint `0c351dd0` de Qwen/Qwen3-VL-8B-Instruct, cubriendo desde Q2_K hasta Q8_0. El repositorio incluye además un proyector multimodal (mmproj) en BF16 y en Q8_0 para habilitar la entrada de imágenes y vídeo mediante `llama-mtmd-cli`.
+La informacion disponible corresponde a la cuantizacion, no al entrenamiento del modelo base. Se trata de una conversion a GGUF de Qwen/Qwen3-VL-8B-Instruct (revision `0c351dd0`) calibrada con imatrix, orientada a llama.cpp y con soporte multimodal mediante ficheros mmproj independientes (`mmproj-Qwen3-VL-8B-Instruct-Q8_0.gguf` de 0,75 GB o la variante BF16). El pipeline declarado en el Hub es text-generation y el modelo es conversacional (instruct).
 
-La innovación técnica destacable de esta publicación es la calibración con imatrix y la publicación de métricas de fidelidad frente a la referencia BF16: divergencia KL media y acuerdo top-1 sobre WikiText-2 y un corpus de prosa reservado. Estas métricas permiten cuantificar la pérdida de calidad de cada nivel de cuantización, algo poco habitual en repositorios GGUF.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base empleo RLHF, DPO u otras tecnicas de alineacion. Tampoco se documentan innovaciones de arquitectura especificas en la model card del repositorio cuantizado.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato instruct.
-- Comprensión multimodal de imágenes y vídeo mediante el proyector mmproj (requiere `llama-mtmd-cli`).
-- Razonamiento y respuesta a instrucciones propias de un modelo instruct.
-- Ejecución local con llama.cpp, compatible con endpoints (tag `endpoints_compatible`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional en formato instruct.
+- Procesamiento multimodal de imagen y texto mediante llama-mtmd-cli y los ficheros mmproj.
+- Ejecucion local en llama.cpp con cuantizaciones desde 2,12 GB.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible` en el Hub).
+- Capacidades de razonamiento, codigo, matematicas, tool calling o agentes: no disponibles en la informacion proporcionada para esta ficha.
 
 ## Casos de uso
 
-- Asistente local multimodal en estación de trabajo: con Q4_K_M (5,03 GB) o Q5_K_M (5,85 GB) el modelo cabe en GPU de 24 GB y permite consultas sobre imágenes y texto sin depender de la nube, manteniendo un acuerdo top-1 del 93,75%–95,22% frente a BF16.
-- Análisis de documentos con imágenes en portátiles Apple Silicon: la model card indica que el Q8_0 (8,71 GB) cabe en Macs con Apple Silicon hasta 32K de contexto, lo que permite procesar capturas, diagramas o páginas escaneadas localmente.
-- Prototipado de aplicaciones de visión por computador asistida por lenguaje: usar el proyector mmproj-Q8_0 junto con Q4_K_S (4,80 GB) reduce el consumo de memoria para entornos de desarrollo con GPU de gama media.
-- Despliegue en entornos con restricciones de VRAM: Q2_K (3,28 GB) y Q3_K_M (4,12 GB) permiten ejecutar el modelo en GPU de 8 GB o incluso en CPU, aceptando una caída de fidelidad (top-1 del 80,50% y 89,05% respectivamente).
-- Integración en pipelines de CI/CD para pruebas de regresión de prompts: al ser GGUF y compatible con llama.cpp, puede ejecutarse en runners sin GPU dedicada usando cuantizaciones bajas y comparar salidas entre versiones.
-- Evaluación comparativa de cuantizaciones: las métricas KL y top-1 publicadas permiten seleccionar el nivel de cuantización óptimo según el presupuesto de memoria y el requisito de calidad en una aplicación concreta.
-- Chat conversacional con contexto largo: hasta 32K tokens en configuraciones de 24 GB+, adecuado para resúmenes de conversaciones extensas o análisis de documentos largos acompañados de imágenes.
+- Asistente conversacional local en portatil o sobremesa: con Q4_K_M (5,03 GB) o Q5_K_M (5,85 GB) el modelo cabe en GPUs de 8-16 GB y permite mantener conversaciones multi-turno sin depender de la nube.
+- Analisis de imagenes en local con llama-mtmd-cli: cargando el mmproj Q8_0 (0,75 GB) junto al GGUF se pueden procesar capturas, documentos escaneados o fotos con un flujo completamente offline.
+- Prototipado de aplicaciones multimodales en Apple Silicon: el autor indica compatibilidad con Macs de memoria unificada, lo que facilita desarrollar demos sin GPU dedicada.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse con llama.cpp y pesos locales, los datos de texto e imagen no salen de la maquina, adecuado para entornos sanitarios, legales o industriales.
+- Evaluacion comparativa de cuantizaciones: las tablas de KL y top-1 permiten seleccionar el nivel de compresion optimo para un presupuesto de VRAM concreto (por ejemplo, IQ4_XS con 93,26 % de top-1 en WikiText-2 frente a Q8_0 con 97,79 %).
+- Integracion en pipelines de generacion de texto por lotes: el formato GGUF es consumible por llama.cpp y servidores compatibles, lo que permite servir el modelo en una estacion de trabajo para tareas de resumen o clasificacion.
+- Uso educativo e investigacion: el rango de cuantizaciones y las metricas publicadas permiten estudiar el impacto de la cuantizacion en modelos multimodales de 8B.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona métricas de fidelidad de cada cuantización frente a la referencia BF16 (divergencia KL media y acuerdo top-1):
+El autor publica metricas de fidelidad frente a la referencia BF16 (divergencia KL media y acuerdo top-1 en WikiText-2 y texto reservado):
 
-| Cuantizacion | Tamano | WikiText-2 KL | WikiText-2 top-1 | Held-out KL | Held-out top-1 |
+| Cuantizacion | Tamano | KL WikiText-2 | Top-1 WikiText-2 | KL reservado | Top-1 reservado |
 |---|---:|---:|---:|---:|---:|
-| Q2_K | 3,28 GB | 0,209577 | 80,50% | 0,212153 | 81,34% |
-| Q3_K_M | 4,12 GB | 0,060863 | 89,05% | 0,059914 | 89,25% |
-| IQ4_XS | 4,56 GB | 0,023000 | 93,26% | 0,021234 | 93,88% |
-| Q4_K_S | 4,80 GB | 0,022811 | 93,43% | 0,019342 | 94,08% |
-| Q4_K_M | 5,03 GB | 0,020018 | 93,75% | 0,016494 | 94,30% |
-| Q5_K_M | 5,85 GB | 0,009959 | 95,22% | 0,006901 | 96,22% |
-| Q6_K | 6,73 GB | 0,005222 | 96,25% | 0,003209 | 97,43% |
-| Q8_0 | 8,71 GB | 0,002069 | 97,79% | 0,001020 | 98,47% |
+| IQ1_S | 2,12 GB | 1,369242 | 53,71 % | 1,430678 | 50,65 % |
+| IQ1_M | 2,26 GB | 0,948729 | 60,43 % | 1,043370 | 58,16 % |
+| IQ2_XXS | 2,49 GB | 0,585643 | 68,17 % | 0,603933 | 68,07 % |
+| IQ2_XS | 2,70 GB | 0,407573 | 72,98 % | 0,388020 | 74,37 % |
+| IQ2_S | 2,86 GB | 0,362653 | 74,39 % | 0,324521 | 76,73 % |
+| IQ2_M | 3,05 GB | 0,217264 | 79,99 % | 0,223157 | 80,07 % |
+| Q2_K | 3,28 GB | 0,209577 | 80,50 % | 0,212153 | 81,34 % |
+| IQ3_XXS | 3,37 GB | 0,132559 | 83,43 % | 0,118765 | 85,55 % |
+| IQ3_S | 3,79 GB | 0,073504 | 88,03 % | 0,062823 | 88,99 % |
+| IQ3_M | 3,90 GB | 0,074152 | 88,25 % | 0,061420 | 89,11 % |
+| Q3_K_M | 4,12 GB | 0,060863 | 89,05 % | 0,059914 | 89,25 % |
+| IQ4_XS | 4,56 GB | 0,023000 | 93,26 % | 0,021234 | 93,88 % |
+| IQ4_NL | 4,79 GB | 0,021736 | 93,43 % | 0,019781 | 93,96 % |
+| Q4_K_S | 4,80 GB | 0,022811 | 93,43 % | 0,019342 | 94,08 % |
+| Q4_K_M | 5,03 GB | 0,020018 | 93,75 % | 0,016494 | 94,30 % |
+| Q5_K_M | 5,85 GB | 0,009959 | 95,22 % | 0,006901 | 96,22 % |
+| Q6_K | 6,73 GB | 0,005222 | 96,25 % | 0,003209 | 97,43 % |
+| Q8_0 | 8,71 GB | 0,002069 | 97,79 % | 0,001020 | 98,47 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado en la informacion disponible resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 3,28 GB (Q2_K) y 8,71 GB (Q8_0) solo para los pesos; hay que añadir memoria para el contexto KV y, en multimodal, el proyector mmproj (BF16 o Q8_0).
-- GPU recomendadas: la model card indica que cabe en GPU de 24 GB o más (por ejemplo, RTX 3090, RTX 4090, A100, H100) y en Apple Silicon Macs, con hasta 32K de contexto usando Q8_0.
-- Cabe en GPU de consumo: sí, desde GPU de 8 GB con Q2_K/Q3_K_M hasta 24 GB con Q8_0 y contexto largo.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-mtmd-cli` para multimodal), y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada: desde unos 3 GB en IQ1_S/IQ2 hasta 8,71 GB en Q8_0, mas 0,75 GB para el mmproj Q8_0 si se usa entrada multimodal.
+- El autor indica que cabe en GPUs de 16 GB o mas y en Apple Silicon Macs, con hasta 32K de contexto en Q8_0.
+- GPUs recomendadas: no se especifican modelos concretos; por tamano de pesos, cualquier GPU con 16 GB (RTX 4060 Ti 16 GB, RTX 4080, RTX 4090, A100, H100) puede ejecutar Q8_0 con margen para contexto.
+- En GPUs de 8 GB caben las cuantizaciones Q3_K_M o Q4_K_M con contexto reducido.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf Xylolabs/Qwen3-VL-8B-Instruct-GGUF:Q4_K_M`) y `llama-mtmd-cli` para multimodal; no se documentan otras opciones como vLLM, TGI u Ollama en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Xylolabs/Qwen3-VL-8B-Instruct-GGUF | 8,19B | Hasta 32K (según model card) | GGUF (Q2_K–Q8_0) | Apache 2.0 | Hugging Face, 8.966 descargas |
-| Qwen/Qwen3-VL-8B-Instruct (base) | 8,19B | No disponible | Pesos originales (BF16) | Apache 2.0 | Hugging Face |
-| Otras cuantizaciones GGUF de Qwen3-VL-8B-Instruct | 8,19B | No disponible | GGUF | Apache 2.0 | No disponible en la información proporcionada |
+| Xylolabs/Qwen3-VL-8B-Instruct-GGUF | 8.190.735.360 | hasta 32K (Q8_0, 16 GB+) | Apache 2.0 | GGUF | Cuantizaciones imatrix de Qwen3-VL-8B-Instruct |
+| Qwen/Qwen3-VL-8B-Instruct | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | pesos originales | Modelo base del que deriva esta cuantizacion |
+| Otras cuantizaciones GGUF de Qwen3-VL-8B-Instruct | 8.190.735.360 | segun cuantizacion | Apache 2.0 (heredada) | GGUF | No se dispone de datos concretos de otros repositorios en la informacion proporcionada |
 
-No se dispone de datos de benchmarks de tareas para comparar el rendimiento frente a alternativas de la misma categoría.
+No se dispone de informacion sobre modelos comparables adicionales en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al heredar del modelo base Qwen3-VL-8B-Instruct, los sesgos del original se trasladan a estas cuantizaciones.
-- Riesgo de alucinación: no cuantificado en la información disponible; las cuantizaciones bajas (Q2_K, Q3_K_M) degradan notablemente la fidelidad (top-1 del 80,50% y 89,05% en WikiText-2), lo que puede aumentar errores.
-- Limitaciones de contexto o idioma: el contexto máximo documentado es de 32K en configuraciones de 24 GB+ con Q8_0; los idiomas soportados no están disponibles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen3-VL-8B-Instruct.
-- Caveats para producción: las métricas de fidelidad se miden sobre texto (WikiText-2 y prosa), no sobre tareas multimodales; el rendimiento en visión no está cuantificado. Para multimodal es necesario usar `llama-mtmd-cli` con el archivo mmproj correspondiente. El repositorio ocupa 76,3 GB, por lo que conviene descargar solo la cuantización necesaria.
+- Las cuantizaciones muy agresivas (IQ1_S, IQ1_M) degradan notablemente la fidelidad: top-1 de 53,71 % y 60,43 % en WikiText-2, con divergencia KL superior a 0,9; no son recomendables para produccion.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre tasas de alucinacion.
+- Los idiomas soportados no estan documentados en esta ficha; no se puede confirmar cobertura multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen3-VL-8B-Instruct.
+- El autor reemitió varias cuantizaciones el 2026-12-08 (IQ4_XS, Q2_K, Q3_K_M, Q4_K_M, Q4_K_S, Q5_K_M y Q6_K); si se descargaron versiones anteriores, pueden diferir de las metricas publicadas.
+- El uso multimodal requiere cargar el fichero mmproj adicional, lo que incrementa el consumo de VRAM en 0,75 GB (Q8_0) o mas en BF16.
+- El contexto maximo de 32K esta condicionado al hardware indicado (16 GB+ en Q8_0); en configuraciones menores habra que reducirlo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-8B-Instruct-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Qwen3-VL-8B-Instruct-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion de Xylolabs Model Zoo: https://modelzoo.xylolabs.com/m/qwen3-vl-8b-instruct-gguf/
+- llama.cpp: https://github.com/ggml-org/llama.cpp

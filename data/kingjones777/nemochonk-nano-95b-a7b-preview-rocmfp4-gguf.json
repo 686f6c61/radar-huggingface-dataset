@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/NemoChonk-Nano-95B-A7B-Preview-ROCmFP4-GGUF",
   "created_at": "2026-12-19T17:29:08.000Z",
-  "updated_at": "2026-12-20T20:13:05.000Z",
+  "updated_at": "2026-12-21T13:05:23.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -31,7 +31,7 @@
     "endpoints_compatible",
     "region:us"
   ],
-  "likes": 1,
+  "likes": 2,
   "downloads_30d": 650,
   "trending_score": 0,
   "parameters": 98492739727,

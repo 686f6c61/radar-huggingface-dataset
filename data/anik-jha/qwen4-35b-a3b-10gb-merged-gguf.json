@@ -5,7 +5,7 @@
   "author": "anik-jha",
   "url": "https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-Merged-GGUF",
   "created_at": "2026-12-13T21:31:52.000Z",
-  "updated_at": "2026-12-13T23:51:42.000Z",
+  "updated_at": "2026-12-21T19:56:07.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -34,7 +34,7 @@
     "conversational"
   ],
   "likes": 4,
-  "downloads_30d": 6227,
+  "downloads_30d": 6296,
   "trending_score": 0,
   "parameters": 11114509440,
   "parameters_human": "11.11B",

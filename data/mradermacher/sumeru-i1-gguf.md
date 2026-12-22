@@ -2,78 +2,92 @@
 
 ## Resumen
 
-Sumeru-i1-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo Sumeru, publicado por el usuario mradermacher. El modelo base, alojado en AI4SGI/Sumeru, ha sido convertido a formato GGUF para su uso en herramientas de inferencia local como llama.cpp u Ollama, e incluye un conjunto amplio de niveles de cuantización (desde IQ1_S hasta Q6_K) generados con métodos de imatrix y weighted quants.
+Sumeru-i1-GGUF es la version cuantizada en formato GGUF del modelo Sumeru, desarrollado por AI4SGI (base_model: AI4SGI/Sumeru) y cuantizada por mradermacher. Se trata de un modelo orientado a razonamiento cientifico, razonamiento matematico y programacion cientifica, segun las etiquetas de la model card. El paquete incluye cuantizaciones con imatrix (metodo i1) que van desde 1,6 GB hasta 3,7 GB por fichero, lo que facilita su despliegue en hardware de consumo.
 
-El repositorio no proporciona información sobre la arquitectura, el número de parámetros, la longitud de contexto, los idiomas soportados ni la licencia del modelo base. Los metadatos del Hub indican un tamaño de pesos completo de 1.613.456 parámetros, aunque el tamaño del repositorio aparece como 0.0 GB, lo que sugiere que los archivos pueden no estar disponibles o que el dato es incompleto.
+El modelo tiene 4.326.350.848 parametros segun los metadatos del Hub, lo que lo situa en la categoria de modelos de ~4B, y la model card indica que es un modelo de vision (vision model), por lo que requiere ficheros mmproj para el procesamiento de imagenes, disponibles en el repositorio estatico. La arquitectura subyacente esta asociada a Qwen3.5 (tag qwen3_5) y el modelo base esta vinculado al paper arXiv:2612.22238. La licencia es Apache 2.0.
 
-La relevancia de este repositorio radica en que facilita el despliegue local del modelo Sumeru en hardware de consumo mediante cuantizaciones de baja precisión, pero la ausencia de documentación técnica limita seriamente la evaluación previa a su uso en producción.
+Su relevancia practica radica en que ofrece una version cuantizada y ligera de un modelo especializado en dominios cientificos y matematicos, con soporte de conversacion y compatibilidad con endpoints, lo que permite ejecutarlo en GPUs de consumo o en CPU mediante llama.cpp y Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 1.613.456 (según metadatos del Hub) |
+| Arquitectura | Transformer (asociada a Qwen3.5, tag qwen3_5); modelo de vision segun la model card |
+| Parametros totales | 4.326.350.848 (~4,3B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, small-IQ4_NL |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, Q4_0, IQ4_XS, Q4_K_S, IQ4_NL, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix; modelo base en transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base Sumeru (AI4SGI/Sumeru) en la información disponible. Los metadatos de la model card indican que las cuantizaciones se generaron con `quantize_version: 2`, `convert_type: hf` y `output_tensor_quantised: 1`, lo que implica una conversión desde pesos en formato Hugging Face y un proceso de cuantización con imatrix o weighted quants. No hay datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas como RLHF o DPO.
+La informacion disponible indica que el modelo base AI4SGI/Sumeru esta asociado a la familia Qwen3.5 (tag qwen3_5) y cuenta con 4.326.350.848 parametros. La model card lo describe como un modelo de vision, lo que implica una torre de vision acoplada al modelo de lenguaje; los ficheros mmproj necesarios para procesar imagenes se distribuyen en el repositorio estatico mradermacher/Sumeru-GGUF, no en este repositorio de cuantizaciones i1. No se dispone de informacion detallada sobre la composicion del dataset de entrenamiento, el numero de tokens, ni si se aplicaron tecnicas de RLHF o DPO.
 
-La única innovación técnica documentada es el uso de cuantizaciones ponderadas (weighted/imatrix quants) para preservar la calidad del modelo en niveles de compresión bajos, lo que permite reducir el tamaño de los pesos manteniendo un rendimiento aceptable en inferencia local.
+La model card referencia el paper arXiv:2612.22238, lo que sugiere que el modelo se basa en una contribucion cientifica publicada, pero no se incluyen detalles tecnicos de dicha contribucion en la informacion disponible. Las cuantizaciones de este repositorio son cuantizaciones ponderadas con imatrix (metodo i1), generadas con un fichero imatrix proporcionado (Sumeru.imatrix.gguf, 0,1 GB), lo que mejora la calidad respecto a cuantizaciones estaticas del mismo tamano. El repositorio tambien enlaza cuantizaciones estaticas en mradermacher/Sumeru-GGUF.
 
 ## Capacidades
 
-- Generación de texto: no confirmada explícitamente, pero presumible en un modelo de lenguaje convertido a GGUF.
-- Razonamiento y matemáticas: no disponible.
-- Generación de código: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto y conversacion multi-turno (tag conversational).
+- Razonamiento cientifico (scientific-reasoning).
+- Razonamiento matematico (mathematical-reasoning).
+- Programacion cientifica (scientific-coding).
+- Procesamiento de vision: la model card indica que es un modelo de vision, aunque los ficheros mmproj estan en el repositorio estatico.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles (en) segun la model card.
+- Modo de razonamiento tipo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en hardware de consumo: el repositorio ofrece cuantizaciones desde IQ1_S hasta Q6_K, lo que permite ejecutar el modelo en equipos con VRAM limitada (por ejemplo, GPUs de 8 GB o menos con cuantizaciones bajas) mediante llama.cpp u Ollama.
-- Prototipado y experimentación: investigadores que quieran probar el modelo Sumeru en entornos sin acceso a GPU de datacenter pueden usar las cuantizaciones Q4_K_M o Q5_K_M como punto de partida.
-- Despliegue en entornos con restricciones de memoria: las variantes IQ2_XXS, IQ2_XS o IQ1_S permiten reducir el footprint del modelo a costa de precisión, útil en dispositivos edge.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye más de 20 niveles de cuantización, lo que facilita estudios sobre el impacto de la compresión en la calidad de salida.
-- Integración en pipelines de CI/CD para pruebas de regresión: si se dispone del modelo base y su licencia lo permite, las cuantizaciones GGUF pueden integrarse en tests automatizados de inferencia.
-- Uso educativo: como ejemplo de conversión de pesos Hugging Face a GGUF con imatrix para quienes aprenden sobre cuantización de modelos.
+- Resolucion de problemas matematicos: el modelo esta etiquetado como mathematical-reasoning, por lo que se puede usar para resolver ejercicios y demostraciones paso a paso en entornos educativos o de investigacion, ejecutandolo en local con cuantizaciones Q4_K_M (2,9 GB) en una GPU de consumo.
+- Asistencia en programacion cientifica: con la etiqueta scientific-coding, puede ayudar a escribir y depurar codigo de analisis de datos, simulaciones o calculo numerico, integrándose en flujos de trabajo de notebooks o scripts.
+- Analisis de figuras y graficos cientificos: al ser un modelo de vision (con los ficheros mmproj del repositorio estatico), puede extraer informacion de imagenes como graficas, diagramas o tablas escaneadas en articulos cientificos.
+- Prototipado de asistentes de investigacion: su licencia Apache 2.0 permite integrarlo en herramientas internas de revision de literatura o explicacion de conceptos cientificos sin restricciones comerciales.
+- Despliegue en entornos con recursos limitados: las cuantizaciones i1-IQ2_XXS (1,8 GB) o i1-Q4_K_S (2,7 GB) permiten ejecutar el modelo en portatiles o GPUs con poca VRAM mediante llama.cpp u Ollama, para pruebas y desarrollo local.
+- Generacion de explicaciones tecnicas en ingles: dado que solo soporta ingles, es adecuado para documentacion tecnica, resumenes de papers o respuestas a preguntas cientificas en ese idioma.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye un rango amplio de cuantizaciones (de IQ1_S a Q6_K) y un fichero imatrix, lo que permite a investigadores medir el impacto de la cuantizacion en tareas de razonamiento matematico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable. Con 1.613.456 parámetros en los metadatos, el modelo sería extremadamente pequeño (menos de 1 MB en FP16), lo que sugiere que el dato de parámetros puede ser incorrecto o incompleto. No se puede estimar VRAM con rigor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; depende del tamaño real del modelo base.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, text-generation-webui).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre ~1,6 GB (i1-IQ1_S) y ~3,7 GB (i1-Q6_K) solo para los pesos; hay que sumar el overhead de contexto y, si se usa vision, los ficheros mmproj.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4_K_M o superiores; para Q6_K se recomienda al menos 6-8 GB. No se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU de consumo: si, en tarjetas como RTX 3060 (12 GB), RTX 4060 (8 GB) o superiores, usando cuantizaciones Q4_K_M o Q5_K_M.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers y endpoints (tag endpoints_compatible).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de información sobre el modelo base Sumeru ni de alternativas comparables en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Sumeru-i1-GGUF (este) | ~4,3B | no disponible | apache-2.0 | GGUF (i1 imatrix) | Especializado en razonamiento cientifico y matematico; modelo de vision |
+| Sumeru-GGUF (estatico) | ~4,3B | no disponible | apache-2.0 | GGUF (estatico) | Mismo modelo base, cuantizaciones estaticas y ficheros mmproj |
+| AI4SGI/Sumeru (base) | ~4,3B | no disponible | apache-2.0 | transformers | Modelo original sin cuantizar |
+
+No se dispone de datos de rendimiento comparativo ni de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede determinar si el uso comercial está permitido. Es imprescindible consultar el repositorio del modelo base (AI4SGI/Sumeru) antes de cualquier despliegue en producción.
-- Documentación técnica ausente: no hay datos sobre arquitectura, contexto, idiomas ni entrenamiento, lo que impide evaluar el modelo con rigor.
-- Metadatos inconsistentes: el número de parámetros (1.613.456) y el tamaño del repositorio (0.0 GB) no son coherentes con un modelo de lenguaje típico; podría tratarse de un modelo muy pequeño o de metadatos erróneos.
-- Riesgo de alucinación: no evaluable sin benchmarks ni documentación.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: no disponible.
-- Cuantizaciones de baja precisión (IQ1_S, IQ2_XXS): pueden degradar significativamente la calidad de salida; se recomienda validar con Q4_K_M o superiores antes de usar variantes más comprimidas.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validación externa.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Riesgo de alucinacion: no se han publicado evaluaciones; como modelo de ~4B especializado, cabe esperar riesgo de alucinacion en dominios fuera de su entrenamiento, aunque no hay datos que lo confirmen.
+- Limitaciones de contexto o idioma: solo soporta ingles (en); la longitud de contexto no esta disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar los terminos del modelo base AI4SGI/Sumeru.
+- Caveats para produccion: las cuantizaciones de baja precision (IQ1, IQ2, Q2_K) tienen calidad reducida segun las notas de la model card; para produccion se recomienda Q4_K_M o superior. Para vision es necesario descargar los ficheros mmproj desde el repositorio estatico mradermacher/Sumeru-GGUF. El repositorio tiene 0 likes y 6158 descargas, lo que indica una adopcion limitada y poca validacion comunitaria.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Sumeru-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Sumeru-i1-GGUF
 - Modelo base: https://huggingface.co/AI4SGI/Sumeru
+- Repositorio de cuantizaciones estaticas (incluye mmproj): https://huggingface.co/mradermacher/Sumeru-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Sumeru-i1-GGUF
+- Paper referenciado: arXiv:2612.22238
+- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

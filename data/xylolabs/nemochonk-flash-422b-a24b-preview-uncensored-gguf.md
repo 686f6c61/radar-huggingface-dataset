@@ -2,116 +2,107 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF es un repositorio de cuantizaciones GGUF calibradas del modelo abliterated hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored, a su vez derivado del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview (Mistral 5 Flash Preview). Lo publica el usuario Xylolabs y esta pensado para su ejecucion en llama.cpp, con soporte para cuantizaciones de muy baja precision (desde IQ1_S) que permiten cargar un modelo de 422.234.747.987 parametros en equipos con memoria limitada.
+NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF es una coleccion de cuantizaciones GGUF calibradas del modelo abliterated Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored, a su vez derivado de mistralai/NemoChonk-Flash-422B-A24B-Preview. El modelo base es un transformer de tipo mixture-of-experts (MoE) con 422,1B parametros totales y 24,1B activos, desarrollado por Mistral con preentrenamiento conjunto con NVIDIA en el marco del Nemotron Coalition, y orientado a cargas de trabajo agenticas y de codigo.
 
-El modelo base es un transformer de mezcla de expertos (MoE) con 422.1B parametros totales y 24.1B activos, ventana de contexto de 1M tokens, entrada multimodal texto e imagen, y esfuerzos de razonamiento configurables (low, high, max). La variante Uncensored aplica abliteration selectiva: solo 106 escritores del residual stream en bloques 8 a 49 se ortogonalizan contra el subespacio de rechazo, dejando intactos los expertos enrutados MXFP4.
-
-La relevancia de esta publicacion reside en que ofrece cuantizaciones medidas y verificadas (KL, Top-1, answer check) sobre un modelo frontera abierto, con opciones desde 8.51 bpw hasta 1.74 bpw, lo que permite desplegar el modelo en configuraciones de memoria muy distintas, aunque el tamano del repositorio (1509.1 GB) y los requisitos de hardware siguen siendo elevados.
+La modificacion de Xylolabs ortogonaliza unicamente 106 escritores del flujo residual en BF16 (bloques 8 a 49) contra el subespacio de rechazo, dejando intactos los expertos enrutados en MXFP4. El repositorio ofrece siete niveles de cuantizacion desde 4,42 bpw (233,34 GB) hasta 1,74 bpw (91,70 GB), con metricas de divergencia KL y concordancia top-1 medidas frente a la referencia nativa. Es relevante porque permite ejecutar un modelo frontera de 422B con ventana de contexto de 1M tokens en hosts con memoria limitada mediante llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer hibrido GDN + DSA (segun requisitos de llama.cpp con soporte nemochonk) |
-| Parametros totales | 422.234.747.987 (422.1B) |
-| Parametros activos | 24.1B |
-| Longitud de contexto | 1M tokens (modelo base); ejemplo de uso con -c 32768 |
-| Tipos de cuantizacion | Q8_0, MXFP4_MOE, Q3_K_XL, IQ3_XXS, IQ2_XS, IQ1_S |
+| Arquitectura | Transformer MoE hibrido GDN + DSA (segun requisitos de llama.cpp), con expertos enrutados en MXFP4 nativo |
+| Parametros totales | 422.234.747.987 (~422,1B) |
+| Parametros activos | 24,1B |
+| Longitud de contexto | 1M tokens en el modelo base; el ejemplo de despliegue usa 32.768 |
+| Tipos de cuantizacion | MXFP4_MOE, Q3_K_XL, IQ3_XXS, IQ2_XS, IQ2_XXS, IQ1_M, IQ1_S |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (Mistral 5 Ecosystem Open-Weight License) |
-| Formato de pesos | GGUF (multiples shards por cuantizacion) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta Hub: other) |
+| Formato de pesos | GGUF (multishard, 3 a 6 ficheros por nivel) |
+| Tokenizer | n4-v6 (~262k vocabulario), tokenizacion tekken de Mistral v15 |
+| Modalidades | Texto e imagen como entrada, texto como salida (segun modelo base) |
+| Esfuerzo de razonamiento | Low / High / Max (por defecto High) |
+| Tamano del repo | 1061,4 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 422.1B parametros totales con 24.1B activos, arquitectura descrita en los requisitos de ejecucion como hibrida GDN + DSA (requiere un build de llama.cpp con soporte nemochonk). El tokenizador es n4-v6 con un vocabulario de aproximadamente 262k tokens, y en la variante de chat se menciona tokenizacion tekken de Mistral v15. El modelo base fue preentrenado conjuntamente con NVIDIA a traves de la Nemotron Coalition.
+El modelo base emplea una arquitectura MoE con 422,1B parametros totales y 24,1B activos, lo que reduce el coste computacional por token frente a modelos densos de tamano comparable. La model card del cuantizador indica que requiere una build de llama.cpp con soporte hibrido GDN + DSA para el modelo nemochonk, lo que apunta a una combinacion de atencion lineal (GDN) y atencion dispersa (DSA) en lugar de atencion densa clasica. El preentrenamiento se realizo de forma conjunta entre Mistral y NVIDIA dentro del Nemotron Coalition.
 
-La variante Uncensored se obtiene mediante abliteration: se ortogonalizan 106 escritores BF16 del residual stream en los bloques 8 a 49 contra el subespacio de rechazo, mientras que los expertos enrutados MXFP4 permanecen sin modificar. Las cuantizaciones GGUF se calibraron con llama-perplexity sobre 160x512 tokens en WikiText-2, Mistral v15 chat y texto held-out, usando imatrix. Los expertos MoE enrutados del modelo upstream son MXFP4 nativos de 4.25 bits; Q8_0 almacena todos los pesos en 8 bits uniformes para runtimes sin kernels MXFP4 nativos. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el dataset de preentrenamiento.
+La variante Uncensored aplica abliteration selectiva: solo 106 escritores del flujo residual en BF16, situados en los bloques 8 a 49, se ortogonalizan contra el subespacio de rechazo, mientras que los expertos enrutados en MXFP4 no se modifican. Las cuantizaciones se generaron con calibracion imatrix y se evaluaron con llama-perplexity sobre 160x512 tokens en WikiText-2, chat Mistral v15 y texto reservado. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento configurable en tres niveles: low, high (por defecto) y max.
-- Entrada multimodal: texto e imagen como entrada, texto como salida.
-- Fortaleza declarada en cargas de trabajo agenticas y de codigo, incluyendo uso de herramientas multi-paso y tareas de horizonte largo.
-- Ventana de contexto de 1M tokens para documentos largos y sesiones agenticas extendidas.
-- Soporte de tool calling y function calling, con recomendacion de descomponer tareas en pasos explicitos y definir las herramientas disponibles.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Variante uncensored/abliterated que reduce el comportamiento de rechazo en el residual stream.
-- No se mencionan capacidades de audio ni de salida de imagen.
+- Generacion de texto con ventana de contexto de hasta 1M tokens en el modelo base.
+- Razonamiento con tres niveles de esfuerzo configurables (Low, High, Max) por peticion.
+- Codigo y tareas agenticas: la model card del base destaca fortaleza en cargas agenticas y de programacion.
+- Uso de herramientas y tareas de horizonte largo, incluido multi-step tool use.
+- Entrada multimodal de texto e imagen con salida de texto (segun el modelo base).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Modo sin censura por abliteration selectiva, con el comportamiento de rechazo reducido en los bloques modificados.
 
 ## Casos de uso
 
-- Copilotos de codigo: el modelo puede integrarse en IDE o pipelines de CI/CD para generacion y revision de codigo, aprovechando su fortaleza declarada en coding y su ventana de 1M tokens para mantener contexto de repositorios completos.
-- Flujos agenticos multi-paso: con soporte de tool calling y esfuerzo de razonamiento max, es adecuado para agentes que descomponen tareas y llaman a herramientas en secuencias largas.
-- Analisis de documentos extensos: la ventana de 1M tokens permite procesar contratos, informes tecnicos o expedientes completos sin troceado agresivo, con entrada de imagenes para documentos escaneados.
-- Automatizacion de tareas de terminal: los benchmarks del modelo base incluyen Terminal-Bench, lo que sugiere uso en entornos de linea de comandos y automatizacion de operaciones.
-- Atencion al cliente con contexto largo: conversaciones multi-turno extendidas con historial completo gracias a la ventana de 1M tokens y al ajuste de esfuerzo de razonamiento segun la latencia requerida.
-- Investigacion y experimentacion con modelos abliterated: el repositorio permite estudiar el efecto de la abliteration selectiva y de distintas cuantizaciones (de Q8_0 a IQ1_S) sobre la calidad medida con KL y Top-1.
-- Despliegue en hosts con memoria limitada: las cuantizaciones de menos de 4.5 bits por peso (IQ3_XXS, IQ2_XS, IQ1_S) estan pensadas explicitamente para equipos con restricciones de memoria, a costa de mayor degradacion (KL de 0.127 a 1.152).
+- Copiloto de codigo en produccion: el modelo puede integrarse en pipelines de CI/CD y asistentes de IDE para generacion, refactorizacion y revision de codigo, aprovechando su fortaleza declarada en tareas de programacion y su soporte de tool calling.
+- Flujos agenticos multi-paso: con 1M tokens de contexto y niveles de esfuerzo de razonamiento, es adecuado para agentes que mantienen estado largo entre llamadas a herramientas y descomponen tareas complejas.
+- Analisis de documentos extensos: la ventana de 1M tokens permite procesar informes, expedientes o bases de codigo completas sin troceado agresivo.
+- Atencion al cliente automatizada: conversaciones multi-turno con historial largo, donde el nivel de esfuerzo Low reduce la latencia en consultas simples y High o Max se reserva para casos complejos.
+- Procesamiento de capturas y documentos escaneados: la entrada de imagen del modelo base habilita extraccion de informacion de pantallas, diagramas o formularios con salida en texto.
+- Despliegue en hosts con memoria limitada: los niveles IQ2_XXS (120,30 GB) e IQ1_M (104,62 GB) permiten ejecutar el modelo en maquinas que no admiten la cuantizacion completa de 233,34 GB, con la perdida de calidad documentada en la tabla de KL.
+- Investigacion sobre alineacion y rechazo: la variante abliterated permite estudiar el efecto de la ortogonalizacion selectiva del subespacio de rechazo en el comportamiento del modelo.
 
 ## Benchmarks y rendimiento
 
-Metricas de cuantizacion medidas con llama-perplexity (160x512 tokens sobre WikiText-2, Mistral v15 chat y texto held-out):
+No se han publicado resultados de benchmarks tipo MMLU, HumanEval o GSM8K en la informacion disponible. La model card del cuantizador si publica metricas de fidelidad de cuantizacion frente a la referencia nativa (MXFP4 + BF16 abliterated), medidas con llama-perplexity sobre 160x512 tokens:
 
-| Cuantizacion | Tamano | bpw | Mean KL | Top-1 | Answer check | Shards |
-|---|---:|---:|---:|---:|---:|---|
-| Q8_0 | 448.96 GB | 8.51 | 0.00275 | 98.13% | 7/7 | 11 |
-| MXFP4_MOE | 233.34 GB | 4.42 | 0.00263 | 98.14% | 7/7 | 6 |
-| Q3_K_XL | 196.70 GB | 3.73 | 0.07213 | 91.33% | 7/7 | 5 |
-| IQ3_XXS | 175.21 GB | 3.32 | 0.12733 | 87.91% | 7/7 | 4 |
-| IQ2_XS | 138.22 GB | 2.62 | 0.48408 | 75.47% | 7/7 | 4 |
-| IQ1_S | 91.70 GB | 1.74 | 1.15191 | 61.78% | 7/7 | 3 |
+| Cuantizacion | Tamano | bpw | Mean KL | Top-1 | Answer check |
+|---|---:|---:|---:|---:|---:|
+| MXFP4_MOE | 233,34 GB | 4,42 | 0,00263 | 98,14% | 7/7 |
+| Q3_K_XL | 196,70 GB | 3,73 | 0,07213 | 91,33% | 7/7 |
+| IQ3_XXS | 175,21 GB | 3,32 | 0,12733 | 87,91% | 7/7 |
+| IQ2_XS | 138,22 GB | 2,62 | 0,48408 | 75,47% | 7/7 |
+| IQ2_XXS | 120,30 GB | 2,28 | 0,69838 | 70,07% | 7/7 |
+| IQ1_M | 104,62 GB | 1,98 | 0,85075 | 67,60% | 7/7 |
+| IQ1_S | 91,70 GB | 1,74 | 1,15191 | 61,78% | 7/7 |
 
-Benchmarks del modelo base (Mistral 5 Flash Preview, esfuerzo Max) segun Artificial Analysis Intelligence Index v5.0.2:
-
-| Benchmark | Mistral 5 Flash Preview (Max) | DeepSeek V4.1 Flash 1214 (Max) | GLM-5.3 | Amazon Ergo |
-|---|---:|---:|---:|---:|
-| Intelligence Index total | 40.4 | 40.6 | 31.3 | 38.0 |
-| AA-Briefcase v1.1 | 58.7 | 56.8 | 49.9 | 56.5 |
-| AutomationBench-AA | 71.4 | 73.4 | 62.2 | 69.0 |
-| GDP.pdf | 27 | 22.8 | 11.2 | 16.2 |
-| FrontierCode 2.0-AA | 24.9 | 28.4 | 21.6 | 28.8 |
-| Terminal-Bench 4.1 | 44.4 | 53.0 | 40.9 | 49.0 |
-| Terminal-Bench-Science 0.1 | 22.9 | 30.5 | 9.5 | 1 |
+Los niveles por debajo de 4,5 bits por peso estan pensados para hosts con memoria limitada; la degradacion es apreciable a partir de IQ2_XS (KL 0,484, top-1 75,47%).
 
 ## Requisitos de hardware
 
-- Hardware de referencia del modelo base (sin cuantizar): 8xH100, 4xH200, 2xB200 o 2xB300.
-- VRAM estimada para inferencia segun cuantizacion: desde 448.96 GB (Q8_0) hasta 91.70 GB (IQ1_S); MXFP4_MOE requiere 233.34 GB, Q3_K_XL 196.70 GB, IQ3_XXS 175.21 GB e IQ2_XS 138.22 GB.
-- Cabe en GPU consumer solo en el extremo mas agresivo (IQ1_S, 91.70 GB) y aun asi requiere agregar VRAM de varias GPU o memoria del sistema; el resto de cuantizaciones excede la VRAM de una unica RTX 4090 (24 GB).
-- Opciones de despliegue: llama.cpp / llama-server con build que incluya soporte nemochonk (GDN + DSA). Ejemplo de la model card: `llama-server -m IQ3_XXS/...-00001-of-00004.gguf -ngl 99 -fa on -fit off --special -c 32768 --host 0.0.0.0 --port 8080`.
-- Requiere pasar `-fit off` y `--special` al usar llama-server con tokenizacion tekken de Mistral v15.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: entre 91,70 GB (IQ1_S) y 233,34 GB (MXFP4_MOE) solo para pesos, mas el overhead de contexto KV y buffers de llama.cpp.
+- Hardware recomendado para el modelo base: 8xH100, 4xH200, 2xB200 o 2xB300 segun la model card de Mistral.
+- No cabe en GPU de consumo: incluso el nivel mas agresivo (IQ1_S, 91,70 GB) supera la VRAM de una RTX 4090 (24 GB); requeriria configuraciones multi-GPU o descarga parcial a RAM/SSD.
+- Opciones de despliegue: llama.cpp y llama-server con soporte nemochonk (hibrido GDN + DSA). El ejemplo de la model card usa `-ngl 99 -fa on -fit off --special -c 32768`; con tokenizacion tekken de Mistral v15 hay que pasar `-fit off` y `--special`.
+- Los ficheros divididos de un mismo nivel deben mantenerse en el mismo directorio; los checksums estan en MANIFEST.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Intelligence Index | Licencia |
-|---|---|---|---|---:|---|
-| Mistral 5 Flash Preview (base de esta ficha) | 422.1B | 24.1B | 1M | 40.4 | Mistral 5 Ecosystem Open-Weight License |
-| DeepSeek V4.1 Flash 1214 | 552B | 8B prefill / 16B decode | no disponible | 40.6 | no disponible |
-| GLM-5.3 | 744B | 40B | no disponible | 31.3 | no disponible |
-| Amazon Ergo | 1.1T | 55B | no disponible | 38.0 | no disponible |
+| Modelo | Parametros | Activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF | 422,1B | 24,1B | 1M (base) | Mistral 5 Ecosystem Open-Weight | GGUF en Hugging Face |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview | 422,1B | 24,1B | 1M | Mistral 5 Ecosystem Open-Weight | Pesos originales en Hugging Face |
+| Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored | 422,1B | 24,1B | 1M (base) | Mistral 5 Ecosystem Open-Weight | Pesos abliterated en Hugging Face |
 
-En la comparativa del modelo base, Mistral 5 Flash Preview destaca en AA-Briefcase v1.1 (58.7) y GDP.pdf (27), queda por detras de DeepSeek V4.1 Flash 1214 en Intelligence Index total (40.4 frente a 40.6), AutomationBench-AA, FrontierCode 2.0-AA y Terminal-Bench 4.1, y por detras de Amazon Ergo en FrontierCode 2.0-AA y Terminal-Bench 4.1. Frente a GLM-5.3, supera en todos los benchmarks listados.
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo base no esta disenado para diagnostico medico, asesoramiento legal ni otras decisiones de alto riesgo sin revision humana.
-- La abliteration reduce el comportamiento de rechazo, lo que incrementa el riesgo de generar contenido inapropiado o no alineado con politicas de uso; en produccion conviene anadir filtros y evaluaciones propias.
-- La cuantizacion degrada la calidad de forma medible: IQ2_XS (KL 0.484, Top-1 75.47%) e IQ1_S (KL 1.152, Top-1 61.78%) presentan perdidas sustanciales frente a MXFP4_MOE (KL 0.00263, Top-1 98.14%).
-- El repositorio ocupa 1509.1 GB; es necesario descargar solo los shards de la cuantizacion elegida y mantener todos los ficheros de un mismo nivel en el mismo directorio.
-- Requiere un build especifico de llama.cpp con soporte nemochonk (GDN + DSA) y flags especiales (`-fit off`, `--special`); otros runtimes pueden no funcionar.
-- La licencia Mistral 5 Ecosystem Open-Weight License impone condiciones adicionales de uso; hay que revisar LICENSE.md y NOTICE antes de uso comercial.
-- Los idiomas soportados no estan documentados en la informacion disponible.
-- Riesgo de alucinacion: no se han publicado tasas especificas para esta variante; el ajuste de esfuerzo de razonamiento (low/high/max) permite mitigar en parte, pero no elimina el riesgo.
+- La abliteration modifica el comportamiento de rechazo en los bloques 8 a 49; puede aumentar la probabilidad de generar contenido inapropiado o no alineado con politicas de uso.
+- Riesgo de alucinacion inherente a modelos de lenguaje; la model card del base desaconseja su uso en diagnostico medico, asesoramiento legal u otras decisiones de alto riesgo sin revision humana.
+- Las cuantizaciones por debajo de 4,5 bpw presentan degradacion medible: IQ1_S alcanza un KL medio de 1,15191 y solo 61,78% de concordancia top-1 frente a la referencia.
+- El modelo base no esta disenado para diagnosticos medicos, asesoramiento legal ni decisiones de alto impacto sin supervision humana.
+- La licencia Mistral 5 Ecosystem Open-Weight impone condiciones que deben revisarse en LICENSE.md y NOTICE antes de uso comercial; no es una licencia permisiva tipo Apache o MIT.
+- El despliegue exige una build especifica de llama.cpp con soporte nemochonk; no funciona con versiones estandar sin ese soporte.
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- El contexto de 1M tokens del modelo base puede no estar soportado integramente en todas las configuraciones de llama.cpp; el ejemplo documentado usa 32.768 tokens.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF
-- Modelo abliterated upstream: https://huggingface.co/hletrd/NemoChonk-Flash-422B-A24B-Preview-Uncensored
+- Modelo abliterated de origen: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Perfil de Mistral en Hugging Face: https://huggingface.co/mistralai
-- Benchmarks detallados del repo: BENCHMARKS.md (en el repositorio)
-- Datos por tamano: accuracy-by-size.csv (en el repositorio)
-- Checksums: MANIFEST (en el repositorio)
-- Licencia: LICENSE.md (en el repositorio)
-- Aviso legal: NOTICE (en el repositorio)
+- Benchmarks de cuantizacion: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF/blob/main/BENCHMARKS.md
+- Tabla de precision por tamano: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF/blob/main/accuracy-by-size.csv
+- Licencia: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF/blob/main/LICENSE.md
+- Aviso legal: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF/blob/main/NOTICE
+- Manifest de checksums: https://huggingface.co/Xylolabs/NemoChonk-Flash-422B-A24B-Preview-Uncensored-GGUF/blob/main/MANIFEST
+- Repositorio de herramientas Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

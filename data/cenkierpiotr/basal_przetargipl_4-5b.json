@@ -1,0 +1,68 @@
+{
+  "schema": 2,
+  "id": "cenkierpiotr/basal_PrzetargiPL_4.5B",
+  "slug": "cenkierpiotr-basal_przetargipl_4-5b",
+  "author": "cenkierpiotr",
+  "url": "https://huggingface.co/cenkierpiotr/basal_PrzetargiPL_4.5B",
+  "created_at": "2026-12-22T09:34:06.000Z",
+  "updated_at": "2026-12-22T10:52:54.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "polish",
+    "public-procurement",
+    "bzp",
+    "go-no-go",
+    "decision-making",
+    "classification",
+    "lora",
+    "qlora",
+    "basal",
+    "bielik",
+    "tender-screening",
+    "text-generation",
+    "conversational",
+    "pl",
+    "base_model:Remek/basal-1.5-4.5B",
+    "base_model:adapter:Remek/basal-1.5-4.5B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 200606930,
+  "storage_human": "201 MB",
+  "context_length": null,
+  "base_model": "Remek/basal-1.5-4.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Tender Qualification Decision (GO / NO-GO / MAYBE)",
+      "dataset": "Przetargi qualified-decisions test set (N=195)",
+      "metric": "Accuracy (%)",
+      "value": 87.2
+    }
+  ],
+  "sources": []
+}

@@ -9,7 +9,7 @@
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "bg",
     "hr",
@@ -38,12 +38,12 @@
     "uk"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "nemo-conformer-aed",
     "automatic-speech-recognition",
     "automatic-speech-translation",
     "asr",
-    "onnx-asr",
     "fp16",
     "bg",
     "hr",
@@ -76,7 +76,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 12,
+  "downloads_30d": 11,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

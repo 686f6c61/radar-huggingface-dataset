@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "XiaoDev/MiniCPM5-1B-XiaoDev-Distilled-GGUF",
+  "slug": "xiaodev-minicpm5-1b-xiaodev-distilled-gguf",
+  "author": "XiaoDev",
+  "url": "https://huggingface.co/XiaoDev/MiniCPM5-1B-XiaoDev-Distilled-GGUF",
+  "created_at": "2026-12-21T13:10:00.000Z",
+  "updated_at": "2026-12-21T13:40:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "zh",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "minicpm5",
+    "text-generation",
+    "conversational",
+    "zh",
+    "en",
+    "base_model:XiaoDev/MiniCPM5-1B-Xing4.1-Dots3-Opus4.7-DeepSeekV4.1-SenseNova6.8-Flash-and-Lite-AtriaDawn-Distilled",
+    "base_model:quantized:XiaoDev/MiniCPM5-1B-Xing4.1-Dots3-Opus4.7-DeepSeekV4.1-SenseNova6.8-Flash-and-Lite-AtriaDawn-Distilled",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 552,
+  "trending_score": 0,
+  "parameters": 1080632832,
+  "parameters_human": "1.08B",
+  "storage_bytes": 3267788736,
+  "storage_human": "3.3 GB",
+  "context_length": 131072,
+  "base_model": "XiaoDev/MiniCPM5-1B-Xing4.1-Dots3-Opus4.7-DeepSeekV4.1-SenseNova6.8-Flash-and-Lite-AtriaDawn-Distilled",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

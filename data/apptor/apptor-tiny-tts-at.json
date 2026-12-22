@@ -5,7 +5,7 @@
   "author": "apptor",
   "url": "https://huggingface.co/apptor/apptor-tiny-tts-at",
   "created_at": "2026-11-19T20:16:34.000Z",
-  "updated_at": "2026-11-20T22:41:45.000Z",
+  "updated_at": "2026-12-18T11:03:53.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",

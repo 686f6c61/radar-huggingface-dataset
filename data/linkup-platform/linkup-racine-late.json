@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "Linkup-Platform/linkup-racine-late",
+  "slug": "linkup-platform-linkup-racine-late",
+  "author": "Linkup-Platform",
+  "url": "https://huggingface.co/Linkup-Platform/linkup-racine-late",
+  "created_at": "2026-12-10T13:55:58.000Z",
+  "updated_at": "2026-12-22T08:40:43.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "modernbert",
+    "late-interaction",
+    "multi-vector",
+    "colbert",
+    "maxsim",
+    "retrieval",
+    "custom-code",
+    "bm25-normalization",
+    "feature-extraction",
+    "en",
+    "dataset:Linkup-Platform/racine-fine-tuning-filtered",
+    "arxiv:2612.31336",
+    "base_model:Linkup-Platform/linkup-racine-late-pretrain",
+    "base_model:finetune:Linkup-Platform/linkup-racine-late-pretrain",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 15,
+  "downloads_30d": 60,
+  "trending_score": 14,
+  "parameters": 149015808,
+  "parameters_human": "149.0M",
+  "storage_bytes": 597779549,
+  "storage_human": "598 MB",
+  "context_length": null,
+  "base_model": "Linkup-Platform/linkup-racine-late-pretrain",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sage LinkUp Experts",
+      "url": "https://www.linkup-sage.com/index.html",
+      "snippet": "Tableau de bord Achats Factures fournisseurs Documents achats Fournisseurs Ventes Factures clients Documents ventes Clients …"
+    },
+    {
+      "title": "Linkup | Web search for AI",
+      "url": "https://www.linkup.so/",
+      "snippet": "Performance you can measure Linkup delivers accuracy, speed, and reliability that set a new standard for web search APIs."
+    },
+    {
+      "title": "Sage LinkUp Experts",
+      "url": "https://admin.linkup-sage.com/fr-FR/Account/LogOn",
+      "snippet": "Bienvenue Votre portail collaboratif pour une relation à valeur ajoutée. Vous bénéficiez d'un espace de travail partagé entre le …"
+    },
+    {
+      "title": "LinkUp — Une plateforme numérique inclusive",
+      "url": "https://linkup-asso.com/",
+      "snippet": "LinkUp met en relation des bénévoles et des personnes en situation de handicap autour d'activités sportives, culturelles et …"
+    },
+    {
+      "title": "Connexion — LinkUp",
+      "url": "https://linkup-asso.com/connexion",
+      "snippet": "LinkUp met en relation des bénévoles et des personnes en situation de handicap autour d'activités sportives, culturelles et citoyennes."
+    }
+  ]
+}

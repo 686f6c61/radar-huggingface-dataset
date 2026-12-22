@@ -2,78 +2,113 @@
 
 ## Resumen
 
-`Qwen4-35B-A3B-abliterated-REAP192-GGUF` es una cuantizacion en formato GGUF de un modelo derivado de la familia Qwen, publicado por el usuario g3ortega en Hugging Face. Por el nombre se deduce que parte de un modelo base de tipo Mixture of Experts (MoE) con aproximadamente 35.000 millones de parametros totales y 3.000 millones de parametros activos por token, sometido a un proceso de "abliteration" (eliminacion o reduccion del comportamiento de rechazo alineado) y posteriormente a una poda mediante la tecnica REAP, que habria dejado la red en 192 expertos. El repositorio contiene unicamente pesos cuantizados en GGUF, con un tamano total de 46,8 GB.
+Qwen4-35B-A3B-abliterated-REAP192-GGUF es una reconstruccion GGUF del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario g3ortega, en la que se han podado los expertos enrutados de la arquitectura Mixture-of-Experts de 256 a 192 por capa (un 25% menos) y se ha aplicado un proceso de abliteration sobre la variante de SC117. El objetivo es conseguir un modelo utilizable en equipos con 32 GB de memoria unificada, GPUs integradas (AMD Radeon 780M con Vulkan) y GPUs dedicadas de 24 GB, donde las versiones sin podar de 256 expertos provocan thrashing de swap en sesiones largas.
 
-El dato de parametros totales declarado en la informacion disponible es de 48.116.926.336, lo que no coincide exactamente con los 35B que sugiere el nombre; esta discrepancia puede deberse a que la cifra corresponde a los safetensors del modelo de origen antes de la poda REAP o a una etiqueta nominal del autor. No se dispone de model card, pipeline declarado, licencia ni lista de idiomas en la informacion proporcionada, por lo que muchos campos de esta ficha se marcan como no disponibles.
+El modelo base activa aproximadamente 3.000 millones de parametros por token, incorpora una capa de Multi-Token Prediction (blk.40) que actua como borrador para decodificacion especulativa gratuita y usa atencion lineal en 30 de sus 40 capas, lo que reduce el crecimiento de memoria KV en contextos largos. La poda REAP elimina los 64 expertos menos relevantes por capa, que segun el autor representan solo el 2,06% de la energia de salida del residual stream en cargas de codigo, shell y tool calling en ingles, pero consumen unos 4,5 GiB de memoria.
 
-La relevancia de esta publicacion es acotada: se trata de un artefacto comunitario derivado, con cero descargas en el momento de la consulta y sin documentacion tecnica asociada, orientado a usuarios que quieran ejecutar un modelo MoE de gran tamano en local mediante llama.cpp u otros motores compatibles con GGUF. No debe confundirse con una publicacion oficial del equipo Qwen.
+El repositorio ofrece varias recetas de cuantizacion calibradas para hardware concreto, con tamanos de shard activo entre 14,29 y 15,89 GiB, y mantiene los tensores densos, de atencion, atencion lineal (ssm_*), hyper-connection (hc_*), shared-expert, embeddings y la proyeccion MTP en Q8_0. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) tipo transformer, segun el nombre del modelo (no confirmado en model card) |
-| Parametros totales | 48.116.926.336 (dato declarado en safetensors); el nombre indica 35B |
-| Parametros activos | Aproximadamente 3B por token, segun el sufijo A3B del nombre |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no especificados); incluye fichero imatrix |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer Mixture-of-Experts con atencion lineal en 30 de 40 capas y capa MTP en blk.40 |
+| Parametros totales | No disponible (el recuento del repo no esta verificado; el nombre indica 35B-A3B) |
+| Parametros activos | ~3B por token segun la model card |
+| Longitud de contexto | Hasta 256K (262.144 tokens) en la build UD-Q3_K-780M; 128K en el resto |
+| Tipos de cuantizacion | Q3_K, Q4_K, Q4_0, IQ3_S, IQ4_NL, Q8_0, BF16 (segun build) |
+| Idiomas soportados | Ingles (unico idioma declarado en la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
+
+El repositorio ocupa 89,1 GB e incluye varias builds: REAP192-UD-Q3_K-780M (shard activo de 14,29 GiB), REAP192-Q4_0-780M (15,89 GiB), REAP192-Q4_K-780M (15,89 GiB), REAP192-UD-IQ3_S-780M (14,29 GiB) y un proyector de vision mmproj-BF16.gguf de 0,84 GiB. El segundo shard (PLE, per_layer_token_embd) ocupa 10,73 GiB en todas las builds y se mapea por mmap.
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no incluye model card ni detalles de entrenamiento. Por el nombre del repositorio se infiere una arquitectura Mixture of Experts con atencion transformer estandar, en la que solo una fraccion de los expertos (alrededor de 3.000 millones de parametros) se activa por token, lo que reduce el coste computacional en inferencia frente a un modelo denso del mismo tamano total. El sufijo REAP192 sugiere que se ha aplicado una poda de expertos basada en la tecnica REAP (Router-weighted Expert Activation Pruning), dejando la capa MoE con 192 expertos en lugar de la configuracion original.
+El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados por capa. La build REAP192 reduce ese numero a 192 expertos por capa aplicando un criterio de energia de salida residual ponderada por los pesos W_down, evaluado sobre las 41 capas, incluida la cabeza MTP de blk.40. La poda se realizo sobre la variante abliterated de SC117, que a su vez deriva de Qwen/Qwen4-35B-A3B.
 
-El termino "abliterated" indica que el modelo ha sido modificado para reducir o eliminar la direccion de activacion asociada al rechazo de peticiones, un procedimiento habitual en la comunidad que suele implicar ajustes sobre los pesos o sobre las capas de proyeccion, sin reentrenamiento completo documentado. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si hubo fases de RLHF o DPO en el modelo de origen. Tampoco se documenta el proceso exacto de cuantizacion ni los parametros de la imatrix empleada.
+Las innovaciones tecnicas destacadas son la decodificacion especulativa mediante la capa MTP integrada (blk.40, con precision de aceptacion del 84,6% al 85,0% en las pruebas del autor) y el uso de atencion lineal en 30 de las 40 capas, lo que limita el crecimiento de la memoria KV en contextos largos. La calibracion de cuantizacion usa una matriz de importancia (imatrix_reap192.gguf) generada especificamente para la version podada. No se detallan en la informacion disponible los datos de entrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Razonamiento y respuesta multi-turno, asumiendo las capacidades heredadas del modelo Qwen base (no verificadas en la informacion disponible).
-- Posible soporte de codigo y matematicas por herencia del modelo de origen, sin confirmacion documental.
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible"), lo que sugiere uso en infraestructura de inferencia tipo Hugging Face Inference Endpoints o servidores compatibles con la API de OpenAI.
-- No se documenta soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
-- Capacidades multilingues: no disponibles.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y matematicas: la evaluacion local incluye dos tareas de razonamiento y matematicas superadas.
+- Generacion y edicion de codigo: la eval incluye dos implementaciones Python con tests unitarios y una prueba de velocidad de edicion iterativa de ficheros.
+- Tool calling y function calling: soporta llamadas a herramientas con salida JSON estricta.
+- Capacidades de agente y razonamiento multi-paso: el autor lo orienta a agentes de codigo locales.
+- Recuperacion en contexto largo: supera una prueba de needle retrieval de 2.500 tokens y soporta ventanas de hasta 256K.
+- Vision: soportada de forma opcional mediante el proyector mmproj-BF16.gguf (pipeline image-text-to-text).
+- Decodificacion especulativa integrada via capa MTP (--spec-type draft-mtp).
+- Variante abliterated: el autor verifica mediante eval automatizada que el modelo responde sin rechazos en la prueba de abliteration.
+- Multilingue: solo ingles declarado; no hay datos de otros idiomas.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama en equipos con suficiente RAM o VRAM, permitiendo experimentacion sin depender de APIs externas.
-- Investigacion sobre poda de expertos: util para estudiar el impacto de REAP en la calidad de un MoE, comparando el comportamiento frente al modelo sin podar.
-- Estudio de abliteration: sirve como material para analizar como cambia la distribucion de respuestas y la tasa de rechazo tras el proceso de abliteration.
-- Prototipado de asistentes conversacionales sin filtros de alineamiento estrictos, en entornos controlados de investigacion donde se requiera explorar respuestas sin rechazo.
-- Evaluacion de cuantizaciones GGUF con imatrix: el fichero imatrix permite medir la degradacion de perplexity frente a los pesos originales en diferentes niveles de cuantizacion.
-- Pruebas de rendimiento de inferencia MoE en CPU/GPU hibrido: con unos 3B parametros activos, es adecuado para medir throughput en hardware de gama media con offloading parcial.
+- Agentes de codigo locales en portatiles de 32 GB: la build UD-Q3_K-780M permite ejecutar un agente con contexto de 256K y 5 GiB de RAM libre sin swap, con 18,53 t/s en generacion de tool calls, lo que hace viable un bucle de edicion y ejecucion de codigo en maquina local.
+- Asistente de edicion de ficheros en IDE: la velocidad de edicion medida (18,53 t/s) y el soporte de tool calling con JSON estricto permiten integrarlo en flujos de modificacion iterativa de codigo sin depender de la nube.
+- Atencion al cliente o chat multi-turno en ingles: el modelo mantiene conversaciones largas gracias a la ventana de 256K y a la atencion lineal, que reduce el coste de memoria KV en sesiones extensas.
+- Procesamiento de documentos con vision: con el proyector mmproj-BF16.gguf se puede pasar imagen y texto al modelo para tareas de descripcion o extraccion de informacion, aunque la model card no detalla la calidad en vision.
+- Ejecucion en GPU integrada AMD Radeon 780M con Vulkan: las builds estan calibradas explicitamente para este hardware, lo que permite desplegar el modelo en equipos sin GPU dedicada.
+- Despliegue en GPU dedicada de 24 GB: las builds Q4_0 y Q4_K con shard activo de 15,89 GiB caben en 24 GB junto con cache KV q8_0 de 128K.
+- Investigacion sobre poda de expertos en MoE: el repositorio incluye el notebook de reproduccion, el manifiesto de poda, la imatrix y los scripts de evaluacion, lo que permite auditar y extender el proceso.
+- Evaluacion de modelos abliterated: util para estudios sobre comportamiento sin rechazos y su impacto en calidad, con datos de perplejidad comparativos incluidos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica una comparativa local en AMD Ryzen 9 8945HS con Radeon 780M (RADV PHOENIX), 32 GB UMA, sobre llama.cpp Vulkan:
+
+| Build y configuracion | Shard 1 | Contexto / KV | RAM libre | Code (tg) | Tool (tg) | Prefill (pp) | MTP Acc | Eval |
+|---|---:|---|---:|---:|---:|---:|---:|---:|
+| SC117 UD-Q3_K_XL (256 expertos, baseline) | 18,03 GiB | 128K q4_0 | 3.558 MB | 18,61 t/s | 16,97 t/s | 241,7 t/s | 84,3% | 7/7 |
+| REAP192-Q4_0-780M (v1.0) | 15,89 GiB | 128K q8_0 | 5.038 MB | 17,33 t/s | 15,15 t/s | 266,0 t/s | 85,0% | 7/7 |
+| REAP192-UD-Q3_K-780M (v1.1, 256K) | 14,29 GiB | 256K q4_0 | 5.044 MB | 17,55 t/s | 18,53 t/s | 254,7 t/s | 84,6% | 7/7 |
+
+Perplejidad en held-out ingles+codigo segun la model card: REAP192-Q4_0-780M obtiene 3,1133 frente a 3,1441 del modelo sin podar de 256 expertos en 8 bits; REAP192-Q4_K-780M obtiene 3,1190. La build UD-IQ3_S-780M obtiene 6,6641 frente a 6,5876 de UD-Q3_K. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 46,8 GB en GGUF, por lo que la inferencia requiere al menos esa cantidad de memoria combinada (RAM + VRAM) para cargar los pesos completos; con cuantizaciones mas agresivas el requisito podria reducirse, pero no se detallan los niveles incluidos.
-- GPU recomendadas: no disponible; por tamano, cabria esperar necesidades de 48 GB o mas de VRAM para carga completa en GPU (A6000, A100 80GB, H100), o bien offloading parcial a RAM del sistema.
-- GPU de consumo: no es probable que quepa completo en una RTX 4090 (24 GB) sin offloading; con RAM del sistema suficiente podria ejecutarse parcialmente en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la etiqueta "endpoints_compatible" sugiere soporte en infraestructura de endpoints.
-- Latencia y throughput: no disponibles.
+- VRAM o memoria unificada: el shard activo ocupa entre 14,29 y 15,89 GiB; el segundo shard (PLE) ocupa 10,73 GiB y se mapea por mmap.
+- Portatil de 32 GB de memoria unificada: la build UD-Q3_K-780M deja 5,0 GiB libres con contexto de 256K y 7,2 GiB libres con 128K, sin swap.
+- GPU integrada: AMD Radeon 780M con Vulkan (RADV PHOENIX) es el objetivo declarado de las builds -780M.
+- GPU dedicada de 24 GB: las builds Q4_0 y Q4_K (15,89 GiB de shard activo) caben con cache KV q8_0 de 128K.
+- No se indica compatibilidad con GPUs consumer de 16 GB o menos; el shard activo minimo de 14,29 GiB mas el PLE de 10,73 GiB sugiere que no cabe en 16 GB sin offload a RAM del sistema.
+- Despliegue: llama.cpp con backend Vulkan (probado en b13034 y b13526). No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Throughput medido en Ryzen 9 8945HS + 780M: 17,33 a 18,61 t/s en generacion de codigo, 15,15 a 18,53 t/s en tool calls y 241,7 a 266,0 t/s en prefill.
+- Opciones de decodificacion especulativa: --spec-type draft-mtp con la capa blk.40 incluida en el modelo.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones suficientes para establecer una comparacion fiable con otros modelos MoE de tamano similar (por ejemplo, variantes de Qwen MoE o Mixtral). Cualquier comparacion seria especulativa.
+| Modelo | Expertos | Shard activo | Contexto | Perplejidad held-out | Licencia | Disponibilidad |
+|---|---|---:|---|---:|---|---|
+| SC117 Qwen4-35B-A3B-abliterated UD-Q3_K_XL | 256 | 18,03 GiB | 128K | no disponible | Apache 2.0 (derivado) | Hugging Face |
+| REAP192-Q4_0-780M (este repo) | 192 | 15,89 GiB | 128K | 3,1133 | Apache 2.0 | Hugging Face |
+| REAP192-Q4_K-780M (este repo) | 192 | 15,89 GiB | 128K | 3,1190 | Apache 2.0 | Hugging Face |
+| REAP192-UD-Q3_K-780M (este repo) | 192 | 14,29 GiB | 256K | no disponible | Apache 2.0 | Hugging Face |
+| Qwen/Qwen4-35B-A3B (base) | 256 | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+
+La comparativa se limita a las variantes del mismo modelo base porque la informacion disponible no incluye datos de modelos de otros fabricantes con arquitectura y tamano comparables.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no hay documentacion sobre entrenamiento, datos, licencia ni limitaciones declaradas por el autor.
-- Licencia no disponible: no puede verificarse si el uso comercial esta permitido; se recomienda contactar con el autor o consultar la licencia del modelo Qwen de origen antes de cualquier uso en produccion.
-- El proceso de abliteration elimina o reduce los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado sin salvaguardas.
-- La poda REAP de expertos puede degradar la calidad del modelo respecto al original; no se aportan metricas que cuantifiquen esa perdida.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, agravado por la falta de evaluacion publicada.
-- Discrepancia entre el nombre (35B) y los parametros declarados (48,1B), lo que genera incertidumbre sobre la configuracion real.
-- Cero descargas y ausencia de validacion comunitaria: no hay evidencia de que el artefacto funcione correctamente.
-- Idiomas y contexto no documentados: no se puede garantizar un comportamiento adecuado en castellano ni en conversaciones de contexto largo.
-- No apto para produccion sin una evaluacion propia exhaustiva.
+- La poda de 64 expertos por capa puede degradar tareas fuera de los dominios de calibracion (codigo, shell y tool calling en ingles); el autor solo valida en esos dominios.
+- El modelo es una variante abliterated, lo que elimina mecanismos de rechazo y aumenta el riesgo de generar contenido inapropiado o danino; no es adecuado para despliegues sin filtros adicionales.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
+- La perplejidad de las builds IQ3_S es notablemente peor (6,5876 a 6,6641) que la de las builds Q4, lo que sugiere perdida de calidad en cuantizaciones de 3 bits.
+- El recuento de parametros del repositorio no esta verificado; el tamano real del modelo debe inferirse de la documentacion del base y no de los metadatos de Hugging Face.
+- La licencia Apache 2.0 se hereda del modelo base, pero el proceso de abliteration y la poda son modificaciones del autor; conviene revisar las obligaciones de atribucion al redistribuir.
+- El rendimiento medido corresponde a un hardware concreto (Ryzen 9 8945HS + 780M con Vulkan); en otras GPUs o backends las cifras de throughput pueden variar.
+- La capa MTP y la decodificacion especulativa requieren una version de llama.cpp que soporte --spec-type draft-mtp (b13034 o superior segun las pruebas).
+- No hay datos de benchmarks estandar publicados, por lo que la comparacion con otros modelos de la misma categoria no es posible con la informacion disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/g3ortega/Qwen4-35B-A3B-abliterated-REAP192-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Variante abliterated de origen: https://huggingface.co/SC117/Qwen4-35B-A3B-abliterated-UD-GGUF
+- Notebook de reproduccion (en el repo): qwen4_reap192_colab.ipynb
+- Manifiesto de poda (en el repo): reap192_manifest.json
+- Imatrix (en el repo): imatrix_reap192.gguf
+- Script de evaluacion local (en el repo): eval_local_ab.py
+- Resultados A/B locales (en el repo): local_ab_results.tsv
+- Registro de cambios (en el repo): CHANGELOG.md
+- Proyector de vision (en el repo): mmproj-BF16.gguf

@@ -9,17 +9,17 @@
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "ru",
     "en"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "gigaam",
     "automatic-speech-recognition",
     "asr",
-    "onnx-asr",
     "ru",
     "en",
     "base_model:ai-sage/GigaAM-v4",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

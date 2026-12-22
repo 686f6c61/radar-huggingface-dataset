@@ -5,7 +5,7 @@
   "author": "nanashix74",
   "url": "https://huggingface.co/nanashix74/Qwen3.6-35B-A3B-UD-IQ4_XS-Kquant-experts-GGUF",
   "created_at": "2026-12-05T21:29:29.000Z",
-  "updated_at": "2026-12-14T19:12:02.000Z",
+  "updated_at": "2026-12-21T23:59:24.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",

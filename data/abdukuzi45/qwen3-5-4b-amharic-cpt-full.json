@@ -27,8 +27,6 @@
     "am",
     "en",
     "dataset:abdukuzi45/amharic-english-cpt-clean-aligned-packed8192-20261109-v2",
-    "base_model:abdukuzi45/Qwen3.5-4B-Amharic-32k-StageA-Merged",
-    "base_model:finetune:abdukuzi45/Qwen3.5-4B-Amharic-32k-StageA-Merged",
     "license:apache-2.0",
     "endpoints_compatible",
     "region:us"
@@ -51,8 +49,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "abdukuzi45/Qwen3.5-4B-Amharic-CPT-Full-Base",
+  "renamed_at": "2026-12-22T06:24:20.967Z",
   "benchmarks": [],
   "sources": []
 }

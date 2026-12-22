@@ -2,105 +2,94 @@
 
 ## Resumen
 
-OpenUncensored-DeepSeek-V4.1-Flash-1214-native-GGUF es un paquete de inferencia offline distribuido por el usuario t8star para el motor Strata-T8, derivado de los pesos OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored (a su vez una variante sin censura de DeepSeek-V4.1-Flash-1214 de DeepSeek-AI). No es un GGUF generico de un solo archivo: es un conjunto nativo con formato mixto que requiere el motor Strata-T8 y un indice propietario para cargarse.
+OpenUncensored-DeepSeek-V4.1-Flash-1214-native-GGUF es un paquete de inferencia local empaquetado por el usuario t8star para el framework Strata-T8, derivado de una cuantización del modelo DeepSeek-V4.1-Flash-1214 en su variante "Uncensored" publicada por OpenUncensored. No es un GGUF monolítico estándar ni el modelo oficial de DeepSeek, sino un formato nativo propio que combina un peso principal GGUF con dos tablas Engram en safetensors y componentes opcionales de visión y decodificación especulativa.
 
-El paquete ocupa 511,6 GB e incluye el peso principal (299,08 GB en formato nativo con tensores MXFP4 para expertos y Q8_0), dos tablas Engram obligatorias en safetensors (101,54 GB cada una), una torre de vision opcional (971 MB) y un modelo borrador DSpark opcional (8,50 GB) para decodificacion especulativa. El contexto maximo declarado en esta edicion es de 8192 tokens y el modelo usa una arquitectura de mezcla de expertos (MoE) de DeepSeek con modo de razonamiento y soporte de imagen y video.
+El modelo está orientado a ejecución offline en Windows x64 con GPU NVIDIA (CUDA 13, controladores 580 o superiores) mediante la aplicación Strata-T8, que expone una API compatible con OpenAI y nodos para ComfyUI. Su propuesta diferencial es ofrecer un modelo de gran tamaño con pesos sin censura, capacidades multimodales (imagen y vídeo por fotogramas con marca de tiempo) y un contexto configurable de hasta 128K tokens, todo con licencia MIT.
 
-Su relevancia es limitada pero especifica: cubre el nicho de despliegue local en Windows con GPU NVIDIA CUDA 13, chat sin filtros de contenido, API compatible con OpenAI y analisis de imagen y video por fotogramas con marca de tiempo. No esta pensado para servidores Linux ni para cargadores GGUF genericos como llama.cpp u Ollama.
+El repositorio ocupa 511,6 GB y tiene 41.916 descargas, lo que indica un interés notable pese a los requisitos de hardware extremos. La relevancia actual radica en que permite desplegar localmente un modelo tipo DeepSeek V4.1 con ajustes de inferencia avanzados (selección de número de expertos, borrador DSpark) sin depender de servicios en la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (familia DeepSeek V4), con mezcla de formatos nativos MXFP4/Q8_0 y tablas Engram |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible (la edicion Full usa 6 expertos por token; Faster reduce el numero) |
-| Longitud de contexto | 8192 tokens (limite de esta edicion) |
-| Tipos de cuantizacion | Formato nativo mixto: MXFP4 en expertos, Q8_0 y otros tensores; no es IQ3 ni Q4_K_M |
-| Idiomas soportados | Chino (zh) e ingles (en) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con tablas Engram; detalles internos no disponibles |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible (el paquete permite seleccionar 6 expertos en modo Full o 5 en modo Faster) |
+| Longitud de contexto | 8.192 tokens por defecto; configurable entre 512 y 131.072 (128K) tokens en Strata-T8 0.2.31-t8.5 o superior |
+| Tipos de cuantización | Formato nativo mixto: expertos en MXFP4 y otros tensores en Q8_0; no es IQ3 ni Q4_K_M |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF nativo (peso principal) mas dos shards safetensors Engram, vision.bin y dspark.bin |
-| Tamano del paquete | 511,6 GB (texto: 502,16 GB; texto+vision: 503,13 GB; texto+draft: 510,66 GB) |
-| Modo de razonamiento | Si, con etiquetas think |
-| Entrada multimodal | Imagen y video (fotogramas con marca de tiempo), requiere vision/ |
-| Motor de inferencia | Strata-T8 0.2.31-t8.1 o compatible (Windows x64) |
-| Requisitos minimos | GPU NVIDIA con CUDA 13, driver 580+, 12 GB VRAM, 46 GB RAM, SSD con ~550 GB libres |
+| Formato de pesos | GGUF nativo (299,08 GB) + dos safetensors Engram (101,54 GB cada uno) + vision.bin (971 MB) + dspark.bin (8,50 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer de mezcla de expertos de la familia DeepSeek V4.1 Flash, en su variante 1214, sobre la que se ha aplicado una edicion de pesos "uncensored" por parte de OpenUncensored. El paquete de t8star no cambia la arquitectura: la convierte a un formato nativo para Strata-T8 que combina tensores MXFP4 en los expertos con Q8_0 en otros modulos, y la separa en un peso principal GGUF mas dos tablas Engram en safetensors que el motor necesita para funcionar.
+El modelo base es DeepSeek-V4.1-Flash-1214 desarrollado por DeepSeek-AI, sobre el que OpenUncensored publicó una variante sin censura y t8star realizó la conversión al formato nativo de Strata-T8. Se trata de una arquitectura Mixture-of-Experts con tablas Engram adicionales que actúan como memoria o índice externo y que, en este paquete, se distribuyen como dos ficheros safetensors separados (los shards 47 y 48 del modelo original). El peso principal emplea un formato híbrido con expertos cuantizados en MXFP4 y otros tensores en Q8_0.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si el modelo base uso RLHF, DPO u otras tecnicas de alineacion. La variante OpenUncensored elimina o reduce las capas de rechazo del modelo original, pero no se documenta el metodo exacto de edicion. Como innovaciones tecnicas del paquete destaca el uso de DSpark, un modelo borrador de 8,50 GB para decodificacion especulativa opcional, y el analisis de video por fotogramas con marca de tiempo (no es codificacion temporal nativa como en otros modelos).
+No se dispone de información sobre el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original. El paquete incorpora tres innovaciones de inferencia destacables: selección dinámica del número de expertos activos (6 en modo Full, 5 en modo Faster), decodificación especulativa opcional mediante un borrador DSpark de 8,50 GB, y un modo "calidad prioritaria" limitado a texto y a GPUs SM 8.9 y SM 12.0 (incluida RTX 5090). La visión se resuelve con una torre visual de 971 MB y análisis de vídeo por extracción de fotogramas con marca de tiempo, no mediante codificación temporal nativa.
 
 ## Capacidades
 
-- Generacion de texto en chino e ingles con modo de razonamiento activable mediante etiquetas think.
-- Razonamiento multi-paso y resolucion de problemas complejos, heredado de la familia DeepSeek V4.
-- Generacion de codigo y matematicas (capacidad esperada del modelo base, sin benchmarks publicados en esta informacion).
-- Entrada de imagen y video: analisis visual con vision/ y analisis de video mediante fotogramas con marca de tiempo.
-- Chat multi-turno con contexto de hasta 8192 tokens.
-- API local compatible con OpenAI (Base URL e ID de modelo configurables desde la interfaz de Strata-T8).
-- Integracion con ComfyUI mediante nodo dedicado (Comfyui-Strata-T8).
-- Modo sin censura: respuestas sin filtros de rechazo, orientado a contenido sensible o restringido.
-- Aceleracion opcional con DSpark (decodificacion especulativa) y modo "calidad prioritaria" en GPU SM 8.9 para texto.
+- Generación de texto en chino e inglés con contexto largo configurable hasta 128K tokens.
+- Razonamiento y conversación multi-turno con historial compartido dentro de la ventana de contexto.
+- Capacidad multimodal de imagen y vídeo (análisis de fotogramas con marca de tiempo) si se descarga el directorio `vision/`.
+- API local compatible con OpenAI, con Base URL e ID de modelo configurables (`deepseek-v4.1-flash-1214-openuncensored` por defecto).
+- Integración con ComfyUI mediante nodos específicos del proyecto Strata-T8.
+- Decodificación especulativa opcional con el borrador DSpark para acelerar la generación.
+- Modo sin censura ("uncensored") heredado de los pesos de OpenUncensored.
+- No incluye modelo ASR: la transcripción de audio requiere configuración externa.
 
 ## Casos de uso
 
-- Chat local sin filtros en Windows: el paquete esta disenado para ejecutarse en un PC con GPU NVIDIA via Strata-T8, ofreciendo conversaciones multi-turno con contexto de 8192 tokens sin las restricciones de contenido del modelo oficial.
-- Asistente de codigo en estaciones de trabajo: al exponer una API compatible con OpenAI, puede conectarse a editores e IDEs que consuman ese protocolo, con el modelo como backend local.
-- Analisis de imagenes y documentos escaneados: con vision/ activado, el modelo procesa imagenes junto a texto para tareas de descripcion, extraccion o interpretacion visual.
-- Analisis de video por fotogramas: extraccion de fotogramas con marca de tiempo para resumir o describir contenido audiovisual, util en revision de material grabado.
-- Flujos creativos en ComfyUI: el nodo Comfyui-Strata-T8 permite integrar el modelo en pipelines de generacion visual como modulo de texto o analisis.
-- Prototipado de agentes con API local: la API OpenAI-compatible permite conectar frameworks de agentes sin depender de servicios en la nube.
-- Investigacion sobre modelos sin censura: util para estudiar comportamiento de modelos editados y comparar con la version oficial de DeepSeek.
+- Asistente conversacional local sin conexión: el modelo puede gestionar diálogos multi-turno en chino o inglés con hasta 128K tokens de contexto compartido entre entrada, historial y salida, útil en entornos con requisitos de privacidad donde no se permite enviar datos a servicios en la nube.
+- Análisis de imágenes y vídeo en flujos creativos: con el directorio `vision/` activado y el modo Full, se pueden describir imágenes o analizar secuencias de vídeo mediante fotogramas con marca de tiempo, por ejemplo para etiquetado automático de material audiovisual en pipelines de postproducción.
+- Generación asistida dentro de ComfyUI: los nodos oficiales permiten invocar el modelo como paso de texto o análisis visual dentro de grafos de generación de imagen, facilitando la creación de prompts descriptivos a partir de imágenes de referencia.
+- Servicio de API local para equipos de desarrollo: al exponer un endpoint compatible con OpenAI, el modelo puede sustituir llamadas a APIs externas en prototipos internos, con control de acceso mediante API Key para entornos de red local.
+- Investigación sobre modelos sin censura: al estar basado en los pesos de OpenUncensored, es adecuado para estudiar el comportamiento de modelos con restricciones de seguridad relajadas y evaluar riesgos de contenido sensible en entornos controlados.
+- Experimentación con decodificación especulativa: la inclusión del borrador DSpark permite medir ganancias de velocidad frente a la generación estándar en distintos tipos de tarea, útil para investigar técnicas de aceleración de inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma exacta; el minimo de arranque es 12 GB, pero el peso principal de 299 GB y las tablas Engram de 101,54 GB cada una implican un uso de memoria y disco muy superior para carga completa.
-- GPU recomendadas: NVIDIA con CUDA 13 y driver 580 o superior. El modo "calidad prioritaria" requiere GPU SM 8.9 (por ejemplo, RTX 40xx o superior).
-- Cabe en GPU consumer: solo con cuantizacion/offload agresivo; el paquete completo de 511 GB no cabe en una GPU consumer. El minimo de 12 GB VRAM es un umbral de arranque, no de rendimiento fluido.
-- RAM del sistema: minimo 46 GB.
-- Almacenamiento: SSD rapido con al menos 550 GB libres para el paquete completo; no usar FAT32.
-- Opciones de despliegue: exclusivamente Strata-T8 (Windows x64, version 0.2.31-t8.1 o compatible). No verificado en llama.cpp, Ollama, vLLM ni TGI; el autor advierte que no es un GGUF generico.
-- Latencia y throughput: no disponibles. El autor indica que DSpark y el modo calidad prioritaria no garantizan aceleracion.
+- VRAM mínima de arranque: 12 GB según la comprobación del motor DeepSeek en Strata-T8, aunque es un umbral de inicio y no garantiza un funcionamiento fluido.
+- Memoria del sistema: al menos 46 GB de RAM como requisito de arranque.
+- GPU compatibles: NVIDIA con CUDA 13 y controladores 580 o superiores; el modo de calidad prioritaria está restringido a SM 8.9 y SM 12.0 (incluida RTX 5090).
+- Almacenamiento: SSD rápido con al menos 550 GB libres para el paquete completo; no usar FAT32.
+- Despliegue: exclusivamente mediante la aplicación Strata-T8 (versión 0.2.31-t8.5 o compatible para contextos superiores a 8K); no está verificado en cargadores GGUF genéricos como llama.cpp, Ollama, vLLM o TGI.
+- Latencia y throughput: no disponibles; el rendimiento depende del hardware, del número de expertos activos (Full con 6 o Faster con 5) y del uso opcional del borrador DSpark.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Despliegue | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| OpenUncensored-DeepSeek-V4.1-Flash-1214-native-GGUF (este) | no disponible (MoE) | 8192 | MIT | Strata-T8 (Windows) | Paquete nativo 511 GB, sin censura, vision opcional |
-| DeepSeek-V4.1-Flash-1214 (oficial) | no disponible | no disponible en esta info | no disponible | Multiples motores | Modelo base oficial de DeepSeek-AI |
-| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible en esta info | no disponible | Multiples motores | Pesos sin censura de los que deriva este paquete |
+| OpenUncensored-DeepSeek-V4.1-Flash-1214-native-GGUF (este) | no disponible | hasta 128K configurable | MIT | Paquete nativo Strata-T8 | Incluye visión y borrador DSpark; requiere Windows y CUDA 13 |
+| DeepSeek-V4.1-Flash-1214 (oficial) | no disponible | no disponible | no disponible | Hugging Face (deepseek-ai) | Modelo base oficial; sin variante sin censura |
+| OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored | no disponible | no disponible | no disponible | Hugging Face | Pesos fuente sin censura antes de la conversión a Strata-T8 |
 
-No se dispone de datos suficientes para comparar rendimiento numerico con alternativas de la misma categoria.
+No se dispone de datos suficientes para comparar parámetros, rendimiento o cuantizaciones con alternativas de la misma categoría fuera del linaje directo del modelo.
 
 ## Limitaciones y advertencias
 
-- No es un GGUF generico: requiere Strata-T8 y su indice propietario; no funciona en llama.cpp, Ollama u otros cargadores estandar.
-- Contexto limitado a 8192 tokens en esta edicion, muy por debajo de lo habitual en modelos de su clase.
-- Solo chino e ingles; sin soporte documentado de espanol u otros idiomas.
-- Requiere Windows x64 y GPU NVIDIA con CUDA 13; sin soporte Linux documentado.
-- El paquete completo ocupa 511,6 GB y exige SSD rapido; la carga inicial y la verificacion SHA-256 generan una lectura intensiva de disco.
-- Riesgo de alucinacion y de contenido sensible: el autor advierte explicitamente que las respuestas pueden ser inexactas o incluir material delicado.
-- La variante "uncensored" elimina filtros de seguridad; no es adecuada para entornos de produccion con requisitos de moderacion.
-- No se puede mezclar con otros indices, tokenizadores, torres de vision o pesos borrador de otras versiones (1017, 1214 oficial u otros GGUF).
-- El analisis de video usa fotogramas con marca de tiempo, no codificacion temporal nativa; la transcripcion de audio requiere un modelo ASR externo no incluido.
-- No se han publicado benchmarks que respalden el rendimiento.
-- Licencia MIT con obligacion de conservar avisos de copyright y licencia de los pesos originales.
+- El paquete no funciona como GGUF independiente: requiere los tres ficheros de `weights/`, el directorio `tokenizer/` y la ejecución previa de `PREPARE.bat`; descargar solo el GGUF principal no es suficiente.
+- Solo está verificado en Strata-T8; mezclar índices, tokenizadores, torres visuales o borradores de otras versiones (1017, oficial 1214 u otros GGUF) puede provocar fallos.
+- La variante "uncensored" relaja las restricciones de seguridad del modelo original, por lo que puede generar contenido sensible o inapropiado; el propio autor advierte de que las respuestas pueden ser inexactas.
+- El soporte multilingüe se limita a chino e inglés; no hay datos sobre otros idiomas.
+- La ventana de contexto por defecto es de 8K tokens; ampliarla a 32K o 128K incrementa el consumo de VRAM y RAM y requiere la versión adecuada de Strata-T8.
+- El análisis de vídeo se basa en fotogramas con marca de tiempo, no en codificación temporal nativa, y la transcripción de audio exige un modelo ASR externo no incluido.
+- Los requisitos de hardware (12 GB de VRAM mínimos, 46 GB de RAM, 550 GB de disco) hacen inviable el despliegue en equipos de consumo convencionales.
+- La licencia MIT permite uso comercial, pero se deben conservar las declaraciones de copyright y licencia de las obras derivadas.
+- El repositorio ocupa 511,6 GB y la verificación SHA-256 inicial lee aproximadamente 500 GB, lo que implica tiempos de preparación considerables.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/t8star/OpenUncensored-DeepSeek-V4.1-Flash-1214-native-GGUF
 - Modelo base oficial: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Pesos sin censura de origen: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
+- Pesos derivados OpenUncensored: https://huggingface.co/OpenUncensored/DeepSeek-V4.1-Flash-1214-Uncensored
 - Strata-T8 (GitHub): https://github.com/T8mars/Strata-T8
-- Strata-T8 Releases: https://github.com/T8mars/Strata-T8/releases/tag/v0.2.31-t8.1
-- Nodo ComfyUI: https://github.com/T8mars/Comfyui-Strata-T8
-- Motor Strata: https://github.com/Niko1221/Strata
-- Pagina del autor: https://huggingface.co/t8star
-- Documentacion de ajustes DeepSeek: https://github.com/T8mars/Strata-T8/blob/v0.2.31-t8.1/docs/DEEPSEEK-T8.zh-CN.md
-- Archivos del repositorio: https://huggingface.co/t8star/OpenUncensored-DeepSeek-V4.1-Flash-1214-native-GGUF/tree/main
+- Strata-T8 Releases: https://github.com/T8mars/Strata-T8/releases/latest
+- Nodos ComfyUI Strata-T8: https://github.com/T8mars/Comfyui-Strata-T8
+- Framework Strata (Niko1221): https://github.com/Niko1221/Strata
+- Documentación de ajustes DeepSeek en Strata-T8: https://github.com/T8mars/Strata-T8/blob/v0.2.31-t8.5/docs/DEEPSEEK-T8.zh-CN.md
+- Perfil del autor en Hugging Face: https://huggingface.co/t8star

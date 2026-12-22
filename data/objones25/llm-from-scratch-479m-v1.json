@@ -1,0 +1,59 @@
+{
+  "schema": 2,
+  "id": "objones25/llm-from-scratch-479m-v1",
+  "slug": "objones25-llm-from-scratch-479m-v1",
+  "author": "objones25",
+  "url": "https://huggingface.co/objones25/llm-from-scratch-479m-v1",
+  "created_at": "2026-12-21T17:58:06.000Z",
+  "updated_at": "2026-12-21T18:02:33.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "text-generation",
+    "from-scratch",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "dataset:HuggingFaceTB/smoltalk",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 80,
+  "trending_score": 0,
+  "parameters": 478553760,
+  "parameters_human": "478.6M",
+  "storage_bytes": 1914233384,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "1 CAD to INR - Canadian Dollars to Indian Rupees Exchange Rate - Xe",
+      "url": "https://www.xe.com/currencyconverter/convert/?From=CAD&To=INR",
+      "snippet": "What is the CAD to INR exchange rate today? As of 10:29 UTC, the mid-market CAD to INR rate is $1 = ₹64.0915. The mid-market …"
+    },
+    {
+      "title": "1 CAD en INR - taux de change de Dollars canadiens à Roupies ... - Xe",
+      "url": "https://www.xe.com/fr/currencyconverter/convert/?Amount=1&From=CAD&To=INR",
+      "snippet": "Notre graphique de change CAD vers INR en direct suit 12 mois de taux moyens du marché en temps réel et indique avec précision …"
+    }
+  ]
+}

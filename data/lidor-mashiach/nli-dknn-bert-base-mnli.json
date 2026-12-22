@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "Lidor-Mashiach/NLI-DkNN-BERT-base-MNLI",
+  "slug": "lidor-mashiach-nli-dknn-bert-base-mnli",
+  "author": "Lidor-Mashiach",
+  "url": "https://huggingface.co/Lidor-Mashiach/NLI-DkNN-BERT-base-MNLI",
+  "created_at": "2026-12-21T21:40:54.000Z",
+  "updated_at": "2026-12-21T21:41:39.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "natural-language-inference",
+    "nli",
+    "interpretability",
+    "deep-k-nearest-neighbors",
+    "paraphrase-robustness",
+    "seed-2134331396",
+    "en",
+    "dataset:nyu-mll/multi_nli",
+    "base_model:google-bert/bert-base-uncased",
+    "base_model:finetune:google-bert/bert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 2,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109484547,
+  "parameters_human": "109.5M",
+  "storage_bytes": 437961700,
+  "storage_human": "438 MB",
+  "context_length": null,
+  "base_model": "google-bert/bert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Natural Language Inference",
+      "dataset": "MNLI",
+      "metric": "Test accuracy",
+      "value": 0.847
+    }
+  ],
+  "sources": []
+}

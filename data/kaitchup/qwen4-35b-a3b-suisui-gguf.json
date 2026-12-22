@@ -5,7 +5,7 @@
   "author": "kaitchup",
   "url": "https://huggingface.co/kaitchup/Qwen4-35B-A3B-suisui-GGUF",
   "created_at": "2026-12-11T18:24:44.000Z",
-  "updated_at": "2026-12-19T15:15:43.000Z",
+  "updated_at": "2026-12-22T06:41:48.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -29,7 +29,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 707,
+  "downloads_30d": 763,
   "trending_score": 0,
   "parameters": 56376690560,
   "parameters_human": "56.38B",

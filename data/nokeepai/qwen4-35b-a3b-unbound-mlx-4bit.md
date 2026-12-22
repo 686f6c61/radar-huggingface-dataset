@@ -2,109 +2,88 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Qwen4-35B-A3B-Unbound, un derivado "abliterated" (sin censura) del Qwen4-35B-A3B de Alibaba. Lo publica nokeepai (nokeep labs), un tercero independiente, y esta pensado especificamente para ejecutarse en Apple silicon mediante la libreria mlx-vlm. El modelo base Qwen4-35B-A3B es un transformer de tipo MoE (mixture of experts) con 35.000 millones de parametros totales y 3.000 millones activos por token, capacitado para tareas de texto e imagen (pipeline image-text-to-text).
+Qwen4-35B-A3B-Unbound-MLX-4bit es una cuantización en 4 bits para Apple Silicon (formato MLX) del modelo Qwen4-35B-A3B-Unbound v2.0, una variante "unbound" (sin capas de rechazo de seguridad) del Qwen4-35B-A3B original de Qwen, reconstruida por nokeep labs mediante un pipeline propietario de edición de pesos y post-entrenamiento. El modelo es de arquitectura Mixture of Experts (MoE) con 35 mil millones de parámetros totales y aproximadamente 3 mil millones activos por token, y conserva el procesador multimodal (`Qwen4Processor`) para tareas de imagen-texto-a-texto.
 
-La relevancia de esta ficha esta en que ofrece una via practica de ejecutar un modelo grande con capacidades multimodales y de razonamiento en hardware de consumo Apple, manteniendo tool calling y generacion de codigo. El autor corrige en la version 1.4 problemas del modelo original: respuestas en idioma incorrecto, inestabilidad en llamadas a herramientas y falta de espacio para responder tras el razonamiento. El peso completo en 4 bits ocupa 32,65 GB, con grupo de cuantizacion de tamano 64.
+La versión MLX-4bit pesa 30,45 GiB y está pensada para Macs con 48 GB o más de memoria unificada, ejecutándose con `mlx-vlm`. La relevancia de esta ficha radica en que ofrece una alternativa local sin censura con capacidades de visión, tool calling y decodificación especulativa (MTP) intactas, aunque con implicaciones importantes de seguridad y licencia que se detallan más abajo.
 
-Conviene subrayar que se trata de una cuantizacion de un modelo "uncensored": puede responder a peticiones daninas, por lo que requiere moderacion externa en cualquier despliegue de produccion. La licencia declarada es Apache 2.0, aunque el aviso del autor remite a condiciones de atribucion para uso alojado.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), multimodal texto-imagen |
-| Parametros totales | 35B (segun nombre del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun nombre del modelo; no verificado) |
+| Arquitectura | Transformer MoE (qwen4_moe) con MTP (multi-token prediction) y soporte multimodal |
+| Parámetros totales | 35B (según el nombre del modelo; recuento no verificado) |
+| Parámetros activos | ~3B (según el nombre A3B; no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits MLX (group size 64); existen variantes 6-bit y 8-bit |
-| Idiomas soportados | no disponible (tags indican multilingual; pruebas con aleman y ruso) |
-| Licencia | Apache 2.0 (con termino de atribucion para uso alojado) |
-| Formato de pesos | safetensors (MLX), 7 shards + cabeza MTP separada |
+| Tipos de cuantización | 4-bit (MLX); el repo base ofrece BF16 y GGUF (23,8–55,9 GiB según cuantización) |
+| Idiomas soportados | en, zh, multilingual (según tags); pruebas en vivo en inglés, alemán y ruso |
+| Licencia | Apache-2.0 (con obligación de conservar NOTICE) |
+| Formato de pesos | safetensors (MLX 4-bit, 7 shards + `model-mtp.safetensors`) |
+| Tamaño del repo | 165,9 GB (repo completo); pesos MLX-4bit: 30,45 GiB |
+| Librería / runtime | mlx, mlx-vlm |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 35B parametros totales y 3B activos, segun la nomenclatura del nombre. Incluye una cabeza MTP (multi-token prediction) separada en `model-mtp.safetensors`, con 76 claves verificadas en el head de 1207. La cuantizacion MLX usa grupo de 64 y mantiene la configuracion por modulo del layout 1.3. El autor verifico la similitud coseno minima de 0,99468 entre un modulo MTP desquantizado y la fuente BF16 1.4.
+El modelo base es Qwen4-35B-A3B, un transformer MoE con aproximadamente 35B parámetros totales y ~3B activos por token, que incluye un módulo MTP (multi-token prediction) para decodificación especulativa y un procesador multimodal (`Qwen4Processor`) que permite entrada de imagen y vídeo (existen `preprocessor_config.json` y `video_preprocessor_config.json`). La variante Unbound v2.0 fue reconstruida por nokeep labs desde los pesos BF16 verificados del modelo original mediante un pipeline propietario de edición de pesos y alineamiento post-entrenamiento orientado a reducir rechazos.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base. El autor indica que la version 1.4 corrige problemas del modelo original (idioma incorrecto, tool calls inestables, espacio tras razonamiento) y reporta mejoras medidas en el checkpoint BF16 de referencia: Tool-Eval-Bench sube de 87,0% a 91,7% en tres ejecuciones emparejadas, y MMLU pasa de 233 a 244 respuestas correctas sobre 300. Las pruebas de esta cuantizacion se hicieron con el backend CPU de MLX en Linux, no con Metal de Apple, por lo que no hay mediciones de velocidad en Apple silicon.
+Los detalles concretos del entrenamiento (número de tokens, composición del dataset, uso de RLHF/DPO) no están disponibles: nokeep labs declara explícitamente que sus algoritmos de edición de pesos, recetas de entrenamiento, código y datasets propietarios no se publican. La cuantización MLX-4bit se generó directamente desde los pesos BF16 verificados y se validó en vivo con `mlx-vlm` (3/3 pruebas en inglés, alemán y ruso), conservando el procesador multimodal.
 
 ## Capacidades
 
-- Generacion de texto conversacional y escritura creativa (roleplay, ficcion).
-- Razonamiento con modo de pensamiento (etiquetas think) y espacio para responder despues.
-- Generacion de codigo.
-- Tool calling / function calling (Tool-Eval-Bench reportado en el modelo base).
-- Capacidades multimodales texto-imagen (pipeline image-text-to-text, procesador Qwen4Processor).
-- Soporte multilingue segun tags; pruebas de generacion en aleman y ruso.
-- Prediccion multi-token (MTP) para aceleracion potencial.
-- Modo "uncensored": responde a peticiones que modelos alineados rechazan.
+- Generación de texto conversacional multi-turno en inglés, chino y otros idiomas (multilingüe).
+- Razonamiento, código y matemáticas (el autor indica que las capacidades de coding/tool/vision/MTP se mantienen intactas respecto al modelo base).
+- Capacidades multimodales: entrada de imagen y vídeo (pipeline image-text-to-text, procesador `Qwen4Processor`).
+- Tool calling / function calling (según el autor, preservado del modelo base).
+- Soporte de agentes y razonamiento multi-paso (preservado del modelo base).
+- Decodificación especulativa mediante MTP (`model-mtp.safetensors`).
+- Modo "unbound": responde directamente a prompts sensibles o dañinos sin rechazos de seguridad por capas.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: el modelo corre en Apple silicon con mlx-vlm y permite conversaciones multi-turno sin enviar datos a la nube, util para prototipos y uso personal.
-- Escritura creativa y roleplay: el ajuste "unbound" y la ausencia de censura lo hacen adecuado para narrativa, guiones y personajes sin rechazos por contenido sensible.
-- Generacion de codigo en local: soporta tool calling y puede integrarse en editores o scripts de automatizacion en el propio Mac, sin depender de APIs externas.
-- Automatizacion de tareas con herramientas: las llamadas a funciones mejoradas en 1.4 permiten encadenar acciones (lectura de archivos, consultas) en flujos de agente.
-- Procesamiento de imagenes con texto: al ser image-text-to-text, sirve para describir, resumir o extraer informacion de capturas y documentos escaneados.
-- Experimentacion en investigacion: util para estudiar comportamiento de modelos abliterated, sesgos y robustez en entornos controlados.
-- Traduccion y generacion multilingue: con soporte para varios idiomas, aunque la calidad por idioma no esta documentada.
+- Investigación en seguridad y alineamiento: el modelo sirve como banco de pruebas para estudiar comportamientos sin capas de rechazo, comparando respuestas frente a versiones alineadas del mismo modelo base.
+- Generación de código en local en Apple Silicon: con 30,45 GiB en 4-bit y tool calling preservado, puede integrarse en flujos de desarrollo en Macs de 48 GB+ para autocompletado y refactorización sin depender de la nube.
+- Asistentes multimodales de escritorio: el procesador de imagen/vídeo permite describir capturas, diagramas o vídeos en aplicaciones locales de Mac.
+- Procesamiento de documentos con imágenes: extracción y resumen de información de PDFs escaneados o capturas combinando visión y contexto conversacional.
+- Evaluación de cuantización: comparar el rendimiento de la versión MLX-4bit frente a BF16 y GGUF del mismo modelo para decidir el formato de despliegue en producción.
+- Generación creativa sin filtros editoriales: escritura de ficción o guiones que aborden temas sensibles sin rechazos, con moderación externa añadida por la aplicación.
+- Pipelines de agentes con herramientas: al conservar el soporte de function calling y MTP, puede usarse en agentes locales que encadenan llamadas a herramientas con latencia reducida gracias a la decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados corresponden al modelo base BF16, no a esta cuantizacion 4-bit:
-
-| Benchmark | Version 1.3 (BF16) | Version 1.4 (BF16) |
-|---|---|---|
-| Tool-Eval-Bench | 87,0% | 91,7% |
-| MMLU (aciertos/300) | 233 | 244 |
-
-No se han publicado resultados de benchmarks para la cuantizacion MLX 4-bit. El autor indica que no midio calidad de imagen ni aceleracion MTP, y que no hay mediciones de velocidad en Metal, LM Studio u oMLX.
+No se han publicado resultados de benchmarks en la información disponible para esta cuantización MLX-4bit. La model card remite a la ficha del modelo BF16 principal (`nokeepai/Qwen4-35B-A3B-Unbound`) para los 16 benchmarks BF16 emparejados, las tablas de chat en 10 idiomas y el desglose por categorías de `unboundBench v3`, pero esos datos no se incluyen en la información proporcionada.
 
 ## Requisitos de hardware
 
-- Peso completo de la cuantizacion: 32,65 GB, mas memoria para sistema operativo, contexto y buffers.
-- VRAM/unified memory estimada: por encima de 32,65 GB; se recomienda al menos 48 GB de memoria unificada para contexto comodo.
-- Hardware objetivo: Apple silicon (Mac con memoria unificada suficiente); no esta pensado para GPU NVIDIA.
-- No cabe en GPUs de consumo con 8-16 GB; requiere equipos Apple de gama alta.
-- Despliegue: mlx-vlm (`python -m mlx_vlm.generate`), con soporte de Qwen4; el autor menciona LM Studio y oMLX como runners, sin mediciones.
-- Latencia y throughput: no disponibles (las pruebas se hicieron en backend CPU de MLX en Linux).
-- Verificacion de integridad: `SHA256SUMS.txt` para detectar shards corruptos.
+- VRAM/memoria unificada estimada: 30,45 GiB de pesos en 4-bit; el autor recomienda Macs con 48 GB o más de memoria unificada.
+- GPU recomendadas: Apple Silicon (M-series) con 48 GB+ de memoria unificada para esta versión MLX-4bit. Para la versión BF16 (105,87 GiB) se indica 2× H100 (80 GB) o 1× H200/B200 con vLLM o Transformers.
+- ¿Cabe en GPU consumer? No aplica a GPUs NVIDIA consumer para esta versión (es formato MLX para Apple Silicon); la versión GGUF (23,8–55,9 GiB según cuantización) está orientada a otros runtimes.
+- Opciones de despliegue: `mlx-vlm` (runtime verificado para esta versión), `mlx`; para BF16, vLLM y Transformers; para GGUF, llama.cpp/Ollama (según el repo hermano GGUF).
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Formato / hardware | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-MLX-4bit | 35B totales / 3B activos | no disponible | Apache 2.0 | MLX 4-bit, 6-bit, 8-bit | Este modelo; uncensored, multimodal |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B / 3B | no disponible | Apache 2.0 | BF16, GGUF, FP8, NVFP4 | Version sin cuantizar del mismo autor |
-| Qwen4-35B-A3B (original) | 35B / 3B | no disponible | no disponible | no disponible | Modelo base de Alibaba, alineado |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la informacion proporcionada.
+| Qwen4-35B-A3B-Unbound-MLX-4bit (este) | 35B totales / ~3B activos | no disponible | MLX 4-bit, Apple Silicon 48 GB+ | Apache-2.0 + NOTICE | Sin capas de rechazo; visión y MTP intactos |
+| Qwen4-35B-A3B-Unbound (BF16) | 35B totales / ~3B activos | no disponible | BF16, 2× H100 / H200 / B200 | Apache-2.0 + NOTICE | Mismo modelo sin cuantizar, 105,87 GiB |
+| Qwen4-35B-A3B-Unbound-GGUF | 35B totales / ~3B activos | no disponible | GGUF 23,8–55,9 GiB | Apache-2.0 + NOTICE | Mismo modelo para llama.cpp/Ollama |
+| Qwen/Qwen4-35B-A3B (original) | 35B totales / ~3B activos | no disponible | BF16 | no disponible | Modelo base con alineamiento de seguridad estándar |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": puede responder a peticiones daninas; el propio autor recomienda moderacion independiente y aprobacion para efectos secundarios.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; sin datos especificos de esta cuantizacion.
-- La cuantizacion 4-bit puede degradar calidad respecto a BF16; no hay benchmarks que lo cuantifiquen.
-- Sin mediciones de velocidad en Apple Metal: el rendimiento real en Mac no esta verificado.
-- Longitud de contexto no documentada; limita el diseno de aplicaciones con ventanas largas.
-- Idiomas soportados no listados oficialmente; calidad por idioma desconocida.
-- Licencia Apache 2.0 con termino de atribucion para uso alojado; revisar LICENSE y NOTICE antes de produccion.
-- El recuento de parametros (35B/3B) procede del nombre y no esta verificado; no inferir VRAM del tamano del repo (139,1 GB incluye todas las variantes).
-- Requiere runner con soporte Qwen4 (mlx-vlm reciente); entornos antiguos pueden fallar.
-- Posibles errores de carga de shards (`invalid data offsets`); verificar con SHA256SUMS.txt.
+- El modelo sigue instrucciones dañinas: la propia model card advierte que responde directamente a prompts sensibles o dañinos sin rechazos por capas. Es obligatorio añadir moderación y controles de aprobación independientes antes de exponerlo a usuarios finales o conectar herramientas.
+- Sesgos conocidos: no disponibles en la información proporcionada; al ser un modelo sin alineamiento de seguridad, es previsible que amplifique sesgos y contenido dañino presentes en los datos de entrenamiento.
+- Riesgo de alucinación: no cuantificado en la información disponible; como todo LLM, puede generar contenido plausible pero incorrecto, especialmente en tareas factuales.
+- Limitaciones de contexto e idioma: la longitud de contexto no está disponible; los idiomas declarados son inglés, chino y multilingüe, con pruebas en vivo solo en inglés, alemán y ruso. El rendimiento en español no está verificado.
+- Licencia: Apache-2.0 permite uso comercial, pero exige conservar el archivo NOTICE (Apache-2.0 §4(d)); para APIs alojadas se solicita atribución a "Qwen4-35B-A3B-Unbound v2.0 by nokeep (https://nokeep.ai)".
+- Caveat de producción: los algoritmos de edición de pesos y datasets son propietarios y no se publican, lo que dificulta auditar el origen de los comportamientos del modelo. El recuento de parámetros del nombre no está verificado.
+- El repo completo ocupa 165,9 GB, aunque los pesos MLX-4bit son 30,45 GiB; hay que descargar solo los archivos necesarios.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
-- Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Variante MLX 6-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-6bit
-- Variante MLX 8-bit: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-8bit
-- Variante GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
-- Variante FP8: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-FP8
-- Variante NVFP4: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-NVFP4
-- Variante LoRA: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-LoRA
-- Informe de benchmarks: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/BENCHMARKS.md
-- Changelog: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound/blob/v1.4/docs/CHANGELOG.md
-- Guia de actualizacion: docs/UPGRADE.md
-- Lista SHA-256: SHA256SUMS.txt
-- Ajustes de chat (SillyTavern): sillytavern_qwen4_unbound_v1_4.json
-- Sitio del autor: https://nokeep.ai/labs/models/qwen4-unbound/
+- Hugging Face (esta cuantización): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit
+- Modelo base BF16: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
+- Repo GGUF: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Sitio de nokeep labs: https://nokeep.ai/
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Checksums SHA-256: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-MLX-4bit/blob/main/SHA256SUMS.txt

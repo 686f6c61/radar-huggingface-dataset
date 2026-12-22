@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Este repositorio contiene una colección de cuantizaciones GGUF estáticas del modelo Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1, publicado originalmente por el colectivo OBLITERATUS. Se trata de una variante "abliterated" (también llamada "obliterated") del Qwen2.5-7B-Instruct de Alibaba, en la que se han eliminado o atenuado las direcciones de rechazo del espacio de activaciones para reducir la reticencia del modelo ante ciertas peticiones. El trabajo de cuantización lo firma mradermacher, un conocido publicador de quants GGUF en Hugging Face.
+Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-GGUF es la version cuantizada en formato GGUF del modelo OBLITERATUS/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1, una variante "abliterated" (con las direcciones de rechazo eliminadas del espacio de activaciones) del Qwen2.5-7B-Instruct de Alibaba. La cuantizacion la ha realizado el usuario mradermacher, que publica un conjunto de ficheros GGUF con distintos niveles de compresion para facilitar la inferencia local en CPU y GPU.
 
-El modelo subyacente es un transformer decoder-only de 7.615.616.512 parámetros (aproximadamente 7,6 mil millones) basado en la arquitectura Qwen2.5, con la misma tokenización y ventana de contexto que el modelo original de Alibaba. Al estar derivado de Qwen2.5-7B-Instruct, hereda las capacidades conversacionales, de generación de código y de soporte multilingüe del modelo base, aunque la modificación de rechazo puede alterar el comportamiento en dominios sensibles.
+El modelo base conserva la arquitectura transformer densa de Qwen2.5-7B-Instruct, con 7.615.616.512 parametros en pesos completos (segun metadatos del Hub) y fue ajustado para instrucciones. La modificacion "abliterated" busca reducir los comportamientos de rechazo del modelo original sin necesidad de reentrenamiento completo, lo que resulta relevante para aplicaciones de investigacion sobre seguridad, alineacion y evaluacion de sesgos.
 
-La relevancia de esta ficha radica en que ofrece un formato práctico (GGUF) para ejecutar localmente un modelo de 7B con distintos niveles de compresión, desde Q2_K (3,1 GB) hasta f16 (15,3 GB), pasando por las recomendadas Q4_K_M (4,8 GB) y Q8_0 (8,2 GB). Es útil para quienes necesitan desplegar el modelo en hardware de consumo o en entornos con llama.cpp/Ollama, pero conviene tener presente que la licencia es "other" y que el modelo base arrastra las condiciones de Qwen.
+La relevancia practica de esta ficha radica en que ofrece una via de despliegue local sencilla (via llama.cpp, Ollama o LM Studio) de una variante modificada de un modelo de 7B ampliamente utilizado, con licencia Apache 2.0 heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
+| Arquitectura | Transformer denso (derivado de Qwen2.5-7B-Instruct) |
 | Parametros totales | 7.615.616.512 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (heredada de Qwen2.5-7B-Instruct) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | ingles (segun model card); el modelo base Qwen2.5 soporta multiples idiomas, pero no se detalla en esta ficha |
-| Licencia | other (enlaza a la licencia de Qwen/Qwen2.5-7B-Instruct) |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo original esta en BF16 |
+| Idiomas soportados | Ingles (segun la model card; no se detallan otros) |
+| Licencia | Apache 2.0 (heredada del modelo base Qwen2.5-7B-Instruct) |
+| Formato de pesos | GGUF (cuantizaciones estaticas) y BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de la familia Qwen2.5, con 7,6 mil millones de parametros. La variante "OBLITERATED" procede de un proceso de abliteration aplicado sobre Qwen2.5-7B-Instruct: se identifican las direcciones de activacion asociadas al rechazo y se proyectan fuera del espacio de pesos/activaciones para que el modelo deje de negarse a responder ciertas peticiones. No se dispone en la informacion proporcionada de detalles sobre el dataset de entrenamiento original de Qwen2.5, el numero de tokens, ni sobre si hubo RLHF/DPO en esta variante concreta; se sabe que Qwen2.5-7B-Instruct fue entrenado por Alibaba con datos multilingues y ajuste por instrucciones, pero esos datos no se detallan aqui.
+El modelo subyacente es Qwen2.5-7B-Instruct, un transformer denso de 7.6 mil millones de parametros desarrollado por Alibaba y ajustado para seguir instrucciones. La variante OBLITERATED aplica una tecnica de "abliteration" que consiste en identificar y eliminar las direcciones de activacion asociadas al rechazo (refusal directions) en las capas del modelo, de modo que el modelo deja de negarse a responder a ciertas peticiones que el modelo original rechazaria.
 
-La innovacion tecnica de este repositorio no esta en la arquitectura, sino en el empaquetado: mradermacher genera cuantizaciones GGUF estaticas (sin imatrix) a partir del checkpoint BF16 de OBLITERATUS, con una version separada de quants ponderados/imatrix en otro repositorio. El proceso de cuantizacion sigue el pipeline habitual de llama.cpp, con tipos K-quant y IQ-quant. No se documentan tecnicas adicionales como decodificacion especulativa o atencion lineal en esta ficha.
+No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF, DPO u otras tecnicas de alineacion en el modelo base. La cuantizacion GGUF realizada por mradermacher es estatica (static quants), sin usar imatrix; existe una version alternativa con cuantizaciones ponderadas por imatrix publicada en otro repositorio del mismo autor.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, heredada de Qwen2.5-7B-Instruct.
-- Razonamiento y resolucion de problemas de complejidad media, propio de un modelo de 7B.
-- Generacion de codigo y soporte de lenguajes de programacion habituales (capacidad heredada del base).
-- Matematicas basicas e intermedias.
-- Soporte de tool calling / function calling (heredado de Qwen2.5-Instruct, aunque no se verifica en esta ficha).
-- Capacidades multilingues del modelo base Qwen2.5 (no detalladas en la informacion proporcionada).
-- Comportamiento "abliterated": menor tendencia al rechazo ante peticiones que el modelo original rechazaria.
-- No se documentan capacidades de vision, audio ni modo thinking en esta ficha.
+- Generacion de texto conversacional en ingles, heredada del ajuste de instrucciones de Qwen2.5-7B-Instruct.
+- Razonamiento y resolucion de problemas de forma general, con la caveat de que la abliteration puede afectar al rendimiento en tareas que requieren rechazo de contenido.
+- Generacion de codigo y matematicas (capacidades heredadas del modelo base, no verificadas en la informacion proporcionada para esta variante).
+- Soporte de conversaciones multi-turno mediante el formato de chat de Qwen2.5.
+- Capacidad de ejecucion local en hardware de consumo gracias a las cuantizaciones GGUF.
+- No se documenta en la informacion proporcionada soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo: con la cuantizacion Q4_K_M (4,8 GB) el modelo cabe en GPUs de consumo de 8 GB o en CPU con RAM suficiente, lo que permite ejecutar un 7B conversacional sin conexion.
-- Prototipado rapido de asistentes conversacionales: usar Q8_0 (8,2 GB) en una RTX 4090 o A100 para obtener la mejor calidad dentro de los quants disponibles y validar flujos multi-turno antes de pasar a produccion.
-- Investigacion sobre alineacion y rechazo: la variante abliterated permite estudiar como cambia el comportamiento del modelo al eliminar direcciones de rechazo, comparando respuestas con el Qwen2.5-7B-Instruct original.
-- Generacion de codigo en entornos controlados: integrable en pipelines locales con llama.cpp para autocompletado o generacion de fragmentos, siempre con revision humana.
-- Filtrado y reescritura de texto: tareas de resumen, parafraseo o clasificacion en lotes usando la cuantizacion Q2_K (3,1 GB) cuando el hardware es muy limitado y la calidad no es critica.
-- Educacion y experimentacion: servir el modelo con Ollama o llama.cpp en un portatil con GPU integrada para practicar tecnicas de prompting y evaluacion de modelos.
-- Evaluacion de cuantizaciones: comparar la degradacion de calidad entre Q2_K, Q4_K_M y Q8_0 sobre el mismo checkpoint para decidir el equilibrio tamano/calidad en un despliegue concreto.
+- Investigacion sobre seguridad y alineacion: el modelo permite estudiar el efecto de la abliteration en el comportamiento de rechazo, comparando respuestas con el Qwen2.5-7B-Instruct original en entornos controlados de laboratorio.
+- Evaluacion de sesgos y robustez: util para probar como cambia la respuesta del modelo ante prompts sensibles tras eliminar las direcciones de rechazo, en el marco de auditorias de modelos.
+- Despliegue local en estaciones de trabajo: las cuantizaciones Q4_K_M (4.8 GB) o Q5_K_M (5.5 GB) permiten ejecutar el modelo en GPUs de consumo como RTX 3060, RTX 4060 o superiores mediante llama.cpp u Ollama.
+- Prototipado rapido de asistentes conversacionales en ingles: el modelo puede usarse en entornos de desarrollo para generar respuestas de chat sin depender de APIs externas.
+- Experimentos academicos de interpretabilidad: la variante abliterated facilita estudiar las representaciones internas relacionadas con el rechazo en modelos de lenguaje.
+- Generacion de texto en pipelines offline: integrable en herramientas locales de procesamiento de lenguaje natural donde no se requiere conexion a internet.
 
 ## Benchmarks y rendimiento
 
@@ -54,44 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano del fichero GGUF mas overhead de contexto):
-  - Q2_K: ~3,1 GB de pesos; ~4 GB de VRAM total con contexto moderado.
-  - Q4_K_M: ~4,8 GB de pesos; ~6-7 GB de VRAM total.
-  - Q8_0: ~8,2 GB de pesos; ~9-10 GB de VRAM total.
-  - f16: ~15,3 GB de pesos; ~16-17 GB de VRAM total.
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M y Q8_0; RTX 4090 para f16; A100/H100 para despliegues con mayor concurrencia o contexto largo.
-- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 en tarjetas de 8-12 GB; f16 requiere 16 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; el repo original en BF16 usa transformers.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: aproximadamente 3.1 GB (Q2_K), 4.8 GB (Q4_K_M), 5.5 GB (Q5_K_M), 8.2 GB (Q8_0) y 15.3 GB (f16), mas overhead de contexto y KV cache.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100. Las cuantizaciones Q4 y Q5 caben en GPUs de consumo de 8 GB o mas.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM usando cuantizaciones Q4 o inferiores; en CPU con RAM suficiente tambien es viable.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. El modelo base en BF16 puede servirse con vLLM o TGI, aunque esta ficha se centra en el formato GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1 (este, GGUF) | 7,6B | no disponible | other | GGUF | Variante abliterated, cuantizada por mradermacher |
-| Qwen2.5-7B-Instruct (original) | 7,6B | no disponible | Qwen license | safetensors, GGUF | Modelo base sin modificacion de rechazo |
-| OBLITERATUS/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1 | 7,6B | no disponible | other | BF16 safetensors | Checkpoint original sin cuantizar |
+| Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-GGUF (este) | 7.6B | No disponible | Apache 2.0 | GGUF | Variante abliterated cuantizada |
+| Qwen2.5-7B-Instruct (original) | 7.6B | No disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Modelo base sin modificacion de rechazo |
+| Qwen2.5-7B-Instruct-GGUF (mradermacher u otros) | 7.6B | No disponible | Apache 2.0 | GGUF | Cuantizaciones del modelo original sin abliteration |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparativa se limita a parametros, licencia y formato.
+No se dispone de datos comparativos de rendimiento en benchmarks entre estas variantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration reduce los rechazos del modelo, lo que puede producir respuestas inapropiadas, inseguras o no alineadas en dominios sensibles; no es recomendable para aplicaciones de cara al publico sin filtros adicionales.
-- Riesgo de alucinacion propio de un modelo de 7B; la cuantizacion agresiva (Q2_K, Q3_K_S) puede incrementar la incoherencia.
-- La model card solo declara ingles como idioma; el soporte multilingue del base Qwen2.5 no se verifica en esta ficha.
-- Licencia "other" que enlaza a la licencia de Qwen2.5-7B-Instruct; es imprescindible revisar las condiciones de uso comercial del modelo base antes de desplegar.
-- El repositorio incluye unicamente cuantizaciones estaticas; para quants ponderados/imatrix hay que acudir al repositorio i1-GGUF del mismo autor.
-- No se documentan garantias de calidad ni evaluaciones formales de la variante abliterated frente al original.
-- El tamano del repo (68,1 GB) refleja la suma de todos los quants; descargar solo el fichero necesario.
+- La abliteration elimina mecanismos de rechazo del modelo, lo que puede provocar respuestas a peticiones que el modelo original rechazaria; debe usarse con cautela en produccion y en entornos no controlados.
+- Riesgo de alucinacion presente, como en cualquier modelo de 7B; la modificacion de rechazo no mitiga este problema.
+- La model card solo declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta verificado.
+- La licencia Apache 2.0 se hereda del modelo base, pero la model card indica "license: other" con enlace a la licencia de Qwen2.5-7B-Instruct; conviene revisar los terminos exactos antes de uso comercial.
+- La cuantizacion Q3_K_M se marca como "lower quality" en la tabla del autor; para produccion se recomienda Q4_K_M o superior.
+- No se documentan capacidades de tool calling, agentes ni vision en esta variante.
+- El repositorio ocupa 68.1 GB en total por incluir todas las cuantizaciones; descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-GGUF
-- Modelo base (checkpoint BF16): https://huggingface.co/OBLITERATUS/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1
-- Quants ponderados/imatrix: https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-i1-GGUF
+- Hugging Face (este modelo): https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-GGUF
+- Modelo base: https://huggingface.co/OBLITERATUS/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-i1-GGUF
 - Pagina de resumen del autor: https://hf.tst.eu/model#Qwen2.5-7B-Instruct-OBLITERATED-BF16-v1-GGUF
-- Licencia del modelo base Qwen2.5-7B-Instruct: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de quants de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Licencia del modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct/blob/main/LICENSE
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

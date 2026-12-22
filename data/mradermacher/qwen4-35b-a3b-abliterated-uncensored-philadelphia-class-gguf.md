@@ -2,89 +2,93 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF` es una cuantizacion en formato GGUF, generada por mradermacher, del modelo base `PhillyLabs/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS`. El modelo original pertenece a la familia Qwen4 en su variante MoE (mixture-of-experts) con 35B parametros totales y 3B parametros activos, segun el propio identificador del repositorio. Se trata de una variante "abliterated" y "uncensored", es decir, con reduccion deliberada de rechazos (refusal reduction) respecto al modelo original.
+Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF es una colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo base PhillyLabs/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS. El modelo original es una variante "abliterated" y "uncensored" de Qwen4, una arquitectura Mixture-of-Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, según la nomenclatura del identificador. El proceso de abliteración busca reducir los rechazos (refusals) del modelo ajustando los pesos para eliminar direcciones de activación asociadas a comportamientos de negativa.
 
-El repositorio publica un unico archivo cuantizado en precision f16 del proyector multimodal (`mmproj-f16.gguf`, 1,0 GB), etiquetado como "multi-modal supplement" en la model card. El tamano total del repositorio es de 1,5 GB, por lo que los quants de los pesos del modelo principal no aparecen publicados en el momento de la consulta, a pesar de que la model card lista una bateria de tipos de cuantizacion previstos (Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS y x-f16).
+El repositorio proporciona únicamente pesos cuantizados en formato GGUF para su uso con llama.cpp y herramientas compatibles, junto con ficheros mmproj (proyección multimodal) en Q8_0 y f16, lo que indica que el modelo base tiene capacidades multimodales (visión). El modelo está etiquetado como multilingüe solo en inglés ("en") y se publica bajo licencia Apache 2.0. Su relevancia radica en ofrecer una alternativa local y sin filtros de rechazo para desarrolladores que necesitan ejecutar un MoE multimodal de gran tamaño en hardware de consumo mediante cuantización agresiva (desde Q2_K de 25,7 GB).
 
-Su relevancia es limitada pero concreta: sirve como puente para ejecutar un modelo MoE multimodal de la familia Qwen4 en llama.cpp y entornos compatibles con GGUF, con la particularidad de que el modelo base ha sido modificado para reducir rechazos. La licencia declarada es Apache-2.0 y el idioma soportado declarado es unicamente ingles.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), multimodal; segun tags del repo |
-| Parametros totales | 35B (segun el identificador del modelo; recuento no verificado) |
-| Parametros activos | 3B (segun el identificador del modelo; recuento no verificado) |
+| Arquitectura | Mixture-of-Experts (MoE), transformer multimodal (según tags: qwen4_moe, multimodal) |
+| Parámetros totales | 56.376.690.560 (metadatos del Hub); 35B según nombre del modelo |
+| Parámetros activos | 3B (según nomenclatura A3B; no confirmado en la model card) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Listados en la model card: x-f16, Q4_K_S, Q2_K, Q8_0, Q6_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_M, Q5_K_S, Q5_K_M, IQ4_XS. Publicado en el repo: mmproj-f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base en transformers/bf16 |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (inglés) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); el modelo base en formato transformers/bf16 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base es un Qwen4 MoE multimodal con 35B parametros totales y 3B activos, etiquetado con los tags `qwen4_moe`, `mixture-of-experts` y `multimodal`. El repositorio actual es una conversion a GGUF del modelo base `PhillyLabs/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS`, realizada por mradermacher con `convert_type: hf` y `quantize_version: 2`.
+El modelo base emplea una arquitectura Mixture-of-Experts de tipo Qwen4, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura del identificador. Los tags confirman que se trata de un modelo multimodal con capacidad de procesamiento de texto e imagen (los ficheros mmproj son la proyección visual necesaria para llama.cpp). La variante "ABLITERATED-UNCENSORED" indica que se ha aplicado una técnica de abliteración sobre los pesos del modelo original para reducir la probabilidad de respuestas de rechazo, aunque no se documenta la metodología exacta ni el volumen de datos de entrenamiento.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas especificas del modelo base. La unica modificacion destacable documentada es la naturaleza "abliterated" y "uncensored" del modelo base, orientada a la reduccion de rechazos (refusal reduction), junto con la publicacion de un proyector multimodal (`mmproj-f16.gguf`) que habilita el procesamiento de imagenes en llama.cpp.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de alineación (RLHF/DPO) ni innovaciones técnicas específicas más allá de la propia arquitectura MoE y la modificación por abliteración. El proceso de cuantización realizado por mradermacher es estático (static quants), sin imatrix, y se ofrece una versión alternativa con cuantizaciones ponderadas/imatrix en el repositorio i1-GGUF.
 
 ## Capacidades
 
-- Generacion de texto en ingles.
-- Capacidad multimodal declarada (tag `multimodal` y archivo `mmproj-f16.gguf` como "multi-modal supplement"), lo que sugiere soporte de entrada de imagen.
-- Razonamiento y generacion de codigo: no documentado en la informacion disponible; el modelo pertenece a la familia Qwen4, pero no se confirma ninguna capacidad concreta.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
-- Modo "thinking" o etiquetas think: no disponible.
-- Reduccion de rechazos (refusal reduction) por la modificacion abliterated del modelo base.
+- Generación de texto conversacional (tag: conversational).
+- Razonamiento y generación de código (capacidades inferidas del modelo base Qwen4; no detalladas en la model card).
+- Procesamiento multimodal: los ficheros mmproj indican soporte de entrada de imágenes (visión).
+- Reducción de rechazos (refusal-reduction) mediante abliteración: el modelo tiende a responder a solicitudes que el modelo original rechazaría.
+- Compatibilidad con llama.cpp y endpoints compatibles (tag: endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitado a inglés según el campo language.
+- Modo de razonamiento explícito (etiquetas think): no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE multimodal en llama.cpp: el archivo `mmproj-f16.gguf` permite cargar el proyector visual junto a los quants del modelo principal para tareas de descripcion de imagenes o preguntas sobre imagenes en equipos locales, siempre que se descarguen tambien los quants de pesos del modelo base (no presentes en este repo).
-- Evaluacion de modelos abliterated en investigacion de seguridad: util para estudiar el efecto de la reduccion de rechazos sobre tasas de cumplimiento, alucinacion y calidad en tareas de generacion en ingles.
-- Prototipado de asistentes conversacionales en ingles sin restricciones de contenido: el modelo base esta disenado para reducir rechazos, lo que puede interesar en entornos de investigacion controlados.
-- Integracion en pipelines con llama.cpp u Ollama: el formato GGUF permite desplegar el modelo en servidores con CPU o GPU consumer, siempre que se disponga de los quants de pesos completos.
-- Benchmarking de cuantizaciones: el repositorio permite comparar el impacto de distintas cuantizaciones (Q2_K a Q8_0) sobre la calidad del modelo, aunque en el momento de la consulta solo se publica el proyector multimodal.
-- Experimentacion con modelos MoE de gran tamano en hardware limitado: con 3B parametros activos, el modelo puede ejecutarse con menor coste computacional por token que un modelo denso de 35B, si bien el requisito de memoria para cargar todos los expertos sigue siendo elevado.
+- Investigación sobre seguridad y alineación: el modelo permite estudiar el comportamiento de sistemas sin mecanismos de rechazo, comparando respuestas frente a la versión original para analizar cómo la abliteración afecta a la utilidad y a la seguridad.
+- Generación de contenido creativo sin restricciones: escritura de ficción, guiones o narrativa que aborde temas sensibles donde los modelos alineados suelen negarse, ejecutándose localmente en GGUF con llama.cpp.
+- Análisis de imágenes en local: gracias a los ficheros mmproj (Q8_0 o f16), el modelo puede describir o interpretar imágenes en entornos sin conexión, usando la cuantización Q4_K_M (36,7 GB) o inferior según la VRAM disponible.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantización (de Q2_K a Q8_0) para medir el impacto de la compresión en la calidad de un MoE multimodal, útil para calibrar políticas de despliegue.
+- Prototipado de asistentes conversacionales en inglés: con 3B parámetros activos, la inferencia es más rápida que un modelo denso de 35B, lo que permite servir conversaciones multi-turno en una GPU de consumo con cuantización Q4_K_S (35,3 GB).
+- Red-teaming y pruebas de robustez: los equipos de seguridad pueden usar la variante uncensored como adversario para generar prompts y respuestas que pongan a prueba los filtros de sus propios sistemas.
+- Despliegue en entornos con requisitos de soberanía de datos: al ejecutarse con llama.cpp en hardware propio, no requiere enviar datos a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El repositorio solo publica el proyector multimodal (`mmproj-f16.gguf`, 1,0 GB); los quants de pesos del modelo principal no estan presentes en el repo.
-- GPU recomendadas: no disponible. Para un MoE de 35B totales y 3B activos, el requisito de memoria vendria dominado por el peso total de los expertos, no por los activos; no se confirma ningun dato.
-- Cabe en GPU consumer: no disponible; depende del quant de pesos que se utilice (no publicado aqui).
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), y por extension Ollama o servidores compatibles con GGUF; el modelo base usa transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (según cuantización): Q2_K ~25,7 GB; Q3_K_S ~27,9 GB; Q3_K_M ~29,6 GB; Q3_K_L ~31,0 GB; IQ4_XS ~31,8 GB; Q4_K_S ~35,3 GB; Q4_K_M ~36,7 GB; Q5_K_S ~40,8 GB; Q5_K_M ~41,6 GB; Q6_K ~51,8 GB; Q8_0 ~60,4 GB. Añadir 0,7-1,0 GB si se usa la proyección multimodal (mmproj).
+- GPU recomendadas: para Q4_K_M (36,7 GB) se requiere una GPU con al menos 40-48 GB de VRAM (A100 40GB/80GB, H100, RTX A6000 48GB). Para Q2_K (25,7 GB) podría caber en una RTX 4090 24GB solo con offload parcial a CPU.
+- GPU de consumo: no cabe completo en RTX 4090 (24 GB) ni en GPUs inferiores; es posible con offload parcial a RAM del sistema (llama.cpp) a costa de latencia.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama (importando el GGUF), LM Studio y cualquier runtime compatible con GGUF; los ficheros mmproj permiten visión en llama.cpp.
+- Latencia y throughput estimados: no disponibles. Al ser un MoE con 3B parámetros activos, el throughput por token debería ser sustancialmente mayor que el de un modelo denso de 35B, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos verificados de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. La comparativa se limita a la categoria:
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF | 56,4B totales (35B/A3B según nombre) | no disponible | Apache 2.0 | GGUF | Variante abliterated/uncensored, multimodal |
+| Qwen4-35B-A3B (modelo base original) | 35B/A3B | no disponible | no disponible | transformers/bf16 | Modelo sin modificar; no disponible en la información |
+| mradermacher/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-i1-GGUF | 56,4B totales | no disponible | Apache 2.0 | GGUF (imatrix) | Misma base con cuantizaciones ponderadas/imatrix |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS (GGUF) | 35B totales / 3B activos (no verificado) | no disponible | apache-2.0 | GGUF en este repo (solo mmproj-f16 publicado) |
-| Modelo base PhillyLabs/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS | 35B totales / 3B activos (no verificado) | no disponible | apache-2.0 | transformers/bf16 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos alternativos en la información proporcionada, por lo que no es posible establecer una comparativa de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El repositorio solo publica el proyector multimodal (`mmproj-f16.gguf`); sin los quants de pesos del modelo principal no es posible ejecutar el modelo completo desde este repo.
-- Modelo "abliterated" y "uncensored": la reduccion de rechazos puede aumentar la probabilidad de generar contenido danino, sesgado o inapropiado; requiere filtros y politicas de uso en produccion.
-- Idioma limitado al ingles (`language: en`); no se garantiza un rendimiento adecuado en castellano u otros idiomas.
-- Los parametros (35B totales, 3B activos) provienen del identificador del modelo y no han sido verificados; no deben usarse para estimar VRAM sin comprobacion.
-- No hay datos de benchmarks, contexto, entrenamiento ni evaluaciones de seguridad publicados en la informacion disponible.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base modificado (abliterated) puede conllevar riesgos legales y reputacionales que deben evaluarse antes de su despliegue.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; en modelos abliterated suele ser relevante y debe medirse en el caso de uso concreto.
+- La abliteración reduce los rechazos, lo que implica un mayor riesgo de generar contenido dañino, ilegal o sesgado; no debe desplegarse en producción orientada al público sin filtros adicionales.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; los modelos abliterated pueden degradar la calidad en tareas que dependen de la alineación original.
+- Idiomas: solo inglés según los metadatos; el rendimiento en castellano no está garantizado.
+- Longitud de contexto: no disponible; no se puede planificar el uso en tareas de contexto largo sin verificar el modelo base.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y la cadena de derivación deben cumplir también con sus términos; verificar la licencia del modelo original de Qwen4.
+- Los cuantizados Q2_K y Q3_K tienen pérdida de calidad significativa; para producción se recomienda Q4_K_M o superior, lo que eleva los requisitos de VRAM por encima de 36 GB.
+- El repositorio ocupa 413 GB en total; la descarga selectiva de un único fichero GGUF es imprescindible.
+- No hay información sobre tool calling, agentes ni modo de razonamiento; no asumir estas capacidades sin pruebas.
+- Los ficheros mmproj son necesarios para visión; sin ellos, el modelo funciona solo con texto.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF
 - Modelo base: https://huggingface.co/PhillyLabs/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS
-- Pagina de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-i1-GGUF
+- Página de descargas del autor: https://hf.tst.eu/model#Qwen4-35B-A3B-ABLITERATED-UNCENSORED-PHILADELPHIA-CLASS-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

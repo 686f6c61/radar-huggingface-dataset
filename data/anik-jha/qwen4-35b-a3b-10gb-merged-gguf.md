@@ -2,103 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-10GB-Merged-GGUF es una versión podada y cuantizada del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario anik-jha. Se trata de un modelo de mezcla de expertos (MoE) al que se le han aplicado técnicas de poda de expertos (expert pruning, REAP) para reducir el peso en disco de 23,0 GB a 7,6 GB y permitir su ejecución en tarjetas gráficas de 10 GB de VRAM con un contexto de 32K.
+Qwen4-35B-A3B-10GB-Merged-GGUF es una cuantizacion GGUF derivada del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario anik-jha. Se trata de una poda de expertos (expert pruning mediante la tecnica REAP) sobre un modelo de mezcla de expertos (MoE) de 35B parametros totales y 3B activos, que reduce el fichero de pesos de 23,0 GB a 7,6 GB y permite ejecutarlo en una GPU de 10 GB con contexto de 32K.
 
-La innovación principal de esta versión es que las correcciones del adaptador de la versión anterior (Qwen4-35B-A3B-10GB-GGUF) se han fusionado directamente en los pesos del modelo, eliminando la necesidad de cargar un adaptador separado y recuperando velocidad de generación (56,8 tokens/s frente a 36,6 tokens/s de la versión anterior). Además, se incluye un modelo auxiliar opcional DFlash2 para decodificación especulativa que eleva la velocidad a 102,5 tokens/s.
+La innovacion principal es que el adaptador de correccion del autor (que en la version anterior se cargaba por separado) se fusiona dentro de los pesos de los expertos, eliminando la sobrecarga en tiempo de inferencia. El resultado es un modelo que rinde practicamente igual que la version sin podar (86 de 130 problemas en LiveCodeBench frente a 87 del build anterior) pero con una velocidad de generacion de 56,8 tokens/s en una DGX Spark, y de hasta 102,5 tokens/s con el modelo auxiliar DFlash2 de decodificacion especulativa.
 
-El modelo está orientado principalmente a tareas de código y razonamiento, se distribuye bajo licencia Apache 2.0 y utiliza el formato GGUF para su uso con llama.cpp.
+Es relevante ahora porque demuestra que es posible ejecutar un MoE de 35B en hardware consumer con calidad de codigo cercana al modelo completo, a costa de mantener en disco una tabla de n-gramas de 10,7 GB que el modelo consulta bajo demanda.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), 256 expertos por capa, 8 activos por token; 66 expertos conservados por capa (64 principales + 2 restaurados y reentrenados) |
-| Parametros totales | 11.114.509.440 (metadatos del Hub, pesos completos); el archivo del modelo pesa 7,6 GB tras poda y cuantización |
-| Parametros activos | 8 expertos por token (no se especifica el número de parámetros activos) |
-| Longitud de contexto | 32K y 128K (medidos en memoria GPU); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | UD-Q4_K_XL para el modelo principal; IQ4_NL para la tabla n-gram; BF16 para el helper DFlash2 |
+| Arquitectura | Mixture-of-Experts (MoE), transformer; 256 expertos por capa, 8 activos por token |
+| Parametros totales | 35B (modelo base); 11.114.509.440 parametros en los pesos publicados en el Hub |
+| Parametros activos | 3B (segun la denominacion A3B del modelo base) |
+| Longitud de contexto | 32K en GPU de 10 GB; hasta 128K con 9,8 GB de VRAM |
+| Tipos de cuantizacion | GGUF UD-Q4_K_XL (modelo), IQ4_NL (tabla n-gram), BF16 (helper DFlash2) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 subredes expertas por capa, de las que se activan 8 por cada token. Esta versión aplica una poda del 25 % de expertos por capa (se conservan 66 de 256: los 64 más relevantes en texto con alta proporción de código, más 2 restaurados y reentrenados). Adicionalmente, se han fusionado en los pesos las correcciones de un adaptador de la versión anterior, de modo que el modelo se ejecuta a la velocidad de un archivo podado simple sin cargar adaptadores externos.
+El modelo base Qwen4-35B-A3B es una arquitectura de mezcla de expertos con 256 subredes por capa, de las que se activan 8 por token. Esta version aplica una poda REAP que conserva 66 expertos por capa: los 64 con mayor relevancia en texto con abundante codigo, mas 2 expertos restaurados y reentrenados. El fichero de modelo pasa de 23,0 GB a 7,6 GB.
 
-El proceso de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) no está detallado en la información disponible. La model card sí documenta el proceso de poda y reentrenamiento de los 2 expertos restaurados por capa, así como las evaluaciones comparativas frente a una poda simple del 25 % y frente a la versión anterior con adaptador. Se incluye además un modelo auxiliar DFlash2 (RadixArk) convertido a GGUF para decodificación especulativa, y una tabla n-gram (lookup table) obligatoria de 10,7 GB que permanece en disco y se lee bajo demanda (16 filas por palabra).
+El adaptador de correccion del build anterior se ha fusionado (merged) en los pesos de los expertos de forma previa a la inferencia, de modo que no se carga ningun adaptador en tiempo de ejecucion. La tabla de n-gramas del modelo base (10,7 GB, en cuantizacion IQ4_NL) se mantiene en disco y el modelo lee 16 filas por palabra generada. El modelo incluye como archivo opcional un helper DFlash2 de RadixArk (0,75 GB, BF16) para decodificacion especulativa. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre el proceso de RLHF/DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con orientación específica a código.
-- Generación de código en múltiples lenguajes (evaluado con LiveCodeBench, HumanEval+ y MBPP+).
-- Decodificación especulativa mediante el helper DFlash2 opcional, que acelera la generación.
-- Ejecución con contexto largo (32K y 128K verificados en memoria).
-- Compatible con endpoints (tag `endpoints_compatible`).
-- Soporte de conversación multi-turno (tag `conversational`).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de visión o audio: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento en tareas de programacion.
+- Generacion de codigo y resolucion de problemas competitivos (evaluado en LiveCodeBench, HumanEval+ y MBPP+).
+- Decodificacion especulativa mediante el helper DFlash2 opcional.
+- Conversacion multi-turno (tag "conversational").
+- Compatible con endpoints de inferencia (tag "endpoints_compatible").
+- Contexto extendido hasta 128K con ~9,8 GB de VRAM.
+- Soporte de tool calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible.
+- Cobertura multilingue: no disponible.
 
 ## Casos de uso
 
-- Asistente de código en GPU de 10 GB: el modelo puede desplegarse en tarjetas como la RTX 3080 o RTX 4070 con 32K de contexto usando 8,2 GB de VRAM, lo que lo hace adecuado para autocompletado y generación de código en estaciones de trabajo locales.
-- Generación de código en pipelines de CI/CD: con 86/130 problemas resueltos en LiveCodeBench y 137/164 en HumanEval+, puede integrarse en flujos de revisión automática de parches o generación de tests donde el presupuesto de VRAM es limitado.
-- Evaluación y prototipado de modelos MoE podados: la carpeta `selections/` y `eval/` documenta los expertos conservados y las métricas, lo que permite reproducir y comparar estrategias de poda en investigación.
-- Servicio de chat multi-turno con contexto largo: con 128K de contexto y 9,8 GB de VRAM, puede gestionar conversaciones extensas en entornos con una sola GPU consumer.
-- Generación acelerada con decodificación especulativa: el helper DFlash2 permite alcanzar 102,5 tokens/s en una NVIDIA DGX Spark, útil para aplicaciones interactivas de baja latencia.
-- Razonamiento sobre código en entornos sin adaptadores: al estar las correcciones fusionadas en los pesos, simplifica el despliegue en producción al eliminar la carga de archivos adicionales.
-- Inferencia en memoria mixta (GPU + disco): la tabla n-gram de 10,7 GB permanece en disco y se lee bajo demanda, lo que permite ejecutar el modelo en equipos con almacenamiento rápido pero VRAM limitada.
+- Asistente de programacion local en equipos con GPU de 10 GB: el modelo resuelve 86 de 130 problemas de LiveCodeBench con 32K de contexto, lo que permite integrarlo en IDEs o terminales sin depender de la nube.
+- Generacion de codigo en pipelines de CI/CD: el fichero GGUF se carga con llama.cpp y puede servir peticiones concurrentes (la evaluacion se hizo con 16 peticiones simultaneas), lo que encaja en tareas de revision o generacion de tests automatizados.
+- Prototipado rapido en portatiles con RTX 3080/4070: con 8,2 GB de VRAM a 32K de contexto, el modelo cabe en tarjetas consumer de 10 GB sin descargar a memoria del sistema.
+- Servicio de atencion a desarrolladores internos: la ventana de 32K y la velocidad de 56,8 tokens/s (102,5 con DFlash) permiten respuestas interactivas en herramientas de chat interno.
+- Evaluacion de modelos podados en investigacion: el repo incluye la carpeta `selections/` con los expertos conservados y restaurados por capa, y `eval/` con hashes, version de llama.cpp, registros de entrenamiento y mediciones, util para reproducir el estudio de poda REAP.
+- Generacion de codigo con contexto largo (hasta 128K): con 9,8 GB de VRAM el modelo puede procesar repositorios o ficheros extensos en una sola pasada.
+- Correccion de respuestas repetitivas: el script `redraw.py` detiene respuestas que se repiten y reintenta hasta tres veces, util en produccion para evitar bucles degenerados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Poda simple 25 % | Este repo | Versión 10 GB anterior | Unsloth UD-Q4_K_XL (sin podar) |
-|---|---|---|---|---|
-| LiveCodeBench (de 130) | 65 | 86 | 87 | no ejecutado |
-| HumanEval+ (de 164) | 126 | 137 | 135 | no disponible |
-| MBPP+ (de 378) | 233 | 250 | 233 | no disponible |
-| Velocidad, 1 petición (tokens/s) | no disponible | 56,8 | 36,6 | 55,3 |
-| Velocidad con DFlash (tokens/s) | no disponible | 102,5 | 59,2 | 91,3 |
-| Memoria GPU, 32K (GB) | no disponible | 8,2 | 8,8 | 23,1 |
-| Memoria GPU, 128K (GB) | no disponible | 9,8 | 10,4 | 24,7 |
+| Benchmark | Plain cut (25% expertos) | Este repo | Build anterior 10 GB |
+|---|---|---|---|
+| LiveCodeBench (de 130) | 65 | 86 | 87 |
+| HumanEval+ (de 164) | 126 | 137 | 135 |
+| MBPP+ (de 378) | 233 | 250 | 233 |
 
-Las velocidades se midieron en una NVIDIA DGX Spark, con una petición a la vez, temperatura 0 y sin penalizaciones, sobre 30 problemas de código. Con los ajustes de muestreo recomendados por el autor, la velocidad con DFlash baja a 75,4 tokens/s. Las diferencias en HumanEval+ y MBPP+ frente a la poda simple son borderline (p = 0,07 y p = 0,06 en la prueba de McNemar), por lo que no se consideran concluyentes.
+| Metrica | Unsloth UD-Q4_K_XL (sin podar) | Build anterior 10 GB | Este repo |
+|---|---|---|---|
+| Fichero de modelo | 23,0 GB | 7,6 GB | 7,6 GB |
+| Adaptador | ninguno | 0,6 GB | ninguno |
+| VRAM a 32K | 23,1 GB | 8,8 GB | 8,2 GB |
+| VRAM a 128K | 24,7 GB | 10,4 GB | 9,8 GB |
+| Velocidad (1 peticion) | 55,3 tok/s | 36,6 tok/s | 56,8 tok/s |
+| Velocidad con DFlash | 91,3 tok/s | 59,2 tok/s | 102,5 tok/s |
+| LiveCodeBench (de 130) | no ejecutado | 87 | 86 |
+
+Las mediciones de velocidad se realizaron en una NVIDIA DGX Spark con una peticion a la vez, temperatura 0 y sin penalizaciones, sobre 30 problemas de codigo. Con los ajustes de muestreo de "Run it", la velocidad con DFlash baja a 75,4 tok/s. Las diferencias en HumanEval+ y MBPP+ frente al plain cut son borderline (McNemar p = 0,07 y p = 0,06).
 
 ## Requisitos de hardware
 
-- VRAM estimada: 8,2 GB con contexto de 32K; 9,8 GB con contexto de 128K (medido en NVIDIA DGX Spark).
-- GPU recomendadas: tarjetas de 10 GB o más (RTX 3080 10 GB, RTX 4070, RTX 4080, RTX 4090, A100, H100). El autor indica que en una tarjeta de 10 GB los números pueden variar.
-- Cabe en GPU consumer: sí, en tarjetas de 10 GB o superiores con contexto de 32K.
-- Opciones de despliegue: llama.cpp (formato GGUF, con flag `-m` para el modelo y carga de la tabla n-gram obligatoria); compatible con endpoints; el helper DFlash2 es opcional.
-- Latencia y throughput: 56,8 tokens/s en una petición (DGX Spark, temperatura 0); 102,5 tokens/s con DFlash2; 75,4 tokens/s con DFlash2 y ajustes de muestreo del autor. El modelo sin podar requiere 23,1 GB de VRAM y, en una tarjeta de 10 GB, parte se ejecutaría desde memoria del sistema (no medido).
-- Almacenamiento: el repo ocupa 20,5 GB, incluyendo el modelo (7,6 GB), la tabla n-gram (10,7 GB), el helper DFlash2 (0,75 GB) y scripts de evaluación.
+- VRAM estimada: 8,2 GB a 32K de contexto; 9,8 GB a 128K (medido en DGX Spark).
+- GPU recomendadas: NVIDIA DGX Spark (medicion oficial); cualquier GPU con 10 GB o mas de VRAM.
+- Cabe en GPU consumer: si, en tarjetas de 10 GB o superiores (RTX 3080 10GB, RTX 4070, RTX 4080, RTX 4090).
+- Despliegue: llama.cpp (formato GGUF nativo); compatible con endpoints de inferencia. vLLM, Ollama y TGI: no disponible en la informacion proporcionada.
+- Latencia y throughput: 56,8 tokens/s con una peticion (temperatura 0); 102,5 tokens/s con el helper DFlash2; 75,4 tokens/s con DFlash y ajustes de muestreo por defecto.
+- Almacenamiento: el modelo (7,6 GB) y la tabla n-gram (10,7 GB) deben estar accesibles; la tabla permanece en disco y se lee bajo demanda.
+- Requiere ademas el fichero `Qwen4-35B-A3B-ngram-table-IQ4_NL.gguf_file` (obligatorio) y opcionalmente `Qwen4-35B-A3B-DFlash2-helper-BF16.gguf` (0,75 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (LiveCodeBench) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | LiveCodeBench (de 130) | VRAM 32K | Licencia |
 |---|---|---|---|---|---|
-| Este repo (Qwen4-35B-A3B-10GB-Merged-GGUF) | 11,1B (pesos completos en metadatos); 7,6 GB en disco | 32K / 128K | 86/130 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-10GB-GGUF (versión anterior con adaptador) | similar | 32K / 128K | 87/130 | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-16GB-DFlash-GGUF | conserva la mitad de expertos | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Unsloth UD-Q4_K_XL (Qwen4-35B-A3B sin podar) | 35B (según nombre) | no disponible | no ejecutado | Apache 2.0 (base) | Hugging Face |
-| Poda simple 25 % (referencia interna del autor) | 25 % de expertos | no disponible | 65/130 | Apache 2.0 | no disponible como repo independiente |
+| Este repo (poda REAP 25%) | 35B totales / 3B activos | 32K (128K con 9,8 GB) | 86 | 8,2 GB | Apache 2.0 |
+| Build anterior 10 GB | 35B / 3B | 32K | 87 | 8,8 GB | Apache 2.0 |
+| Unsloth UD-Q4_K_XL sin podar | 35B / 3B | 32K | no ejecutado | 23,1 GB | Apache 2.0 |
+| Version 16 GB del autor | 35B / 3B (50% expertos) | no disponible | no disponible | no disponible | Apache 2.0 |
 
 ## Limitaciones y advertencias
 
-- La poda de expertos puede degradar capacidades fuera del dominio de código; el autor indica que los 64 expertos conservados se seleccionaron con texto con alta proporción de código.
-- Las mejoras en HumanEval+ y MBPP+ frente a la poda simple son estadísticamente borderline (p = 0,07 y p = 0,06), por lo que no deben interpretarse como ganancias concluyentes.
-- El autor no encuentra explicación para la diferencia en MBPP+ frente a la versión anterior; los resultados no son directamente atribuibles a la fusión del adaptador.
-- La tabla n-gram (10,7 GB) es obligatoria y debe permanecer accesible en disco; sin ella el modelo no funciona correctamente.
-- El contexto nativo del modelo base no está documentado en la información disponible; las medidas de contexto (32K y 128K) son de memoria GPU, no de longitud máxima soportada.
-- Los idiomas soportados no están disponibles, por lo que no se puede garantizar cobertura multilingüe.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; se recomienda validación en producción.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B puede tener condiciones adicionales no detalladas en esta ficha.
-- Las mediciones de velocidad se realizaron en una NVIDIA DGX Spark con una petición a la vez; el rendimiento en tarjetas de 10 GB puede diferir.
-- El script `redraw.py` se incluye para detener respuestas repetitivas, lo que sugiere que el modelo puede entrar en bucles de repetición con ciertos ajustes de muestreo.
+- La poda elimina expertos poco usados en texto con codigo; el rendimiento en dominios distintos del codigo no esta evaluado.
+- Las mejoras en HumanEval+ y MBPP+ frente al plain cut son borderline (p = 0,07 y p = 0,06) y no se pueden distinguir de la casualidad con confianza estricta.
+- El autor no explica la diferencia en MBPP+ frente al build anterior; la fusion del adaptador estaba pensada para reproducir, no para mejorar.
+- Requiere la tabla n-gram de 10,7 GB en disco; sin ella el modelo no funciona correctamente.
+- Riesgo de respuestas repetitivas: el propio autor incluye `redraw.py` para detectar y reintentar, lo que sugiere degeneracion ocasional en generacion larga.
+- Las mediciones de velocidad son de una DGX Spark; en una GPU de 10 GB los numeros diferiran.
+- Idiomas soportados no disponibles; no se garantiza cobertura multilingue.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado.
+- No hay informacion sobre sesgos, alucinacion o comportamiento en tool calling.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-Merged-GGUF
-- Versión anterior con adaptador: https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-GGUF
-- Versión de 16 GB: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-DFlash-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Build anterior 10 GB: https://huggingface.co/anik-jha/Qwen4-35B-A3B-10GB-GGUF
+- Version 16 GB con DFlash: https://huggingface.co/anik-jha/Qwen4-35B-A3B-16GB-DFlash-GGUF

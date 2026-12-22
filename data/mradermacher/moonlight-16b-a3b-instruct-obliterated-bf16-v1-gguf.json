@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "mradermacher/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1 ...",
+      "url": "https://huggingface.co/mradermacher/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1-i1-GGUF/tree/main",
+      "snippet": "05.12.2026 ... Instructions to use mradermacher/Moonlight-16B-A3B-Instruct-OBLITERATED-BF16-v1-i1-GGUF with libraries, inference providers, notebooks, and ..."
+    }
+  ]
 }

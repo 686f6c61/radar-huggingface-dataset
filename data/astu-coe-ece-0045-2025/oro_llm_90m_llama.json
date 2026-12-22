@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "astu-coe-ece-0045-2025/Oro_LLM_90M_LLama",
+  "slug": "astu-coe-ece-0045-2025-oro_llm_90m_llama",
+  "author": "astu-coe-ece-0045-2025",
+  "url": "https://huggingface.co/astu-coe-ece-0045-2025/Oro_LLM_90M_LLama",
+  "created_at": "2026-12-20T04:11:44.000Z",
+  "updated_at": "2026-12-20T04:27:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 90163968,
+  "parameters_human": "90.2M",
+  "storage_bytes": 360974694,
+  "storage_human": "361 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "simorgh-lm/simorgh-100m",
+  "slug": "simorgh-lm-simorgh-100m",
+  "author": "simorgh-lm",
+  "url": "https://huggingface.co/simorgh-lm/simorgh-100m",
+  "created_at": "2026-12-22T10:31:40.000Z",
+  "updated_at": "2026-12-22T10:58:26.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "pytorch",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "pytorch",
+    "persian",
+    "farsi",
+    "gpt",
+    "from-scratch",
+    "text-generation",
+    "fa",
+    "dataset:HuggingFaceFW/fineweb-2",
+    "dataset:CohereLabs/aya_dataset",
+    "dataset:SLPL/syntran-fa",
+    "dataset:saied/Persian_Chat_Dataset",
+    "dataset:xmanii/mauxitalk-persian",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 331975889,
+  "storage_human": "332 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Simorgh (mythologie) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Simorgh_(mythologie)",
+      "snippet": "Le Simorgh (en persan : سيمرغ / Simorġ), aussi transcrit Simurgh (en moyen perse : Sênmurw), connu aussi sous le nom de Sîna-Mrû …"
+    },
+    {
+      "title": "Simurgh - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Simurgh",
+      "snippet": "References Ghahremani, Homa A. (1984). \"Simorgh — An Old Persian Fairy Tale\". Sunrise (June/July). Theosophical University Press."
+    },
+    {
+      "title": "Simorgh — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Simorgh",
+      "snippet": "Simorgh (persan : سیمرغ) est un nom propre ou un nom commun qui peut désigner : Simorgh : un oiseau fabuleux de la mythologie …"
+    },
+    {
+      "title": "Simorgh : l'oiseau immémorial de la Perse qui a vu trois mondes finir",
+      "url": "https://crieauloup.fr/legendes/simurgh/",
+      "snippet": "Dans la Conférence des oiseaux, les oiseaux du monde partent en quête de leur roi, le Simorgh, et traversent sept vallées …"
+    },
+    {
+      "title": "Quand Simorgh ...",
+      "url": "https://www.simorg.net/",
+      "snippet": "Après un voyage plein de dangers, et après avoir parcouru les sept vallées du monde, les trente survivants connurent l'ultime …"
+    }
+  ]
+}

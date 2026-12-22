@@ -2,56 +2,47 @@
 
 ## Resumen
 
-KoelLabs/xlsr-english-01 es un modelo de transcripcion fonetica (Speech2IPA) desarrollado por KoelLabs, derivado mediante fine-tuning de facebook/wav2vec2-xlsr-53-espeak-cv-ft. Su objetivo no es la transcripcion ortografica convencional, sino la prediccion de secuencias de fonemas en Alfabeto Fonetica Internacional (AFI/IPA) a partir de audio de habla inglesa, con un vocabulario de 79 simbolos. Esta disenado especificamente para modelar de forma robusta pronunciacion con acento marcado y habla con alteraciones (impaired speech), lo que lo hace util en sistemas de retroalimentacion de pronunciacion y analisis linguistico.
+KoelLabs/xlsr-english-01 es un modelo de reconocimiento automatico del habla (ASR) especializado en transcripcion fonetica mediante el Alfabeto Fonetica Internacional (IPA), desarrollado por KoelLabs. Se construye como un fine-tuning de facebook/wav2vec2-xlsr-53-espeak-cv-ft, un modelo wav2vec2 preentrenado con XLSR-53 y ajustado originalmente para reconocimiento fonetico multilingue con espeak. El modelo resultante esta orientado exclusivamente al ingles y su tarea principal es Speech2IPA: convertir audio de voz en transcripciones foneticas IPA, una capacidad relevante para evaluacion de pronunciacion, aprendizaje de idiomas y analisis fonetico.
 
-El modelo cuenta con 315.519.695 parametros (aproximadamente 316 M) y esta construido sobre la arquitectura wav2vec2, un transformer convolucional auto-supervisado para audio. Se entreno sobre aproximadamente 41 horas de audio procedente de multiples corpus (DoReCo, EpaDB, SpeechOceanNoTH, L2Arctic, L2ArcticSpontaneousSplit, Buckeye y TIMIT), lo que aporta diversidad de acentos, hablantes L2 y registros espontaneos.
-
-Su relevancia actual radica en que cubre un nicho poco atendido: la fonetizacion automatica precisa para ingles no nativo y habla atipica, tarea en la que los ASR convencionales orientados a texto fallan o pierden informacion fonetica. El acceso esta restringido (gated) en Hugging Face y la licencia es AGPL-3.0, lo que condiciona su uso en produccion.
+Con 315.519.695 parametros y un tamano de repositorio de 1,3 GB en formato safetensors, el modelo emplea una cabeza CTC sobre una arquitectura wav2vec2. Su relevancia actual radica en que cubre una tarea de nicho (transcripcion fonetica precisa en ingles) con datos de entrenamiento procedentes de corpus especializados como DoReCo, EpaDB, SpeechOceanNoTH, L2Arctic, Buckeye y TIMIT, y se distribuye bajo licencia AGPL-3.0 con acceso restringido en Hugging Face.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | wav2vec2 (transformer convolucional auto-supervisado para audio) |
-| Parametros totales | 315.519.695 (~316 M) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
+| Arquitectura | wav2vec2 (transformer convolucional + encoder transformer con cabeza CTC) |
+| Parametros totales | 315.519.695 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no especificada en la informacion proporcionada) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | ingles (en) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | safetensors |
-| Tarea | Speech2IPA (transcripcion fonetica), pipeline automatic-speech-recognition |
-| Vocabulario de salida | 79 simbolos IPA |
-| Modelo base | facebook/wav2vec2-xlsr-53-espeak-cv-ft |
-| Tamano del repo | 1,3 GB |
-| Acceso | restringido (gated), requiere aceptar condiciones |
-| Descargas | 32.998 (segun Hugging Face); ~101,5 K acumuladas segun OpenModelStats |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en wav2vec2, la arquitectura de representaciones de audio auto-supervisadas de Facebook AI, que combina un extractor de caracteristicas convolucional con un transformer que opera sobre representaciones latentes del audio. Sobre el checkpoint multilingue facebook/wav2vec2-xlsr-53-espeak-cv-ft (ya ajustado para fonetizacion con espeak) se realizo un fine-tuning especifico para ingles, orientado a predecir secuencias de simbolos IPA en lugar de texto ortografico.
+El modelo se basa en wav2vec2, una arquitectura de reconocimiento automatico del habla que combina un extractor de caracteristicas convolucional con un encoder de transformer y una cabeza de clasificacion CTC (Connectionist Temporal Classification). El modelo parte de facebook/wav2vec2-xlsr-53-espeak-cv-ft, que a su vez deriva de XLSR-53 (preentrenamiento multilingue sobre 53 idiomas) y fue ajustado para transcripcion fonetica con espeak. KoelLabs realiza un fine-tuning adicional orientado al ingles y a la salida en IPA.
 
-El entrenamiento utilizo aproximadamente 41 horas de audio agregado de siete corpus: DoReCo, EpaDB, SpeechOceanNoTH, L2Arctic, L2ArcticSpontaneousSplit, Buckeye y TIMIT. Esta composicion mezcla habla nativa y no nativa (L2Arctic), habla espontanea (Buckeye), corpus de pronunciacion de aprendices (SpeechOcean) y datos de documentacion linguistica (DoReCo), lo que explica el enfasis del modelo en acentos e inteligibilidad degradada. No se dispone de informacion sobre el numero exacto de tokens de audio, la composicion porcentual por corpus ni sobre el uso de RLHF o DPO; el modelo es un ajuste supervisado para una tarea de etiquetado secuencial (fonemas).
+Los datos de entrenamiento, segun las etiquetas del repositorio, incluyen los corpus KoelLabs/DoReCo, KoelLabs/EpaDB, KoelLabs/SpeechOceanNoTH, KoelLabs/L2Arctic, KoelLabs/L2ArcticSpontaneousSplit, KoelLabs/Buckeye y KoelLabs/TIMIT. No se dispone en la informacion proporcionada del numero exacto de tokens, horas de audio, composicion detallada del dataset ni de si se aplicaron tecnicas de RLHF o DPO (en un modelo CTC de ASR no es lo habitual). Tampoco se detallan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Transcripcion fonetica de audio en ingles a secuencias de simbolos IPA con un vocabulario de 79 simbolos.
-- Modelado robusto de pronunciacion con acento (hablantes no nativos y L2).
-- Procesamiento de habla con alteraciones o inteligibilidad reducida (impaired speech).
-- Analisis linguistico y fonetico de grabaciones, orientado a investigacion.
-- Retroalimentacion de pronunciacion en aplicaciones de aprendizaje de idiomas.
-- Entrada de audio crudo (waveform) procesada directamente por el frontend convolucional de wav2vec2.
-- No dispone de soporte documentado de tool calling, function calling, agentes, vision, audio de salida ni modo de razonamiento extendido.
+- Reconocimiento automatico del habla en ingles con salida en transcripcion fonetica IPA (Speech2IPA).
+- Transcripcion fonetica orientada a evaluacion de pronunciacion y analisis fonetico.
+- Clasificacion CTC, adecuada para alineamiento temporal implicito y transcripcion de secuencias de audio.
+- Procesamiento de audio de voz en ingles; no se indica soporte multilingue (solo en).
+- No se indica soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje generativo).
+- No se indica soporte de vision, audio generativo ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Retroalimentacion de pronunciacion en apps de aprendizaje de ingles: el modelo genera la secuencia IPA del audio del usuario, que puede compararse con la transcripcion de referencia para detectar sustituciones, omisiones o inserciones de fonemas y ofrecer correcciones concretas.
-- Evaluacion de acento y fluidez en hablantes L2: gracias al entrenamiento con L2Arctic y SpeechOcean, puede usarse para medir desviaciones foneticas respecto a una pronunciacion objetivo en examenes o plataformas de evaluacion.
-- Investigacion fonetica y linguistica de corpus: permite fonetizar automaticamente grabaciones de campo (por ejemplo, datos tipo DoReCo) sin transcripcion manual, acelerando estudios de variacion y cambio fonetico.
-- Herramientas de accesibilidad para habla atipica: al modelar habla con alteraciones, puede servir de base para sistemas de apoyo a personas con trastornos del habla, generando representaciones foneticas utilizables por terapeutas.
-- Analisis de habla espontanea: su entrenamiento con Buckeye permite procesar conversacion natural y no solo lectura de frases, util en estudios de reduccion fonetica en habla rapida.
-- Preprocesado para pipelines de sintesis y reconocimiento: la salida IPA puede alimentar sistemas TTS o de analisis acustico que requieran representacion fonetica intermedia en lugar de texto.
-- Deteccion de errores de pronunciacion en tiempo casi real: con 316 M de parametros, es viable desplegarlo en infraestructura moderada para inferencia por lotes o interactiva.
+- Evaluacion de pronunciacion en aprendizaje de idiomas: el modelo convierte el audio del estudiante en una transcripcion IPA que puede compararse con la transcripcion de referencia para detectar errores foneticos concretos.
+- Investigacion fonetica y linguistica: permite obtener transcripciones IPA automatizadas de corpus de habla en ingles para estudios de variacion fonetica, acento o dialecto.
+- Analisis de habla de hablantes no nativos: al haberse entrenado con corpus como L2Arctic, es adecuado para estudiar la produccion fonetica de aprendices de ingles.
+- Sistemas de correccion de acento y feedback en tiempo real: integrado en una aplicacion de practica oral, el modelo puede generar transcripciones foneticas por segmento para ofrecer retroalimentacion.
+- Anotacion de corpus de audio: automatiza la transcripcion fonetica de grabaciones para construir datasets etiquetados en IPA sin anotacion manual.
+- Investigacion en terapia del habla: permite analizar la precision articulatoria de pacientes mediante la comparacion de transcripciones IPA frente a patrones esperados.
+- Deteccion de errores de pronunciacion en pipelines de evaluacion automatica: combinado con un modelo de comparacion de secuencias, puede puntuar la fidelidad fonetica de una locucion.
 
 ## Benchmarks y rendimiento
 
@@ -59,44 +50,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: un modelo de ~316 M de parametros en precision FP32 ocupa aproximadamente 1,3 GB de pesos; en FP16 alrededor de 0,65 GB. Con overhead de activaciones, es adecuado un entorno con 2-4 GB de VRAM o incluso CPU.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; para lotes grandes o servicio concurrente, A100 o H100 aportan margen pero no son necesarias.
-- Cabe en GPU consumer: si, en practicamente todas las GPU con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU para inferencia por lotes.
-- Opciones de despliegue: transformers (pipeline automatic-speech-recognition), TGI, vLLM (soporte de wav2vec2 limitado, verificar), y exportacion a ONNX. No se documenta soporte GGUF/llama.cpp para esta arquitectura en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 315,5 millones de parametros en precision completa (fp32) el modelo ocupa aproximadamente 1,3 GB de pesos, y en fp16 alrededor de 0,65 GB, mas el overhead de activaciones para audio.
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, el modelo es manejable en GPUs consumer.
+- Cabe en GPU consumer: si, por el tamano de parametros (315,5 M), es compatible con GPUs consumer con suficiente VRAM; no se especifican modelos concretos.
+- Opciones de despliegue: transformers (libreria indicada en el repositorio); no se confirman otras opciones como vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KoelLabs/xlsr-english-01 | ~316 M | no disponible | Speech2IPA (ingles) | AGPL-3.0 | gated |
-| facebook/wav2vec2-xlsr-53-espeak-cv-ft | ~317 M | no disponible | Speech2IPA multilingue | Apache-2.0 (verificar) | abierto |
-| Wav2Vec2-base-960h (ASR ingles) | ~95 M | no disponible | ASR ortografico | Apache-2.0 (verificar) | abierto |
-| Whisper (small/base) | 74-244 M | 30 s de audio | ASR ortografico multilingue | MIT (verificar) | abierto |
+| KoelLabs/xlsr-english-01 | 315,5 M | no disponible | ASR / transcripcion IPA en ingles | AGPL-3.0 | Hugging Face (acceso restringido) |
+| facebook/wav2vec2-xlsr-53-espeak-cv-ft | no disponible en la informacion | no disponible | Transcripcion fonetica multilingue (espeak) | no disponible en la informacion | Hugging Face (modelo base) |
+| facebook/wav2vec2-base-960h | no disponible en la informacion | no disponible | ASR en ingles (texto, no IPA) | no disponible en la informacion | Hugging Face |
 
-La comparativa se limita a caracteristicas estructurales; no se dispone de datos de rendimiento comparativo (PER/WER) en la informacion proporcionada.
+La comparativa se limita al modelo base declarado y a un wav2vec2 estandar de ASR en ingles; no se dispone de datos de rendimiento ni de parametros exactos de los alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no es un modelo multilingue pese a derivar de un checkpoint XLSR multilingue.
-- Salida en simbolos IPA, no en texto ortografico: no sustituye a un ASR convencional para transcripcion de contenido.
-- Entrenado con ~41 horas de audio, un volumen reducido que puede limitar la generalizacion a acentos, edades o condiciones acusticas no representadas.
-- Riesgo de errores en fonemas poco frecuentes o en habla con ruido de fondo; no se han publicado metricas de error (PER) en la informacion disponible.
-- Licencia AGPL-3.0: el uso en servicios en red puede obligar a liberar el codigo modificado; revisar implicaciones antes de integrarlo en productos comerciales cerrados.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que anade friccion al despliegue automatizado.
-- Riesgo de sesgo hacia los corpus de entrenamiento (mayoria de ingles estadounidense y hablantes L2 concretos); puede infrarepresentar variedades no incluidas.
-- No dispone de documentacion sobre cuantizacion ni sobre rendimiento en produccion; validar latencia y precision en el entorno objetivo antes de desplegar.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar el modelo.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el codigo derivado y puede condicionar el uso comercial en productos propietarios; revisar compatibilidad antes de integrarlo en produccion.
+- Solo soporta ingles; no es multilingue.
+- Al ser un modelo CTC de transcripcion fonetica, no genera texto libre ni mantiene conversaciones; su salida es una secuencia de simbolos IPA.
+- Riesgo de errores en la transcripcion fonetica ante audio ruidoso, acentos no representados en los datos de entrenamiento o solapamiento de hablantes.
+- No se dispone de informacion sobre sesgos demograficos, dialectales o de genero en los datos de entrenamiento.
+- No se han publicado benchmarks en la informacion disponible, por lo que no es posible verificar su rendimiento frente a alternativas.
+- No se especifican requisitos de hardware, latencia ni opciones de despliegue distintas de transformers.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KoelLabs/xlsr-english-01
-- Estadisticas del modelo: https://openmodelstats.com/models/koellabs/xlsr-english-01
+- Hugging Face: https://huggingface.co/KoelLabs/xlsr-english-01
 - Modelo base: https://huggingface.co/facebook/wav2vec2-xlsr-53-espeak-cv-ft
-- Paper de referencia (arxiv): https://arxiv.org/abs/2606.16019
-- Corpus DoReCo: https://huggingface.co/datasets/KoelLabs/DoReCo
-- Corpus EpaDB: https://huggingface.co/datasets/KoelLabs/EpaDB
-- Corpus SpeechOceanNoTH: https://huggingface.co/datasets/KoelLabs/SpeechOceanNoTH
-- Corpus L2Arctic: https://huggingface.co/datasets/KoelLabs/L2Arctic
-- Corpus L2ArcticSpontaneousSplit: https://huggingface.co/datasets/KoelLabs/L2ArcticSpontaneousSplit
-- Corpus Buckeye: https://huggingface.co/datasets/KoelLabs/Buckeye
-- Corpus TIMIT: https://huggingface.co/datasets/KoelLabs/TIMIT
+- Paper referenciado (arxiv:2606.16019): https://arxiv.org/abs/2606.16019
+- Datasets citados en el repositorio: KoelLabs/DoReCo, KoelLabs/EpaDB, KoelLabs/SpeechOceanNoTH, KoelLabs/L2Arctic, KoelLabs/L2ArcticSpontaneousSplit, KoelLabs/Buckeye, KoelLabs/TIMIT (todos en Hugging Face bajo el espacio KoelLabs).

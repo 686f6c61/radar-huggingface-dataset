@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ar-alzamil/arabic-injection-detector",
+  "slug": "ar-alzamil-arabic-injection-detector",
+  "author": "ar-alzamil",
+  "url": "https://huggingface.co/ar-alzamil/arabic-injection-detector",
+  "created_at": "2026-12-22T10:21:15.000Z",
+  "updated_at": "2026-12-22T10:49:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "onnx",
+  "languages": [
+    "ar",
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "prompt-injection",
+    "arabic",
+    "security",
+    "text-classification",
+    "ar",
+    "en",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:quantized:jhu-clsp/mmBERT-small",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 294985147,
+  "storage_human": "295 MB",
+  "context_length": null,
+  "base_model": "microsoft/Multilingual-MiniLM-L12-H384, jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

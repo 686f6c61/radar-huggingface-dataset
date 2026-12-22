@@ -5,7 +5,7 @@
   "author": "constructelligence",
   "url": "https://huggingface.co/constructelligence/Keystone-35B-GGUF",
   "created_at": "2026-12-14T18:06:03.000Z",
-  "updated_at": "2026-12-18T15:00:54.000Z",
+  "updated_at": "2026-12-21T15:42:28.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -40,7 +40,7 @@
     "imatrix"
   ],
   "likes": 0,
-  "downloads_30d": 5143,
+  "downloads_30d": 5146,
   "trending_score": 0,
   "parameters": 34660610688,
   "parameters_human": "34.66B",

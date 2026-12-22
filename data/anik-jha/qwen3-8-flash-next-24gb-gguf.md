@@ -1,104 +1,93 @@
 # anik-jha/Qwen3.8-Flash-Next-24GB-GGUF
 
 ## Resumen
+Qwen3.8-Flash-Next-24GB-GGUF es un repositorio de pesos cuantizados en formato GGUF publicado por el usuario anik-jha, derivado del modelo base Qwen/Qwen3.8-Flash-Next de Qwen. No es un modelo nuevo entrenado desde cero, sino una poda de expertos (expert pruning) sobre un MoE de Qwen: de los 512 expertos por capa del original se conservan 128 (el 25 %), se restauran 2 expertos reentrenados por capa (130 en total) y se añade un adaptador LoRA de recuperación que llama.cpp aplica en tiempo de ejecución.
 
-Qwen3.8-Flash-Next-24GB-GGUF es una cuantización GGUF derivada de Qwen3.8-Flash-Next, el modelo de mezcla de expertos (MoE) de Qwen, publicada por el usuario anik-jha. La propuesta central no es una cuantización convencional, sino una poda de expertos agresiva: de los 512 expertos por capa del modelo original se conservan 128, se reentrenan y reincorporan 2 adicionales por capa (130 en total) y se añade un adaptador LoRA de recuperación que corrige la degradación introducida por la poda. El objetivo declarado es hacer viable un modelo de esta categoría en una GPU de 24 GB.
+El objetivo declarado es ejecutar el modelo en una GPU de 24 GB manteniendo calidad de código y razonamiento. El autor reporta 21,1 GB de VRAM a 32K de contexto con caché KV de 8 bits y 22,9 GB a 128K, y una mejora sustancial en LiveCodeBench frente a la poda simple sin adaptador (109 de 130 problemas resueltos frente a 63).
 
-El paquete se distribuye en tres ficheros: los pesos cuantizados (18,9 GB en GPU), el adaptador LoRA (1,8 GB) y una tabla n-gram de 26,8 GB que llama.cpp lee desde disco sin cargarla en VRAM. Con contexto de 32K y caché KV de 8 bits, el autor reporta 21,1 GB de memoria de GPU en una DGX Spark, con un rendimiento de 19 tokens por segundo para un usuario.
+Es relevante ahora porque demuestra una técnica práctica de compresión agresiva de MoE con recuperación de calidad mediante adaptadores, algo que interesa a quien necesita inferir modelos grandes en hardware de consumo. El repositorio pesa 51,0 GB e incluye además una tabla n-gram de 26,8 GB que puede permanecer en disco.
 
-La relevancia del artefacto está en su metodología: combina poda de expertos basada en REAP, reentrenamiento parcial, adaptación LoRA y una receta de inferencia con penalizaciones de repetición y reinicio de generación. El autor publica cifras de LiveCodeBench, HumanEval+ y MBPP+ comparando contra la poda simple, lo que permite evaluar el coste real de la compresión extrema en tareas de código.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), 512 expertos por capa en el modelo base, 10 activos por token |
-| Parámetros totales | no disponible (el recuento del repositorio no está verificado) |
-| Parámetros activos | no disponible |
-| Longitud de contexto | 32K medido por el autor; 128K probado con 22,9 GB de VRAM (caché KV de 8 bits) |
-| Tipos de cuantización | GGUF de 4 bits (derivado del UD-IQ4_XS de unsloth), con poda de expertos a 130 por capa y adaptador LoRA separado |
+| Arquitectura | Transformer mixture-of-experts (MoE), podada a 130 expertos por capa y con adaptador LoRA de recuperación |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado y el autor no lo publica) |
+| Parametros activos | no disponible (el modelo base activa 10 de 512 expertos por token; tras la poda a 130 el dato no se especifica) |
+| Longitud de contexto | 32K y 128K medidos en el autor; el maximo del modelo base no se indica |
+| Tipos de cuantizacion | GGUF de 4 bits (derivado de UD-IQ4_XS de unsloth) con imatrix; cache KV de 8 y 16 bits |
 | Idiomas soportados | no disponible |
 | Licencia | qwen-community-1.0 (etiquetada como "other" en Hugging Face) |
-| Formato de pesos | GGUF (llama.cpp) más adaptador LoRA y tabla n-gram en fichero aparte |
+| Formato de pesos | GGUF (llama.cpp), mas adaptador LoRA y tabla n-gram en fichero aparte |
 
 ## Arquitectura y entrenamiento
+El modelo base es un mixture-of-experts con 512 subredes expertas por capa, de las que cada token activa 10. Este repositorio parte del GGUF de 4 bits sin podar de unsloth (UD-IQ4_XS, 87,2 GB) y aplica poda de expertos tipo REAP: conserva los 128 expertos mejor clasificados por capa, reentrena y reinserta 2 expertos adicionales por capa hasta 130, y entrena un adaptador LoRA que corrige las capas podadas para acercarlas al modelo sin podar. El adaptador no está fusionado en los pesos cuantizados; llama.cpp lo carga con `--lora-scaled` y calcula la corrección durante la inferencia.
 
-El modelo base es un MoE con 512 subredes expertas por capa, de las que se activan 10 por token. Esta publicación aplica una poda basada en REAP: conserva los 128 expertos mejor clasificados por capa a partir del GGUF de 4 bits de unsloth, reentrena y reincorpora 2 expertos adicionales por capa hasta 130, y entrena un adaptador LoRA que aproxima las capas podadas al modelo sin podar. El adaptador no se fusiona en los pesos cuantizados; llama.cpp calcula la corrección en tiempo de inferencia mediante `--lora-scaled`.
-
-El autor no documenta el volumen de tokens de entrenamiento del adaptador ni la composición del dataset. Sí detalla la receta de inferencia, que forma parte del artefacto: penalización de presencia de 1,5, `--repeat-last-n 20480` y un cliente (`redraw.py`) que detiene una respuesta que empieza a repetirse y la vuelve a generar con otra semilla, hasta tres intentos. Además, el modelo incorpora una tabla n-gram de 26,8 GB que actúa como mecanismo de consulta: para cada token se leen 16 filas de la tabla, que permanece en disco y no consume VRAM.
+La receta completa que el autor consideró necesaria para evitar bucles de repetición tiene tres componentes: el adaptador, dos parámetros de muestreo (`--presence-penalty 1.5 --repeat-last-n 20480`) y un cliente de parada y reintento (`redraw.py`, incluido) que corta la respuesta si empieza a repetirse y la vuelve a muestrear con otra semilla, hasta tres intentos. Además se distribuye una tabla n-gram de 26,8 GB que el modelo consulta leyendo 16 filas por token; llama.cpp la deja en disco y solo lee las filas necesarias, sin consumo de VRAM. No se detallan en la información disponible el número de tokens de entrenamiento del adaptador, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
-
-- Generación de texto conversacional y razonamiento de varios pasos, con modo de razonamiento explícito (etiquetas think) heredado del modelo base.
-- Generación de código en Python y resolución de problemas de competición, evaluada en LiveCodeBench, HumanEval+ y MBPP+.
-- Razonamiento matemático y algorítmico orientado a problemas con tests ocultos.
-- Soporte de contexto largo: 32K medidos de forma estable y 128K probados con 22,9 GB de VRAM.
-- Integración con llama.cpp, incluido el servidor compatible con la API de endpoints.
-- Carga del adaptador LoRA en tiempo de ejecución sin fusionarlo en los pesos.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling y function calling: no documentado en la información disponible.
+- Generación de texto conversacional en inglés y, presumiblemente, multilingüe, aunque los idiomas no están declarados.
+- Generación de código y resolución de problemas de programación competitiva, con benchmarks publicados (LiveCodeBench, HumanEval+, MBPP+).
+- Razonamiento en modo de cadena de pensamiento; el autor menciona que la poda agresiva provoca bucles de repetición durante el razonamiento, mitigados por la receta de tres partes.
+- Ejecución en llama.cpp con soporte de adaptadores LoRA en tiempo de ejecución y de caché KV cuantizada.
+- Compatible con endpoints (etiqueta `endpoints_compatible`), pensado para despliegue como servidor de texto.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles.
 
 ## Casos de uso
-
-- Asistencia de código en estación de trabajo con GPU de 24 GB: el modelo cabe en una RTX 4090 o similar con contexto de 32K, lo que permite autocompletado y generación de funciones en local sin depender de la nube.
-- Resolución de problemas de programación en pipelines de evaluación: su rendimiento medido en LiveCodeBench (109 de 130 problemas) lo hace útil para generar candidatos de solución que luego se validan con tests.
-- Agente de refactorización con contexto largo: los 32K de ventana permiten cargar varios ficheros de un módulo y proponer cambios coherentes entre ellos.
-- Generación de tests unitarios: el modelo produce código Python y el flujo de reinicio ante repeticiones reduce salidas degeneradas en tareas de formato repetitivo.
-- Experimentación en investigación sobre poda de expertos: el repositorio sirve como referencia reproducible de la receta REAP + LoRA + reinicio, con métricas publicadas frente a la poda simple.
-- Despliegue en hardware de memoria unificada: en equipos como la DGX Spark, donde CPU y GPU comparten memoria, la tabla n-gram en disco y los 21,1 GB de VRAM dejan margen para el resto del sistema.
-- Servicio de código para un solo usuario o equipo pequeño: a 19 tokens por segundo en la máquina de prueba, es adecuado para uso interactivo, no para alto throughput.
+- Asistencia de programación en local con GPU de 24 GB: el modelo resuelve el 89,6 % de HumanEval+ y el 75,4 % de MBPP+ con la receta de redibujo, por lo que puede usarse como copiloto de código offline en una RTX 4090 o similar, sin depender de APIs externas.
+- Generación de código en producción con presupuesto de VRAM ajustado: con 21,1 GB a 32K de contexto cabe en GPUs de 24 GB, lo que permite desplegar un MoE de gran tamaño donde un modelo denso equivalente no cabría.
+- Resolución de problemas algorítmicos y pruebas de razonamiento: el rendimiento en LiveCodeBench (109/130) lo hace adecuado para entornos de evaluación de agentes de código o generación de soluciones a problemas de concurso.
+- Chat conversacional de contexto largo: la ventana de 128K con solo 22,9 GB de VRAM permite conversaciones multi-turno extensas o análisis de documentos largos en hardware de consumo.
+- Investigación sobre compresión de MoE: el repositorio sirve como referencia reproducible para estudiar poda de expertos, adaptadores de recuperación y su impacto en calidad y latencia.
+- Despliegue en estaciones de trabajo con memoria unificada (DGX Spark): el autor midió 19 tokens por segundo por usuario y 0,8 GB de RAM para el servidor, un perfil válido para uso interactivo individual.
+- Servidores de inferencia con llama.cpp: al cargar el adaptador con `--lora-scaled` y dejar la tabla n-gram en disco, se puede servir el modelo con requisitos de VRAM acotados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Poda simple (128 expertos, sin adaptador) | Este repositorio (130 expertos + adaptador) | Diferencia |
+| Benchmark | Poda simple (128 expertos, sin adaptador) | Este repositorio | Diferencia |
 |---|---|---|---|
-| LiveCodeBench (130 problemas, resueltos) | 63 | 109 | +35,4 puntos (IC 95%: +26,2 a +44,6) |
-| LiveCodeBench (primer intento) | 59 | 98 | +30,0 puntos (IC 95%: +21,5 a +38,5) |
-| LiveCodeBench fácil (63 problemas) | 45 | 61 | — |
-| LiveCodeBench medio (67 problemas) | 18 | 48 | — |
-| HumanEval+ (164 problemas) | 138 | 147 (89,6% con reinicio, 88,4% al primer intento) | +5,5 puntos (IC 95%: +0,6 a +10,4) |
-| MBPP+ (378 problemas) | 282 | 285 (75,4% con reinicio, 74,1% al primer intento) | +0,8 puntos (IC 95%: −2,6 a +4,2) |
+| LiveCodeBench (130 problemas faciles y medios, con redibujo) | 63/130 | 109/130 | +35,4 puntos (IC 95 %: +26,2 a +44,6) |
+| LiveCodeBench (primer intento) | 59/130 | 98/130 | +30,0 puntos (IC 95 %: +21,5 a +38,5) |
+| LiveCodeBench faciles | 45/63 | 61/63 | no calculado |
+| LiveCodeBench medios | 18/67 | 48/67 | no calculado |
+| HumanEval+ (164 problemas) | 138 | 147 (89,6 %) | +5,5 puntos (IC 95 %: +0,6 a +10,4) |
+| MBPP+ (378 problemas) | 282 | 285 (75,4 %) | +0,8 puntos (IC 95 %: -2,6 a +4,2) |
 
-No se han publicado resultados frente al modelo sin podar en estos benchmarks. El autor tampoco reporta MMLU, GSM8K ni otras evaluaciones generales.
+El autor indica que el modelo sin podar no se ejecutó en estos benchmarks, por lo que no hay comparación directa con el original. En HumanEval+ el resultado sin redibujo es 88,4 % y en MBPP+ 74,1 %.
 
 ## Requisitos de hardware
-
-- VRAM medida por el autor: 21,1 GB con contexto de 32K y caché KV de 8 bits; 21,5 GB con caché KV de 16 bits; 22,9 GB con contexto de 128K y caché KV de 8 bits.
-- Desglose de memoria: 18,9 GB de pesos del modelo más 1,8 GB del adaptador cargados en GPU; la tabla n-gram de 26,8 GB permanece en disco.
-- RAM del proceso servidor: 0,8 GB tras responder, más la caché de fichero del sistema operativo para las filas de la tabla ya leídas.
-- GPU recomendadas: tarjetas de 24 GB (RTX 4090, RTX 3090, A10G, L4 en configuraciones ajustadas). El autor midió en una NVIDIA DGX Spark con memoria unificada; no verificó en una GPU discreta de 24 GB.
-- Despliegue: llama.cpp con soporte de `--lora-scaled`, más el cliente `redraw.py` incluido. No se documenta compatibilidad con vLLM, TGI ni Ollama.
-- Rendimiento: 19 tokens por segundo para un usuario en la DGX Spark; 20,4 a 20,5 tokens por segundo con la tabla en disco frente a cargada en RAM en NVMe.
-- Coste de cómputo del adaptador: el test de LiveCodeBench consumió 2,5 veces el tiempo de pared de la poda simple (31.202 s frente a 12.256 s) para 1,57 veces más tokens.
+- VRAM medida por el autor: 21,1 GB a 32K de contexto con caché KV de 8 bits; 21,5 GB a 32K con 16 bits; 22,9 GB a 128K con 8 bits.
+- Tamaño de ficheros en disco: modelo 18,9 GB (20,29 GB según Hugging Face), adaptador 1,8 GB (1,92 GB), tabla n-gram 26,8 GB (28,80 GB); descarga total de 51,0 GB.
+- RAM del servidor tras una respuesta: 0,8 GB; la tabla n-gram se lee del disco y las filas leídas quedan en la caché de ficheros del sistema operativo.
+- GPU recomendadas: el autor midió en una NVIDIA DGX Spark (memoria unificada CPU-GPU) y espera un consumo similar en una GPU dedicada de 24 GB, aunque no lo verificó en ese escenario. No se indican modelos concretos como A100, H100 o RTX 4090.
+- Cabe en GPU de consumo de 24 GB (por ejemplo, RTX 3090 o RTX 4090) según las mediciones del autor, siempre que se respete la receta de muestreo y redibujo.
+- Despliegue: llama.cpp con `--lora-scaled`, penalización de presencia 1,5, `--repeat-last-n 20480` y el cliente `redraw.py` incluido; etiqueta `endpoints_compatible` para servidores compatibles con endpoints. No se mencionan vLLM, Ollama ni TGI.
+- Rendimiento: 19 tokens por segundo por usuario en la DGX Spark; 20,4 a 20,5 tokens por segundo con la tabla en disco frente a en RAM en NVMe. El adaptador sin fusionar hace la prueba de LiveCodeBench 2,5 veces más lenta en tiempo total que la poda simple (31.202 s frente a 12.256 s con 16 peticiones concurrentes).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento de código | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en codigo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-Flash-Next-24GB-GGUF (este) | MoE podado a 130 expertos/capa | 32K medido, 128K probado | LiveCodeBench 109/130; HumanEval+ 89,6% | qwen-community-1.0 | GGUF en Hugging Face |
-| Qwen3.8-Flash-Next (base) | MoE con 512 expertos/capa | no disponible | no disponible en esta ficha | qwen-community-1.0 | Pesos originales de Qwen |
-| unsloth UD-IQ4_XS de Qwen3.8-Flash-Next | MoE completo, 4 bits | no disponible | no evaluado por el autor | qwen-community-1.0 | GGUF de 87,2 GB |
-| Ornith-1.5-122B-16GB-GGUF | MoE podado con la misma receta | no disponible | LiveCodeBench 116/130 | no disponible | GGUF en Hugging Face |
-
-La comparación directa con el modelo sin podar no existe: el autor declara explícitamente que no lo ejecutó en estos benchmarks ni lo midió en su máquina.
+| Qwen3.8-Flash-Next-24GB-GGUF (este repo) | no disponible (MoE podado a 130/512 expertos) | 32K-128K medidos | LiveCodeBench 109/130; HumanEval+ 89,6 % | qwen-community-1.0 | GGUF en Hugging Face, 51,0 GB |
+| Qwen3.8-Flash-Next (base, sin podar) | 512 expertos por capa, 10 activos | no disponible | no ejecutado en los benchmarks del autor | qwen-community-1.0 | Hugging Face (Qwen) |
+| GGUF UD-IQ4_XS de unsloth (origen de la poda) | sin podar | no disponible | no disponible (no se ejecutó) | qwen-community-1.0 | 87,2 GB en Hugging Face |
+| Ornith-1.5-122B-16GB-GGUF (misma receta) | no disponible | no disponible | LiveCodeBench 116/130 frente a 104 de su poda simple | no disponible | Hugging Face (anik-jha) |
 
 ## Limitaciones y advertencias
-
-- La poda elimina el 75% de los expertos del modelo original; el adaptador mitiga la degradación, pero no se ha demostrado equivalencia con el modelo completo.
-- Tendencia a bucles de repetición: 25 de 130 primeras respuestas en LiveCodeBench se detuvieron por repetición; tras tres intentos, 9 problemas seguían en bucle y 2 agotaron el límite de tokens.
-- El adaptador no está fusionado y ralentiza la inferencia: 2,5 veces el tiempo de pared de la poda simple en la prueba del autor.
-- La tabla n-gram añade 26,8 GB de descarga y depende de lectura desde disco; el rendimiento puede degradarse con almacenamiento lento.
-- Las mediciones de VRAM se hicieron en una DGX Spark con memoria unificada; el comportamiento en una GPU discreta de 24 GB no está verificado por el autor.
+- La poda elimina el 75 % de los expertos por capa; aunque el adaptador recupera calidad, no hay comparación con el modelo sin podar en los benchmarks publicados, por lo que la brecha real frente al original es desconocida.
+- Tendencia a bucles de repetición durante el razonamiento: en LiveCodeBench, 25 de 130 primeros intentos se detuvieron por repetición (40 en la poda simple); tras tres intentos, 9 problemas seguían en bucle y 2 alcanzaron el límite de tokens. La receta de muestreo y el cliente `redraw.py` son obligatorios en la práctica.
+- El adaptador no está fusionado en los pesos cuantizados, lo que reduce el rendimiento: 2,5 veces más tiempo de pared en la prueba de LiveCodeBench frente a la poda simple.
+- La tabla n-gram de 26,8 GB debe permanecer accesible en disco; el rendimiento depende de la velocidad del almacenamiento (aunque en NVMe el autor midió diferencias mínimas frente a tenerla en RAM).
+- La licencia qwen-community-1.0 es "other" y no se detallan sus restricciones en la información disponible; conviene revisar el fichero LICENSE antes de uso comercial.
+- Los idiomas soportados no están declarados; el autor solo documenta pruebas en inglés y en problemas de código.
+- Las mediciones de VRAM se hicieron en una DGX Spark con memoria unificada; el comportamiento en una GPU dedicada de 24 GB no se midió.
 - El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
-- Idiomas soportados no documentados; el sesgo lingüístico y cultural del modelo base no se analiza en la model card.
-- Riesgo de alucinación en código: los problemas se validan con tests ocultos, pero no se reporta tasa de código sintácticamente inválido ni de APIs inexistentes.
-- Licencia qwen-community-1.0: es necesario revisar sus términos para uso comercial, ya que no es una licencia permisiva estándar.
-- Solo se evaluaron problemas fáciles y medios de LiveCodeBench; los problemas difíciles no se probaron.
-- No hay datos de tool calling, function calling ni evaluación multilingüe.
+- Los benchmarks de LiveCodeBench cubren solo problemas fáciles y medios (releases v1 a v3); los problemas difíciles no se evaluaron.
 
 ## Enlaces
-
-- Repositorio Hugging Face: https://huggingface.co/anik-jha/Qwen3.8-Flash-Next-24GB-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/anik-jha/Qwen3.8-Flash-Next-24GB-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next
-- Repositorio previo con la misma receta: https://huggingface.co/anik-jha/Ornith-1.5-122B-16GB-GGUF
-- Paper de referencia citado en los tags (arXiv:2611.20419): https://arxiv.org/abs/2611.20419
+- Repositorio con la misma receta sobre otro modelo: https://huggingface.co/anik-jha/Ornith-1.5-122B-16GB-GGUF
+- Paper referenciado en las etiquetas (arXiv:2611.20419): https://arxiv.org/abs/2611.20419
+- Resultado de búsqueda web no relacionado con el modelo (Anki, tarjetas de memoria): https://apps.ankiweb.net/

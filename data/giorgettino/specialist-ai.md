@@ -1,83 +1,91 @@
 # giorgettino/Specialist-ai
 
 ## Resumen
-Specialist-ai es un modelo de generacion de texto publicado en Hugging Face por el usuario giorgettino bajo el identificador `giorgettino/Specialist-ai`. Se distribuye en formato safetensors y se carga mediante la libreria transformers, con arquitectura declarada qwen2 en las etiquetas del repositorio. Cuenta con 1.543.714.304 parametros totales (aproximadamente 1,54 mil millones), lo que lo situa en la categoria de modelos pequenos-medianos aptos para inferencia en hardware de consumo.
 
-El modelo esta orientado a generacion de texto y uso conversacional segun sus etiquetas de pipeline (text-generation, conversational), y es compatible con text-generation-inference y endpoints. A pesar de su reducido numero de descargas en comparacion con modelos mainstream, acumula 12.695 descargas, lo que sugiere cierto uso practico, aunque la model card no aporta informacion sustantiva sobre entrenamiento, datos, licencia ni idiomas.
+Specialist-ai (identificador `giorgettino/Specialist-ai`, tambien referenciado en la model card como `specialist-qwen35-2b-sft`) es un adaptador LoRA entrenado mediante SFT sobre el modelo base Qwen/Qwen3.5-2B. Lo publica el usuario de Hugging Face `giorgettino` y esta orientado a generacion de texto conversacional en formato chat, con pipeline `text-generation`.
 
-La relevancia de esta ficha radica en documentar con rigor lo que se sabe y, sobre todo, lo que no se sabe de un modelo cuya model card es una plantilla autogenerada sin rellenar. El repositorio ocupa 377,8 GB, un tamano desproporcionado para 1,54 mil millones de parametros, lo que indica la presencia de multiples checkpoints o artefactos adicionales en el repo.
+Se trata de un ajuste fino ligero (PEFT/LoRA) sobre un modelo de 2B parametros de la familia Qwen3.5, entrenado con TRL y compatible con el ecosistema Transformers. Su relevancia practica radica en que permite especializar un modelo pequeno y desplegable en hardware modesto sin reentrenar los pesos completos.
+
+La informacion publicada es muy escasa: la model card no documenta dataset de entrenamiento, hiperparametros, licencia explicita ni idiomas soportados, y el repositorio tiene un tamano de 495.1 GB, dato que no concuerda con un adaptador LoRA tipico y que conviene verificar antes de descargarlo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen2 (transformer decoder-only, segun etiquetas) |
-| Parametros totales | 1.543.714.304 |
-| Parametros activos | no disponible (no es MoE segun los datos) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | safetensors |
-| Libreria | transformers |
-| Pipeline | text-generation |
-| Tamano del repositorio | 377,8 GB |
+| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-2B) con adaptador LoRA |
+| Parametros totales | No disponible (el modelo base Qwen3.5-2B tiene 2B; el adaptador no declara recuento verificado) |
+| Parametros activos | No aplica (no es MoE, segun la informacion disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
+| Idiomas soportados | No disponible |
+| Licencia | No disponible (la model card incluye el campo `licence: license` sin especificar) |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA) |
+| Libreria | peft |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Tamano del repo | 495.1 GB (segun Hugging Face; no verificado) |
+| Descargas | 7036 |
+| Likes | 1 |
 
 ## Arquitectura y entrenamiento
-La arquitectura declarada en las etiquetas es qwen2, lo que implica un transformer decoder-only con atencion causal, tipico de la familia Qwen2. Sin embargo, la model card no especifica la configuracion exacta de capas, dimensiones ocultas, cabezas de atencion ni la longitud de contexto nativa. Tampoco se documenta si el modelo fue entrenado desde cero, si es un fine-tuning de un Qwen2 base o si se trata de una variante destilada.
 
-No hay informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset, la existencia de fases de RLHF, DPO o SFT, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. La model card es una plantilla autogenerada con todos los campos marcados como "[More Information Needed]", por lo que cualquier afirmacion sobre el proceso de entrenamiento seria especulativa.
+El modelo es un adaptador LoRA (PEFT 0.22.0) sobre Qwen/Qwen3.5-2B, entrenado con SFT mediante TRL 1.20.0. El entorno de entrenamiento declarado incluye Transformers 5.27.1, PyTorch 2.11.0+cu130, Datasets 5.2.0 y Tokenizers 0.23.3. No se especifican rango del adaptador, modulos objetivo, tasa de aprendizaje, numero de pasos, tokens de entrenamiento ni composicion del dataset.
+
+La model card no documenta innovaciones tecnicas adicionales, ni fases de RLHF o DPO, ni detalles sobre el preentrenamiento del modelo base. Tampoco se indica si el adaptador se ha fusionado con los pesos base o si debe cargarse por separado con PEFT.
 
 ## Capacidades
-- Generacion de texto autoregresiva (pipeline text-generation).
-- Uso conversacional segun la etiqueta conversational del repositorio.
-- Compatibilidad con text-generation-inference y endpoints de Hugging Face.
-- Carga mediante transformers con pesos en safetensors.
-- Soporte de tool calling: no disponible en la informacion.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion.
-- Capacidades multilingues: no disponible en la informacion.
-- Capacidades especiales (vision, audio, thinking mode): no disponible en la informacion.
+
+- Generacion de texto conversacional en formato chat (la model card muestra un ejemplo con `pipeline("text-generation")` y mensajes con rol `user`).
+- Ajuste especializado mediante SFT sobre el modelo base Qwen3.5-2B; la naturaleza concreta de la especializacion no se documenta.
+- Hereda las capacidades del modelo base Qwen3.5-2B, que no se detallan en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
-- Prototipado rapido de chatbots: al ser un modelo de ~1,5B parametros con etiqueta conversational y pesos safetensors, permite montar un chatbot de prueba en local con transformers en pocos minutos, sin necesidad de infraestructura dedicada.
-- Generacion de texto en entornos con recursos limitados: su tamano reducido facilita el despliegue en GPUs de consumo o incluso CPU, util para demos y entornos de desarrollo.
-- Experimentacion academica: sirve como base para estudiar el comportamiento de variantes qwen2 pequenas o para comparar con otros modelos de la misma familia.
-- Fine-tuning supervisado: al ser un modelo pequeno, se puede ajustar con LoRA o QLoRA en una sola GPU para tareas especificas de dominio.
-- Integracion en pipelines de Hugging Face: su compatibilidad con text-generation-inference y endpoints permite desplegarlo como servicio gestionado sin escribir servidor propio.
-- Evaluacion comparativa de modelos: util como baseline de ~1,5B parametros en estudios de escalado o de calidad de generacion frente a modelos mayores.
+
+- Prototipado de asistentes conversacionales especializados: al ser un adaptador LoRA sobre un modelo de 2B, permite iterar rapidamente sobre un dominio concreto sin reentrenar el modelo completo, cargando el adaptador con PEFT junto al base Qwen3.5-2B.
+- Despliegue en entornos con recursos limitados: el modelo base de 2B es viable en GPU de consumo cuando se cuantiza, y el adaptador anade una huella minima si se mantiene separado de los pesos base.
+- Evaluacion de tecnicas de SFT con TRL: el repositorio documenta versiones exactas de PEFT, TRL, Transformers y PyTorch, lo que facilita reproducir el pipeline de entrenamiento como referencia.
+- Generacion de respuestas en formato chat para aplicaciones internas: la model card incluye un ejemplo directo con `transformers.pipeline` y mensajes con rol, adecuado para integrar en prototipos de interfaz conversacional.
+- Experimentacion academica con adaptadores LoRA: util para comparar el efecto de SFT sobre un modelo base pequeno en tareas concretas, siempre que se documente el dataset (no disponible aqui).
+- Base para ajustes posteriores: al ser un adaptador PEFT, puede combinarse o continuar entrenandose con tecnicas como DPO o RLHF sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia en fp16: en torno a 3,1 GB solo para pesos (1,54B x 2 bytes), mas overhead de activaciones y cache KV; en la practica se recomienda al menos 6-8 GB para contexto moderado.
-- VRAM estimada en cuantizacion 8 bits: aproximadamente 1,6-2 GB para pesos; en 4 bits, en torno a 0,8-1 GB.
-- GPU recomendadas: cualquier GPU consumer moderna con 8 GB o mas (RTX 3060, 4060, 4070, 4090) es suficiente; tambien cabe en GPUs de datacenter (A100, H100) aunque estaria infrautilizada.
-- Cabe en GPU de consumo: si, practicamente en cualquier GPU con 6-8 GB de VRAM, e incluso en CPU con llama.cpp u Ollama si se dispone de pesos en GGUF (no confirmados en el repo).
-- Opciones de despliegue: transformers (confirmado), text-generation-inference (etiqueta), endpoints de Hugging Face (etiqueta); llama.cpp, Ollama y vLLM no estan confirmados por la informacion disponible.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia, un modelo base de 2B en precision fp16 requiere aproximadamente 4-5 GB de VRAM para pesos, mas overhead de contexto y activaciones; en cuantizacion de 4 bits puede bajar a unos 2-3 GB. Estas cifras son estimaciones generales para modelos de 2B, no datos publicados para este adaptador.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano del modelo base, cabria esperar viabilidad en GPU de consumo como RTX 3060, RTX 4070 o RTX 4090, y en GPU de datacenter como A100 o H100, pero no hay datos confirmados.
+- Cabe en GPU de consumo: probablemente si, dado el tamano de 2B del modelo base, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: el ejemplo de la model card usa `transformers.pipeline` con `device_map="auto"`. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Specialist-ai (giorgettino) | 1,54B | no disponible | no disponible | Hugging Face |
-| Qwen2-1.5B | 1,54B | 32.768 tokens (tipico) | Apache 2.0 | Hugging Face |
-| SmolLM2-1.7B | 1,7B | 8.192 tokens (tipico) | Apache 2.0 | Hugging Face |
-| Gemma-2-2B | 2,6B | 8.192 tokens (tipico) | Gemma Terms | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Specialist-ai (este) | Adaptador sobre Qwen3.5-2B | No disponible | No disponible | safetensors (PEFT/LoRA) | SFT con TRL; repo de 495.1 GB no verificado |
+| Qwen/Qwen3.5-2B (base) | 2B | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Modelo base sobre el que se entrena el adaptador |
+| Otros adaptadores LoRA sobre modelos 2B | Variable | Variable | Variable | safetensors (PEFT) | No se dispone de comparativa concreta en la informacion proporcionada |
 
-Nota: los datos de contexto y licencia de los modelos comparables corresponden a sus versiones publicas conocidas; los de Specialist-ai no estan disponibles en la informacion proporcionada. No se dispone de datos de rendimiento comparativo para Specialist-ai.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de alternativas en la informacion proporcionada para realizar una comparativa cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
-- Model card practicamente vacia: no hay informacion sobre datos de entrenamiento, sesgos, evaluaciones ni uso previsto, lo que impide valorar su calidad de forma objetiva.
-- Licencia no declarada: no se puede asumir uso comercial libre; es imprescindible contactar con el autor antes de integrarlo en produccion.
-- Idiomas no declarados: se desconoce si el modelo esta entrenado predominantemente en ingles, chino o multilingue, lo que afecta a su rendimiento en castellano.
-- Riesgo de alucinacion: inherente a los modelos de ~1,5B parametros, que suelen tener menor fidelidad factica que modelos mayores.
-- Repositorio de 377,8 GB para 1,54B parametros: indica artefactos redundantes o checkpoints intermedios; conviene revisar la estructura antes de descargar.
-- Sin benchmarks publicados: no hay evidencia cuantitativa de rendimiento en MMLU, HumanEval, GSM8K ni tareas conversacionales.
-- Procedencia incierta: el nombre "Specialist-ai" y la ausencia de documentacion sugieren un experimento personal mas que un modelo listo para produccion.
+
+- La model card no documenta el dataset de entrenamiento, por lo que no es posible evaluar sesgos ni cobertura tematica del ajuste.
+- Riesgo de alucinacion: no evaluado; al ser un modelo de 2B, la probabilidad de errores factuales es relevante en produccion.
+- Idiomas soportados no declarados; no se garantiza un rendimiento multilingue.
+- Licencia no disponible: la model card incluye `licence: license` sin concretar, por lo que el uso comercial no esta claramente autorizado y debe consultarse con el autor antes de desplegar.
+- El tamano del repositorio (495.1 GB) es anormalmente grande para un adaptador LoRA y no concuerda con el modelo base de 2B; conviene verificar el contenido real del repositorio antes de descargarlo.
+- El alcance del recuento de parametros no esta verificado; no deben inferirse requisitos de VRAM a partir de el.
+- No hay informacion sobre soporte de tool calling, agentes, modo thinking ni capacidades multimodales.
+- La model card muestra `model="None"` en el ejemplo de codigo, lo que indica que el snippet no es directamente ejecutable sin sustituir el identificador por el del modelo correcto.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/giorgettino/Specialist-ai
-- Calculadora de impacto de ML (referenciada en la model card): https://mlco2.github.io/impact
-- Paper de Lacoste et al. (2019) sobre emisiones: https://arxiv.org/abs/1910.09700
+
+- Hugging Face: https://huggingface.co/giorgettino/Specialist-ai
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
+- TRL (framework de entrenamiento): https://github.com/huggingface/trl

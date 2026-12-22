@@ -5,7 +5,7 @@
   "author": "oneiron-dev",
   "url": "https://huggingface.co/oneiron-dev/Qwen3.8-27B-DFlash2-RedHatAI-GGUF",
   "created_at": "2026-12-07T21:10:52.000Z",
-  "updated_at": "2026-12-19T13:41:51.000Z",
+  "updated_at": "2026-12-21T18:10:11.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -30,11 +30,11 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 2117,
+  "downloads_30d": 2964,
   "trending_score": 0,
   "parameters": 1976834560,
   "parameters_human": "1.98B",
-  "storage_bytes": 5974821864,
+  "storage_bytes": 5975855304,
   "storage_human": "6.0 GB",
   "context_length": 262144,
   "base_model": "Qwen/Qwen3.8-27B",
@@ -47,8 +47,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "oneiron-dev/Qwen3.8-27B-RedHatAI-DFlash2-GGUF",
+  "renamed_at": "2026-12-22T11:42:22.698Z",
   "benchmarks": [],
   "sources": []
 }

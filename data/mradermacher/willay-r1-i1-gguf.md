@@ -2,91 +2,84 @@
 
 ## Resumen
 
-willay-r1-i1-GGUF es la colección de cuantizaciones GGUF generadas por mradermacher a partir del modelo SZLHOLDINGS/willay-r1. No se trata de un modelo original, sino de una redistribución optimizada para inferencia local mediante llama.cpp y herramientas compatibles. El modelo base cuenta con 494.032.768 parámetros (aproximadamente 494 millones), lo que lo sitúa en la categoría de modelos pequeños, adecuados para ejecución en hardware de consumo.
+`mradermacher/willay-r1-i1-GGUF` es una coleccion de cuantizaciones GGUF generadas con metodo imatrix del modelo base `SZLHOLDINGS/willay-r1`, publicada por el usuario mradermacher. El modelo base cuenta con 494.032.768 parametros (aproximadamente 494 millones) y esta etiquetado como adaptador (`szl-kind:adapter`) en los metadatos del Hub, con licencia Apache 2.0 y soporte declarado unicamente para ingles.
 
-La colección incluye cuantizaciones estáticas (Q2_K a Q6_K) y cuantizaciones con imatrix (i1-IQ1_S hasta i1-Q6_K), generadas con el algoritmo de importancia de pesos para preservar la calidad en tasas de compresión agresivas. El repositorio ocupa 8,6 GB e incluye el fichero imatrix para que otros usuarios puedan generar sus propias cuantizaciones.
+La relevancia de esta publicacion es practica: ofrece el modelo en formatos cuantizados de entre 0,4 GB y 0,6 GB que permiten ejecutarlo en hardware de consumo mediante llama.cpp u Ollama, algo inviable con los pesos completos en precision original. El repositorio incluye 24 variantes de cuantizacion (desde IQ1_S hasta Q6_K) mas el fichero imatrix empleado para generarlas, lo que facilita ajustar el compromiso entre tamano, velocidad y calidad.
 
-La relevancia de esta ficha radica en que permite desplegar un modelo de ~494M parámetros en entornos con recursos limitados, desde Raspberry Pi hasta GPUs de consumo, con licencia Apache 2.0 y compatibilidad con el ecosistema GGUF. La model card del autor no proporciona información sobre arquitectura, datos de entrenamiento ni benchmarks, por lo que muchos apartados de esta ficha quedan marcados como no disponibles.
+No se dispone de informacion sobre la arquitectura interna, el proceso de entrenamiento ni las capacidades especificas del modelo base en la documentacion proporcionada; la model card se limita a describir el proceso de cuantizacion.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: SZLHOLDINGS/willay-r1) |
-| Parámetros totales | 494.032.768 |
-| Parámetros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible |
+| Parametros totales | 494.032.768 |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q3_K_S, IQ3_S, IQ3_XS, Q2_K, IQ3_M, IQ4_XS, IQ4_NL, Q4_0, Q3_K_M, Q3_K_L, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas con prefijo i1, es decir, imatrix) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base SZLHOLDINGS/willay-r1 en la documentación proporcionada. El recuento de parámetros (494 millones) sugiere un transformer de pequeña escala, pero no se confirma si emplea atención estándar, atención lineal, SSM o alguna variante híbrida. Tampoco se detalla el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo base `SZLHOLDINGS/willay-r1` en la documentacion disponible. Los metadatos indican que se trata de un adaptador (`szl-kind:adapter`) y que la cuantizacion se realizo con `convert_type: hf` y `quantize_version: 2`, lo que sugiere que los pesos originales estaban en formato Hugging Face y se convirtieron a GGUF antes de cuantizarlos.
 
-La model card del repositorio de cuantizaciones se limita a documentar el proceso de cuantización: se generaron cuantizaciones estáticas y cuantizaciones con imatrix (denominadas i1), empleando el fichero imatrix incluido en el repositorio. El proceso de cuantización con imatrix permite preservar mejor la calidad en cuantizaciones de baja precisión (IQ1, IQ2, IQ3) al ponderar la importancia de cada tensor. No se documentan innovaciones arquitectónicas adicionales.
+El proceso de cuantizacion emplea ficheros imatrix (matrices de importancia) para ponderar los tensores durante la cuantizacion, una tecnica que reduce la perdida de calidad en cuantizaciones agresivas respecto a los metodos estaticos. El autor indica que las variantes IQ suelen ofrecer mejor calidad que las no-IQ de tamano similar. No hay datos sobre tokens de entrenamiento, composicion del dataset ni tecnicas de alineacion (RLHF, DPO u otras).
 
 ## Capacidades
 
-- Generación de texto conversacional: el tag "conversational" en el repositorio indica que el modelo base está orientado a diálogo.
-- Idiomas: únicamente inglés según la model card; no se declara soporte multilingüe.
-- Razonamiento y matemáticas: no disponible (no se documenta).
-- Generación de código: no disponible (no se documenta).
-- Tool calling / function calling: no disponible (no se documenta).
-- Capacidades de agente y razonamiento multi-paso: no disponible (no se documenta).
-- Vision o audio: no disponible (no se documenta).
-- Modo thinking: no disponible (no se documenta).
+- Generacion de texto conversacional: la etiqueta `conversational` en los metadatos del Hub indica que el modelo esta orientado a dialogos.
+- Razonamiento, codigo, matematicas, vision, tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language` de la model card.
+- Capacidades especiales adicionales: no disponible.
 
 ## Casos de uso
 
-- Asistentes conversacionales ligeros en local: con ~494M parámetros y cuantizaciones de 0,4-0,6 GB, el modelo puede ejecutarse en dispositivos de bajos recursos (Raspberry Pi, mini-PC, móviles de gama alta) para mantener conversaciones de dominio acotado en inglés.
-- Prototipado rápido de pipelines de NLP: al ser un modelo pequeño en GGUF, permite iterar sobre prompts y flujos conversacionales sin coste de GPU en la nube, usando llama.cpp u Ollama.
-- Filtrado y clasificación de texto en el edge: la baja huella de memoria permite desplegar el modelo en gateways o dispositivos IoT para tareas de clasificación o resumen de textos cortos en inglés.
-- Educación y experimentación: útil para docentes y estudiantes que quieran estudiar el comportamiento de modelos conversacionales pequeños y comparar el efecto de distintas cuantizaciones (Q2_K frente a Q6_K) sobre la calidad.
-- Preprocesado en pipelines de datos: puede emplearse para normalizar, resumir o reformatear textos en inglés antes de pasarlos a un modelo mayor, reduciendo coste computacional.
-- Evaluación de cuantizaciones: el repositorio incluye 24 variantes de cuantización y el fichero imatrix, lo que lo convierte en un banco de pruebas para medir la degradación de calidad según la tasa de compresión en modelos de ~500M parámetros.
+- Prototipado local de asistentes conversacionales en ingles: con cuantizaciones de 0,5 GB (por ejemplo Q4_K_M) el modelo puede ejecutarse en portatiles sin GPU dedicada mediante llama.cpp u Ollama, lo que permite iterar sobre prompts y flujos conversacionales antes de escalar a modelos mayores.
+- Evaluacion de adaptadores en pipelines de investigacion: al tratarse de un adaptador cuantizado de apenas 494 millones de parametros, es adecuado para validar tecnicas de cuantizacion imatrix y comparar la degradacion de calidad entre variantes IQ1 a Q6_K en un entorno controlado.
+- Despliegue en dispositivos con memoria muy limitada: las variantes IQ1_S e IQ1_M (0,4 GB) permiten ejecutar el modelo en Raspberry Pi, moviles o contenedores con poca RAM, aunque el propio autor advierte que son opciones "para desesperados" y de baja calidad.
+- Filtrado o clasificacion de texto en ingles en pipelines de bajo coste: un modelo de este tamano puede usarse como primera etapa de triaje (por ejemplo, descartar consultas irrelevantes) antes de invocar un modelo mayor, reduciendo coste y latencia.
+- Generacion de respuestas en entornos air-gapped: al distribuirse como ficheros GGUF y no requerir conexion a servicios externos, encaja en escenarios con requisitos de privacidad donde no se pueden usar APIs en la nube.
+- Banco de pruebas para comparativas de cuantizacion: el repositorio incluye el fichero imatrix y 24 variantes, lo que lo convierte en un caso practico para medir perplejidad y throughput de cada tipo de cuantizacion sobre el mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,4 GB (IQ1_S) y 0,6 GB (Q6_K) para los pesos; añadir overhead de contexto y KV cache (típicamente 0,1-0,5 GB adicionales según longitud de contexto).
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; RTX 3060, RTX 4060, GTX 1650 o superiores son suficientes. También funciona en CPU.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU discreta e incluso en iGPU con memoria unificada.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. El tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia tipo OpenAI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño del modelo, se espera throughput alto en CPU moderna y muy alto en GPU, pero no se aportan cifras.
+- VRAM estimada para inferencia: entre 0,4 GB y 0,6 GB segun la cuantizacion elegida (los pesos ocupan ese tamano; hay que sumar la memoria del contexto KV, cuyo tamano depende de la longitud de contexto, dato no disponible).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM puede alojar el modelo; no se requiere hardware de datacenter.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1060 6 GB, RTX 3060, RTX 4090, etc.) e incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (koboldcpp, LM Studio, text-generation-webui). El repo esta marcado como `endpoints_compatible`.
+- Latencia y throughput estimados: no disponible; al ser un modelo de ~494 millones de parametros, se espera inferencia muy rapida en GPU de consumo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| willay-r1-i1-GGUF | 494M | no disponible | Apache 2.0 | GGUF | Hugging Face |
-| Qwen2.5-0.5B | 494M | 32K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| SmolLM2-360M | 360M | 8K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-| TinyLlama-1.1B | 1.1B | 2K | Apache 2.0 | safetensors, GGUF | Hugging Face |
-
-La comparación con Qwen2.5-0.5B es la más directa por tamaño de parámetros, aunque no se dispone de datos de rendimiento de willay-r1 para establecer una comparación cuantitativa. SmolLM2-360M y TinyLlama-1.1B son alternativas consolidadas en el segmento de modelos pequeños con documentación pública de benchmarks.
+| mradermacher/willay-r1-i1-GGUF | 494 M | no disponible | Apache 2.0 | GGUF (cuantizado) | Cuantizaciones imatrix de un adaptador; solo ingles |
+| SZLHOLDINGS/willay-r1 | 494 M | no disponible | Apache 2.0 | Hugging Face (original) | Modelo base sin cuantizar |
+| mradermacher/willay-r1-GGUF | 494 M | no disponible | Apache 2.0 | GGUF (estatico) | Cuantizaciones estaticas del mismo modelo base |
+| Alternativas de tamano similar (p. ej. Qwen2.5-0.5B, SmolLM2-360M) | 360-500 M | 4K-32K | Apache 2.0 / otras | GGUF, safetensors | No disponibles en la informacion proporcionada; se citan solo como referencia de categoria |
 
 ## Limitaciones y advertencias
 
-- Información muy limitada: la model card no documenta arquitectura, datos de entrenamiento, contexto ni benchmarks, lo que dificulta evaluar su calidad frente a alternativas.
-- Solo inglés: no se declara soporte para castellano ni otros idiomas; su uso en producción multilingüe requeriría validación adicional.
-- Riesgo de alucinación: al ser un modelo de ~494M parámetros, la capacidad de razonamiento y la fidelidad factual son limitadas; no se recomienda para tareas que requieran precisión factual sin verificación.
-- Cuantizaciones de muy baja precisión: las variantes IQ1_S, IQ1_M e IQ2_XXS pueden degradar notablemente la calidad; el autor las etiqueta como "for the desperate" o "mostly desperate".
-- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantización de un modelo base de terceros, conviene verificar la licencia y condiciones del modelo original SZLHOLDINGS/willay-r1.
-- Sin garantías de soporte: el repositorio es una cuantización de la comunidad (mradermacher), no una release oficial del autor del modelo base.
-- Contexto desconocido: no se puede planificar el uso en conversaciones largas sin conocer la ventana de contexto real del modelo base.
+- El modelo solo declara soporte para ingles; no hay evidencia de capacidades multilingues.
+- El autor etiqueta las cuantizaciones IQ1 e IQ2 como "for the desperate" y "very low quality", por lo que las variantes mas pequenas degradan notablemente la calidad.
+- Al ser un adaptador (`szl-kind:adapter`), no queda claro en la documentacion si los ficheros GGUF son autocontenidos o requieren el modelo base; conviene verificarlo antes de desplegar.
+- No hay informacion sobre sesgos, riesgo de alucinacion, contexto maximo ni comportamiento en produccion; deben evaluarse empiricamente antes de usar en aplicaciones reales.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base podria tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la model card de `SZLHOLDINGS/willay-r1`.
+- El campo `szl-audit:2026-12-21` sugiere una auditoria interna del autor del adaptador; no hay detalles publicos sobre su alcance.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones: https://huggingface.co/mradermacher/willay-r1-i1-GGUF
+- Repositorio GGUF imatrix: https://huggingface.co/mradermacher/willay-r1-i1-GGUF
 - Modelo base: https://huggingface.co/SZLHOLDINGS/willay-r1
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/willay-r1-GGUF
-- Página de descargas del autor: https://hf.tst.eu/model#willay-r1-i1-GGUF
-- Solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de tipos de cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Gráfica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/willay-r1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#willay-r1-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

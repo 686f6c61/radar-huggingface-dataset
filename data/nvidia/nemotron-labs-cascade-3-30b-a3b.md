@@ -2,109 +2,115 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por NVIDIA, con 30.000 millones de parámetros totales y 3.000 millones activos por token. Se post-entrena a partir del modelo base NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 y está orientado específicamente a tareas de codificación agéntica, uso de herramientas y razonamiento multi-paso.
+Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por NVIDIA Labs, con 30.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. Se post-entrena a partir de la base NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16, la misma que empleo Nemotron-Cascade 2, y esta orientado de forma explicita a tareas de programacion agentica, uso de terminal, tool calling y razonamiento multi-paso.
 
-Su relevancia radica en que NVIDIA ha escalado masivamente los entornos y datos de entrenamiento para codificación agéntica, construyendo cerca de 1 millón de entornos y tareas que cubren ingeniería de software (SWE), uso de terminal, desarrollo front-end, ciberseguridad y creación 3D. El modelo se entrena con Cascade RL y destilación on-policy multidominio (MOPD), y se publica bajo la licencia OpenMDW 1.1.
-
-Con solo 3B parámetros activos, el modelo busca ofrecer capacidades de nivel frontier en tareas agénticas con un coste de inferencia reducido, compitiendo directamente con modelos como Qwen3.6 35B-A3B, Qwen3.8 27B, Muse Glimmer-30B, Inkling2 Mini 26B-A5B y Qwen4 35B-A3B.
+Su relevancia actual radica en que NVIDIA ha escalado de forma masiva los entornos de entrenamiento: cerca de un millon de entornos y tareas repartidas entre ingenieria de software (SWE), uso de terminal, desarrollo front-end, ciberseguridad y creacion 3D. El entrenamiento combina Cascade RL con destilacion on-policy multidominio (MOPD). Se distribuye bajo la licencia OpenMDW 1.1 y en formato safetensors compatible con transformers, con un repositorio de 63,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE), familia nemotron_h |
-| Parametros totales | 30B (30.000 millones) |
-| Parametros activos | 3B (3.000 millones) |
+| Arquitectura | Mixture-of-Experts (MoE), tag de transformers `nemotron_h` |
+| Parametros totales | 30B (segun el nombre del modelo; el recuento de parametros no esta verificado) |
+| Parametros activos | 3B (segun el nombre del modelo) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW License Agreement, version 1.1 |
-| Formato de pesos | safetensors |
+| Licencia | OpenMDW 1.1 (etiquetada como `other` en Hugging Face) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Mixture-of-Experts de tipo transformer, identificada en los tags como `nemotron_h`, con 30B parámetros totales y 3B activos por token. Se post-entrena desde NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16, el mismo modelo base utilizado por Nemotron-Cascade 2, lo que lo sitúa como la tercera iteración de la familia Cascade de NVIDIA Labs.
+El modelo sigue una arquitectura de mezcla de expertos (MoE) con 30B de parametros totales y unos 3B activos por token, lo que permite un coste de inferencia propio de un modelo de 3B manteniendo la capacidad representacional de uno de 30B. El tag de arquitectura en transformers es `nemotron_h`. No se dispone de detalles sobre el numero de tokens de preentrenamiento, la composicion del dataset base ni la longitud de contexto nativa en la informacion proporcionada.
 
-El entrenamiento combina Cascade RL con destilación on-policy multidominio (MOPD). El punto diferenciador es la escala de datos de entornos agénticos: cerca de 1 millón de entornos y tareas repartidos entre ingeniería de software, uso de terminal, programación front-end, ciberseguridad y creación 3D. No se especifican en la información disponible el número total de tokens de entrenamiento ni la composición detallada del dataset.
+El post-entrenamiento se basa en Cascade RL combinado con destilacion on-policy multidominio (MOPD), y parte del modelo base NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16. La innovacion principal es el volumen y la diversidad de entornos de entrenamiento: cerca de 1M de entornos y tareas que cubren ingenieria de software, uso de terminal, front-end, ciberseguridad y creacion 3D. La model card menciona etiquetas think para el modo de razonamiento, aunque no se detalla su funcionamiento interno.
 
 ## Capacidades
 
-- Generación de texto y razonamiento general, con modo de razonamiento (etiquetas think) orientado a tareas complejas.
-- Codificación agéntica: resolución de issues en repositorios reales (SWE Verified, SWE Multilingual, SWE Pro), generación de repositorios a partir de lenguaje natural (NL2Repo) y tareas de terminal (Terminal Bench).
-- Uso de herramientas (tool use / function calling), con resultados destacados en Tau3 y BrowseComp para agentes generales.
-- Razonamiento STEM y matemáticas: AIME26 (93.8), GPQA-Diamond (84.8) y LiveCodeBench v6 (84.2).
-- Capacidades de ciberseguridad evaluadas en CyberGym (74.5).
-- Razonamiento multi-paso y comportamiento agéntico en entornos de varios turnos.
-- Capacidades multilingües en código (SWE Multilingual: 73.1); el soporte de idiomas naturales no está detallado en la información disponible.
+- Generacion de texto y razonamiento general, con modo de razonamiento mediante etiquetas think.
+- Programacion agentica: resolucion de incidencias en repositorios reales (SWE Verified, SWE Multilingual, SWE Pro).
+- Uso de terminal y ejecucion de comandos en entornos de linea de comandos (Terminal Bench).
+- Tool calling y function calling para integracion con herramientas externas.
+- Razonamiento multi-paso y comportamiento de agente en tareas de larga duracion.
+- Generacion de repositorios completos a partir de lenguaje natural (NL2Repo).
+- Tareas de ciberseguridad ofensiva/defensiva evaluadas en CyberGym.
+- Creacion 3D y desarrollo front-end como dominios incluidos en el entrenamiento.
+- Navegacion web y busqueda agentica (BrowseComp).
+- Razonamiento matematico y STEM (AIME26, GPQA-Diamond, LiveCodeBench v6).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Resolución automática de issues en repositorios: el modelo puede recibir un issue de GitHub junto con el contexto del repositorio y proponer un parche verificable, gracias a su entrenamiento específico en SWE Verified y SWE Multilingual.
-- Agentes de terminal y automatización de operaciones: con Terminal Bench 2.1 en 85.3, es adecuado para agentes que ejecutan comandos, interpretan salidas y corrigen errores en entornos de shell.
-- Generación de repositorios completos desde especificaciones: NL2Repo (55.6) lo hace útil para prototipado rápido de proyectos a partir de descripciones en lenguaje natural.
-- Asistentes de programación front-end: el entrenamiento incluye desarrollo front-end, por lo que puede integrarse en pipelines de generación de componentes y páginas web.
-- Agentes de navegación y búsqueda web: BrowseComp (70.5) y Tau3 (72.9) lo respaldan para agentes que consultan fuentes externas y ejecutan flujos de tool calling.
-- Auditoría y análisis de ciberseguridad: CyberGym (74.5) lo sitúa como candidato para tareas de análisis de vulnerabilidades y razonamiento sobre código malicioso.
-- Tutores o asistentes STEM: AIME26 (93.8) y GPQA-Diamond (84.8) permiten usarlo en resolución de problemas matemáticos y científicos de nivel avanzado.
-- Creación 3D asistida: el entrenamiento incluye tareas de creación 3D, aunque no se detallan benchmarks específicos en la información disponible.
+- Resolucion automatica de incidencias en repositorios: el modelo puede recibir un issue y el arbol del proyecto para proponer un parche verificable, gracias a su entrenamiento especifico en SWE Verified y SWE Multilingual.
+- Agentes de terminal autonomos: ejecucion de comandos, depuracion de entornos y tareas de administracion de sistemas, apoyandose en su rendimiento en Terminal Bench 2.1 (85,3).
+- Asistentes de programacion en IDE con tool calling: integracion en extensiones que invocan al modelo para autocompletar, refactorizar o explicar codigo con llamadas a herramientas del entorno.
+- Generacion de proyectos completos desde especificaciones: NL2Repo (55,6) lo hace adecuado para prototipado rapido de repositorios a partir de descripciones en lenguaje natural.
+- Auditoria y analisis de seguridad: CyberGym (74,5) permite usarlo en pipelines de revision de vulnerabilidades y analisis de codigo malicioso.
+- Agentes de navegacion web: BrowseComp (70,5) lo situa como opcion para automatizacion de busqueda y extraccion de informacion en entornos web.
+- Tutoria y resolucion de problemas matematicos: AIME26 (93,8) y LiveCodeBench v6 (84,2) lo hacen util en plataformas educativas de STEM.
+- Automatizacion de tareas de atencion al cliente con tool calling: Tau3 (72,9) indica buen desempeno en dialogos con herramientas, adecuado para agentes de soporte que consultan sistemas internos.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (un guion indica puntuación no disponible u omitida del informe oficial):
+Resultados publicados en la model card (guion = no disponible en el informe oficial):
 
-| Benchmark | Qwen3.6 35B-A3B | Qwen3.8 27B | Muse Glimmer-30B | Inkling2 Mini 26B-A5B (loop) | Qwen4 35B-A3B | Cascade-3-30B-A3B |
+| Benchmark | Cascade-3-30B-A3B | Qwen3.6 35B-A3B | Qwen3.8 27B | Muse Glimmer-30B | Inkling2 Mini 26B-A5B | Qwen4 35B-A3B |
 |---|---|---|---|---|---|---|
-| SWE Verified | 73.4 | — | 76.0 | 79.2 | — | 75.7 |
-| SWE Multilingual | 67.2 | — | 66.9 | 73.7 | — | 73.1 |
-| SWE Pro V1 | 49.5 | 61.7 | 51.2 | — | — | 59.4 |
-| SWE Pro V2 | — | — | — | — | — | 95.3 |
-| SWE Pro V2 (Hard) | — | — | — | 77.9 | — | 79.2 |
-| DeepSWE v1.1 | — | 42.2 | — | 48.2 | 61.8 | 55.4 |
-| Terminal Bench 2.1 | 44.9 | 73.0 | 51.7 | 71.6 | 85.7 | 85.3 |
-| Terminal Bench 4.0 | 0 | 3.3 | — | 5.6 | 19.9 | 19.1 |
-| Terminal Bench 4.1 | 0 | — | — | — | 21.2 | 18.5 |
-| NL2Repo | 29.4 | 42.3 | — | — | 51.7 | 55.6 |
-| CyberGym | 38.5 | 73.6 | — | — | — | 74.5 |
-| BrowseComp | 66.0 | 70.5 | — | — | — | 70.5 |
-| Tau3 | 67.2 | 75.5 | — | — | — | 72.9 |
-| AIME26 | 92.7 | — | 94.7 | — | — | 93.8 |
-| LiveCodeBench v6 | 80.4 | 90.3 | — | — | — | 84.2 |
-| GPQA-Diamond | 86.0 | 89.2 | 83.5 | — | — | 84.8 |
-| HLE (no tool) | 21.4 | 30.0 | 22.0 | — | — | 15.4 |
+| SWE Verified | 75,7 | 73,4 | — | 76,0 | 79,2 | — |
+| SWE Multilingual | 73,1 | 67,2 | — | 66,9 | 73,7 | — |
+| SWE Pro V1 | 59,4 | 49,5 | 61,7 | 51,2 | — | — |
+| SWE Pro V2 | 95,3 | — | — | — | — | — |
+| SWE Pro V2 (Hard) | 79,2 | — | — | — | 77,9 | — |
+| DeepSWE v1.1 | 55,4 | — | 42,2 | — | 48,2 | 61,8 |
+| FrontierCode-AA 2.0 | 15,7 | — | 14,9 | — | 15,1 | 16,1 |
+| Terminal Bench 2.1 | 85,3 | 44,9 | 73,0 | 51,7 | 71,6 | 85,7 |
+| Terminal Bench 4.0 | 19,1 | 0 | 3,3 | — | 5,6 | 19,9 |
+| Terminal Bench 4.1 | 18,5 | 0 | — | — | — | 21,2 |
+| NL2Repo | 55,6 | 29,4 | 42,3 | — | — | 51,7 |
+| CyberGym | 74,5 | 38,5 | 73,6 | — | — | — |
+| BrowseComp | 70,5 | 66,0 | 70,5 | — | — | — |
+| Tau3 | 72,9 | 67,2 | 75,5 | — | — | — |
+| AIME26 | 93,8 | 92,7 | — | 94,7 | — | — |
+| LiveCodeBench v6 | 84,2 | 80,4 | 90,3 | — | — | — |
+
+No se han publicado resultados de GPQA-Diamond en la informacion disponible, aunque la model card menciona que aparece en la figura comparativa.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia estructural, un MoE de 30B totales y 3B activos almacena todos los pesos en memoria, por lo que el requisito de VRAM viene determinado por el tamaño total de pesos más la caché KV, no por los parámetros activos.
-- GPU recomendadas: no disponible. El tamaño del repositorio (63,2 GB) sugiere pesos en precisión alta (BF16/FP16), lo que en la práctica exige GPUs de centro de datos como A100 80GB o H100 80GB para cargar el modelo completo sin cuantizar.
-- ¿Cabe en consumer GPU? No disponible en la información proporcionada. Con cuantización agresiva podría caber en GPUs de 24 GB, pero no hay datos publicados que lo confirmen.
-- Opciones de despliegue: el modelo declara compatibilidad con `transformers` y `endpoints_compatible`, además de requerir `custom_code`. No se especifican soportes para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: no disponible en la informacion proporcionada. El repositorio pesa 63,2 GB en safetensors, lo que corresponde a pesos en BF16/FP16; el recuento de parametros no esta verificado.
+- GPU recomendadas: no disponible. Por tamano de pesos en BF16, el modelo completo requiere del orden de 60 GB de VRAM, lo que apunta a A100 80GB, H100 80GB o configuraciones multi-GPU en consumer.
+- Consumer GPU: no disponible. Con cuantizacion a 4 bits y 3B activos podria ser viable en GPUs de 24 GB, pero no hay datos oficiales que lo confirmen.
+- Opciones de despliegue: transformers (libreria declarada). No se confirma soporte de vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B | 30B totales / 3B activos (MoE) | no disponible | OpenMDW 1.1 | Hugging Face |
-| Qwen3.6 35B-A3B | 35B totales / 3B activos (MoE) | no disponible | no disponible | no disponible |
-| Qwen3.8 27B | 27B (denso, presumiblemente) | no disponible | no disponible | no disponible |
-| Muse Glimmer-30B | 30B | no disponible | no disponible | no disponible |
-| Inkling2 Mini 26B-A5B | 26B totales / 5B activos (MoE) | no disponible | no disponible | no disponible |
-| Qwen4 35B-A3B | 35B totales / 3B activos (MoE) | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | SWE Verified | Terminal Bench 2.1 | Licencia |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B | 30B totales / 3B activos | no disponible | 75,7 | 85,3 | OpenMDW 1.1 |
+| Qwen3.6 35B-A3B | 35B / 3B activos | no disponible | 73,4 | 44,9 | no disponible |
+| Qwen3.8 27B | 27B | no disponible | no disponible | 73,0 | no disponible |
+| Inkling2 Mini 26B-A5B | 26B / 5B activos | no disponible | 79,2 | 71,6 | no disponible |
+| Qwen4 35B-A3B | 35B / 3B activos | no disponible | no disponible | 85,7 | no disponible |
 
-En los benchmarks publicados, Cascade-3-30B-A3B destaca en SWE Multilingual (73.1, segundo tras Inkling2 Mini), NL2Repo (55.6, el mejor de la tabla), CyberGym (74.5, el mejor) y Terminal Bench 2.1 (85.3, prácticamente empatado con Qwen4 35B-A3B). Queda por detrás en HLE sin herramientas (15.4 frente a 21.4-30.0) y en LiveCodeBench v6 respecto a Qwen3.8 27B (84.2 frente a 90.3).
+Cascade-3 destaca en SWE Multilingual (73,1), NL2Repo (55,6) y CyberGym (74,5) frente a sus comparables, mientras que Qwen4 35B-A3B lo supera ligeramente en Terminal Bench y DeepSWE. Inkling2 Mini obtiene mejor SWE Verified.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
-- Riesgo de alucinación: no se publican tasas de alucinación; el rendimiento en HLE sin herramientas (15.4) es el más bajo de la comparativa, lo que sugiere debilidad en conocimiento factual de alta dificultad sin apoyo externo.
-- Limitaciones de contexto o idioma: la longitud de contexto no está disponible; el soporte de idiomas naturales no está detallado. El rendimiento multilingüe está documentado únicamente para código (SWE Multilingual).
-- Restricciones de licencia: se distribuye bajo OpenMDW License Agreement 1.1, que debe revisarse antes de uso comercial; no es una licencia permisiva estándar tipo Apache 2.0.
-- Caveats para producción: el modelo requiere `custom_code` en `transformers`, lo que implica confiar en código remoto del repositorio. El tamaño del repo (63,2 GB) y la ausencia de datos de cuantización publicados complican el despliegue en hardware limitado. El recuento de parámetros no está verificado y no debe inferirse de él el tamaño de los pesos ni la VRAM.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no se documenta; como modelo generativo de codigo y agentes, debe validarse la salida en produccion.
+- Longitud de contexto: no disponible, lo que impide planificar tareas con ventanas largas sin verificacion previa.
+- Idiomas soportados: no disponibles; el enfoque en SWE Multilingual sugiere cobertura de varios lenguajes de programacion, pero no se detallan idiomas naturales.
+- Licencia: OpenMDW 1.1, etiquetada como `other` en Hugging Face; deben revisarse los terminos de uso comercial antes de desplegar.
+- Caveat de parametros: Hugging Face advierte que el recuento de parametros no esta verificado y no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Requiere codigo personalizado (`custom_code` en los tags), lo que puede complicar el despliegue en entornos que no ejecutan codigo remoto.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Hugging Face: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+- Blog de Nemotron Cascade 3: https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/
+- Coleccion Nemotron Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
+- Coleccion Nemotron Cascade 2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Colección Nemotron-Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
-- Colección Cascade-2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
+- Web NVIDIA: https://www.nvidia.com/

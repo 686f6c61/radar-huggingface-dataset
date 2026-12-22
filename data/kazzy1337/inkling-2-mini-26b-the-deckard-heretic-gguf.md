@@ -2,91 +2,91 @@
 
 ## Resumen
 
-Inkling-2-Mini-26B-The-DECKARD-Heretic-GGUF es una cuantización en formato GGUF del modelo base `thinkingmachines/Inkling-2-Mini-Base`, publicada por el usuario kazzy1337 en Hugging Face. El modelo original pertenece a la familia Inkling-2-Mini de Thinking Machines y cuenta con 26.070.385.152 parámetros según los metadatos del Hub. La variante aquí descrita está orientada a inferencia local y despliegue ligero mediante el formato GGUF, con cuantización generada por imatrix.
+Inkling-2-Mini-26B-The-DECKARD-Heretic-GGUF es una cuantizacion en formato GGUF del modelo base Inkling-2-Mini, desarrollado por Thinking Machines y redistribuido por el usuario kazzy1337. Se trata de un modelo multimodal de tipo image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto como salida, con un total de 26.070.385.152 parametros en los pesos originales. La variante publicada ocupa 15,3 GB en el repositorio de Hugging Face.
 
-El pipeline declarado es `image-text-to-text`, lo que indica que el modelo base es multimodal (acepta imagen y texto como entrada y genera texto). La model card pública no incluye información adicional sobre arquitectura, datos de entrenamiento, benchmarks ni licencia, por lo que gran parte de los detalles técnicos deben considerarse no disponibles en la información proporcionada.
+La ficha del modelo en el Hub lo etiqueta como compatible con endpoints, conversacional y cuantizado mediante imatrix, lo que indica que la cuantizacion se ha calibrado con una matriz de importancia para preservar mejor la calidad en precisiones reducidas. El nombre "Heretic" y "DECKARD" sugiere una modificacion o ajuste por parte del autor de la cuantizacion, aunque la model card no documenta el procedimiento exacto.
 
-La relevancia de esta ficha radica en que documenta una variante cuantizada de un modelo multimodal de ~26B parámetros, un tamaño que permite su despliegue en GPUs de consumo de gama alta (24 GB de VRAM) en cuantizaciones bajas, y en entornos de servidor con GPUs profesionales. El repositorio ocupa 12,7 GB, coherente con cuantizaciones de 4-5 bits de un modelo de 26B.
+Su relevancia practica radica en que permite ejecutar un modelo multimodal de 26.000 millones de parametros en hardware de consumo o en servidores con VRAM limitada gracias al formato GGUF, algo inviable con los pesos originales en precision completa. No obstante, la ausencia de licencia explicita, de idiomas declarados y de datos de benchmarks limita su evaluacion rigurosa antes de un despliegue en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text) |
-| Parametros totales | 26.070.385.152 (~26,07B) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo multimodal image-text-to-text; arquitectura interna no documentada) |
+| Parametros totales | 26.070.385.152 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con imatrix (niveles concretos no disponibles) |
+| Tipos de cuantizacion | GGUF cuantizado con imatrix (niveles concretos no especificados) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
-| Modelo base | thinkingmachines/Inkling-2-Mini-Base |
-| Tamano del repositorio | 12,7 GB |
+| Modelo base | thinkingmachines/Inkling-2-Mini |
+| Tamano del repositorio | 15,3 GB |
 | Pipeline | image-text-to-text |
-| Descargas / likes | 0 / 0 |
+| Descargas | 12.681 |
+| Fecha de creacion | 2026-12-19 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo base en la información disponible. El pipeline `image-text-to-text` sugiere un modelo multimodal con codificador visual y decodificador de lenguaje, pero no se especifica si emplea transformer denso, MoE, arquitectura híbrida u otra variante. Tampoco se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo base Inkling-2-Mini en la informacion proporcionada. El pipeline declarado es image-text-to-text, lo que implica un componente de codificacion visual acoplado a un modelo de lenguaje, pero no se documenta si el backbone es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de capas, dimensiones de atencion o mecanismo de fusion multimodal.
 
-La única innovación técnica documentada en esta variante es el uso de cuantización GGUF con imatrix (importance matrix), una técnica que calibra la cuantización por capas usando estadísticas de activaciones para reducir la pérdida de calidad en cuantizaciones de baja precisión. El sufijo "Heretic" en el nombre sugiere una modificación o ajuste no estándar respecto al modelo base, pero no hay documentación que lo confirme.
+Tampoco hay datos sobre el entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. La unica innovacion tecnica documentada es el uso de imatrix en el proceso de cuantizacion GGUF, una tecnica que estima la importancia de cada peso a partir de activaciones de calibracion para asignar mayor precision a los parametros mas sensibles. El sufijo "Heretic" y el nombre "DECKARD" indican una intervencion del autor de la cuantizacion, pero su naturaleza (abliteracion, ajuste fino, merge o simple reempaquetado) no esta descrita en la model card.
 
 ## Capacidades
 
-- Generación de texto a partir de entradas multimodales (imagen y texto), según el pipeline declarado `image-text-to-text`.
-- Conversación multi-turno (tag `conversational`).
-- Compatibilidad con endpoints de inferencia (tag `endpoints_compatible`).
-- Capacidades de visión: presumibles por el pipeline, aunque no se detallan tareas concretas (VQA, captioning, OCR, etc.).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento (thinking mode), audio u otras capacidades especiales: no disponible.
+- Generacion de texto a partir de entradas multimodales (imagen y texto), segun el pipeline image-text-to-text.
+- Conversacion multi-turno: la etiqueta "conversational" indica que el modelo esta preparado para dialogos, aunque no se detalla el formato de plantilla.
+- Procesamiento de imagenes: al ser un modelo image-text-to-text, puede recibir imagenes como parte de la entrada, si bien no se especifican tareas concretas (descripcion, VQA, OCR, etc.).
+- Compatibilidad con endpoints de inferencia: la etiqueta "endpoints_compatible" sugiere que puede servirse mediante infraestructura estandar de Hugging Face o compatible.
+- Razonamiento, codigo, matematicas, tool calling, agentes y modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible; no se declaran idiomas soportados.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- **Atención al cliente multimodal**: el modelo puede procesar capturas de pantalla o imágenes enviadas por el usuario junto con texto para resolver dudas sobre productos, facturas o interfaces, aprovechando su naturaleza image-text-to-text.
-- **Análisis de documentos con imágenes**: extracción de información de documentos escaneados, recibos o formularios combinando entrada visual y textual, con despliegue local gracias al formato GGUF.
-- **Asistentes de accesibilidad**: descripción de imágenes y respuesta a preguntas sobre contenido visual para usuarios con discapacidad visual, ejecutándose en hardware de consumo.
-- **Prototipado de aplicaciones multimodales**: desarrollo y prueba de pipelines de visión-lenguaje en entornos con recursos limitados usando llama.cpp u Ollama, sin necesidad de GPUs de centro de datos.
-- **Generación de descripciones y metadatos**: etiquetado automático de imágenes en catálogos, archivos fotográficos o bases de datos multimedia mediante inferencia por lotes.
-- **Educación y tutoría interactiva**: explicación de diagramas, gráficos o figuras científicas en un contexto conversacional, con la ventaja de poder ejecutarse en local para preservar privacidad.
-- **Investigación en cuantización**: evaluación del impacto de la cuantización imatrix en modelos multimodales de ~26B, comparando la variante GGUF con el modelo base en tareas de visión-lenguaje.
+- Asistente conversacional multimodal en local: el modelo puede gestionar dialogos en los que el usuario adjunta imagenes (capturas, fotos de documentos) y espera respuestas textuales, aprovechando el formato GGUF para ejecutarse en una estacion de trabajo con GPU de consumo.
+- Descripcion y analisis de imagenes en entornos con requisitos de privacidad: al poder ejecutarse en hardware propio mediante llama.cpp u Ollama, permite procesar imagenes sensibles sin enviarlas a APIs externas, siempre que se valide la calidad de la cuantizacion.
+- Prototipado rapido de aplicaciones image-text-to-text: la compatibilidad con endpoints y el formato GGUF facilitan integrar el modelo en demos y pruebas de concepto antes de decidir si se migra a los pesos originales de Inkling-2-Mini.
+- Evaluacion comparativa de cuantizaciones: el uso de imatrix y la nomenclatura "Heretic" lo convierten en un candidato para medir la degradacion de calidad frente al modelo base en tareas de vision-lenguaje.
+- Generacion de texto asistida por imagen en pipelines de documentacion: por ejemplo, redactar descripciones o resumenes a partir de diagramas y capturas en flujos internos de ingenieria, con la cautela de que no hay benchmarks publicados que respalden la precision.
+- Servicio de chat multimodal en infraestructura limitada: con 15,3 GB de pesos, puede desplegarse en una unica GPU de 24 GB en cuantizaciones bajas, lo que permite ofrecer un endpoint conversacional con vision sin cluster dedicado.
+- Investigacion sobre tecnicas de cuantizacion: util como objeto de estudio para analizar el efecto de imatrix y de modificaciones tipo "Heretic" en modelos multimodales de 26B.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. No hay datos de MMLU, HumanEval, GSM8K, MMMU ni de ninguna otra evaluación en la model card ni en los metadatos del repositorio.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el repositorio ocupa 12,7 GB, lo que corresponde a cuantizaciones de aproximadamente 4 bits. La VRAM necesaria será de unos 14-16 GB incluyendo overhead de contexto y caché KV, dependiendo de la longitud de contexto configurada.
-- **GPU recomendadas**: RTX 4090 (24 GB), RTX 3090 (24 GB) o RTX 4080 (16 GB) para cuantizaciones de 4 bits; A100 40/80 GB, H100 o L40S para cuantizaciones mayores o contextos largos.
-- **Cabe en GPU de consumo**: sí, en GPUs de 16 GB o más con cuantización de 4 bits; en GPUs de 8-12 GB requeriría cuantizaciones más agresivas (3 bits o inferiores) o descarga parcial a RAM.
-- **Opciones de despliegue**: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; también puede servirse mediante endpoints compatibles (tag `endpoints_compatible`). vLLM y TGI no soportan GGUF de forma nativa en todos los casos.
-- **Latencia y throughput estimados**: no disponibles. Dependerán de la GPU, la cuantización concreta y la longitud de contexto.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 15,3 GB, por lo que la cuantizacion incluida requiere al menos ese espacio en memoria mas el overhead de contexto y del codificador visual. Como referencia orientativa, un modelo de 26B en GGUF suele necesitar entre 16 y 20 GB de VRAM para contexto moderado, pero no hay datos confirmados para esta variante concreta.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, encaja en GPUs de 24 GB o superiores (RTX 3090, RTX 4090, A6000) y en aceleradores de datacenter (A100, H100) con holgura.
+- Cabe en GPU de consumo: previsiblemente si en RTX 3090/4090 de 24 GB con la cuantizacion publicada, aunque no se confirma en la model card.
+- Opciones de despliegue: llama.cpp y Ollama son los runners habituales para GGUF; tambien es posible servir el modelo con endpoints compatibles segun la etiqueta del Hub. vLLM y TGI no estan confirmados para este formato.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas. El modelo base es `thinkingmachines/Inkling-2-Mini-Base` (~26B, multimodal), pero no hay datos públicos en la información proporcionada sobre benchmarks, contexto o licencia que permitan compararlo con modelos como Qwen2.5-VL, Llama 3.2 Vision o InternVL.
+No se dispone de datos de rendimiento ni de especificaciones detalladas (contexto, licencia, idiomas) que permitan una comparativa rigurosa con alternativas de la misma categoria. La informacion proporcionada no incluye modelos comparables ni resultados de benchmarks.
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-26B-The-DECKARD-Heretic-GGUF | ~26,07B | no disponible | no disponible | GGUF | Hugging Face |
-| thinkingmachines/Inkling-2-Mini-Base | ~26,07B | no disponible | no disponible | no disponible | Hugging Face |
-| Alternativas multimodales de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-26B-The-DECKARD-Heretic-GGUF | 26,07B | no disponible | no disponible | GGUF | Cuantizacion imatrix de Inkling-2-Mini |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible | Modelo base referenciado |
+| Alternativas de 26B multimodales | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- **Licencia no disponible**: no se especifica la licencia, lo que impide confirmar si el uso comercial está permitido. Es imprescindible consultar la licencia del modelo base antes de desplegarlo en producción.
-- **Riesgo de alucinación**: no hay evaluaciones publicadas que cuantifiquen la tasa de alucinación del modelo base ni de la variante cuantizada.
-- **Degradación por cuantización**: la cuantización GGUF de 4 bits puede introducir pérdida de precisión respecto al modelo base, especialmente en tareas de visión y razonamiento complejo. No hay evaluación comparativa publicada.
-- **Sufijo "Heretic"**: sugiere una modificación no documentada del modelo base; se desconoce si implica cambios en el comportamiento, en la alineación o en los pesos.
-- **Sin datos de idiomas**: no se confirma el soporte multilingüe ni la calidad en castellano.
-- **Contexto desconocido**: al no conocerse la longitud de contexto, no se puede garantizar el rendimiento en conversaciones largas o documentos extensos.
-- **Repositorio sin tracción**: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de validación por la comunidad.
-- **Modelo base propietario o poco documentado**: la información pública sobre `thinkingmachines/Inkling-2-Mini-Base` es escasa, lo que limita la evaluación de riesgos.
+- Licencia no disponible: no se declara licencia en el Hub, lo que impide confirmar si el uso comercial esta permitido. Es un bloqueo potencial para produccion.
+- Idiomas no declarados: no se especifica que idiomas soporta el modelo, por lo que la calidad en castellano u otros idiomas distintos del ingles no esta garantizada.
+- Ausencia de benchmarks: no hay resultados publicados de MMLU, HumanEval, GSM8K ni evaluaciones multimodales que permitan estimar la calidad real, especialmente tras la cuantizacion.
+- Modificacion "Heretic" no documentada: el autor no describe que cambios introduce respecto al modelo base, lo que anade incertidumbre sobre sesgos, alineacion y comportamiento.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de evaluacion no puede acotarse su magnitud.
+- Degradacion por cuantizacion: aunque el uso de imatrix mitiga la perdida, no se documenta la precision efectiva ni comparativas frente a los pesos originales.
+- Contexto desconocido: no se indica la longitud de contexto, lo que dificulta planificar casos de uso con entradas largas.
+- Sesgos conocidos: no disponible.
+- Restricciones de uso: al no haber licencia explicita, conviene contactar con el autor o consultar la licencia del modelo base antes de cualquier despliegue comercial.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kazzy1337/Inkling-2-Mini-26B-The-DECKARD-Heretic-GGUF
-- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini-Base
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.
+- Hugging Face: https://huggingface.co/kazzy1337/Inkling-2-Mini-26B-The-DECKARD-Heretic-GGUF
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini

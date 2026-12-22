@@ -2,75 +2,92 @@
 
 ## Resumen
 
-Liax-Kryos-1.1-35B-A3B-GGUF es un conjunto de cuantizaciones en formato GGUF generado por mradermacher a partir del modelo base Liax-Kryos-1.1-35B-A3B, publicado por el usuario ReXyleria en Hugging Face. Se trata, por tanto, de un repositorio de conversión y cuantización estática, no de un modelo entrenado desde cero: el autor de esta ficha (mradermacher) aplica su pipeline de cuantización sobre los pesos originales para facilitar su despliegue en entornos con recursos limitados.
+Liax-Kryos-1.1-35B-A3B-GGUF es la version cuantizada en formato GGUF del modelo ReXyleria/Liax-Kryos-1.1-35B-A3B, una variante de tipo Mixture of Experts (MoE) de la familia Qwen4. El trabajo de cuantizacion lo realiza mradermacher, un conocido proveedor de quants estaticos en el ecosistema GGUF, y ofrece el modelo listo para su ejecucion en llama.cpp, Ollama y otros motores compatibles con GGUF.
 
-El nombre del modelo sugiere una arquitectura Mixture-of-Experts (MoE) con aproximadamente 35.000 millones de parámetros totales y unos 3.000 millones activos por token (la nomenclatura "35B-A3B" es habitual en modelos MoE), aunque la model card no confirma explícitamente estos datos y el recuento de parámetros del repositorio aparece sin verificar. El repositorio ocupa 1,5 GB, lo que es coherente con cuantizaciones de baja precisión de un modelo de ese tamaño, pero no permite inferir el tamaño exacto de los pesos originales.
+El modelo base esta orientado a roleplay, companion, escritura creativa y razonamiento, con soporte para chino e ingles, y ha sido sometido a un proceso de "abliteration" (eliminacion de rechazos en las respuestas). Su arquitectura MoE con 35B de parametros totales y aproximadamente 3B activos por token lo hace atractivo para despliegues con presupuesto de computo moderado, ya que solo se activa una fraccion de los parametros en cada inferencia.
 
-Su relevancia práctica radica en que ofrece variantes GGUF listas para usar con llama.cpp, Ollama y otros motores de inferencia local, cubriendo un rango amplio de precisiones (desde Q2_K hasta Q8_0 y x-f16). No obstante, la información pública disponible es muy escasa: no se declara licencia, idiomas soportados, pipeline ni resultados de benchmarks.
+La relevancia actual radica en que combina un modelo de 35B con activacion dispersa (A3B) y cuantizaciones que van desde Q2_K (25,7 GB) hasta Q8_0 (60,4 GB), permitiendo ejecutar el modelo en GPUs de consumo de gama alta o en configuraciones multi-GPU. El repositorio acumula 7.464 descargas y se publica bajo licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere MoE, sin confirmar) |
-| Parametros totales | no disponible (el nombre indica 35B, sin verificar) |
-| Parametros activos | no disponible (el nombre indica A3B, sin verificar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas, quantize_version 2) |
+| Arquitectura | Transformer Mixture of Experts (MoE), familia Qwen4 |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); etiquetado como 35B en el nombre |
+| Parametros activos | Aproximadamente 3B (segun el sufijo A3B del nombre) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Chino (zh) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna del modelo base Liax-Kryos-1.1-35B-A3B en la documentación proporcionada. La convención de nombres "35B-A3B" apunta a un transformer con mezcla de expertos (MoE) de aproximadamente 35.000 millones de parámetros totales y 3.000 millones activos por token, pero no hay confirmación oficial en la model card.
+El modelo base emplea una arquitectura Mixture of Experts de la familia Qwen4, con 35B de parametros totales y aproximadamente 3B activos por token. Esta configuracion permite que, aunque el modelo tenga un tamano total considerable, el coste computacional por token sea similar al de un modelo denso de ~3B, lo que facilita su despliegue en hardware menos potente que el requerido para un modelo denso de 35B.
 
-Tampoco se documentan datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones técnicas concretas. Lo único verificable es el proceso de cuantización: el repositorio contiene cuantizaciones estáticas generadas con una versión 2 del pipeline de cuantización de mradermacher, con conversión de tipo "hf" y tensores de salida cuantizados. No se incluye proyección multimodal (skip_mmproj está vacío, sin indicios de componente de visión).
+El modelo ha sido sometido a un proceso de abliteration, una tecnica que modifica los pesos para eliminar los mecanismos de rechazo aprendidos durante el ajuste, orientandolo hacia usos de roleplay y escritura creativa sin restricciones conversacionales. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion estatica de mradermacher no altera la arquitectura del modelo base, sino que reduce la precision de los pesos para facilitar la inferencia en hardware con memoria limitada.
 
 ## Capacidades
 
-- No se documentan capacidades específicas del modelo en la información disponible.
-- No hay confirmación de soporte de tool calling, function calling ni razonamiento multi-paso.
-- No hay confirmación de capacidades multilingües ni de idiomas cubiertos.
-- No hay indicios de modo de razonamiento explícito, visión, audio ni otras modalidades.
-- Lo único confirmable es la capacidad de ejecución local mediante formatos GGUF en motores compatibles (llama.cpp, Ollama, etc.).
+- Generacion de texto conversacional y escritura creativa, con enfasis en roleplay y companion.
+- Razonamiento de multiples pasos, segun las etiquetas del modelo.
+- Capacidades multimodales parciales: el repositorio incluye ficheros mmproj (Q8_0 y f16) como suplemento multimodal, lo que sugiere soporte de vision en el modelo base.
+- Soporte multilingue limitado a chino e ingles.
+- Modo de razonamiento (etiquetas think) segun las etiquetas del modelo.
+- Capacidades de roleplay y companion sin restricciones de rechazo por abliteration.
+- No se documenta soporte explicito de tool calling ni function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M y Q3_K_M permiten ejecutar el modelo en GPUs con 16-24 GB de VRAM o en CPU con memoria RAM suficiente, algo imposible con los pesos en precisión completa.
-- Prototipado rápido de aplicaciones de chat: usar la variante Q5_K_M o Q6_K con llama.cpp u Ollama para validar prompts y flujos conversacionales antes de escalar a infraestructura mayor.
-- Despliegue en entornos con restricciones de memoria: la variante Q2_K o IQ4_XS reduce el espacio en disco y RAM a costa de calidad, útil para pruebas en portátiles o servidores pequeños.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 variantes de precisión, lo que permite medir el impacto de la cuantización en calidad y latencia sobre el mismo modelo base.
-- Integración en pipelines de generación de texto offline: al no requerir conexión a servicios en la nube, encaja en escenarios con requisitos de privacidad o sin acceso a Internet.
-- Experimentación académica con modelos MoE: si se confirma la arquitectura 35B-A3B, las variantes GGUF permiten estudiar el comportamiento de modelos MoE grandes en hardware modesto.
+- Roleplay y companion conversacional: el modelo esta especificamente ajustado y abliterado para conversaciones de personaje, manteniendo coherencia en dialogos multi-turno en chino e ingles.
+- Escritura creativa asistida: la arquitectura MoE permite generar texto narrativo de calidad con un coste computacional reducido, adecuado para herramientas de escritura interactiva.
+- Asistentes conversacionales en produccion: con cuantizaciones Q4_K_M (36,7 GB) o Q5_K_M (41,6 GB) se puede desplegar en GPUs de 48 GB o configuraciones multi-GPU, ofreciendo respuestas rapidas gracias a los ~3B parametros activos.
+- Generacion de texto con vision (multimodal): los ficheros mmproj permiten integrar imagenes en el pipeline de llama.cpp, habilitando casos como descripcion de imagenes o conversaciones con contexto visual.
+- Razonamiento de multiples pasos en tareas de analisis: el modo de razonamiento (etiquetas think) permite al modelo descomponer problemas complejos antes de responder.
+- Despliegue en entornos con memoria limitada: las cuantizaciones Q2_K (25,7 GB) y Q3_K_S (27,9 GB) permiten ejecutar el modelo en GPUs de 24-32 GB con sacrificio de calidad, util para prototipado y pruebas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma verificada. Como referencia orientativa, un modelo de ~35B parámetros en Q4_K_M suele requerir del orden de 20-22 GB de VRAM, y en Q8_0 alrededor de 35-37 GB; estas cifras son estimaciones basadas en el tamaño nominal del nombre y no en datos confirmados del repositorio.
-- GPU recomendadas: no disponible en la documentación. Para cuantizaciones Q4 o superiores de un modelo de este tamaño nominal serían necesarias GPUs como A100 40GB, H100, RTX 6000 Ada o configuraciones multi-GPU; las variantes Q2_K o IQ4_XS podrían caber en GPUs de 12-16 GB.
-- GPU de consumo: no confirmado. Las cuantizaciones más bajas (Q2_K, IQ4_XS) podrían ejecutarse en RTX 4090 (24 GB) o RTX 3090, pero no hay datos oficiales.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier motor compatible con GGUF (LM Studio, kobold.cpp, text-generation-webui). No hay confirmación de soporte en vLLM o TGI para este repositorio concreto.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: entre 26 GB (Q2_K) y 61 GB (Q8_0), segun la cuantizacion elegida. Para calidad recomendada (Q4_K_M, 36,7 GB) se necesitan al menos 40 GB de VRAM.
+- GPU recomendadas: A100 40GB/80GB, H100, o configuraciones multi-GPU con RTX 4090 (24 GB cada una). Para cuantizaciones bajas (Q2_K, Q3_K_S) es posible usar una unica RTX 4090 o A6000 de 48 GB.
+- Cabe en GPU de consumo: si, en configuraciones multi-GPU (dos o tres RTX 4090) para cuantizaciones Q4_K_M o superiores; una sola RTX 4090 solo admite cuantizaciones Q2_K o Q3_K_S con margen ajustado.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier motor compatible con GGUF. El modelo base (safetensors) puede desplegarse con vLLM o TGI si se dispone de hardware suficiente.
+- Latencia y throughput estimados: no disponible. Al ser un MoE con ~3B parametros activos, se espera un throughput notablemente superior al de un modelo denso de 35B, pero no se han publicado cifras concretas.
 
 ## Comparativa con modelos similares
 
-No disponible. No se han identificado en la información proporcionada modelos comparables de la misma categoría, ni datos de rendimiento que permitan establecer una comparación rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Liax-Kryos-1.1-35B-A3B-GGUF | 56,4B totales / ~3B activos | No disponible | Apache 2.0 | GGUF en Hugging Face |
+| Qwen2.5-32B | 32B densos | 128K | Apache 2.0 | GGUF y safetensors |
+| Mixtral 8x7B | 46,7B totales / ~12,9B activos | 32K | Apache 2.0 | GGUF y safetensors |
+| DeepSeek-V2-Lite | 15,7B totales / 2,4B activos | 32K | Apache 2.0 | GGUF y safetensors |
+
+La comparativa se basa en modelos de la misma categoria (MoE de tamano medio o densos de ~32B). Liax-Kryos destaca por su activacion muy dispersa (~3B) frente a Mixtral (12,9B) o DeepSeek-V2-Lite (2,4B), y por su orientacion especifica a roleplay y escritura creativa mediante abliteration. No se dispone de datos de rendimiento comparativo.
 
 ## Limitaciones y advertencias
 
-- La licencia no está declarada en el repositorio; no se puede asumir uso comercial sin consultar la licencia del modelo base (ReXyleria/Liax-Kryos-1.1-35B-A3B) y del autor original.
-- El recuento de parámetros del repositorio aparece sin verificar; el tamaño real de los pesos y los requisitos de VRAM no pueden confirmarse a partir de los metadatos.
-- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto.
-- Al tratarse de una cuantización, las variantes de baja precisión (Q2_K, Q3_K_S) pueden degradar la calidad de forma notable respecto al modelo original.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- No se debe inferir el tamaño del modelo a partir del tamaño del repositorio (1,5 GB), ya que este contiene únicamente las cuantizaciones y no los pesos originales.
+- La abliteration elimina los mecanismos de rechazo, lo que puede producir respuestas inapropiadas o no seguras en contextos de produccion; requiere filtros adicionales si se usa en aplicaciones publicas.
+- Solo soporta chino e ingles; no hay soporte documentado para castellano u otros idiomas.
+- El tamano real de parametros en metadatos (56,4B) difiere del etiquetado en el nombre (35B), posiblemente por incluir capas adicionales o embeddings; conviene verificar antes de planificar el despliegue.
+- Riesgo de alucinacion no cuantificado; no se han publicado benchmarks que permitan evaluar la fiabilidad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base debe verificarse por si tiene restricciones adicionales no reflejadas en la model card.
+- Las cuantizaciones bajas (Q2_K, Q3_K_S) degradan la calidad; para produccion se recomienda Q4_K_M o superior.
+- No se documenta soporte de tool calling ni function calling, lo que limita su uso en pipelines de agentes.
+- El contexto maximo no esta disponible, lo que impide planificar aplicaciones que requieran ventanas largas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Liax-Kryos-1.1-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/ReXyleria/Liax-Kryos-1.1-35B-A3B
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Quants ponderados/imatrix: https://huggingface.co/mradermacher/Liax-Kryos-1.1-35B-A3B-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Liax-Kryos-1.1-35B-A3B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

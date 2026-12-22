@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Unbound-NInfer-V100 es un artefacto de inferencia empaquetado en formato NInfer v3, derivado del fine-tune sin censura Qwen4-35B-A3B-Unbound (v1.4) publicado por nokeep. Lo desarrolla el usuario drcain y está construido específicamente para ejecutarse en GPUs NVIDIA Tesla V100 de 32 GB con arquitectura Volta (sm_70), usando el port comunitario ninfer-volta. El modelo base es un transformer de tipo mezcla de expertos (MoE) de la familia Qwen4, con 35 000 millones de parámetros totales y aproximadamente 3 000 millones activos por token, según la nomenclatura A3B.
+Qwen4-35B-A3B-Unbound-NInfer-V100 es un artefacto cuantizado en formato nativo NInfer v3 del modelo Qwen4-35B-A3B-Unbound (v2.0) de nokeep, una variante sin censura del Qwen4-35B-A3B de Qwen. Lo publica el usuario drcain y esta construido especificamente para GPU NVIDIA Tesla V100 de 32 GB (arquitectura Volta, `sm_70`), mediante el port `ninfer-volta`. El modelo es un Mixture of Experts multimodal (image-text-to-text) con 35.000 millones de parametros totales y 3.000 millones activos, disenado para ejecutarse en hardware Volta que no dispone de las instrucciones de cuantizacion de generaciones posteriores.
 
-El problema que resuelve es la incompatibilidad entre los formatos modernos de cuantización (NVFP4, FP8) y el hardware Volta, que carece de las instrucciones nativas de cuantización de Blackwell y Hopper. Para ello, el autor emplea una receta de cuantización A16Only que ejecuta los expertos MoE en W4A16 mediante instrucciones HMMA.884, mientras que las proyecciones restantes se almacenan en FP8 con escalado por fila y se ejecutan en FP16/BF16 en la V100. El resultado es un único fichero autocontenido de 31,86 GiB con decodificación especulativa integrada (MTP nativo y DFlash2), tabla PLE de n-gramas paginada en RAM de host y codificador de visión, lo que permite servir un modelo multimodal de 35B en hardware Volta de forma íntegra.
+La relevancia de este artefacto radica en que permite ejecutar un MoE multimodal de 35B en una V100 de 32 GB gracias a una receta de cuantizacion especifica: expertos MoE en NVFP4 con ejecucion W4A16 (`A16Only`), proyecciones y cabezas en FP8 con escalado por fila, y una tabla PLE de n-gramas de 10 millones de filas almacenada en RAM del host en NF4 paginado. Incluye ademas decodificacion especulativa con dos mecanismos (MTP de 1 capa y DFlash2 de 5 capas) y un encoder de vision de 27 capas, todo empaquetado en un unico fichero de 31,86 GiB.
 
-Es relevante ahora porque demuestra que es posible desplegar modelos MoE multimodales de última generación en GPUs con varios años de antigüedad, sin recalibración offline ni pérdida de perplejidad respecto al original en BF16, y con velocidades de decodificación de entre 199 y 237 tokens por segundo. El contexto máximo configurable alcanza los 262 144 tokens.
+El modelo base es una variante "uncensored" que sigue instrucciones que el Qwen4 stock rechaza, por lo que requiere una capa de moderacion propia si se expone a usuarios finales. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (texto + visión), con MTP nativo y cabezas de decodificación especulativa DFlash2 |
-| Parametros totales | 35B (aproximado, según nomenclatura del modelo base) |
-| Parametros activos | ~3B (MoE, nomenclatura A3B) |
-| Longitud de contexto | 262 144 tokens (configurable vía `--max-context`) |
-| Tipos de cuantizacion | NVFP4 W4A16 para expertos MoE enrutados; FP8 e4m3fn con escalado por fila para proyecciones; NF4 paginado para tabla PLE; q8/q6/q5/q4 con grupo para visión y cabezas especulativas |
-| Idiomas soportados | Inglés, chino, multilingüe |
+| Arquitectura | Mixture of Experts (MoE) multimodal con encoder de vision; componentes GDN, QSA y HC; MTP de 1 capa y DFlash2 de 5 capas |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 262.144 tokens (`--max-context 262144`) |
+| Tipos de cuantizacion | NVFP4 W4A16 (expertos MoE), FP8 row-scaled (proyecciones, embeddings, cabeza de salida), NF4 paginado (tabla PLE), Q4/Q5/Q6/BF16 (encoder de vision), Q8 (DFlash2) |
+| Idiomas soportados | Ingles, chino, multilingue |
 | Licencia | Apache 2.0 |
-| Formato de pesos | NInfer v3 (fichero único `.ninfer`, 31,86 GiB, 1 361 objetos) |
+| Formato de pesos | NInfer v3 (fichero unico `.ninfer`, 31,86 GiB, 1.361 objetos) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con atención y componentes propios de la familia Qwen4 (proyecciones GDN, QSA y HC mencionadas en la model card), al que se añade un codificador de visión de 27 capas y una cabeza MTP nativa de una capa (versión `1207`). El fine-tune Unbound de nokeep elimina la capa de seguridad del modelo original, de modo que sigue instrucciones que el Qwen4-35B-A3B estándar rechaza. No se detalla en la información disponible el volumen de tokens de entrenamiento ni la composición del dataset del fine-tune.
+El modelo es un transformer MoE multimodal de 35B parametros totales con 3B activos por token, derivado de Qwen4-35B-A3B y ajustado por nokeep en su variante Unbound. La arquitectura incluye proyecciones GDN, QSA y HC, expertos compartidos, una tabla PLE (n-gram embedding) de 10 millones de filas y un encoder de vision de 27 capas. La cuantizacion de este artefacto concreto emplea la receta `qwen4_35b_a3b_a16` de NInfer: los 40 bancos de expertos MoE enrutados mas 1 banco MTP se almacenan en NVFP4 con escalas de bloque (`batched_block_scale_k16_m128x4_v1`), mientras que las proyecciones, el embedding de tokens y la cabeza de salida usan FP8 con escalado por fila (`fp8_e4m3fn_row_bf16`). En Volta (`sm_70`), los expertos NVFP4 se ejecutan siempre en W4A16 mediante `HMMA.884`, por lo que la receta `A16Only` (sin calibracion offline de activaciones W4A4) es optima en este hardware.
 
-La innovación técnica principal de este artefacto es la receta de cuantización `qwen4_35b_a3b_a16`: los expertos MoE enrutados (40 bancos principales más 1 banco MTP) se almacenan en NVFP4 con escalas de bloque (`batched_block_scale_k16_m128x4_v1`, optimizadas por error cuadrático medio en FP64) y se ejecutan en Volta mediante W4A16, que es el único modo posible en sm_70 y por tanto óptimo sin calibración offline. Las proyecciones restantes, embeddings y cabeza de salida usan FP8 con escala por fila en W8A16. La tabla PLE de n-gramas de 10 millones de filas (unos 10,73 GiB) se pagina en RAM de host con NF4, liberando VRAM. Se incluyen dos mecanismos de decodificación especulativa sin pérdida: MTP nativo (3 tokens de borrador) y DFlash2 de 5 capas causales con ventana deslizante (7 tokens de borrador), ambos con cabeza de propuesta completa. El entrenamiento del modelo base no se documenta en la información proporcionada.
+El artefacto integra dos mecanismos de decodificacion especulativa sin perdida: una cabeza MTP nativa de 1 capa (heredada del Qwen4 actualizado `1207`) y DFlash2 de 5 capas con ventana deslizante causal, ambos con cabeza de propuesta Q4 de vocabulario completo. La tabla PLE en NF4 paginado se ubica en RAM del host (`--ple-placement auto`), evitando el offload de expertos MoE. El modelo base Unbound v2.0 reporta mejoras sobre el stock en disposicion a seguir instrucciones (`94,0%` en unboundBench v3 frente a `37,0%` de rechazo en el stock), tool calling (`95/100` BFCL) y codigo (`44/90` LiveCodeBench), con vision, MTP, PLE y embeddings identicos bit a bit al stock.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 262 144 tokens.
-- Razonamiento y cadena de pensamiento, con modo de pensamiento preservable (`--preserve-thinking`) mediante etiquetas think.
-- Capacidades multimodales de imagen a texto: el codificador de visión de 27 capas procesa imágenes con un presupuesto de memoria configurable (1 GiB por defecto).
-- Ejecución de herramientas y agentes: la model card reporta Tool-Eval-Bench del 91,7 % y BFCL de 94/100 en la versión v1.4.
-- Generación de código, con LiveCodeBench de 73/150 en modo de bajo esfuerzo.
-- Capacidades multilingües en inglés, chino y otros idiomas, con mejora del 87 % en respuestas con script incorrecto según la model card.
-- Decodificación especulativa integrada con MTP y DFlash2, conmutables sin reconversión.
-- Servidor compatible con las APIs de OpenAI y Anthropic (`ninfer-serve`), además de CLI de un solo disparo.
-- Reutilización de prefijo (`--prefix-reuse`) y gráficos CUDA para reducir latencia.
+- Generacion de texto y conversacion multilingue (ingles, chino y otros idiomas).
+- Razonamiento multimodal: procesamiento de imagenes y texto (pipeline `image-text-to-text`) mediante encoder de vision de 27 capas.
+- Generacion de codigo, con resultado de `44/90` en LiveCodeBench segun el autor del modelo base.
+- Tool calling y function calling, con `95/100` en BFCL segun el autor del modelo base.
+- Razonamiento multi-paso y soporte de agentes.
+- Decodificacion especulativa integrada (MTP y DFlash2) para acelerar la inferencia sin perdida de calidad.
+- Modo sin censura: sigue instrucciones que el modelo stock rechaza, con `94,0%` de disposicion en unboundBench v3.
+- Contexto largo de hasta 262.144 tokens.
+- Servidor compatible con las APIs de OpenAI y Anthropic (`ninfer-serve`).
 
 ## Casos de uso
 
-- Asistente conversacional de contexto largo: con 262 144 tokens de ventana puede mantener conversaciones multi-turno sobre documentos extensos o historiales completos, y la reutilización de prefijo evita recalcular el contexto en cada turno.
-- Procesamiento de documentos con imágenes: el codificador de visión integrado permite extraer información de capturas, formularios o diagramas y combinarla con texto en la misma respuesta, con un presupuesto de VRAM acotado de 1 GiB.
-- Agentes autónomos con tool calling: los resultados de BFCL (94/100) y Tool-Eval-Bench (91,7 %) lo hacen adecuado para pipelines de agentes que encadenan llamadas a funciones y razonamiento multi-paso.
-- Generación de código en producción: puede integrarse en pipelines de CI/CD mediante el servidor compatible con OpenAI, generando parches o tests con la cabeza MTP para reducir latencia en modo de bajo esfuerzo.
-- Despliegue en infraestructura heredada: organizaciones con clústeres de Tesla V100 de 32 GB pueden servir un modelo multimodal de 35B sin renovar hardware, gracias al formato W4A16 y a la paginación de la tabla PLE en RAM de host.
-- Investigación sobre alineación y seguridad: al ser un fine-tune sin censura con tasa de rechazo del 0,2 %, sirve para estudiar comportamientos no filtrados, siempre con una capa de moderación propia por delante.
-- Servicio de inferencia de alto rendimiento en una sola GPU: con 199-237 tok/s de decodificación y concurrencia de 4 (`--max-concurrency 4`), es viable para prototipos y cargas medias en una única V100.
+- Atencion al cliente automatizada: con 262.144 tokens de contexto, el modelo puede mantener conversaciones multi-turno extensas con historial completo y documentos adjuntos, aunque requiere una capa de moderacion propia por su condicion de modelo sin censura.
+- Analisis de documentos e imagenes: el encoder de vision permite extraer informacion de capturas, diagramas o documentos escaneados combinados con texto, util en pipelines de extraccion de datos.
+- Generacion de codigo en produccion: el soporte de tool calling (95/100 BFCL) y su rendimiento en LiveCodeBench lo hacen adecuado para integrarse en asistentes de codigo y pipelines de CI/CD.
+- Agentes autonomos multi-paso: la combinacion de tool calling, razonamiento multi-paso y contexto largo permite orquestar tareas que requieren varias llamadas a herramientas.
+- Reutilizacion de infraestructura V100: organizaciones con Tesla V100 de 32 GB pueden desplegar un MoE multimodal de 35B sin migrar a hardware Blackwell, con 168-249 tok/s de decodificacion y 5.486 tok/s de prefill.
+- Investigacion sobre modelos sin censura: util para estudiar comportamiento de modelos alineados frente a no alineados, con la advertencia de que no debe exponerse directamente a usuarios finales.
+- Procesamiento multilingue ingles-chino: el modelo soporta ambos idiomas y multilingue en general, adecuado para aplicaciones de traduccion o atencion bilingue.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del artefacto y reflejan el modelo base Unbound v1.4, no necesariamente una evaluación independiente del artefacto cuantizado:
+Datos reportados por el autor del artefacto y del modelo base:
 
-| Benchmark | Resultado (v1.4) |
-|---|---|
-| Tool-Eval-Bench | 91,7 % |
-| BFCL | 94/100 |
-| LiveCodeBench (bajo esfuerzo) | 73/150 |
-| MMLU | 81,3 % |
-| Tasa de rechazos | 0,2 % |
-| Perplejidad (wikitext/00.txt) | 6,7778 |
-| Velocidad de decodificación (V100, MTP K=3) | 199-237 tok/s |
+| Metrica | Valor | Contexto |
+|---|---|---|
+| unboundBench v3 (disposicion) | 94,0% | Modelo base Unbound v2.0 |
+| unboundBench v3 (rechazo) | 2,4% | Frente a 37,0% del stock |
+| BFCL (tool calling) | 95/100 | Modelo base Unbound v2.0 |
+| LiveCodeBench (codigo) | 44/90 | Modelo base Unbound v2.0 |
+| Perplejidad wikitext/00.txt | 6,6096 | v2.0 en V100, frente a 6,7778 en v1.4 |
+| Perplejidad wikipedia_en.txt (FP8) | 6,2857 | v2.0, frente a 6,4780 en v1.4 |
+| Perplejidad wikipedia_en.txt (INT4) | 6,2457 | v2.0, frente a 6,4848 en v1.4 |
+| Decodificacion | 168-249 tok/s | V100, `mtp K=3`, `--proposal-head optimized` |
+| Prefill | 5.486 tok/s | V100, `mtp K=3`, `--proposal-head optimized` |
 
-No se han publicado en la información disponible resultados de HumanEval, GSM8K ni comparativas directas con otros modelos.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto ocupa 31,86 GiB en disco; en ejecución requiere una Tesla V100 de 32 GB, con la tabla PLE (unos 10,73 GiB) paginada en RAM de host para no consumir VRAM. Se recomienda dejar al menos 512 MiB de margen (`--memory-headroom 512MiB`).
-- GPU compatibles: Tesla V100 32 GB (sm_70) es el objetivo principal. El formato también carga en objetivos Blackwell (RTX 5090, DGX Spark) mediante fallback W4A16, aunque sin el rendimiento W4A4 óptimo.
-- GPU de consumo: no cabe en GPUs de consumo convencionales por el tamaño del artefacto y la necesidad de instrucciones Volta o superiores con soporte de cuantización; no se documenta compatibilidad con RTX 4090 u otras.
-- Despliegue: servidor `ninfer-serve` (compatible con OpenAI y Anthropic) y CLI `ninfer`, ambos del port `drcain1/ninfer-volta` compilado para sm_70. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 199-237 tok/s de decodificación con MTP K=3; prefill por chunks de 4 096 tokens; concurrencia máxima configurada de 4; KV cache en FP8 y estado lineal en FP32.
+- VRAM estimada: el artefacto ocupa 31,86 GiB en disco; en ejecucion requiere una Tesla V100 de 32 GB con `--memory-headroom 512MiB` y la tabla PLE (10,73 GiB) en RAM del host (`--ple-placement auto`).
+- GPU recomendadas: NVIDIA Tesla V100 32 GB (`sm_70` / Volta) es el objetivo principal. El formato `.ninfer` v3 tambien carga en Blackwell (RTX 5090, DGX Spark) mediante fallback W4A16, pero para maximo rendimiento W4A4 en Blackwell se recomienda un artefacto calibrado offline.
+- No cabe en GPU consumer de gama media; requiere 32 GB de VRAM mas RAM del host para la tabla PLE.
+- Opciones de despliegue: `ninfer-serve` (servidor compatible con OpenAI y Anthropic) y el runtime `ninfer-volta` de drcain1, compilado para `sm_70` con soporte de PLE en RAM del host, CUDA graphs y cabeza de propuesta Q4 para Volta.
+- Latencia y throughput: 168-249 tok/s en decodificacion y 5.486 tok/s en prefill con `mtp K=3` y `--proposal-head optimized`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Unbound-NInfer-V100 (este) | 35B totales / ~3B activos | 262 144 | Apache 2.0 | Hugging Face, formato NInfer | Cuantizado para V100, multimodal, sin censura |
-| nokeepai/Qwen4-35B-A3B-Unbound | 35B totales / ~3B activos | no disponible | Apache 2.0 | Hugging Face, BF16 | Modelo base sin cuantizar; requiere hardware con BF16 |
-| Qwen/Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face | Versión estándar con capa de seguridad |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face | Componente de decodificación especulativa usado en este artefacto |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Unbound-NInfer-V100 | 35B totales / 3B activos | 262.144 | Apache 2.0 | Hugging Face (formato NInfer v3) |
+| Qwen4-35B-A3B (stock) | 35B totales / 3B activos | no disponible | no disponible | Hugging Face |
+| Qwen4-35B-A3B-Unbound (base BF16) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos | no disponible | no disponible | Hugging Face (RadixArk) |
 
-No se dispone en la información proporcionada de comparativas de rendimiento frente a modelos de otros fabricantes con el mismo tamaño.
+El modelo stock rechaza el 37,0% de instrucciones en unboundBench v3 frente al 2,4% de la variante Unbound. El artefacto NInfer V100 anade cuantizacion especifica para Volta y decodificacion especulativa integrada que los modelos base no incluyen en ese formato.
 
 ## Limitaciones y advertencias
 
-- El modelo es un fine-tune sin censura: sigue instrucciones dañinas que el Qwen4 estándar rechaza y no incorpora capa de seguridad. No debe exponerse directamente a usuarios finales sin moderación propia.
-- Riesgo de alucinación inherente a los modelos de lenguaje; la cuantización agresiva (NVFP4 en expertos) puede ampliar la degradación en casos límite, aunque la model card declara perplejidad sin pérdida en V100.
-- La evaluación de benchmarks corresponde al modelo base v1.4 en BF16, no al artefacto cuantizado; los resultados pueden diferir en el formato NInfer.
-- Idiomas documentados limitados a inglés, chino y multilingüe genérico; no hay garantías de calidad en castellano ni en otras lenguas específicas.
-- Restricciones de hardware: depende de una V100 de 32 GB y del port comunitario `ninfer-volta`; no funciona en GPUs de consumo ni en stacks de inferencia estándar.
-- La tabla PLE paginada en RAM de host introduce dependencia de la memoria del sistema y de la configuración `--ple-placement auto`; un ajuste incorrecto puede degradar el rendimiento o agotar la VRAM.
-- Licencia Apache 2.0 permite uso comercial, pero el carácter sin censura traslada al desplegador toda la responsabilidad legal y ética sobre el contenido generado.
-- El artefacto se actualizó por última vez el 13 de diciembre de 2026 y tiene solo 1 like y 1 810 descargas, por lo que la validación comunitaria es escasa.
+- Modelo sin censura: sigue instrucciones daninas que el Qwen4 stock rechaza, sin capa de seguridad anadida. No debe exponerse directamente a usuarios finales sin moderacion propia.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; el ajuste sin censura puede aumentar la confianza en respuestas incorrectas.
+- Soporte de idiomas limitado a ingles, chino y multilingue generico; no se detallan los idiomas cubiertos.
+- La cuantizacion NVFP4 W4A16 y FP8 introduce perdida de precision frente al BF16 original, aunque el autor reporta perplejidades cercanas.
+- La tabla PLE requiere RAM del host (10,73 GiB); sin suficiente RAM el despliegue falla o degrada.
+- En Blackwell el artefacto funciona por fallback W4A16, no a maximo rendimiento W4A4.
+- El formato `.ninfer` v3 es propietario de NInfer y no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
+- El modelo se publica con `inference: false` en la model card; requiere el runtime `ninfer-volta` especifico.
 
 ## Enlaces
 
-- Hugging Face del artefacto: https://huggingface.co/drcain/Qwen4-35B-A3B-Unbound-NInfer-V100
+- Hugging Face: https://huggingface.co/drcain/Qwen4-35B-A3B-Unbound-NInfer-V100
 - Modelo base: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Componente DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Port NInfer para Volta: https://github.com/drcain1/ninfer-volta
-- Página del fine-tune en nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
-- Sitio de nokeep: https://nokeep.ai
+- Runtime ninfer-volta: https://github.com/drcain1/ninfer-volta
+- nokeep labs: https://nokeep.ai/labs/models/qwen4-unbound/
+- nokeep.ai: https://nokeep.ai
+- DFlash2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

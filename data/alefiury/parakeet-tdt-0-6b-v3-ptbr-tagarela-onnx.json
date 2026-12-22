@@ -9,11 +9,12 @@
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
-  "library": null,
+  "library": "onnx-asr",
   "languages": [
     "pt"
   ],
   "tags": [
+    "onnx-asr",
     "onnx",
     "nemo-conformer-tdt",
     "automatic-speech-recognition",
@@ -21,14 +22,13 @@
     "speech",
     "portuguese",
     "pt-br",
-    "onnx-asr",
     "pt",
     "arxiv:2603.15326",
     "license:cc-by-4.0",
     "region:us"
   ],
   "likes": 12,
-  "downloads_30d": 693,
+  "downloads_30d": 686,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/LFM2.5-2.6B-ROCmFP4-COHERENT-GGUF",
   "created_at": "2026-08-22T14:26:59.000Z",
-  "updated_at": "2026-12-14T17:35:54.000Z",
+  "updated_at": "2026-12-21T13:07:27.000Z",
   "license": "lfm1.0",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",

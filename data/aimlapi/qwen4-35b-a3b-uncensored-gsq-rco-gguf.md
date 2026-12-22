@@ -2,111 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF es una versión cuantizada en formato GGUF del modelo Qwen4-35B-A3B de Alibaba Qwen, a la que se le han eliminado los mecanismos de rechazo mediante la técnica de abliteration. La publica el equipo de aimlapi en colaboración con Atomic Chat, que aporta el adaptador de eliminación de rechazos Uncensored 1.8, fusionado directamente en los pesos del modelo base. El resultado es un modelo de mezcla de expertos (MoE) de 35B parámetros totales con 3B activos por token, pensado para ejecución local en llama.cpp.
+Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF es una cuantizacion en formato GGUF para llama.cpp de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token, desarrollado por Qwen y publicado por aimlapi. La variante "Uncensored" aplica el adaptador de eliminacion de rechazos Uncensored 1.8 (version 1.8 del adaptador de Atomic Chat, fusionado sobre los pesos de Qwen), de modo que el modelo deja de rechazar peticiones que el original filtraria.
 
-El interés técnico principal está en la cuantización: se aplica el método GSQ-RCO de ISTA-DASLab, que asigna bits por tensor en lugar de usar una disposición fija. Según la model card, el archivo IQ3_S pasa de 31,09 GB a 28,13 GB y genera un 5 % más rápido en una H100 en pruebas de respuesta corta (7,7 % con MTP), manteniendo el MMLU dentro del ruido estadístico (145 frente a 142 de 200). El coste es una pequeña deriva respecto al Qwen original: la coincidencia top-1 cae del 86,66 % al 83,97 % y la KL sube de 0,141 a 0,206.
+El repo distribuye varias cuantizaciones IQ2_S, IQ3_XXS, IQ3_S y Q2_K_XL (entre 21,48 GB y 31,09 GB) generadas con el metodo GSQ-RCO de ISTA-DASLab, que asigna bits por tensor en lugar de una unica distribucion fija. La version recomendada, IQ3_S con layout RCO, ocupa 28,13 GB y, segun las mediciones del autor en una H100 PCIe de 80 GB, genera 130,1 tok/s (136,4 tok/s con MTP activado), con un MMLU de 145/200 frente a 142/200 de la build stock anterior. El repo tiene 255,1 GB en total por acumular todos los archivos de cuantizacion.
 
-El modelo se distribuye con licencia Apache 2.0 y está etiquetado únicamente para inglés. La model card indica soporte de razonamiento, tool calling y una ventana de contexto de 262K en el endpoint alojado de AI/ML API, aunque esta ficha se centra en los archivos GGUF del repositorio.
+Es relevante porque combina un MoE de 3B activos (barato en inferencia) con cuantizaciones agresivas de 1 a 3 bits, lo que permite ejecutar un modelo de 35B en GPU de gama alta consumer o en servidores con poca VRAM, a costa de una deriva medible respecto al modelo original (coincidencia top-1 del 83,97 % frente al 86,66 % de la version anterior).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer, basada en Qwen4-35B-A3B |
-| Parámetros totales | 56.376.690.560 (según safetensors del repo; la model card lo denomina 35B) |
-| Parámetros activos | 3B (aproximado, según nomenclatura A3B) |
-| Longitud de contexto | 262K (según el endpoint alojado de AI/ML API; no se detalla para los GGUF) |
-| Tipos de cuantización | IQ1_S, IQ2_S, IQ3_XXS, IQ3_S, Q2_K_XL, en variantes RCO y GSQ |
-| Idiomas soportados | Inglés (etiqueta del repo) |
-| Licencia | Apache 2.0 |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer; modelo base Qwen/Qwen4-35B-A3B |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (segun nombre del modelo base) |
+| Longitud de contexto | 262K (segun la API del autor sobre el archivo IQ3_S RCO) |
+| Tipos de cuantizacion | IQ1_S, IQ2_S, IQ3_XXS, IQ3_S, Q2_K_XL (en dos variantes de layout: RCO y GSQ) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es una arquitectura de mezcla de expertos con 35B parámetros totales y 3B activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamaño. Sobre esa base, el equipo de Atomic Chat aplica su adaptador de eliminación de rechazos Uncensored 1.8, que se fusiona en los pesos. No se detalla en la información disponible el volumen de tokens de entrenamiento del modelo base ni la composición del dataset; tampoco se especifica si hubo RLHF o DPO en la fase original.
+El modelo base es un MoE de Qwen con 35B parametros totales y 3B activos, lo que reduce el coste de decodificacion por token a una fraccion de un modelo denso de tamano equivalente. Sobre esos pesos se ha fusionado el adaptador de eliminacion de rechazos Uncensored 1.8 de Atomic Chat (proceso de "abliteration"), y despues se ha cuantizado con el metodo GSQ-RCO de ISTA-DASLab, que combina cuantizacion de precision mixta con asignacion de bits por tensor (RCO) y una re-cuantizacion experimental de 3.317 filas de la capa de salida (GSQ).
 
-La innovación destacable está en la cuantización. El método RCO (referenciado en el paper arXiv:2605.00649) asigna bits por tensor en lugar de una disposición fija, lo que reduce el tamaño del archivo y mejora la velocidad de decodificación. GSQ (arXiv:2604.18556) es una técnica experimental que re-redondea 3.317 filas de la capa de salida; según la model card, no aporta mejoras en las pruebas realizadas (mismo MMLU, KL ligeramente superior y menor velocidad que RCO), por lo que los autores recomiendan usar los archivos RCO. Todos los archivos incluyen la tabla n-gram IQ4_NL y la cabeza MTP (multi-token prediction) integradas.
+La cuantizacion incluye la tabla n-gram IQ4_NL y la cabeza MTP (multi-token prediction) en todos los archivos, lo que habilita decodificacion especulativa nativa. El autor indica que GSQ no aporta mejora medible en estas pruebas (mismo MMLU, KL ligeramente superior y menor velocidad que RCO), por lo que recomienda los archivos RCO. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con el modo de razonamiento del modelo base (etiquetas think) y tool calling, según la model card.
-- Razonamiento multi-paso y soporte de agentes, heredado de Qwen4-35B-A3B.
-- Tool calling y function calling, indicado en la descripción del endpoint alojado.
-- Capacidades multilingües limitadas: el repo solo declara inglés.
-- Sin mecanismos de rechazo: el adaptador Uncensored 1.8 elimina las respuestas de negativa del modelo original.
-- Decodificación especulativa mediante la cabeza MTP incluida en los archivos GGUF, con ganancias de velocidad medidas de hasta un 7,7 % en H100.
-- No se mencionan capacidades de visión ni audio en la información disponible.
+- Generacion de texto conversacional en ingles.
+- Razonamiento y modo de pensamiento (etiquetas think), segun la model card.
+- Tool calling / function calling, segun la model card.
+- Razonamiento multi-paso y uso en agentes.
+- Decodificacion especulativa mediante cabeza MTP integrada en todos los GGUF.
+- Contexto largo de hasta 262K tokens (segun la API del autor para el archivo IQ3_S RCO).
+- Respuestas sin rechazos por contenido (variante "uncensored"), lo que permite cubrir tematicas que el modelo base filtra.
+- Compatible con endpoints OpenAI-style (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-- Investigación sobre alineación y seguridad: el modelo permite estudiar el comportamiento de un MoE abliterado frente al original, comparando tasas de rechazo, deriva KL y coincidencia top-1 en distintos conjuntos de prompts.
-- Generación creativa sin restricciones: escritura de ficción, guiones o narrativa con temáticas que el modelo base rechazaría, ejecutada localmente en llama.cpp con los archivos IQ3_S de 28,13 GB.
-- Despliegue local en estaciones de trabajo: con 28 GB en IQ3_S cabe en GPUs de 40-48 GB (A100 40 GB, RTX 6000 Ada) y ofrece 130 tok/s en H100 según la model card, adecuado para prototipado sin depender de la nube.
-- Evaluación de cuantizaciones: el repositorio incluye variantes RCO y GSQ del mismo tamaño, lo que permite medir el impacto del re-redondeo de la capa de salida en MMLU, KL y velocidad en un entorno controlado.
-- Fine-tuning posterior sobre dominio específico: al ser Apache 2.0 y estar en GGUF, sirve como referencia para comparar antes y después de un ajuste, aunque el fine-tuning requeriría volver a los pesos originales.
-- Pruebas de robustez de pipelines: útil para verificar cómo se comportan sistemas de moderación o filtros de salida frente a un modelo sin rechazos, midiendo falsos negativos y deriva de contenido.
-- Servicio de API compatible con OpenAI: la model card indica que el endpoint `aimlapi/qwen4-35b-a3b-uncensored` es compatible con endpoints y ofrece 262K de contexto, con precio de 0,12 USD por millón de tokens de entrada y 0,90 USD por millón de salida tras el periodo gratuito.
+- Atencion al cliente automatizada: con 262K tokens de contexto puede mantener conversaciones multi-turno largas con historial extenso y documentacion de soporte inyectada, y el MoE de 3B activos mantiene el coste por token bajo.
+- Generacion de codigo en produccion: soporta tool calling, por lo que puede integrarse en pipelines de CI/CD como generador de parches o revisor de PRs llamando a herramientas externas.
+- Agentes autonomos multi-paso: la combinacion de tool calling, modo de razonamiento y contexto largo permite planificar tareas encadenadas con llamadas a APIs.
+- Despliegue local en GPU consumer: el archivo IQ3_S RCO de 28,13 GB cabe en una RTX 4090 de 24 GB solo parcialmente (offload a CPU) o en una RTX 5090 de 32 GB; las variantes IQ2_S (24,91 GB) y Q2_K_XL (25,98 GB) permiten cargar casi todo el modelo en 24 GB.
+- Servicio de chat sin filtros de contenido: la variante uncensored es adecuada para investigacion de seguridad, red-teaming y generacion creativa sin restricciones, con la advertencia legal correspondiente.
+- Evaluacion comparativa de cuantizaciones: el repo incluye pares RCO/GSQ de cada tamano con MMLU y KL medidos, util para estudiar el impacto de la cuantizacion en un MoE.
+- Inferencia de alto rendimiento en servidores: en H100 PCIe 80 GB el archivo IQ3_S RCO alcanza 130,1 tok/s sin MTP y 136,4 tok/s con MTP, suficiente para servir varios usuarios concurrentes con vLLM o llama.cpp server.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card corresponden a MMLU con 200 preguntas (el azar puntúa unas 50 de 200) y a velocidad de decodificación en tokens por segundo. La tabla de H100 PCIe 80 GB compara el archivo stock anterior con las variantes RCO y GSQ; la tabla de A100 SXM4 40 GB cubre los archivos pequeños y no es comparable en velocidad con la anterior.
+Datos publicados por el autor (MMLU sobre 200 preguntas; el azar puntua ~50/200):
 
-| Archivo | Tamaño (GB) | MMLU / 200 | MTP off (tok/s) | MTP on (tok/s) | Hardware |
-|---|---:|---:|---:|---:|---|
-| Uncensored 1.8 stock (release anterior) | 31,09 | 142 | 123,9 | 126,6 | H100 PCIe 80 GB |
-| Uncensored 1.8 IQ3_S RCO layout | 28,13 | 145 | 130,1 | 136,4 | H100 PCIe 80 GB |
-| Uncensored 1.8 IQ3_S GSQ head pilot | 28,13 | 145 | 125,8 | 135,1 | H100 PCIe 80 GB |
-| IQ2_S RCO | 24,91 | 145 | 108,0 | 116,2 | A100 SXM4 40 GB |
-| IQ2_S GSQ | 24,91 | 144 | 108,1 | 116,0 | A100 SXM4 40 GB |
-| IQ3_XXS RCO | 27,06 | 136 | 106,0 | 121,7 | A100 SXM4 40 GB |
-| IQ3_XXS GSQ | 27,06 | 136 | 106,2 | 121,3 | A100 SXM4 40 GB |
-| Q2_K_XL RCO | 25,98 | 142 | 106,8 | 121,5 | A100 SXM4 40 GB |
-| Q2_K_XL GSQ | 25,98 | 142 | 106,9 | 124,4 | A100 SXM4 40 GB |
-| IQ1_S RCO | 21,48 | 99 | 113,0 | 116,9 | A100 SXM4 40 GB |
-| IQ1_S GSQ | 21,48 | 98 | 113,1 | 117,8 | A100 SXM4 40 GB |
+| Archivo | Tamano (GB) | MMLU /200 | KL | Tok/s MTP off | Tok/s MTP on | Hardware |
+|---|---:|---:|---:|---:|---:|---|
+| Uncensored 1.8 stock (release anterior) | 31,09 | 142 | no disponible | 123,9 | 126,6 | H100 PCIe 80 GB |
+| Uncensored 1.8 IQ3_S RCO layout (recomendado) | 28,13 | 145 | no disponible | 130,1 | 136,4 | H100 PCIe 80 GB |
+| Uncensored 1.8 IQ3_S GSQ head pilot | 28,13 | 145 | no disponible | 125,8 | 135,1 | H100 PCIe 80 GB |
+| IQ2_S RCO | 24,91 | 145 | 0,36221 | 108,0 | 116,2 | A100 SXM4 40 GB |
+| IQ2_S GSQ | 24,91 | 144 | 0,36240 | 108,1 | 116,0 | A100 SXM4 40 GB |
+| IQ3_XXS RCO | 27,06 | 136 | 0,24115 | 106,0 | 121,7 | A100 SXM4 40 GB |
+| IQ3_XXS GSQ | 27,06 | 136 | 0,24122 | 106,2 | 121,3 | A100 SXM4 40 GB |
+| Q2_K_XL RCO | 25,98 | 142 | 0,29754 | 106,8 | 121,5 | A100 SXM4 40 GB |
+| Q2_K_XL GSQ | 25,98 | 142 | 0,29766 | 106,9 | 124,4 | A100 SXM4 40 GB |
+| IQ1_S RCO | 21,48 | 99 | 0,94056 | 113,0 | 116,9 | A100 SXM4 40 GB |
+| IQ1_S GSQ | 21,48 | 98 | 0,94074 | 113,1 | 117,8 | A100 SXM4 40 GB |
 
-Métricas de deriva respecto al Qwen original, según la model card: coincidencia top-1 del 83,97 % (frente al 86,66 % del stock) y KL de 0,206 (frente a 0,141). El archivo IQ3_XXS es el que presenta menor KL entre los pequeños (0,24115). No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
+Metricas de deriva respecto a Qwen original reportadas por el autor: coincidencia top-1 del 86,66 % (stock) frente al 83,97 % (RCO); KL de 0,141 (stock) frente a 0,206 (RCO). No se han publicado resultados de benchmarks estandar (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 21,5 GB para IQ1_S, 25-28 GB para IQ2_S, IQ3_XXS, Q2_K_XL e IQ3_S, y alrededor de 31 GB para el stock anterior. Hay que sumar el espacio de caché KV según la longitud de contexto utilizada.
-- GPU recomendadas: H100 PCIe 80 GB y A100 SXM4 40 GB son las utilizadas en las mediciones de la model card. Para IQ3_S en consumer, una RTX 4090 de 24 GB no basta con contexto largo; cabría en RTX 6000 Ada (48 GB) o en configuraciones multi-GPU.
-- Cabe en consumer GPU con los archivos IQ1_S (21,48 GB) e IQ2_S (24,91 GB) en tarjetas de 24 GB como la RTX 4090, a costa de una pérdida notable de calidad en IQ1_S (99/200 en MMLU).
-- Opciones de despliegue: llama.cpp es el runtime de referencia (formato GGUF); también es compatible con servidores que consumen GGUF, como Ollama o llama.cpp server. No se mencionan vLLM ni TGI para estos archivos.
-- Latencia y throughput: 130,1 tok/s (MTP off) y 136,4 tok/s (MTP on) con IQ3_S RCO en H100 PCIe 80 GB; 108,0 y 116,2 tok/s con IQ2_S RCO en A100 SXM4 40 GB. La cabeza MTP incluida aporta entre un 5 % y un 15 % de mejora según el archivo.
+- VRAM estimada para inferencia: aproximadamente el tamano del archivo mas overhead de contexto KV; entre ~22 GB (IQ1_S) y ~32 GB (stock IQ3_S) para los pesos, mas el cache KV segun longitud de contexto.
+- GPU recomendadas: H100 PCIe 80 GB (velocidades medidas), A100 SXM4 40 GB (mediciones de archivos pequenos), RTX 5090 32 GB para IQ3_S RCO completo, RTX 4090 24 GB con offload parcial o con archivos IQ2_S/Q2_K_XL.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con las cuantizaciones de 2 bits y offload parcial, y en RTX 5090 (32 GB) con IQ3_S RCO completo.
+- Opciones de despliegue: llama.cpp (formato nativo), servidores compatibles con GGUF (llama.cpp server, Ollama), y API gestionada de aimlapi (`aimlapi/qwen4-35b-a3b-uncensored`) con contexto de 262K.
+- Latencia y throughput: 130,1 tok/s (MTP off) y 136,4 tok/s (MTP on) en H100 PCIe 80 GB para IQ3_S RCO; 106-124 tok/s en A100 SXM4 40 GB para archivos IQ2/IQ3_XXS/Q2_K_XL; 113-118 tok/s para IQ1_S.
+- Precio de la API del autor: 0,026 USD por 1M tokens de entrada y 0,195 USD por 1M tokens de salida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU (200) | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored 1.8 IQ3_S RCO (este) | 35B MoE / 3B activos | 262K (endpoint) | 145 | Apache 2.0 | GGUF |
-| AtomicChat Qwen4-35B-A3B-Uncensored stock (release anterior) | 35B MoE / 3B activos | no disponible | 142 | Apache 2.0 | GGUF |
-| ISTA-DASLab Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B MoE / 3B activos | no disponible | no disponible | no disponible | GGUF |
-| Qwen/Qwen4-35B-A3B (base, sin abliterar) | 35B MoE / 3B activos | no disponible | no disponible | Apache 2.0 | safetensors |
-
-La comparación se limita a las variantes de la misma familia presentes en la información disponible; no se han publicado datos de benchmarks de alternativas de otros fabricantes en este material.
+| Qwen4-35B-A3B-Uncensored-GSQ-RCO (este) | 35B totales / 3B activos | 262K | apache-2.0 | GGUF | Cuantizaciones de 1 a 3 bits, variante sin rechazos, MMLU 145/200 en IQ3_S |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | no disponible | safetensors (presumible) | Modelo original con filtros de seguridad; referencia para la deriva top-1 y KL |
+| AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF (stock) | 35B totales / 3B activos | no disponible | apache-2.0 | GGUF | Release anterior de 31,09 GB, MMLU 142/200, 123,9 tok/s en H100 |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales / 3B activos | no disponible | no disponible | GGUF | Cuantizacion GSQ-RCO sin el adaptador uncensored |
 
 ## Limitaciones y advertencias
 
-- El modelo ha sido abliterado: se han eliminado los rechazos, por lo que puede generar contenido dañino, ofensivo o ilegal sin filtros. No es adecuado para aplicaciones de cara al público sin moderación externa.
-- La deriva respecto al Qwen original es medible: coincidencia top-1 del 83,97 % y KL de 0,206, lo que implica pérdida de fidelidad en la distribución de salida.
-- El archivo IQ1_S degrada gravemente la calidad (99/200 en MMLU, KL de 0,94); no se recomienda para producción.
-- Solo se declara soporte de inglés; el rendimiento en castellano no está documentado.
-- La cuantización IQ3_S y menores introduce pérdida adicional frente a los pesos originales en safetensors.
-- La licencia Apache 2.0 permite uso comercial, pero el contenido generado puede infringir normativas locales; la responsabilidad recae en el desplegador.
-- La model card indica que GSQ es experimental y no aporta mejoras; los archivos GSQ se incluyen solo para comparación.
-- El contexto de 262K corresponde al endpoint alojado; no se confirma que los archivos GGUF soporten esa longitud en llama.cpp sin configuración adicional.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
+- El proceso de abliteration elimina los rechazos del modelo, por lo que puede generar contenido danino, ilegal o sensible; requiere moderacion externa en produccion.
+- Riesgo de alucinacion propio de un modelo de 3B activos y de cuantizaciones de 1 a 3 bits; la deriva respecto al original es medible (top-1 83,97 % vs 86,66 %, KL 0,206 vs 0,141).
+- Solo soporta ingles (tag de idiomas: en); el rendimiento en castellano no esta garantizado.
+- IQ1_S degrada gravemente la calidad (MMLU 99/200, KL 0,94); no recomendado para tareas que requieran precision.
+- Los archivos GSQ no aportan mejora sobre RCO segun el propio autor; usar los RCO.
+- El contexto de 262K solo esta confirmado para el archivo IQ3_S RCO servido por la API; no hay datos de contexto efectivo para las demas cuantizaciones.
+- La licencia apache-2.0 cubre el modelo, pero el uso de una variante sin filtros puede incumplir politicas de proveedores o normativa segun jurisdiccion.
+- Las velocidades publicadas corresponden a H100 PCIe 80 GB y A100 SXM4 40 GB; en GPU consumer seran sensiblemente menores.
+- El recuento de parametros no esta verificado por Hugging Face (aviso explicito en la ficha).
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/aimlapi/Qwen4-35B-A3B-Uncensored-GSQ-RCO-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- GGUF stock de Atomic Chat: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
+- Cuantizacion GSQ-RCO de ISTA-DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Release stock de Atomic Chat: https://huggingface.co/AtomicChat/Qwen4-35B-A3B-Uncensored-GGUF
 - Paper RCO: https://arxiv.org/abs/2605.00649
 - Paper GSQ: https://arxiv.org/abs/2604.18556
-- Endpoint alojado: https://aimlapi.com/lp/qwen4-35b-a3b-uncensored
-- Documentación de AI/ML API: https://docs.aimlapi.com
-- Discord de AI/ML API: https://discord.gg/pnv9K7D3Dg
-- X de AI/ML API: https://x.com/aimlapi
+- API uncensored de aimlapi: https://aimlapi.com/uncensored-ai
+- Documentacion de aimlapi: https://docs.aimlapi.com
+- Catalogo de modelos de aimlapi: https://aimlapi.com/models
+- GitHub de aimlapi: https://github.com/aimlapi/
+- Discord: https://discord.gg/pnv9K7D3Dg
+- X (Twitter): https://x.com/aimlapi

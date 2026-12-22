@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "vifhlab/distilcamembert-ha-intents-fr",
+  "slug": "vifhlab-distilcamembert-ha-intents-fr",
+  "author": "vifhlab",
+  "url": "https://huggingface.co/vifhlab/distilcamembert-ha-intents-fr",
+  "created_at": "2026-12-22T12:17:47.000Z",
+  "updated_at": "2026-12-22T12:17:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "camembert",
+    "text-classification",
+    "intent-classification",
+    "home-assistant",
+    "domotique",
+    "smart-home",
+    "fr",
+    "dataset:vifhlab/ha-intents-fr",
+    "base_model:cmarkea/distilcamembert-base",
+    "base_model:finetune:cmarkea/distilcamembert-base",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 68135477,
+  "parameters_human": "68.1M",
+  "storage_bytes": 681709667,
+  "storage_human": "682 MB",
+  "context_length": null,
+  "base_model": "cmarkea/distilcamembert-base",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Classification d'intentions",
+      "dataset": "ha-intents-fr (sept jeux de test, 5 022 phrases)",
+      "metric": "Exactitude",
+      "value": 98.15
+    },
+    {
+      "task": "Classification d'intentions",
+      "dataset": "ha-intents-fr (sept jeux de test, 5 022 phrases)",
+      "metric": "F1 macro (53 intentions)",
+      "value": 98.39
+    }
+  ],
+  "sources": []
+}

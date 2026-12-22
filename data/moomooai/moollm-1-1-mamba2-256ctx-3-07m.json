@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "moomooai/moollm-1.1-mamba2-256ctx-3.07m",
+  "slug": "moomooai-moollm-1-1-mamba2-256ctx-3-07m",
+  "author": "moomooai",
+  "url": "https://huggingface.co/moomooai/moollm-1.1-mamba2-256ctx-3.07m",
+  "created_at": "2026-12-21T08:35:21.000Z",
+  "updated_at": "2026-12-21T08:35:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gguf",
+    "mamba2",
+    "text-generation",
+    "moollm",
+    "small-lm",
+    "from-scratch",
+    "en",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 141,
+  "trending_score": 0,
+  "parameters": 3071760,
+  "parameters_human": "3.1M",
+  "storage_bytes": 24872792,
+  "storage_human": "25 MB",
+  "context_length": 256,
+  "base_model": null,
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

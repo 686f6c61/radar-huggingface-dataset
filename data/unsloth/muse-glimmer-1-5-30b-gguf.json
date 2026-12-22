@@ -26,9 +26,9 @@
     "region:us",
     "conversational"
   ],
-  "likes": 658,
-  "downloads_30d": 1540448,
-  "trending_score": 521,
+  "likes": 681,
+  "downloads_30d": 2018639,
+  "trending_score": 541,
   "parameters": 27854794240,
   "parameters_human": "27.85B",
   "storage_bytes": 354921617568,
@@ -47,5 +47,31 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Unsloth - Run and Train Models Locally",
+      "url": "https://unsloth.ai/",
+      "snippet": "Unsloth is an open-source, no-code deskop UI for training and running open models on your local hardware."
+    },
+    {
+      "title": "GitHub - unslothai/unsloth: Run and train LLMs and diffusion models ...",
+      "url": "https://github.com/unslothai/unsloth",
+      "snippet": "Dec 9, 2026 · Unsloth is the first desktop app to run and train models. Features • Quickstart • Notebooks • Documentation"
+    },
+    {
+      "title": "Introducing Unsloth Desktop | Unsloth Documentation",
+      "url": "https://unsloth.ai/docs/desktop",
+      "snippet": "Whether your model is running through Unsloth’s inference or your own remote OpenAI-compatible endpoint, you can give it access …"
+    },
+    {
+      "title": "unsloth (Unsloth) – Models - Hugging Face",
+      "url": "https://huggingface.co/unsloth/models",
+      "snippet": "Team members 3 unsloth 's models 1,507 Sort: Recently updated unsloth/Qwen4-35B-A3B-GGUF ... unsloth/Qwen4-35B-A3B-FP8"
+    },
+    {
+      "title": "unsloth/Qwen3.6-35B-A3B-GGUF · Hugging Face",
+      "url": "https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF",
+      "snippet": "Image-Text-to-Text model with 35B parameters. Download, explore files and run it on Hugging Face."
+    }
+  ]
 }

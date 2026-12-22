@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Juwel Beryl i1 GGUF es la versión cuantizada en formato GGUF del modelo VextLabsinc/juwel-beryl, publicada por el cuantizador mradermacher. El modelo base es un transformer de tipo Qwen3-VL (según las etiquetas de la model card) con aproximadamente 40.560 millones de parámetros, derivado de la familia Qwen3-VL y sometido a un proceso de "abliteration" (eliminación de rechazos de seguridad). La model card lo etiqueta como multimodal (qwen3-vl) y conversacional, aunque la información disponible no detalla la arquitectura interna ni los datos de entrenamiento.
+`mradermacher/juwel-beryl-i1-GGUF` es un repositorio de cuantizaciones GGUF (con ficheros imatrix) del modelo `VextLabsinc/juwel-beryl`, un modelo de vision-lenguaje de aproximadamente 40.563 millones de parametros (metadatos del Hub) derivado de la familia Qwen3-VL, segun las etiquetas de la model card. El autor de las cuantizaciones es mradermacher, que publica versiones i1 (imatrix) en un rango que va desde IQ1_S (9,1 GB) hasta Q6_K (33,4 GB), ademas de un fichero imatrix para generar cuantizaciones propias.
 
-Esta publicación concreta no es un modelo nuevo, sino un conjunto de cuantizaciones tipo i1 (imatrix) generadas con llama.cpp a partir del modelo base. Incluye 24 variantes que van desde IQ1_S (9,1 GB) hasta Q6_K (33,4 GB), lo que permite desplegar un modelo de 40B en hardware de consumo mediante cuantizaciones agresivas. Es relevante porque facilita la ejecución local de un modelo multimodal de gran tamaño con licencia Apache 2.0, aunque a costa de degradación de calidad en las cuantizaciones más bajas.
+La relevancia de este repositorio es practica: permite ejecutar un modelo multimodal de ~40B en hardware de consumo y en servidores modestos mediante llama.cpp y derivados, eligiendo el equilibrio entre tamano y calidad. La model card indica que se trata de un modelo "abliterated" (sin rechazos aprendidos) y que los ficheros mmproj para la parte de vision se encuentran en el repositorio estatico `mradermacher/juwel-beryl-GGUF`.
 
-La licencia Apache 2.0 permite uso comercial, pero la naturaleza "abliterated" del modelo base implica que se han eliminado las capas de rechazo, lo que introduce riesgos relevantes para producción. Los idiomas declarados se limitan al inglés.
+La informacion disponible es escasa en cuanto a arquitectura interna, datos de entrenamiento y evaluaciones: la model card se limita a listar las cuantizaciones y enlaces auxiliares, sin resultados de benchmarks ni detalles del entrenamiento del modelo base.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiquetado qwen3-vl en la model card; detalles internos no disponibles) |
-| Parametros totales | 40.563.696.640 (~40,6B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (etiquetas: `qwen3-vl`, `transformers`) |
+| Parametros totales | 40.563.696.640 (~40,6B, metadatos del Hub) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
-| Idiomas soportados | en (inglés) |
+| Tipos de cuantizacion | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
+| Idiomas soportados | en |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (con fichero imatrix adicional de 0,1 GB) |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); el modelo base se distribuye en formato transformers |
+| Tamano del repo | 434,2 GB |
+| Modelo base | VextLabsinc/juwel-beryl |
+| Descargas / likes | 3.085 descargas / 0 likes |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base VextLabsinc/juwel-beryl. Las etiquetas de la model card lo asocian a la familia Qwen3-VL, lo que sugiere un transformer multimodal con capacidad de visión, pero no se confirman ni la composición del dataset, ni el número de tokens de entrenamiento, ni si hubo fases de RLHF o DPO. Tampoco se especifican innovaciones técnicas como decodificación especulativa o atención lineal.
+No hay informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. Las etiquetas del repositorio (`qwen3-vl`, `juwel`, `vext`, `abliterated`) indican que se trata de un modelo multimodal de vision-lenguaje construido sobre la arquitectura Qwen3-VL, con una variante "abliterated" que elimina los mecanismos de rechazo del modelo original. El numero de parametros reportado por los metadatos del Hub es de 40.563.696.640.
 
-La característica diferencial conocida es el proceso de "abliteration" aplicado al modelo base, que elimina o atenúa los mecanismos de rechazo de contenido. Esta publicación de mradermacher se limita a generar cuantizaciones i1 (imatrix) con llama.cpp, usando un fichero imatrix propio (juwel-beryl.imatrix.gguf) para mejorar la calidad de las cuantizaciones de baja precisión. El proceso de cuantización se documenta como quantize_version 2 y convert_type hf.
+Respecto al entrenamiento no se dispone de datos: no se indica el numero de tokens, la composicion del dataset ni si hubo fases de RLHF, DPO u otros ajustes. Tampoco se documentan innovaciones tecnicas especificas (atencion lineal, decodificacion especulativa, modo de razonamiento, etc.). La parte de vision se distribuye en ficheros mmproj separados, alojados en el repositorio de cuantizaciones estaticas del mismo autor.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, según la etiqueta "conversational".
-- Capacidad multimodal (visión) inferida de la etiqueta qwen3-vl; no confirmada explícitamente en la información disponible.
-- Comportamiento "abliterated": el modelo base ha sido modificado para reducir los rechazos de contenido, lo que afecta a su comportamiento ante peticiones sensibles.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional en ingles (etiqueta `conversational`).
+- Procesamiento de imagenes y texto (modelo de vision-lenguaje; requiere ficheros mmproj del repositorio estatico).
+- Capacidad de razonamiento y codigo: no documentada explicitamente en la informacion disponible, aunque es esperable en un modelo de ~40B basado en Qwen3-VL; no se confirma.
+- Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas al inglés según el campo language.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta `language: en`.
+- Modo "abliterated": el modelo base ha sido modificado para reducir los rechazos, lo que afecta al comportamiento en peticiones sensibles.
 
 ## Casos de uso
 
-- Despliegue local de un modelo de ~40B en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (24,5 GB) o IQ4_XS (21,9 GB) permiten ejecutar el modelo en GPUs con 24 GB de VRAM, algo inviable con los pesos originales en fp16.
-- Experimentación con modelos "abliterated" en entornos de investigación: útil para estudiar el comportamiento de modelos sin capas de rechazo en condiciones controladas y con fines de análisis de seguridad.
-- Prototipado de asistentes conversacionales en inglés: la variante Q5_K_M (28,8 GB) ofrece un equilibrio razonable entre calidad y requisitos de memoria para pruebas de concepto.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 24 variantes, lo que permite medir el impacto de la cuantización en la perplejidad y la calidad de salida sobre un mismo modelo base.
-- Inferencia en CPU o configuraciones híbridas CPU/GPU: las variantes IQ2 o Q3 (11-21 GB) permiten ejecutar el modelo con llama.cpp en máquinas sin GPU dedicada de gran capacidad, aceptando la pérdida de calidad.
-- Investigación sobre modelos multimodales cuantizados: si se confirma la capacidad de visión, permite estudiar el comportamiento de modelos VL de gran tamaño en formato GGUF, aunque la información disponible no detalla el soporte de proyección multimodal en estas cuantizaciones.
+- Analisis de documentos con imagenes: el modelo puede recibir capturas, diagramas o paginas escaneadas junto con una pregunta en texto y devolver una descripcion o extraccion, usando los ficheros mmproj para la torre de vision.
+- Asistente conversacional local en ingles: con cuantizaciones Q4_K_M (24,5 GB) o Q5_K_M (28,8 GB) puede desplegarse en una estacion de trabajo con GPU de 24-32 GB para conversaciones multi-turno sin salida a la nube.
+- Clasificacion y etiquetado de imagenes en lotes: mediante llama.cpp y scripts de inferencia por lotes, el modelo puede generar descripciones estructuradas de imagenes para construir datasets o indexar contenido visual.
+- Prototipado de aplicaciones multimodales: al estar en formato GGUF, se integra en prototipos con llama.cpp, Ollama o servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`), lo que facilita pruebas rapidas.
+- Evaluacion de cuantizaciones: el fichero imatrix y el rango completo de cuantizaciones permiten comparar calidad frente a tamano en un mismo modelo, util para decidir el despliegue en produccion.
+- Investigacion sobre modelos sin rechazos: al ser una variante abliterated, puede usarse en estudios sobre seguridad, alineamiento y comportamiento de modelos abiertos, siempre con las cautelas eticas correspondientes.
+- Despliegue en entornos con VRAM limitada: las cuantizaciones IQ2/IQ3 (11-21 GB) permiten ejecutar el modelo en GPUs de 16-24 GB o incluso en CPU con RAM suficiente, a costa de perdida de calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones multimodales, y tampoco se dispone de comparativas con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- VRAM estimada según cuantización: IQ1_S ~9,1 GB; IQ2_M ~14,1 GB; IQ3_M ~18,5 GB; IQ4_XS ~21,9 GB; Q4_K_M ~24,5 GB; Q5_K_M ~28,8 GB; Q6_K ~33,4 GB. A estas cifras hay que sumar el espacio para el contexto KV cache, que depende de la longitud de contexto configurada.
-- GPU recomendadas: para Q4_K_M o superiores, GPUs con 24 GB o más (RTX 3090, RTX 4090, A10G, L4); para Q5_K_M y Q6_K, A100 40GB, H100 o RTX 6000 Ada.
-- ¿Cabe en GPU de consumo? Sí, en las cuantizaciones IQ1 a Q4_K_M cabe en GPUs de 24 GB (RTX 3090/4090) e incluso en 16 GB con IQ2 o IQ3. Las variantes Q5 y Q6 requieren 32 GB o más.
-- Opciones de despliegue: llama.cpp, Ollama (si se importa el GGUF), servidores compatibles con endpoints (etiqueta endpoints_compatible). vLLM y TGI no soportan GGUF de forma nativa para este modelo según la información disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni mmproj): aproximadamente 9-10 GB con IQ1_S/IQ1_M, 14-15 GB con IQ2_M/Q2_K, 18-22 GB con IQ3_M/IQ4_XS, 23-26 GB con Q4_K_S/Q4_K_M/Q4_1, 28-29 GB con Q5_K_S/Q5_K_M y 33-34 GB con Q6_K.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB o L40S 48 GB para cuantizaciones Q5/Q6 con contexto largo; RTX 4090 (24 GB) o RTX 3090 (24 GB) para Q4_K_M con contexto moderado; GPUs de 16 GB para IQ3/IQ2 con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 4090/3090 con Q4_K_M (24,5 GB, justo al limite) o IQ3_M/IQ4_XS (18-22 GB) con margen; en GPUs de 16 GB solo con cuantizaciones IQ2/IQ3 bajas.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`), y cualquier runtime que soporte GGUF con mmproj para vision.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| juwel-beryl-i1-GGUF (este) | ~40,6B | no disponible | Apache 2.0 | GGUF | Abliterated, multimodal (qwen3-vl), solo inglés |
-| VextLabsinc/juwel-beryl (base) | ~40,6B | no disponible | Apache 2.0 | safetensors | Pesos originales sin cuantizar |
-| mradermacher/juwel-beryl-GGUF | ~40,6B | no disponible | Apache 2.0 | GGUF | Cuantizaciones estáticas (sin imatrix) del mismo base |
+| juwel-beryl-i1-GGUF (este) | ~40,6B | no disponible | GGUF i1 | apache-2.0 | Cuantizaciones imatrix de VextLabsinc/juwel-beryl, variante abliterated, solo ingles |
+| juwel-beryl-GGUF (mradermacher) | ~40,6B | no disponible | GGUF estatico | apache-2.0 | Mismo modelo base, cuantizaciones estaticas y ficheros mmproj |
+| VextLabsinc/juwel-beryl (base) | ~40,6B | no disponible | transformers | apache-2.0 | Modelo original sin cuantizar; referencia de calidad |
+| Qwen3-VL (familia original) | no disponible | no disponible | transformers / GGUF | no disponible | Arquitectura de referencia segun etiquetas; no se dispone de datos concretos de esta variante |
 
-No se dispone de datos de benchmarks ni de modelos comparables de otras familias con información verificable en la documentación proporcionada.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated": se han eliminado o reducido los mecanismos de rechazo, por lo que puede generar contenido dañino, ofensivo o inseguro sin las salvaguardas habituales. No recomendado para aplicaciones orientadas al público sin capas de moderación adicionales.
-- Riesgo de alucinación: inherente a los modelos de lenguaje; no se han publicado evaluaciones específicas de fidelidad.
-- Idiomas: solo inglés declarado; el rendimiento en castellano u otros idiomas no está garantizado.
-- Cuantizaciones de baja precisión (IQ1, IQ2, Q2_K, Q3_K_S) con degradación notable de calidad; el propio autor las describe como "for the desperate" o "very low quality".
-- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad sobre el contenido generado por un modelo sin rechazos.
-- Longitud de contexto no documentada: no es posible planificar despliegues con ventanas largas sin verificación empírica.
-- Soporte multimodal no confirmado en las cuantizaciones: la etiqueta qwen3-vl sugiere visión, pero no se detalla si el proyector multimodal está incluido en los GGUF.
-- Fecha de creación posterior a la fecha actual de referencia (2026-07-30), lo que puede indicar metadatos inconsistentes en el repositorio.
+- Sesgos conocidos: no documentados; al ser una variante abliterated, es previsible que el modelo genere contenido que el modelo original rechazaria, con implicaciones de seguridad y reputacion en produccion.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo de ~40B sin benchmarks publicados, debe validarse antes de usarlo en tareas criticas.
+- Limitaciones de contexto o idioma: solo ingles segun la etiqueta `language: en`; la longitud de contexto no esta documentada.
+- Restricciones de licencia: apache-2.0 en el repositorio de cuantizaciones; debe verificarse la licencia del modelo base `VextLabsinc/juwel-beryl` antes de uso comercial, ya que la model card no la detalla.
+- Calidad de cuantizaciones extremas: las cuantizaciones IQ1/IQ2 y Q2_K estan marcadas por el autor como de baja calidad ("for the desperate", "very low quality"); no son recomendables para produccion.
+- Vision: requiere descargar los ficheros mmproj del repositorio estatico `mradermacher/juwel-beryl-GGUF`; sin ellos solo funciona la parte de texto.
+- Repositorio muy grande (434,2 GB): conviene descargar solo el fichero de cuantizacion necesario, no el repositorio completo.
+- Fechas de creacion y actualizacion en el Hub (2026) y ausencia de likes: la trazabilidad y el soporte de la variante no estan garantizados.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/juwel-beryl-i1-GGUF
 - Modelo base: https://huggingface.co/VextLabsinc/juwel-beryl
-- Cuantizaciones estáticas del mismo modelo: https://huggingface.co/mradermacher/juwel-beryl-GGUF
-- Página de descargas del cuantizador: https://hf.tst.eu/model#juwel-beryl-i1-GGUF
-- Fichero imatrix: https://huggingface.co/mradermacher/juwel-beryl-i1-GGUF/resolve/main/juwel-beryl.imatrix.gguf
-- FAQ y peticiones de modelos: https://huggingface.co/mradermacher/model_requests
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Análisis de cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Gráfico comparativo de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Cuantizaciones estaticas y mmproj: https://huggingface.co/mradermacher/juwel-beryl-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#juwel-beryl-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos del autor: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

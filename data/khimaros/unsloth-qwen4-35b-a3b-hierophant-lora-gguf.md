@@ -2,80 +2,85 @@
 
 ## Resumen
 
-`khimaros/unsloth-Qwen4-35B-A3B-hierophant-LoRA-GGUF` es un conjunto de adaptadores LoRA en formato GGUF publicados por el usuario khimaros para el modelo base `unsloth/Qwen4-35B-A3B-GGUF`. No es un modelo independiente, sino una coleccion de adaptadores de rango bajo (rank-1 o rank-2) que aplican una tecnica de abliteracion (eliminacion de rechazos) sobre cada cuantizacion del modelo base. Cada adaptador se calcula a partir de los pesos desquantizados de esa cuantizacion concreta y se carga junto al modelo base mediante `llama.cpp`.
+`khimaros/unsloth-Qwen4-35B-A3B-hierophant-LoRA-GGUF` es una coleccion de adaptadores LoRA en formato GGUF que aplican tecnicas de eliminacion de rechazos (abliteration) sobre el modelo base `unsloth/Qwen4-35B-A3B-GGUF`. Lo desarrolla el usuario khimaros mediante su herramienta hierophant, un proyecto propio orientado a generar adaptadores de bajo rango directamente a partir de los pesos de cada cuantizacion concreta. El modelo base es un Qwen4 de arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos, segun la nomenclatura A3B.
 
-La relevancia practica del repositorio es que ofrece variantes de abliteracion ajustadas por cuantizacion, generadas con la herramienta `hierophant` del mismo autor. El proceso de seleccion de recetas se realiza mediante una busqueda automatizada con presupuesto de KL (KL de primer token y de WikiText), auditada con modo de razonamiento activado para detectar rechazos y bucles de repeticion. El repositorio ocupa aproximadamente 1,0 GB y la licencia declarada es Apache 2.0.
+La relevancia de esta ficha radica en que no se distribuye una copia completa del modelo, sino ficheros LoRA pequenos que se cargan junto al GGUF base en llama.cpp. Cada adaptador se calcula de forma especifica para una cuantizacion concreta del modelo base, de modo que un adaptador solo es exacto para el fichero del que se derivo. El repositorio ocupa 1,1 GB y contiene adaptadores para las cuantizaciones UD-IQ1_S hasta UD-Q5_K_XL, con escalas de LoRA que oscilan entre 0,81 y 1,12 segun el caso.
 
-El modelo base es un Qwen4 de 35B con arquitectura MoE (35B totales, 3B activos segun la nomenclatura A3B), aunque la informacion proporcionada no detalla arquitectura, contexto ni datos de entrenamiento del modelo base.
+La licencia declarada es Apache 2.0 y el modelo esta orientado a despliegues locales con llama-server. El pipeline y los idiomas soportados no estan declarados en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA (rank-1 o rank-2) sobre modelo base Qwen4-35B-A3B (MoE segun nomenclatura; arquitectura interna del base no disponible) |
-| Parametros totales | No disponible (el recuento del repositorio corresponde a los adaptadores LoRA, no al modelo base; no se infiere tamano de pesos ni VRAM de el) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Adaptadores para UD-IQ1_S, UD-IQ1_M, UD-IQ2_XXS, UD-IQ2_XS, UD-IQ2_S, UD-IQ2_M, UD-Q2_K_XL, UD-IQ3_XXS, UD-IQ3_S, UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_S, UD-IQ4_NL, UD-Q4_K_M, UD-Q4_K_XL, UD-Q5_K_S, UD-Q5_K_M, UD-Q5_K_XL, UD-Q6_K, UD-Q6_K_XL |
-| Idiomas soportados | No disponibles |
+| Arquitectura | MoE (segun la nomenclatura A3B del modelo base; detalles internos no disponibles) |
+| Parametros totales | 35.000 millones (modelo base Qwen4-35B-A3B) |
+| Parametros activos | 3.000 millones (modelo base Qwen4-35B-A3B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | UD-IQ1_S, UD-IQ1_M, UD-IQ2_XXS, UD-IQ2_XS, UD-IQ2_S, UD-IQ2_M, UD-Q2_K_XL, UD-IQ3_XXS, UD-IQ3_S, UD-Q3_K_XL, UD-IQ4_XS, UD-Q4_K_S, UD-IQ4_NL, UD-Q4_K_M, UD-Q4_K_XL, UD-Q5_K_S, UD-Q5_K_M, UD-Q5_K_XL |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptadores LoRA en GGUF para llama.cpp) |
+| Formato de pesos | GGUF (adaptadores LoRA en GGUF, cargados sobre el GGUF base) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio contiene adaptadores LoRA de rango 1 o 2, uno por cada cuantizacion del modelo base `unsloth/Qwen4-35B-A3B-GGUF`. Cada adaptador se calcula directamente a partir de los pesos desquantizados de esa cuantizacion concreta, abarcando embeddings, salidas de atencion/SSM y proyecciones down densas o MoE. Los adaptadores se cargan junto al modelo base mediante `llama.cpp` con la opcion `--lora-scaled`.
+El modelo base es un Qwen4-35B-A3B, es decir, un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token. La model card menciona explicitamente que los adaptadores hierophant se calculan "across embeddings, attention/SSM outputs, and dense or MoE down-projections", lo que indica que el modelo base combina capas de atencion con capas SSM (state space model) y proyecciones down densas o de MoE. No se proporcionan detalles sobre el numero de capas, dimensiones de atencion ni composicion exacta del bloque.
 
-La generacion de los adaptadores sigue un proceso de busqueda automatizada con presupuesto de KL: se evaluan direcciones de diferencia de medias filtradas (obtenidas de la propia cuantizacion o de una cuantizacion de mayor precision), abliteracion proyectada (ortogonalizacion respecto a la media de respuestas inocuas y al primer componente principal de respuestas inocuas), residuales iterativos de rango 2, pares de capas multiples o mezclas de bandas, y ventanas de profundidad o curvas atenuadas. La seleccion se audita con el modo de razonamiento activado para detectar rechazos y bucles de repeticion. No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) ni sobre innovaciones tecnicas adicionales.
+El entrenamiento del adaptador no sigue un proceso de fine-tuning clasico: hierophant computa un fichero LoRA de bajo rango directamente a partir de los pesos de cada cuantizacion del modelo base, con el objetivo de eliminar los rechazos (abliteration). La model card no documenta el dataset empleado, el numero de pasos, ni si hubo RLHF o DPO en el modelo base. Cada adaptador se sirve con una escala de LoRA especifica (por ejemplo, 0,98 para UD-IQ1_S, 0,81 para UD-Q4_K_M, 1,12 para UD-IQ4_XS), lo que sugiere que la magnitud de la intervencion se ajusto por cuantizacion.
 
 ## Capacidades
 
-- Eliminacion de rechazos (abliteration): los adaptadores estan disenados para reducir la tasa de rechazos del modelo base ante peticiones que este rechazaria por defecto.
-- Generacion de texto y razonamiento: heredadas del modelo base Qwen4-35B-A3B, no documentadas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles.
-- Modo de razonamiento (etiquetas think): la model card menciona que la auditoria de los adaptadores se realiza con el modo de razonamiento activado, lo que implica que el modelo base soporta etiquetas think.
-- Capacidades especiales (vision, audio): no disponibles.
+- Eliminacion de rechazos (abliteration): el proposito declarado del adaptador es reducir la tasa de respuestas de rechazo del modelo base.
+- Generacion de texto y razonamiento: hereda las capacidades del Qwen4-35B-A3B base, aunque la model card no las detalla.
+- Soporte de codigo y matematicas: no documentado en la informacion disponible.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion disponible.
+- Capacidades multilingues: no documentado en la informacion disponible.
+- Modo thinking: no documentado en la informacion disponible.
+- Vision o audio: no documentado en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre abliteracion y seguridad de modelos: el repositorio sirve como material de estudio para comparar el efecto de distintas recetas de abliteracion (rank-1, rank-2, proyeccion ortogonal, mezclas por capas) sobre un mismo modelo base cuantizado, con presupuesto de KL como metrica de control.
-- Evaluacion de robustez de cuantizaciones: al existir un adaptador por cada cuantizacion (desde UD-IQ1_S hasta UD-Q6_K_XL), permite medir como cambia el comportamiento de abliteracion segun la precision de los pesos, algo util para decidir que cuantizacion desplegar en produccion.
-- Despliegue local con llama.cpp: el modelo base cuantizado en GGUF mas el adaptador correspondiente se sirve con `llama-server` en hardware de consumo, usando la escala de LoRA indicada en la model card para cada cuantizacion (por ejemplo, 0,98 para UD-IQ1_S o 0,81 para UD-Q4_K_M).
-- Generacion de contenido sin filtros en entornos controlados: para equipos que necesitan un modelo local que no rechace peticiones legitimas de redaccion creativa, analisis de seguridad ofensiva o simulacion de escenarios, siempre con las salvaguardas adecuadas a nivel de aplicacion.
-- Audicion de sesgos y comportamientos: los adaptadores permiten estudiar hasta que punto los rechazos del modelo base son un comportamiento aprendido y como se distribuyen en las capas, informacion relevante para quienes investigan alineamiento.
-- Pruebas de regresion en pipelines de evaluacion: integrar el adaptador en un banco de pruebas que compare respuestas con y sin abliteracion (KL de WikiText, tasas de rechazo, bucles de repeticion) antes de adoptar una cuantizacion concreta.
+- Investigacion sobre abliteration: el caso principal es comparar el comportamiento del modelo base con y sin el adaptador, cargando el LoRA con `--lora-scaled` en llama-server y midiendo la tasa de rechazos y la degradacion de calidad.
+- Despliegue local en llama.cpp: el adaptador se integra en el flujo de llama-server junto al GGUF base, por lo que encaja en entornos donde ya se sirve Qwen4-35B-A3B en local y se quiere aplicar la intervencion sin duplicar el modelo.
+- Evaluacion de robustez y seguridad: permite estudiar como cambia la probabilidad de generar contenido sensible al eliminar los mecanismos de rechazo, util para auditorias internas.
+- Experimentos academicos sobre alineacion: el adaptador es un instrumento para medir el coste de la abliteration en tareas de razonamiento, codigo o conocimiento general frente al modelo original.
+- Prototipado de asistentes sin filtros de rechazo: en entornos controlados de investigacion donde se necesita que el modelo no decline peticiones legitimas que el modelo base rechaza por exceso de cautela.
+- Comparativa de cuantizaciones: al existir un adaptador por cuantizacion, se pueden evaluar diferencias de comportamiento entre UD-IQ1_S y UD-Q5_K_XL cargando cada pareja base+adaptador.
+- Integracion en pipelines de generacion con GGUF: el adaptador se puede cargar desde llama.cpp en servidores de inferencia ya existentes sin cambiar el formato de pesos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo describe la metodologia de seleccion de recetas (presupuesto de KL de primer token y de WikiText, auditoria con modo de razonamiento para rechazos y bucles de repeticion), sin cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Depende del modelo base Qwen4-35B-A3B y de la cuantizacion elegida (el repositorio solo contiene los adaptadores LoRA, de aproximadamente 1,0 GB en total para todas las variantes).
-- GPU recomendadas: no disponible. La nomenclatura UD (Unsloth Dynamic) sugiere cuantizaciones pensadas para ejecucion local, pero no se aportan requisitos concretos.
-- Cabe en GPU de consumo: no disponible; depende del modelo base y de la cuantizacion.
-- Opciones de despliegue: `llama.cpp` mediante `llama-server`, cargando el modelo base GGUF y el adaptador con `--lora-scaled <adaptador>:<escala>`. La model card proporciona comandos de descarga con `hf download` y ejemplos de escala para cada cuantizacion.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio (1,1 GB) corresponde solo a los adaptadores LoRA, no al modelo base; el modelo base Qwen4-35B-A3B en GGUF requiere su propia memoria segun la cuantizacion elegida.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; depende del modelo base y de la cuantizacion seleccionada.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con la opcion `--lora-scaled`, cargando el GGUF base de `unsloth/Qwen4-35B-A3B-GGUF` y el adaptador correspondiente a esa cuantizacion.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento del modelo base o de los adaptadores.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| khimaros/unsloth-Qwen4-35B-A3B-hierophant-LoRA-GGUF | 35B totales / 3B activos (base) | no disponible | Apache 2.0 | GGUF (LoRA) | Adaptador de abliteration por cuantizacion |
+| unsloth/Qwen4-35B-A3B-GGUF | 35B totales / 3B activos | no disponible | no disponible en la informacion | GGUF | Modelo base sin abliteration |
+| Otros LoRA de abliteration para Qwen | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la informacion |
 
 ## Limitaciones y advertencias
 
-- Los adaptadores son exactos solo para el archivo base concreto a partir del cual se construyeron; usar un adaptador con otra cuantizacion o version del modelo base puede degradar el resultado.
-- La abliteracion elimina o reduce los rechazos del modelo, lo que incrementa el riesgo de generar contenido danino o inapropiado; es responsabilidad del desplegador anadir salvaguardas a nivel de aplicacion.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas; el proceso de abliteracion puede afectar a la coherencia y a la calidad general del modelo base.
-- La model card menciona que la auditoria busca bucles de repeticion, lo que sugiere que este es un riesgo conocido tras la abliteracion.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto o idioma: no disponibles.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero debe verificarse la licencia del modelo base `unsloth/Qwen4-35B-A3B-GGUF` y de Qwen4, que no se detalla en la informacion proporcionada.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
-- El pipeline no esta disponible y los idiomas soportados no estan declarados, lo que limita la evaluacion previa al despliegue.
+- La abliteration elimina o reduce los rechazos del modelo, lo que incrementa el riesgo de generar contenido danino, sesgado o inapropiado; no es apto para produccion sin filtros externos.
+- Cada adaptador es exacto solo para la cuantizacion del modelo base con la que se construyo; usar un adaptador con otra cuantizacion puede degradar el resultado.
+- La escala de LoRA debe respetarse tal como indica la model card (por ejemplo, 0,81 para UD-Q4_K_M); valores distintos pueden alterar el comportamiento de forma impredecible.
+- No hay datos publicados sobre degradacion de capacidades (razonamiento, codigo, matematicas) tras aplicar el adaptador.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto en la informacion disponible.
+- La licencia Apache 2.0 cubre el adaptador, pero el uso del modelo base puede estar sujeto a las condiciones de Qwen4 y de la distribucion de unsloth; conviene verificar la licencia del base antes de uso comercial.
+- El pipeline no esta declarado y el alcance del recuento de parametros no esta verificado; no se deben inferir tamanos de pesos ni requisitos de VRAM a partir de la ficha de Hugging Face.
+- El repositorio se actualizo por ultima vez en diciembre de 2026 y tiene un numero bajo de likes (7), por lo que la validacion comunitaria es limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/khimaros/unsloth-Qwen4-35B-A3B-hierophant-LoRA-GGUF
+- Hugging Face: https://huggingface.co/khimaros/unsloth-Qwen4-35B-A3B-hierophant-LoRA-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
 - Herramienta hierophant: https://github.com/khimaros/hierophant

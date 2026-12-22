@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Dkmitc/uz-reranker-584m",
+  "slug": "dkmitc-uz-reranker-584m",
+  "author": "Dkmitc",
+  "url": "https://huggingface.co/Dkmitc/uz-reranker-584m",
+  "created_at": "2026-12-20T12:07:16.000Z",
+  "updated_at": "2026-12-21T05:05:36.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-ranking",
+  "library": "sentence-transformers",
+  "languages": [
+    "uz",
+    "kaa",
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "xlm-roberta",
+    "reranker",
+    "cross-encoder",
+    "sequence-classification",
+    "retrieval",
+    "rag",
+    "bge-reranker-v2-m3",
+    "uzbek",
+    "karakalpak",
+    "russian",
+    "english",
+    "long-context",
+    "text-ranking",
+    "uz",
+    "kaa",
+    "ru",
+    "en",
+    "base_model:BAAI/bge-reranker-v2-m3",
+    "base_model:finetune:BAAI/bge-reranker-v2-m3",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 584139777,
+  "parameters_human": "584.1M",
+  "storage_bytes": 1186553292,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "BAAI/bge-reranker-v2-m3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Reranking",
+      "dataset": "BEIR SciFact",
+      "metric": "nDCG@10",
+      "value": 73.5
+    },
+    {
+      "task": "Reranking",
+      "dataset": "MIRACL (Russian)",
+      "metric": "nDCG@10",
+      "value": 74.9
+    }
+  ],
+  "sources": []
+}

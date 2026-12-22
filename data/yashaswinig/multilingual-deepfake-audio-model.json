@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "yashaswiniG/multilingual-deepfake-audio-model",
+  "slug": "yashaswinig-multilingual-deepfake-audio-model",
+  "author": "yashaswiniG",
+  "url": "https://huggingface.co/yashaswiniG/multilingual-deepfake-audio-model",
+  "created_at": "2026-12-22T09:58:41.000Z",
+  "updated_at": "2026-12-22T09:59:55.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "wav2vec2",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 315701634,
+  "parameters_human": "315.7M",
+  "storage_bytes": 1262859296,
+  "storage_human": "1.3 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

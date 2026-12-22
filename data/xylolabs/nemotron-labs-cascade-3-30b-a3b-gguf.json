@@ -27,13 +27,13 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 1,
-  "downloads_30d": 0,
+  "likes": 3,
+  "downloads_30d": 5394,
   "trending_score": 0,
   "parameters": 31577940288,
   "parameters_human": "31.58B",
-  "storage_bytes": 415695979313,
-  "storage_human": "415.7 GB",
+  "storage_bytes": 225845678779,
+  "storage_human": "225.8 GB",
   "context_length": 1048576,
   "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
   "formats": [

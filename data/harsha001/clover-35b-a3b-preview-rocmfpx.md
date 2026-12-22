@@ -2,135 +2,120 @@
 
 ## Resumen
 
-Clover-35B-A3B-Preview-ROCmFPX es un conjunto de cuantizaciones en formato GGUF del modelo Clover-35B-A3B-Preview, un modelo de lenguaje de difusión por bloques (block diffusion) desarrollado por DiffuSpace. El modelo original parte de Qwen3.6-35B-A3B y cuenta con 34.661.381.759 parámetros totales, con una arquitectura de mezcla de expertos (MoE) de 256 expertos, 8 activos por token más un experto compartido, lo que deja unos 3.000 millones de parámetros activos por token. Es un modelo solo de texto con una ventana de contexto de 128K.
+Clover-35B-A3B-Preview-ROCmFPX es una cuantización en formato GGUF del modelo Clover-35B-A3B-Preview de DiffuSpace, un modelo de lenguaje de difusión por bloques con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La arquitectura es de mezcla de expertos (MoE) con 256 expertos, 8 activos por token y un experto compartido, y parte de Qwen3.6-35B-A3B. El modelo es solo de texto y soporta una longitud de contexto de 128K tokens.
 
-Esta variante concreta, publicada por el usuario Harsha001, no es una versión oficial de Clover: es una cuantización comunitaria en los formatos ROCmFPX y ROCmFP4, tipos de peso de bajo bit pensados para GPUs AMD (Vulkan y HIP/ROCm) mediante un fork de llama.cpp. El repositorio ofrece cuatro ficheros (8, 6 y 4 bits) con métricas de divergencia KL frente a BF16, perplejidad y una prueba de matemáticas sobre GSM8K, además de avisos explícitos de que los ficheros aún no se han probado en hardware AMD real.
+Esta ficha corresponde concretamente al repositorio de cuantizaciones ROCmFPX publicado por Harsha001, un fork de llama.cpp orientado a GPU AMD (Vulkan y HIP/ROCm) con tipos de peso de baja precisión. El repositorio contiene dos archivos activos: `Q8_0_ROCMFPX` (35,8 GB) y `Q4_0_ROCMFP4_STRIX_O8` (18,8 GB), además de mediciones de archivos retirados. Su relevancia radica en que ofrece alternativas de cuantización optimizadas para hardware AMD y para equipos con memoria limitada como Strix Halo, aunque el autor advierte de que los archivos no se han probado todavía en hardware AMD real.
 
-Su relevancia ahora mismo es doble: por un lado, permite ejecutar un MoE de 35B en equipos con memoria limitada (por ejemplo, Strix Halo) gracias a las cuantizaciones de 4 y 6 bits; por otro, documenta con bastante rigor el coste de calidad de cada cuantización, algo poco habitual en repositorios comunitarios de cuantización.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Block diffusion transformer con mezcla de expertos (MoE), 256 expertos, 8 activos por token más 1 experto compartido; base Qwen3.6-35B-A3B |
-| Parámetros totales | 34.661.381.759 (35B) |
-| Parámetros activos | Aproximadamente 3B por token |
+| Arquitectura | Transformer MoE con difusión por bloques (block diffusion), 256 expertos, 8 activos por token, 1 experto compartido |
+| Parametros totales | 34.661.381.759 (35B) |
+| Parametros activos | Aproximadamente 3B por token |
 | Longitud de contexto | 128K tokens |
-| Tipos de cuantización | Q8_0_ROCMFPX, Q6_0_ROCMFPX (etiquetado como Q6_K_ROCMFPX), Q4_0_ROCMFP4_STRIX_O8, Q4_0_ROCMFP4_FAST; escalas por tensor con potencias de dos |
-| Idiomas soportados | No disponible (la model card no los detalla; el modelo base es de texto y se evaluó con texto en inglés) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (librería gguf), con tipos de peso ROCmFPX/ROCmFP4 específicos del fork HV3002/ROCmFPX de llama.cpp |
-
-Tamaños de los ficheros disponibles:
-
-| Fichero | Tamaño | KL a BF16 | Mismo token top | PPL |
-|---|---:|---:|---:|---:|
-| `Clover-35B-A3B-Preview-Q8_0_ROCMFPX.gguf` | 35,8 GB | 0,0622 | 89,3 % | 9,49 |
-| `Clover-35B-A3B-Preview-Q6_K_ROCMFPX.gguf` | 28,7 GB | 0,0652 | 88,9 % | 9,36 |
-| `Clover-35B-A3B-Preview-Q4_0_ROCMFP4_STRIX_O8.gguf` | 18,8 GB | 0,1848 | 80,9 % | 9,92 |
-| `Clover-35B-A3B-Preview-Q4_0_ROCMFP4_FAST.gguf` | 18,5 GB | 0,1865 | 80,4 % | 9,69 |
+| Tipos de cuantizacion | Q8_0_ROCMFPX (8 bits), Q4_0_ROCMFP4_STRIX_O8 (4 bits con embeddings a 8 bits); también existen cuantizaciones estándar Q8_0, Q6_K y Q4_K_M |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp fork ROCmFPX) |
+| Modelo base | Diffuspace/Clover-35B-A3B-Preview |
+| Tamano del repositorio | 101,8 GB |
+| Escalas por tensor | Sí, cada matriz de pesos se multiplica por una potencia de dos antes de cuantizar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un modelo de difusión por bloques (block diffusion) con arquitectura MoE de 256 expertos, de los cuales se activan 8 por token más un experto compartido, lo que da unos 3B de parámetros activos sobre 35B totales. Parte de los pesos de Qwen3.6-35B-A3B, es solo de texto y soporta 128K de contexto. La model card del repositorio de cuantización no detalla el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO; esos datos corresponden al modelo original de DiffuSpace y no están disponibles en la información proporcionada.
+Clover-35B-A3B-Preview es un modelo de lenguaje de difusión por bloques (block diffusion) desarrollado por DiffuSpace. Se construye a partir de Qwen3.6-35B-A3B y emplea una arquitectura de mezcla de expertos con 256 expertos, de los cuales 8 se activan por token más un experto compartido, lo que da lugar a unos 3.000 millones de parámetros activos sobre un total de 34.661.381.759. El modelo es únicamente de texto y alcanza una ventana de contexto de 128K tokens.
 
-Como innovación técnica destacable, el modelo puede funcionar en modo difusión por bloques (generación de varios tokens a la vez) o como un modelo autorregresivo convencional de siguiente token. De hecho, las evaluaciones de este repositorio se hicieron en modo autorregresivo en `llama-server`, un token cada vez, sin difusión por bloques. Las cuantizaciones ROCmFPX añaden escalas por tensor: cada matriz de pesos se multiplica por una potencia de dos antes de cuantizar y la inversa se guarda como `<nombre>.scale`, que el fork vuelve a aplicar tras la multiplicación de matrices. Los ficheros requieren el fork HV3002/ROCmFPX de llama.cpp en una versión del 29 de octubre de 2026 o posterior (commit `642acd395`), ya que el soporte de Clover se añadió el 28 de octubre.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La innovación técnica destacable es el uso de difusión por bloques en lugar de la generación autorregresiva clásica, aunque las mediciones del repositorio se realizaron ejecutando el modelo como un modelo normal de predicción del siguiente token en `llama-server` (un token cada vez, sin difusión por bloques). Las cuantizaciones ROCmFPX emplean escalas por tensor (multiplicación por potencias de dos antes de cuantizar) y un fork específico de llama.cpp con tipos de peso de baja precisión para GPU AMD.
 
 ## Capacidades
 
-- Generación de texto en modo autorregresivo y, en el modelo original, generación por difusión de bloques.
-- Razonamiento matemático: la model card reporta 97/100 en las primeras 100 preguntas de GSM8K con BF16 y modo thinking desactivado (`enable_thinking: false`), con decodificación greedy.
-- Modo thinking opcional, controlable mediante el parámetro `enable_thinking`.
-- Capacidades conversacionales (etiqueta `conversational` en el repositorio).
-- Ejecución en `llama-server` como modelo de siguiente token estándar.
+- Generación de texto en modo autorregresivo convencional (un token cada vez) y en modo de difusión por bloques propio del modelo.
+- Razonamiento matemático: el modelo obtiene 97/100 en las primeras 100 preguntas de GSM8K en BF16 con decodificación greedy y modo thinking desactivado.
+- Soporte de etiquetas think para activar o desactivar el modo de razonamiento (`enable_thinking`).
+- Conversación multi-turno (tag `conversational`).
+- No dispone de capacidades de visión ni audio (modelo solo de texto).
+- No se documenta soporte de tool calling ni de function calling en la información disponible.
+- No se documenta soporte de agentes ni de razonamiento multi-paso en la información disponible.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Soporte de tool calling, function calling, agentes y visión: no disponible en la información proporcionada (el modelo es solo de texto).
 
 ## Casos de uso
 
-- Inferencia local en equipos con GPU AMD y memoria limitada: los ficheros de 4 bits (18,5-18,8 GB) y 6 bits (28,7 GB) permiten cargar un MoE de 35B en máquinas como Strix Halo mediante el fork HV3002/ROCmFPX de llama.cpp, algo inviable con los pesos BF16.
-- Razonamiento matemático en local: el modelo mantiene 97-99 respuestas correctas de 100 en GSM8K según el fichero, por lo que es apto para resolver problemas aritméticos de varios pasos en entornos sin conexión.
-- Asistente conversacional de contexto largo: con 128K de ventana, puede gestionar conversaciones multi-turno o documentos extensos en un único prompt, siempre que la memoria disponible lo permita.
-- Evaluación de calidad de cuantizaciones: el repositorio incluye métricas de KL, perplejidad y coincidencia de token top frente a BF16, lo que lo convierte en una referencia práctica para decidir entre 4, 6 u 8 bits en función del presupuesto de memoria y la tolerancia a la pérdida de calidad.
-- Prototipado de modelos de difusión de lenguaje: al estar disponible en GGUF y en el fork de llama.cpp, permite experimentar con la familia Clover en flujos de trabajo basados en llama.cpp sin montar SGLang.
-- Pruebas de despliegue en pipelines de generación de texto con endpoints compatibles: el repositorio está marcado como `endpoints_compatible`, por lo que puede servirse tras una API compatible con OpenAI mediante `llama-server`.
-- Investigación sobre cuantización de bajo bit en MoE: los datos de deriva (KL 0,054 en Q8_0 frente a 0,008 en Groot-19B-A3B) sirven para estudiar la sensibilidad de los modelos de difusión a la cuantización.
+- Razonamiento matemático en producción: el modelo resuelve problemas de aritmética de varios pasos (97/100 en GSM8K) y puede integrarse en pipelines que necesiten verificación numérica o resolución de problemas cuantitativos con decodificación greedy y modo thinking desactivado.
+- Despliegue en equipos Strix Halo con memoria limitada: el archivo `Q4_0_ROCMFP4_STRIX_O8` (18,8 GB) está diseñado específicamente para recetas de Strix Halo, lo que permite ejecutar un modelo de 35B en equipos con 128 GB de memoria unificada.
+- Inferencia en GPU AMD con Vulkan o HIP/ROCm: los tipos ROCmFPX están pensados para acelerar la inferencia en GPU AMD mediante el fork de llama.cpp, útil en entornos donde no hay GPU NVIDIA disponibles.
+- Generación de texto conversacional: el modelo está etiquetado como conversacional y puede gestionar diálogos multi-turno con una ventana de 128K tokens, adecuado para asistentes con contexto largo.
+- Sustitución de cuantizaciones estándar en entornos con restricciones de memoria: el archivo Q8_0_ROCMFPX ocupa 35,8 GB frente a los 36,9 GB del Q8_0 estándar, con una calidad cercana (KL 0,0622 frente a 0,0539), lo que permite ahorrar espacio manteniendo precisión.
+- Evaluación y benchmarking de cuantizaciones: el repositorio incluye mediciones de KL, perplejidad y GSM8K que pueden servir como referencia para comparar técnicas de cuantización en modelos MoE basados en Qwen3.6.
+- Experimentación con modelos de difusión por bloques: el modelo base permite investigar generación no autorregresiva con los backends SGLang y llama.cpp publicados por DiffuSpace.
 
 ## Benchmarks y rendimiento
 
-Prueba de matemáticas (GSM8K, primeras 100 preguntas, thinking desactivado, greedy, máximo 1024 tokens por respuesta, CPU):
+Mediciones de calidad de cuantización (llama.cpp `llama-perplexity --kl-divergence` frente a BF16, 40 fragmentos de 512 tokens de wikitext-2, en CPU):
 
-| Fichero | Correctas (de 100) |
+| Archivo | Tamano | KL a BF16 | Mismo top token | PPL |
+|---|---:|---:|---:|---:|
+| `Q8_0_ROCMFPX` | 35,8 GB | 0,0622 | 89,3% | 9,49 |
+| `Q4_0_ROCMFP4_STRIX_O8` | 18,8 GB | 0,1848 | 80,9% | 9,92 |
+| Q8_0 estándar | 36,9 GB | 0,0539 | 89,7% | 9,42 |
+| Q6_K estándar | 28,5 GB | 0,0727 | 88,0% | 9,67 |
+| Q4_K_M estándar | 21,2 GB | 0,1191 | 84,3% | 9,54 |
+| BF16 (referencia) | — | — | — | 9,45 |
+
+Prueba de matemáticas (GSM8K, primeras 100 preguntas, thinking desactivado, greedy, máximo 1024 tokens):
+
+| Archivo | Correctas (de 100) |
 |---|---:|
 | BF16 | 97 |
-| stock Q4_K_M | 97 |
+| Q4_K_M estándar | 97 |
 | `Q8_0_ROCMFPX` | 99 |
 | `Q4_0_ROCMFP4_STRIX_O8` | 97 |
-| `Q4_0_ROCMFP4_FAST` | 98 |
 
-Con 200 preguntas: BF16 obtuvo 192, stock Q4_K_M 190 y el fichero de 8 bits 195. El fichero de 6 bits acertó 38 de sus primeras 39 preguntas antes de detener la ejecución por lentitud en la CPU de la máquina de pruebas.
+Velocidad medida en CPU ARM (DGX Spark, 20 hilos, `llama-bench`, prompt de 512 tokens, 128 tokens generados):
 
-Métricas de fidelidad frente a BF16 (llama.cpp `llama-perplexity --kl-divergence`, 40 fragmentos de 512 tokens de wikitext-2 en inglés, CPU):
-
-| Fichero | Tamaño | KL a BF16 | Mismo token top | PPL |
-|---|---:|---:|---:|---:|
-| ROCmFPX Q8_0 | 35,8 GB | 0,0622 | 89,3 % | 9,49 |
-| ROCmFPX Q6_K | 28,7 GB | 0,0652 | 88,9 % | 9,36 |
-| ROCmFP4 Q4_0 STRIX O8 | 18,8 GB | 0,1848 | 80,9 % | 9,92 |
-| ROCmFP4 Q4_0 FAST | 18,5 GB | 0,1865 | 80,4 % | 9,69 |
-| Stock Q8_0 | 36,9 GB | 0,0539 | 89,7 % | 9,42 |
-| Stock Q6_K | 28,5 GB | 0,0727 | 88,0 % | 9,67 |
-| Stock Q4_K_M | 21,2 GB | 0,1191 | 84,3 % | 9,54 |
-
-Velocidad medida en CPU ARM (DGX Spark, 20 núcleos, `llama-bench`, prompt de 512 tokens, 128 tokens generados, 20 hilos):
-
-| Fichero | Prompt (tok/s) | Generación (tok/s) |
+| Archivo | Prompt (tok/s) | Generación (tok/s) |
 |---|---:|---:|
-| stock Q4_K_M | 99,8 | 22,8 |
+| Q4_K_M estándar | 99,8 | 22,8 |
 | `Q8_0_ROCMFPX` | 90,3 | 17,3 |
-| `Q6_K_ROCMFPX` | 2,8 | 0,8 |
 | `Q4_0_ROCMFP4_STRIX_O8` | 21,9 | 2,2 |
-| `Q4_0_ROCMFP4_FAST` | 21,4 | 2,2 |
 
-No hay cifras de velocidad en GPU AMD en la información disponible.
+No hay mediciones de velocidad en GPU AMD. El autor señala que todos los archivos cuantizados de este modelo se alejan más de BF16 que el mismo tipo de cuantización en otros modelos basados en Qwen3.6 (por ejemplo, KL 0,054 frente a 0,008 en Groot-19B-A3B), aunque la perplejidad y la prueba de matemáticas apenas cambian.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 18,5-18,8 GB para los ficheros de 4 bits, 28,7 GB para el de 6 bits y 35,8 GB para el de 8 bits, más el espacio de contexto KV.
-- GPU recomendadas: no hay datos específicos de GPU AMD en la información proporcionada; el formato está pensado para GPUs AMD (Vulkan y HIP/ROCm) y para equipos tipo Strix Halo. No se mencionan A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: los ficheros de 4 bits (18,5-18,8 GB) podrían caber en GPUs con 24 GB o más, aunque no hay pruebas publicadas en ese hardware.
-- Opciones de despliegue: fork HV3002/ROCmFPX de llama.cpp (commit `642acd395` o posterior), `llama-server` y `llama-bench`. El llama.cpp estándar, LM Studio, Ollama y otras builds de ROCmFPX pueden no cargar estos ficheros. El modelo original de DiffuSpace dispone de backends SGLang y llama.cpp propios.
-- Latencia y throughput: solo hay cifras en CPU ARM (ver tabla de benchmarks); en generación van de 0,8 tok/s (Q6_K ROCmFPX) a 22,8 tok/s (stock Q4_K_M). En CPU se recomienda usar el fichero de 8 bits o un fichero stock, porque el código del fork para los tipos de 6 y 4 bits es lento en CPU.
+- VRAM estimada: `Q8_0_ROCMFPX` requiere unos 35,8 GB de memoria; `Q4_0_ROCMFP4_STRIX_O8` requiere unos 18,8 GB.
+- GPU recomendadas: no hay datos de rendimiento en GPU AMD; el formato está orientado a GPU AMD con Vulkan y HIP/ROCm. El archivo de 4 bits está pensado para Strix Halo (128 GB de memoria unificada).
+- GPU de consumo: el archivo de 4 bits (18,8 GB) puede caber en GPU de consumo con 24 GB de VRAM (por ejemplo, RTX 4090), aunque no se han publicado mediciones en esas GPU.
+- Opciones de despliegue: requiere el fork HV3002/ROCmFPX de llama.cpp (compilación del 29 de octubre de 2026 o posterior, commit `642acd395`); llama.cpp estándar, LM Studio, Ollama y otras compilaciones de ROCmFPX pueden no cargar los archivos. El modelo base dispone de backends SGLang y llama.cpp propios de DiffuSpace.
+- Latencia y throughput: en CPU ARM, `Q8_0_ROCMFPX` alcanza 90,3 tok/s de prompt y 17,3 tok/s de generación; `Q4_0_ROCMFP4_STRIX_O8` alcanza 21,9 tok/s de prompt y 2,2 tok/s de generación. No hay datos en GPU AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Clover-35B-A3B-Preview-ROCmFPX (esta ficha) | 35B totales, ~3B activos (MoE) | 128K | GSM8K 97-99/100; PPL 9,36-9,92; KL 0,0622-0,1865 | Apache 2.0 | GGUF en Hugging Face, requiere fork ROCmFPX |
-| Clover-35B-A3B-Preview (stock llama.cpp, Q8_0/Q6_K/Q4_K_M) | 35B totales, ~3B activos | 128K | GSM8K 97/100 (Q4_K_M); PPL 9,42-9,67; KL 0,0539-0,1191 | Apache 2.0 | GGUF en llama.cpp estándar |
-| Diffuspace/Clover-35B-A3B-Preview (BF16, modelo base) | 35B totales, ~3B activos | 128K | GSM8K 97/100 (100 preguntas) y 192/200 (200 preguntas); PPL 9,45 | Apache 2.0 | Pesos originales con backends SGLang y llama.cpp |
-| Groot-19B-A3B | No disponible | No disponible | KL 0,008 en stock Q8_0 (referencia de la model card) | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Clover-35B-A3B-Preview-ROCmFPX (esta ficha) | 35B totales, ~3B activos | 128K | Apache-2.0 | GGUF ROCmFPX en Hugging Face |
+| Diffuspace/Clover-35B-A3B-Preview | 35B totales, ~3B activos | 128K | Apache-2.0 | Pesos originales en Hugging Face |
+| Qwen3.6-35B-A3B | 35B totales, ~3B activos | No disponible | No disponible | No disponible en la información proporcionada |
+| Groot-19B-A3B | 19B totales, ~3B activos | No disponible | No disponible | No disponible en la información proporcionada |
 
-No se dispone de datos de benchmarks de otros modelos comparables en la información proporcionada.
+El repositorio incluye una comparación indirecta con las cuantizaciones estándar del mismo modelo (Q8_0, Q6_K y Q4_K_M), donde el Q8_0 estándar mantiene una KL ligeramente menor (0,0539 frente a 0,0622) y el Q4_K_M estándar es claramente más fiel a BF16 que el archivo ROCmFP4 (KL 0,1191 frente a 0,1848) a cambio de 2,4 a 2,7 GB más de tamaño.
 
 ## Limitaciones y advertencias
 
-- Los ficheros no se han probado en hardware AMD: todas las mediciones se hicieron en CPU ARM (DGX Spark), por lo que el rendimiento real en GPU AMD es desconocido.
-- Requieren una versión concreta del fork HV3002/ROCmFPX de llama.cpp (29 de octubre de 2026 o posterior, commit `642acd395`); llama.cpp estándar, LM Studio, Ollama y otras builds de ROCmFPX pueden no cargarlos.
+- Los archivos no se han probado en hardware AMD; las mediciones de velocidad son en CPU ARM y no reflejan el rendimiento en GPU AMD.
+- Requieren una compilación específica del fork HV3002/ROCmFPX de llama.cpp; las herramientas estándar (llama.cpp, LM Studio, Ollama) pueden no cargarlos.
+- Todos los archivos cuantizados de este modelo se alejan más de BF16 que el mismo tipo de cuantización en otros modelos basados en Qwen3.6, aunque el impacto en perplejidad y matemáticas es pequeño.
+- El archivo ROCmFP4 de 4 bits es menos fiel a BF16 que un Q4_K_M estándar; el autor recomienda Q4_K_M cuando la calidad importa más que la velocidad.
+- En CPU, los tipos ROCmFPX de 6 y 4 bits son muy lentos (0,8 y 2,2 tok/s de generación); en CPU conviene usar el archivo de 8 bits o una cuantización estándar.
 - No es una versión oficial de Clover; el crédito del modelo corresponde a DiffuSpace.
-- Todos los ficheros cuantizados, stock o ROCmFPX, se alejan más de BF16 que el mismo tipo de cuantización en otros modelos basados en Qwen3.6 (por ejemplo, KL 0,054 en Q8_0 aquí frente a 0,008 en Groot-19B-A3B). La model card atribuye la deriva al propio modelo, no al ruido de la prueba, y señala que está repartida en tokens poco relevantes.
-- En 4 bits, un Q4_K_M stock queda claramente más cerca del modelo completo que los ficheros ROCmFP4 de este repositorio, a cambio de 2,4-2,7 GB más; los ROCmFP4 están orientados a velocidad en GPU AMD.
-- En CPU, los tipos de 6 y 4 bits del fork son muy lentos (0,8-2,2 tok/s de generación); se recomienda el fichero de 8 bits o un fichero stock.
-- Riesgo de alucinación y sesgos: no hay datos específicos en la información proporcionada; al ser un modelo de 35B con ~3B activos, conviene validar sus salidas en tareas críticas.
-- Idiomas soportados: no disponible; las evaluaciones publicadas usan texto en inglés.
-- Licencia Apache 2.0: permite uso comercial, pero al tratarse de una cuantización comunitaria conviene revisar también la licencia del modelo base y del fork de llama.cpp utilizado.
-- El repositorio ocupa 101,8 GB en total y no tiene likes ni documentación de idiomas; la información sobre el entrenamiento del modelo base no está incluida.
+- No se documentan sesgos conocidos, riesgo de alucinación ni idiomas soportados en la información disponible.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar los términos del modelo base y del fork de llama.cpp utilizado.
 
 ## Enlaces
 
-- Repositorio de la cuantización: https://huggingface.co/Harsha001/Clover-35B-A3B-Preview-ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/Clover-35B-A3B-Preview-ROCmFPX
 - Modelo base: https://huggingface.co/Diffuspace/Clover-35B-A3B-Preview
-- Código del modelo base (SGLang y llama.cpp): https://github.com/DiffuSpace/Clover-35B-A3B-Preview
-- Fork ROCmFPX requerido: https://github.com/HV3002/ROCmFPX
-- Fork ROCmFPX (enlace citado en la model card): https://github.com/charlie12345/ROCmFPX
-- Otro modelo del mismo autor para Strix Halo: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Código del modelo base: https://github.com/DiffuSpace/Clover-35B-A3B-Preview
+- Fork ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Fork HV3002/ROCmFPX: https://github.com/HV3002/ROCmFPX
+- Repositorio relacionado (DeepSeek-V4.1-Flash-1214 para Strix Halo): https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

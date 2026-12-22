@@ -23,10 +23,11 @@
     "base_model:Qwen/Qwen3.8-27B",
     "base_model:finetune:Qwen/Qwen3.8-27B",
     "license:apache-2.0",
+    "eval-results",
     "region:us"
   ],
-  "likes": 96,
-  "downloads_30d": 6572,
+  "likes": 97,
+  "downloads_30d": 6724,
   "trending_score": 12,
   "parameters": 26085330160,
   "parameters_human": "26.09B",

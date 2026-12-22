@@ -26,7 +26,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 56,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 6738546688,
   "parameters_human": "6.74B",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "sqyhhh/model-c9e8edbad5",
+  "renamed_at": "2026-12-22T12:51:10.122Z",
   "benchmarks": [],
   "sources": [
     {

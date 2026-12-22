@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 38,
-  "downloads_30d": 10673,
+  "downloads_30d": 11135,
   "trending_score": 12,
   "parameters": 1507479406,
   "parameters_human": "1.51B",
@@ -62,19 +62,19 @@
       "snippet": "Expédié par Amazon Livrer à Amazon Vendez dans le monde entier avec Amazon Faites la promotion de vos produits Auto-publiez …Read more"
     },
     {
-      "title": "Amazon.fr Les meilleures ventes: Les articles les plus populaires sur ...",
-      "url": "https://www.cdn.amazon.fr/gp/bestsellers",
-      "snippet": "Amazon.fr Les meilleures ventes: Les articles les plus populaires sur Amazon DDKJ Chaufferette Main Rechargeable,USB 7000mAh …Read more"
-    },
-    {
       "title": "Amazon.com. Spend less. Smile more.",
       "url": "https://www.amazon.com/",
-      "snippet": "Stocking stuffers for the 90’s kids Wrap up holiday shopping Save up to 40% on premium gifts Exclusively on Amazon Get jewelry …Read more"
+      "snippet": "Save on Amazon Devices Save on Amazon Devices Ring Floodlight Cam 2K (newest model), Wired, Home or business security, …Read more"
     },
     {
       "title": "Amazon.com.be: livres, jeux vidéo, musique, high-tech, informatique ...",
       "url": "https://www.amazon.com.be/",
-      "snippet": "Amazon Kindle 32 Go (nouvelle génération) | Plus fin, nouveau design en aluminium, écran 6\", sans publicités | Aluminium vert d'eau …Read more"
+      "snippet": "Informations légales Amazon Science Bienvenue sur Amazon.com.be Gagnez de l'argent avec Amazon Faites la promotion de vos …Read more"
+    },
+    {
+      "title": "Amazon.com",
+      "url": "https://www.amazon.com/gp/css/homepage.html",
+      "snippet": ""
     }
   ]
 }

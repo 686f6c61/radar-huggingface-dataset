@@ -2,106 +2,116 @@
 
 ## Resumen
 
-KarLexAI/Qwen4-35B-A3B-GGUF es una coleccion de cuantizaciones de baja precision en formato GGUF del modelo Qwen/Qwen4-35B-A3B, un transformer MoE de Qwen con 35.000 millones de parametros totales, 3.000 millones activos por token y una tabla de embeddings n-gram de 20.000 millones de parametros adicional. El paquete incluye cuatro ficheros entre 19,29 GB y 25,68 GB, disenados para ejecutarse en llama.cpp estandar sin parches.
+KarLexAI/Qwen4-35B-A3B-GGUF es una coleccion de cuantizaciones GGUF de baja precision del modelo Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos (MoE) de 35.000 millones de parametros totales con 3.000 millones activos y una tabla de embeddings de n-gramas de 20.000 millones de parametros. La publica KarLexAI, un tercero independiente, sobre el modelo base de Qwen, y esta disenada para ejecutarse con llama.cpp estandar (stock) admitiendo entrada de texto e imagen.
 
-La particularidad tecnica de esta cuantizacion es que almacena la tabla n-gram (`per_layer_token_embd`) a 2,25 bits (tipo estandar `Q2_0`) en lugar de los 4,5 bits habituales en las cuantizaciones de baja precision de este modelo, liberando unos 5,8 GB de espacio que se reinvierten en los expertos. El resultado son ficheros mas pequenos con menor divergencia KL que los de Unsloth del mismo tamano de fichero, aunque con una parte en GPU mayor.
+El problema que resuelve es el de llevar un MoE de este tamano a GPU de consumo (16 GB y 24 GB de VRAM) mediante cuantizacion extrema de 1 y 2 bits, manteniendo la fidelidad al modelo original medida en divergencia KL. El autor publica dos familias: KLX2, que iguala o reduce ligeramente la memoria GPU de los ficheros Dynamic de Unsloth con menor divergencia KL, y KLX, con las descargas mas pequenas y la tabla de n-gramas almacenada a 2,25 bits.
 
-Es relevante porque permite ejecutar un modelo MoE de 35B con capacidad de vision y razonamiento en GPUs de consumo de 24 GB o en configuraciones de 16 GB con cuantizacion agresiva, manteniendo una precision cercana al BF16 en tareas de texto, tool calling y contexto largo.
+La relevancia actual reside en que permite ejecutar localmente un modelo de razonamiento y vision de 35B con solo 11-20 GB de pesos en GPU, algo impensable con el modelo en BF16. El repositorio acumula 46.772 descargas y 8 likes, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con tabla de embeddings n-gram (`per_layer_token_embd`) |
-| Parametros totales | 55.518.065.792 (~55,5B, incluyendo tabla n-gram de ~20B); 35B MoE sin contar la tabla n-gram |
-| Parametros activos | 3B (3.000 millones) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_S, IQ2_M (mezcla de tipos de tensor estandar; tabla n-gram en Q2_0 a 2,25 bits) |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Transformer MoE (mixture-of-experts) con tabla de embeddings de n-gramas de 20B |
+| Parametros totales | 55.518.065.792 (metadatos del Hub); el modelo base se describe como 35B MoE |
+| Parametros activos | 3B (segun la model card del autor) |
+| Longitud de contexto | no disponible (la evaluacion incluye conjuntos de libros de 32K tokens) |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_XS-S, IQ2_S, IQ2_M (1 y 2 bits) |
+| Idiomas soportados | no disponible (la evaluacion cubre ingles, chino, japones y frances) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
-| Tamano del repo | 90,9 GB |
-| Descargas | 45.214 |
-| Likes | 14 |
+| Tamano del repo | 251,7 GB |
+| Runtime | llama.cpp estandar (stock) |
+| Modalidades | Texto e imagen (pipeline image-text-to-text) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B es un transformer de tipo mixture of experts con 35.000 millones de parametros totales y 3.000 millones activos por token, al que se anade una tabla de embeddings n-gram de 20.000 millones de parametros (`per_layer_token_embd`). La cuantizacion KLX mantiene los expertos en tipos de tensor de mayor precision (equivalentes a UD-IQ2_S hasta UD-IQ4_XS segun el fichero) mientras comprime la tabla n-gram a 2,25 bits con el tipo estandar Q2_0, que llama.cpp mapea en memoria desde disco en lugar de cargarla en GPU.
+El modelo base es un MoE de 35B con 3B de parametros activos por token y una tabla de embeddings de n-gramas de 20B que, segun la model card, se mapea en memoria desde disco y no forma parte de los pesos cargados en GPU con `-ngl 99`. Esta tabla es la que explica la diferencia entre el tamano de descarga (19-26 GB) y el peso real en GPU (11-20 GB).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF o DPO. La model card no documenta innovaciones de decodificacion especulativa ni atencion lineal; el unico elemento diferencial es la estrategia de asignacion de bits entre la tabla n-gram y los expertos. Los ficheros estan verificados con llama.cpp estandar sin modificaciones y soportan texto e imagenes.
+No se dispone de informacion sobre el entrenamiento del modelo base (numero de tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada. Si se detalla el metodo de cuantizacion: los ficheros KLX2 emplean exactamente los mismos tipos de tensor y tabla de n-gramas que los ficheros Dynamic de Unsloth del mismo nombre, de modo que llama.cpp asigna la misma memoria GPU; los ficheros KLX se reconstruyeron el 21 de diciembre de 2026 con el metodo KLX2, manteniendo tamano y tipos de tensor pero mejorando la cercania al modelo original entre un 9% y un 32%. La divergencia KL se mide frente al modelo BF16 sobre 11 conjuntos de texto.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno.
-- Razonamiento con modo thinking (etiquetas think).
-- Capacidad de vision: pipeline `image-text-to-text`, con puntuaciones de vision evaluadas en la model card (83,3 a 86,4 segun fichero, frente a 86,0 del BF16).
-- Tool calling / function calling: puntuaciones de 86,0 a 87,8, cercanas al 87,2 del BF16.
-- Contexto largo: puntuaciones de 95,3 a 98,7 frente a 97,3 del BF16.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Compatible con endpoints (`endpoints_compatible` en los tags).
+- Generacion de texto conversacional y razonamiento (etiquetas think mencionadas en los tags del modelo).
+- Procesamiento de imagen junto con texto (image-text-to-text): vision integrada.
+- Tool calling / function calling, evaluado explicitamente en los benchmarks del autor.
+- Razonamiento multi-paso y contexto largo (evaluado con libros de 32K tokens).
+- Capacidades multilingues: los conjuntos de evaluacion incluyen chino, japones y frances ademas de ingles.
+- Generacion de codigo y matematicas (conjuntos de evaluacion especificos de codigo y matematicas).
+- Compatible con endpoints (tag endpoints_compatible).
 
 ## Casos de uso
 
-- Asistente conversacional local con vision: el modelo acepta imagenes y texto, por lo que puede usarse en aplicaciones de escritorio que describan capturas, documentos escaneados o fotos, ejecutandose en una GPU de 24 GB con el fichero IQ2_S (18,59 GB de pesos en GPU mas cache KV).
-- Agentes con tool calling en produccion: las puntuaciones de tool calling (86,0-87,8) son practicamente equivalentes al BF16 (87,2), lo que permite integrarlo en pipelines de agentes que invocan APIs y funciones sin degradacion apreciable.
-- Procesamiento de documentos largos: la puntuacion de contexto largo (hasta 98,7 en IQ1_M frente a 97,3 del BF16) lo hace adecuado para resumen y extraccion sobre documentos extensos, siempre que la longitud de contexto del modelo base lo permita.
-- Razonamiento en modo thinking para tareas de analisis: el modelo soporta etiquetas think, util para generar cadenas de razonamiento en entornos con presupuesto de VRAM limitado.
-- Despliegue en estaciones de trabajo con 16 GB de VRAM: el fichero IQ1_S (13,25 GB en GPU) permite ejecutar un MoE de 35B en GPUs consumer de 16 GB, con una perdida de precision inferior a 1 punto de accuracy frente al BF16 segun la model card.
-- Generacion de codigo con caveats: los ficheros mayores tienen peor KLD en texto de codigo (0,088 y 0,083 frente a 0,069 y 0,059 de Unsloth) y menor CRUXEval-O (93,3 y 93,0 frente a 96,3 y 95,7), por lo que es menos recomendable para tareas intensivas de codigo que las alternativas de Unsloth del mismo tamano.
-- Evaluacion comparativa de cuantizaciones: util como referencia para investigadores que miden el impacto de la asignacion de bits entre tabla n-gram y expertos en modelos MoE.
+- Asistente local en GPU de 16 GB: los ficheros KLX2-IQ2_XXS (11,09 GB de pesos en GPU) y KLX2-IQ2_XS (12,17 GB) caben en tarjetas de 16 GB, permitiendo un asistente conversacional con vision y razonamiento sin servidor remoto.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling (85,0-85,8 puntos de precision en la evaluacion del autor) y contexto largo (95,3-96,0 en la prueba de contexto largo), adecuado para flujos de soporte con consulta a sistemas externos.
+- Analisis de documentos e imagenes: al admitir entrada image-text-to-text, puede procesar capturas, formularios o diagramas junto a texto; la evaluacion de vision da 88,6 puntos en KLX2-IQ2_XS.
+- Generacion de codigo en pipelines locales: los conjuntos de codigo muestran divergencia KL de 0,082-0,084 frente a BF16, lo que permite asistencia de codigo en entornos sin conexion con llama.cpp.
+- Razonamiento sobre contexto largo: la prueba con libros de 32K tokens (KL 0,160-0,162) indica que el modelo mantiene coherencia en documentos extensos, util para resumen y extraccion de informacion.
+- Despliegue en Apple silicon o CPU: con memoria unificada o uso solo de CPU, los ficheros KLX (descargas de 19,29-25,68 GB) reducen el consumo de RAM al competir todo el fichero por memoria, siendo KLX-IQ1_S la opcion mas ligera (19,29 GB).
+- Evaluacion comparativa de cuantizaciones: investigadores pueden reproducir las metricas de divergencia KL y las tareas del autor con el mismo build de llama.cpp para validar tecnicas de cuantizacion de 1-2 bits en MoE.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor de la cuantizacion (ejecutados con la misma configuracion, una H100 por fichero, BF16 en dos):
+El autor publica resultados propios frente al modelo BF16 y frente a los ficheros Dynamic de Unsloth, con el mismo build de llama.cpp y ajustes.
 
-| Fichero | Tamano | Sin tabla n-gram | KLD medio (11 sets) | Accuracy | Tool calling | Contexto largo | Vision |
-|---|---|---|---|---|---|---|---|
-| BF16 | 111,09 GB | 70,13 GB | 0 | 92,8 | 87,2 | 97,3 | 86,0 |
-| KLX-IQ1_S | 19,29 GB | 13,53 GB | 0,185 | 92,0 | 86,8 | 95,3 | 83,3 |
-| KLX-IQ1_M | 20,37 GB | 14,61 GB | 0,154 | 91,9 | 87,8 | 98,7 | 85,2 |
-| KLX-IQ2_S | 24,63 GB | 18,87 GB | 0,088 | 91,0 | 86,0 | 98,0 | 84,8 |
-| KLX-IQ2_M | 25,68 GB | 19,92 GB | 0,078 | 90,9 | 87,2 | 96,7 | 86,4 |
-| UD-IQ1_S | 21,27 GB | 9,75 GB | 0,265 | 86,3 | 85,2 | 92,0 | 87,7 |
-| UD-IQ1_M | 22,35 GB | 10,83 GB | 0,218 | 88,9 | 88,0 | 98,0 | 87,2 |
-| UD-IQ2_XXS | 23,40 GB | 11,88 GB | 0,169 | 89,8 | 86,8 | 97,3 | 87,2 |
-| UD-IQ2_XS | 24,47 GB | 12,95 GB | 0,140 | 90,7 | 87,8 | 94,7 | 88,0 |
-| UD-IQ2_S | 25,54 GB | 14,02 GB | 0,111 | 91,6 | 88,5 | 95,3 | 87,6 |
-| UD-IQ2_M | 26,61 GB | 15,09 GB | 0,093 | 92,5 | 86,0 | 97,3 | 87,7 |
+Tareas (mayor es mejor):
 
-El autor advierte que las diferencias de unos 3 puntos o menos en accuracy, tool calling, contexto largo y vision estan dentro del ruido de ejecucion (intervalos de confianza del 95% de ±2 a ±5 puntos). Las diferencias claras estan en los tamanos mas pequenos: KLX-IQ1_S e IQ1_M pierden menos de 1 punto de accuracy frente al BF16, mientras que UD-IQ1_S pierde 6,4 y UD-IQ1_M pierde 3,8. En codigo, los dos ficheros mayores de KLX estan mas lejos del BF16 que los de Unsloth del mismo tamano (KLD en texto de codigo 0,088 y 0,083 frente a 0,069 y 0,059) y obtienen menor CRUXEval-O (93,3 y 93,0 frente a 96,3 y 95,7).
+| Fichero | Precision | Tool calling | Contexto largo | Vision |
+|---|---|---|---|---|
+| BF16 | 92,8 | 87,2 | 97,3 | 86,0 |
+| KLX2-IQ2_XS / UD-IQ2_XS | 92,1 / 90,7 | 85,0 / 87,8 | 95,3 / 94,7 | 88,6 / 88,0 |
+| KLX2-IQ2_XS-S / UD-IQ2_XS | 91,6 / 90,7 | 85,8 / 87,8 | 96,0 / 94,7 | 88,2 / 88,0 |
+| KLX2-IQ2_XXS / UD-IQ2_XXS | 91,9 / 90,6 | 85,5 / 87,3 | 96,7 / 97,3 | 83,5 / 86,6 |
+
+Divergencia KL frente a BF16 (menor es mejor), 11 conjuntos:
+
+| Fichero | Pesos GPU | KLX2 / Unsloth | Diferencia | Conjuntos mas cercanos a BF16 |
+|---|---|---|---|---|
+| IQ2_XS | 12,17 GB | 0,134 / 0,140 | -4,1% [-4,5, -3,7] | 9 de 11 |
+| IQ2_XS-S | 12,10 GB | 0,137 / 0,140 | -1,9% [-2,3, -1,5] | 9 de 11 |
+| IQ2_XXS | 11,09 GB | 0,162 / 0,169 | -3,9% [-4,3, -3,4] | 9 de 11 |
+
+Los 11 conjuntos son Wikipedia, chat, codigo Python, matematicas, uso de herramientas, Wikipedia en chino, japones y frances, texto web, chat multilingue y libros de 32K tokens. El autor advierte que con estos tamanos de muestra (1.200 / 400 / 150 / 300 elementos) diferencias de unos 3 puntos estan dentro del ruido entre ejecuciones, y que los ficheros KLX2 son 1,8-2,8 puntos peores en tool calling y 3,1 puntos peores en vision en el caso de IQ2_XXS. La velocidad de generacion coincide con la de los ficheros de Unsloth al usar los mismos tipos de tensor.
 
 ## Requisitos de hardware
 
-- VRAM para pesos en GPU (con `-ngl 99`): 13,25 GB (IQ1_S), 14,32 GB (IQ1_M), 18,59 GB (IQ2_S), 19,64 GB (IQ2_M). A esto hay que sumar la cache KV.
-- La tabla n-gram se mapea en memoria desde disco en llama.cpp y no ocupa VRAM; puede permanecer en SSD.
-- GPUs recomendadas: H100 para evaluacion (usada por el autor); cabe en RTX 4090 (24 GB) con IQ1_S, IQ1_M, IQ2_S e IQ2_M anadiendo cache KV moderada; IQ1_S e IQ1_M caben en GPUs de 16 GB.
-- Despliegue: llama.cpp estandar (sin parches, segun el autor); formato GGUF compatible con Ollama y otros runtimes basados en llama.cpp. No se menciona soporte de vLLM ni TGI.
+- Pesos en GPU con `-ngl 99`: de 11,09 GB (KLX2-IQ2_XXS) a 19,64 GB (KLX-IQ2_M); hay que sumar la cache KV.
+- GPU de 16 GB: KLX2-IQ2_XXS (11,09 GB), KLX2-IQ2_XS-S (12,10 GB) y KLX2-IQ2_XS (12,17 GB) son las opciones recomendadas por el autor para tarjetas de 16 GB.
+- GPU de 24 GB: KLX-IQ2_S (18,59 GB) y KLX-IQ2_M (19,64 GB) estan pensados para tarjetas de 24 GB.
+- Descarga mas pequena: KLX-IQ1_S, 19,29 GB de descarga y 13,25 GB de pesos en GPU.
+- Apple silicon o solo CPU: todo el fichero compite por RAM; los KLX (19,29-25,68 GB de descarga) son preferibles por su menor tamano.
+- Runtime: llama.cpp estandar (stock); el autor indica que la velocidad coincide con los ficheros de Unsloth al compartir tipos de tensor.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | KLD / accuracy (referencia) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| KarLexAI Qwen4-35B-A3B KLX-IQ2_S | 35B MoE + 20B tabla n-gram | No disponible | KLD 0,088; accuracy 91,0 | Apache 2.0 | GGUF en HF |
-| Unsloth Qwen4-35B-A3B UD-IQ2_S | 35B MoE + 20B tabla n-gram | No disponible | KLD 0,111; accuracy 91,6 | Apache 2.0 | GGUF en HF |
-| Unsloth Qwen4-35B-A3B UD-IQ2_M | 35B MoE + 20B tabla n-gram | No disponible | KLD 0,093; accuracy 92,5 | Apache 2.0 | GGUF en HF |
-| Qwen/Qwen4-35B-A3B BF16 (base) | 55,5B totales | No disponible | KLD 0; accuracy 92,8 | Apache 2.0 | Pesos completos en HF |
+| KarLexAI/Qwen4-35B-A3B-GGUF (KLX2/KLX) | 55,5B totales (metadatos), 3B activos | no disponible | Apache-2.0 | GGUF 1-2 bits | Menor KL que Unsloth en 9 de 11 conjuntos; peor en tool calling (1,8-2,8 puntos) |
+| Unsloth Dynamic IQ2_XS / IQ2_XXS (Qwen4-35B-A3B) | mismos pesos | no disponible | Apache-2.0 | GGUF 2 bits | Misma memoria GPU; mejor tool calling y vision en IQ2_XXS |
+| Qwen/Qwen4-35B-A3B (base) | 35B MoE, 3B activos | no disponible | Apache-2.0 | BF16 | Referencia de calidad; no cabe en GPU de consumo |
 
-La ventaja de KLX es el tamano de descarga y disco (unos 5,8 GB menos de tabla n-gram) con menor KLD a igual tamano de fichero. La desventaja es que, comparado por tamano sin la tabla n-gram (lo que cuenta para VRAM), los ficheros de Unsloth son mas pequenos para un KLD dado: UD-IQ2_XXS ocupa 11,88 GB con KLD 0,169 frente a 13,53 GB y 0,185 de KLX-IQ1_S.
+Los ficheros KLX2 se comparan directamente con los Dynamic de Unsloth del mismo nombre porque usan identicos tipos de tensor y tabla de n-gramas; la diferencia esta en el metodo de cuantizacion, no en el reparto de memoria.
 
 ## Limitaciones y advertencias
 
-- En tareas de codigo, los ficheros mayores de KLX son peores que los de Unsloth del mismo tamano (KLD 0,088 y 0,083 frente a 0,069 y 0,059; CRUXEval-O 93,3 y 93,0 frente a 96,3 y 95,7).
-- La parte en GPU de estos ficheros es mayor que la de los ficheros de Unsloth del mismo tamano, porque los expertos son mas grandes; para VRAM cuenta el tamano sin la tabla n-gram.
-- Las cuantizaciones de 1-2 bits introducen divergencia respecto al BF16; el autor recomienda tratar diferencias de hasta 3 puntos como ruido.
-- La tabla n-gram se lee desde disco bajo demanda; con almacenamiento lento puede afectar la latencia.
-- No hay informacion sobre idiomas soportados, sesgos conocidos ni riesgo de alucinacion especifico de esta cuantizacion.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones de atribucion y aviso de licencia.
-- La model card no documenta la longitud de contexto del modelo base ni requisitos de hardware medidos.
+- La cuantizacion de 1-2 bits introduce degradacion medible: divergencia KL de 0,071 a 0,162 frente a BF16 segun fichero.
+- El tool calling de los ficheros KLX2 es 1,8-2,8 puntos inferior al de los ficheros de Unsloth; KLX2-IQ2_XXS pierde 3,1 puntos en vision (intervalo del 95%: -6,7 a +0,4).
+- En los conjuntos de codigo y libros de 32K, los ficheros KLX2 estan ligeramente mas lejos de BF16 que los de Unsloth.
+- Los tamanos de muestra de la evaluacion (1.200 / 400 / 150 / 300 elementos) implican que diferencias de unos 3 puntos son ruido entre ejecuciones.
+- Los ficheros KLX2 en tamanos IQ1 (8,9-10,0 GB de pesos GPU) no se publicaron porque puntuaron 5-14 puntos por debajo de los de Unsloth en las pruebas de vision del autor.
+- La tabla de n-gramas de 20B se mapea desde disco; en CPU o memoria unificada todo el fichero compite por RAM, por lo que el rendimiento depende del almacenamiento.
+- No hay informacion sobre sesgos, idiomas oficialmente soportados ni restricciones adicionales de la licencia Apache-2.0 en la informacion proporcionada.
+- Al ser una cuantizacion de terceros, la calidad final depende del modelo base Qwen/Qwen4-35B-A3B y del build de llama.cpp empleado.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF
+- Hugging Face: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones de Unsloth para comparacion: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Ficheros: Qwen4-35B-A3B-KLX-IQ1_S.gguf, Qwen4-35B-A3B-KLX-IQ1_M.gguf, Qwen4-35B-A3B-KLX-IQ2_S.gguf, Qwen4-35B-A3B-KLX-IQ2_M.gguf (en la rama main del repositorio)
+- Fichero KLX2-IQ2_XXS: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX2-IQ2_XXS.gguf
+- Fichero KLX2-IQ2_XS-S: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX2-IQ2_XS-S.gguf
+- Fichero KLX2-IQ2_XS: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX2-IQ2_XS.gguf
+- Fichero KLX-IQ1_S: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ1_S.gguf
+- Fichero KLX-IQ1_M: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ1_M.gguf
+- Fichero KLX-IQ2_S: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ2_S.gguf
+- Fichero KLX-IQ2_M: https://huggingface.co/KarLexAI/Qwen4-35B-A3B-GGUF/blob/main/Qwen4-35B-A3B-KLX-IQ2_M.gguf

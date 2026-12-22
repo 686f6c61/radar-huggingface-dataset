@@ -5,7 +5,7 @@
   "author": "kingjones777",
   "url": "https://huggingface.co/kingjones777/OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF",
   "created_at": "2026-09-17T03:23:20.000Z",
-  "updated_at": "2026-12-14T17:37:17.000Z",
+  "updated_at": "2026-12-21T13:09:36.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",

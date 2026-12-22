@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored",
+  "slug": "spellbreak-nemochonk-nano-95b-a7b-preview-uncensored",
+  "author": "spellbreak",
+  "url": "https://huggingface.co/spellbreak/NemoChonk-Nano-95B-A7B-Preview-uncensored",
+  "created_at": "2026-12-21T03:43:13.000Z",
+  "updated_at": "2026-12-21T08:16:50.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "mistral",
+    "mistral5",
+    "nemochonk",
+    "reasoning",
+    "multimodal",
+    "uncensored",
+    "spellbreaker",
+    "zero-sft-ipo",
+    "vLLM",
+    "image-text-to-text",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:finetune:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 4,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 63472453773,
+  "storage_human": "63.5 GB",
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Spellbreak - On the Future of Spellbreak - Steam News",
+      "url": "https://store.steampowered.com/news/app/1399780/view/3361394361464275094",
+      "snippet": "Aug 19, 2022 · After more than four years of elemental magic and spell combinations, we’ve made the decision to end development …Read more"
+    },
+    {
+      "title": "Elemental Fracture – The Hollow Lands still beckon, Breaker.",
+      "url": "https://elefrac.com/",
+      "snippet": "Our mission is simple: keep Spellbreak alive and growing. We're a group of volunteers who rebuilt the game's online services, so you …Read more"
+    },
+    {
+      "title": "Spellbreak - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Spellbreak",
+      "snippet": "Spellbreak was a free-to-play, class-based third-person shooter video game developed by Proletariat for Microsoft Windows, …Read more"
+    },
+    {
+      "title": "Spellbreak — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Spellbreak",
+      "snippet": "Spellbreak est un jeu vidéo de bataille royale gratuit, développé et édité par Proletariat pour Microsoft Windows, PlayStation 4, Xbox …Read more"
+    },
+    {
+      "title": "Spellbreak Has Arrived - Epic Games Store",
+      "url": "https://store.epicgames.com/news/spellbreak-out-now?lang=en-US",
+      "snippet": "Sep 3, 2020 · After 36 major patches (and countless minor ones), with 60,000 words of notes, hundreds of thousands of matches, …Read more"
+    }
+  ]
+}

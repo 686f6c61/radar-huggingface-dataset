@@ -5,7 +5,7 @@
   "author": "kiel2",
   "url": "https://huggingface.co/kiel2/kiel-4-Astra",
   "created_at": "2026-12-14T18:39:34.000Z",
-  "updated_at": "2026-12-17T18:34:04.000Z",
+  "updated_at": "2026-12-21T17:56:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "any-to-any",
@@ -36,7 +36,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 131,
+  "downloads_30d": 137,
   "trending_score": 0,
   "parameters": 35259818545,
   "parameters_human": "35.26B",
@@ -54,8 +54,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "kieltech-models/kiel-4-Astra",
+  "renamed_at": "2026-12-22T09:25:56.801Z",
   "benchmarks": [],
   "sources": []
 }

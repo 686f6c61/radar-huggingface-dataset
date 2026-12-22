@@ -1,0 +1,112 @@
+{
+  "schema": 2,
+  "id": "Dkmitc/uz-embedder-568m",
+  "slug": "dkmitc-uz-embedder-568m",
+  "author": "Dkmitc",
+  "url": "https://huggingface.co/Dkmitc/uz-embedder-568m",
+  "created_at": "2026-12-20T12:06:50.000Z",
+  "updated_at": "2026-12-21T05:05:34.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "uz",
+    "kaa",
+    "ru",
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "xlm-roberta",
+    "feature-extraction",
+    "sentence-similarity",
+    "text-embeddings",
+    "retrieval",
+    "rag",
+    "semantic-search",
+    "matryoshka",
+    "bge-m3",
+    "uzbek",
+    "karakalpak",
+    "russian",
+    "english",
+    "uz",
+    "kaa",
+    "ru",
+    "en",
+    "base_model:BAAI/bge-m3",
+    "base_model:finetune:BAAI/bge-m3",
+    "license:mit",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 567754752,
+  "parameters_human": "567.8M",
+  "storage_bytes": 1157721895,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "BAAI/bge-m3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (Uzbek, uzn_Latn)",
+      "metric": "nDCG@10",
+      "value": 92.5
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (Uzbek, uzn_Latn)",
+      "metric": "Accuracy@1",
+      "value": 87.8
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (Russian, rus_Cyrl)",
+      "metric": "nDCG@10",
+      "value": 94.7
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (Russian, rus_Cyrl)",
+      "metric": "Accuracy@1",
+      "value": 90.7
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (English, eng_Latn)",
+      "metric": "nDCG@10",
+      "value": 96.1
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Belebele (English, eng_Latn)",
+      "metric": "Accuracy@1",
+      "value": 92.3
+    },
+    {
+      "task": "Retrieval",
+      "dataset": "Uzbek news retrieval",
+      "metric": "Accuracy@1",
+      "value": 80
+    }
+  ],
+  "sources": []
+}
