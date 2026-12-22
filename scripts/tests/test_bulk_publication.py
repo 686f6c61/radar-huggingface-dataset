@@ -178,3 +178,109 @@ class PublicationTests(BulkTest):
         run = self.run_script("publish-bulk.sh")
         self.assertNotEqual(run.returncode, 0)
         self.assertEqual(self.logged(), [])
+
+
+class PublishDecisionTests(unittest.TestCase):
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name)
+        self.out = self.root / "output"
+        self.git("init", "-q")
+        self.git("config", "user.email", "fixture@example.invalid")
+        self.git("config", "user.name", "Fixture")
+        self.git("config", "commit.gpgsign", "false")
+        (self.root / "data").mkdir()
+        (self.root / "data/model.json").write_text("{}")
+        (self.root / "index.json").write_text("{}")
+        (self.root / "README.md").write_text("initial")
+        self.base = self.commit("initial fixture")
+
+    def git(self, *args):
+        return subprocess.check_output(
+            ["git", "-C", str(self.root), *args], text=True, stderr=subprocess.PIPE,
+        ).strip()
+
+    def commit(self, msg):
+        self.git("add", ".")
+        self.git("commit", "-qm", msg)
+        return self.git("rev-parse", "HEAD")
+
+    def run_decision(self, before, sha, event="push"):
+        if self.out.exists():
+            self.out.unlink()
+        env = {
+            **os.environ,
+            "BEFORE_SHA": before,
+            "GITHUB_SHA": sha,
+            "GITHUB_OUTPUT": str(self.out),
+            "GITHUB_EVENT_NAME": event,
+        }
+        run = subprocess.run(
+            ["bash", str(SCRIPTS / "should-publish.sh")],
+            env=env, cwd=self.root, capture_output=True, text=True, timeout=10,
+        )
+        return run, self.out.read_text() if self.out.exists() else ""
+
+    def test_code_only_push_does_not_publish(self):
+        (self.root / "README.md").write_text("corrected")
+        sha = self.commit("docs only")
+        run, output = self.run_decision(self.base, sha)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=false\n")
+
+    def test_code_merge_after_unpublished_data_cut_does_not_publish(self):
+        (self.root / "data/model.json").write_text('{"new":true}')
+        previous_cut = self.commit("new cut")
+        (self.root / "README.md").write_text("corrected")
+        sha = self.commit("code-only merge")
+        run, output = self.run_decision(previous_cut, sha)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=false\n")
+
+    def test_new_data_push_publishes(self):
+        (self.root / "data/model.json").write_text('{"new":true}')
+        sha = self.commit("data cut")
+        run, output = self.run_decision(self.base, sha)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=true\n")
+
+    def test_mixed_push_publishes(self):
+        (self.root / "README.md").write_text("corrected")
+        (self.root / "data/model.json").write_text('{"new":true}')
+        sha = self.commit("mixed data and code")
+        run, output = self.run_decision(self.base, sha)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=true\n")
+
+    def test_index_only_push_publishes(self):
+        (self.root / "index.json").write_text('{"updated":true}')
+        sha = self.commit("index cut")
+        run, output = self.run_decision(self.base, sha)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=true\n")
+
+    def test_dispatch_preserves_explicit_publication(self):
+        run, output = self.run_decision("", self.base, "workflow_dispatch")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=true\n")
+
+    def test_pr_cannot_publish(self):
+        run, output = self.run_decision("", self.base, "pull_request")
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=false\n")
+
+    def test_initial_push_can_publish(self):
+        run, output = self.run_decision("0" * 40, self.base)
+        self.assertEqual(run.returncode, 0, run.stderr)
+        self.assertEqual(output, "publish=true\n")
+
+    def test_failed_fetch_fails_closed(self):
+        run, output = self.run_decision("f" * 40, self.base)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(output, "")
+
+    def test_wrong_checkout_fails_closed(self):
+        run, output = self.run_decision(self.base, "f" * 40)
+        self.assertNotEqual(run.returncode, 0)
+        self.assertEqual(output, "")

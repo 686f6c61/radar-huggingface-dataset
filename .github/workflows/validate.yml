@@ -25,6 +25,8 @@ jobs:
   validate-data:
     name: Integridad del dataset
     runs-on: ubuntu-latest
+    outputs:
+      publish: ${{ steps.publish-cut.outputs.publish }}
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -32,6 +34,12 @@ jobs:
           node-version: 22
       - name: Validar data/ + index.json
         run: node scripts/validate.mjs
+      - name: Comprobar si este push cambia el corte
+        id: publish-cut
+        if: github.event_name == 'push' || (github.event_name == 'workflow_dispatch' && inputs.tag == '')
+        env:
+          BEFORE_SHA: ${{ github.event.before }}
+        run: bash scripts/should-publish.sh
 
   repo-docs:
     name: Documentacion y repo
@@ -92,14 +100,17 @@ jobs:
     name: Releases (latest + versionada)
     # Solo publican los push a main y el dispatch manual. La ejecucion
     # programada refrescaba latest con datos viejos (falsa frescura) y una
-    # PR lo sobrescribiria con sus datos
-    if: (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.tag == ''
+    # PR lo sobrescribiria con sus datos. Los push sin cambios en data/ o
+    # index.json validan el repo sin reemplazar latest ni ocupar la cola.
+    if: needs.validate-data.outputs.publish == 'true' && (github.event_name == 'push' || github.event_name == 'workflow_dispatch') && inputs.tag == ''
     runs-on: ubuntu-latest
     needs: [validate-data, repo-docs]
     # De una en una: dos push seguidos calculaban la misma version y el
     # segundo fallaba con "a release with the same tag name already exists"
     concurrency:
       group: release
+      # No sustituir un corte pendiente por el siguiente (hasta 100 en cola).
+      queue: max
       cancel-in-progress: false
     permissions:
       contents: write
