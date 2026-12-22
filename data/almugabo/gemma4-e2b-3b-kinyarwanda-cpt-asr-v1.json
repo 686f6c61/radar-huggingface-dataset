@@ -1,0 +1,113 @@
+{
+  "schema": 2,
+  "id": "almugabo/gemma4-e2b-3b-kinyarwanda-cpt-asr-v1",
+  "slug": "almugabo-gemma4-e2b-3b-kinyarwanda-cpt-asr-v1",
+  "author": "almugabo",
+  "url": "https://huggingface.co/almugabo/gemma4-e2b-3b-kinyarwanda-cpt-asr-v1",
+  "created_at": "2026-12-22T01:21:49.000Z",
+  "updated_at": "2026-12-22T11:31:41.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "rw"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gemma4",
+    "image-text-to-text",
+    "kinyarwanda",
+    "speech-recognition",
+    "punctuation",
+    "vocab-reduction",
+    "cpt",
+    "automatic-speech-recognition",
+    "rw",
+    "dataset:almugabo/kinyarwanda_asr_clean_v1",
+    "base_model:almugabo/gemma4-e2b-3b-kinyarwanda-cpt-v1",
+    "base_model:finetune:almugabo/gemma4-e2b-3b-kinyarwanda-cpt-v1",
+    "license:gemma",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 3024578115,
+  "parameters_human": "3.02B",
+  "storage_bytes": 6049605023,
+  "storage_human": "6.0 GB",
+  "context_length": null,
+  "base_model": "almugabo/gemma4-e2b-3b-kinyarwanda-cpt-v1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "WER (normalized, %)",
+      "value": 8.65
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "CER (normalized, %)",
+      "value": 2.43
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda test (balanced over domains)",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 15.78
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda 600-clip test",
+      "metric": "WER (normalized, %)",
+      "value": 7.57
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda 600-clip test",
+      "metric": "CER (normalized, %)",
+      "value": 2.03
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Digital Umuganda 600-clip test",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 14.7
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "WER (normalized, %)",
+      "value": 20.52
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "CER (normalized, %)",
+      "value": 8.35
+    },
+    {
+      "task": "Speech recognition",
+      "dataset": "Kinyarwanda ASR clean v1, Common Voice test (2,000 clips)",
+      "metric": "WER (with punctuation and casing, %)",
+      "value": 24.86
+    }
+  ],
+  "sources": []
+}

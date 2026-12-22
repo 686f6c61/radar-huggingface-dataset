@@ -2,52 +2,49 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-capy-flash es un artefacto listo para servir del modelo Mistral 5 Nano - NemoChonk 95B (Preview) de Mistral, convertido por el usuario Feyd89 al formato propietario `ninfer` del motor de inferencia capy-flash (v0.18.0 o superior). Se trata de un modelo de arquitectura MoE con 95.000 millones de parametros totales y 7.000 millones activos por token, disenado para generacion de texto con capacidad de razonamiento configurable y decodificacion especulativa mediante una capa MTP (Multi-Token Prediction).
+NemoChonk-Nano-95B-A7B-Preview-capy-flash es un artefacto listo para servir del modelo Mistral 5 Nano (NemoChonk 95B, versión Preview) de Mistral, convertido por el usuario Feyd89 para el motor de inferencia capy-flash (v0.18.0 o superior). Se trata de un modelo MoE de 95.000 millones de parámetros totales con 7.000 millones activos por token, pensado para ejecutarse en dos GPU de 16 GB en paralelo tensorial (o una sola con 64 GB de RAM desde capy-flash v0.18.1), manteniendo los expertos enrutados en RAM del sistema con una caché en VRAM de los más calientes.
 
-La relevancia de esta ficha radica en que el artefacto permite ejecutar un modelo de 95B en dos GPUs consumer de 16 GB (probado en dos RTX 5070 Ti, arquitectura `sm_120`) en paralelo de tensores, manteniendo los expertos enrutados en RAM del sistema (unos 60 GiB) con una cache en VRAM de los expertos mas calientes. Ademas, soporta hasta 1.048.576 tokens de contexto con la cache KV en RAM.
-
-Los pesos son los de la release original, sin cuantizacion adicional: los expertos enrutados conservan su formato MXFP4 (codigos E2M1 con una escala UE8M0 por cada 32 elementos) y las proyecciones densas se almacenan en MXFP8, con activaciones en 16 bits (BF16) y acumulacion en FP32. El artefacto no incluye la torre de vision: capy-flash sirve unicamente el modelo de texto.
+La conversión no aplica cuantización adicional: reproduce los pesos originales de Mistral con los expertos enrutados en MXFP4 (códigos E2M1 y una escala UE8M0 por cada 32 elementos) y el resto en MXFP8, BF16 o FP32. El modelo soporta decodificación especulativa MTP y hasta 1.048.576 tokens de contexto con la caché KV en RAM. Es relevante porque permite servir un MoE de 95B en hardware de consumo (dos RTX 5070 Ti) con endpoints compatibles con OpenAI y Anthropic.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas Gated DeltaProduct, capa MTP y router; 28 capas MoE |
-| Parametros totales | 95.000 millones (95B) |
-| Parametros activos | 7.000 millones (7B) |
-| Longitud de contexto | Hasta 1.048.576 tokens (con cache KV en RAM); 131.072 tokens por defecto en el lanzador |
-| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (proyecciones densas, atencion, shared expert), BF16/FP32 (resto); activaciones BF16 con acumulacion FP32 |
+| Arquitectura | Transformer MoE (28 capas MoE, 512 expertos enrutados por capa) con capas Gated DeltaProduct |
+| Parametros totales | 95B (denominacion del modelo) |
+| Parametros activos | 7B (A7B) |
+| Longitud de contexto | Hasta 1.048.576 tokens (KV cache en RAM); 131.072 tokens por defecto en el launcher |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados), MXFP8 (atención, indexer, shared expert, FFN densa, proyecciones MTP), BF16/FP32 (resto); activaciones 16-bit |
 | Idiomas soportados | No disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | `ninfer` (artefacto propietario de capy-flash, dos ficheros `.ninfer` y `.ninfer.part-0001`, 58.648.719.104 bytes en total); tokenizer `tekken.json` y `params.json` embebidos |
+| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Formato de pesos | `.ninfer` (artefacto propietario de capy-flash en dos ficheros, 58.648.719.104 bytes) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Mistral 5 Nano - NemoChonk 95B (Preview), un transformer de mezcla de expertos (MoE) con 28 capas MoE, 512 expertos enrutados por capa y una capa adicional de prediccion multi-token (MTP) que tambien contiene 512 expertos. Incorpora capas Gated DeltaProduct, un router, proyecciones latentes, claves de indexador y cabezas de atencion. La arquitectura incluye un indexador de atencion que permite manejar contextos de hasta 1.048.576 tokens manteniendo las claves del indexador en las GPUs y la cache KV de las capas de atencion en RAM.
+El modelo base es un MoE de Mistral con 28 capas MoE, cada una con 512 expertos enrutados, más una capa MTP (multi-token prediction) que también incluye 512 expertos. Incorpora capas Gated DeltaProduct, un router, proyecciones latentes, claves del indexer, token embedding, output head y normas. Los expertos enrutados estaban originalmente en MXFP4 con escalas UE8M0 por bloque de 32 elementos; las proyecciones de atención, query del indexer, shared expert, FFN densa y entrada MTP se almacenan en BF16 con `qscale_weight` y se convierten a MXFP8 con los mismos valores que calcula la implementación de Mistral en vLLM al cargar. El resto de pesos permanece en BF16 o FP32.
 
-El artefacto de Feyd89 no reentrena ni cuantiza de nuevo el modelo: es una conversion de empaquetado de los pesos originales de Mistral. Los expertos enrutados se copian tal cual en MXFP4 (codigos E2M1, una escala UE8M0 por cada 32 elementos); las proyecciones almacenadas originalmente en BF16 con `qscale_weight` se convierten a MXFP8 reproduciendo bit a bit los valores que la implementacion de Mistral en vLLM calcula en tiempo de carga; el resto de parametros (capas Gated DeltaProduct, router, proyecciones latentes, embeddings, cabezas de salida y normas) permanecen en BF16 o FP32. La verificacion de conversion comparo los 30.713 parametros del artefacto con el checkpoint original y reporto 0 diferencias. La capa MTP se usa para decodificacion especulativa con un token de borrador sobre una lista corta de 81.920 tokens (construida a partir de The Pile, issues y parches de software, Wikipedia en italiano, instrucciones Alpaca en italiano y chats WildGuard).
+La conversión se verificó comparando los 30.713 parámetros del artefacto con el checkpoint original, con 0 diferencias. El artefacto incluye el tokenizer `tekken.json` y `params.json` embebidos, y el chat template (v15) está integrado en capy-flash. Para la decodificación especulativa MTP se incluye una shortlist de 81.920 tokens candidatos (tokens de control, prefijo de IDs hasta 40.960 y los 40.960 tokens más frecuentes en cinco corpus: The Pile, issues y parches de software, Wikipedia en italiano, Alpaca en italiano y chats WildGuard). No se dispone de datos sobre el número de tokens de entrenamiento ni sobre el proceso de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva con modo de razonamiento activado por defecto y esfuerzo configurable (`low`, `high`, `max`; el servidor mapea `none`, `minimal` y `off` a `low`, `medium` a `high` y `xhigh` a `max`).
-- Razonamiento multi-paso y cadenas de pensamiento mediante el modo de razonamiento con etiquetas think.
-- Decodificacion especulativa con capa MTP y lista corta de borradores para acelerar la generacion.
-- Contexto largo de hasta 1.048.576 tokens con cache KV en RAM, adecuado para documentos extensos y conversaciones prolongadas.
-- Servido mediante API compatible con OpenAI y Anthropic en el puerto 8080 del lanzador de capy-flash.
-- Concurrencia de hasta 8 peticiones simultaneas (configurable con `NINFER_MAX_CONCURRENCY`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision: no incluidas en el artefacto (la torre de vision no se sirve).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto en modo chat con template v15 integrado en capy-flash.
+- Razonamiento y matemáticas (el ejemplo de la model card consulta `17*23`).
+- Decodificación especulativa MTP con uno a tres tokens de borrador por ronda (desde capy-flash v0.19.1).
+- Contexto largo de hasta 1.048.576 tokens con KV cache en RAM.
+- Endpoints compatibles con OpenAI y Anthropic en el puerto 8080.
+- Concurrencia de hasta 8 peticiones simultáneas.
+- Capacidad de visión no incluida en este artefacto; existe un artefacto separado con torre de visión (`NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash`, capy-flash v0.19.1 o superior).
+- Soporte de tool calling y agentes: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.048.576 tokens, manteniendo el historial completo en la cache KV en RAM y sirviendo peticiones concurrentes (hasta 8) mediante la API compatible con OpenAI.
-- Analisis de documentos extensos: con la configuracion `NINFER_MAX_CONTEXT=1048576 --kv-capacity 1048576 --kv-ram-active`, el modelo procesa documentos de cientos de miles de tokens sin truncar, util para revision de contratos, informes tecnicos o codigo fuente completo.
-- Generacion de codigo asistida: el modelo de 95B con 7B activos ofrece calidad de un modelo grande a coste de inferencia de uno pequeno, adecuado para autocompletado y generacion de codigo en entornos con dos GPUs de 16 GB.
-- Razonamiento matematico y logico: el modo de razonamiento con esfuerzo `high` o `max` permite resolver problemas de varios pasos, con la opcion de reducir el esfuerzo a `low` para tareas simples y ahorrar latencia.
-- Despliegue en infraestructura consumer: al requerir solo dos GPUs de 16 GB (probado en RTX 5070 Ti) y 60 GiB de RAM, es viable en estaciones de trabajo con hardware de gama alta para consumidor, sin necesidad de GPUs de datacenter.
-- Servicio de inferencia local con API estandar: el lanzador expone endpoints compatibles con OpenAI y Anthropic, lo que permite integrar el modelo en pipelines existentes sin adaptar el cliente.
-- Decodificacion especulativa para reducir latencia: la capa MTP con lista corta de 81.920 tokens acelera la generacion en tareas de texto general, con tasas de fallo de la lista corta del 1,5 % (The Pile), 2,6 % (software), 0,7 % (Wikipedia en italiano), 0,2 % (Alpaca en italiano) y 0,4 % (chats).
+- Servicio de chat en hardware de consumo: con dos RTX 5070 Ti de 16 GB y 60 GiB de RAM libre se puede servir un MoE de 95B con endpoints OpenAI/Anthropic, adecuado para prototipos y despliegues locales sin clúster.
+- Procesamiento de documentos largos: la ventana de hasta 1.048.576 tokens con KV cache en RAM permite analizar libros, expedientes o repositorios completos en una sola petición.
+- Asistente de código en local: el modelo base Mistral 5 Nano está orientado a generación de texto y el artefacto expone API compatible con OpenAI, lo que facilita integrarlo en extensiones de editor o pipelines internos.
+- Evaluación de modelos MoE en investigación: al reproducir bit a bit los pesos de Mistral con 0 diferencias verificadas, sirve para comparar el rendimiento de MXFP4/MXFP8 frente a otras implementaciones (por ejemplo, vLLM).
+- Despliegue con concurrencia moderada: hasta 8 peticiones simultáneas con 4 GiB más 8 estados de RAM por conversación inactiva, útil para equipos pequeños o entornos de staging.
+- Razonamiento matemático y consultas puntuales: el ejemplo de la model card muestra uso interactivo con `max_tokens` de 1024, adecuado para asistentes de cálculo y consultas técnicas.
+- Servicio en una sola GPU: desde capy-flash v0.18.1, con una GPU de 16 GB y 64 GB de RAM se puede servir el modelo a aproximadamente la mitad de velocidad de decodificación, útil para desarrollo individual.
 
 ## Benchmarks y rendimiento
 
@@ -55,39 +52,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: dos GPUs `sm_120` con 16 GB de VRAM cada una (probado en dos RTX 5070 Ti); no se requiere peer-to-peer entre ellas.
-- RAM del sistema: aproximadamente 60 GiB libres (los expertos enrutados ocupan una asignacion page-locked de 46 GiB); 4 GiB adicionales y 8 estados de RAM para conversaciones inactivas.
-- Disco: 62 GB para el artefacto.
-- CPU: AVX-512 (F/BW/VL, BF16) o AVX2 + FMA; un hilo por nucleo fisico por defecto (configurable con `--expert-cpu-threads N`).
-- Sistema operativo y drivers: Linux x86_64, driver NVIDIA con soporte CUDA 13.1 (R580 o superior).
-- Opciones de despliegue: capy-flash v0.18.0 o superior (motor propietario `ninfer`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
-- Latencia y throughput: no disponibles en la informacion proporcionada; el lanzador sirve una peticion a la vez por defecto, con MTP de un token de borrador, y permite hasta 8 peticiones concurrentes.
+- VRAM: dos GPU `sm_120` de 16 GB cada una en tensor parallel (probado en dos RTX 5070 Ti; no se requiere peer-to-peer). Desde capy-flash v0.18.1, una sola GPU de 16 GB es suficiente con 64 GB de RAM.
+- RAM del sistema: aproximadamente 60 GiB libres (los expertos enrutados ocupan una asignación page-locked de 46 GiB); 4 GiB más 8 estados de RAM por conversación inactiva en modo TP=2; 1 GiB más 2 estados en modo TP=1.
+- Disco: 62 GB.
+- CPU: AVX-512 (F/BW/VL, BF16) o AVX2 + FMA; un hilo por núcleo físico para el cálculo de expertos en CPU (configurable con `--expert-cpu-threads N`).
+- Sistema operativo y driver: Linux x86_64, driver NVIDIA con soporte CUDA 13.1 (R580 o superior).
+- Latencia y throughput: no disponibles en cifras absolutas; la model card indica que en modo de una sola GPU la decodificación es aproximadamente la mitad de rápida que con dos GPU.
+- Opciones de despliegue: capy-flash v0.18.0 o superior (launcher `serve-nemochonk-nano.sh`, endpoints OpenAI y Anthropic en el puerto 8080). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este artefacto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-capy-flash (este) | 95B / 7B | Hasta 1.048.576 tokens (KV en RAM) | mistral-5-ecosystem-open-weight-license | `ninfer` (capy-flash) | Hugging Face, 0 descargas |
-| Mistral 5 Nano - NemoChonk 95B (Preview) (base) | 95B / 7B | No disponible | mistral-5-ecosystem-open-weight-license | Safetensors (consolidated.safetensors.index.json) | Hugging Face (mistralai) |
-| Otros modelos MoE de ~95B | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash | 95B totales / 7B activos | Hasta 1.048.576 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face, formato `.ninfer` para capy-flash |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | No disponible | mistral-5-ecosystem-open-weight-license | Hugging Face, checkpoint original de Mistral |
+| Feyd89/NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash | 95B totales / 7B activos | No disponible | mistral-5-ecosystem-open-weight-license | Hugging Face, incluye torre de visión |
 
-El unico comparable directo identificado en la informacion es el modelo base de Mistral, del que este artefacto es una conversion de empaquetado sin cambios en los valores de los pesos. No se dispone de datos de otros modelos de la misma categoria para comparar rendimiento.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia `mistral-5-ecosystem-open-weight-license` es de tipo "other" y no se detallan en la informacion las restricciones de uso comercial; es necesario revisar el fichero LICENSE.md antes de usarlo en produccion.
-- El artefacto no incluye la torre de vision: no puede procesar imagenes.
-- El despliegue esta ligado a capy-flash v0.18.0 o superior y al formato `ninfer`, lo que limita la portabilidad frente a formatos estandar como GGUF o safetensors.
-- Requiere hardware especifico: dos GPUs `sm_120` de 16 GB, CUDA 13.1 (driver R580+) y 60 GiB de RAM, lo que excluye GPUs de generaciones anteriores.
-- La lista corta de borradores del MTP tiene tasas de fallo de hasta el 2,6 % en el dominio de software; los borradores fallidos solo afectan a la decodificacion especulativa, nunca al texto generado.
-- El modelo es una version "Preview" del base, por lo que puede haber cambios en versiones posteriores.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni idiomas soportados; debe evaluarse antes de un uso en produccion.
-- El artefacto tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del mismo.
-- La conversion se realizo con Python 3.11, PyTorch y NumPy en un Ryzen 9 9900X (164 s) y se verifico con 0 diferencias en 30.713 parametros; aun asi, conviene comprobar la integridad con `sha256sum -c SHA256SUMS`.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es necesario revisar `LICENSE.md` antes de cualquier uso comercial, ya que no es una licencia permisiva estándar.
+- Artefacto ligado a capy-flash v0.18.0 o superior: el formato `.ninfer` no es compatible con vLLM, llama.cpp, Ollama ni TGI según la información disponible.
+- Requiere hardware específico: GPU `sm_120` (serie RTX 50), driver con CUDA 13.1 (R580+) y CPU con AVX-512 o AVX2+FMA; no funciona en GPU anteriores.
+- La torre de visión no está incluida en este artefacto; hay que usar el artefacto Vision separado.
+- La shortlist de borradores MTP omite entre el 0,2 % y el 2,6 % de los tokens según el corpus; solo afecta a los borradores, nunca al texto generado.
+- Concurrencia máxima de 8 peticiones simultáneas; el launcher sirve una petición a la vez por defecto.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible; la shortlist MTP incluye corpus en italiano e inglés, pero no se confirma el conjunto completo de idiomas del modelo.
+- Es una versión Preview del modelo base, por lo que puede haber cambios en versiones posteriores.
 
 ## Enlaces
 
-- Hugging Face del artefacto: https://huggingface.co/Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash
+- Hugging Face: https://huggingface.co/Feyd89/NemoChonk-Nano-95B-A7B-Preview-capy-flash
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Artefacto con visión: https://huggingface.co/Feyd89/NemoChonk-Nano-95B-A7B-Preview-Vision-capy-flash
 - Repositorio capy-flash: https://github.com/ValerioDolci/capy-flash
-- Script de instalacion de capy-flash: https://raw.githubusercontent.com/ValerioDolci/capy-flash/main/install.sh
+- Script de instalación: https://raw.githubusercontent.com/ValerioDolci/capy-flash/main/install.sh
+- Licencia: LICENSE.md (en el repositorio de Hugging Face)

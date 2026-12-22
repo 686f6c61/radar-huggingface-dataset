@@ -1,80 +1,75 @@
 # Blueey63/sagixs-4-nano
 
 ## Resumen
+Sagixs 4 Nano es un modelo de lenguaje conversacional de 0,6 mil millones de parametros desarrollado por CyanixLabs (bajo el usuario Blueey63) y publicado en Hugging Face. Se trata de un fine-tuning mediante LoRA del modelo base Qwen/Qwen3-0.6B-Base, con el adaptador fusionado en los pesos finales, lo que da lugar a un unico modelo de 596.049.920 parametros listo para usar sin adaptadores separados.
 
-Blueey63/sagixs-4-nano es un repositorio de modelo publicado en Hugging Face bajo el identificador `Blueey63/sagixs-4-nano`, con licencia Apache 2.0. La informacion disponible se limita a los metadatos del repositorio: autor, licencia, fechas de creacion y actualizacion, y la etiqueta de region `us`. No se ha publicado model card descriptiva, pipeline declarado, idiomas soportados ni detalles de arquitectura o entrenamiento.
+El modelo se distribuye en formato GGUF en precision F16 (aproximadamente 1,1 GB), lo que lo hace ejecutable en dispositivos de bajos recursos como telefonos Android, portatiles modestos o entornos sin GPU dedicada, usando herramientas compatibles con llama.cpp como llama.cpp, Ollama o LM Studio. Su proposito principal es servir como asistente de chat ligero y como base para experimentacion con modelos pequenos.
 
-Por el nombre del repositorio se puede inferir que el autor lo presenta como un modelo de la familia "sagixs" en su variante "4-nano", pero no hay informacion verificable sobre parametros, contexto, datos de entrenamiento o capacidades. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que se trata de un artefacto reciente o sin difusion.
-
-Su relevancia actual es, por tanto, limitada: no hay evidencia publica de benchmarks, arquitectura ni rendimiento que permita recomendarlo para uso en produccion o investigacion. Esta ficha documenta lo que se sabe y marca explicitamente como "no disponible" todo lo que no consta en la informacion proporcionada.
+Su relevancia actual radica en el ecosistema de modelos ultracompactos: al estar construido sobre Qwen3-0.6B-Base (licencia Apache-2.0), ofrece una alternativa abierta y de bajo coste computacional para despliegues en el borde (edge), aunque con las limitaciones inherentes a su escala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | no disponible |
+| Arquitectura | Transformer decoder-only (Qwen3) |
+| Parametros totales | 596.049.920 (aproximadamente 0,6B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de uso de Sagixs emplea --n-ctx 8192 |
+| Tipos de cuantizacion | F16 (unico archivo publicado); no se han publicado variantes Q4_K_M, Q8_0 ni otras |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (archivo Sagixs-4-nano.gguf) |
 
 ## Arquitectura y entrenamiento
+Sagixs 4 Nano hereda la arquitectura Qwen3 decoder-only Transformer del modelo base Qwen/Qwen3-0.6B-Base. El proceso de ajuste consistio en un fine-tuning con LoRA cuyo adaptador se fusiono posteriormente en los pesos base, de modo que el repositorio contiene un unico modelo fusionado de 596.049.920 parametros sin necesidad de cargar adaptadores adicionales.
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. Se desconoce si se trata de un transformer denso, un modelo MoE, una arquitectura hibrida o un modelo basado en SSM. Tampoco consta el numero de parametros, la longitud de contexto soportada ni el formato de los pesos.
-
-No hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset, ni sobre si se aplicaron tecnicas de ajuste como RLHF, DPO o SFT. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset de fine-tuning, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas especificas mas alla del propio proceso de merge del LoRA. El modelo base Qwen3-0.6B-Base es de licencia Apache-2.0 y fue desarrollado por el equipo Qwen.
 
 ## Capacidades
-
-- Generacion de texto: no confirmada en la informacion disponible.
-- Razonamiento y matematicas: no confirmado.
-- Generacion de codigo: no confirmada.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles; el campo de idiomas del repositorio no esta cumplimentado.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto y conversacion multi-turno en ingles, orientada a chat.
+- Razonamiento basico y respuesta a preguntas sencillas, limitado por el tamano de 0,6B.
+- Uso experimental de herramientas (tool calling) mediante un protocolo de texto: el modelo responde con un bloque `<tool_call>{json}</tool_call>` que el agente Sagixs parsea y ejecuta, con una llamada por respuesta.
+- Integracion con el agente de terminal Sagixs, que expone herramientas de lectura, escritura y edicion de archivos, listado de directorios, busqueda con glob y grep, ejecucion de comandos bash y busqueda/navegacion web.
+- Capacidad multilingue limitada al ingles segun la model card.
+- No se documentan capacidades de vision, audio, modo thinking ni decodificacion especulativa.
 
 ## Casos de uso
-
-No es posible proponer casos de uso concretos y realistas con garantias, porque no consta informacion sobre arquitectura, tamano, contexto, licencia de uso en produccion mas alla de la licencia Apache 2.0 declarada, ni capacidades verificadas. A continuacion se indican escenarios que solo serian viables si el autor publicase documentacion adicional:
-
-- Evaluacion preliminar como modelo experimental: solo si se publican pesos, tokenizer y una model card con arquitectura y contexto.
-- Integracion en pipelines de generacion de texto: requeriria confirmar que el modelo es de tipo causal LM y que los pesos estan en un formato soportado por vLLM, llama.cpp u Ollama.
-- Ajuste fino supervisado sobre datos propios: viable en principio bajo licencia Apache 2.0, pero sin datos de arquitectura no se puede estimar el coste de entrenamiento ni el hardware necesario.
-- Despliegue en inferencia local: no evaluable sin conocer el numero de parametros y el formato de pesos.
-- Uso como base para agentes con tool calling: no confirmado que el modelo soporte function calling.
-- Comparativas academicas: no recomendable sin benchmarks publicados.
+- Asistente de chat ligero en dispositivos moviles: el archivo F16 de 1,1 GB cabe en la mayoria de telefonos modernos y puede ejecutarse en Termux compilando llama.cpp, lo que permite conversaciones locales sin conexion ni GPU.
+- Prototipado rapido de aplicaciones conversacionales: al ejecutarse con Ollama (`ollama run hf.co/Blueey63/sagixs-4-nano`) o LM Studio, sirve para validar flujos de chat y prompts antes de migrar a modelos mayores.
+- Agente de terminal experimental: mediante el agente Sagixs y su protocolo de tool calling en texto, el modelo puede listar directorios, leer archivos, buscar patrones con grep o ejecutar comandos bash, siendo util para tareas acotadas de automatizacion local.
+- Educacion y experimentacion con modelos pequenos: su tamano reducido y su licencia Apache-2.0 lo hacen adecuado para estudiar tecnicas de fine-tuning LoRA, fusion de adaptadores y despliegue en GGUF.
+- Generacion de texto asistida en entornos sin GPU: en portatiles o servidores modestos con CPU, permite tareas de generacion de texto de baja exigencia sin depender de servicios en la nube.
+- Base para fine-tunings derivados: al ser un modelo fusionado y abierto, otros desarrolladores pueden partir de el para ajustes especificos de dominio en ingles con recursos muy limitados.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: no disponible; depende del numero de parametros y del tipo de cuantizacion, ambos desconocidos.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo (RTX 4090, RTX 3090, etc.): no evaluable sin datos de tamano.
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no confirmadas; no consta que el repositorio incluya pesos en formatos GGUF, safetensors u otros.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,1 GB en F16 (el archivo publicado pesa 1,2 GB en el repositorio); al no existir cuantizaciones publicadas, no hay estimaciones para Q4 o Q8.
+- GPU recomendadas: no se especifican; al ser un modelo de 0,6B, cualquier GPU consumer moderna (por ejemplo, RTX 3060 o superiores) puede alojarlo con holgura, y tambien funciona en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU con al menos 2 GB de VRAM; tambien en CPU y en telefonos Android via Termux.
+- Opciones de despliegue: llama.cpp (llama-cli -hf Blueey63/sagixs-4-nano -cnv), Ollama (ollama run hf.co/Blueey63/sagixs-4-nano), LM Studio y el agente Sagixs con llama-cpp-python (requiere Python 3.10 o superior).
+- Latencia y throughput estimados: no disponibles. El ejemplo de uso de Sagixs recomienda --n-ctx 8192 y permite offload de capas a GPU con --n-gpu-layers.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay informacion suficiente sobre el modelo (parametros, contexto, arquitectura, benchmarks) para identificar alternativas comparables de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Sagixs 4 Nano | 596M | no disponible (ejemplo con 8192) | Apache-2.0 | GGUF F16 | Fine-tuning LoRA de Qwen3-0.6B-Base, solo ingles |
+| Qwen/Qwen3-0.6B-Base | 0,6B | no disponible | Apache-2.0 | safetensors | Modelo base original, no conversacional |
+| Otros modelos de 0,5-1B | no disponible | no disponible | no disponible | no disponible | No se dispone de datos verificados en la informacion proporcionada |
 
 ## Limitaciones y advertencias
-
-- Ausencia de model card: no hay documentacion sobre arquitectura, entrenamiento, datos ni evaluaciones, lo que impide evaluar sesgos, alucinacion o calidad.
-- Riesgo de alucinacion: no evaluable sin benchmarks ni descripcion del entrenamiento.
-- Idiomas soportados: no declarados; no se puede asumir soporte multilingue.
-- Longitud de contexto: desconocida; no se puede planificar su uso en tareas que requieran ventanas largas.
-- Licencia: Apache 2.0 declarada en los metadatos, lo que en principio permite uso comercial, pero sin model card no se puede confirmar si existen restricciones adicionales del autor.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso o validacion por parte de la comunidad.
-- Fecha de creacion y actualizacion: 2026-12-18, sin historial de versiones publicado.
-- Para produccion: no se recomienda su uso sin una evaluacion propia previa y sin que el autor publique especificaciones y pesos verificables.
+- Al tener 0,6B de parametros, el modelo comete errores factuales y alucina con frecuencia; no es fiable para datos precisos.
+- Rendimiento debil en razonamiento multi-paso largo, matematicas complejas y tareas de contexto largo, segun la propia model card.
+- No ha sido evaluado para usos criticos de seguridad; no debe usarse para asesoramiento medico, legal o financiero.
+- El soporte de tool calling es experimental: puede elegir la herramienta equivocada o generar llamadas mal formadas; se recomienda revisar especialmente las acciones de bash y write_file antes de ejecutarlas.
+- El idioma soportado es unicamente el ingles; no se documentan otros idiomas.
+- La model card contiene notas de edicion sin completar ("[EDIT: add others if supported]", "[EDIT: update this note if you tested it and have results]"), lo que indica documentacion incompleta.
+- Solo se publica la cuantizacion F16; no hay variantes cuantizadas que reduzcan el consumo de memoria.
+- La licencia Apache-2.0 permite uso comercial, pero las limitaciones tecnicas del modelo hacen desaconsejable su uso en produccion sin validacion previa.
 
 ## Enlaces
-
-- Repositorio en Hugging Face: https://huggingface.co/Blueey63/sagixs-4-nano
+- Hugging Face: https://huggingface.co/Blueey63/sagixs-4-nano
+- Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B-Base
+- Ecosistema CyanixLabs: https://cyanixlabs.vercel.app

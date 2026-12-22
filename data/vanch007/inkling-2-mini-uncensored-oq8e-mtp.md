@@ -2,84 +2,87 @@
 
 ## Resumen
 
-Inkling-2-Mini-Uncensored-oQ8e-mtp es una conversión cuantizada del fine-tune comunitario OpenUncensored/Inkling-2-Mini-Uncensored, que a su vez deriva del modelo base Inkling 2 Mini publicado por Thinking Machines Lab. El autor de esta conversión es el usuario vanch007, que la distribuye bajo licencia Apache 2.0 y la orienta específicamente al ecosistema MLX de Apple mediante la herramienta oMLX 0.8.2. El modelo es multimodal de tipo image-text-to-text, con 26.388.646.400 parámetros totales según los pesos en safetensors, lo que lo sitúa en la franja de los 26B.
+Inkling-2-Mini-Uncensored-oQ8e-mtp es una conversion cuantizada en formato MLX del modelo OpenUncensored/Inkling-2-Mini-Uncensored, que a su vez es un fine-tune sin censura del modelo Inkling 2 Mini publicado por Thinking Machines Lab. El repositorio lo mantiene vanch007 y esta orientado a la ejecucion local en Apple Silicon mediante la libreria oMLX 0.8.2. La cuantizacion emplea el preset oQ8e (8 bits) y conserva la configuracion de vision del checkpoint original, asi como el borrador DSpark empaquetado en `mtp.safetensors` para decodificacion especulativa.
 
-El interés de esta ficha radica en que combina tres elementos poco habituales: una variante "uncensored" del modelo base, una cuantización de 8 bits con calibración de activaciones (preset oQ8e) y la preservación del borrador DSpark para decodificación especulativa (MTP, multi-token prediction) dentro del archivo mtp.safetensors. El repositorio ocupa 18,8 GB y los archivos declarados suman unos 17,49 GiB.
-
-Es relevante ahora porque permite ejecutar un modelo multimodal de 26B en hardware Apple Silicon con un formato nativo MLX, algo que con pesos en bf16 resultaría mucho más costoso en memoria. No obstante, la información pública disponible es muy escasa: no hay datos de contexto, idiomas, benchmarks ni detalles del dataset de entrenamiento en la información proporcionada.
+El modelo es multimodal de tipo image-text-to-text, con arquitectura `inkling2_loop` (no se documenta en detalle en la informacion disponible) y un tamano de repositorio de 18,8 GB, con unos 17,49 GiB de ficheros de pesos. Su relevancia radica en que permite ejecutar un modelo multimodal de gama mini sin filtros de contenido en hardware de consumo Apple, con soporte de decodificacion especulativa (Lightning MTP) para reducir latencia. La licencia es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta de librería `inkling2_loop`; transformer multimodal image-text-to-text, detalles no publicados) |
-| Parametros totales | 26.388.646.400 |
+| Arquitectura | inkling2_loop (detalle no disponible) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8 bits (preset oQ8e de oMLX 0.8.2, calibración de activaciones) |
+| Tipos de cuantizacion | oQ8e (8 bits, preset de oMLX) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con borrador DSpark en `mtp.safetensors` |
+| Formato de pesos | safetensors (formato MLX), mas `mtp.safetensors` para el borrador DSpark |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna más allá de la etiqueta `inkling2_loop` asociada a la implementación en oMLX y de su naturaleza multimodal (pipeline image-text-to-text). El modelo base, Inkling 2 Mini, fue publicado por Thinking Machines Lab; el fine-tune "uncensored" lo publicó OpenUncensored, y esta conversión aplica sobre él una cuantización de 8 bits con el preset oQ8e de oMLX 0.8.2.
+La informacion disponible indica que el modelo base es Inkling 2 Mini, desarrollado por Thinking Machines Lab, y que OpenUncensored publico un fine-tune sin censura del mismo. Sobre ese checkpoint, vanch007 aplico una conversion con oMLX 0.8.2 usando el preset de cuantizacion oQ8e, con calibracion de activaciones ejecutada sobre el checkpoint Uncensored. Para la arquitectura `inkling2_loop`, oMLX 0.8.2 omite el paso separado de refinamiento Hessiano.
 
-El detalle técnico más relevante es la preservación del borrador DSpark incluido en el checkpoint original, empaquetado en `mtp.safetensors`, que habilita decodificación especulativa mediante Lightning MTP en oMLX. Según la model card, la calibración de activaciones de oQ8e se ejecutó sobre el checkpoint Uncensored y oMLX 0.8.2 omite el paso de refinamiento Hessiano para `inkling2_loop`. No se dispone de datos sobre volumen de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+La conversion preserva la configuracion de vision y el borrador DSpark incluido en el checkpoint original, almacenado en `mtp.safetensors`. Este borrador habilita la funcionalidad Lightning MTP (multi-token prediction) para decodificacion especulativa. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base o en el fine-tune.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (pipeline `conversational`).
-- Procesamiento de imágenes y texto combinados (image-text-to-text), con configuración de visión preservada en la conversión.
-- Decodificación especulativa mediante el borrador DSpark y Lightning MTP, activable en los ajustes del modelo en oMLX.
-- Comportamiento "uncensored" heredado del fine-tune de OpenUncensored, orientado a reducir rechazos en respuestas.
-- Soporte de tool calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Cobertura multilingüe: no disponible en la información proporcionada.
+- Generacion de texto conversacional en modo multimodal image-text-to-text.
+- Procesamiento de imagenes junto con texto (vision integrada, configuracion preservada en la conversion).
+- Razonamiento multi-turno en formato conversacional.
+- Decodificacion especulativa mediante Lightning MTP con el borrador DSpark.
+- Ejecucion local en Apple Silicon a traves de oMLX 0.8.2.
+- Fine-tune sin censura: el modelo no aplica los filtros de rechazo tipicos del modelo original.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Cobertura multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX y la cuantización de 8 bits permiten cargar un modelo de 26B en equipos con memoria unificada amplia; el autor verificó la inferencia de texto y la carga del borrador en un Apple M3 Max.
-- Asistente conversacional de escritorio: el pipeline conversacional y la ventana de contexto (no publicada) permiten mantener diálogos multi-turno en aplicaciones locales sin depender de la nube.
-- Análisis de imágenes con descripción en lenguaje natural: al ser image-text-to-text, sirve para tareas de captioning, extracción de información de capturas o documentos escaneados, siempre que se valide su calidad real.
-- Prototipado de investigación sobre modelos sin censura: útil para estudiar comportamientos de rechazo, sesgos y alineación en entornos controlados, con la advertencia de que requiere supervisión humana.
-- Aceleración de la generación con MTP: en escenarios de baja latencia (chat interactivo), activar Lightning MTP con el borrador DSpark puede reducir el coste por token frente a la decodificación autoregresiva estándar.
-- Evaluación comparativa de cuantizaciones: el preset oQ8e con calibración de activaciones permite medir la pérdida de calidad frente a los pesos originales en bf16, un caso típico de pipelines de investigación en eficiencia.
+- Asistente conversacional local en Mac: el modelo puede ejecutarse en un Apple M3 Max con oMLX 0.8.2, gestionando conversaciones multi-turno sin depender de servicios en la nube, lo que resulta adecuado para usuarios que priorizan privacidad.
+- Analisis de imagenes en escritorio: al conservar la configuracion de vision, permite describir, clasificar o extraer informacion de imagenes en flujos de trabajo locales sobre Apple Silicon.
+- Generacion de contenido sin restricciones editoriales: el fine-tune Uncensored evita los rechazos del modelo base, util en investigacion sobre sesgos, evaluacion de seguridad o creacion de ficcion sin filtros.
+- Prototipado rapido de aplicaciones multimodales: la integracion con MLX y el formato safetensors facilitan la carga directa en Python sobre macOS para pruebas de concepto.
+- Evaluacion de decodificacion especulativa: el borrador DSpark en `mtp.safetensors` permite medir el impacto de Lightning MTP en latencia y throughput frente a decodificacion autoregresiva estandar.
+- Benchmarking de cuantizacion 8 bits en Apple Silicon: util para comparar la calidad de oQ8e frente al checkpoint original en tareas de vision y texto.
+- Investigacion sobre modelos sin censura: permite estudiar el comportamiento de un modelo multimodal mini sin alineamiento de rechazo en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada: los archivos suman aproximadamente 17,49 GiB (18,8 GB de repositorio), por lo que se necesita al menos esa cantidad libre más el espacio de trabajo del runtime (KV cache, buffers de activaciones y el borrador MTP).
-- GPU recomendadas: el formato es MLX, por lo que el objetivo son chips Apple (M1/M2/M3/M4, con especial idoneidad para variantes Max y Ultra por memoria unificada). El autor verificó la carga en un Apple M3 Max.
-- GPU NVIDIA: no es el objetivo de esta conversión; para CUDA habría que recurrir a los pesos originales en otro formato (no disponible en esta información).
-- Despliegue: oMLX 0.8.2 con soporte de Inkling 2 Mini; activar Lightning MTP en los ajustes del modelo para cargar el borrador DSpark. Otros runtimes (vLLM, llama.cpp, Ollama, TGI) no están soportados para este formato MLX.
-- Latencia y throughput: no disponibles; dependen del chip, de la memoria y de si se activa la decodificación especulativa.
+- VRAM/unified memory estimada: los ficheros de pesos ocupan aproximadamente 17,49 GiB, por lo que se necesita al menos 18-20 GB de memoria unificada disponible para cargar el modelo en 8 bits.
+- GPU recomendadas: Apple Silicon con memoria unificada suficiente; el autor verifico la inferencia de texto y la carga del borrador en un Apple M3 Max.
+- Compatibilidad con GPU consumer: no aplica a GPU NVIDIA; el formato MLX esta disenado para Apple Silicon.
+- Opciones de despliegue: oMLX 0.8.2 con soporte de Inkling 2 Mini, activando Lightning MTP en los ajustes del modelo para cargar el borrador DSpark.
+- Latencia y throughput: no disponible en la informacion proporcionada; el uso de Lightning MTP esta orientado a reducir la latencia de decodificacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-Uncensored-oQ8e-mtp (este) | 26,4B | no disponible | MLX safetensors 8-bit | Apache 2.0 | Cuantizado para Apple Silicon, con borrador MTP |
-| OpenUncensored/Inkling-2-Mini-Uncensored | no disponible | no disponible | safetensors (original) | no disponible | Fine-tune upstream sin cuantizar |
-| Thinking Machines Lab Inkling 2 Mini | no disponible | no disponible | no disponible | no disponible | Modelo base original |
+| Inkling-2-Mini-Uncensored-oQ8e-mtp | no disponible | no disponible | MLX safetensors (8 bits) | Apache 2.0 | Hugging Face (vanch007) |
+| OpenUncensored/Inkling-2-Mini-Uncensored | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| thinkingmachines/Inkling-2-Mini | no disponible | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
-No se dispone de datos de rendimiento ni de especificaciones completas de los modelos comparables en la información proporcionada, por lo que la comparación se limita a linaje, formato y licencia.
+No se dispone de datos suficientes sobre modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La información pública es mínima: no hay contexto, idiomas, benchmarks ni detalles de entrenamiento, lo que dificulta evaluar su idoneidad en producción.
-- El carácter "uncensored" implica un filtrado de seguridad reducido; puede generar contenido sensible, ofensivo o inseguro y requiere moderación externa y supervisión humana.
-- Riesgo de alucinación no cuantificado; al no haber benchmarks, no puede descartarse un deterioro adicional por la cuantización de 8 bits.
-- La cuantización oQ8e introduce una pérdida de precisión respecto a los pesos originales; conviene validar tareas críticas contra el checkpoint sin cuantizar.
-- Dependencia de oMLX 0.8.2 y de hardware Apple; no es portable a CUDA sin reconversión.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el fine-tune upstream pueden imponer condiciones adicionales que deben revisarse antes de desplegar.
-- Sin datos sobre sesgos demográficos, lingüísticos o culturales.
+- Al ser un fine-tune sin censura, el modelo puede generar contenido sensible, ofensivo o inapropiado; requiere supervision humana y filtros externos si se despliega en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad en la informacion disponible.
+- La cuantizacion oQ8e introduce perdida de precision respecto al checkpoint original; no se documenta el impacto en calidad.
+- El formato MLX limita el despliegue a Apple Silicon; no es directamente compatible con vLLM, llama.cpp, Ollama ni TGI.
+- La omision del refinamiento Hessiano en `inkling2_loop` puede afectar a la calidad de la cuantizacion frente a otros presets.
+- No se documentan idiomas soportados, contexto maximo ni sesgos conocidos.
+- La licencia Apache 2.0 permite uso comercial, pero el fine-tune sin censura traslada la responsabilidad del contenido generado al operador.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/vanch007/Inkling-2-Mini-Uncensored-oQ8e-mtp
-- Modelo base del fine-tune: https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
+- Modelo base (fine-tune): https://huggingface.co/OpenUncensored/Inkling-2-Mini-Uncensored
 - Modelo original: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- Perfil del autor en X: https://x.com/vanchYe

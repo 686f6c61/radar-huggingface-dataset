@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Unlimited-SVG-GGUF es la conversion a formato GGUF del modelo Unlimited-SVG de Baidu, una variante multimodal de tipo image-text-to-text disenada para redibujar una imagen de entrada como codigo SVG estructurado y editable. El modelo original (aproximadamente 2.935 millones de parametros) se ha convertido para su uso con llama.cpp, lo que permite ejecutarlo en Windows, macOS y GPUs con 8 GB de memoria, ampliando enormemente su accesibilidad frente a un despliegue con vLLM.
+Unlimited-SVG-GGUF es la conversion a formato GGUF de Unlimited-SVG, un modelo multimodal de Baidu que redibuja una imagen de entrada como SVG estructurado y editable. El modelo original combina un codificador de imagen con un decodificador de lenguaje de aproximadamente 2.934 millones de parametros, y esta conversion lo adapta para ejecutarse con llama.cpp en Windows, macOS y GPUs con 8 GB de memoria.
 
-La relevancia practica de esta ficha radica en que el modelo resuelve una tarea concreta y dificil: la vectorizacion automatica de imagenes (graficos, diagramas, iconos, logotipos, ilustraciones, bocetos y fotos) a SVG limpio. El repositorio incluye el decodificador cuantizado en Q8_0 (3,13 GB) y el codificador de imagen en BF16 (0,87 GB), junto con un parche de 14 kB necesario para compilar llama.cpp con soporte para este modelo.
+La relevancia practica de esta ficha radica en que permite vectorizar imagenes (graficos, diagramas, iconos, logos, ilustraciones, bocetos y fotos) de forma local y sin depender de servicios en la nube. El autor reporta que, sobre 43 imagenes de prueba, la version GGUF en llama.cpp con Vulkan genero 38 SVG completos con una similitud SSIM mediana de 0,970, frente a 34 de 43 y 0,968 con los pesos originales en vLLM, a 338 tokens por segundo en una RTX 4070 de 12 GB.
 
-El autor de la conversion es AEmotionStudio, sobre los pesos publicados por Baidu bajo licencia MIT. La model card advierte de que los pesos convertidos corresponden a la revision `b639846504cd82058351bd2db65da17c4a848b6c` y que Baidu ha publicado versiones mas recientes que no estan incluidas.
+Es importante senalar que la conversion se hizo sobre la revision `b639846504cd82058351bd2db65da17c4a848b6c` de `baidu/Unlimited-SVG`, y que Baidu ha publicado pesos mas recientes que no estan incluidos en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | multimodal image-text-to-text (codificador de imagen + decodificador tipo transformer) |
+| Arquitectura | Multimodal imagen-a-texto (codificador de imagen + decodificador de lenguaje); detalles internos no disponibles |
 | Parametros totales | 2.934.734.080 (aproximadamente 2,93 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 32.768 tokens (configuracion recomendada en la model card: `-c 32768`) |
-| Tipos de cuantizacion | Q8_0 (decodificador) y BF16 (codificador de imagen); no se publica version 4-bit |
-| Idiomas soportados | no disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 32.768 tokens (configuracion recomendada `-c 32768`); el codificador procesa la imagen como una vista de 2048 x 2048 |
+| Tipos de cuantizacion | Q8_0 para el decodificador y F16 para el codificador de imagen (`mmproj`); se descarto Q4 de forma deliberada |
+| Idiomas soportados | No disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (libreria `gguf`, orientada a llama.cpp) |
+| Formato de pesos | GGUF (decodificador `Unlimited-SVG-Q8_0.gguf`, 3,13 GB; codificador `mmproj-Unlimited-SVG-F16.gguf`, 0,87 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es `baidu/Unlimited-SVG`, un modelo multimodal image-text-to-text que recibe una imagen y genera como salida un documento SVG en texto. La arquitectura combina un codificador de imagen (exportado como `mmproj-Unlimited-SVG-BF16.gguf`, 0,87 GB) y un decodificador de lenguaje (exportado como `Unlimited-SVG-Q8_0.gguf`, 3,13 GB). En esta conversion, la imagen se procesa como una vista unica de 2048 x 2048 pixeles.
+El modelo base `baidu/Unlimited-SVG` es un modelo multimodal de tipo image-text-to-text que recibe una imagen y genera codigo SVG como salida textual estructurada. La conversion GGUF separa el modelo en dos ficheros: un decodificador cuantizado a 8 bits (Q8_0) de 3,13 GB y un codificador de imagen en F16 de 0,87 GB. El codificador procesa la imagen como una unica vista de 2048 x 2048, por lo que el preprocesado debe rellenar la imagen a un cuadrado de 2048 x 2048 sobre gris (127, 127, 127) y aplanar la transparencia sobre blanco.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card no detalla innovaciones tecnicas internas del modelo base (atencion lineal, decodificacion especulativa, etc.); la innovacion relevante de esta ficha es la propia conversion a GGUF y el parche de llama.cpp que permite cargar la arquitectura multimodal.
-
-La ejecucion requiere una build de llama.cpp con el PR `ggml-org/llama.cpp#33456`, que habilita la lectura de la imagen como vista 2048 x 2048. El repositorio proporciona builds precompiladas para Windows, Linux y Apple Silicon en `AEmotionStudio/llama.cpp-unlimited-svg`. El procedimiento de inferencia implica rellenar la imagen a un cuadrado de 2048 x 2048 sobre gris (127, 127, 127), aplanar la transparencia sobre blanco y enviar al endpoint `/v1/chat/completions` el prompt de texto ` SVG:` (con espacio inicial) con `temperature` 0, `top_k` 0, `top_p` 1 y `min_p` 0.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta distribucion es el soporte en llama.cpp mediante el parche `unlimited-svg.patch` (14 kB) y el PR `ggml-org/llama.cpp#33456`, que permite cargar el modelo con `llama-server` y ejecutarlo con aceleracion por GPU (`-ngl 99`), atencion flash (`-fa on`) y cache KV cuantizada a Q8_0 (`-ctk q8_0 -ctv q8_0`). Existen builds ya compiladas con ese cambio en `AEmotionStudio/llama.cpp-unlimited-svg` para Windows, Linux y Apple Silicon.
 
 ## Capacidades
 
-- Generacion de SVG estructurado y editable a partir de una imagen de entrada (image-to-svg).
-- Procesamiento multimodal image-text-to-text: acepta una imagen y un prompt de texto.
-- Redibujado de graficos, diagramas, iconos, logotipos, ilustraciones, bocetos y fotografias como codigo SVG.
-- Salida en texto estructurado apta para renderizado y edicion posterior.
-- Inferencia determinista recomendada (greedy, temperature 0) para generar SVG completos.
-- Soporte de conversacion a traves del endpoint compatible con OpenAI (`/v1/chat/completions`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni modo thinking.
+- Conversion de imagen a SVG: redibuja imagenes como SVG estructurado y editable.
+- Tipos de imagen soportados segun las pruebas del autor: graficos, diagramas, iconos, logos, ilustraciones, bocetos y fotografias.
+- Entrada multimodal: imagen y texto (pipeline `image-text-to-text`).
+- Generacion determinista: la configuracion recomendada usa `temperature` 0, `top_k` 0, `top_p` 1 y `min_p` 0.
+- Interfaz conversacional compatible con endpoints (`/v1/chat/completions`) mediante `--jinja`.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingues: no disponible.
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Vectorizacion automatica de logotipos e iconos: el modelo recibe una imagen rasterizada y devuelve un SVG editable, util para disenadores que necesitan convertir activos graficos sin redibujar manualmente.
-- Conversion de diagramas tecnicos a SVG: a partir de capturas de diagramas de flujo o esquemas, el modelo genera codigo SVG que puede incorporarse a documentacion tecnica o wikis.
-- Digitalizacion de graficos y charts: permite obtener versiones vectoriales de graficos de barras, lineas o sectores capturados como imagen, facilitando su reutilizacion en presentaciones e informes.
-- Generacion de ilustraciones vectoriales para web: a partir de bocetos o fotos de referencia se obtienen SVG que se integran en sitios y aplicaciones con escalabilidad sin perdida.
-- Procesamiento local en equipos de escritorio: gracias a la conversion GGUF y al requisito de aproximadamente 6,6 GB de memoria grafica libre, puede ejecutarse en GPUs consumer (por ejemplo, RTX 4070 de 12 GB) en Windows, macOS o Linux sin depender de la nube.
-- Pipeline de conversion por lotes: mediante `llama-server` y el endpoint compatible con OpenAI, se puede automatizar la conversion de un catalogo de imagenes a SVG dentro de un flujo de CI/CD o de un servicio interno.
-- Prototipado de activos graficos para diseno: permite explorar variantes vectoriales rapidas de una imagen antes de refinar el resultado en una herramienta de diseno.
+- Vectorizacion de logos e iconos: el modelo recibe el logo rasterizado como imagen de 2048 x 2048 y devuelve un SVG editable, lo que permite escalar sin perdida y modificar colores o formas en herramientas de diseno.
+- Conversion de diagramas y graficos a SVG: util para pipelines de documentacion tecnica que necesitan figuras vectoriales a partir de capturas o exportaciones raster, con la ventaja de que el SVG resultante es estructurado y no un simple trazado.
+- Digitalizacion de bocetos e ilustraciones: el modelo puede transformar bocetos escaneados en SVG limpios para su posterior retoque en editores vectoriales.
+- Automatizacion de flujos de diseno en local: al ejecutarse con llama.cpp en GPUs de 8 GB, permite integrar la vectorizacion en scripts o servidores sin enviar imagenes a servicios externos, lo que resulta adecuado cuando hay requisitos de privacidad.
+- Procesamiento por lotes de activos graficos: con 338 tokens por segundo en una RTX 4070 y una ventana de 32.768 tokens, es viable procesar colecciones de imagenes en un servidor con `llama-server` y `-np 1`.
+- Prototipado de herramientas de edicion vectorial: la salida SVG estructurada y la naturaleza determinista de la configuracion recomendada facilitan pruebas reproducibles en entornos de desarrollo.
+- Generacion de figuras para publicaciones tecnicas: a partir de fotos o capturas de pantalla, el modelo puede producir representaciones vectoriales que se integran en documentos sin perdida de calidad al escalar.
 
 ## Benchmarks y rendimiento
 
-La model card incluye mediciones sobre 43 imagenes de prueba (graficos, diagramas, iconos, logotipos, ilustraciones, bocetos y fotos), con un intento greedy por imagen, en una RTX 4070 de 12 GB. La similitud se mide con SSIM entre el SVG renderizado y la imagen original.
+Datos medidos por el autor sobre 43 imagenes de prueba (graficos, diagramas, iconos, logos, ilustraciones, bocetos y fotos), un intento greedy por imagen, en una RTX 4070 de 12 GB. La similitud es SSIM entre el SVG renderizado y la imagen original.
 
-| Configuracion | SVGs completos | Similitud mediana (SSIM) | Tokens por segundo |
+| Configuracion | SVG completos | Similitud mediana (SSIM) | Tokens por segundo |
 |---|---|---|---|
 | Pesos originales, vLLM | 34 de 43 | 0,968 | 273 |
-| Estos archivos GGUF, llama.cpp con Vulkan | 37 de 43 | 0,970 | 334 |
+| Estos ficheros, llama.cpp con Vulkan | 38 de 43 | 0,970 | 338 |
 
-La model card senala que, con tan pocas imagenes, la diferencia en SVGs completos esta dentro del margen de azar. El comando de referencia se ejecuto con 6,6 GB de memoria grafica libre. La primera imagen tardo aproximadamente un minuto mientras el driver preparaba sus shaders.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El autor indica que, con tan pocas imagenes, la diferencia en SVG completos esta dentro del margen de azar. La ejecucion descrita uso 6,6 GB de memoria grafica libre y la primera imagen tardo aproximadamente un minuto mientras el driver preparaba sus shaders.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 6,6 GB de memoria grafica libre con la configuracion de referencia (decodificador Q8_0 de 3,13 GB + codificador BF16 de 0,87 GB, contexto de 32.768 tokens, KV cache en q8_0).
-- GPU recomendadas: RTX 4070 de 12 GB (medicion de referencia); en general, GPUs con 8 GB o mas de memoria.
-- Cabe en GPU consumer: si, segun la model card puede ejecutarse en tarjetas con 8 GB de memoria.
-- Opciones de despliegue: llama.cpp con el PR `ggml-org/llama.cpp#33456` (builds precompiladas en `AEmotionStudio/llama.cpp-unlimited-svg` para Windows, Linux y Apple Silicon); backend Vulkan en la medicion de referencia; vLLM con los pesos originales de Baidu.
-- Latencia y throughput estimados: 334 tokens por segundo en RTX 4070 con Vulkan (frente a 273 tokens por segundo con vLLM y pesos originales); aproximadamente un minuto para la primera imagen por la preparacion de shaders del driver.
-- Comando de referencia: `llama-server -m Unlimited-SVG-Q8_0.gguf --mmproj mmproj-Unlimited-SVG-BF16.gguf -c 32768 -np 1 -ngl 99 -fa on -ctk q8_0 -ctv q8_0 --jinja --no-ui`.
+- VRAM estimada para inferencia: aproximadamente 6,6 GB de memoria grafica libre con la configuracion recomendada (decodificador Q8_0 de 3,13 GB + codificador F16 de 0,87 GB + cache KV Q8_0 con contexto de 32.768).
+- GPU recomendadas: RTX 4070 de 12 GB es la GPU de referencia en las mediciones del autor; el modelo esta pensado para ejecutarse en tarjetas con 8 GB de memoria.
+- Cabe en GPU de consumo: si, segun el autor, en tarjetas con 8 GB de memoria; tambien en Apple Silicon y en Windows via Vulkan.
+- Opciones de despliegue: `llama-server` de llama.cpp con el PR `ggml-org/llama.cpp#33456` (o los builds de `AEmotionStudio/llama.cpp-unlimited-svg`); los pesos originales pueden ejecutarse con vLLM.
+- Latencia y throughput: 338 tokens por segundo en una RTX 4070 con Vulkan; la primera imagen puede tardar alrededor de un minuto por la compilacion de shaders del driver.
+- Cuantizacion Q4 descartada: el autor indica que un decodificador de 4 bits generaba SVG rotos en tres de los cuatro diagramas generados.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparacion documentada es frente a los pesos originales de `baidu/Unlimited-SVG` ejecutados con vLLM (ver seccion de benchmarks).
+No se dispone de una comparativa con modelos equivalentes de imagen-a-SVG en la informacion proporcionada. Los unicos datos comparativos disponibles son los del propio modelo original (`baidu/Unlimited-SVG` en vLLM) frente a esta conversion GGUF en llama.cpp, recogidos en la seccion de benchmarks.
 
-| Modelo | Parametros | Contexto | Rendimiento (SSIM mediana) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Unlimited-SVG-GGUF (llama.cpp, Vulkan) | 2,93 mil millones | 32.768 tokens | 0,970 | MIT | GGUF en Hugging Face |
-| baidu/Unlimited-SVG (vLLM) | 2,93 mil millones | no disponible | 0,968 | MIT | pesos originales en Hugging Face |
-| Otros modelos de image-to-svg | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Unlimited-SVG-GGUF (esta ficha) | 2,93 mil millones | 32.768 tokens | 38/43 SVG completos, SSIM 0,970, 338 tok/s | MIT | GGUF para llama.cpp |
+| baidu/Unlimited-SVG (original) | 2,93 mil millones (metadatos) | No disponible | 34/43 SVG completos, SSIM 0,968, 273 tok/s | MIT | Pesos originales, vLLM |
 
 ## Limitaciones y advertencias
 
-- La model card advierte de que los pesos convertidos corresponden a la revision `b639846504cd82058351bd2db65da17c4a848b6c`; Baidu ha publicado pesos mas recientes que no estan incluidos en esta conversion.
-- Standard llama.cpp no puede cargar estos archivos todavia: es necesario aplicar el PR `ggml-org/llama.cpp#33456` o usar las builds precompiladas del autor.
-- La cuantizacion 4-bit se ha omitido deliberadamente: segun la model card, genero SVG rotos en tres de los cuatro diagramas probados. No debe asumirse que una version 4-bit sea viable.
-- La inferencia requiere un preprocesado especifico de la imagen (relleno a 2048 x 2048 sobre gris 127, 127, 127 y transparencia aplanada sobre blanco) y un prompt exacto (` SVG:` con espacio inicial); desviarse de esto puede degradar la calidad.
-- El muestreo debe ser greedy (`temperature` 0, `top_k` 0, `top_p` 1, `min_p` 0); no se documenta comportamiento con muestreo estocastico.
-- La evaluacion se realizo sobre solo 43 imagenes, por lo que las cifras de rendimiento tienen un margen de incertidumbre amplio.
-- No se dispone de informacion sobre sesgos, riesgos de alucinacion, idiomas soportados ni limitaciones de contexto especificas.
-- La licencia MIT permite uso comercial, pero debe conservarse el aviso de copyright y la atribucion correspondiente.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo dia (18 de diciembre de 2026), por lo que se trata de una conversion muy reciente y sin validacion comunitaria amplia.
+- La conversion se hizo sobre la revision `b639846504cd82058351bd2db65da17c4a848b6c`; Baidu ha publicado pesos mas recientes que no estan incluidos en este repositorio.
+- llama.cpp estandar no puede cargar estos ficheros todavia: requieren el PR `ggml-org/llama.cpp#33456` o los builds ya parcheados.
+- El preprocesado es estricto: la imagen debe rellenarse a un cuadrado de 2048 x 2048 sobre gris (127, 127, 127) y aplanar la transparencia sobre blanco; el prompt debe ser ` SVG:` con el espacio inicial.
+- La cuantizacion Q4 no es fiable: el autor la descarto porque producia SVG rotos en tres de cuatro diagramas generados.
+- Los resultados de los benchmarks se basan en solo 43 imagenes, por lo que las diferencias observadas pueden no ser estadisticamente significativas.
+- La primera inferencia puede tardar alrededor de un minuto por la preparacion de shaders del driver.
+- No hay informacion sobre sesgos, riesgo de alucinacion en la reconstruccion de contenido ni idiomas soportados.
+- La licencia MIT permite uso comercial, siempre que se conserve el aviso de copyright y la licencia; conviene verificar los terminos del modelo base `baidu/Unlimited-SVG`.
+- No se dispone de datos sobre tool calling, agentes ni modo thinking, por lo que no debe asumirse su soporte en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AEmotionStudio/Unlimited-SVG-GGUF
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- PR de llama.cpp necesario: https://github.com/ggml-org/llama.cpp/pull/33456
-- Builds precompiladas de llama.cpp con soporte para el modelo: https://github.com/AEmotionStudio/llama.cpp-unlimited-svg
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- PR necesario para cargar el modelo: https://github.com/ggml-org/llama.cpp/pull/33456
+- Builds de llama.cpp con el parche: https://github.com/AEmotionStudio/llama.cpp-unlimited-svg
+- Fichero de licencia: LICENSE (en el repositorio de Hugging Face)

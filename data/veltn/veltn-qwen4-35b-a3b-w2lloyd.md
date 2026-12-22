@@ -2,97 +2,104 @@
 
 ## Resumen
 
-VELTN-Qwen4-35B-A3B-W2Lloyd es una cuantizacion agresiva a 2 bits del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) desarrollado por Qwen. La ficha la publica el usuario Veltn bajo el metodo propietario "W2-Lloyd ULTRA", que combina cuantizacion de 2 bits refinada por MSE, un 0,5 % de pesos salientes en mayor precision, LoRA de rango 8 e INT4 N-Gram. El resultado es un checkpoint de 26,46 GB (24,64 GiB), aproximadamente 4,30 veces menor que el modelo original en BF16 (unos 114 GB).
+VELTN-Qwen4-35B-A3B-W2Lloyd es una version cuantizada del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario Veltn. Se distribuye como un conjunto de 33 shards en formato `.npz` (con un manifiesto y un cargador Python propio, `veltn_loader.py`) que, segun el autor, ocupan 26,46 GB (24,64 GiB) frente a los 114 GB del modelo base en BF16, lo que supone una reduccion del 76,8 %. La ficha del repositorio declara que el modelo conserva una fidelidad de pesos del 96,52 % medida como similitud coseno, y que mantiene las capacidades multimodales (texto, imagen y video) y el contexto de 1M tokens del modelo base.
 
-El modelo conserva las capacidades multimodales del original: el pipeline declarado es image-text-to-text, por lo que acepta imagenes y texto como entrada. Qwen4 pertenece a la familia Qwen4 de Qwen, y este checkpoint mantiene la licencia Apache 2.0 del modelo base, lo que permite uso comercial sin restricciones adicionales conocidas.
+El modelo base es un MoE de Qwen con 35B parametros totales y 3B activos, al que el autor anade, segun sus propias cifras, 20B de parametros N-Gram y 2B de MTP (multi-token prediction), alcanzando 57B totales. La cuantizacion emplea un motor propietario denominado VELTN W2-Lloyd ULTRA, que el autor describe como de precision mixta adaptativa y libre de datos de calibracion.
 
-Su relevancia radica en que permite desplegar un MoE de 35 000 millones de parametros totales con un footprint de aproximadamente 26 GB, lo que lo acerca al rango de GPUs de consumo de gama alta (24 GB de VRAM) y reduce drasticamente los costes de memoria frente al BF16. La contrapartida es la perdida de precision inherente a los 2 bits y un ecosistema de carga poco comun (libreria `veltN_loader`).
+Es relevante para desarrolladores porque propone un formato de pesos alternativo al ecosistema GGUF/safetensors habitual, orientado a reducir el espacio en disco de modelos MoE grandes. Sin embargo, la ausencia de benchmarks publicados, de documentacion tecnica detallada del algoritmo de cuantizacion y de soporte en motores de inferencia estandar hace que deba tratarse como un artefacto experimental que requiere validacion independiente antes de cualquier uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (qwen4_moe), multimodal image-text-to-text |
-| Parametros totales | 35 000 millones (35B, segun el nombre del modelo) |
-| Parametros activos | 3 000 millones (3B, segun el sufijo A3B del nombre) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits (W2-Lloyd ULTRA: base 2-bit + 0,5 % salientes + LoRA rango 8 + INT4 N-Gram) |
-| Idiomas soportados | en, zh, fa |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (shards), cargados mediante `veltN_loader` |
+| Arquitectura | MoE de nueva generacion (next-gen MoE) multimodal, segun el autor |
+| Parametros totales | 57B (35B MoE + 20B N-Gram + 2B MTP, segun el autor) |
+| Parametros activos | 3B (por token, segun el autor) |
+| Longitud de contexto | 1M tokens (segun el autor) |
+| Tipos de cuantizacion | VELTN W2-Lloyd ULTRA (precision mixta adaptativa propietaria) |
+| Idiomas soportados | Ingles (en), chino (zh), persa (fa) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Shards `.npz` con manifiesto y cargador `veltn_loader.py`; exportacion a `.safetensors` mediante el cargador |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B es un transformer con arquitectura Mixture of Experts de 35 000 millones de parametros totales y 3 000 millones activos por token. Esta ficha no describe la arquitectura interna del modelo base ni su proceso de entrenamiento (tokens, composicion del dataset, RLHF/DPO), por lo que esos datos no estan disponibles en la informacion proporcionada.
+El modelo hereda la arquitectura del Qwen/Qwen4-35B-A3B: un transformer con mezcla de expertos (MoE) de 35B parametros totales y 3B activos por token, con soporte multimodal (texto, imagen y video) y una ventana de contexto declarada de 1M tokens. Sobre esa base, el autor anade modulos N-Gram (20B parametros) y MTP (2B parametros), aunque no se documenta en la informacion disponible como se integran en el grafo de computo ni que impacto tienen en la inferencia.
 
-La innovacion tecnica de esta ficha es el esquema de cuantizacion "W2-Lloyd ULTRA (2D + 3D Fused MoE)". Segun la model card, combina una base de 2 bits refinada por error cuadratico medio (MSE-Refined), un 0,5 % de pesos salientes conservados en mayor precision, adaptadores LoRA de rango 8 e INT4 N-Gram. El autor reporta una similitud coseno media global de 0,9652 frente al BF16 de origen y una mejora de la coseno del bloque W2 tras el "healing" de 0,9461 a 0,9471. Tambien publica una atestacion SHA3-256 del checkpoint. No se detalla si el proceso de cuantizacion incluyo calibracion con datos ni que conjunto de evaluacion se uso para calcular las metricas de coseno.
+La cuantizacion se realiza con el motor VELTN W2-Lloyd ULTRA, descrito por el autor como un esquema de precision mixta adaptativa con proteccion de valores atipicos y sensibilidad por tensor, recuperacion de error residual integrada y "guardrails" automaticos de calidad por tensor. El autor afirma que el proceso es "data-free" (sin dataset de calibracion) y que soporta de forma nativa shards MoE fusionados. No se dispone de informacion sobre el dataset de entrenamiento original del modelo base, ni sobre si hubo RLHF, DPO u otras etapas de alineamiento, ni sobre el numero de tokens de entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, heredados del modelo base Qwen4-35B-A3B.
-- Capacidad multimodal image-text-to-text: acepta imagenes y texto como entrada.
-- Soporte multilingue limitado a ingles, chino y persa (en, zh, fa), segun los metadatos.
-- Arquitectura MoE con 3B parametros activos, lo que reduce el coste computacional por token frente a un modelo denso de 35B.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, uso de agentes, modo de razonamiento extendido ni etiquetas think.
-- No se documentan capacidades de audio ni de generacion de imagenes.
+- Generacion de texto en ingles, chino y persa.
+- Procesamiento multimodal de imagen y video (pipeline declarado: `image-text-to-text`).
+- Razonamiento de contexto largo, con ventana declarada de 1M tokens.
+- Recuperacion mediante modulos N-Gram integrados en el modelo.
+- Prediccion multi-token (MTP) para acelerar la decodificacion, segun el autor.
+- Capacidades de codigo, matematicas y tool calling: no disponibles en la informacion proporcionada (no se documentan explicitamente).
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue en GPU de consumo de gama alta: con un footprint de 24,64 GiB, el checkpoint puede cargarse en tarjetas de 24 GB de VRAM (por ejemplo, RTX 4090) si se gestiona con cuidado la memoria de activaciones y el contexto, algo inviable con el BF16 de 114 GB.
-- Inferencia multimodal en entornos con presupuesto de memoria ajustado: al mantener el pipeline image-text-to-text, puede usarse para describir imagenes, responder preguntas sobre capturas o extraer informacion de documentos escaneados en servidores con menos de 32 GB de VRAM.
-- Procesamiento de texto en ingles y chino: el modelo cubre los dos idiomas mayoritarios de Qwen, por lo que es adecuado para tareas de generacion, resumen y clasificacion en esos idiomas.
-- Investigacion sobre cuantizacion extrema: el checkpoint sirve como referencia empirica para estudiar el impacto de 2 bits + LoRA rango 8 + 0,5 % de salientes en un MoE de 35B, dado que el autor publica metricas de coseno y atestacion criptografica.
-- Evaluacion comparativa de metodos de compresion: permite contrastar el esquema W2-Lloyd ULTRA frente a cuantizaciones GGUF Q2/Q3 o AWQ/GPTQ en el mismo modelo base.
-- Prototipado de asistentes con contexto multimodal en persa: es uno de los pocos checkpoints de la familia que declara soporte de persa junto a ingles y chino, util para pruebas de aplicaciones en ese idioma.
-- Servido en pipelines de investigacion con `veltN_loader`: la API de carga por shards permite integrar el modelo en scripts de evaluacion propios sin depender de los formatos estandar de Hugging Face.
+- Analisis de documentos extensos: la ventana declarada de 1M tokens permitiria procesar libros completos, expedientes o bases de codigo en una sola pasada, aunque la eficacia real a esa longitud no esta verificada.
+- Procesamiento de video e imagen en pipelines de vision por computador: el pipeline `image-text-to-text` y la modalidad de video declarada permiten generar descripciones, resumenes o respuestas sobre contenido visual.
+- Despliegue en entornos con VRAM limitada: con 26,46 GB de pesos, el modelo podria cargarse en GPUs de 48 GB (A6000, L40S) o, con offloading parcial, en GPUs de 24 GB, algo inviable con la version BF16 de 114 GB.
+- Prototipado de investigacion sobre cuantizacion: util para comparar la fidelidad coseno declarada (96,52 %) frente a otros esquemas de cuantizacion en tareas de evaluacion propias.
+- Atencion multilingue en ingles, chino y persa: adecuado para aplicaciones que requieran esos tres idiomas, aunque no se documenta calidad por idioma.
+- Archivado y distribucion de modelos grandes: el formato `.npz` fragmentado en 33 shards facilita la transferencia y el almacenamiento en repositorios con limites de tamano por fichero.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye metricas de fidelidad de la cuantizacion respecto al BF16 de origen:
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo reporta metricas de compresion y fidelidad de pesos, no de rendimiento en tareas:
 
-| Metrica | BF16 (HF) | VELTN W2-Lloyd ULTRA |
-|---|---|---|
-| Tamano total | ~114 GB | 26,46 GB (24,64 GiB) |
-| Ratio frente a FP16 | 1,00x | 4,30x |
-| Coseno W2 base -> tras healing | 1,0000 | 0,9461 -> 0,9471 |
-| Coseno medio global | 1,0000 | 0,9652 |
+| Metrica | Valor declarado |
+|---|---|
+| Huella en disco (medida) | 26,46 GB (24,64 GiB) |
+| Reduccion frente a BF16 (114 GB) | 76,8 % |
+| Factor de compresion frente a BF16 | 4,31x |
+| Reduccion frente a FP8 (60,2 GB) | 56,0 % |
+| Reduccion frente a INT4/MXFP4 (36 GB) | 26,5 % |
+| Fidelidad de pesos (coseno) | 96,52 % |
+| Compresion por shard MoE fusionado | 84,4 % (3,22 GB a 478 MB) |
 
 No hay datos de MMLU, HumanEval, GSM8K ni de evaluaciones multimodales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 24,64 GiB solo para pesos; hay que sumar la memoria de activaciones, cache KV y buffers de la libreria de carga, por lo que en la practica se recomienda al menos 32 GB de VRAM para contexto moderado.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX 6000 Ada 48 GB para un despliegue holgado; RTX 4090 24 GB solo con contexto corto y gestion cuidadosa de memoria.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB como la RTX 4090 o la RTX 3090, con margen muy reducido; no cabe en tarjetas de 16 GB o menos.
-- Opciones de despliegue: la model card solo documenta la libreria `veltN_loader` (`VeltnShardLoader`) para cargar los shards en PyTorch. No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: al menos 26,46 GB solo para pesos; con overhead de activaciones y cache KV para contexto largo, se recomienda un minimo de 32 GB y, para contexto de 1M tokens, varios cientos de GB de memoria o tecnicas de offloading.
+- GPUs recomendadas: A100 80 GB, H100 80 GB o L40S 48 GB para inferencia completa; A6000 48 GB como opcion de gama profesional.
+- GPU de consumo: no cabe en RTX 4090 (24 GB) sin offloading a CPU o cuantizacion adicional, ya que los pesos solos superan los 24 GB.
+- Opciones de despliegue: el repositorio solo distribuye un cargador propio (`veltn_loader.py`) que reconstruye shards a PyTorch FP16 o exporta a `.safetensors`. No hay soporte documentado en vLLM, llama.cpp, Ollama, TGI ni transformers estandar.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato y tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VELTN-Qwen4-35B-A3B-W2Lloyd | 35B totales / 3B activos | no disponible | 2 bits (W2-Lloyd ULTRA) | apache-2.0 | Hugging Face, libreria `veltN_loader` |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | BF16 | apache-2.0 | Hugging Face, ecosistema estandar |
-| Cuantizaciones GGUF Q2/Q3 de Qwen4 | 35B totales / 3B activos | no disponible | 2-3 bits | apache-2.0 | Hugging Face, llama.cpp |
-| Cuantizaciones AWQ/GPTQ de Qwen4 | 35B totales / 3B activos | no disponible | 4 bits | apache-2.0 | Hugging Face, vLLM/TGI |
+| VELTN-Qwen4-35B-A3B-W2Lloyd | 57B totales / 3B activos (segun el autor) | 1M | `.npz`, 26,46 GB | Apache 2.0 | Hugging Face, cargador propio |
+| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales / 3B activos | 1M | safetensors, 114 GB en BF16 | Apache 2.0 | Hugging Face, ecosistema estandar |
+| VELTN-K3-2.8T-W2Lloyd | 2,8T totales / 104B activos | no disponible | `.npz`, ~754 GB | no disponible | Hugging Face, mismo autor |
+| VELTN-Qwen3.5-397B-A17B-W2Lloyd | 397B totales / 17B activos | no disponible | `.npz`, ~122 GB | no disponible | Hugging Face, mismo autor |
 
-La comparativa se limita a variantes del mismo modelo base, ya que la informacion proporcionada no incluye otros modelos de la misma categoria con datos verificables.
+La comparativa con alternativas de cuantizacion estandar (GGUF Q2_K, AWQ, GPTQ) solo puede hacerse a partir de las afirmaciones del autor, que situa a VELTN entre un 26 % y un 51 % por debajo de las cuantizaciones de 4 bits en tamano. No hay datos independientes que confirmen esas cifras ni la fidelidad funcional resultante.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2 bits introduce degradacion de calidad: el autor reporta una coseno media de 0,9652 frente al BF16, lo que implica divergencia acumulada en tareas sensibles a precision.
-- El metodo W2-Lloyd ULTRA es propietario y no se detalla la calibracion ni el conjunto de evaluacion usado para las metricas de coseno.
-- El ecosistema de carga es poco comun: requiere la libreria `veltN_loader` y no se documenta soporte en vLLM, llama.cpp, Ollama ni TGI, lo que complica el despliegue en produccion.
-- Cobertura idiomatica limitada a ingles, chino y persa; no se declara soporte de castellano.
-- No hay benchmarks publicados de tareas (MMLU, HumanEval, GSM8K, evaluaciones multimodales), por lo que el rendimiento real en tareas no esta verificado.
-- Riesgo de alucinacion no cuantificado en la informacion disponible.
-- Sesgos conocidos del modelo base no documentados en la ficha.
-- El repositorio tiene 0 descargas y 2 likes en el momento de la consulta, lo que indica una validacion comunitaria practicamente nula.
-- Aunque la licencia es Apache 2.0, conviene verificar la licencia y condiciones del modelo base Qwen/Qwen4-35B-A3B antes de uso comercial.
-- El tamano del repo (57,1 GB) es mayor que el footprint declarado (26,46 GB), probablemente por incluir versiones o ficheros adicionales; hay que revisar el contenido antes de descargar.
+- No se han publicado benchmarks de tareas (razonamiento, codigo, matematicas, vision), por lo que la calidad real del modelo cuantizado frente al base es desconocida.
+- La fidelidad de pesos del 96,52 % (coseno) es una metrica agregada que no garantiza el mantenimiento del rendimiento en tareas concretas; una perdida del 3,5 % en pesos puede traducirse en degradaciones mayores en generacion.
+- El formato `.npz` y el cargador `veltn_loader.py` son propietarios y no estan integrados en vLLM, llama.cpp, Ollama, TGI ni transformers; el despliegue en produccion requeriria desarrollar integraciones propias.
+- El motor de cuantizacion VELTN W2-Lloyd ULTRA es propietario y no se documenta su algoritmo, lo que impide auditar el proceso de compresion.
+- El autor anade 20B de parametros N-Gram y 2B de MTP sobre el modelo base; no se explica como se entrenaron ni como afectan a la inferencia, y no hay verificacion independiente de esas cifras.
+- Los idiomas soportados se limitan a ingles, chino y persa; el rendimiento en castellano no esta documentado ni garantizado.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; es esperable un comportamiento similar al del modelo base, pero sin datos.
+- Sesgos conocidos: no documentados.
+- Aunque la licencia es Apache 2.0, el uso comercial del cargador y del motor propietario puede estar sujeto a condiciones no detalladas en la informacion disponible; conviene revisar el fichero LICENSE y los terminos del proyecto VELTN.
+- El repositorio tiene un numero muy bajo de descargas (270) y likes (2), y fue creado en diciembre de 2026; se trata de un artefacto reciente y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Veltn/VELTN-Qwen4-35B-A3B-W2Lloyd
+- Repositorio Hugging Face: https://huggingface.co/Veltn/VELTN-Qwen4-35B-A3B-W2Lloyd
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- VELTN-K3-2.8T-W2Lloyd: https://huggingface.co/Veltn/VELTN-K3-2.8T-W2Lloyd
+- VELTN-GLM-5.3-753B-W2Lloyd: https://huggingface.co/Veltn/VELTN-GLM-5.3-753B-W2Lloyd
+- VELTN-Qwen3.5-397B-A17B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen3.5-397B-A17B-W2Lloyd
+- VELTN-Qwen3.8-2.4T-A95B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen3.8-2.4T-A95B-W2Lloyd
+- VELTN-K3.1-Pro-2.8T-W2Lloyd: https://huggingface.co/Veltn/VELTN-K3.1-Pro-2.8T-W2Lloyd

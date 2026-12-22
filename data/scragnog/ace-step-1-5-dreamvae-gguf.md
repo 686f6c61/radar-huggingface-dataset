@@ -2,87 +2,91 @@
 
 ## Resumen
 
-Ace-Step-1.5-DreamVAE-GGUF es una conversión a formato GGUF del decodificador DreamVAE de daydreamlive, empaquetado como VAE intercambiable para el proyecto HOT-Step-CPP. Se trata de un componente de audio, no de un modelo de lenguaje: sustituye el decodificador original de ACE-Step 1.5 por una versión más pequeña y rápida que opera sobre los latentes del mismo modelo.
+Ace-Step-1.5-DreamVAE-GGUF es un paquete de pesos en formato GGUF que contiene el decodificador DreamVAE, un VAE (autoencoder variacional) alternativo para los latentes del modelo de generacion de audio ACE-Step 1.5. Lo publica el usuario scragnog como conversion del modelo original daydreamlive/DreamVAE (licencia Apache-2.0) para su uso como VAE intercambiable en el motor HOT-Step-CPP.
 
-El repositorio incluye un único archivo `vae-DreamVAE-F32.gguf` con los pesos del decodificador DreamVAE en precisión F32 sin modificar. El codificador se mantiene byte a byte del ACE-Step 1.5 original, de modo que el archivo funciona en cualquier punto donde se cargue un VAE, incluidas las tareas de cover y restyle.
+El paquete incluye un unico fichero, `vae-DreamVAE-F32.gguf`, con los pesos del decodificador DreamVAE en precision F32 sin modificar y el codificador original de ACE-Step 1.5 copiado byte a byte, de modo que puede cargarse en cualquier punto donde se espere un VAE, incluidas las tareas de cover y restyle. Su relevancia es practica: reduce el coste de decodificacion del VAE respecto al decodificador estandar de ACE-Step 1.5, con una mejora medida de entre 1,29x y 1,42x en velocidad de decodificacion y una fidelidad de 67,6 dB SNR frente al decodificador PyTorch original.
 
-Su relevancia es práctica: permite acelerar la fase de decodificación de audio en pipelines de generación musical con ACE-Step 1.5 dentro de HOT-Step-CPP, con una ganancia medida de 1,29x a 1,42x frente al decodificador estándar. El autor advierte de que no se ha realizado ninguna prueba de escucha, por lo que la variante es opcional y nunca la predeterminada.
+No es un modelo de lenguaje ni un generador de audio completo: es un componente auxiliar (VAE) de unos 136 millones de parametros cuyo proposito es convertir latentes en audio durante la inferencia de ACE-Step 1.5. El repositorio ocupa 0,4 GB y tiene un uso muy limitado en el Hub (225 descargas, 0 likes).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decodificador VAE para latentes de ACE-Step 1.5 (no disponible el detalle interno) |
-| Parametros totales | 135.971.458 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica, modelo de audio) |
-| Tipos de cuantizacion | F32 (unico archivo publicado) |
-| Idiomas soportados | no disponible (no aplica) |
+| Arquitectura | VAE (autoencoder variacional) para latentes de audio; decodificador DreamVAE + codificador original de ACE-Step 1.5 |
+| Parametros totales | 135.971.458 (segun metadatos del Hub) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no aplica / no disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | F32 (unico fichero publicado: `vae-DreamVAE-F32.gguf`) |
+| Idiomas soportados | no disponible (modelo de audio, no de texto) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VAE (autoencoder variacional) orientado a audio que actúa como decodificador de los latentes producidos por ACE-Step 1.5. El repositorio no documenta la arquitectura interna del decodificador DreamVAE ni los datos de entrenamiento empleados por daydreamlive para producirlo.
+El modelo base es DreamVAE, desarrollado por daydreamlive, descrito por el autor como un decodificador mas pequeno y rapido para los latentes de ACE-Step 1.5. La conversion a GGUF mantiene el decodificador en F32 sin alteraciones y conserva el codificador estandar de ACE-Step 1.5 copiado byte a byte, lo que garantiza compatibilidad con cualquier flujo que cargue un VAE (incluidos cover y restyle).
 
-La innovación relevante es el empaquetado: el decodificador DreamVAE se convierte a GGUF en F32 mediante el script `engine/tools/convert-dreamvae.py` del repositorio HOT-Step-CPP, mientras que el codificador se conserva idéntico al de ACE-Step 1.5. El autor reporta una relación señal-ruido de 67,6 dB frente al decodificador PyTorch original sobre los mismos latentes, y una decodificación entre 1,29x y 1,42x más rápida que el decodificador estándar. El hash SHA-256 del `model.safetensors` original empieza por `41141656` y el del archivo de salida es `b4bd7a442db369f6aeb22394ba3235d29adde096c1d6936fbcbd6c81ffdef43d` (375.350.304 bytes).
+No se dispone de informacion sobre la arquitectura interna detallada del VAE, el dataset de entrenamiento, el numero de tokens o clips de audio utilizados, ni sobre si hubo tecnicas de ajuste fino o alineacion. El autor reporta dos comprobaciones tecnicas: 67,6 dB de SNR frente al decodificador PyTorch upstream sobre los mismos latentes, y una velocidad de decodificacion VAE entre 1,29x y 1,42x superior al decodificador estandar. El autor advierte ademas que esta cifra queda muy por debajo de la publicitada por upstream con TensorRT y que no se ha realizado ninguna prueba de escucha subjetiva.
 
 ## Capacidades
 
-- Decodificación de latentes de audio de ACE-Step 1.5 a forma de onda.
-- Compatibilidad como VAE intercambiable en HOT-Step-CPP, incluidas las tareas de cover y restyle.
-- Codificación mediante el codificador original de ACE-Step 1.5, conservado byte a byte.
-- No es un modelo de lenguaje: no genera texto, no razona, no soporta tool calling ni agentes.
-- No dispone de capacidades multilingües ni de modo de razonamiento.
+- Decodificacion de latentes de audio a forma de onda para el pipeline de ACE-Step 1.5.
+- Codificacion de audio a latentes mediante el codificador original de ACE-Step 1.5, habilitando tareas de cover y restyle.
+- Funciona como VAE intercambiable (drop-in) en HOT-Step-CPP y en cualquier cargador que espere un VAE.
+- No realiza generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling, function calling ni comportamiento de agente.
+- No tiene capacidades multilingues (es un componente de audio, no un modelo de lenguaje).
+- No dispone de modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Generación musical con ACE-Step 1.5 en HOT-Step-CPP: sustituir el decodificador estándar por este GGUF para reducir el tiempo de la fase de decodificación entre un 29 % y un 42 % según la medición del autor.
-- Pipelines de audio en C++ con GGUF: integrar el decodificador en entornos donde el formato GGUF simplifica la carga de pesos respecto a safetensors.
-- Tareas de cover y restyle: al conservar el codificador original, el archivo puede usarse en los flujos que requieren codificar audio de entrada y decodificar latentes resultantes.
-- Evaluación comparativa de decodificadores: emplear el archivo como variante opcional para medir fidelidad (67,6 dB SNR) y velocidad frente al decodificador estándar en un mismo conjunto de latentes.
-- Prototipado de bajo consumo: el empaquetado en F32 de un decodificador más pequeño que el original facilita pruebas en máquinas con recursos limitados.
-- Verificación de integridad en producción: los hashes publicados permiten validar que el archivo cargado corresponde exactamente a la conversión documentada.
+- Decodificacion acelerada en HOT-Step-CPP: sustituir el VAE estandar por `vae-DreamVAE-F32.gguf` para reducir el tiempo de decodificacion entre 1,29x y 1,42x en cada generacion de audio, manteniendo 67,6 dB de SNR respecto al decodificador PyTorch.
+- Tareas de cover y restyle: al incluir el codificador original de ACE-Step 1.5 copiado byte a byte, el paquete puede usarse en flujos que requieren codificar audio de entrada y no solo decodificar latentes.
+- Despliegue en entornos con recursos limitados: al ser un unico fichero GGUF de 0,4 GB en F32, simplifica la distribucion del VAE junto con el resto de pesos GGUF del pipeline.
+- Integracion en pipelines de generacion musical local: cargar el VAE solo cuando el usuario lo selecciona o cuando es el unico VAE instalado, segun el comportamiento descrito por el autor.
+- Evaluacion comparativa de decodificadores: usar el fichero como referencia F32 para medir SNR y velocidad frente al decodificador estandar de ACE-Step 1.5 en un mismo conjunto de latentes.
+- Reproducibilidad de conversiones: el script `engine/tools/convert-dreamvae.py` del repositorio HOT-Step-CPP permite regenerar el GGUF a partir del `model.safetensors` upstream (sha256 que empieza por `41141656`).
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que no es un modelo de lenguaje. El autor reporta las siguientes metricas especificas:
+
 | Metrica | Valor |
 |---|---|
-| SNR frente al decodificador PyTorch original | 67,6 dB |
-| Velocidad de decodificación frente al decodificador estándar | 1,29x a 1,42x |
-| Prueba de escucha | no realizada |
-
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. El autor señala que la cifra de velocidad está muy por debajo de la publicada por el upstream con TensorRT.
+| SNR frente al decodificador PyTorch upstream | 67,6 dB |
+| Aceleracion de decodificacion VAE | 1,29x a 1,42x frente al decodificador estandar |
+| Prueba de escucha subjetiva | no realizada |
+| Comparacion con cifra TensorRT upstream | muy por debajo, segun el autor |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo pesa 375.350.304 bytes (aproximadamente 0,35 GB) en F32; la VRAM necesaria para inferencia no está documentada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; por el tamaño del archivo es plausible en GPUs de consumo, pero no hay datos que lo confirmen.
-- Opciones de despliegue: HOT-Step-CPP (repositorio del autor); no se documentan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje.
-- Latencia y throughput: no disponibles en términos absolutos; solo se reporta la mejora relativa de 1,29x a 1,42x.
+- VRAM estimada: no disponible de forma explicita; el fichero GGUF ocupa parte de los 0,4 GB del repositorio y los pesos suman 135.971.458 parametros en F32 (aproximadamente 0,5 GB en memoria si se cargan completos en F32).
+- GPU recomendadas: no disponible; al ser un VAE de ~136 M de parametros, es previsible que quepa en GPUs consumer, pero el autor no publica requisitos.
+- Cabe en GPU consumer: previsiblemente si, por tamano, aunque no hay confirmacion en la informacion disponible.
+- Opciones de despliegue: HOT-Step-CPP (motor para el que se empaqueta); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: unica referencia la aceleracion relativa de 1,29x a 1,42x en decodificacion VAE frente al decodificador estandar; no hay cifras absolutas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Ace-Step-1.5-DreamVAE-GGUF | Decodificador VAE de audio | 135.971.458 | GGUF (F32) | Apache-2.0 | Conversion de DreamVAE para HOT-Step-CPP |
-| daydreamlive/DreamVAE | Decodificador VAE de audio | no disponible | safetensors | Apache-2.0 | Modelo base upstream |
-| Decodificador estandar de ACE-Step 1.5 | Decodificador VAE de audio | no disponible | no disponible | no disponible | Referencia de velocidad y fidelidad |
+| Ace-Step-1.5-DreamVAE-GGUF (este) | 135.971.458 | no aplica | 67,6 dB SNR; 1,29x-1,42x mas rapido que el decodificador estandar | Apache-2.0 | GGUF en Hugging Face |
+| daydreamlive/DreamVAE (upstream) | no disponible | no aplica | Referencia PyTorch; el autor reporta cifra TensorRT superior | Apache-2.0 | Hugging Face |
+| Decodificador VAE estandar de ACE-Step 1.5 | no disponible | no aplica | Base de comparacion (1x) | no disponible | incluido en ACE-Step 1.5 |
 
 ## Limitaciones y advertencias
 
-- No se ha realizado ninguna prueba de escucha; la calidad perceptual del audio decodificado no está validada.
-- El autor lo marca como variante opcional y nunca predeterminada.
-- La mejora de velocidad reportada (1,29x a 1,42x) es muy inferior a la cifra publicada por el upstream con TensorRT.
-- Solo se publica una cuantización en F32; no hay versiones cuantizadas de menor precisión.
-- El repositorio tiene 0 descargas y 0 likes, y no se documentan idiomas ni pipeline.
-- Es un componente de audio, no un modelo de lenguaje: no debe evaluarse con criterios de LLM.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base daydreamlive/DreamVAE.
+- No se ha realizado prueba de escucha subjetiva; la calidad percibida del audio decodificado no esta validada.
+- La aceleracion reportada (1,29x-1,42x) queda muy por debajo de la cifra publicitada por upstream con TensorRT, segun el propio autor.
+- El paquete es opcional en HOT-Step-CPP: solo se usa si el usuario lo selecciona o si es el unico VAE instalado.
+- Solo se publica una cuantizacion (F32); no hay versiones F16, Q8 ni Q4.
+- El codificador no es DreamVAE sino el de ACE-Step 1.5 copiado byte a byte; no debe asumirse una mejora en la codificacion.
+- No hay informacion sobre sesgos, riesgos de alucinacion (no aplica a un VAE) ni limitaciones de idioma.
+- La licencia Apache-2.0 permite uso comercial, pero se heredan las condiciones del modelo base daydreamlive/DreamVAE.
+- El repositorio tiene un uso muy bajo (225 descargas, 0 likes) y fue creado y actualizado el mismo dia (2026-12-18), por lo que no hay historial de validacion comunitaria.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/scragnog/Ace-Step-1.5-DreamVAE-GGUF
 - Modelo base DreamVAE: https://huggingface.co/daydreamlive/DreamVAE
 - Repositorio HOT-Step-CPP: https://github.com/scragnog/HOT-Step-CPP
-- Script de conversión: https://github.com/scragnog/HOT-Step-CPP/blob/master/engine/tools/convert-dreamvae.py
+- Script de conversion: https://github.com/scragnog/HOT-Step-CPP/blob/master/engine/tools/convert-dreamvae.py

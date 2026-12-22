@@ -2,103 +2,121 @@
 
 ## Resumen
 
-Nassila Sanad 7B es un ajuste fino (fine-tuning) del modelo base `inception42/Jais-3-7B`, desarrollado por el usuario QinEmPeRoR93, orientado a una tarea muy concreta: la verificacion (grounding) de afirmaciones extraidas de un manuscrito frente a extractos literales de fuentes, en ingles y arabe. El modelo no es un asistente generalista, sino un componente especializado dentro de la aplicacion Nassila (version 2.2.0 o superior), donde descompone un pasaje en afirmaciones atomicas y devuelve JSON estricto con citas textuales, justificacion y veredicto.
+Nassila Sanad 7B es un modelo de lenguaje causal especializado en *grounding* académico de texto completo, desarrollado por el usuario QinEmPeRoR93 y afinado sobre el modelo base inception42/Jais-3-7B (arquitectura k2-horizon, licencia Apache-2.0). Su función es concreta: dado un fragmento de manuscrito y extractos literales de las fuentes citadas, descompone el pasaje en afirmaciones atómicas, extrae citas textuales que las respaldan o contradicen, genera una justificación semántica de una frase y emite veredictos calibrados en JSON estricto bajo el contrato `sanad-grounding-v1`.
 
-El checkpoint publicado es FT-7L (v131), resultado de fusionar un LoRA en `bfloat16` sobre la arquitectura `k2-horizon` de Jais-3-7B. Se distribuye exclusivamente en formato GGUF cuantizado para `llama.cpp`, con variantes desde BF16 (16,77 GiB) hasta Q4_K_M (5,21 GiB), y esta disenado para funcionar en local sin dependencia de APIs externas. Su relevancia actual radica en que cubre un nicho poco atendido: verificacion academica bilingue con salida estructurada y sin tokens de razonamiento intermedios.
+El modelo está pensado como pieza final de verificación antes del envío de un manuscrito, ejecutándose de forma local para evitar subir borradores no publicados a APIs en la nube. Es bilingüe inglés-arábico con paridad declarada entre ambos idiomas, y se distribuye en formato GGUF para llama.cpp (a partir de la versión b13432 / v1.2.0). Los veredictos finales del pasaje los calcula código determinista externo (`grounding-llm.ts`), no el modelo.
+
+Con 9.0B parámetros totales (8.999.178.240), la versión cuantizada Q6_K ocupa 6,89 GiB y la Q5_K_M 6,02 GiB, lo que permite ejecutarlo en portátiles con 8 GB de VRAM. El autor reporta que supera a generalistas open-weight de hasta 4,5 veces más tamaño en *grounding* árabe a ciegas y que cierra las etiquetas think en el primer token, sin sobrecoste de razonamiento.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer `k2-horizon` (base Jais-3-7B, LoRA fusionado en bfloat16) |
-| Parametros totales | 8.999.178.240 (~9B segun metadatos del Hub; el autor lo denomina 7B) |
+| Arquitectura | Causal Language Model basado en `K2HorizonForCausalLM` (k2-horizon) de inception42/Jais-3-7B |
+| Parametros totales | 8.999.178.240 (9,0B, tier 7B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue usa `--ctx-size 8192` |
-| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M (Q3_K_M y Q2_K evaluados y descartados) |
-| Idiomas soportados | Ingles (en) y arabe (ar) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (libreria `llama.cpp`) |
+| Longitud de contexto | no disponible en la información proporcionada (el entrenamiento usó `max_seq_length=2560`) |
+| Tipos de cuantizacion | GGUF: Q6_K (6,89 GiB), Q5_K_M (6,02 GiB), Q8_0 (usado en benchmarks); Safetensors bfloat16 en el repo `nassila-sanad-7b-unquant` |
+| Idiomas soportados | Inglés (`en`) y árabe (`ar`) únicamente |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (repositorio principal) y Safetensors bfloat16 (repo unquant) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `inception42/Jais-3-7B`, un transformer de la familia Jais-3 con arquitectura `k2-horizon`, soportada de forma nativa en `llama.cpp` a partir de builds recientes (>= b13432 / v1.2.0+, PR #29535). Sobre ese base se aplico un ajuste fino con LoRA en `bfloat16` que fue fusionado en los pesos finales, dando lugar al checkpoint FT-7L (v131). La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo parte de inception42/Jais-3-7B, un transformer causal de la familia k2-horizon con 9,0B parámetros. El ajuste fino corresponde a la etapa FT-7L (v131): QLoRA nativo en bfloat16 fusionado mediante `PeftModel.merge_and_unload(safe_merge=True)`. El conjunto de entrenamiento consta de 2.606 filas bilingües adjudicadas por el propietario (1.719 en inglés y 887 en árabe), verificadas contra scripts de control de contaminación y de puertas de entrenamiento en árabe, con 0 colisiones léxicas detectadas.
 
-La innovacion tecnica principal es de caracter conductual mas que arquitectonico: el modelo fue entrenado para cerrar inmediatamente la etiqueta think y emitir JSON puro desde el primer byte, con cero tokens de razonamiento intermedio. Segun el autor, esto produce una tasa de parseo estricto de 1.000 bajo `llama-server --jinja`. Ademas, el modelo incorpora la plantilla Jinja de `k2-horizon`, por lo que no requiere el workaround de `--chat-template-file` que si necesitaba el predecesor `nassila-sanad-9b` basado en Qwen3.5. El contrato de salida se denomina `sanad-grounding-v1` e incluye los campos `claim`, `hasNumericClaim`, `sourceQuotes`, `rationale`, `verdict` y `overallVerdict`.
+La función de pérdida se aplica solo sobre las respuestas del asistente (`--assistant-only-loss`) con descarte en desbordamiento (`--on-overflow drop`) y longitud máxima de secuencia de 2.560 tokens, de modo que no se truncan respuestas JSON por la derecha. El contrato de salida `sanad-grounding-v1` incluye `claims[]` atómicos, `hasNumericClaim`, `sourceQuotes[]` literales, `rationale[]` de una frase, `verdict`, `overallVerdict` y `overallRationale[]`. Una innovación destacada es que el modelo está afinado para cerrar las etiquetas think en el primer token, con 0 tokens de razonamiento y una tasa de parseo JSON estricto de 1.000.
 
 ## Capacidades
 
-- Descomposicion de pasajes en afirmaciones atomicas y verificacion frente a extractos de fuente literales.
-- Generacion de JSON estricto conforme al esquema `sanad-grounding-v1` desde el primer token, sin tokens de razonamiento.
-- Veredictos por afirmacion: `supported`, `weak`, `contradicted`, `not_in_source`, `insufficient_evidence`.
-- Deteccion de afirmaciones numericas mediante el campo `hasNumericClaim`.
-- Extraccion de citas textuales (`sourceQuotes`) y justificacion de una frase (`rationale`).
-- Soporte bilingue ingles-arabe, primera release bilingue de la familia Sanad.
-- Compatibilidad con endpoints OpenAI a traves de `llama-server`, LM Studio u Ollama.
-- No se documentan capacidades de vision, audio, tool calling generico ni agentes multi-paso; el modelo esta disenado para una unica tarea estructurada.
+- Descomposición de pasajes académicos en afirmaciones factuales atómicas.
+- Extracción de citas textuales de respaldo o contradicción a partir de extractos de fuentes.
+- Generación de justificaciones semánticas de una frase por afirmación.
+- Asignación de veredictos calibrados por afirmación y veredicto global del pasaje.
+- Salida en JSON estricto bajo el contrato `sanad-grounding-v1`, sin tokens de razonamiento.
+- Procesamiento bilingüe inglés y árabe con paridad declarada, incluida normalización de dígitos arábigo-índicos (٠–٩ / ۰–۹) en las guardas numéricas del código verificador.
+- Detección de contradicciones numéricas entre afirmación y fuente.
+- Modo conversacional declarado en los metadatos del Hub.
+- No dispone de visión, audio ni tool calling según la información disponible.
 
 ## Casos de uso
 
-- Verificacion de manuscritos academicos: el modelo recibe un pasaje y los extractos de las fuentes citadas, y devuelve por cada afirmacion un veredicto con la cita literal que la respalda o la contradice. Es adecuado porque su salida JSON encaja directamente en pipelines de revision editorial.
-- Revision de articulos en arabe: es la primera release bilingue de Sanad y mantiene una tasa de falsos positivos del 0,00% en arabe con Q6_K segun el autor, lo que lo hace util para publicaciones arabofonas.
-- Control de calidad en editoriales cientificas: integrado en Nassila 2.2.0+, el verificador deterministico (`grounding-llm.ts`) consume la salida del modelo y decide el estado final del pasaje (`pass`, `warn`, `insufficient_evidence`).
-- Deteccion de afirmaciones numericas no respaldadas: el campo `hasNumericClaim` permite filtrar automaticamente cifras o datos cuantitativos que no aparecen en las fuentes.
-- Despliegue local en entornos con requisitos de privacidad: al ser GGUF y ejecutarse con `llama.cpp`, el manuscrito y las fuentes no salen de la maquina, algo relevante para material no publicado.
-- Auditoria de tesis y trabajos de fin de master: el modelo puede procesar capitulos completos por pasajes y generar un informe estructurado de afirmaciones no sustentadas.
-- Integracion en herramientas de escritura academica: mediante la API compatible con OpenAI de `llama-server`, se puede conectar a editores o plugins que consulten la verificacion mientras el autor redacta.
+- Verificación pre-envío de manuscritos académicos: el modelo recibe un pasaje y los extractos literales de las fuentes citadas y devuelve veredictos por afirmación en JSON, de modo que el autor puede revisar cada cita antes de enviar el artículo sin subir borradores no publicados a servicios en la nube.
+- Control de integridad de citas en revisión por pares: un editor o revisor puede pasar cada párrafo del manuscrito junto con los PDF de referencia para localizar afirmaciones no respaldadas o contradichas, con citas textuales verificables por código determinista.
+- Auditoría de tesis doctorales en árabe e inglés: la paridad bilingüe y la normalización de dígitos arábigo-índicos permiten comprobar afirmaciones numéricas y citas en manuscritos escritos en cualquiera de los dos idiomas con el mismo contrato de salida.
+- Integración en pipelines de revisión editorial: al emitir JSON estricto con tasa de parseo 1.000 y latencia mediana de 2,32 s en RTX 6000 Ada, el modelo puede encadenarse a un verificador determinista (`grounding-llm.ts`) que comprueba cada subcadena de cita y rechaza promociones a `pass` de salidas no parseadas.
+- Despliegue local en portátiles de investigación: las cuantizaciones Q5_K_M (6,02 GiB) y Q6_K (6,89 GiB) caben en equipos con 8 GB de VRAM, lo que permite ejecutar la verificación completa offline en el propio ordenador del investigador.
+- Detección de contradicciones numéricas en informes técnicos: el campo `hasNumericClaim` y las guardas numéricas permiten señalar cifras que no coinciden con la fuente citada, útil en informes con datos experimentales.
+- Evaluación comparativa de modelos de grounding: el contrato `sanad-grounding-v1` y los scripts de evaluación publicados permiten reproducir los benchmarks del autor frente a modelos generalistas en el mismo hardware y precisión.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una tabla de evaluacion oficial con 3 semillas (42, 43, 44) bajo el contrato `sanad-grounding-v1` (`temperature=0.2`, `max_tokens=2048`), pero la informacion proporcionada esta truncada y solo se ven las cabeceras de columna (`Parse`, `Verdict`, `Passage Status`, `Quote Validity`, `Pass Recall`, `False Pass`, `False Supported`, `Copied Claims`) sin los valores numericos de la mayoria de celdas.
+Resultados declarados por el autor con GGUF Q8_0, `llama-server --jinja` v1.2.0, `temperature=0.2`, `seed=42`, prompt de producción y evaluadores idénticos (`guards=False`):
 
-Datos numericos explicitos que si aparecen en el texto de la model card:
+| Metrica | Resultado |
+|---|---|
+| Precisión de veredictos por afirmación (árabe, 3 semillas) | 90,7% |
+| Estado de pasaje (árabe) | 92,3% |
+| Citas textuales (árabe) | 100,0% |
+| Falsos positivos de respaldo (árabe) | 0 / 597 |
+| Docling Clean (inglés) | 99,5% |
+| EN v3 Gate (inglés) | 97,9% |
+| EN Compound (inglés) | 95,7% |
+| Parseo JSON estricto | 1.000 |
+| Tokens de razonamiento | 0 |
+| Latencia mediana (RTX 6000 Ada) | 2,32 s (~150 tok/fila) |
 
-| Metrica | Valor | Contexto |
+Comparación en grounding árabe a ciegas frente a modelos base y generalistas (misma precisión Q8_0):
+
+| Modelo | Diferencia frente a Sanad 7B | Tasa de falsos soportes |
 |---|---|---|
-| Parseo estricto JSON | 1.000 | Con `llama-server --jinja`, 0 tokens de razonamiento |
-| Tasa de falsos positivos en arabe (Q6_K) | 0,00% | Cuantizacion recomendada |
-| Veredicto en arabe (Q6_K) | 0,902 | — |
-| Precision de pasaje en arabe (Q5_K_M) | 0,929 | Falsos positivos 0,50% |
-| Precision en ingles (Q4_K_M) | 0,975 | Falsos positivos en arabe 2,51% |
-| Falsos positivos en arabe (Q3_K_M) | 9,05% | Cuantizacion descartada |
-| Division multi-afirmacion en arabe | 0,945 → 0,024 | Colapso con Q3_K_M |
-| Puerta ciega en arabe | 10/10 barras superadas | 3 semillas |
+| Jais-3-7B (stock) | -12,4 pp | 22x-99x mayor |
+| Jais-3-32B | -17,8 pp | 22x-99x mayor |
+| Qwen3.5-9B | -22,7 pp | 22x-99x mayor |
+| Gemma-4-12B-it | -22,8 pp | 22x-99x mayor |
+| Fanar-2-27B | -30,2 pp | 22x-99x mayor |
+| Fanar-1-9B | -42,2 pp | 22x-99x mayor |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, ya que el modelo esta especializado en grounding y no en tareas generales.
+El autor indica además que Sanad 7B es 4,3 veces más rápido que Jais-3-32B stock y que no requiere plantilla de chat personalizada. No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: BF16 16,77 GiB (24 GB de VRAM o 32 GB de RAM); Q8_0 8,92 GiB (12 GB+ VRAM); Q6_K 6,89 GiB (10 GB VRAM, 12-16 GB RAM); Q5_K_M 6,02 GiB (8 GB VRAM); Q4_K_M 5,21 GiB (8 GB VRAM, 8-12 GB RAM).
-- GPU recomendadas: el autor indica que BF16 cabe en 24 GB de VRAM (por ejemplo RTX 4090, A10G o L4 de 24 GB); Q8_0 en 12 GB o mas; Q6_K en 10 GB; Q5_K_M y Q4_K_M en 8 GB (RTX 3070, RTX 4060 Ti, etc.).
-- Cabe en GPU de consumo: si, desde 8 GB de VRAM con Q5_K_M o Q4_K_M; para trabajo intensivo en arabe se recomienda Q6_K.
-- Opciones de despliegue: `llama-server` (recomendado, con `--jinja -fa on`), LM Studio y Ollama. Es necesario un build de `llama.cpp` con soporte para `k2-horizon` (>= b13432 / v1.2.0+, PR #29535).
-- Latencia y throughput: no disponible.
-- Tamano total del repositorio en el Hub: 47,0 GB (incluye todas las cuantizaciones).
+- VRAM estimada: 6,02 GiB para Q5_K_M, 6,89 GiB para Q6_K y aproximadamente 9,5 GiB para Q8_0 (pesos más overhead de contexto).
+- GPU recomendadas: RTX 6000 Ada para la latencia medida (2,32 s mediana); cualquier GPU con 8 GB o más de VRAM para Q5_K_M y Q6_K.
+- Compatibilidad con GPU de consumo: sí, en portátiles y tarjetas con 8 GB de VRAM usando Q5_K_M o Q6_K.
+- Opciones de despliegue: llama.cpp (mainline >= b13432 / v1.2.0) mediante `llama-server --jinja`; el repositorio declara compatibilidad con endpoints.
+- Latencia y throughput: 2,32 s de latencia mediana y ~150 tokens por fila en RTX 6000 Ada con Q8_0; 4,3 veces más rápido que Jais-3-32B stock según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en grounding árabe | Licencia | Formato |
 |---|---|---|---|---|---|
-| Nassila Sanad 7B (este) | ~9B (metadatos) | no disponible (ejemplo con 8192) | Grounding academico bilingue EN/AR, salida JSON estricta | Apache 2.0 | GGUF en Hugging Face |
-| Nassila Sanad 9B (FT-6, v119) | ~9B (base Qwen3.5) | no disponible | Grounding solo en ingles; requiere `--chat-template-file` | no disponible en la informacion | Referenciado en la model card |
-| Jais-3-7B (base) | ~7B | no disponible | Modelo base arabe-ingles de proposito general | no disponible en la informacion | Hugging Face (`inception42/Jais-3-7B`) |
+| Nassila Sanad 7B | 9,0B | no disponible | Referencia (90,7% veredictos) | Apache-2.0 | GGUF, Safetensors |
+| Jais-3-7B (stock) | ~9,0B | no disponible | -12,4 pp | Apache-2.0 | Safetensors, GGUF |
+| Jais-3-32B | 32B | no disponible | -17,8 pp | no disponible | no disponible |
+| Qwen3.5-9B | 9B | no disponible | -22,7 pp | no disponible | no disponible |
+| Gemma-4-12B-it | 12B | no disponible | -22,8 pp | no disponible | no disponible |
+| Fanar-2-27B | 27B | no disponible | -30,2 pp | no disponible | no disponible |
+| Fanar-1-9B | 9B | no disponible | -42,2 pp | no disponible | no disponible |
 
-La comparativa con otros modelos de grounding fuera de la familia Nassila no esta disponible en la informacion proporcionada.
+Los modelos comparados son generalistas evaluados bajo el mismo contrato `sanad-grounding-v1` y a la misma precisión Q8_0; las diferencias se miden en puntos porcentuales de precisión en grounding árabe a ciegas.
 
 ## Limitaciones y advertencias
 
-- El modelo esta especializado en una unica tarea (grounding de afirmaciones); no es adecuado como asistente generalista ni para generacion de codigo o matematicas.
-- Solo soporta ingles y arabe; no se documenta cobertura de otros idiomas.
-- La cuantizacion Q3_K_M degrada gravemente el rendimiento en arabe (falsos positivos del 9,05% y colapso de la division multi-afirmacion de 0,945 a 0,024); el autor la excluye explicitamente.
-- Con Q4_K_M la tasa de falsos positivos en arabe sube al 2,51%, por lo que se recomienda Q6_K o Q5_K_M para trabajo en arabe.
-- El estado final del pasaje no lo decide el modelo, sino el verificador deterministico de Nassila (`grounding-llm.ts`); usarlo aislado sin ese verificador puede alterar el comportamiento esperado.
-- Requiere builds recientes de `llama.cpp` con soporte `k2-horizon`; versiones antiguas no cargaran el modelo.
-- La model card no detalla sesgos conocidos, datos de entrenamiento ni riesgos de alucinacion especificos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validacion independiente de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero la ausencia de documentacion sobre el dataset de ajuste impide verificar posibles restricciones derivadas de los datos de entrenamiento.
+- Solo soporta inglés y árabe; otros idiomas no están cubiertos.
+- Es un modelo especializado en grounding académico: su uso fuera del contrato `sanad-grounding-v1` no está validado y los benchmarks presentados solo cubren esa tarea.
+- Los veredictos finales del pasaje deben calcularse con código determinista externo; el modelo no debe promoverse a `pass` sin verificar las subcadenas de cita.
+- Riesgo de alucinación en citas textuales fuera del dominio de entrenamiento: aunque el autor reporta 100% de citas literales en árabe, el conjunto de entrenamiento es pequeño (2.606 filas).
+- La longitud de contexto no está publicada; el entrenamiento usó secuencias de hasta 2.560 tokens, por lo que pasajes y extractos más largos pueden degradar la calidad.
+- Los resultados de benchmarks son autoinformados por el autor y no se han verificado de forma independiente; no hay resultados en benchmarks generales.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas en la información disponible.
+- El repositorio tiene 0 likes y 4.014 descargas en el momento de la consulta; el autor mantiene otros repositorios relacionados (nassila-sanad-9b retirado y nassila-sanad-7b-unquant).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/QinEmPeRoR93/nassila-sanad-7b
+- Hugging Face: https://huggingface.co/QinEmPeRoR93/nassila-sanad-7b
 - Modelo base: https://huggingface.co/inception42/Jais-3-7B
-- Repositorio Nassila: https://github.com/jamalesam93/Nassila
-- Licencia Apache 2.0: https://huggingface.co/QinEmPeRoR93/nassila-sanad-7b (badge de licencia en la model card)
+- Versión sin cuantizar: https://huggingface.co/QinEmPeRoR93/nassila-sanad-7b-unquant
+- Modelo retirado: https://huggingface.co/QinEmPeRoR93/nassila-sanad-9b
+- Repositorio Nassila: https://github.com/gsakkaf93/Nassila
+- Documentación Nassila: https://nassila-web.vercel.app/

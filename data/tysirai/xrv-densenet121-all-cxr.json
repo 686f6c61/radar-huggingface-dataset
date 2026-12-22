@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/XRV-DenseNet121-All-CXR",
   "created_at": "2026-12-15T11:31:15.000Z",
-  "updated_at": "2026-12-15T15:55:51.000Z",
+  "updated_at": "2026-12-21T15:30:03.000Z",
   "license": "cc-by-4.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -25,10 +25,11 @@
     "arxiv:2111.00595",
     "arxiv:2002.02497",
     "license:cc-by-4.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 162,
+  "downloads_30d": 265,
   "trending_score": 0,
   "parameters": 7049682,
   "parameters_human": "7.0M",
@@ -47,6 +48,187 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_mean",
+      "value": 71.66
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_atelectasis",
+      "value": 71.75
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_cardiomegaly",
+      "value": 84.69
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_effusion",
+      "value": 78.04
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_infiltration",
+      "value": 66.19
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_mass",
+      "value": 73.6
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_nodule",
+      "value": 65.71
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_pneumonia",
+      "value": 65.31
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_pneumothorax",
+      "value": 66.03
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_consolidation",
+      "value": 69.52
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_edema",
+      "value": 77.4
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_emphysema",
+      "value": 59.73
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_fibrosis",
+      "value": 68.77
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_pleural_thickening",
+      "value": 69.09
+    },
+    {
+      "task": null,
+      "dataset": "NIH14",
+      "metric": "auroc_hernia",
+      "value": 87.36
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_atelectasis, average",
+      "value": 71.75
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_cardiomegaly, average",
+      "value": 84.69
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_consolidation, average",
+      "value": 69.52
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_edema, average",
+      "value": 77.4
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_effusion, average",
+      "value": 78.04
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_emphysema, average",
+      "value": 59.73
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_fibrosis, average",
+      "value": 68.77
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_hernia, average",
+      "value": 87.36
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_infiltration, average",
+      "value": 66.19
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_mass, average",
+      "value": 73.6
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_mean, average",
+      "value": 71.66
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_nodule, average",
+      "value": 65.71
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_pleural_thickening, average",
+      "value": 69.09
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_pneumonia, average",
+      "value": 65.31
+    },
+    {
+      "task": null,
+      "dataset": "cxr/nih14@v1 average",
+      "metric": "auroc_pneumothorax, average",
+      "value": 66.03
+    }
+  ],
   "sources": []
 }

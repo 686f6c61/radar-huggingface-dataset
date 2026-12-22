@@ -2,94 +2,108 @@
 
 ## Resumen
 
-`pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF` es un repositorio de adaptadores LoRA fusionados (formato GGUF, librería PEFT) construido sobre el modelo base `Qwen/Qwen4-35B-A3B`. Lo publica el usuario `pragmaticcs` y su propósito es combinar en un único adaptador los cinco LoRA especializados en *harnesses* de programación agéntica (Pi, Hermes Agent, Codex CLI, OpenCode y omp) procedentes de la colección `harness-hub`, de modo que no sea necesario intercambiar checkpoints según la herramienta.
+`pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF` es una distribución en formato GGUF de un adaptador LoRA fusionado (super-adapter) para el modelo base `Qwen/Qwen4-35B-A3B`. El autor, `pragmaticcs`, combina en un único adaptador los cinco LoRA especializados por harness de la colección `harness-hub`: Pi, Hermes, Codex, OpenCode y OMP. El objetivo declarado es disponer de un solo checkpoint que funcione de forma consistente en los cinco entornos de agente sin tener que intercambiar adaptadores según la herramienta.
 
-El adaptador resultante actúa exclusivamente sobre las 40 matrices de proyección de atención completa (QSA) repartidas en 10 capas (`layers.{3, 7, 11, 15, 19, 23, 27, 31, 35, 39}.self_attn.{q_proj, k_proj, v_proj, o_proj}`), dejando intactos los expertos MoE, las capas de atención lineal Gated DeltaNet (GDN) y la torre de visión del modelo base. La fusión se realiza mediante proyección en espacio núcleo sin pérdida (SVD en `float64`) y un algoritmo de denoising denominado `SWUDI-A`, con variantes de rango 32, 64, 96, 128 y 160.
+El adaptador actúa exclusivamente sobre las 40 matrices de proyección de atención completa (QSA) repartidas en 10 capas (`layers.{3, 7, 11, 15, 19, 23, 27, 31, 35, 39}.self_attn.{q_proj, k_proj, v_proj, o_proj}`), dejando intactos los expertos MoE, las capas de atención lineal Gated DeltaNet (GDN) y la torre de visión del modelo base. Se recomienda su uso con esfuerzo de razonamiento `xhigh`. El repositorio ocupa 0,8 GB y acumula 1405 descargas y 1 like en el momento de la consulta.
 
-Es relevante porque propone un patrón de "super-adaptador" para modelos MoE híbridos con atención lineal, y porque el repositorio ofrece builds GGUF listos para `llama.cpp`, lo que facilita el despliegue local de un modelo de 35B totales con activación dispersa. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y un tamaño de 0,8 GB.
+La relevancia de esta ficha radica en que documenta una técnica concreta de fusión de adaptadores LoRA multi-harness (proyección en espacio núcleo sin pérdida más denoising `SWUDI-A`) aplicada a un modelo Qwen4 MoE con atención híbrida, un patrón cada vez más habitual para especializar modelos de código en flujos agénticos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Modelo base Qwen4-35B-A3B: transformer híbrido con capas de atención completa (QSA) y capas de atención lineal Gated DeltaNet (GDN), más torre de visión y expertos MoE. El adaptador es un LoRA fusionado sobre las proyecciones QSA |
-| Parametros totales | 35B en el modelo base (según el identificador `Qwen4-35B-A3B`); el adaptador no añade parámetros en inferencia tras la fusión |
-| Parametros activos | A3B (aproximadamente 3B activos) en el modelo base, según el identificador |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (builds del repositorio); el adaptador se exporta en `float32` antes de la conversión |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (repositorio) y adaptadores PEFT/LoRA en `float32` (repositorio fuente) |
+| Arquitectura | Adaptador LoRA fusionado sobre `Qwen/Qwen4-35B-A3B` (transformer MoE con atención híbrida: capas QSA de atención completa y capas GDN de atención lineal) |
+| Parámetros totales | No disponible para el adaptador (el modelo base se denomina 35B-A3B; el recuento de parámetros del repo no está verificado) |
+| Parámetros activos | No disponible (el nombre del base sugiere ~3B activos, dato no confirmado en la información proporcionada) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | GGUF (variantes de cuantización concretas no especificadas en la información disponible) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repositorio con `library_name: gguf`); los adaptadores fuente se exportan en `float32` con `lora_alpha = r` |
+
+Variantes de rango disponibles en el adaptador (subcarpetas `r32/` a `r160/`):
+
+| Subcarpeta | Rango (`r`) | `lora_alpha` | Tamaño aprox. (`float32`) | Ruta de fusión | Uso recomendado |
+|---|---|---|---|---|---|
+| `r32/` | 32 | 32 | ~26,3 MiB | CtM (`32 × 32`) + `SWUDI-A` | Coincide con `--max-lora-rank 32` por defecto |
+| `r64/` | 64 | 64 | ~52,5 MiB | CtM (`64 × 64`) + `SWUDI-A` | Equilibrio entre huella y capacidad |
+| `r96/` | 96 | 96 | ~78,8 MiB | CtM (`96 × 96`) + `SWUDI-A` | Alta capacidad |
+| `r128/` | 128 | 128 | ~105,0 MiB | CtM (`128 × 128`) + `SWUDI-A` | Retención de subespacio casi sin pérdida |
+| `r160/` | 160 | 160 | ~131,3 MiB | Espacio núcleo completo + `SWUDI-A` | Fusión a rango completo sin compresión de cuello de botella |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen/Qwen4-35B-A3B` es un transformer híbrido que alterna capas de atención completa (QSA) con capas de atención lineal Gated DeltaNet (GDN), e incorpora expertos MoE (35B totales, ~3B activos) y una torre de visión. Las cabezas de atención del modelo base tienen 16 query heads, 2 KV heads (`head_dim = 256`) y `attn_output_gate = true`, con un cuello de botella GQA de 8:1 en `k_proj` y `v_proj`. Las formas de las proyecciones objetivo son `q_proj: [8192, 2048]`, `k_proj: [512, 2048]`, `v_proj: [512, 2048]` y `o_proj: [2048, 4096]`.
+El adaptador se construye fusionando cinco LoRA de rango 32 (`alpha = 64`, escalado `α/r = 2.0`, peso de fusión `w = 1.0` cada uno) procedentes de la colección `harness-hub` para `Qwen/Qwen4-35B-A3B`. Todos ellos apuntan a las mismas 40 matrices de proyección de atención completa, con formas objetivo `q_proj` `[8192, 2048]` (Q más puerta de salida), `k_proj` `[512, 2048]` y `v_proj` `[512, 2048]` (cuello de botella GQA 8:1), y `o_proj` `[2048, 4096]`, con 16 cabezas de consulta, 2 cabezas KV y `head_dim = 256`.
 
-Los cinco adaptadores de origen (`pi`, `hermes`, `codex`, `opencode`, `omp`) se entrenaron con rango `r = 32` y `alpha = 64` (escalado 2.0) sobre exactamente las mismas 40 matrices de proyección QSA. La fusión combina los cinco con peso `w = 1.0` cada uno: primero se escala simétricamente cada factor (`B̂ = √s·B`, `Â = √s·A`), después se concatenan los factores y se calculan SVD finas en `float64` reteniendo valores singulares por encima de `1e-12 × σ_max` para obtener bases ortonormales compartidas `Q_B` y `Q_A`, y finalmente se reconstruye el adaptador en el espacio núcleo. El rango máximo sin pérdida es `5 × 32 = 160`, y se exportan variantes `r32`, `r64`, `r96`, `r128` y `r160` (de ~26,3 MiB a ~131,3 MiB en `float32`), todas con `lora_alpha = r`, `use_rslora = false`, `use_dora = false` y `lora_dropout = 0.0`. No se detalla en la información disponible el dataset de entrenamiento de los adaptadores ni si hubo RLHF o DPO.
+El algoritmo de fusión opera en `float64` y consta de dos fases principales: primero, un escalado simétrico de factores que pliega `s_t = α_t / r_t` en las matrices `B_t` y `A_t` para reconstruir directamente `ΔW_t = B̂_t Â_t`; después, una proyección en espacio núcleo sin pérdida (siguiendo a Panariello et al., NeurIPS 2025) que concatena los factores escalados y calcula SVD delgadas reteniendo valores singulares estrictamente por encima de `1e-12 × σ_max`, obteniendo bases ortonormales compartidas `Q_B` y `Q_A`. Como cada adaptador fuente tiene rango 32, el subespacio combinado sin pérdida tiene rango máximo `5 × 32 = 160`, lo que motiva las variantes `r32` a `r160`. La variante `r160` emplea el espacio núcleo completo sin compresión; el resto usa compresión CtM (`r × r`) más denoising `SWUDI-A`. Cuando `SWUDI-A` reduce el rango efectivo por debajo de `r`, los factores exportados se rellenan con ceros hasta las formas exactas `[d_out, r]` y `[r, d_in]` para compatibilidad en tiempo de ejecución. Todos los checkpoints se exportan con `lora_alpha = r` (escalado 1.0), `use_rslora = false`, `use_dora = false`, `fan_in_fan_out = false` y `lora_dropout = 0.0`.
+
+No se proporcionan datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en los adaptadores fuente.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en el modelo base (capacidades específicas del base no detalladas en la información disponible).
-- Programación agéntica: los adaptadores de origen están especializados en *harnesses* de coding (Pi, Hermes Agent, Codex CLI, OpenCode, omp), por lo que el adaptador fusionado está orientado a flujos de trabajo con herramientas de código.
-- Soporte de tool calling y function calling: implícito en la orientación a *harnesses* agénticos, aunque no se documenta explícitamente en la model card.
-- Razonamiento multi-paso y uso de agentes: los adaptadores de origen llevan el sufijo `xhigh-preview`, asociado a un modo de esfuerzo de razonamiento alto, según la nomenclatura del repositorio.
+- Generación de texto orientada a tareas de código y flujos agénticos, heredada del modelo base `Qwen/Qwen4-35B-A3B`.
+- Especialización multi-harness: un único adaptador cubre los entornos Pi, Hermes Agent, Codex CLI, OpenCode y omp.
+- Compatibilidad con razonamiento de esfuerzo `xhigh`, según la recomendación del autor.
+- Soporte de tool calling y function calling: no confirmado explícitamente en la información disponible, aunque es esperable en un adaptador orientado a harness de agentes.
+- Soporte de agentes y razonamiento multi-paso: implícito en el propósito del adaptador (harnesses de código agénticos), no documentado con detalle.
 - Capacidades multilingües: no disponible.
-- Capacidades de visión: el modelo base incluye torre de visión, pero el adaptador no la modifica; no se documenta si el adaptador preserva el uso de visión.
-- Compatibilidad con `llama.cpp` mediante los builds GGUF publicados.
+- Capacidades de visión: la torre de visión del modelo base queda intacta por el adaptador, pero no se documenta si el checkpoint GGUF resultante conserva la modalidad visual.
+- Capacidades de audio: no disponible.
 
 ## Casos de uso
 
-- Asistente de programación en terminal con Codex CLI: el adaptador incluye el LoRA entrenado para el *harness* Codex, de modo que el modelo puede mantener el formato de herramientas y el estilo de interacción de esa CLI sin cambiar de checkpoint.
-- Agente autónomo con Hermes Agent: al integrar el adaptador de Hermes, el modelo puede ejecutar bucles de agente con llamadas a herramientas en el formato esperado por ese *harness*, útil para tareas de edición de repositorios y ejecución de comandos.
-- Flujos de trabajo en OpenCode: el adaptador de OpenCode permite usar el modelo dentro de ese entorno de desarrollo asistido por IA con el protocolo de herramientas nativo.
-- Automatización con Pi y omp: los adaptadores de Pi y omp cubren otros dos *harnesses* de coding, lo que permite un único checkpoint para pipelines que alternan entre herramientas.
-- Despliegue local en `llama.cpp`: los builds GGUF permiten ejecutar el modelo en estaciones de trabajo con GPU de consumo, útil para desarrollo offline o entornos con requisitos de privacidad.
-- Evaluación de técnicas de fusión de LoRA: el repositorio documenta el algoritmo de proyección en espacio núcleo y las variantes de rango, lo que lo convierte en un caso de estudio reproducible para investigar *super-adapters* sobre modelos MoE híbridos.
-- Servicio de generación de texto con API compatible con OpenAI: el modelo base y el adaptador pueden servirse mediante backends que soporten GGUF o PEFT, para tareas generales de generación y código.
+- Automatización de tareas de código en Codex CLI: el adaptador está entrenado específicamente para el harness de Codex, por lo que puede usarse como modelo por defecto en flujos de edición de repositorio y ejecución de comandos con un solo checkpoint.
+- Agentes de terminal con OpenCode: al incluir el LoRA de OpenCode fusionado, el modelo mantiene el formato de interacción esperado por ese harness sin necesidad de recargar adaptadores.
+- Asistentes de programación en el ecosistema Hermes Agent: el adaptador de Hermes permite integrar el modelo en pipelines de agente con llamadas a herramientas y razonamiento multi-paso.
+- Orquestación con omp: útil en entornos que requieren un modelo único para varios harness simultáneos, reduciendo la complejidad de gestión de checkpoints.
+- Despliegue local con llama.cpp: al distribuirse en GGUF, el modelo puede ejecutarse en estaciones de trabajo con GPU de consumo mediante llama.cpp u Ollama, siempre que el tamaño real del modelo base lo permita.
+- Evaluación comparativa de fusión de LoRA: el repositorio sirve como referencia reproducible para estudiar el efecto de CtM y `SWUDI-A` sobre el rendimiento en tareas de código frente a los adaptadores individuales.
+- Servido en producción con vLLM o TGI: si se dispone de los pesos del modelo base en formato safetensors y del adaptador en `float32`, puede integrarse en servidores de inferencia con soporte LoRA.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base `Qwen4-35B-A3B` (35B totales, ~3B activos) y de la cuantización GGUF elegida, que no se detalla.
+- VRAM estimada para inferencia: no disponible. El repositorio GGUF ocupa 0,8 GB, pero el tamaño real del modelo base `Qwen/Qwen4-35B-A3B` no está verificado y no debe inferirse del recuento de parámetros del repo.
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del repo (0,8 GB) corresponde al adaptador y a los builds GGUF del adaptador, no a los pesos completos del modelo base.
-- Opciones de despliegue: `llama.cpp` (los builds GGUF están orientados a `llamacpp`, según los tags) y PEFT/LoRA sobre el modelo base para el adaptador sin fusionar.
+- Compatibilidad con GPU de consumo: no confirmada; depende del tamaño real del modelo base y de la cuantización GGUF elegida.
+- Opciones de despliegue: llama.cpp (etiqueta `llamacpp` en el repo), Ollama y otros runners compatibles con GGUF; para servido con adaptadores LoRA en `float32`, vLLM o TGI si el modelo base está disponible en safetensors.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `pragmaticcs/Qwen4-35B-A3B-...-SuperAdapter-GGUF` (este) | 35B totales / ~3B activos (base) | no disponible | sin benchmarks publicados | apache-2.0 | GGUF y PEFT en Hugging Face |
-| `harness-hub/Qwen3.8-27B-super-adapter` | 27B (base Qwen3.8) | no disponible | no disponible | no disponible | Hugging Face (citado como inspiración) |
-| Adaptadores individuales de `harness-hub` para Qwen4-35B-A3B (pi, hermes, codex, opencode, omp) | 35B totales / ~3B activos (base) | no disponible | no disponible | no disponible | Hugging Face |
-| `Qwen/Qwen4-35B-A3B` (modelo base) | 35B totales / ~3B activos | no disponible | no disponible | no disponible en esta ficha | Hugging Face |
+| `pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF` | No disponible (base 35B-A3B) | No disponible | Sin benchmarks publicados | Apache 2.0 | GGUF en Hugging Face |
+| `harness-hub/Qwen4-35B-A3B-pi-adapted-xhigh-preview` | Adaptador LoRA r32 sobre el mismo base | No disponible | No disponible | No disponible | Hugging Face |
+| `harness-hub/Qwen4-35B-A3B-codex-adapted-xhigh-preview` | Adaptador LoRA r32 sobre el mismo base | No disponible | No disponible | No disponible | Hugging Face |
+| `harness-hub/Qwen3.8-27B-super-adapter` | Adaptador super-adapter para Qwen3.8 27B | No disponible | No disponible | No disponible | Hugging Face |
+
+La comparativa directa con los adaptadores individuales de `harness-hub` es la más relevante: el super-adapter sustituye cinco checkpoints por uno solo, a costa de una fusión que puede introducir interferencias entre especializaciones. No hay datos públicos de rendimiento que permitan cuantificar esa diferencia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible; el adaptador no modifica los expertos MoE ni las capas GDN, por lo que el comportamiento del modelo base se mantiene en esas partes.
-- Limitaciones de contexto o idioma: no se documenta la longitud de contexto ni los idiomas soportados.
-- Restricciones de licencia: el repositorio declara `apache-2.0`, pero la licencia del modelo base `Qwen/Qwen4-35B-A3B` no se detalla en la información disponible y debe verificarse antes de uso comercial.
-- El adaptador solo afecta a 40 matrices de atención completa; no modifica los expertos MoE, las capas GDN ni la torre de visión, por lo que su efecto se limita al comportamiento de atención en las capas indicadas.
-- Las variantes de rango (`r32` a `r160`) implican un compromiso entre tamaño y retención de capacidad; la card recomienda `r32` para compatibilidad con `--max-lora-rank 32` y `r160` para la fusión de rango completo sin compresión.
-- El repositorio tiene 0 descargas y 0 likes, y los adaptadores de origen llevan el sufijo `xhigh-preview`, lo que sugiere un estado experimental o preliminar.
-- El tamaño del repo (0,8 GB) no incluye los pesos completos del modelo base; es necesario descargar `Qwen/Qwen4-35B-A3B` por separado.
-- No se documenta el dataset de entrenamiento de los adaptadores ni el proceso de alineación (RLHF/DPO).
+- El adaptador solo modifica las 40 matrices de proyección de atención completa; no altera los expertos MoE, las capas GDN ni la torre de visión, por lo que su efecto se limita al comportamiento de atención en las capas indicadas.
+- La fusión de cinco LoRA con pesos iguales (`w = 1.0`) puede producir interferencias entre especializaciones de harness; no se han publicado evaluaciones que confirmen que el rendimiento en cada harness iguale al del adaptador individual.
+- El autor recomienda explícitamente usar esfuerzo de razonamiento `xhigh`; con otros niveles de esfuerzo el comportamiento puede degradarse.
+- No se documentan sesgos conocidos, idiomas soportados ni riesgo de alucinación específico del adaptador.
+- La licencia Apache 2.0 del repositorio no necesariamente cubre los adaptadores fuente de `harness-hub`, cuya licencia no está disponible en la información proporcionada; conviene verificarla antes de uso comercial.
+- El recuento de parámetros del repo no está verificado y no debe usarse para estimar VRAM ni tamaño de pesos.
+- No se especifican las cuantizaciones GGUF concretas incluidas en el repositorio (Q4_K_M, Q8_0, etc.), lo que dificulta planificar el despliegue.
+- El repositorio tiene muy poca tracción (1 like, 1405 descargas) y fue creado y actualizado en diciembre de 2026; no hay evidencia comunitaria de estabilidad en producción.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter-GGUF
-- Repositorio fuente del adaptador fusionado: https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter
+- Repositorio del adaptador fuente (no GGUF): https://huggingface.co/pragmaticcs/Qwen4-35B-A3B-Pi-Hermes-OpenCode-Codex-OMP-Merged-SuperAdapter
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Colección de adaptadores de harness-hub: https://huggingface.co/collections/harness-hub/qwen4-35b-a3b-harness-adapters-6b16b6b92b3f8d00f457135a
+- Colección `harness-hub` de adaptadores Qwen4-35B-A3B: https://huggingface.co/collections/harness-hub/qwen4-35b-a3b-harness-adapters-6b16b6b92b3f8d00f457135a
 - Adaptador Pi: https://huggingface.co/harness-hub/Qwen4-35B-A3B-pi-adapted-xhigh-preview
 - Adaptador Hermes: https://huggingface.co/harness-hub/Qwen4-35B-A3B-hermes-adapted-xhigh-preview
 - Adaptador Codex: https://huggingface.co/harness-hub/Qwen4-35B-A3B-codex-adapted-xhigh-preview
 - Adaptador OpenCode: https://huggingface.co/harness-hub/Qwen4-35B-A3B-opencode-adapted-xhigh-preview
-- Adaptador omp: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview
-- Referencia de super-adapter para Qwen3.8 27B: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
-- Papers citados en los tags (arXiv): 2106.09685, 2509.17786, 2503.08099, 2606.07289, 2606.03723, 2412.00081, 2502.04959
+- Adaptador OMP: https://huggingface.co/harness-hub/Qwen4-35B-A3B-omp-adapted-xhigh-preview
+- Inspiración del super-adapter: https://huggingface.co/harness-hub/Qwen3.8-27B-super-adapter
+- Referencias arXiv citadas en los tags: arXiv:2106.09685, arXiv:2509.17786, arXiv:2503.08099, arXiv:2606.07289, arXiv:2606.03723, arXiv:2412.00081, arXiv:2502.04959

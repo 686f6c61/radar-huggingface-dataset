@@ -2,49 +2,56 @@
 
 ## Resumen
 
-Carangas-4B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo base Carangas-4B, publicada por el usuario mradermacher en Hugging Face. El modelo original pertenece a Carangueijo-Labs y, por el nombre, se trata de un modelo de aproximadamente 4.000 millones de parametros, aunque no se dispone de informacion detallada sobre su arquitectura, datos de entrenamiento o capacidades en la model card proporcionada.
+Carangas-4B-GGUF es la version cuantizada en formato GGUF del modelo base Carangueijo-Labs/Carangas-4B, publicada por el usuario mradermacher. Se trata de un modelo conversacional de aproximadamente 4.205 millones de parametros, orientado principalmente al portugues de Brasil (pt-br) con soporte adicional de ingles, y distribuido bajo licencia Apache 2.0. El repositorio recoge un conjunto amplio de cuantizaciones estaticas (desde Q2_K hasta f16) pensadas para ejecucion local en CPU y GPU mediante llama.cpp y herramientas compatibles.
 
-La relevancia de esta publicacion radica en que facilita el despliegue del modelo en entornos con recursos limitados mediante cuantizacion GGUF, un formato optimizado para inferencia en CPU y GPU con llama.cpp y derivados. La ficha se elabora con la informacion disponible, que es muy escasa: la model card solo enumera los tipos de cuantizacion generados y enlaza al modelo base.
+La relevancia de esta ficha radica en que permite desplegar un modelo de 4B en hardware de consumo sin necesidad de GPUs de datacenter, manteniendo el idioma portugues como foco principal. El modelo base fue desarrollado por Carangueijo-Labs, y esta variante GGUF actua como capa de distribucion para inferencia local, con 1.748 descargas registradas en el Hub.
+
+No se dispone de informacion publica sobre la arquitectura interna, el dataset de entrenamiento ni la longitud de contexto del modelo base en los metadatos proporcionados, por lo que varios campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4.000 millones (inferido del nombre del modelo, no confirmado) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de tipo transformer conversacional, segun tags) |
+| Parametros totales | 4.205.751.296 (~4,2 B) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones generadas a partir del modelo base en formato Hugging Face) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | portugues (pt, pt-br) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en formato original de transformers |
+| Tamano del repositorio | 39,2 GB (todas las cuantizaciones) |
+| Modelo base | Carangueijo-Labs/Carangas-4B |
+| Libreria | transformers |
+| Pipeline | no disponible |
+| Etiquetas | transformers, gguf, portuguese, pt-br, brazil, carangas, carangueijo-labs, apache-2.0, conversational, endpoints_compatible |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base Carangas-4B: no se indica si emplea un transformer denso, una arquitectura MoE, SSM o hibrida, ni el numero de capas, dimensiones de atencion o mecanismos de atencion utilizados. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de alineamiento como RLHF o DPO.
+No se ha publicado en la informacion disponible la arquitectura concreta del modelo base (tipo de atencion, uso de GQA, activaciones, normalizacion, etc.). Los metadatos indican que es un modelo conversacional de 4,2B de parametros, con etiquetas que apuntan a un transformer estandar para generacion de texto. Tampoco se detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o SFT.
 
-La unica informacion tecnica disponible en la model card corresponde al proceso de cuantizacion: se indica `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que sugiere que las cuantizaciones se generaron a partir de pesos en formato Hugging Face mediante una herramienta de conversion a GGUF (probablemente llama.cpp). Se ofrecen cuantizaciones desde 2 bits (Q2_K) hasta 16 bits (x-f16), incluyendo una variante IQ4_XS de cuantizacion de importancia.
+La innovacion tecnica destacable de esta publicacion es la capa de cuantizacion: mradermacher ha generado cuantizaciones estaticas (no imatrix) en el rango de 2,1 GB (Q2_K) a 8,5 GB (f16), lo que permite ajustar el equilibrio entre calidad y huella de memoria. Ademas, se ofrece una variante con cuantizaciones ponderadas/imatrix en el repositorio hermano `mradermacher/Carangas-4B-i1-GGUF`, que suele ofrecer mejor perplejidad a igual tamano.
 
 ## Capacidades
 
-No se han documentado capacidades especificas en la informacion disponible. Por el formato GGUF y el tamano inferido, cabe esperar las capacidades tipicas de un modelo de lenguaje de 4.000 millones de parametros (generacion de texto), pero no hay confirmacion de soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingues ni modos especiales como thinking mode o vision.
-
-- Generacion de texto: no confirmado en la documentacion disponible
-- Soporte de tool calling / function calling: no disponible
-- Soporte de agentes y multi-step reasoning: no disponible
-- Capacidades multilingues: no disponible
-- Capacidades especiales (thinking mode, vision, audio): no disponible
+- Generacion de texto conversacional en portugues de Brasil e ingles.
+- Razonamiento y generacion de codigo: no confirmado explicitamente en la model card, pero esperable en un modelo de 4B de proposito general.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues limitadas a portugues e ingles segun los tags del modelo.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Vision y audio: no disponibles.
+- Compatible con endpoints de inferencia (tag `endpoints_compatible`).
 
 ## Casos de uso
 
-Dado que no se dispone de documentacion sobre las capacidades del modelo, los casos de uso se plantean como escenarios genericos de despliegue de un modelo de ~4B en formato GGUF, sujetos a validacion previa:
-
-- Inferencia local en equipos de consumo: el formato GGUF con cuantizaciones Q4_K_M o Q5_K_M permite ejecutar el modelo en GPUs de gama media (8-12 GB de VRAM) o en CPU mediante llama.cpp, adecuado para prototipos y pruebas offline.
-- Integracion en aplicaciones de escritorio: las cuantizaciones Q3_K_S o Q2_K reducen el peso a unos pocos gigabytes, lo que facilita empaquetar el modelo en aplicaciones locales sin conexion.
-- Experimentacion academica: investigadores que necesiten un modelo de ~4B para estudios comparativos pueden desplegar las variantes de cuantizacion para medir el impacto de la precision en la calidad de salida.
-- Servidores de bajo coste: las variantes Q4_K_M y Q5_K_M ofrecen un equilibrio entre calidad y memoria, utiles para servicios de generacion de texto con presupuesto reducido.
-- Pipelines de evaluacion: el modelo puede integrarse en frameworks como vLLM (si soporta GGUF) o Ollama para ejecutar baterias de evaluacion reproducibles.
-- Generacion de texto generica en entornos sin GPU: la variante x-f16 o Q8_0 en CPU permite obtener salidas de mayor fidelidad cuando el hardware no dispone de aceleracion grafica.
+- Atencion al cliente en portugues de Brasil: el modelo puede gestionar conversaciones multi-turno en pt-br con un coste de inferencia bajo (2,7-3,2 GB en cuantizaciones Q4/Q5), adecuado para despliegues en servidores modestos o incluso en local.
+- Asistentes personales en portatil: con la cuantizacion Q4_K_M (2,8 GB) el modelo cabe en GPUs de consumo de 4-6 GB de VRAM y puede ejecutarse con llama.cpp u Ollama para tareas de resumen, redaccion y Q&A.
+- Generacion de contenido en portugues: redaccion de correos, articulos y respuestas en pt-br con un modelo afinado para ese idioma, evitando el sesgo hacia el ingles de modelos genericos.
+- Traduccion pt-br a en y viceversa: al soportar ambos idiomas, puede usarse en pipelines de traduccion ligera con latencia baja.
+- Prototipado de chatbots y demos: el tag `endpoints_compatible` facilita su integracion en endpoints tipo OpenAI-compatible para pruebas rapidas.
+- Educacion y tutoria en portugues: explicaciones de conceptos y ejercicios en pt-br con un modelo pequeno que puede correr en el aula o en equipos sin GPU dedicada.
+- Filtrado y clasificacion de texto en pt-br: tareas de etiquetado o moderacion con coste computacional reducido.
 
 ## Benchmarks y rendimiento
 
@@ -52,35 +59,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (para un modelo de ~4B, estimacion orientativa segun cuantizacion): x-f16 ~8-9 GB; Q8_0 ~4,5-5 GB; Q6_K ~3,5-4 GB; Q5_K_M ~3-3,5 GB; Q4_K_M ~2,5-3 GB; Q3_K_M ~2-2,5 GB; Q2_K ~1,5-2 GB. Estas cifras son estimaciones basadas en el tamano nominal y no estan confirmadas por el autor.
-- GPU recomendadas: no disponible en la documentacion; por tamano, cabria en RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores con las cuantizaciones Q4/Q5, y en GPUs de datacenter (A100, H100) sin problemas.
-- Cabe en GPU de consumo: previsiblemente si, en GPUs con 6-8 GB o mas usando cuantizaciones Q4_K_M o inferiores (no confirmado).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; vLLM y TGI solo si soportan el formato GGUF en la version desplegada.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~2,1 GB; Q3_K_M ~2,4 GB; Q4_K_M ~2,8 GB; Q5_K_M ~3,2 GB; Q6_K ~3,6 GB; Q8_0 ~4,6 GB; f16 ~8,5 GB.
+- Con overhead de KV cache y runtime, anadir aproximadamente 0,5-2 GB segun longitud de contexto (la longitud exacta no esta disponible).
+- GPU recomendadas: cualquier GPU con >=6 GB de VRAM para Q4_K_M (RTX 3060 6 GB, RTX 4060 8 GB, RTX 4090 24 GB con margen amplio). En A100/H100 el modelo queda sobredimensionado para la GPU, pero es valido para servir muchas instancias en paralelo.
+- Cabe en GPU de consumo: si, en RTX 3060/4060/4070 y superiores usando Q4_K_M o Q5_K_M. En GPUs de 4 GB solo caben Q2_K o Q3_K_S con contexto corto.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF (llama-cpp-python, vLLM con soporte GGUF en versiones recientes). El modelo base puede servirse con transformers y TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a aspectos estructurales con modelos de tamano similar en formato GGUF. Los datos de los modelos comparados son orientativos y no provienen de la informacion proporcionada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Carangas-4B-GGUF (este) | ~4,2 B | no disponible | pt, en | Apache 2.0 | GGUF |
+| Modelos 4B comparables (p. ej. Qwen2.5-3B/7B, Llama-3.2-3B) | 3-7 B | 32K-128K (segun modelo) | multilingue | variables (Apache 2.0 / Llama) | GGUF, safetensors |
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| Carangas-4B-GGUF | ~4B (inferido) | no disponible | no disponible | Si |
-| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community | Si |
-| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | Si |
-| Phi-3.5 Mini Instruct | 3,8B | 128K | MIT | Si |
-
-La comparativa de rendimiento no esta disponible al no existir benchmarks publicados para Carangas-4B.
+No se dispone de datos de rendimiento comparativo del modelo Carangas-4B frente a alternativas, por lo que la comparativa se limita a parametros, licencia y formato. El principal diferenciador es el enfoque en portugues de Brasil, que no suele ser el idioma dominante en modelos generalistas del mismo tamano.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al no documentarse los datos de entrenamiento, no es posible evaluar sesgos.
-- Riesgo de alucinacion: no evaluado; se recomienda validar las salidas antes de uso en produccion.
-- Limitaciones de contexto o idioma: no disponible; se desconoce la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia no esta indicada en la informacion disponible, por lo que no se puede confirmar el uso comercial. Es imprescindible consultar la licencia del modelo base Carangas-4B antes de cualquier despliegue.
-- Caveats para produccion: la model card no incluye informacion sobre arquitectura, entrenamiento ni evaluacion; el modelo no tiene descargas ni likes registrados en el momento de la consulta, lo que sugiere una publicacion reciente o poco validada por la comunidad. Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad de salida.
-- El modelo base se encuentra en https://huggingface.co/Carangueijo-Labs/Carangas-4B; se recomienda revisar su documentacion para obtener los datos ausentes en esta ficha.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al estar orientado a pt-br, puede presentar sesgos culturales y lexicos especificos de Brasil.
+- Riesgo de alucinacion: esperable en un modelo de 4B sin datos de evaluacion publicados; conviene validar en tareas criticas.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte multilingue se limita a portugues e ingles segun los tags.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base debe verificarse en su repositorio original por si hubiera terminos adicionales.
+- Caveats para produccion: las cuantizaciones Q2_K, Q3_K_S y Q3_K_M degradan notablemente la calidad (la propia model card marca Q3_K_M como "lower quality"); para produccion se recomienda Q4_K_M o superior. Las cuantizaciones IQ/imatrix estan en otro repositorio (`Carangas-4B-i1-GGUF`) y suelen ofrecer mejor calidad a igual tamano.
+- El repositorio ocupa 39,2 GB en total; descargar solo el archivo de cuantizacion necesario.
+- No hay informacion sobre tool calling, agentes ni modo de razonamiento, por lo que no debe asumirse su soporte.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Carangas-4B-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Carangas-4B-GGUF
 - Modelo base: https://huggingface.co/Carangueijo-Labs/Carangas-4B
+- Cuantizaciones imatrix/ponderadas: https://huggingface.co/mradermacher/Carangas-4B-i1-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Carangas-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

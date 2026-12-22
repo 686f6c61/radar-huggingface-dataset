@@ -2,51 +2,52 @@
 
 ## Resumen
 
-Stanza-ru es el paquete de modelos de procesamiento del lenguaje natural para ruso del proyecto Stanza, desarrollado por el Stanford NLP Group. No se trata de un modelo generativo único, sino de una colección de modelos especializados que cubren la cadena completa de análisis lingüístico: tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias, reconocimiento de entidades nombradas (NER) y segmentación de frases. El repositorio se publica bajo la etiqueta `token-classification` y la librería `stanza`.
+Stanza-ru es el paquete de modelos de procesamiento lingüístico para ruso del proyecto Stanza, desarrollado por el Stanford NLP Group. No es un modelo generativo, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico que cubre la cadena completa de análisis lingüístico: tokenización, segmentación de frases, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas.
 
-El modelo se distribuye como pesos entrenados para la librería Stanza (versión 1.16.0), que actúa como orquestador de los distintos componentes. Su relevancia radica en que proporciona un pipeline lingüístico completo y preciso para ruso con una API unificada, lo que lo convierte en una pieza habitual en tareas de preprocesamiento para investigación y para pipelines de NLP en producción que necesitan análisis sintáctico y morfológico fiable.
+El repositorio corresponde a la versión 1.16.0 del paquete y se distribuye con licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su relevancia radica en que ofrece análisis lingüístico de alta precisión para ruso en una única dependencia integrada en la librería Stanza, evitando la necesidad de encadenar herramientas dispares.
 
-El repositorio tiene un tamaño de 21,0 GB, lo que refleja que contiene múltiples modelos (tokenizador, lematizador, tagger, parser, NER) y no una única red neuronal. La licencia es Apache 2.0, lo que permite uso comercial sin restricciones adicionales significativas.
+El tamaño del repositorio (24,3 GB) refleja que contiene múltiples modelos y recursos auxiliares (vectores de palabras, modelos de pipeline) para las distintas tareas, no un único modelo de parámetros masivos. La arquitectura subyacente es de redes neuronales recurrentes y transformadores según la tarea, aunque la model card no detalla la arquitectura exacta de cada componente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, lematización, POS, dependencias, NER); no es un transformer generativo único |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oración) |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | No disponible (pipeline de modelos neuronales por tarea: tokenización, POS, dependencias, NER) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa documentos completos por frases) |
+| Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos propios de Stanza (checkpoints de la librería); no disponible en safetensors ni GGUF |
+| Formato de pesos | Pesos propietarios de Stanza (cargados mediante la librería `stanza`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios modelos neuronales especializados. Para ruso, el paquete incluye un tokenizador, un lematizador, un etiquetador POS y morfológico, un parser de dependencias y un reconocedor de entidades. Los componentes se basan en redes neuronales (típicamente BiLSTM con embeddings contextuales en las versiones de Stanza) entrenadas sobre corpus anotados de ruso, incluyendo datos de Universal Dependencies para el análisis sintáctico y morfológico.
+Stanza es un toolkit de análisis lingüístico que combina modelos neuronales específicos por tarea dentro de un pipeline secuencial. Para ruso, el paquete incluye modelos de tokenización, segmentación de frases, lematización, etiquetado POS, análisis de dependencias y NER. La model card no proporciona detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO, ya que se trata de modelos supervisados de etiquetado y parsing, no de modelos generativos.
 
-La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si hubo etapas de ajuste fino específicas. El modelo se publica como versión 1.16.0, etiquetada como `v1.16.0` en el repositorio, y la card se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan innovaciones técnicas adicionales en la información disponible.
+La innovación principal del proyecto es la integración de todos los componentes en una única interfaz coherente y multilingüe, con modelos entrenados sobre corpus anotados (como Universal Dependencies para el parsing y POS). La versión del paquete es la 1.16.0, etiquetada como `v1.16.0` en el repositorio.
 
 ## Capacidades
 
 - Tokenización y segmentación de frases en ruso.
-- Lematización de formas superficiales a su lema.
-- Etiquetado morfosintáctico (POS) y de rasgos morfológicos.
-- Análisis de dependencias sintácticas (árboles de dependencias).
+- Lematización de formas verbales, nominales y adjetivales.
+- Etiquetado morfosintáctico (POS) con conjuntos de etiquetas estándar.
+- Análisis de dependencias sintácticas.
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes de texto en ruso mediante la API de Stanza.
-- Integración con la librería Stanza y su pipeline unificado.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- Procesamiento de texto crudo a análisis lingüístico completo mediante el pipeline de Stanza.
+- No incluye generación de texto, razonamiento, código, matemáticas ni visión.
+- No dispone de tool calling ni capacidades de agentes.
+- Soporte multilingüe limitado al ruso en este repositorio concreto (el proyecto Stanza en su conjunto cubre más de 70 idiomas).
 
 ## Casos de uso
 
-- Preprocesamiento lingüístico para investigación en NLP en ruso: lematización y etiquetado POS antes de alimentar modelos de clasificación o búsqueda, aprovechando la cadena completa de Stanza.
-- Extracción de información y NER en documentos rusos: identificar personas, organizaciones y lugares en corpus periodísticos o legales.
-- Análisis sintáctico para estudios lingüísticos: obtención de árboles de dependencias para corpus anotados o análisis contrastivos.
-- Construcción de índices de búsqueda con lematización: normalizar consultas y documentos rusos para mejorar la recuperación.
-- Enriquecimiento de datasets para entrenamiento de otros modelos: generar anotaciones POS y de dependencias de forma automática sobre grandes volúmenes de texto ruso.
-- Pipelines de moderación o análisis de contenido en ruso: usar POS y NER como señales auxiliares en clasificadores posteriores.
-- Anonimización asistida: detectar entidades nombradas para su sustitución o revisión en textos rusos.
+- Análisis de corpus rusos para investigación lingüística: el pipeline permite obtener POS, lemas y árboles de dependencias de documentos completos, adecuado para estudios de sintaxis y morfología a escala.
+- Extracción de entidades en noticias y documentos rusos: el componente NER identifica personas, organizaciones y lugares, útil para sistemas de indexación y búsqueda semántica.
+- Preprocesamiento para modelos de recuperación de información: la lematización y el etiquetado POS mejoran la normalización de consultas y documentos en motores de búsqueda en ruso.
+- Construcción de bases de conocimiento: el análisis de dependencias permite extraer relaciones sujeto-verbo-objeto de textos rusos para poblar grafos de conocimiento.
+- Anonimización y moderación de contenido: la detección de entidades nombradas facilita el enmascaramiento de datos personales en textos rusos antes de su publicación o almacenamiento.
+- Análisis de opiniones y reseñas: el etiquetado POS y la lematización sirven de base para pipelines de análisis de sentimiento y extracción de aspectos en ruso.
+- Enseñanza de ruso como lengua extranjera: el análisis morfosintáctico automático puede alimentar herramientas de corrección y explicación gramatical.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +55,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del componente concreto cargado (tagger, parser, NER) y del tamaño de lote.
-- GPU recomendadas: no especificadas en la información disponible; Stanza puede ejecutarse en CPU y en GPU convencionales.
-- Uso en GPU de consumo: probable para los componentes individuales, aunque no se documentan requisitos concretos.
-- Opciones de despliegue: librería Stanza (Python); no se documenta soporte para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la model card; el pipeline de Stanza para una sola lengua suele ejecutarse en CPU con varios GB de RAM, y en GPU con menos de 4 GB de VRAM para los modelos individuales.
+- GPU recomendadas: no se especifican; el proyecto Stanza funciona tanto en CPU como en GPU (CUDA).
+- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM, aunque el dato no está confirmado en la información disponible.
+- Opciones de despliegue: librería `stanza` de Python (instalación vía pip), con soporte para CPU y GPU. No se indican integraciones con vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-ru | Pipeline lingüístico (POS, dependencias, NER) | Ruso | no disponible | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos ru) | Pipeline lingüístico | Ruso | no disponible | MIT (librería) | spaCy |
-| Natasha | Herramientas NLP para ruso (NER, sintaxis) | Ruso | no disponible | MIT | GitHub |
-| DeepPavlov (modelos ru) | Pipeline / modelos NLP | Ruso | no disponible | Apache 2.0 | GitHub |
+| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Stanza-ru | Ruso | Tokenización, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face, pip (`stanza`) |
+| spaCy ru_core_news | Ruso | Tokenización, POS, lemas, dependencias, NER | MIT | pip (`spacy`) |
+| Natasha | Ruso | Tokenización, segmentación, NER, lematización | MIT | pip (`natasha`) |
+| DeepPavlov | Ruso (y multilingüe) | POS, NER, parsing, clasificación | Apache 2.0 | pip (`deeppavlov`) |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a tipo, licencia y disponibilidad.
+La comparativa se basa en conocimiento general del ecosistema; la información proporcionada no incluye datos de rendimiento comparativo entre estas herramientas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en ruso: no soporta otros idiomas.
-- No es un modelo generativo; no debe usarse para generación de texto, diálogo ni razonamiento.
-- Posibles errores en textos muy ruidosos, dominios muy específicos o variedades no estándar del ruso; no se documentan métricas de robustez.
-- El repositorio de 21,0 GB incluye múltiples componentes; conviene descargar solo los necesarios para reducir espacio y tiempo de carga.
-- La model card está generada automáticamente y carece de detalles sobre datos de entrenamiento, sesgos o evaluación.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar los términos de los corpus subyacentes (p. ej. Universal Dependencies) si se redistribuyen derivados.
-- No se documentan sesgos específicos ni tasas de alucinación (no aplica generación, pero sí posibles errores de anotación).
+- Sesgos conocidos: no se documentan en la model card; al estar entrenado sobre corpus anotados, puede heredar sesgos de dichas fuentes.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero los modelos de etiquetado pueden producir etiquetas incorrectas en texto ruidoso, dialectal o fuera de dominio.
+- Limitaciones de contexto o idioma: el paquete está restringido al ruso; no cubre otros idiomas. El rendimiento puede degradarse en texto informal, jerga o errores ortográficos.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales conocidas.
+- Caveats para producción: el repositorio ocupa 24,3 GB, lo que implica un coste de almacenamiento y descarga considerable; conviene seleccionar solo los componentes necesarios del pipeline. La versión 1.16.0 debe fijarse explícitamente para reproducibilidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-ru
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-ru
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
+- Repositorio GitHub: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

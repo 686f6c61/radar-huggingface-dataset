@@ -2,88 +2,85 @@
 
 ## Resumen
 
-Stanza para albanés (`sq`) es el paquete de modelos lingüísticos que el proyecto Stanza de la Universidad de Stanford publica para el procesamiento del albanés. Forma parte de la suite Stanza, una colección de herramientas para el análisis lingüístico de más de 70 idiomas que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades. El repositorio se etiqueta como `token-classification` y se distribuye a través de la librería `stanza`, con licencia Apache 2.0.
+Stanza es una colección de herramientas de análisis lingüístico para múltiples lenguas desarrollada por el Stanford NLP Group. Este repositorio concreto, `stanfordnlp/stanza-sq`, contiene el paquete de modelos de Stanza para el albanés (código ISO `sq`), orientado a tareas de procesamiento del lenguaje natural como tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y reconocimiento de entidades nombradas.
 
-El modelo resuelve la tarea de anotación lingüística completa en albanés: segmentación de frases y palabras, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas. No es un modelo generativo ni un LLM, sino un conjunto de modelos estadísticos y neuronales empaquetados para su uso mediante el pipeline de Stanza. La versión publicada es la 1.16.0, con actualizaciones automáticas del repositorio.
+El repositorio se etiqueta en Hugging Face con el pipeline `token-classification` y la librería `stanza`, con licencia Apache 2.0, un tamaño aproximado de 2,5 GB y la versión 1.16.0 del paquete de modelos. No se trata de un modelo generativo de lenguaje, sino de un conjunto de modelos discriminativos especializados en análisis lingüístico, por lo que su utilidad principal es construir pipelines de NLP estructurado sobre texto en albanés.
 
-Su relevancia radica en que el albanés es un idioma con recursos limitados, y Stanza ofrece una de las pocas cadenas de procesamiento completas y mantenidas para él. El paquete ocupa 1.9 GB en el repositorio, lo que refleja la inclusión de múltiples modelos (tokenizador, lematizador, POS, parser de dependencias y NER) y sus vectores asociados.
+Su relevancia radica en que el albanés es un idioma con recursos limitados en NLP; disponer de un paquete de análisis lingüístico completo, mantenido y con licencia permisiva facilita su uso en investigación y en producción para tareas de extracción de información, análisis sintáctico y anotación lingüística.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, lematización, POS, dependencias y NER); arquitectura interna no detallada en la model card |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesamiento por frases, no por ventana fija) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Albanés (sq) |
+| Arquitectura | No disponible (paquete de modelos de Stanza para análisis lingüístico; la model card no detalla la arquitectura interna de cada componente) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Albanés (`sq`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos propios de Stanza (no safetensors ni GGUF); repositorio de 1.9 GB |
+| Formato de pesos | No disponible (repositorio de la librería Stanza; tamaño aproximado de 2,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un pipeline modular: cada tarea lingüística (tokenización, lematización, etiquetado POS, análisis de dependencias y NER) se resuelve con un modelo neuronal independiente que se encadena secuencialmente. La model card no detalla la arquitectura concreta de cada componente ni los datos de entrenamiento empleados para el albanés (número de tokens, composición del corpus, uso de RLHF o DPO). Tampoco se especifican innovaciones técnicas particulares para este paquete.
+La model card no proporciona detalles sobre la arquitectura interna de los componentes del paquete. Stanza se describe como una colección de herramientas para el análisis lingüístico que abarca desde texto bruto hasta análisis sintáctico y reconocimiento de entidades. El repositorio corresponde a la versión 1.16.0 del paquete de modelos para albanés, etiquetado como `v1.16.0`.
 
-El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, y la versión corresponde a la etiqueta v1.16.0 de Stanza. Para obtener detalles sobre la arquitectura y los datos de entrenamiento sería necesario consultar la documentación y los papers del proyecto Stanza, no incluidos en la información disponible.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición de los datasets, el uso de técnicas de ajuste como RLHF o DPO, ni innovaciones técnicas específicas. La model card indica que el repositorio se generó automáticamente mediante `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, con última actualización el 20 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en albanés.
-- Lematización de palabras.
-- Etiquetado morfosintáctico (POS tagging) con etiquetas Universal Dependencies.
-- Análisis de dependencias sintácticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento por frases, adecuado para documentos de longitud arbitraria mediante segmentación previa.
-- No incluye generación de texto, razonamiento, código, matemáticas, visión ni tool calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al albanés en este paquete concreto.
+- Análisis lingüístico de texto en albanés: tokenización, segmentación de frases, etiquetado de partes de la oración y análisis morfológico.
+- Lematización de palabras en albanés.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER), coherente con la etiqueta `token-classification` del repositorio.
+- Procesamiento por lotes de documentos de texto mediante la librería Stanza.
+- Integración con el ecosistema Stanza y con Hugging Face a través de la librería `stanza`.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, modo de pensamiento ni capacidades multimodales (visión, audio).
 
 ## Casos de uso
 
-- Anonimización y extracción de entidades en textos albaneses: el componente NER permite identificar nombres de personas, organizaciones y lugares para su enmascaramiento en flujos de datos sensibles.
-- Construcción de corpus anotados para investigación lingüística: el pipeline genera anotaciones POS, lemas y dependencias listas para entrenar otros modelos o para estudios sintácticos del albanés.
-- Búsqueda y recuperación de información en albanés: la lematización y el etiquetado POS permiten normalizar términos y mejorar la coincidencia en motores de búsqueda sobre documentos en este idioma.
-- Análisis de opiniones y minería de texto: la segmentación y el POS tagging facilitan la extracción de sintagmas y la clasificación de reseñas en albanés.
-- Preprocesamiento para traducción automática o modelos downstream: las anotaciones lingüísticas sirven como características de entrada para sistemas de traducción o clasificación que trabajen con albanés.
-- Enriquecimiento de bases de datos documentales: la extracción de entidades y dependencias permite poblar grafos de conocimiento con información estructurada a partir de texto no estructurado en albanés.
-- Docencia y aprendizaje de lengua albanesa: las anotaciones morfosintácticas y sintácticas pueden usarse en herramientas educativas que expliquen la estructura gramatical de las frases.
+- Extracción de entidades en documentos en albanés: usar el componente NER del paquete para identificar personas, organizaciones y lugares en noticias, contratos o informes, aprovechando que el modelo está entrenado específicamente para `sq`.
+- Análisis sintáctico para investigación lingüística: aplicar el analizador de dependencias sobre corpus en albanés para estudiar estructuras gramaticales y construir treebanks anotados.
+- Preprocesamiento para pipelines de NLP: tokenizar y lematizar texto en albanés antes de alimentar modelos de clasificación, búsqueda o recuperación de información, reduciendo el ruido morfológico.
+- Indexación y búsqueda semántica en albanés: combinar la lematización con motores de búsqueda para normalizar variantes flexivas y mejorar la recuperación de documentos.
+- Anotación automática de corpus: generar etiquetas morfosintácticas y de dependencias para entrenar o validar modelos posteriores en un idioma con recursos escasos.
+- Análisis de opiniones y contenido en redes sociales en albanés: segmentar y etiquetar textos informales para tareas posteriores de clasificación de sentimiento o detección de temas.
+- Enriquecimiento de bases de datos documentales: extraer entidades y relaciones sintácticas de archivos en albanés para poblar grafos de conocimiento o sistemas de gestión documental.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card; el paquete completo ocupa 1.9 GB en disco, por lo que la inferencia en CPU es viable.
-- GPU recomendadas: no especificadas; al tratarse de modelos pequeños de procesamiento lingüístico, una GPU consumer (por ejemplo, RTX 3060 o superior) es más que suficiente si se desea aceleración.
-- Cabe en GPU consumer: sí, con amplio margen, dado el tamaño reducido de los componentes individuales.
-- Opciones de despliegue: la librería `stanza` (Python) es la vía oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa aproximadamente 2,5 GB, lo que da una referencia del espacio en disco necesario, pero no de la VRAM en tiempo de ejecución.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse de modelos de análisis lingüístico de tamaño moderado, es habitual que puedan ejecutarse en CPU, pero no se confirma en la información disponible.
+- Opciones de despliegue: librería Stanza (Python) y carga desde Hugging Face mediante la librería `stanza`. No se dispone de información sobre soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tipo de tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza sq (este modelo) | Albanés | Tokenización, lematización, POS, dependencias, NER | Apache 2.0 | Hugging Face, librería stanza |
-| spaCy para albanés | Albanés | Pipeline básico (tokenización, POS, NER) | MIT (librería) | Modelos comunitarios, cobertura variable |
-| UDPipe para albanés | Albanés | Tokenización, POS, dependencias | Modelos derivados de Universal Dependencies | Repositorios de UDPipe |
+| stanfordnlp/stanza-sq | Albanés (`sq`) | Análisis lingüístico completo (tokenización, POS, lematización, dependencias, NER) | Apache 2.0 | Hugging Face y librería Stanza |
+| Otros paquetes de Stanza para lenguas eslavas o romance | Otros idiomas | Análisis lingüístico completo | Apache 2.0 | Hugging Face y librería Stanza |
+| Modelos NER específicos para albanés | Albanés (`sq`) | Reconocimiento de entidades | No disponible | No disponible |
 
-La comparación cuantitativa de rendimiento no está disponible en la información proporcionada. Stanza destaca por ofrecer una cadena completa y mantenida oficialmente para el albanés, mientras que las alternativas dependen de modelos comunitarios o de cobertura parcial.
+No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas concretas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Al estar entrenado sobre corpus concretos, puede heredar sesgos presentes en los datos de origen; la model card no documenta análisis de sesgo.
-- Riesgo de errores en textos con ortografía no estándar, jerga o variantes dialectales del albanés.
-- El rendimiento en dominios especializados (legal, médico, técnico) no está documentado.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los corpus de entrenamiento subyacentes, no detalladas.
-- El paquete solo cubre albanés; no es un modelo multilingüe.
-- No es un modelo generativo: no debe emplearse para tareas de generación, razonamiento o diálogo.
-- El repositorio se actualiza automáticamente; fijar la versión (v1.16.0) es recomendable para reproducibilidad en producción.
-- El tamaño del repositorio (1.9 GB) incluye varios componentes; el despliegue debe planificar el almacenamiento y la carga de todos ellos.
+- La model card no documenta sesgos conocidos; al estar entrenado sobre datos en albanés, puede reflejar sesgos presentes en las fuentes utilizadas.
+- No se dispone de información sobre tasas de alucinación ni sobre métricas de precisión por tarea.
+- El paquete está limitado al albanés (`sq`); no cubre otros idiomas.
+- La licencia Apache 2.0 permite uso comercial con atribución, pero se recomienda revisar los términos completos antes de integrarlo en productos.
+- No se dispone de información sobre el contexto máximo procesable ni sobre el rendimiento en dominios especializados (jurídico, médico, técnico).
+- El repositorio se genera automáticamente; conviene verificar la versión (`v1.16.0`) y la fecha de actualización antes de fijar una dependencia en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-sq
 - Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

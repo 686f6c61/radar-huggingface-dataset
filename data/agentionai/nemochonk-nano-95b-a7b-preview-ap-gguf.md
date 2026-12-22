@@ -2,96 +2,108 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-AP-GGUF es una cuantizacion GGUF del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por AgentionAI. Se trata de un modelo de lenguaje de arquitectura Mixture of Experts (MoE) de Mistral AI con 95.192.439.439 parametros totales y aproximadamente 6.700 millones de parametros activos por token, disenado para generacion de texto con una ventana de contexto de 1 millon de tokens.
+NemoChonk-Nano-95B-A7B-Preview AP GGUF es una cuantización GGUF del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por AgentionAI. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) de Mistral AI con 95.192.439.439 parámetros totales y aproximadamente 6.700 millones de parámetros activos por token, junto con una ventana de contexto de 1 millón de tokens según la model card.
 
-La variante "AP" (fast checkpoint) esta optimizada para velocidad de decodificacion: los pesos de los expertos se mantienen en el formato MXFP4 original de Mistral copiados bit a bit, mientras que el resto de pesos se codifican en tipos estandar de llama.cpp (Q4_K, Q6_K, Q8_0). El resultado ocupa 53,2 GB repartidos en dos shards y esta pensado para ejecutarse en llama.cpp, aunque requiere una build especifica (PR #35028) porque la arquitectura aun no esta integrada en la rama principal.
+Esta variante concreta, denominada "AP" (fast checkpoint), está optimizada para velocidad de decodificación: mantiene los pesos de los expertos en el formato MXFP4 original de Mistral sin alterarlos y recodifica el resto de pesos con un codificador propio de AgentionAI en tipos estándar de llama.cpp (Q4_K, Q6_K, Q8_0). El resultado ocupa 51,4 GB frente a los 58,0 GB de la versión de calidad completa y alcanza aproximadamente el doble de velocidad de decodificación, con una divergencia KL media de 0,0051 a 0,0121 y coincidencia del token top entre el 93 % y el 98,3 % según el tipo de texto evaluado.
 
-Su relevancia practica radica en que permite ejecutar un MoE de casi 100.000 millones de parametros con solo 6.700 millones activos en hardware de consumo o servidores modestos, manteniendo el contexto de 1M tokens y la posibilidad de decodificacion especulativa mediante la cabeza MTP separada.
+Su relevancia práctica radica en que permite ejecutar un MoE de ~95B parámetros con contexto de 1M tokens en hardware más modesto, a costa de requerir una compilación específica de llama.cpp (PR #35028) que aún no está integrada en la rama principal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer, con cabeza de multi-token prediction (MTP) separada |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), según tags del repo (mistral, moe) |
 | Parametros totales | 95.192.439.439 |
-| Parametros activos | Aproximadamente 6.700 millones (segun el nombre A7B) |
-| Longitud de contexto | 1.000.000 tokens (1M) |
-| Tipos de cuantizacion | Expertos en MXFP4 (bit a bit); resto en Q4_K, Q6_K y Q8_0; normas en F32 |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight (licencia "other" con nombre propio) |
-| Formato de pesos | GGUF (2 shards de 25,5 GB y 25,9 GB; MTP draft opcional de 1,8 GB en Q6_K) |
-
-Datos adicionales: tamano del repo 53,2 GB, modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview (commit 9cd610c3), solo texto (sin proyector de vision), libreria gguf, pipeline text-generation.
+| Parametros activos | ~6.700 millones (según la model card: "6.7B active") |
+| Longitud de contexto | 1.000.000 tokens (según la model card) |
+| Tipos de cuantizacion | Expertos en MXFP4 (copia bit a bit); resto en Q4_K, Q6_K y Q8_0; proyector de visión en F16; cabeza MTP en Q6_K con normas F32 |
+| Idiomas soportados | No disponible |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`license_name: mistral-5-ecosystem-open-weight`) |
+| Formato de pesos | GGUF (dos shards de 25,5 GB y 25,9 GB), más `mmproj` F16 (3,3 GB) y draft MTP Q6_K (1,8 GB) |
+| Tamano del repo | 56,5 GB |
+| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` (commit `9cd610c3`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts propia de Mistral AI dentro de la familia "Mistral 5": 95.200 millones de parametros totales de los que se activan unos 6.700 millones por token, lo que reduce el coste computacional de inferencia a niveles de un modelo denso de ~7B manteniendo la capacidad de un modelo mucho mayor. Incluye una cabeza de multi-token prediction (MTP) que predice 3 tokens por adelantado y que en este repo se distribuye como archivo GGUF independiente (`mtp-Nano-95B-A7B-Q6_K.gguf`, bloque `blk.40`, 27 tensores) para usarse como draft en decodificacion especulativa. La plantilla de chat admite el parametro `reasoning_effort` para ajustar el esfuerzo de razonamiento.
+El modelo base es un transformer con arquitectura Mixture-of-Experts de Mistral AI: 95,2B parámetros totales con aproximadamente 6,7B activos por token. La model card indica una ventana de contexto de 1 millón de tokens y la existencia de una cabeza de multi-token prediction (MTP) que predice 3 tokens por adelantado, empaquetada como bloque `blk.40` con 27 tensores y publicada como GGUF independiente para usarse como borrador especulativo en runtimes que lo soporten.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La informacion disponible tampoco detalla innovaciones de atencion mas alla de la ventana de 1M tokens y la cabeza MTP. Esta variante AP no reentrena ni modifica el modelo: solo reempaqueta los pesos del modelo base en GGUF, manteniendo los expertos en MXFP4 original y recodificando el resto con un encoder propio de AgentionAI.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO: la información proporcionada no cubre esos detalles. La innovación técnica destacable de esta publicación es la cuantización híbrida de AgentionAI: los pesos de los expertos se preservan en MXFP4 sin pérdida y el resto se recodifica con un codificador propio en tipos estándar de llama.cpp, lo que reduce el tamaño de 58,0 GB a 51,4 GB y duplica la velocidad de decodificación manteniendo alta fidelidad de distribución (KL media entre 0,0051 en código y 0,0121 en texto general).
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat (pipeline text-generation, tag conversational), con plantilla Jinja propia que debe aplicarse con `--jinja` en llama.cpp.
-- Razonamiento configurable mediante el parametro `reasoning_effort` de la plantilla de chat.
-- Contexto de hasta 1.000.000 tokens, adecuado para documentos largos y conversaciones multi-turno extensas.
-- Decodificacion especulativa mediante la cabeza MTP separada (prediccion de 3 tokens hacia delante), aunque el autor no ha medido la tasa de aceptacion.
-- Capacidad MoE con 6.700 millones de parametros activos, orientada a velocidad de decodificacion.
-- Solo texto: no incluye proyector de vision ni capacidades multimodales.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: el autor menciona pruebas con agentes de programacion, pero indica que aun no las ha ejecutado sobre esta variante.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento con modo configurable mediante el parámetro `reasoning_effort` de la plantilla de chat (la model card menciona "etiquetas think" asociadas a este modo).
+- Procesamiento de imágenes: incluye un proyector de visión opcional `mmproj-Nano-95B-A7B-F16.gguf` de 3,3 GB para entrada de imagen.
+- Decodificación especulativa mediante la cabeza MTP publicada como archivo separado (`mtp-Nano-95B-A7B-Q6_K.gguf`), con predicción de 3 tokens hacia delante. No se ha medido la tasa de aceptación del borrador.
+- Contexto largo de hasta 1M tokens según la model card.
+- Plantilla de chat propia aplicable con `--jinja` en llama.cpp.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agentes multi-paso: no disponible en la información proporcionada.
+- Idiomas soportados: no disponible.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno muy largas y consultar historiales completos gracias a su ventana de 1M tokens, con un coste de inferencia propio de un modelo de ~7B activos.
-- Procesamiento de documentos extensos: analisis, resumen y preguntas sobre contratos, informes o bases de codigo de cientos de miles de tokens en una sola pasada, sin troceado agresivo.
-- Asistentes de programacion locales: con 53,2 GB de pesos y 6,7B activos, puede ejecutarse en una estacion de trabajo con una GPU de 48-80 GB o en configuracion CPU+GPU, ofreciendo un asistente de codigo privado sin salida a la nube.
-- Generacion de codigo en pipelines: integrable via `llama-server` con API compatible con OpenAI, util para completar codigo o generar tests en entornos de CI/CD autoalojados.
-- Razonamiento con esfuerzo ajustable: el parametro `reasoning_effort` permite usar el modelo en modo rapido para tareas simples o con mayor esfuerzo para problemas complejos, ajustando latencia y calidad segun la carga.
-- Decodificacion especulativa en produccion: el archivo MTP opcional permite acelerar la generacion en runtimes que lo soportan como draft, reduciendo latencia en tareas de decodificacion larga (pendiente de medicion por el autor).
-- Despliegue en hardware modesto: al activar solo 6.700 millones de parametros, es viable en servidores con una o dos GPUs de gama alta o incluso en configuraciones mixtas CPU/GPU con llama.cpp.
+- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo (hasta 1M tokens según la model card), lo que permite mantener el historial completo de una sesión sin truncamiento. El tag `conversational` y la plantilla de chat con `--jinja` lo hacen adecuado para este escenario.
+- Asistentes de código en local: la evaluación de la cuantización AP sobre texto de código muestra la menor divergencia KL (0,0051) y la mayor coincidencia de token top (98,3 %) frente a la versión de calidad completa, por lo que es el dominio donde la pérdida de cuantización es menos apreciable.
+- Procesamiento de documentos con imágenes: el proyector de visión F16 permite añadir entrada de imagen a un modelo de 95B activando solo 6,7B parámetros por token, útil para extracción de información de capturas, formularios o diagramas.
+- Inferencia en servidor con llama.cpp: el despliegue mediante `llama-server` con los dos shards GGUF permite servir el modelo con la plantilla de chat propia y el ajuste `reasoning_effort` para equilibrar profundidad de razonamiento y latencia.
+- Aceleración mediante decodificación especulativa: en runtimes que soporten la cabeza MTP como borrador, se puede cargar `mtp-Nano-95B-A7B-Q6_K.gguf` (1,8 GB) para intentar reducir la latencia de decodificación; la model card advierte de que no hay mediciones de velocidad ni de aceptación.
+- Evaluación comparativa de cuantizaciones: el par de repositorios (calidad completa y AP) permite medir en producción el compromiso entre tamaño (58,0 GB frente a 51,4 GB), velocidad (1× frente a ~2×) y fidelidad de distribución (KL media de 0,0051 a 0,0121).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las mediciones de velocidad de decodificacion y de fidelidad frente a su GGUF de calidad completa estan pendientes, y que no ha ejecutado sus pruebas de agentes de programacion sobre esta variante. Tampoco hay datos de tasa de aceptacion del draft MTP.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo incluye métricas de fidelidad de la cuantización frente al GGUF de calidad completa del mismo modelo, medidas en la misma máquina y build con contexto de 2.048 tokens:
+
+| Texto de evaluación | Divergencia KL media | Mismo token top |
+|---|---:|---:|
+| Texto general (held out) | 0,0121 | 94,8 % |
+| Código | 0,0051 | 98,3 % |
+| Web | 0,0073 | 95,5 % |
+| Fuera de dominio | 0,0090 | 96,2 % |
+
+| Métrica | GGUF calidad completa | AP |
+|---|---:|---:|
+| Pesos | 58,0 GB | 51,4 GB |
+| Velocidad de decodificación | 1× | ~2× |
+
+La model card indica explícitamente que no se han ejecutado pruebas de agente de código sobre este modelo y que las cifras anteriores son solo de deriva y velocidad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 53 GB para cargar el modelo completo en memoria (dos shards de 25,5 GB y 25,9 GB), mas overhead de contexto KV; el archivo MTP opcional anade 1,8 GB.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200 o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 de 24 GB o 2x A6000 de 48 GB) para cargar los 53 GB completos.
-- GPU de consumo: no cabe en una unica RTX 4090 (24 GB) ni en GPUs de 32 GB; requiere reparto entre varias GPUs o descarga parcial a RAM del sistema via llama.cpp.
-- Opciones de despliegue: llama.cpp exclusivamente (build con el PR #35028, rama `nemochonk`), usando `llama-server -m <primer shard> --jinja`. vLLM, TGI, Ollama y otros runtimes no estan confirmados en la informacion disponible.
-- Latencia y throughput estimados: no disponibles; el autor no ha medido velocidad de decodificacion para este checkpoint.
+- VRAM estimada para inferencia: los pesos ocupan 51,4 GB en los dos shards GGUF; con caché KV y overhead de runtime hay que prever margen adicional. El proyector de visión añade 3,3 GB y el borrador MTP 1,8 GB si se usan.
+- GPU recomendadas: no se especifican en la información proporcionada. Por tamaño de pesos, el modelo no cabe en GPUs de consumo de 24 GB (RTX 4090) ni en 48 GB sin offload; requiere GPUs de 80 GB (A100, H100) o configuraciones multi-GPU, o bien descarga parcial a CPU/RAM.
+- Cabe en consumer GPU: no con los 51,4 GB de pesos; solo con offload parcial a memoria del sistema.
+- Opciones de despliegue: llama.cpp mediante `llama-server` con `--jinja`, usando una compilación del PR #35028 (rama `nemochonk`), ya que la rama principal no carga aún esta arquitectura. Ejemplo de la model card: `./build/bin/llama-server -m NemoChonk-Nano-AP/NemoChonk-Nano-95B-A7B-AP-00001-of-00002.gguf --jinja`. Otros runtimes (vLLM, Ollama, TGI) no están mencionados en la información disponible.
+- Latencia y throughput: la model card afirma aproximadamente 2× la velocidad de decodificación del GGUF de calidad completa, sin cifras absolutas de tokens por segundo. No hay mediciones de velocidad para la cabeza MTP.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Formato | Licencia | Estado |
-|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview-AP-GGUF | 95,2B / ~6,7B | 1M | GGUF (MXFP4 + Q4_K/Q6_K/Q8_0) | mistral-5-ecosystem-open-weight | Disponible, requiere llama.cpp PR #35028 |
-| NemoChonk-Nano-95B-A7B-Preview-GGUF (calidad completa, AgentionAI) | 95,2B / ~6,7B | 1M | GGUF | mistral-5-ecosystem-open-weight | Disponible |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B / ~6,7B | 1M | Pesos originales (BF16/FP8/MXFP4) | mistral-5-ecosystem-open-weight | Disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Preview AP GGUF (este) | 95,2B totales / ~6,7B activos | 1M tokens | Mistral 5 Ecosystem Open-Weight | GGUF en HF, requiere llama.cpp PR #35028 |
+| agentionai/NemoChonk-Nano-95B-A7B-Preview-GGUF (calidad completa) | 95,2B totales / ~6,7B activos | 1M tokens | Mistral 5 Ecosystem Open-Weight | GGUF en HF, 58,0 GB, 1× velocidad |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95,2B totales / ~6,7B activos | 1M tokens | Mistral 5 Ecosystem Open-Weight | Pesos originales de Mistral AI |
 
-No se dispone de informacion sobre modelos comparables de otros fabricantes con arquitectura MoE y contexto de 1M en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos externos comparables en la información proporcionada, por lo que la comparativa se limita a las tres variantes del mismo modelo.
 
 ## Limitaciones y advertencias
 
-- La rama principal de llama.cpp no puede cargar este modelo todavia; es obligatorio compilar el PR #35028. La compatibilidad futura no esta garantizada hasta que se integre.
-- Licencia restrictiva: los operadores de Model-as-a-Service y las empresas con mas de 1.000 millones de dolares de ingresos necesitan una licencia comercial separada de Mistral AI. El aviso de copyright y permiso debe acompanar a cualquier copia.
-- Solo texto: no hay soporte de vision.
-- El autor no ha medido la perdida de calidad frente a su GGUF de calidad completa ni la velocidad de decodificacion; las afirmaciones de "fast checkpoint" no estan cuantificadas.
-- La tasa de aceptacion del draft MTP no se ha medido y no se hace ninguna promesa de velocidad.
-- Idiomas soportados no disponibles; el rendimiento en castellano no esta verificado.
-- Riesgo de alucinacion y sesgos: no disponibles en la informacion proporcionada.
-- Los expertos se mantienen en MXFP4, por lo que no hay margen adicional de cuantizacion en esa parte; el resto de pesos ya esta cuantizado a Q4_K/Q6_K/Q8_0, lo que puede afectar a la precision frente al modelo base.
-- Repositorio recien creado (diciembre de 2026) con 0 descargas y 0 likes: sin validacion de la comunidad.
+- La cuantización AP introduce deriva respecto al modelo de calidad completa: divergencia KL media de hasta 0,0121 en texto general y coincidencia de token top del 94,8 % en ese dominio, inferior al 98,3 % en código.
+- Requiere una compilación no integrada de llama.cpp (PR #35028); la rama principal no puede cargar el modelo todavía.
+- No se han ejecutado pruebas de agente de código sobre esta variante; el rendimiento en tareas de agente no está verificado.
+- La cabeza MTP no tiene mediciones de velocidad ni de tasa de aceptación del borrador; su uso especulativo no está validado.
+- Licencia Mistral 5 Ecosystem Open-Weight: los operadores de Model-as-a-Service y las empresas con más de 1.000 millones de dólares de ingresos necesitan una licencia comercial separada de Mistral AI. El texto completo está en `LICENSE.md` del repo y debe acompañar a cualquier copia.
+- Idiomas soportados no disponibles: no se puede confirmar el comportamiento multilingüe.
+- Riesgo de alucinación y sesgos conocidos: no disponible en la información proporcionada.
+- El tamaño de 51,4 GB de pesos impide su ejecución en GPUs de consumo sin offload a memoria del sistema.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/agentionai/NemoChonk-Nano-95B-A7B-Preview-AP-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- GGUF de calidad completa (AgentionAI): https://huggingface.co/agentionai/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Perfil de AgentionAI: https://huggingface.co/agentionai
-- Sitio de AgentionAI: https://www.agention.ai/
-- Perfil de Mistral AI: https://huggingface.co/mistralai
-- llama.cpp PR #35028 (soporte de arquitectura): https://github.com/ggml-org/llama.cpp/pull/35028
+- GGUF de calidad completa: https://huggingface.co/agentionai/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- llama.cpp PR #35028: https://github.com/ggml-org/llama.cpp/pull/35028
 - Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- Web de AgentionAI: https://www.agention.ai/
+- Perfil de AgentionAI en Hugging Face: https://huggingface.co/agentionai
+- Perfil de Mistral AI en Hugging Face: https://huggingface.co/mistralai

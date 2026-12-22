@@ -1,88 +1,94 @@
 # SZLHOLDINGS/SZL-Khipu-1.5B-abstain
 
 ## Resumen
-SZL-Khipu-1.5B-abstain es un ajuste fino del modelo Qwen2.5-1.5B-Instruct (en su variante cuantizada a 4 bits de Unsloth) publicado por SZLHOLDINGS, orientado a un comportamiento específico: la abstención controlada (el modelo debe declinar responder cuando la información es insuficiente) junto con la generación de planes válidos y el anclaje (grounding) de respuestas en contexto. Se distribuye en formatos safetensors y GGUF, con soporte para llama.cpp, y su repo ocupa 3,2 GB.
 
-El modelo hereda la arquitectura transformer densa de Qwen2.5-1.5B, con aproximadamente 1.500 millones de parámetros y una ventana de contexto de 32.768 tokens (dato de la familia Qwen2.5, no verificado en esta ficha). Su relevancia es experimental: la model card documenta explícitamente que los benchmarks estándar no se han ejecutado y que las evaluaciones propias se basan en conjuntos muy pequeños (n=11, n=5, n=6) con resultados no verificados.
+SZL-Khipu-1.5B-abstain es un adaptador publicado por SZLHOLDINGS sobre el modelo base `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, orientado a tareas de generacion de texto con enfasis declarado en la abstención (el modelo debe reconocer cuando no puede responder) y en la validez de planes y el anclaje (grounding) de respuestas. El repositorio se distribuye con pesos en formato safetensors y GGUF y declara compatibilidad con llama.cpp, lo que facilita su ejecucion en entornos locales.
 
-Se trata, por tanto, de un modelo de nicho para investigación en fiabilidad y abstención, no de un modelo de propósito general listo para producción.
+El modelo se presenta como una iteracion de la familia "Amawta · line C" (nombre quechua de visualizacion, solo a efectos de exhibicion) y su tarjeta incluye un andamiaje de evidencias propio ("evidence lattice") con recibos firmados de entrenamiento y evaluacion. No obstante, la propia tarjeta marca los benchmarks estandar como "NOT RUN" y el estado de publicacion como desconocido, por lo que las cifras disponibles proceden exclusivamente de evaluaciones internas del autor con muestras muy pequenas.
+
+Su relevancia practica radica en que ejemplifica un patron creciente: adaptadores ligeros sobre modelos pequenos (1.5B) que anaden comportamientos especificos (abstención, validacion de planes) sin reentrenar el modelo completo, y que pueden desplegarse en hardware muy modesto mediante llama.cpp o GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1,5B (según nombre del repo; recuento no verificado) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la ficha (heredada de Qwen2.5: 32.768 tokens) |
-| Tipos de cuantizacion | GGUF (cuantizaciones de llama.cpp); base cuantizada a 4 bits (bnb-4bit) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer (heredada del base Qwen2.5-1.5B-Instruct); el repositorio contiene un adaptador, no pesos completos |
+| Parametros totales | No disponible (el recuento de parametros del Hub no esta verificado; el nombre del repo indica 1.5B para el modelo base) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | GGUF (incluido en el repo); el base esta cuantizado en 4 bits (bnb-4bit) |
+| Idiomas soportados | Ingles (`en` declarado en la tarjeta) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF (adapter+gguf según la model card) |
+| Formato de pesos | Safetensors y GGUF (adaptador + GGUF) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, un Qwen2.5-1.5B-Instruct cuantizado a 4 bits mediante bitsandbytes y preparado por Unsloth para ajuste fino eficiente. La arquitectura subyacente es un transformer denso con atención de tipo RoPE y tokenizador de la familia Qwen2.5. La model card indica que existe un `training_receipt.signed.json` con firma verificada, pero no detalla el número de tokens de entrenamiento, la composición del dataset ni si se empleó RLHF o DPO.
 
-La innovación declarada no es arquitectónica sino conductual: el ajuste busca que el modelo genere planes válidos, ancle respuestas en el contexto proporcionado y se abstenga cuando no dispone de evidencia suficiente. La evidencia de evaluación se limita a tres conjuntos propios de tamaño reducido (plan valid n=11, grounding n=5, abstention n=6) con resultados no verificados (`verified: false`). No se han ejecutado benchmarks estándar (`STD BENCH: NOT_RUN`).
+El modelo es un adaptador (`szl-kind:adapter`) construido sobre `unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit`, es decir, sobre una version cuantizada en 4 bits del Qwen2.5-1.5B-Instruct. La arquitectura subyacente es la de un transformer decoder-only de la familia Qwen2.5, con 1.5B de parametros en el modelo base. El repositorio no describe en detalle la tecnica de adaptacion (LoRA, QLoRA u otra), ni el numero de tokens de entrenamiento, ni la composicion del dataset.
+
+La tarjeta incluye recibos firmados (`training_receipt.signed.json`, `eval_receipt.signed.json`) con verificacion de firma contra una clave embebida, aunque la propia tarjeta advierte de que el `keyId` no se ha emparejado aun con un registro de claves publicado de SZL, por lo que la confianza en la cadena de custodia es parcial. No se documenta el uso de RLHF, DPO ni tecnicas de decodificacion especulativa. El enfasis declarado del adaptador es el comportamiento de abstención y la validacion de planes, evaluados con conjuntos internos muy pequenos (n entre 5 y 11).
 
 ## Capacidades
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Generación de planes estructurados y válidos (tarea "plan valid").
-- Anclaje de respuestas en contexto (grounding).
-- Abstención controlada: declinar responder ante información insuficiente.
-- Compatible con endpoints de Hugging Face (`endpoints_compatible`) y con llama.cpp.
-- Soporte de tool calling, agentes, visión, audio o modo de razonamiento: no disponible / no declarado.
+
+- Generacion de texto conversacional en ingles, heredada del modelo base Qwen2.5-1.5B-Instruct.
+- Abstención: el adaptador esta orientado a que el modelo reconozca cuando no dispone de informacion suficiente para responder, aunque la tasa declarada es del 50 % (3/6).
+- Validacion de planes: capacidad evaluada con un conjunto interno de 11 casos, con tasa de acierto declarada del 100 % (11/11).
+- Anclaje (grounding): capacidad evaluada con 5 casos, con tasa declarada del 80 % (4/5).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
-- Evaluación de fiabilidad en asistentes: usar el modelo como banco de pruebas para medir la tasa de abstención correcta en preguntas sin respuesta en el contexto, aprovechando su ajuste específico en la tarea "abstention".
-- Sistemas de preguntas y respuestas con contexto restringido: el modelo puede integrarse en pipelines RAG donde deba responder solo con la evidencia recuperada y declinar cuando el contexto no cubra la pregunta (grounding).
-- Generación de planes en agentes ligeros: su capacidad de producir planes válidos lo hace adecuado para prototipos de planificación de pasos en entornos con recursos muy limitados.
-- Despliegue en dispositivos de borde: al ser un modelo de 1,5B en GGUF, puede ejecutarse con llama.cpp en CPU o GPU de consumo para tareas de abstención y grounding en local.
-- Investigación sobre alucinación: como modelo pequeño con comportamiento de abstención explícito, sirve para estudiar la relación entre tamaño, calibración y tasa de rechazo.
-- Filtro previo en pipelines de atención al cliente: puede actuar como primera capa que decide si una consulta es respondible con la información disponible antes de escalar a un modelo mayor.
+
+- Filtrado de respuestas con abstención en asistentes de FAQ: el adaptador puede integrarse en un pipeline donde, ante preguntas fuera del dominio documentado, el modelo debe declinar responder en lugar de alucinar; es adecuado por su enfasis declarado en abstención, aunque la tasa medida (3/6) exige validacion adicional en produccion.
+- Validacion de planes en orquestadores de agentes: dado un plan generado por otro modelo, este adaptador puede comprobar su validez estructural antes de ejecutarlo; los 11/11 declarados en el conjunto interno lo hacen candidato para una primera capa de verificacion, siempre con tests propios.
+- Grounding de respuestas sobre contexto recuperado: en pipelines RAG de baja latencia, el modelo puede verificar que la respuesta generada esta respaldada por los fragmentos recuperados; su tasa declarada del 80 % en 5 casos es orientativa y requiere evaluacion con datos propios.
+- Despliegue en entornos con recursos muy limitados: al ser un adaptador sobre un modelo de 1.5B en 4 bits con GGUF incluido, puede ejecutarse en CPU o en GPU de gama de entrada mediante llama.cpp, lo que lo hace util para prototipos locales y entornos sin GPU dedicada.
+- Clasificacion y enrutado de consultas en ingles: el modelo base Qwen2.5-1.5B-Instruct es capaz de tareas de clasificacion sencilla; el adaptador puede usarse como componente de enrutado en un sistema mayor, con la ventaja de su bajo coste de inferencia.
+- Evaluacion comparativa de tecnicas de abstención: para investigadores, el repositorio ofrece recibos firmados y conjuntos de evaluacion internos que sirven como referencia reproducible de un enfoque de abstención sobre un modelo pequeno, aunque con muestras demasiado pequenas para conclusiones estadisticas.
 
 ## Benchmarks y rendimiento
-Resultados declarados por el autor en el model-index (todos con `verified: false` y conjuntos de evaluación propios de tamaño muy reducido):
 
-| Tarea | Dataset | Metrica | Resultado |
+Datos declarados por el autor en el model-index de la tarjeta (no verificados, `verified: false`):
+
+| Tarea | Conjunto | Metrica | Resultado |
 |---|---|---|---|
-| Plan valid | SZL plan valid (n=11) | pass_rate | 1,0 (11/11) |
-| Grounding | SZL grounding (n=5) | pass_rate | 0,8 (4/5) |
-| Abstention | SZL abstention (n=6) | pass_rate | 0,5 (3/6) |
+| Plan valid | SZL plan valid (n=11) | pass_rate | 1.0 (11/11) |
+| Grounding | SZL grounding (n=5) | pass_rate | 0.8 (4/5) |
+| Abstention | SZL abstention (n=6) | pass_rate | 0.5 (3/6) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible; la model card indica explícitamente `STD BENCH: NOT_RUN`.
+La tarjeta indica explicitamente `standard_benchmarks: NOT_RUN`: no hay resultados de MMLU, HumanEval, GSM8K ni benchmarks estandar comparables. Los tamanos de muestra (5, 6 y 11 casos) son demasiado pequenos para extraer conclusiones robustas.
 
 ## Requisitos de hardware
-- VRAM estimada: no disponible de forma verificada. Como referencia orientativa para un modelo de 1,5B, la inferencia en FP16 requiere aproximadamente 3-4 GB de VRAM, y en cuantización de 4 bits (GGUF Q4) alrededor de 1-1,5 GB; estas cifras son estimaciones genéricas, no datos de la ficha.
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para FP16; para cuantizaciones GGUF basta con GPU de consumo o incluso CPU.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060, RTX 4060, RTX 4090 y similares; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp (librería declarada), Ollama (a través de GGUF), endpoints de Hugging Face (`endpoints_compatible`); vLLM y TGI no están declarados.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia, el modelo base Qwen2.5-1.5B en 4 bits ocupa del orden de 1-2 GB de pesos, pero el recuento de parametros del repositorio no esta verificado y la tarjeta advierte de no inferir VRAM a partir de el.
+- GPU recomendadas: no disponibles en la informacion proporcionada; por el tamano del base, cabria esperar ejecucion en GPU de gama de entrada, pero no hay datos confirmados.
+- Cabe en consumer GPU: probablemente si, dado el tamano del modelo base (1.5B en 4 bits), aunque no hay confirmacion en la informacion proporcionada.
+- Opciones de despliegue: llama.cpp (libreria declarada y GGUF incluido), safetensors para carga con frameworks compatibles con el base; vLLM, Ollama o TGI no estan mencionados en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Benchmarks estándar | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SZL-Khipu-1.5B-abstain | 1,5B (no verificado) | No disponible | No ejecutados | Apache 2.0 | Hugging Face (público) |
-| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 tokens | Publicados por Qwen | Apache 2.0 | Hugging Face |
-| Llama 3.2 1B Instruct | 1,2B | 128.000 tokens | Publicados por Meta | Llama 3.2 Community License | Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,7B | 8.192 tokens | Publicados por Hugging Face | Apache 2.0 | Hugging Face |
+| SZL-Khipu-1.5B-abstain | 1.5B (base, no verificado) | No disponible | Solo evaluaciones internas (n=5-11); benchmarks estandar NOT_RUN | Apache 2.0 | Hugging Face, publico |
+| Qwen2.5-1.5B-Instruct | 1.5B | 32K (segun documentacion de Qwen2.5) | Benchmarks publicos de Qwen2.5 | Apache 2.0 | Hugging Face, publico |
+| unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit | 1.5B (4 bits) | Heredado de Qwen2.5-1.5B-Instruct | Benchmarks publicos del base | Apache 2.0 | Hugging Face, publico |
 
-El modelo base Qwen2.5-1.5B-Instruct es la alternativa más directa: misma arquitectura y licencia, pero con benchmarks estándar publicados y sin el ajuste específico de abstención. Para tareas generales, los modelos comparables de la tabla ofrecen evaluación pública; SZL-Khipu-1.5B-abstain solo aporta evidencia en tareas propias de abstención y grounding con muestras muy pequeñas.
+La comparativa se limita al modelo base y su version cuantizada de Unsloth, ya que no se han proporcionado datos de otros adaptadores comparables. El adaptador SZL no aporta cifras de benchmarks estandar que permitan comparar su rendimiento con el base.
 
 ## Limitaciones y advertencias
-- Los benchmarks declarados se basan en conjuntos propios de 5 a 11 ejemplos y están marcados como no verificados; no son comparables con evaluaciones estándar.
-- No se han ejecutado benchmarks estándar (`STD BENCH: NOT_RUN`), por lo que no hay evidencia pública de rendimiento general.
-- Solo se declara soporte de inglés; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación: aunque el ajuste busca la abstención, la tasa declarada en esa tarea es del 50 % (3/6), lo que indica que la mitad de los casos de prueba no se resolvieron correctamente.
-- La model card indica que el modelo está en estado `HUB_PR_UNMERGED` y que la condición de abstención restringida está sin resolver; el autor lo describe como "gated and unpromoted".
-- La procedencia del entrenamiento no está documentada en detalle (sin número de tokens ni composición del dataset); el repositorio de GitHub está marcado como `REPO_NAMED_NO_COMMIT` y `GITHUB: GAP`.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de evaluación estándar desaconseja su uso en producción sin validación propia.
-- El nombre en quechua ("Amawta") es solo de visualización y no implica promoción del modelo.
+
+- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de Qwen2.5-1.5B-Instruct, hereda los sesgos del base, no evaluados en la tarjeta.
+- Riesgo de alucinacion: el adaptador esta orientado precisamente a mitigarlo, pero la tasa de abstención declarada es solo del 50 % (3/6), insuficiente para confiar en produccion sin evaluacion propia.
+- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto no esta documentada en la tarjeta.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la tarjeta marca el estado de publicacion como UNKNOWN y el modelo como "GATED" en su registro interno; conviene revisar el estado del repositorio antes de usarlo en produccion.
+- Caveats para produccion: los benchmarks son internos, con muestras muy pequenas y no verificados (`verified: false`); los benchmarks estandar no se han ejecutado; la cadena de firmas de los recibos no esta emparejada con un registro de claves publicado; el repositorio contiene un adaptador, no pesos completos, por lo que requiere cargar el modelo base; el estado de la PR en el Hub es "UNMERGED" segun la tarjeta.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain
-- Revisión citada en los receipts: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain/tree/7d587d6875251a3cf206148d6197202dbe74d442
+
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain
+- Revision citada en los recibos: https://huggingface.co/SZLHOLDINGS/SZL-Khipu-1.5B-abstain/tree/7d587d6875251a3cf206148d6197202dbe74d442
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct-bnb-4bit
-- Repositorio GitHub citado (sin commit): szl-holdings/szl-atelier (no se proporciona URL directa en la información disponible)
-- Paper, blog o demo: no disponibles en la información proporcionada.
+- Repositorio GitHub mencionado en la tarjeta (sin commit fijado): szl-holdings/szl-atelier (no se proporciona URL directa)
+- Paper, blog o demo: no disponibles en la informacion proporcionada.

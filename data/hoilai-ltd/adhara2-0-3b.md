@@ -2,88 +2,104 @@
 
 ## Resumen
 
-Adhara2-0.3B es el primer checkpoint de pesos abiertos de Adhara2, una arquitectura neuronal desarrollada por HoiLai (hoilai-ltd) que se presenta como un "cerebro neuronal auto-creciente" entrenado al 100 % desde cero, sin pesos preentrenados de terceros ni frameworks LLM externos. El modelo combina un backbone transformer híbrido de 20 capas con mecanismos de memoria rápida residente en VRAM (Titans fast weights), crecimiento estructural sin olvido (neurogénesis de capas, ensanchamiento de FFN y micro-expertos enrutados) y ciclos de consolidación ("sleep") protegidos por sondas de regresión.
+Adhara2-0.3B es un modelo de lenguaje causal experimental en chino e inglés desarrollado por HoiLai, con 363.373.680 parámetros (342.402.160 pesos "lentos" más 20.971.520 pesos rápidos en vivo, excluyendo el momento). Emplea código PyTorch propio, un tokenizador byte BPE de 32.768 tokens y pesos rápidos neuronales por capa de inspiración Titans, lo que permite tanto generación en modo solo lectura como aprendizaje supervisado privado en el propio dispositivo.
 
-Con 363,37 M de parámetros vivos (342,40 M de pesos lentos y 20,97 M de pesos rápidos Titans), un tokenizador ByteBPE de 32.768 entradas y una ventana de contexto que llega a 128K tokens en BF16 con solo 0,68 GB de KV-cache, el modelo está pensado para escenarios donde la memoria persistente y la adaptación en línea importan más que el rendimiento bruto en benchmarks. Su relevancia actual radica en que propone una alternativa a la práctica habitual de simular memoria mediante prompts gigantes o bases RAG externas: aquí los pesos rápidos se actualizan durante la conversación y la capacidad puede crecer en caliente.
-
-La licencia Apache-2.0 cubre tanto el código fuente como los pesos, y el repositorio incluye el código PyTorch completo junto con los pesos exportados en BF16 (`soul.pt`, `config.json`, `tokenizer.json`, `meta.json`). Los idiomas declarados son chino e inglés.
+Su relevancia radica en que explora una arquitectura híbrida poco habitual: 20 capas Transformer con atención global cada cuarta capa y memoria dinámica de dos matrices (512 de entrada, 1.024 ocultas) que se actualiza en línea. La versión publicada incluye herramientas de entrenamiento continuo, exportación de pesos adaptados y evaluaciones reproducibles, aunque los resultados publicados muestran que la memoria rápida por sí sola no mejora la recuperación de hechos (36/72 aciertos, igual que sin memoria).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido de 20 capas (15 Local-4K Sliding Window + 5 Global YaRN GQA, `rope_theta = 500000`) con estado latente continuo de 16D y pesos rápidos Titans |
-| Parametros totales | 363,37 M (342,40 M pesos lentos + 20,97 M pesos rápidos Titans residentes en VRAM) |
-| Parametros activos | No es MoE; los micro-expertos enrutados son opcionales y se añaden en tiempo de ejecución |
-| Longitud de contexto | Hasta 128K tokens en BF16 (0,68 GB de KV-cache); 1M requiere 5,06 GB y 2M requiere 10,06 GB |
-| Tipos de cuantizacion | No disponible (los pesos se publican en BF16; el modelo puede ejecutarse en FP32 en CPU) |
+| Arquitectura | Transformer causal de 20 capas, ancho 1.024, 16 cabezas de consulta, 4 cabezas KV, SwiGLU, atención global cada cuarta capa; memoria rápida Titans de dos matrices (512 de entrada, 1.024 ocultas) |
+| Parametros totales | 363.373.680 (342.402.160 lentos + 20.971.520 pesos rápidos en vivo, excluyendo el momento) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 4.096 tokens de entrenamiento; ventana local de 4.096 |
+| Tipos de cuantizacion | No disponible (pesos base en BF16) |
 | Idiomas soportados | Chino (zh) e inglés (en) |
-| Licencia | Apache-2.0 (código y pesos) |
-| Formato de pesos | `soul.pt` (BF16, `format_version: 4`), `config.json`, `tokenizer.json`, `meta.json`; librería PyTorch |
-
-Otras especificaciones relevantes: `d_model = 1024`, `ffn_hidden = 2880` (SwiGLU), 16 cabezas de consulta y 4 de clave/valor (GQA 4:1, `head_dim = 64`), tokenizador ByteBPE UTF-8 de 32.768 entradas sin token `<UNK>` y 8 tokens estructurales. El preset es `mid` (`neural/config.py`). El tamaño del repositorio es de 0,8 GB.
+| Licencia | Apache-2.0 |
+| Formato de pesos | `soul.pt` (formato 4, BF16); no hay safetensors ni GGUF publicados |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un transformer híbrido de 20 capas que alterna atención local con ventana deslizante de 4K y atención global con YaRN en proporción 3:1, usando GQA 4:1 y un `rope_theta` de 500000 para extender el contexto. Sobre ese backbone se añade un estado latente continuo de 16 dimensiones sin etiquetar, modulado mediante AdaLN, y un enrutamiento de logits a nivel de modelo único entre pensamiento interno (etiquetas MEM) y salida directa (etiquetas AI).
+El modelo es un Transformer causal con 20 capas, ancho 1.024, 16 cabezas de consulta y 4 cabezas KV (GQA), activación SwiGLU y atención global intercalada cada cuarta capa. Sobre esta base se añade una memoria rápida de dos matrices de estilo Titans (512 de entrada, 1.024 ocultas) que se actualiza en línea y se exporta de forma independiente, lo que permite adaptar el modelo a un usuario concreto sin reentrenar los pesos lentos.
 
-Los mecanismos diferenciales son tres. Primero, los Titans fast weights: cada bloque empareja priors lentos de solo lectura `(W1_init, W2_init)` con pesos rápidos por usuario `(live_W1, live_W2)` y momento de sorpresa `(live_S1, live_S2)`, actualizados en línea con clamping de región de confianza y aislamiento por fronteras de documento `<BOS>`, con coste O(1) de VRAM. Segundo, el crecimiento estructural sin olvido: `grow_micro_experts()` añade módulos `SwiGLUMicroExpert` de bajo rango con proyecciones de salida inicializadas a cero (salida bit-idéntica en el momento de creación) y enrutamiento Top-2 por coseno sobre los embeddings de frase de la última capa; `train_experts_only=True` congela el backbone lento y los expertos previos. También existen `grow_backbone_layers()`, `widen_ffn()`, `grow_memory_banks()` y `prune_memory_banks()` para expansión de capacidad que preserva la función. Tercero, el Evidence Ledger y el "guarded sleep": un registro JSON atómico por usuario (contrato exacto, búsqueda semántica auto-embebida, abstención ante ambigüedad, snapshots `as_of`) y un guardián de consolidación que valida 64 sondas bilingües en las rutas lenta y en vivo antes de confirmar actualizaciones, con rollback atómico si la deriva supera 0,05 nats.
-
-El entrenamiento es 100 % desde inicialización aleatoria, sin pesos preentrenados de terceros ni frameworks LLM externos, y con pruebas estáticas de firewall AST que prohíben `transformers`, `huggingface_hub`, `tiktoken`, `jieba`, `vllm`, `ollama`, `sqlite3` y respuestas hardcodeadas dentro de `neural/`. La consolidación usa replay y SimPO sin referencias. No se han publicado en la información disponible el número de tokens de entrenamiento ni la composición detallada del dataset.
+El registro original de entrenamiento indica 47.500 pasos, 3.112.960.000 presentaciones de tokens y 459 pares de preferencia con 2 épocas de preferencia, sobre datos mixtos de lenguaje, diálogo, razonamiento y datos sintéticos. El corpus completo no está disponible en el paquete publicado. Las evaluaciones incluidas son de "solo pesos": en un ranking de 36 pares opuestos, sin historial ni escritura se obtienen 36/72 aciertos (0/36 en ambos sentidos); con historial solo, 57/72 (21/36 en ambos sentidos); la memoria rápida sola no mejora esos números. En generación libre tras enseñanza explícita, la adaptación en línea con guardas alcanza 5/36 en preguntas originales y 1/36 en reformulaciones retenidas, frente a 0/36 en todas las condiciones sin adaptación. Una prueba aritmética con 9 actualizaciones y 72 ensayos retenidos se quedó en 0 respuestas exactas.
 
 ## Capacidades
 
-- Generación de texto en chino e inglés con tokenizador byte-level sin `<UNK>`.
-- Memoria persistente en línea: actualización de pesos rápidos Titans durante la conversación, con aislamiento por documento y por usuario.
-- Crecimiento de capacidad en caliente: adición de capas, ensanchamiento de FFN y creación de micro-expertos enrutados sin reentrenamiento completo.
-- Enrutamiento autónomo entre modo de pensamiento interno (etiquetas MEM) y respuesta directa (etiquetas AI).
-- Detección implícita de insatisfacción del usuario y consolidación mediante ciclos de sleep con replay y SimPO.
-- Evidence Ledger por usuario con contrato exacto, búsqueda semántica híbrida, abstención ante ambigüedad y snapshots temporales (`as_of`).
-- Control de admisión de escrituras con puntuación de confianza por usuario y protección anti-envenenamiento.
-- Contexto extensible hasta 128K tokens en BF16 con KV-cache reducido.
-- No se documenta soporte de tool calling, function calling, visión, audio ni agentes multi-paso en la información disponible.
+- Generación de texto causal en chino e inglés con contexto de 4.096 tokens.
+- Aprendizaje continuo en línea con pesos rápidos por capa, con guardas que validan cada actualización antes de aplicarla (34 de 36 actualizaciones pasaron la guarda en las pruebas publicadas).
+- Exportación y recarga de pesos adaptados (`POST /api/save`) para uso personal privado.
+- Modo de solo lectura para inferencia sin modificar el estado.
+- Servidor HTTP integrado (`python -m neural.serve`) con interfaz de chat web en `http://127.0.0.1:8766/chat`.
+- Presets de investigación Adhara2.5 incluidos en el código fuente (no en el checkpoint).
+- No se documenta soporte de tool calling, function calling, visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional con memoria persistente: los pesos rápidos Titans permiten retener información de interacciones previas sin recurrir a prompts gigantes ni a bases RAG externas, con aislamiento por usuario y por documento.
-- Atención al cliente multi-turno: el Evidence Ledger y la abstención ante ambigüedad permiten responder solo cuando hay evidencia suficiente, y el control de admisión de escrituras evita que entradas maliciosas contaminen la memoria.
-- Despliegue en entornos con VRAM limitada: con ~1,1–1,4 GB en BF16 o ejecución directa en CPU en FP32, el modelo cabe en GPUs de consumo y en servidores sin acelerador dedicado.
-- Personalización incremental por usuario: los ciclos de sleep con `train_experts_only=True` especializan micro-expertos nuevos congelando el backbone, útil para adaptar el modelo a dominios concretos sin reentrenar.
-- Procesamiento de documentos largos: la ventana de 128K tokens con 0,68 GB de KV-cache permite resumir o consultar documentos extensos en una sola pasada.
-- Investigación en aprendizaje continuo: el código completo en PyTorch, con pruebas de regresión de 64 sondas y rollback atómico, sirve como banco de pruebas reproducible para estudiar olvido catastrófico y crecimiento estructural.
-- Prototipado de agentes con estado: el enrutamiento entre pensamiento interno y salida directa, junto con el estado latente de 16D, permite experimentar con razonamiento interno antes de responder.
+- Investigación sobre memoria dinámica en LLM: el modelo permite reproducir los experimentos de recuperación de hechos y comparar el efecto de la memoria rápida frente al historial explícito, con protocolos y mediciones incluidos en el repositorio.
+- Experimentos de aprendizaje continuo en el dispositivo: un desarrollador puede ejecutar `neural.serve` con `--online-update-every 4` para que el modelo incorpore correcciones del propietario y exportar los pesos resultantes a un directorio personal.
+- Prototipado de asistentes personales privados: el flujo de exportación a `souls/personal` permite mantener adaptaciones locales sin enviar datos a un servicio externo, útil para entornos con requisitos de privacidad.
+- Docencia y reproducción de resultados: los scripts de evaluación (`weight_only_audit.json`, `eval_recall.json`, `eval_lifetime.json`) sirven para que estudiantes verifiquen cómo se mide la fidelidad del checkpoint frente a la precisión de recuperación.
+- Pruebas de infraestructura de inferencia en PyTorch puro: al no requerir vLLM ni llama.cpp, el modelo se puede desplegar en un contenedor Docker con PyTorch y usarse como banco de pruebas de servidores HTTP mínimos.
+- Evaluación de tokenizadores byte BPE con marcadores estructurales: el vocabulario de 32.768 tokens y el tokenizador incluido permiten estudiar el comportamiento de modelos pequeños en chino e inglés con un presupuesto de parámetros reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Prueba | Condicion | Resultado |
+|---|---|---|
+| Ranking de candidatos, 36 pares opuestos, semilla 42 | Sin historial ni escritura | 36/72 correctos, 0/36 en ambos sentidos |
+| Ranking de candidatos | Solo escrituras rápidas | 36/72 correctos, 0/36 en ambos sentidos |
+| Ranking de candidatos | Solo historial | 57/72 correctos, 21/36 en ambos sentidos |
+| Ranking de candidatos | Historial y escrituras | 57/72 correctos, 21/36 en ambos sentidos |
+| Generacion libre voraz tras ensenanza explicita | Antes de ensenar | 0/36 originales, 0/36 reformulaciones |
+| Generacion libre voraz tras ensenanza explicita | Solo escrituras rapidas | 0/36 originales, 0/36 reformulaciones |
+| Generacion libre voraz tras ensenanza explicita | Con adaptacion en linea con guardas | 5/36 originales, 1/36 reformulaciones |
+| Generacion libre voraz tras ensenanza explicita | Tras recargar la exportacion adaptada | 5/36 originales, 1/36 reformulaciones |
+| Generacion libre voraz tras ensenanza explicita | Tras reiniciar la memoria rapida | 5/36 originales, 1/36 reformulaciones |
+| Prueba aritmetica solo chat, 72 ensayos retenidos | 9 actualizaciones con guardas | 0 respuestas exactas |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las pruebas se ejecutaron en FP32 sobre una RTX 3060 con límite voraz de 16 tokens y coincidencia exacta tras recortar espacios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~1,1–1,4 GB en BF16 con pesos exportados; el KV-cache añade 0,68 GB a 128K tokens, 5,06 GB a 1M y 10,06 GB a 2M.
-- Ejecución en CPU: viable en FP32 mediante upcast al cargar, según la model card.
-- GPU recomendadas: no se especifican modelos concretos; por huella de memoria, el modelo cabe en GPUs de consumo con al menos 2 GB de VRAM en BF16.
-- Opciones de despliegue: el repositorio incluye un template Docker Space en `deploy/hf_space/`; la model card no documenta integración con vLLM, llama.cpp, Ollama ni TGI (de hecho, el firewall AST prohíbe vLLM y Ollama dentro de `neural/`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: alrededor de 0,7 GB en BF16 para los 363 millones de parámetros, más el estado de la memoria rápida y las cachés KV; el repositorio ocupa 0,8 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; las pruebas publicadas se hicieron en una RTX 3060 en FP32.
+- Cabe en GPU de consumo: sí, en tarjetas de gama media y baja (RTX 3060, RTX 4060, e incluso GPUs integradas con suficiente memoria).
+- Opciones de despliegue: servidor propio `python -m neural.serve` con PyTorch; Docker Space incluido en `deploy/hf_space/README.md`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, ya que el formato `soul.pt` y el código son propietarios.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa cuantitativa no está disponible. Como referencia estructural, el modelo se sitúa en la categoría de transformers pequeños (~0,3–0,4 B de parámetros) con contexto largo, pero no se han publicado métricas que permitan compararlo con alternativas de la misma categoría.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Adhara2-0.3B | 363 M (342 M lentos + 21 M rápidos) | 4.096 | Apache-2.0 | Hugging Face, PyTorch propio |
+| Qwen2.5-0.5B | 494 M | 32.768 | Apache-2.0 | Hugging Face, safetensors, GGUF, vLLM, llama.cpp |
+| SmolLM2-360M | 362 M | 8.192 | Apache-2.0 | Hugging Face, safetensors, GGUF, llama.cpp |
+| TinyLlama-1.1B | 1.100 M | 2.048 | Apache-2.0 | Hugging Face, safetensors, GGUF, llama.cpp |
+
+Adhara2-0.3B se distingue por su memoria rápida actualizable en línea y su soporte de aprendizaje continuo, ausente en los modelos comparables. A cambio, ofrece un contexto menor (4.096 frente a 8.192 o 32.768), solo dos idiomas y un formato de pesos propietario que limita el ecosistema de despliegue.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; el entrenamiento desde cero con datos no especificados implica riesgo de sesgos no evaluados.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el mecanismo de abstención del Evidence Ledger mitiga parcialmente este riesgo solo en el flujo de memoria.
-- Limitaciones de idioma: solo chino e inglés declarados; el rendimiento en castellano no está evaluado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las obligaciones de atribución y avisos.
-- Madurez del proyecto: es el primer checkpoint de pesos abiertos de la arquitectura, con 76 descargas y 0 likes en el momento de la consulta; no hay benchmarks públicos que validen el rendimiento.
-- Dependencia del código propio: el modelo requiere el codebase `neural/` incluido en el repositorio; no es compatible con runners estándar de Hugging Face sin adaptación.
-- Los pesos rápidos Titans se resetean a los priors entrenados en la exportación BF16, por lo que la memoria en línea parte vacía en cada carga.
-- El crecimiento estructural en caliente modifica el modelo en ejecución; en producción conviene gestionar versionado y rollback de los estados consolidados.
+- El modelo es experimental y de tamaño reducido; la propia model card advierte de que puede generar contenido incorrecto.
+- La memoria rápida por sí sola no mejora la recuperación de hechos en las pruebas publicadas (36/72 frente a 36/72 sin memoria).
+- La adaptación en línea con guardas solo alcanza 5/36 respuestas exactas en preguntas originales y 1/36 en reformulaciones; no hay evidencia de adquisición autónoma de habilidades amplias.
+- La prueba aritmética con 9 actualizaciones mantuvo 0 respuestas exactas en 72 ensayos retenidos.
+- El corpus de entrenamiento original no está disponible en el paquete publicado, por lo que no se puede auditar la composición de los datos.
+- Los archivos de preferencia se retiraron de la release, pero su posible influencia sobre los pesos entrenados permanece.
+- Solo se soportan chino e inglés; no hay cobertura multilingüe documentada.
+- El formato `soul.pt` y el código PyTorch propietario impiden usar herramientas estándar como vLLM, llama.cpp u Ollama.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo no está validado para producción y las mediciones publicadas son de laboratorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hoilai-ltd/Adhara2-0.3B
-- Organización HoiLai: https://huggingface.co/hoilai-ltd
-- Código fuente en GitHub: https://github.com/umr-xiaomai/Adhara2
-- Rama de visión world-state: https://huggingface.co/hoilai-ltd/Adhara2-WSV-Pulsar-12B
-- Rama de visión world-state (preview): https://huggingface.co/hoilai-ltd/Adhara2-WSV-Horizon-27B-Preview
+- Modelo en Hugging Face: https://huggingface.co/hoilai-ltd/Adhara2-0.3B
+- Revisión original del bundle: https://huggingface.co/hoilai-ltd/Adhara2-0.3B/tree/a1e835027c443836c61172f021994f42872a1ff9
+- Repositorio fuente: https://github.com/umr-xiaomai/Adhara
+- Documentación en chino: https://github.com/umr-xiaomai/Adhara/blob/main/README_ZH.md
+- Mediciones de evaluación: https://huggingface.co/hoilai-ltd/Adhara2-0.3B/blob/main/evaluation/weight_only_audit.json
+- Protocolo de recuperación de memoria: https://huggingface.co/hoilai-ltd/Adhara2-0.3B/blob/main/spec/memory_recall.md
+- Especificación de aprendizaje continuo: https://huggingface.co/hoilai-ltd/Adhara2-0.3B/blob/main/spec/continual_learning.md
+- Docker Space: https://huggingface.co/hoilai-ltd/Adhara2-0.3B/blob/main/deploy/hf_space/README.md
+- Licencia: https://huggingface.co/hoilai-ltd/Adhara2-0.3B/blob/main/LICENSE

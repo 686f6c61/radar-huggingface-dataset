@@ -2,52 +2,51 @@
 
 ## Resumen
 
-Stanza-fr es el paquete de modelos lingüísticos del proyecto Stanza (Stanford NLP) para el idioma francés. Stanza es una colección de herramientas de análisis lingüístico que cubre el pipeline completo desde texto en bruto hasta análisis sintáctico y reconocimiento de entidades, y este repositorio contiene los pesos concretos para francés en su versión 1.16.0. No es un modelo generativo: es un conjunto de modelos de etiquetado (token classification) que realizan tareas como segmentación de frases, tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas (NER).
+Stanza-fr es el paquete de modelos de procesamiento del lenguaje natural para frances desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No es un modelo generativo, sino una coleccion de modelos de etiquetado de tokens y analisis linguistico (tokenizacion, lematizacion, POS tagging, analisis de dependencias y reconocimiento de entidades nombradas) entrenados especificamente para frances.
 
-El modelo se distribuye a través de la librería Stanza y está pensado para integrarse en pipelines de procesamiento del lenguaje natural clásico, no para generación de texto. Su relevancia radica en que ofrece un análisis lingüístico preciso y listo para producción en francés con una licencia permisiva (Apache 2.0), lo que lo hace adecuado tanto para investigación como para uso comercial.
+El modelo se distribuye como un repositorio de 40,5 GB que contiene todos los componentes necesarios para el pipeline de analisis linguistico completo en frances. La version actual es la 1.16.0, etiquetada como v1.16.0 en el repositorio, y se actualiza periodicamente de forma automatica mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
-El repositorio tiene un tamaño de 35,9 GB, lo que refleja que agrupa múltiples modelos (uno por tarea y por combinación de recursos) más que un único checkpoint. La información pública disponible no detalla la arquitectura interna de cada componente, el número de parámetros ni la longitud de contexto, por lo que esos datos se indican como no disponibles.
+Es relevante para desarrolladores e investigadores que necesitan un pipeline NLP robusto y listo para usar en frances, con licencia Apache 2.0 permisiva, sin necesidad de entrenar modelos propios. La integracion con la libreria Stanza permite cargar el modelo con una sola linea de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline de modelos de etiquetado de Stanza; típicamente redes neuronales recurrentes con embeddings) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (procesa a nivel de frase/oración) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Francés (fr) |
+| Arquitectura | no disponible (pipeline de modelos de etiquetado de tokens y analisis sintactico; la model card no detalla arquitecturas internas) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | frances (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos de Stanza (no safetensors ni GGUF; se cargan con la librería `stanza`) |
+| Formato de pesos | no disponible (distribucion via libreria Stanza; el repo ocupa 40,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna de los componentes ni sobre los datos de entrenamiento (número de tokens, composición del corpus, uso de RLHF/DPO). Stanza, como proyecto, entrena modelos supervisados sobre treebanks y corpus anotados (habitualmente Universal Dependencies para tareas sintácticas y morfosintácticas), pero la información específica para el paquete francés no está publicada en esta ficha.
+La model card no proporciona detalles sobre la arquitectura interna de los modelos que componen el paquete. Stanza es un toolkit de analisis linguistico que agrupa varios modelos especializados (tokenizador, lematizador, etiquetador POS, parser de dependencias y reconocedor de entidades) en un unico repositorio por idioma. No se especifica si los modelos subyacentes son redes neuronales recurrentes, transformers o una combinacion, ni se detallan los datos de entrenamiento, el numero de tokens utilizados ni si se emplearon tecnicas de ajuste como RLHF o DPO.
 
-La versión del modelo es la 1.16.0, etiquetada como `v1.16.0` en el repositorio, y la tarjeta se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan innovaciones técnicas específicas en la información disponible.
+La unica informacion tecnica disponible en la model card es que se trata de la version 1.16.0 del modelo, actualizada el 20 de diciembre de 2026, y que el repositorio se genera automaticamente con el script `hugging_stanza.py`. No se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en francés.
-- Lematización de tokens.
-- Etiquetado morfosintáctico (POS tagging) con rasgos morfológicos.
-- Análisis de dependencias sintácticas.
+- Tokenizacion de texto en frances.
+- Lematizacion (reduccion de palabras a su forma canonica).
+- Etiquetado de partes de la oracion (POS tagging).
+- Analisis sintactico de dependencias.
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto en bruto hasta análisis lingüístico estructurado.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
-- Capacidades multilingües limitadas al francés en este paquete.
+- Analisis linguistico completo de texto en bruto en frances.
+- Integracion directa con la libreria Stanza para pipelines NLP.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus en francés: extracción de estructuras sintácticas y morfosintácticas de grandes volúmenes de texto para investigación lingüística o estudios de corpus.
-- Extracción de entidades nombradas: identificar personas, organizaciones y lugares en documentos franceses para enriquecer bases de datos o sistemas de búsqueda.
-- Preprocesamiento para pipelines de NLP: tokenización y lematización como paso previo a modelos de clasificación, búsqueda o recuperación de información en francés.
-- Anonimización y moderación: detección de entidades y estructuras para enmascarar información sensible en textos franceses.
-- Análisis de opiniones y reseñas: etiquetado POS y dependencias para extraer sujetos, verbos y objetos en reseñas de productos o servicios.
-- Construcción de índices semánticos: lematización y análisis sintáctico para mejorar la calidad de motores de búsqueda en francés.
-- Enseñanza de lenguas asistida por ordenador: análisis gramatical automático para herramientas de aprendizaje del francés.
+- Analisis de resenas y opinion en frances: el pipeline permite extraer entidades, lemas y estructuras sintacticas para clasificar opiniones o detectar aspectos mencionados en resenas de productos o servicios.
+- Indexacion y busqueda semantica en corpus franceses: la lematizacion y el POS tagging facilitan la normalizacion de textos antes de construir indices de busqueda o sistemas de recuperacion de informacion.
+- Extraccion de entidades en documentos legales o administrativos franceses: el componente NER permite identificar personas, organizaciones y lugares en contratos, sentencias o formularios.
+- Preprocesamiento para modelos de machine learning: el pipeline genera caracteristicas linguisticas (POS, dependencias, lemas) que alimentan clasificadores downstream como analisis de sentimiento o topic modeling.
+- Analisis de dependencias para estudios linguisticos: investigadores pueden obtener arboles de dependencias para analizar estructuras gramaticales en corpus franceses.
+- Construccion de chatbots o asistentes con comprension linguistica: el pipeline permite analizar la intencion y las entidades de las consultas de usuario en frances antes de generar respuestas.
+- Enriquecimiento de datos para entrenamiento: el pipeline puede anotar automaticamente corpus franceses con informacion morfosintactica para crear datasets etiquetados.
 
 ## Benchmarks y rendimiento
 
@@ -55,33 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio (35,9 GB) incluye múltiples modelos y recursos, no un único checkpoint, por lo que la huella real en memoria depende del componente cargado.
-- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU para muchos componentes, aunque el rendimiento en GPU no está documentado aquí.
-- ¿Cabe en GPU de consumo? No disponible.
-- Opciones de despliegue: librería `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El tamano del repositorio (40,5 GB) incluye todos los componentes del pipeline, pero no se especifica el consumo en memoria de cada modelo individual.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y GPU, pero la model card no detalla requisitos especificos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria Stanza (instalacion via pip) es el metodo principal de despliegue. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanza-fr | Francés | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
-| spaCy (modelos fr) | Francés | Tokenización, POS, dependencias, NER | MIT (modelos con licencias variables) | spaCy / Hugging Face |
-| CamemBERT | Francés | Representaciones contextuales (fine-tuning para tareas) | MIT | Hugging Face |
+| Modelo | Idioma | Tipo | Licencia | Parametros | Contexto | Disponibilidad |
+|---|---|---|---|---|---|---|
+| stanfordnlp/stanza-fr | Frances | Pipeline NLP (token-classification) | Apache 2.0 | no disponible | no disponible | Hugging Face |
+| spaCy fr_core_news_lg | Frances | Pipeline NLP | MIT | no disponible | no disponible | GitHub / pip |
+| CamemBERT | Frances | Modelo de lenguaje (masked LM) | MIT | ~110M | 512 tokens | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada.
+Stanza-fr se diferencia de CamemBERT en que no es un modelo de lenguaje sino un pipeline completo de analisis linguistico listo para usar. Frente a spaCy, Stanza ofrece un conjunto de herramientas similar pero con enfasis en precision linguistica y soporte multiidioma unificado. No se dispone de datos comparativos de rendimiento en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la información disponible; al entrenarse sobre corpus anotados, puede heredar sesgos de esos datos.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero los etiquetados pueden contener errores en textos fuera de dominio o con ortografía no estándar.
-- Limitaciones de contexto o idioma: el paquete está limitado al francés; no cubre otros idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus subyacentes si se redistribuyen los pesos.
-- Caveat para producción: el repositorio agrupa múltiples modelos; es necesario seleccionar el componente adecuado y verificar la versión (1.16.0) para reproducibilidad.
+- La model card no documenta sesgos conocidos ni riesgos de alucinacion (no es un modelo generativo).
+- El modelo esta especializado exclusivamente en frances; no soporta otros idiomas.
+- No se especifican limitaciones de longitud de contexto, aunque los pipelines NLP suelen procesar documentos por fragmentos.
+- La licencia Apache 2.0 permite uso comercial sin restricciones significativas, pero se recomienda verificar los terminos de los modelos subyacentes incluidos en el paquete.
+- El repositorio ocupa 40,5 GB, lo que puede suponer un coste significativo de almacenamiento y descarga.
+- No se documentan caveats especificos para produccion, pero al ser un pipeline de multiples componentes, la latencia acumulada puede ser relevante en aplicaciones de tiempo real.
+- La model card es generada automaticamente y carece de documentacion detallada sobre el entrenamiento y las metricas de evaluacion.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-fr
-- Web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- [Hugging Face: stanfordnlp/stanza-fr](https://huggingface.co/stanfordnlp/stanza-fr)
+- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
+- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
+- [Repositorio huggingface-models](https://github.com/stanfordnlp/huggingface-models)

@@ -2,85 +2,88 @@
 
 ## Resumen
 
-gemma-coder es un ajuste fino (fine-tune) defensivo de seguridad del modelo `google/gemma-4-E4B-it`, publicado por el usuario Monibee-Fudgekins en Hugging Face. El modelo está orientado a la revisión de código seguro: decidir si una función es vulnerable, clasificar la debilidad según su identificador CWE y proponer una reescritura segura. Se entrenó mediante QLoRA de 4 bits con Unsloth sobre conjuntos de datos de detección de defectos y vulnerabilidades (CodeXGLUE, DiverseVul, BigVul y CVEfixes), además de pares de parches defensivos de ExploitGym.
+gemma-coder es un fine-tune de seguridad defensiva sobre `google/gemma-4-E4B-it`, publicado por el usuario Monibee-Fudgekins en Hugging Face. Su proposito es la revision segura de codigo: decidir si una funcion es vulnerable, identificar la clase de debilidad (CWE) y proponer una reescritura segura, ademas de generar codigo que evite clases de debilidad comunes. La model card declara explicitamente que no esta pensado para desarrollo de exploits ni para uso ofensivo.
 
-El modelo se distribuye en dos formatos: pesos fusionados en 16 bits (safetensors) y una compilación GGUF cuantizada en `q4_k_m` para llama.cpp y Ollama. La licencia declarada es Apache 2.0. El repositorio ocupa 172,8 GB y acumula 575 descargas en el momento de la consulta. La información de la model card es limitada en cuanto a arquitectura interna, idiomas y número exacto de parámetros, por lo que varios campos se marcan como no disponibles.
+El ajuste se realizo con QLoRA (Unsloth) sobre el modelo base en 4 bits, con LoRA r=16 y alpha=32 en atencion y MLP, learning rate 0.0001 y longitud maxima de secuencia de 768. El modelo se distribuye en safetensors y tambien incluye un build GGUF `q4_k_m` para llama.cpp y Ollama. La licencia declarada es Apache 2.0.
+
+Los datos de entrenamiento provienen de cuatro datasets de deteccion de defectos y vulnerabilidades (CodeXGLUE defect detection, DiverseVul, BigVul y CveFixes), formateados en tres tareas de chat: deteccion, clasificacion CWE y correccion segura. El autor reporta mejoras sustanciales frente al modelo base en validacion y test, especialmente en clasificacion CWE top-1.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base: `google/gemma-4-E4B-it`, familia Gemma 4; arquitectura interna no detallada en la model card) |
-| Parametros totales | No disponible (el identificador del modelo base sugiere escala E4B, pero no se confirma en la ficha) |
+| Arquitectura | Transformer derivado de `google/gemma-4-E4B-it` (detalles de arquitectura del base no disponibles) |
+| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; no se infiere tamano) |
 | Parametros activos | No disponible |
-| Longitud de contexto | No disponible (longitud máxima de secuencia usada en entrenamiento: 768 tokens) |
-| Tipos de cuantizacion | GGUF `q4_k_m`; pesos fusionados en 16 bits |
+| Longitud de contexto | No disponible (longitud maxima de secuencia en entrenamiento: 768 tokens) |
+| Tipos de cuantizacion | Base entrenado en 4 bits (QLoRA); build GGUF `q4_k_m` incluido |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (16 bits fusionados) y GGUF (`q4_k_m`) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors y GGUF (`q4_k_m`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it` y se ajusta con QLoRA de 4 bits usando Unsloth, con LoRA de rango 16 y alpha 32 aplicado a las capas de atención y MLP. El entrenamiento emplea una tasa de aprendizaje de 0,0001, longitud máxima de secuencia de 768 tokens y el optimizador `adamw_8bit`. Se completó el ciclo 4 (4.000 de 4.000 pasos). No se detalla en la model card la arquitectura interna del modelo base (transformer, MoE u otra), ni el número de tokens totales de entrenamiento.
+El modelo parte de `google/gemma-4-E4B-it` y se ajusta mediante QLoRA con Unsloth: base cuantizada en 4 bits, adaptadores LoRA con r=16 y alpha=32 aplicados a las capas de atencion y MLP, optimizador `adamw_8bit`, learning rate 0.0001 y longitud maxima de secuencia de 768. El entrenamiento alcanza el ciclo 5 con 4000/4000 pasos. La model card no detalla la arquitectura interna del modelo base (tipo de atencion, numero de capas, etc.).
 
-Los datos de entrenamiento provienen de `google/code_x_glue_cc_defect_detection`, `bstee615/diversevul`, `bstee615/bigvul`, `hitoshura25/cvefixes` y pares de parches defensivos de ExploitGym (solo pares vulnerable/parcheado, sin código de exploit). Las funciones se formatearon en tres tareas de chat (detección, clasificación CWE y corrección segura), se deduplicaron, se limitó su longitud y se dividieron 60/20/20 (entrenamiento/validación/prueba) por hash de función con semilla fija. No se menciona el uso de RLHF ni DPO.
+Los datos de entrenamiento combinan `google/code_x_glue_cc_defect_detection`, `bstee615/diversevul`, `bstee615/bigvul` y `hitoshura25/cvefixes`. Las funciones se deduplican, se recortan por longitud y se limitan por fuente, con una particion fija 60/20/20 train/val/test por hash de funcion. Las muestras se formatean en tres tareas de chat: deteccion de vulnerabilidad, clasificacion CWE y correccion segura. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Revisión de código seguro: determinar si una función es vulnerable.
-- Clasificación de debilidades por CWE (identificador top-1).
-- Propuesta de reescritura segura de código vulnerable.
-- Generación de código que evita clases comunes de debilidades.
-- Formato conversacional de chat con tres tareas específicas (detectar, clasificar CWE, corregir).
-- Capacidad de imagen-a-texto heredada del modelo base, según las etiquetas del repositorio (`image-text-to-text`).
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Modo de razonamiento o etiquetas think: no disponible.
+- Revision segura de codigo: decidir si una funcion es vulnerable.
+- Clasificacion de debilidades por CWE (top-1).
+- Propuesta de reescritura segura de funciones vulnerables.
+- Generacion de codigo que evita clases de debilidad comunes.
+- Conversacion multi-turno en formato chat (pipeline `text-generation`, etiqueta `conversational`).
+- Capacidad de imagen-texto a texto heredada del modelo base (tag `image-text-to-text`).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Revisión de pull requests en CI/CD: el modelo puede analizar funciones modificadas y emitir una señal de vulnerabilidad junto con la categoría CWE, integrándose como paso de comprobación previo a la fusión.
-- Triage de hallazgos de análisis estático: clasificar alertas por CWE para priorizar las revisiones manuales y reducir falsos positivos.
-- Sugerencia de parches defensivos: generar reescrituras seguras de funciones marcadas como vulnerables, que luego un desarrollador revisa y prueba.
-- Formación en seguridad: usar el modelo como asistente para explicar por qué una función es vulnerable y cómo corregirla en entornos de aprendizaje.
-- Auditoría de código heredado: procesar funciones de repositorios antiguos para detectar patrones de debilidad conocidos (inyección, desbordamientos, etc.).
-- Asistencia en desarrollo seguro: generar código nuevo que evite clases de debilidad comunes, como complemento a las herramientas de análisis estático.
-- Análisis de parches de seguridad: comparar pares vulnerable/parcheado para documentar la corrección aplicada.
+- Revision de pull requests en CI/CD: el modelo puede analizar funciones modificadas en un diff, clasificar si introducen una vulnerabilidad y sugerir una version corregida, actuando como primera pasada antes de la revision humana.
+- Triaje de hallazgos de SAST: dado un fragmento de codigo marcado por un analizador estatico, el modelo asigna una clase CWE concreta, lo que ayuda a priorizar y enrutar alertas.
+- Generacion de parches candidatos: para funciones vulnerables conocidas, el modelo propone una reescritura segura que el equipo revisa y prueba antes de aplicar; el autor advierte que no debe usarse para parcheo automatico sin revision.
+- Formacion y concienciacion en seguridad: el modelo puede explicar por que un fragmento de codigo es vulnerable (clase CWE) y mostrar una version segura, util en materiales didacticos internos.
+- Asistente de codificacion con foco en seguridad: integrado en el IDE o en un chat de desarrollo, puede responder preguntas sobre como escribir codigo que evite clases de debilidad comunes.
+- Auditoria de codigo heredado: sobre bases de codigo antiguas, el modelo puede procesar funciones de forma individual (secuencias de hasta 768 tokens en entrenamiento) para detectar patrones vulnerables y proponer correcciones.
+- Despliegue local con Ollama o llama.cpp: gracias al build GGUF `q4_k_m`, puede ejecutarse en entornos sin GPU de datacenter para revisiones de codigo confidenciales que no deben salir de la organizacion.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados de evaluación en validación (520 elementos) y prueba retenida (517 elementos, puntuada una vez en la promoción):
+Resultados reportados por el autor en la model card:
 
 | Modelo | Detection F1 | CWE top-1 | Fix-validity (proxy) |
 |---|---|---|---|
-| Este ajuste (validación) | 0,6693 | 0,4222 | 0,9310 |
-| Base (adaptador desactivado, validación) | 0,5540 | 0,0667 | 0,9181 |
-| Este ajuste (prueba retenida) | 0,7229 | 0,4118 | 0,9442 |
+| gemma-coder (validacion, 520 items) | 0.6825 | 0.3630 | 0.9440 |
+| Base (adapter off, validacion) | 0.5540 | 0.0667 | 0.9181 |
+| gemma-coder (test, 517 items) | 0.7160 | 0.3897 | 0.9657 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La metrica "fix-validity" es un proxy declarado por el autor, no una prueba de que la vulnerabilidad desaparezca.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita. El repositorio ocupa 172,8 GB, lo que incluye pesos en 16 bits y la compilación GGUF; el tamaño exacto de inferencia depende del modelo base y de la cuantización elegida.
-- GPU recomendadas: no especificadas en la model card.
-- Compatibilidad con GPU de consumo: no confirmada; la versión GGUF `q4_k_m` está pensada para llama.cpp y Ollama, lo que facilita su despliegue en hardware más modesto, pero no se detallan requisitos mínimos.
-- Opciones de despliegue: transformers (pesos safetensors), llama.cpp y Ollama (GGUF `q4_k_m`).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parametros del repo no esta confirmado y no se debe inferir el tamano a partir de el. El repo ocupa 194.1 GB, lo que incluye multiples artefactos y no refleja el tamano de un unico checkpoint.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Ejecucion en GPU de consumo: el build GGUF `q4_k_m` esta pensado para llama.cpp y Ollama, lo que facilita su ejecucion en hardware modesto, pero no se especifican requisitos minimos.
+- Opciones de despliegue: transformers (safetensors), llama.cpp y Ollama (GGUF `q4_k_m`). El tag `endpoints_compatible` sugiere compatibilidad con endpoints gestionados de Hugging Face.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. La única referencia es el modelo base `google/gemma-4-E4B-it`, frente al cual el ajuste mejora el Detection F1 (0,6693 frente a 0,5540 en validación) y la clasificación CWE top-1 (0,4222 frente a 0,0667), con una mejora menor en la validez del parche (0,9310 frente a 0,9181).
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos alternativos de la misma categoria (fine-tunes de deteccion de vulnerabilidades). La unica comparacion disponible es con su propio modelo base, recogida en la tabla de benchmarks.
 
 ## Limitaciones y advertencias
 
-- Las etiquetas de vulnerabilidad extraídas de commits pueden ser ruidosas.
-- La puntuación de corrección (fix score) es un proxy, no una prueba de que la debilidad haya desaparecido.
-- Uso previsto exclusivamente defensivo: no debe emplearse para desarrollo de exploits, seguridad ofensiva ni parcheo automático sin revisión.
-- No apto para decisiones críticas de seguridad sin supervisión humana.
-- Siempre hay que revisar y probar el código generado.
-- La información de idiomas soportados no está disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener sus propias condiciones que conviene verificar.
-- Riesgo de alucinación en la clasificación CWE y en las reescrituras propuestas no cuantificado en la ficha.
+- Las etiquetas provienen de datasets extraidos de commits (commit-mined), por lo que son ruidosas.
+- La metrica de correccion (fix score) es un proxy y no demuestra que la vulnerabilidad se haya eliminado; siempre hay que revisar y probar el codigo generado.
+- Uso previsto estrictamente defensivo: no debe emplearse para desarrollo de exploits ni para uso ofensivo.
+- No apto para parcheo automatico sin revision humana ni para decisiones criticas de seguridad.
+- El modelo base es un modelo con capacidad de vision (tag `image-text-to-text`); no se documenta si esa capacidad se conserva tras el ajuste.
+- Idiomas soportados no documentados; el entrenamiento se centra en tareas de codigo, no en prosa multilingue.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `google/gemma-4-E4B-it` (la model card declara Apache 2.0 para el fine-tune; los terminos del base no se detallan en la informacion disponible).
+- El entrenamiento se limita a secuencias de 768 tokens; funciones muy largas pueden quedar truncadas.
+- Riesgo de alucinacion en la identificacion de CWE y en la generacion de parches: el CWE top-1 en test es 0.3897, lo que implica que mas de la mitad de las clasificaciones no coinciden con la etiqueta de referencia.
 
 ## Enlaces
 
@@ -89,5 +92,5 @@ No se han proporcionado datos de modelos comparables en la información disponib
 - Dataset CodeXGLUE defect detection: https://huggingface.co/datasets/google/code_x_glue_cc_defect_detection
 - Dataset DiverseVul: https://huggingface.co/datasets/bstee615/diversevul
 - Dataset BigVul: https://huggingface.co/datasets/bstee615/bigvul
-- Dataset CVEfixes: https://huggingface.co/datasets/hitoshura25/cvefixes
-- DOI: https://doi.org/10.57967/hf/9904
+- Dataset CveFixes: https://huggingface.co/datasets/hitoshura25/cvefixes
+- DOI: 10.57967/hf/9904

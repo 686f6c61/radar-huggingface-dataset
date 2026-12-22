@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zelusmeetai/Qwen3.5-2B-HauhauCS-Q4_0-GGUF",
+  "renamed_at": "2026-12-22T14:02:24.327Z",
   "benchmarks": [],
   "sources": []
 }

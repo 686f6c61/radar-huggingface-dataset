@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "KuroiSenko/whisper-large-v3-turbo-persian-onnx",
+  "slug": "kuroisenko-whisper-large-v3-turbo-persian-onnx",
+  "author": "KuroiSenko",
+  "url": "https://huggingface.co/KuroiSenko/whisper-large-v3-turbo-persian-onnx",
+  "created_at": "2026-12-22T00:41:55.000Z",
+  "updated_at": "2026-12-22T10:07:37.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "fa"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "whisper",
+    "automatic-speech-recognition",
+    "fa",
+    "base_model:givia/whisper-large-v3-turbo-persian",
+    "base_model:quantized:givia/whisper-large-v3-turbo-persian",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1590781233,
+  "storage_human": "1.6 GB",
+  "context_length": null,
+  "base_model": "givia/whisper-large-v3-turbo-persian",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,100 +2,105 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-NVFP4-NInfer es un contenedor de pesos en formato `.ninfer` para el motor de inferencia experimental NInfer, orientado a GPUs Volta (SM70) como la Tesla V100. Lo publica el usuario tuxjhtd y deriva del checkpoint NVFP4 de RadixArk, que a su vez parte del modelo Qwen4-35B-A3B de Alibaba Qwen. El artefacto empaqueta en un unico fichero de 46,1 GB los pesos cuantizados, los recursos de tokenizer y frontend, el modulo MTP (multi-token prediction) nativo y los factores draft FC32 para decodificacion especulativa.
+Qwen4-35B-A3B-NVFP4-NInfer es un contenedor `.ninfer` de un solo archivo derivado de Qwen4-35B-A3B (arquitectura MoE con 35.000 millones de parametros totales y 3.000 millones activos), convertido por el usuario tuxjhtd para el motor de inferencia experimental NInfer V100xN. El artefacto empaqueta pesos cuantizados en NVFP4, recursos de tokenizer, MTP nativo (multi-token prediction) y factores draft FC32, con el objetivo de ejecutar un modelo de 35B en cuatro Tesla V100-SXM2 de 16 GB mediante tensor parallelism TP4.
 
-El modelo subyacente es un transformer de tipo mixture-of-experts con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura A3B. La conversion aplica cuantizacion NVFP4 (formato de 4 bits con escalas de grupo) a los expertos enrutados y W8G128 a determinadas proyecciones, ademas de hiperconexiones W16 y factores MTP de rango 32. El autor advierte explicitamente de que estas elecciones son experimentos numericos y que el artefacto no es una conversion sin perdida.
-
-Su relevancia es acotada pero concreta: permite ejecutar un modelo de 35B en cuatro Tesla V100 de 16 GB conectadas por NVLink, con una capacidad de contexto declarada de 1.048.576 tokens y un rendimiento medido de 600,6 tok/s en decodificacion sobre una carga de 2048 tokens de entrada. No es un modelo nuevo ni un fine-tuning, sino un artefacto de despliegue para un runtime especifico.
+La relevancia practica del artefacto es que demuestra inferencia de un modelo MoE de gran tamano en hardware Volta (SM70) sin soporte nativo de FP8, usando codigos NVFP4 para expertos enrutados, W8G128 en proyecciones seleccionadas y decodificacion especulativa con MTP4. El autor reporta 600,6 tok/s de decodificacion y 8.403 tok/s de prefill en un workload de 2K de entrada con capacidad de contexto de 1.048.576 tokens en INT8 group-64. No es una conversion sin perdidas declarada: los operadores W16 hyper-connections y los factores MTP de rango 32 son experimentos numericos que pueden alterar las salidas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture-of-experts), con MTP nativo y decodificacion especulativa |
-| Parametros totales | 35.000 millones (35B) |
-| Parametros activos | 3.000 millones (3B) por token |
-| Longitud de contexto | 1.048.576 tokens (capacidad KV declarada por el autor) |
-| Tipos de cuantizacion | NVFP4 con escalas de grupo (expertos enrutados), W8G128, W16 en hiperconexiones, MTP de rango 32 |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B), con MTP nativo |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | 3B (segun nombre del modelo base) |
+| Longitud de contexto | 1.048.576 tokens (capacidad KV configurada en la medicion; calidad a 1M no verificada) |
+| Tipos de cuantizacion | NVFP4 (expertos enrutados), W8G128 (proyecciones seleccionadas), W16 hyper-connections, FC32 draft factors, KV INT8 group-64 |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (contenedor propietario del runtime NInfer) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.ninfer` (contenedor propio de NInfer; no safetensors ni GGUF) |
+
+Datos adicionales del artefacto: tamano de 46.101.723.148 bytes (aproximadamente 43 GiB), SHA-256 `dd6da7b10a03d3ec0224c1a81b4e0562309fa82332a464d1db03f58d2dd8db36`, identidad `qwen4-35b-a3b / nvfp4-w8g128-n8k16-w13k32-mtp-w2k4-hcx-w16-draft-fc32`. Tamano del repositorio en Hugging Face: 96,6 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer con capa de mezcla de expertos: 35B parametros totales de los que solo 3B se activan por token, lo que reduce el coste computacional por paso manteniendo la capacidad representacional. El checkpoint intermedio de RadixArk introduce cuantizacion NVFP4 en los expertos enrutados, y esta conversion de tuxjhtd reorganiza esos datos en layouts empaquetados offline, preservando los codigos NVFP4 y las escalas originales. Adicionalmente aplica W8G128 a proyecciones seleccionadas, hiperconexiones W16 y factores ocultos MTP entrenados de rango 32.
+El modelo subyacente es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos por token. El contenedor NInfer conserva los codigos NVFP4 de los expertos enrutados y sus escalas originales en layouts empaquetados offline, aplica W8G128 a proyecciones seleccionadas y anade W16 hyper-connections junto con factores ocultos MTP de rango 32 entrenados. La decodificacion especulativa se realiza con MTP nativo de 4 tokens (`--spec mtp --draft-tokens 4`) y un head de propuesta W8.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni las fases de alineacion (RLHF, DPO) del modelo original. La innovacion tecnica documentada se centra en el runtime: MTP4 nativo para decodificacion especulativa con verificacion temprana, atencion densa de contexto corto, CUDA Graphs y un KV cache en INT8 con grupos de 64. El autor califica las hiperconexiones W16 y los factores draft como experimentos numericos que pueden alterar las salidas, y no reclama que la conversion sea sin perdida.
+El autor no publica detalles del dataset de entrenamiento, numero de tokens ni proceso de alineacion (RLHF/DPO) del modelo base. Si documenta un delta opcional etiquetado "1208" (actualizacion upstream del 7 de diciembre, revision `c93e56b`) que actualiza 31 tensores MTP nativos y 14 operandos W16 empaquetados; un segundo delta opcional anade un head de vocabulario objetivo en BF16, mantiene un head de propuesta W8 e incluye un indice de busqueda de cuatro rangos y 41 bancos de control MoE empaquetados. Ninguno de los dos deltas incluye DFlash2. La configuracion medida usa cuatro Tesla V100-SXM2 de 16 GB, CUDA 12.8, TP4, CUDA Graphs, temperatura 0, chunk de prefill de 8192 tokens y reutilizacion de seleccion experimental de contexto largo desactivada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de un modelo Qwen4 de 35B parametros totales, con modo de razonamiento extendido (el autor menciona razonamiento XHigh y presupuesto de salida de 128.000 tokens).
-- Soporte de tool calling: la prueba DSH documentada completa 59 llamadas a herramientas exitosas en un flujo real.
-- Flujos de agente multi-paso sobre contexto largo: 74.836 tokens de entrada ocupados y 43 streams completados en la misma prueba.
-- Decodificacion especulativa con MTP4 nativo y factores draft FC32, orientada a latencia baja en GPUs Volta.
-- Capacidad de contexto muy extendida (hasta 1.048.576 tokens segun la configuracion medida), con KV cache INT8.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision y audio: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva con razonamiento extendido: la comparativa del autor usa razonamiento greedy XHigh con presupuesto de salida de 128.000 tokens.
+- Razonamiento de tipo GPQA-Diamond: 18/20 en un subconjunto congelado de 20 preguntas, igual que el control con pesos originales y MTP4 nativo.
+- Ejecucion de workflows de agentes y uso de herramientas: el autor reporta un flujo DSH real con 74.836 tokens de entrada ocupados, 43 streams completados y 59 llamadas a herramientas exitosas.
+- Decodificacion especulativa con MTP nativo de 4 tokens y head de propuesta W8.
+- Contexto largo: capacidad KV de 1.048.576 tokens en INT8 group-64; en perfiles TP2 de 1M se limita a 131.072 tokens por ventana de GPU con recuperacion RAM-KV aproximada.
+- Servidor compatible con OpenAI en `/v1` mediante `ninfer-serve`, con concurrencia maxima configurable (1 en la medicion).
+- Capacidades multilingues: no disponible (el autor no documenta idiomas).
+- Vision, audio y otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Despliegue de un modelo de 35B en infraestructura Volta heredada: permite servir Qwen4-35B-A3B en cuatro Tesla V100 de 16 GB con NVLink, sin necesidad de migrar a Ampere o Hopper, gracias a la cuantizacion NVFP4 y al runtime NInfer.
-- Procesamiento de documentos extensos: con una capacidad de contexto de hasta 1.048.576 tokens, el modelo puede ingerir libros tecnicos, expedientes o bases de codigo completas en una sola peticion, usando el KV cache INT8 para contener el consumo de memoria.
-- Agentes con tool calling en produccion: la prueba DSH con 59 herramientas exitosas y 43 streams indica que el artefacto es viable para orquestacion de agentes multi-paso, conectado a traves de la API compatible con OpenAI en `/v1`.
-- Razonamiento cientifico y de dominio experto: el autor reporta 18/20 en un subconjunto de 20 preguntas de GPQA-Diamond con razonamiento greedy XHigh, lo que lo hace apto para tareas de QA tecnico donde se acepta un presupuesto de salida alto.
-- Generacion de codigo asistida por agente: el soporte de tool calling y el contexto largo permiten integrarlo en pipelines que consultan repositorios, ejecutan tests y aplican parches en varios pasos.
-- Evaluacion comparativa de tecnicas de cuantizacion: al existir un control con pesos originales y el mismo MTP4, el artefacto sirve para medir el impacto de NVFP4, W8G128 y las hiperconexiones W16 sobre la calidad, con conjuntos de fallo distintos entre ambas configuraciones.
-- Servicio de chat de baja concurrencia con latencia controlada: la configuracion medida opera con `--max-concurrency 1` y alcanza 600,6 tok/s en decodificacion, adecuada para asistentes internos o herramientas de desarrollo mas que para atencion al cliente masiva.
+- Razonamiento cientifico y tecnico de alta profundidad: el modelo puede abordar preguntas de nivel GPQA-Diamond con presupuestos de salida de hasta 128.000 tokens, adecuado para analisis donde se prioriza precision sobre latencia y se dispone de GPU Volta en cluster.
+- Agentes con uso de herramientas en flujos multi-paso: el servidor OpenAI-compatible en `/v1` y el soporte de tool calling permiten integrar el modelo en orquestadores de agentes; el autor valida un flujo DSH con 59 llamadas a herramientas exitosas en 74.836 tokens de contexto.
+- Procesamiento de documentos largos: con capacidad KV de 1.048.576 tokens en INT8, es viable ingerir contratos, informes o bases de codigo extensas en una sola ventana, aunque la calidad a 1M no esta verificada y en TP2 se limita a 131.072 tokens por ventana.
+- Inferencia economica en hardware Volta heredado: al estar empaquetado para cuatro V100-SXM2 de 16 GB con TP4, permite reutilizar clusters V100 existentes para servir un MoE de 35B que en BF16 no cabria en ese hardware.
+- Evaluacion de tecnicas de cuantizacion y decodificacion especulativa: el artefacto sirve como banco de pruebas para comparar NVFP4, W8G128, W16 hyper-connections y MTP4 frente a pesos originales, con deltas opcionales y hashes verificables.
+- Generacion de codigo asistida con contexto de repositorio: aunque el autor no publica benchmarks de HumanEval, el modelo base Qwen4-35B-A3B y la ventana de contexto permiten tareas de autocompletado y refactorizacion en pipelines de CI/CD mediante el endpoint OpenAI-compatible.
+- Investigacion sobre atencion lineal y seleccion de contexto: las flags `--qwen4-short-dense-attention` y `--qwen4-mtp4-draft-dense-attention` exponen variantes de atencion que pueden evaluarse en entornos de investigacion.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados por el autor son mediciones de rendimiento y una comparacion acotada de calidad. No hay resultados de MMLU, HumanEval ni GSM8K.
+Mediciones publicadas por el autor para la configuracion 1204 (cuatro Tesla V100-SXM2 16 GB, CUDA 12.8, TP4, una peticion, MTP4 nativo, CUDA Graphs, temperatura 0, KV INT8 group-64 de 1.048.576 tokens, chunk de prefill 8192):
 
-| Metrica | Resultado |
-|---|---|
-| Decodificacion, 2048 tokens de entrada, 512 tokens generados tras el primero | 600,648 tok/s (mediana) |
-| Prefill, 7685 tokens de entrada | 8403,397 tok/s (mediana) |
-| GPQA-Diamond, subconjunto congelado de 20 preguntas, este artefacto | 18/20 |
-| GPQA-Diamond, mismo subconjunto, control con pesos originales y MTP4 nativo | 18/20 |
-| Flujo DSH real, 74.836 tokens de entrada ocupados | 43 streams completados, 59 herramientas exitosas |
+| Workload | Medicion |
+|---|---:|
+| Entrada real de 2048 tokens, 512 tokens de decodificacion comprometidos tras el primer token | 600,648 tok/s mediana |
+| Entrada real de 7685 tokens | 8403,397 tok/s de prefill mediana |
 
-Cada medicion usa un calentamiento y tres peticiones cronometradas. El autor advierte de que los 600 tok/s corresponden a la carga de 2K y no a una tasa constante en cualquier longitud de contexto, y de que el resultado de GPQA es un subconjunto agregado que no constituye una puntuacion completa ni demuestra igualdad de calidad universal.
+Cada medicion usa un warmup y tres peticiones cronometradas; la decodificacion se calcula como `512 / (total_seconds - first_token_seconds)`. El autor advierte que la capacidad de contexto no equivale a ocupacion de prompt: 600 tok/s corresponde al workload de 2K, no a una tasa sostenida en cualquier longitud de contexto.
+
+Comparativa de calidad: en un subconjunto congelado de 20 preguntas de GPQA-Diamond, el artefacto obtiene 18/20 frente a 18/20 del control con pesos originales y MTP4 nativo, con razonamiento greedy XHigh y presupuesto de salida de 128.000 tokens. Los conjuntos de fallos difieren. El autor indica que esto satisface una puerta de subconjunto agregado seleccionada, pero no establece igualdad universal de calidad ni una puntuacion completa de GPQA. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el artefacto pesa 46,1 GB en disco; la configuracion medida usa cuatro Tesla V100-SXM2 de 16 GB (64 GB totales) con TP4, mas el KV cache INT8 con capacidad para 1.048.576 tokens.
-- GPU soportadas: exclusivamente SM70 (Volta) en esta configuracion; el perfil FC32 requiere cuatro GPUs conectadas por NVLink. El autor menciona un experimento separado de dos GPUs con otro artefacto.
-- GPU de consumo: no cabe en tarjetas consumer convencionales; el runtime y el formato `.ninfer` no estan pensados para RTX.
-- Despliegue: `ninfer-serve` con parametros `--tp 4`, `--kv-dtype int8`, `--spec mtp --draft-tokens 4`, `--volta-fast-decode` y `--qwen4-hcx-w16`. Hay instrucciones de Docker en el repositorio. Se expone una API compatible con OpenAI en `/v1`. No hay soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Software: CUDA 12.8 y una build de NInfer con soporte Qwen4; el binario 0.3.1 no es compatible.
-- Rendimiento: 600,648 tok/s en decodificacion y 8403,397 tok/s en prefill en la configuracion medida, con concurrencia 1 y chunk de prefill de 8192 tokens.
+- VRAM estimada: el artefacto ocupa aproximadamente 43 GiB en disco; la configuracion medida usa cuatro Tesla V100-SXM2 de 16 GB (64 GB totales) con TP4.
+- GPU recomendadas: cuatro Tesla V100-SXM2 de 16 GB conectadas por NVLink, segun la medicion del autor. No se documenta soporte para A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible; el motor NInfer V100xN esta orientado a Volta SM70 y el artefacto no esta pensado para GPUs consumer.
+- Opciones de despliegue: `ninfer-serve` del proyecto NInfer V100xN (build con soporte Qwen4; el binario 0.3.1 no soporta este artefacto), con instrucciones Docker en el repositorio. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Requisitos de software: Python 3.11 o superior, ejecutable `zstd` y sistema de archivos con soporte de hard links para aplicar los deltas opcionales.
+- Almacenamiento para deltas: 43 GiB adicionales para el resultado W8 y otros 45 GiB para el resultado indexado opcional, ademas del archivo original y las descargas.
+- Latencia y throughput: 600,648 tok/s de decodificacion en workload de 2K y 8403,397 tok/s de prefill con 7685 tokens de entrada, con concurrencia maxima 1.
+- Soporte de tensor parallelism: TP2 con FC32 y TP4 con indexed-head, segun el build actual del codigo fuente.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato y runtime | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion / formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-NVFP4-NInfer (este) | 35B totales, 3B activos | 1.048.576 | `.ninfer`, NInfer en Volta | Apache 2.0 | Hugging Face, 0 descargas |
-| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales, 3B activos | no disponible | NVFP4, checkpoint convencional | Apache 2.0 | Hugging Face |
-| Qwen/Qwen4-35B-A3B | 35B totales, 3B activos | no disponible | pesos originales | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-NVFP4-NInfer (este) | 35B totales / 3B activos | 1.048.576 tokens (calidad a 1M no verificada) | NVFP4 + W8G128 + W16, `.ninfer` | Apache-2.0 | Hugging Face, 1864 descargas |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | no disponible en la informacion | Pesos originales (formato no especificado) | Apache-2.0 | Hugging Face (modelo base oficial) |
+| RadixArk/Qwen4-35B-A3B-NVFP4 | 35B totales / 3B activos | no disponible en la informacion | NVFP4 | Apache-2.0 | Hugging Face (base de la conversion) |
 
-La diferencia practica frente a los dos checkpoints de origen no esta en la capacidad del modelo, sino en el entorno de ejecucion: este artefacto es el unico de los tres disenado para GPUs Volta mediante NInfer. A cambio, queda atado a un runtime experimental y a un formato propietario. No se dispone de datos de benchmarks comparables entre los tres para establecer diferencias de calidad mas alla del subconjunto de GPQA reportado.
+Los tres comparten arquitectura y licencia; la diferencia principal es el formato y el motor de ejecucion. El artefacto de tuxjhtd anade MTP nativo, factores draft FC32 y empaquetado para NInfer en Volta, mientras que los otros dos son checkpoints de pesos sin ese empaquetado. No hay datos publicados de rendimiento de los modelos base en la informacion disponible para comparar throughput o calidad.
 
 ## Limitaciones y advertencias
 
-- La conversion no es sin perdida: el autor lo declara explicitamente. Las hiperexepciones W16 y los factores MTP de rango 32 son experimentos numericos que pueden alterar las salidas.
-- El resultado de GPQA-Diamond es un subconjunto de 20 preguntas y no una puntuacion completa; los conjuntos de fallo difieren entre el artefacto y el control, por lo que no se puede afirmar igualdad de calidad.
-- Los 600 tok/s corresponden a una carga de 2048 tokens; la capacidad de contexto de 1.048.576 tokens no implica ese rendimiento en contextos largos. La reutilizacion experimental de seleccion en contexto largo esta desactivada.
-- La configuracion medida usa concurrencia 1, lo que limita el throughput agregado en escenarios de muchos usuarios simultaneos.
-- Dependencia fuerte del runtime: requiere una build de NInfer con soporte Qwen4; el binario 0.3.1 no funciona. No hay integracion con vLLM, llama.cpp, Ollama ni TGI.
-- Requiere cuatro GPUs Volta con NVLink; no es desplegable en hardware consumer ni en arquitecturas posteriores segun la informacion disponible.
-- No hay informacion sobre sesgos, idiomas soportados ni tasas de alucinacion del modelo base.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el artefacto se creo y actualizo el mismo dia: no hay validacion independiente por parte de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero el caracter experimental del runtime y de la conversion traslada al operador la responsabilidad de validar la calidad en su dominio.
+- No es una conversion sin perdidas: el autor declara explicitamente que los operadores W16 hyper-connections y los factores MTP de rango 32 son experimentos numericos que pueden cambiar las salidas, y que no se trata de una afirmacion de conversion sin perdidas ni de un benchmark general de calidad.
+- La calidad a 1M de contexto no esta verificada; en perfiles TP2 de 1M se limita a 131.072 tokens por ventana con recuperacion RAM-KV aproximada.
+- Los 600 tok/s corresponden a un workload de 2K con concurrencia 1; no debe extrapolarse a contextos largos ni a cargas concurrentes.
+- El artefacto requiere un build de NInfer con soporte Qwen4; el binario 0.3.1 no lo soporta. Tambien requiere Python 3.11+, `zstd` y un sistema de archivos con hard links para los deltas.
+- Dependencia de hardware Volta: el motor esta orientado a SM70 y no hay soporte documentado para Ampere, Hopper ni GPUs consumer.
+- Sesgos conocidos: no disponible; el autor no documenta evaluaciones de sesgo ni de seguridad.
+- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo LLM, puede generar contenido incorrecto, y el autor solo reporta un subconjunto de 20 preguntas de GPQA-Diamond.
+- Idiomas soportados: no disponible; no se documenta cobertura multilingue.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y el motor NInfer tambien son Apache-2.0; el autor no documenta restricciones adicionales.
+- Los deltas opcionales 1208 anaden un head de vocabulario objetivo en BF16 y un indice de busqueda de cuatro rangos; ninguno incluye DFlash2. Los resultados de la seccion de mediciones describen solo la configuracion original 1204.
+- El repositorio tiene 0 likes y 1864 descargas; es un artefacto experimental de un autor individual, no un release oficial de Qwen.
 
 ## Enlaces
 
-- Artefacto en Hugging Face: https://huggingface.co/tuxjhtd/Qwen4-35B-A3B-NVFP4-NInfer
-- Checkpoint de origen NVFP4: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del runtime NInfer V100xN: https://github.com/tuxKOH/ninfer-v100xN
+- Hugging Face del modelo: https://huggingface.co/tuxjhtd/Qwen4-35B-A3B-NVFP4-NInfer
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Checkpoint NVFP4 de origen: https://huggingface.co/RadixArk/Qwen4-35B-A3B-NVFP4
+- Revision upstream del delta 1208: https://huggingface.co/Qwen/Qwen4-35B-A3B/tree/c93e56b88723044caa5fb44d752795e41f7a0cc8
+- Motor NInfer V100xN: https://github.com/tuxKOH/ninfer-v100xN
 - Instrucciones Docker de NInfer: https://github.com/tuxKOH/ninfer-v100xN/blob/main/docs/docker.md

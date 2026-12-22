@@ -2,50 +2,46 @@
 
 ## Resumen
 
-EuroLLM-9B es un modelo de lenguaje de gran escala desarrollado por el proyecto Utter (consorcio europeo de investigación en IA open source), diseñado específicamente para cubrir las necesidades lingüísticas del continente europeo. Resuelve un problema concreto: la mayoría de los LLM open source de referencia están optimizados para inglés y un puñado de idiomas mayoritarios, dejando desatendidas lenguas oficiales de la UE como el esloveno, el maltés, el gaélico o el estonio. EuroLLM-9B cubre 35 idiomas, incluyendo las 24 lenguas oficiales de la Unión Europea.
-
-El modelo tiene 9.152.319.488 parámetros (aproximadamente 9,15 mil millones) y se distribuye en formato safetensors compatible con la arquitectura Llama, lo que facilita su integración en el ecosistema transformers y en motores de inferencia estándar. Se publica bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales, aunque el acceso al repositorio de Hugging Face está restringido y requiere aceptar las condiciones de uso.
-
-Su relevancia actual radica en que ofrece una alternativa europea, con licencia permisiva y cobertura multilingüe amplia, en un momento en que la soberanía tecnológica y el cumplimiento del reglamento europeo de IA son prioridades estratégicas para empresas y administraciones públicas del continente.
+EuroLLM-9B es un modelo de lenguaje de gran escala desarrollado por utter-project, un consorcio europeo de investigacion, disenado para cubrir las 24 lenguas oficiales de la Union Europea y un conjunto amplio de idiomas adicionales (hasta 35 en total). El modelo resuelve el problema de la baja representacion de las lenguas europeas de menor recursos en los LLM dominantes, ofreciendo un rendimiento equilibrado entre idiomas de alto y bajo uso. Con 9.152.319.488 parametros, una arquitectura transformer tipo Llama y licencia Apache 2.0, se posiciona como una alternativa abierta y soberana para aplicaciones multilingues en Europa. Su relevancia actual radica en la combinacion de una licencia permisiva, un entrenamiento centrado en multilingueismo europeo y una ventana de contexto competitiva para su categoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (familia Llama) |
-| Parametros totales | 9.152.319.488 (≈9,15 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Parametros totales | 9.152.319.488 (~9,15 mil millones) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible en la informacion proporcionada (compatible con cuantizacion estandar via transformers/safetensors) |
-| Idiomas soportados | 35 idiomas: en, de, es, fr, it, pt, pl, nl, tr, sv, cs, el, hu, ro, fi, uk, sl, sk, da, lt, lv, et, bg, no, ca, hr, ga, mt, gl, zh, ru, ko, ja, ar, hi |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (compatible con cuantizacion estandar en safetensors/GGUF via conversiones de la comunidad) |
+| Idiomas soportados | 35: en, de, es, fr, it, pt, pl, nl, tr, sv, cs, el, hu, ro, fi, uk, sl, sk, da, lt, lv, et, bg, no, ca, hr, ga, mt, gl, zh, ru, ko, ja, ar, hi |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con PyTorch/transformers) |
+| Formato de pesos | safetensors (PyTorch), compatible con transformers |
 
 ## Arquitectura y entrenamiento
 
-EuroLLM-9B emplea una arquitectura transformer decoder-only de tipo Llama, con 9.152.319.488 parámetros densos. El tag `llama` en el repositorio confirma la compatibilidad con la familia de arquitecturas Llama, lo que implica atención multi-cabeza con RoPE y las convenciones habituales de tokenización y generación de esta familia. No se dispone en la información proporcionada de detalles sobre el número de capas, dimensión oculta, número de cabezas de atención ni sobre la composición exacta del dataset de entrenamiento (número de tokens, proporción por idioma, uso de RLHF o DPO).
+EuroLLM-9B emplea una arquitectura transformer decoder-only de tipo Llama, con normalizacion RMSNorm, atencion con RoPE y activaciones SwiGLU, coherente con la familia de modelos Llama que aparece en sus metadatos. El modelo fue entrenado por el consorcio utter-project con un enfasis explicito en las 24 lenguas oficiales de la Union Europea, ampliando la cobertura a 35 idiomas que incluyen lenguas de bajo recursos como el irlandes, el maltes, el gallego o el croata, asi como idiomas extraeuropeos como chino, ruso, coreano, japones, arabe e hindi.
 
-El modelo forma parte de la iniciativa Utter, un consorcio europeo que agrupa a instituciones de investigación y empresas con el objetivo de desarrollar modelos de lenguaje abiertos y multilingües para Europa. La referencia a los papers arXiv:2202.03799 y arXiv:2402.17733 en los tags sugiere que el entrenamiento se apoya en metodologías documentadas en esos trabajos, aunque la información proporcionada no detalla qué innovaciones técnicas concretas incorpora (por ejemplo, decodificación especulativa, atención lineal o estrategias de mezcla de datos). No se han publicado en la información disponible detalles sobre el proceso de alineación (RLHF, DPO o similares).
+Los detalles concretos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset y si se aplicaron tecnicas de RLHF o DPO no estan disponibles en la informacion proporcionada. La ficha tecnica del autor referencia dos articulos de arXiv (2202.03799 y 2402.17733) que documentan el marco de trabajo y la metodologia del proyecto, pero sus contenidos no se detallan en los datos disponibles.
 
 ## Capacidades
 
-- Generación de texto en 35 idiomas, con especial énfasis en las lenguas oficiales de la Unión Europea (esloveno, maltés, gaélico, estonio, letón, lituano, croata, etc.).
-- Razonamiento general y respuesta a preguntas en contexto multilingüe.
-- Generación de código y matemáticas (capacidad esperable en un modelo de 9B, aunque no se detallan benchmarks específicos en la información disponible).
-- Soporte de tool calling / function calling: no confirmado explícitamente en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no confirmado explícitamente en la información proporcionada.
-- Capacidades multilingües amplias: 35 idiomas declarados, incluyendo lenguas de bajos recursos dentro del contexto europeo.
-- Capacidad especial de "thinking mode", visión o audio: no disponible en la información proporcionada.
+- Generacion de texto en 35 idiomas, con especial cobertura de las 24 lenguas oficiales de la UE.
+- Razonamiento general y comprension de contexto multilingue.
+- Generacion de codigo y matematicas (capacidades esperadas en modelos de 9B, aunque no se detallan benchmarks especificos en la informacion disponible).
+- Soporte de tool calling y function calling: no confirmado explicitamente en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no confirmado explicitamente en la informacion proporcionada.
+- Capacidades multilingues: si, con cobertura de 35 idiomas.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atención al cliente multilingüe en la UE: el modelo puede gestionar conversaciones en las 24 lenguas oficiales de la Unión, lo que permite desplegar un único modelo para soporte en mercados como Polonia, Portugal, Grecia o Malta sin necesidad de modelos específicos por idioma.
-- Traducción automática entre lenguas europeas: con 35 idiomas soportados, es adecuado para pipelines de traducción interna en administraciones públicas y empresas con presencia en múltiples países europeos, especialmente para pares de lenguas minoritarias que otros modelos cubren deficientemente.
-- Generación de documentación técnica y legal en idiomas locales: útil para redactar borradores de contratos, políticas internas o documentación de producto en esloveno, croata, estonio o maltés, donde los modelos generalistas suelen producir texto de baja calidad.
-- Procesamiento de contenido para medios europeos: resumen y clasificación de noticias y contenidos editoriales en múltiples lenguas, aprovechando la cobertura amplia para reducir la dependencia de APIs propietarias.
-- Asistentes conversacionales para administraciones públicas: al ser Apache 2.0 y desplegable on-premise, cumple requisitos de soberanía de datos y puede alojarse en infraestructura propia sin enviar información a terceros.
-- Investigación en lingüística computacional: sirve como modelo base para fine-tuning en lenguas europeas de bajos recursos (gaélico, maltés, esloveno), donde la disponibilidad de modelos abiertos es escasa.
-- Generación de código en equipos europeos: con licencia permisiva y despliegue local, puede integrarse en entornos de desarrollo con requisitos de confidencialidad, aunque su rendimiento en código no está documentado en la información disponible.
+- **Atencion al cliente multilingue en la UE**: el modelo puede gestionar conversaciones en cualquiera de las 24 lenguas oficiales de la Union Europea, lo que permite desplegar un unico modelo en lugar de uno por idioma para soporte automatizado en organismos publicos o empresas con presencia paneuropea.
+- **Traduccion automatica y localizacion**: con 35 idiomas soportados, es adecuado para pipelines de traduccion entre lenguas europeas de alto y bajo recursos (por ejemplo, irlandes-espanol o maltes-aleman), donde los modelos dominantes suelen degradarse.
+- **Generacion de codigo en entornos europeos**: al ser un modelo abierto con licencia Apache 2.0, puede integrarse en pipelines de CI/CD y asistentes de codigo sin restricciones de licencia derivadas de modelos propietarios.
+- **Procesamiento de documentacion administrativa**: util para resumir, clasificar y extraer informacion de documentos oficiales multilingues en contextos regulatorios europeos, donde la soberania de datos y la licencia permisiva son requisitos.
+- **Investigacion academica en PLN multilingue**: sirve como modelo base para fine-tuning en lenguas de bajos recursos, gracias a su licencia abierta y a su cobertura equilibrada de idiomas.
+- **Sistemas de busqueda y RAG multilingue**: puede utilizarse como generador en arquitecturas de recuperacion aumentada sobre corpus multilingues, aprovechando su cobertura de 35 idiomas.
+- **Asistentes educativos regionales**: adecuado para aplicaciones de tutoria en lenguas cooficiales o regionales europeas (catalan, gallego, croata, esloveno, etc.) donde los modelos comerciales tienen menor calidad.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +49,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16/BF16: aproximadamente 18-19 GB solo para pesos, más overhead de activaciones y KV cache (estimación típica para un modelo denso de 9B).
-- VRAM estimada en cuantización de 8 bits: aproximadamente 10-11 GB.
-- VRAM estimada en cuantización de 4 bits: aproximadamente 6-7 GB.
-- GPU recomendadas para FP16: NVIDIA A100 (40/80 GB), H100, L40S, o GPUs consumer de gama alta con 24 GB (RTX 3090, RTX 4090) para contextos moderados.
-- Cabe en GPU consumer: sí, en RTX 3090/4090 con cuantización de 8 o 4 bits, y en FP16 con contexto limitado en GPUs de 24 GB.
-- Opciones de despliegue: transformers (nativo), text-generation-inference (TGI, indicado en los tags), vLLM, llama.cpp y Ollama (previa conversión a GGUF), así como endpoints compatibles (tag `endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- **VRAM estimada para inferencia**: en precision completa (fp16/bf16) aproximadamente 18-19 GB; en cuantizacion 8 bits alrededor de 9-10 GB; en cuantizacion 4 bits alrededor de 5-6 GB.
+- **GPU recomendadas**: A100 40GB, H100, L40S o A6000 para inferencia en precision completa y despliegues de produccion; RTX 4090 (24 GB) para fp16 con margen; RTX 3090/4080 para cuantizacion 8 bits.
+- **Cabe en GPU de consumo**: si, en RTX 4090 en fp16 y en GPUs de 8-12 GB con cuantizacion 4 bits.
+- **Opciones de despliegue**: transformers (libreria nativa), text-generation-inference (TGI, etiqueta presente en los metadatos), vLLM, llama.cpp y Ollama mediante conversion a GGUF, y endpoints compatibles (endpoints_compatible en metadatos).
+- **Latencia y throughput estimados**: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EuroLLM-9B | 9,15 B | No disponible | 35 (foco UE) | Apache 2.0 | Gated en HF |
-| Llama 3.1 8B | 8 B | 128 K | ~8 principales | Llama 3.1 Community | Abierto con aceptacion |
-| Mistral 7B | 7,3 B | 32 K | Principalmente EN/FR | Apache 2.0 | Abierto |
-| Gemma 2 9B | 9 B | 8 K | Multilingue limitado | Gemma Terms | Abierto con aceptacion |
+| EuroLLM-9B | 9,15B | No disponible | 35 | Apache 2.0 | Hugging Face (gated) |
+| Llama 3.1 8B | 8B | 128K | ~8 principales | Llama 3.1 Community | Hugging Face (gated) |
+| Mistral 7B | 7,3B | 32K | Principalmente ingles | Apache 2.0 | Hugging Face |
+| Gemma 2 9B | 9,2B | 8K | Multilingue amplio | Gemma Terms | Hugging Face (gated) |
 
-La comparativa se basa en características publicas conocidas de cada modelo; los datos de rendimiento de EuroLLM-9B no están disponibles en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa de benchmarks.
+EuroLLM-9B destaca frente a Llama 3.1 8B y Mistral 7B por su cobertura explicita de 35 idiomas, incluidas lenguas europeas de bajos recursos ausentes o debiles en esos modelos, y por su licencia Apache 2.0 sin restricciones de uso comercial derivadas. Frente a Gemma 2 9B, comparte tamano similar pero ofrece una licencia mas permisiva y un enfoque especifico en lenguas europeas. La longitud de contexto de EuroLLM-9B no esta disponible en la informacion proporcionada, por lo que no se puede comparar en ese eje.
 
 ## Limitaciones y advertencias
 
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de descargar los pesos.
-- Sesgos conocidos: no documentados en la información proporcionada; como todo LLM entrenado con datos web, es previsible que presente sesgos de género, culturales y geográficos.
-- Riesgo de alucinación: inherente a los modelos de 9B; no se han publicado evaluaciones específicas de factualidad en la información disponible.
-- Cobertura desigual entre idiomas: aunque se declaran 35 idiomas, el rendimiento en lenguas de bajos recursos (gaélico, maltés) será previsiblemente inferior al de inglés, alemán o francés.
-- Longitud de contexto no especificada: se desconoce la ventana máxima, lo que dificulta planificar despliegues con documentos largos.
-- Sin datos de benchmarks: no hay evidencia publicada en la información disponible sobre MMLU, HumanEval, GSM8K u otras evaluaciones estándar, lo que limita la comparación objetiva con alternativas.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero conviene verificar las condiciones de acceso del repositorio gated.
-- Para producción: al no haber datos de alineación (RLHF/DPO) ni de evaluación de seguridad, se recomienda validación adicional antes de desplegar en aplicaciones sensibles.
+- **Acceso restringido**: el modelo es gated en Hugging Face y requiere aceptar condiciones antes de la descarga, lo que anade un paso administrativo a cualquier despliegue automatizado.
+- **Riesgo de alucinacion**: como cualquier LLM de 9B, puede generar contenido factualmente incorrecto, especialmente en lenguas de bajos recursos donde los datos de entrenamiento son escasos.
+- **Sesgos**: el entrenamiento centrado en lenguas europeas puede introducir sesgos culturales y de representacion; no se han publicado analisis de sesgo en la informacion disponible.
+- **Longitud de contexto**: no confirmada en la informacion proporcionada, lo que limita la planificacion de casos de uso que requieran ventanas largas.
+- **Capacidades de tool calling y agentes**: no confirmadas explicitamente, por lo que deben validarse antes de usarse en produccion.
+- **Licencia Apache 2.0**: permisiva para uso comercial, pero el acceso gated implica obligaciones de aceptacion de condiciones que deben revisarse.
+- **Idiomas extraeuropeos**: aunque se listan chino, ruso, coreano, japones, arabe e hindi, el enfasis del entrenamiento esta en lenguas europeas, por lo que el rendimiento en esos idiomas puede ser inferior al de modelos especializados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/utter-project/EuroLLM-9B
-- Paper de referencia 1: https://arxiv.org/abs/2202.03799
-- Paper de referencia 2: https://arxiv.org/abs/2402.17733
+- Articulo arXiv 2202.03799: https://arxiv.org/abs/2202.03799
+- Articulo arXiv 2402.17733: https://arxiv.org/abs/2402.17733

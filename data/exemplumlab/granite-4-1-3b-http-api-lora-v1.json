@@ -1,0 +1,72 @@
+{
+  "schema": 2,
+  "id": "ExemplumLab/granite-4.1-3b-http-api-lora-v1",
+  "slug": "exemplumlab-granite-4-1-3b-http-api-lora-v1",
+  "author": "ExemplumLab",
+  "url": "https://huggingface.co/ExemplumLab/granite-4.1-3b-http-api-lora-v1",
+  "created_at": "2026-12-22T16:02:11.000Z",
+  "updated_at": "2026-12-22T16:02:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "exemplumlab",
+    "lora",
+    "adapter",
+    "base_model:ibm-granite/granite-4.1-3b",
+    "base_model:adapter:ibm-granite/granite-4.1-3b",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 124593064,
+  "storage_human": "125 MB",
+  "context_length": null,
+  "base_model": "ibm-granite/granite-4.1-3b",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "13 annonces Maisons à vendre Charlier Écully 69130 , Seloger.com",
+      "url": "https://www.seloger.com/recherche/achat/maison/ecully-69130/charlier-69130/nbh2fr5638?msockid=22a5ac390973613629f9b40e08f360c1",
+      "snippet": "ECULLY, au sein d'un domaine privé, clos de murs et sécurisé, et à proximité immédiate des écoles et du collège accessibles à …"
+    },
+    {
+      "title": "66 annonces Achat appartements Charlier Écully 69130 , Seloger.com",
+      "url": "https://www.seloger.com/recherche/achat/appartement/ecully-69130/charlier-69130/nbh2fr5638?msockid=22a5ac390973613629f9b40e08f360c1",
+      "snippet": "Vous recherchez un appartement à Ecully, en très bon état, dans une résidence ayant déjà réalisée tous les travaux nécessaires …"
+    },
+    {
+      "title": "Quartier Charlier à Écully (69130) - Avis, Données et ... - Cityzia",
+      "url": "https://www.chacunsonlieu.fr/villes-et-quartiers/se-renseigner/auvergne-rhone-alpes/rhone-69/ecully-69130/charlier/",
+      "snippet": "Charlier est un quartier de la commune de Écully (69130). Ce quartier, au paysage verdoyant et à l'ambiance calme, abrite 2725 …"
+    },
+    {
+      "title": "Vente immobilier de luxe dans le quartier Charlier",
+      "url": "https://www.bellesdemeures.com/vente/france/rhone-alpes/rhone/ecully/charlier/tt-2-tb-0-pl-44484/",
+      "snippet": "Consultez nos 11 annonces de vente d'immobiliers de luxe dans le quartier Charlier. Investissez dans l'immobilier de prestige avec …"
+    },
+    {
+      "title": "Quartier Charlier-Valvert, Écully (69) : 5 259 habitants en 2026 ...",
+      "url": "https://www.bien-dans-ma-ville.fr/ecully-69081/quartier-charlier-valvert/",
+      "snippet": "Charlier-Valvert est l'un des 3 quartiers de Écully, le 2 e plus peuplé. Il s'étend sur 2,21 km², soit 26 % de la superficie de la …"
+    }
+  ]
+}

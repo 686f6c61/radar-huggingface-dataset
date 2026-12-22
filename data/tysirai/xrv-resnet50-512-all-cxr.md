@@ -2,95 +2,114 @@
 
 ## Resumen
 
-XRV-ResNet50-512-All-CXR v3 es un modelo de clasificación multietiqueta de radiografías de tórax basado en ResNet-50, publicado por TysirAI como modelo alojado (*hosted*) para la tarea `medical/classification/multilabel`. Deriva de los pesos de TorchXRayVision (Cohen et al., MIDL 2022) entrenados a 512 x 512 píxeles sobre cinco conjuntos de datos clínicos: PadChest, NIH ChestX-ray14, RSNA Pneumonia, SIIM-ACR Pneumothorax y VinDr-CXR.
+XRV-ResNet50-512-All-CXR es un modelo de clasificación multilabel de radiografías de tórax publicado por TysirAI (versión v3) sobre pesos de TorchXRayVision de Joseph Paul Cohen et al. Se trata de un ResNet-50 entrenado a resolución 512x512 para predecir simultáneamente 14 patologías torácicas (atelectasia, cardiomegalia, efusión, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia).
 
-El modelo recibe un lote de imágenes (`images`) y devuelve dos tensores de forma `(B, K)`: probabilidades (`multilabel:probs`) y logits (`multilabel:logits`), donde K corresponde a las patologías del espacio de etiquetas de TorchXRayVision. Con 23,59 millones de parámetros y un repositorio de 0,1 GB en formato safetensors, es un modelo compacto pensado para inferencia sobre imágenes médicas en entornos con recursos moderados.
+El modelo se distribuye como artefacto "hosted" en formato safetensors (unos 23,6 millones de parámetros, repositorio de 0,1 GB) y se invoca mediante la librería `tysirai` con una interfaz de imagen de entrada y dos salidas tensoriales (probabilidades y logits). Su relevancia radica en que empaqueta en un formato reproducible y con licencia de pesos CC-BY-4.0 un baseline clásico de clasificación torácica entrenado sobre cinco datasets públicos (PadChest, NIH ChestX-ray14, RSNA Pneumonia, SIIM-ACR Pneumothorax y VinDr-CXR).
 
-Su relevancia radica en que ofrece una vía estandarizada y reproducible (con comprobación de fidelidad numérica frente a los pesos originales) para desplegar un clasificador torácico multietiqueta mediante la librería `tysirai`, aunque su uso clínico real exige validación externa y atención a las limitaciones de generalización entre dominios documentadas por los autores originales.
+No es un modelo generativo ni multilingüe: es un clasificador de visión por ordenador de dominio médico, pensado para servir como referencia (baseline) en pipelines de cribado y en tablas comparativas de modelos CXR.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | ResNet-50 (red neuronal convolucional) |
-| Parámetros totales | 23.591.762 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión; entrada de imagen 512 x 512) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
-| Licencia | CC-BY-4.0 (pesos); Apache-2.0 (código); datos de entrenamiento mixtos |
+| Arquitectura | ResNet-50 (CNN convolucional) a 512x512 |
+| Parametros totales | 23.591.762 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Tipos de cuantizacion | no disponible (pesos safetensors en precisión original) |
+| Idiomas soportados | no disponible (no aplica, modelo de imagen) |
+| Licencia | CC-BY-4.0 (pesos); Apache-2.0 (código); datos de entrenamiento: mixed |
 | Formato de pesos | safetensors |
-| Tarea | Clasificación multietiqueta de radiografías de tórax |
-| Entrada | `images` (tipo `image`) |
-| Salidas | `multilabel:probs` `Tensor(B, K)`, `multilabel:logits` `Tensor(B, K)` |
-| Librería | `tysirai` |
-| Versión | v3 |
-| Tamaño del repositorio | 0,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una ResNet-50 convolucional estándar, adaptada a clasificación multietiqueta sobre un espacio de etiquetas K de patologías torácicas. Los pesos proceden de TorchXRayVision y se entrenaron a resolución 512 x 512 sobre PadChest, NIH ChestX-ray14, RSNA Pneumonia, SIIM-ACR Pneumothorax y VinDr-CXR (conjuntos de entrenamiento). No se documenta en la información disponible el número de tokens ni detalles de esquemas de refuerzo (RLHF/DPO), dado que no es un modelo de lenguaje.
+El modelo es un ResNet-50 estándar de visión por ordenador, con cabeza de clasificación multilabel de 14 salidas, entrenado a 512x512 píxeles. La arquitectura es puramente convolucional, sin mecanismos de atención ni componentes generativos; la salida es un vector de logits por imagen que se transforma en probabilidades independientes por patología (multilabel, no softmax).
 
-Un punto técnico relevante es el particionado de datos: el script de entrenamiento de TorchXRayVision divide las imágenes de forma aleatoria por paciente y no según el split oficial de NIH, por lo que es probable que imágenes del conjunto de test oficial de NIH estén presentes en los datos de entrenamiento. Esto condiciona la interpretación de las métricas publicadas sobre NIH. Los cambios introducidos por TysirAI respecto a los pesos originales se limitan a la conversión a safetensors y al renombrado bajo el nodo de red del grafo, sin modificar los valores; se declara una comprobación de fidelidad con tolerancias `atol` de 1e-05 en probabilidades y 1e-04 en logits (rtol 0).
+El entrenamiento se realizó sobre cinco datasets públicos: PadChest (train), NIH ChestX-ray14 (train, vía `tysirai/NIH-ChestXray14-Cls`), RSNA Pneumonia, SIIM-ACR Pneumothorax y VinDr-CXR (train). Los pesos originales provienen de TorchXRayVision (`pc-nih-rsna-siim-vin-resnet50-test512-e400-state.pt`), y la versión publicada por TysirAI los convierte a safetensors y renombra las capas bajo el nodo de red del grafo, sin modificar los valores. Según la propia model card, el script de entrenamiento de TorchXRayVision divide las imágenes de forma aleatoria por paciente y no con el split oficial de NIH, por lo que es probable que imágenes del split de test oficial de NIH estén presentes en el entrenamiento: esto invalida una evaluación estrictamente limpia sobre NIH14. No se documentan detalles de función de pérdida, épocas, aumentos de datos ni regularización más allá del nombre del checkpoint (`e400`, que sugiere 400 épocas).
 
 ## Capacidades
 
-- Clasificación multietiqueta de radiografías de tórax: devuelve probabilidades y logits por cada etiqueta del espacio K.
-- Procesamiento por lotes: las salidas tienen dimensión de batch B.
-- Inferencia sobre imágenes a 512 x 512 píxeles.
-- Integración mediante la librería `tysirai` con carga directa desde el Hub (`hf://tysirai/XRV-ResNet50-512-All-CXR@v3`).
-- No dispone de generación de texto, razonamiento, código, matemáticas, visión generalista, tool calling, capacidades de agente ni multilingüismo; es exclusivamente un clasificador de imagen médica.
+- Clasificación multilabel de 14 hallazgos en radiografía de tórax: atelectasis, cardiomegaly, effusion, infiltration, mass, nodule, pneumonia, pneumothorax, consolidation, edema, emphysema, fibrosis, pleural_thickening y hernia.
+- Salida simultánea de probabilidades (`multilabel:probs`) y logits (`multilabel:logits`) para un lote de imágenes `Tensor(B, K)`.
+- Inferencia sobre imágenes individuales o en lote mediante la API `tysirai.load("hf://tysirai/XRV-ResNet50-512-All-CXR@v3")`.
+- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
+- No tiene capacidades multilingües ni de audio.
+- No dispone de modo "thinking" ni etiquetas think.
+- No incorpora visión general fuera del dominio de radiografía de tórax.
 
 ## Casos de uso
 
-- Triaje de radiografías en investigación clínica: el modelo genera probabilidades multietiqueta por imagen, lo que permite priorizar estudios con mayor probabilidad de hallazgos en conjuntos de datos de investigación, siempre con revisión por personal cualificado.
-- Etiquetado asistido de grandes volúmenes de imágenes: al procesar lotes (`Tensor(B, K)`), puede preetiquetar datasets de radiografías para acelerar la curación de corpus en proyectos de aprendizaje supervisado.
-- Evaluación de generalización entre dominios: dado que se entrenó con cinco fuentes (PadChest, NIH, RSNA, SIIM-ACR y VinDr-CXR), sirve como línea base para estudiar el rendimiento cruzado entre conjuntos y centros.
-- Detección de neumotórax y neumonía en pipelines de investigación: las etiquetas cubren patologías presentes en SIIM-ACR Pneumothorax y RSNA Pneumonia, lo que permite construir alertas experimentales en entornos de validación.
-- Prototipado de sistemas de soporte a la decisión: su tamaño (23,59 M de parámetros, 0,1 GB) facilita el despliegue en entornos de desarrollo con GPU de gama media para pruebas de concepto.
-- Reproducción de resultados de TorchXRayVision: la comprobación de fidelidad declarada (atol 1e-05/1e-04) permite verificar la equivalencia numérica con los pesos originales en estudios de reproducibilidad.
-- Filtrado y control de calidad de datasets: puede usarse para detectar imágenes con hallazgos anómalos y separar subconjuntos de interés antes de un análisis más profundo.
+- Cribado preliminar en radiografía de tórax: el modelo devuelve 14 probabilidades por imagen, lo que permite priorizar estudios con alta probabilidad de neumotórax, efusión o cardiomegalia antes de la lectura del radiólogo.
+- Baseline en investigación y benchmarking: al estar entrenado sobre cinco datasets y publicarse con métricas por patología en NIH14, sirve como referencia reproducible para comparar modelos CXR más nuevos en la misma tabla.
+- Sistemas de triaje en urgencias: la salida multilabel permite ordenar la cola de lectura según la probabilidad de hallazgos críticos (neumotórax, derrame, consolidación).
+- Control de calidad de datasets: ejecutar el modelo sobre un conjunto de radiografías etiquetadas y analizar discrepancias entre la etiqueta original y la predicción para detectar ruido de etiquetado.
+- Preetiquetado asistido para anotación: generar probabilidades preliminares que un anotador humano revisa, acelerando la construcción de nuevos conjuntos etiquetados.
+- Integración en pipelines de imagen médica: al exponer logits y probabilidades como tensores, se puede encadenar con umbrales calibrados por patología y con sistemas de alerta en PACS.
+- Evaluación de generalización cruzada: comparar el rendimiento del modelo entre los distintos datasets de origen (NIH, PadChest, VinDr) para estudiar sesgos de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+Resultados declarados por el autor en el model-index (dataset NIH14, split test, revisión v1, `tysirai/NIH-ChestXray14-Cls`; métrica AUROC, `verified: false`):
+
+| Patologia | AUROC |
+|---|---|
+| Hernia | 93.65 |
+| Emphysema | 90.45 |
+| Cardiomegaly | 89.67 |
+| Pneumothorax | 88.13 |
+| Edema | 85.69 |
+| Fibrosis | 84.86 |
+| Effusion | 82.64 |
+| Mass | 81.66 |
+| Nodule | 77.87 |
+| Pleural thickening | 77.53 |
+| Atelectasis | 75.72 |
+| Consolidation | 75.17 |
+| Infiltration | 71.38 |
+| Pneumonia | 69.66 |
+| **Media (auroc_mean)** | **81.72** |
+
+La misma tabla se repite en el model-index como "cxr/nih14@v1 average" sobre `tysirai/Chest-X-ray-Leaderboard-results` (revisión 2026.2, run `d8fd3faf94c56e7c`). No se han publicado en la información disponible resultados de benchmarks adicionales (por ejemplo, sobre PadChest o VinDr-CXR) ni métricas distintas de AUROC.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 23,59 M de parámetros en precisión de 32 bits los pesos ocupan aproximadamente 0,09 GB, por lo que el consumo vendrá dominado por las activaciones a 512 x 512 y el tamaño del lote.
-- GPU recomendadas: no disponibles en la documentación; por tamaño, el modelo es apto para GPU de consumo y profesionales (gama RTX, A100, H100) sin requisitos especiales.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con varios GB de VRAM, aunque no se especifica un mínimo oficial.
-- Opciones de despliegue: librería `tysirai` (carga vía `hf://`); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a un clasificador de imagen.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: el modelo tiene 23,6 millones de parámetros; en fp32 ocupa aproximadamente 94 MB de pesos, más el coste de activaciones a 512x512. Con un lote pequeño cabe holgadamente en menos de 2 GB de VRAM; con lotes grandes el cuello de botella es la memoria de activaciones, no los pesos.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente; RTX 3060, RTX 4090, A100 y H100 funcionan sin problema. En CPU también es viable para inferencia por lotes moderados.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (GTX 1650 en adelante, con margen).
+- Opciones de despliegue: la vía documentada es la librería `tysirai` (`tysirai.load("hf://tysirai/XRV-ResNet50-512-All-CXR@v3")`). Al ser pesos safetensors de un ResNet-50, también puede cargarse con PyTorch/torchvision si se reconstruye la arquitectura, y exportarse a ONNX o TensorRT. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un clasificador CNN).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. En una RTX 4090, un ResNet-50 a 512x512 procesa típicamente decenas de imágenes por segundo, pero no hay cifras oficiales para este checkpoint.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto/entrada | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| XRV-ResNet50-512-All-CXR v3 | ResNet-50 | 23,59 M | Imagen 512 x 512 | CC-BY-4.0 (pesos) | Hugging Face (`tysirai`) |
-| Pesos originales TorchXRayVision (`pc-nih-rsna-siim-vin-resnet50-test512-e400-state.pt`) | ResNet-50 | no disponible | Imagen 512 x 512 | CC-BY-4.0 | GitHub (mlmed/torchxrayvision) |
-| Otras variantes XRV de TorchXRayVision (p. ej. DenseNet) | CNN (DenseNet) | no disponible | Imagen | CC-BY-4.0 | GitHub / Hugging Face |
+| XRV-ResNet50-512-All-CXR (este) | 23,6 M | imagen 512x512 | AUROC medio 81,72 en NIH14 (declarado) | CC-BY-4.0 (pesos), Apache-2.0 (código) | Hugging Face, vía `tysirai` |
+| TorchXRayVision ResNet-50 (pesos originales) | ~23,6 M | imagen 512x512 | mismos pesos, mismas métricas | CC-BY-4.0 | GitHub releases de TorchXRayVision |
+| TorchXRayVision DenseNet-121 | no disponible en la información | imagen 512x512 | no disponible en la información | CC-BY-4.0 | GitHub releases de TorchXRayVision |
+| Otros clasificadores CXR de la literatura | no disponible | no disponible | no disponible | variable | no disponible |
 
-La comparativa se limita a las variantes de la familia TorchXRayVision, ya que no se dispone de datos de otros clasificadores torácicos multietiqueta en la información proporcionada.
+La comparativa se limita a los pesos originales de TorchXRayVision, ya que la información proporcionada no incluye resultados de otros modelos en la misma tabla. Cualquier comparación numérica con DenseNet-121 u otros baselines requeriría consultar la tabla pública referenciada (`tysirai/Chest-X-ray-Leaderboard-results`).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; los conjuntos de entrenamiento (PadChest, NIH, RSNA, SIIM-ACR, VinDr-CXR) proceden de poblaciones y centros concretos, lo que puede introducir sesgo de dominio.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación multietiqueta.
-- Fuga de datos potencial: el entrenamiento de TorchXRayVision divide por paciente de forma aleatoria y no con el split oficial de NIH, por lo que imágenes del test oficial de NIH probablemente estén en entrenamiento; las métricas sobre NIH deben interpretarse con cautela.
-- Limitaciones de contexto o idioma: no aplica idioma; la entrada está restringida a imágenes de 512 x 512 y al espacio de etiquetas K definido por TorchXRayVision.
-- Restricciones de licencia: pesos bajo CC-BY-4.0 (requiere atribución), código bajo Apache-2.0 y datos de entrenamiento con licencias mixtas; el uso comercial de los datos subyacentes debe verificarse por separado.
-- Caveat para producción: es un modelo de investigación médica; no está validado como dispositivo médico ni debe usarse para diagnóstico clínico sin evaluación regulatoria y validación externa.
-- Dependencia de la librería `tysirai`: el despliegue está ligado a esta librería y a la versión v3 del modelo.
+- Fuga de datos probable: según la model card, el script de entrenamiento de TorchXRayVision divide por paciente de forma aleatoria y no con el split oficial de NIH, por lo que imágenes del test oficial de NIH14 pueden estar en el entrenamiento. Las métricas de NIH14 están, por tanto, potencialmente infladas.
+- Métricas no verificadas: todos los valores del model-index están marcados con `verified: false`; son resultados declarados por el autor, no auditados de forma independiente.
+- Dominio estricto: solo clasifica radiografía de tórax en 14 patologías; no es un modelo de visión general ni admite texto, audio u otras modalidades.
+- Sin información sobre sesgos: no se documentan análisis de sesgo por sexo, edad, etnia ni por centro hospitalario, algo crítico en imagen médica.
+- Riesgo de alucinación en sentido clínico: como clasificador, puede producir falsos positivos y falsos negativos; no debe usarse como diagnóstico autónomo sin validación clínica y supervisión profesional.
+- Licencia: los pesos son CC-BY-4.0 (uso comercial permitido con atribución), el código Apache-2.0, pero los datos de entrenamiento son "mixed", por lo que la cadena de licencias de los datasets subyacentes debe revisarse antes de un uso comercial.
+- Sin datos de calibración: no se publican curvas de calibración ni umbrales recomendados por patología; los logits no deben interpretarse directamente como probabilidades clínicas sin calibración.
+- Repositorio pequeño y sin tracción: 259 descargas y 0 likes en el momento de la consulta; no hay evidencia de mantenimiento continuado ni de soporte comunitario.
+- No se documenta el preprocesado exacto (normalización, recorte, redimensionado) más allá de la resolución 512x512, lo que puede provocar discrepancias si se integra fuera de la librería `tysirai`.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tysirai/XRV-ResNet50-512-All-CXR
-- Paper TorchXRayVision (MIDL 2022): https://arxiv.org/abs/2111.00595
-- Paper sobre generalización entre dominios en rayos X (MIDL 2020): https://arxiv.org/abs/2002.02497
+- Dataset NIH14 usado en la evaluación: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
+- Dataset VinDr-CXR: https://huggingface.co/datasets/tysirai/VinDr-CXR-Cls
+- Tabla de resultados del leaderboard CXR: https://huggingface.co/datasets/tysirai/Chest-X-ray-Leaderboard-results/tree/2026.2
+- Paper TorchXRayVision: https://arxiv.org/abs/2111.00595
+- Paper sobre generalización cruzada en rayos X: https://arxiv.org/abs/2002.02497
 - Código original: https://github.com/mlmed/torchxrayvision
 - Pesos originales: https://github.com/mlmed/torchxrayvision/releases/download/v1/pc-nih-rsna-siim-vin-resnet50-test512-e400-state.pt
 - Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- Dataset PadChest: https://huggingface.co/datasets/PadChest
-- Dataset NIH-ChestXray14-Cls: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
-- Dataset VinDr-CXR-Cls: https://huggingface.co/datasets/tysirai/VinDr-CXR-Cls

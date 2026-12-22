@@ -2,85 +2,84 @@
 
 ## Resumen
 
-szl-receiptagent-qwen35-0.8b-v3-GGUF es una cuantización GGUF en formato Q4_K_M de un modelo de generación de texto de aproximadamente 752 millones de parámetros, publicado por SZLHOLDINGS bajo licencia Apache 2.0. El nombre sugiere una adaptación del modelo Qwen3.5 de 0.8B orientada a tareas de "receipt agent" (procesamiento de recibos), aunque la model card no documenta explícitamente el proceso de ajuste ni el dataset utilizado.
+`szl-receiptagent-qwen35-0.8b-v3-GGUF` es la version cuantizada en formato GGUF (Q4_K_M) del modelo `SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3`, publicada por SZLHOLDINGS. Por el nombre se infiere que deriva de la familia Qwen 3.5 en su variante de 0,8 mil millones de parametros, y que esta orientado a tareas de tipo "receipt agent" (procesamiento de recibos o justificantes). Los metadatos del Hub registran 752.393.024 parametros de pesos completos y un tamano de repositorio de 0,5 GB.
 
-El modelo se distribuye exclusivamente como pesos cuantizados en GGUF (0,5 GB de repositorio), lo que lo hace apto para inferencia en CPU y GPU de gama baja mediante llama.cpp u Ollama. La model card es deliberadamente minimalista: declara "facts only; no capability claims" y se limita a documentar la procedencia y el linaje del cuantizado, sin aportar información sobre arquitectura, datos de entrenamiento, idiomas o rendimiento.
+El modelo se distribuye bajo licencia Apache 2.0 y con el tag `conversational`, lo que indica un uso previsto de generacion de texto conversacional. La model card es deliberadamente escueta: se limita a declarar la procedencia de la cuantizacion ("estate acceleration campaign 1 on Massed A6000, 2026-12-02") y enlaces de trazabilidad interna del "SZL estate", sin aportar afirmaciones de capacidades ni detalles de entrenamiento.
 
-Por su tamaño y formato, resulta relevante para desarrolladores que necesitan un modelo pequeño, desplegable en hardware modesto y con licencia permisiva para tareas de extracción de información estructurada a partir de documentos, si bien la ausencia de benchmarks y de documentación técnica limita seriamente su evaluación rigurosa antes de llevarlo a producción.
+Su relevancia practica reside en que ofrece un checkpoint de menos de 1.000 millones de parametros, cuantizado a 4 bits y empaquetado en GGUF, ejecutable en CPU o en GPU de consumo, lo que lo hace apto para despliegues locales de extraccion estructurada de datos a partir de documentos. No obstante, la ausencia de documentacion tecnica y de benchmarks limita seriamente la evaluacion rigurosa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el nombre sugiere base Qwen3.5; no confirmado en la model card) |
-| Parametros totales | 752.393.024 |
-| Parametros activos | no aplica (no se documenta como MoE) |
+| Arquitectura | no disponible (por nomenclatura, familia Qwen 3.5; tipo transformer no confirmado en la card) |
+| Parametros totales | 752.393.024 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF) |
+| Tipos de cuantizacion | GGUF Q4_K_M (unica variante publicada en este repo) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado Q4_K_M); safetensors en el modelo base referenciado |
+| Formato de pesos | GGUF (repo de 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo. El identificador "qwen35" apunta a una base de la familia Qwen3.5, y el recuento de parámetros (752 millones) es coherente con un modelo denso de escala sub-1B, pero no se confirma en la documentación proporcionada ni el tipo de transformer, ni la configuración de capas, ni la dimensión de atención.
+La informacion disponible no detalla la arquitectura interna del modelo. El identificador sugiere una base Qwen 3.5 de 0,8B, lo que corresponderia a un transformer decoder-only denso de pequeno tamano, pero la model card no lo confirma ni aporta datos sobre numero de capas, dimensiones de atencion, mecanismo de atencion o uso de atencion lineal.
 
-Respecto al entrenamiento, no hay información sobre número de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni proceso de ajuste fino para la tarea de recibos. La model card únicamente documenta la operación de cuantización: un GGUF Q4_K_M generado el 2026-12-02 en "Massed A6000" durante la "estate acceleration campaign 1", a partir del modelo SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3. No se declaran innovaciones técnicas adicionales.
+Tampoco se documentan los datos de entrenamiento: no se indica el numero de tokens, la composicion del dataset, ni si hubo etapas de ajuste supervisado, RLHF o DPO. La unica informacion de proceso es que la cuantizacion Q4_K_M se genero el 2026-12-02 en una "estate acceleration campaign 1" sobre GPUs A6000, y que el modelo base es `SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3`. La card incluye un aviso explicito de "Facts only; no capability claims", es decir, el autor renuncia a declarar capacidades.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline declarado: text-generation; tag "conversational").
-- Orientación declarada por el nombre a tareas de agente sobre recibos (extracción y procesamiento de documentos), sin que la model card detalle el alcance real.
-- Compatibilidad con endpoints (tag "endpoints_compatible"), lo que facilita su integración tras una API compatible con el formato de Hugging Face.
-- Soporte de tool calling: no disponible en la documentación.
-- Razonamiento multi-paso y agentes: no disponible en la documentación.
-- Capacidades multilingües: no disponible; no se declaran idiomas.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional (tag `conversational` y pipeline `text-generation`).
+- Procesamiento de recibos o justificantes, segun se desprende del nombre `receiptagent`; no se documenta el formato de entrada ni de salida.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible (el campo de idiomas aparece vacio en el Hub).
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Extracción de campos de recibos y facturas: dado el nombre del modelo, el uso previsto es la conversión de texto OCR de recibos en estructuras JSON (importe, fecha, comercio, impuestos); su tamaño de 752M permite ejecutarlo en local con baja latencia.
-- Procesamiento por lotes en CPU: al distribuirse en GGUF Q4_K_M (0,5 GB), puede procesar grandes volúmenes de documentos en servidores sin GPU mediante llama.cpp, con coste por token muy reducido.
-- Clasificación y etiquetado de documentos: uso como clasificador generativo de tickets y justificantes en pipelines de contabilidad, aprovechando la licencia Apache 2.0 para uso comercial interno.
-- Asistente conversacional ligero embebido: despliegue en aplicaciones de escritorio o móviles con Ollama, donde el tamaño del modelo es el factor limitante principal.
-- Preprocesamiento en pipelines RAG: normalización y resumen de documentos cortos antes de enviarlos a un modelo mayor, reduciendo coste y latencia en la etapa de ingestión.
-- Prototipado rápido de agentes de gastos: validación de flujos de captura de recibos en entornos de desarrollo antes de escalar a un modelo mayor, gracias a la facilidad de despliegue del formato GGUF.
+- Extraccion estructurada de recibos en local: el modelo puede recibir texto de un justificante (por ejemplo, OCR previo) y devolver campos como fecha, importe, comercio y concepto en JSON, ejecutandose en un portatil sin GPU dedicada gracias a su tamano de 0,5 GB en Q4_K_M.
+- Clasificacion de gastos en pipelines contables: integrado en un flujo que categoriza documentos por tipo de gasto antes de enviarlos a un ERP, con latencia baja por el reducido numero de parametros.
+- Asistente conversacional de soporte interno: el tag `conversational` permite usarlo en dialogos multi-turno acotados, siempre que el contexto requerido no supere la ventana real del modelo (no documentada).
+- Prototipado rapido de agentes documentales: util como componente base en pruebas de concepto de agentes que leen facturas y responden consultas, antes de escalar a un modelo mayor.
+- Despliegue en entornos con restricciones de privacidad: al ser Apache 2.0 y ejecutable offline con llama.cpp, encaja en escenarios donde los recibos no pueden salir de la infraestructura propia.
+- Evaluacion comparativa de cuantizaciones: sirve como referencia para medir la perdida de calidad de Q4_K_M frente al checkpoint original en tareas de extraccion de campos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,5-0,8 GB con la cuantización Q4_K_M, más overhead de contexto KV; cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: cualquier GPU con 2 GB o más de VRAM (GTX 1650, RTX 3050, RTX 4090); también funciona en CPU.
-- Cabe en GPU consumer: sí, en todas las gamas actuales, e incluso en dispositivos de placa única tipo Raspberry Pi con suficiente RAM.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y servidores compatibles con GGUF; el tag "endpoints_compatible" sugiere despliegue tras endpoints de Hugging Face.
-- Latencia y throughput estimados: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 0,6-1 GB en Q4_K_M (pesos de ~0,5 GB mas cache KV), dependiendo de la longitud de contexto efectiva.
+- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; tambien funciona en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en iGPU con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo Hugging Face Inference Endpoints o servidores compatibles con la API de OpenAI.
+- Latencia y throughput estimados: no disponible (no se publican mediciones).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| szl-receiptagent-qwen35-0.8b-v3-GGUF | 752M | no disponible | Apache 2.0 | GGUF Q4_K_M | Sin benchmarks publicados |
-| Qwen2.5-0.5B-Instruct | 494M | 32K (según documentación pública de Qwen) | Apache 2.0 | safetensors, GGUF | Base generalista con benchmarks publicados |
-| Llama 3.2 1B Instruct | 1,2B | 128K (según documentación pública de Meta) | Llama 3.2 Community License | safetensors, GGUF | Requiere aceptar licencia de comunidad |
+| szl-receiptagent-qwen35-0.8b-v3-GGUF | 752 M | no disponible | Apache 2.0 | GGUF Q4_K_M | Sin benchmarks ni card tecnica |
+| Qwen3-0.6B (familia Qwen) | ~600 M | no disponible en esta ficha | Apache 2.0 | safetensors, GGUF | Referencia de la misma clase de tamano; documentacion publica amplia |
+| Llama 3.2 1B | ~1.200 M | no disponible en esta ficha | Llama Community License | safetensors, GGUF | Alternativa de tamano cercano con soporte de tool calling documentado |
 
-La comparación con alternativas se limita a datos públicos de sus respectivas documentaciones; para este modelo no hay información de contexto ni de rendimiento que permita una comparación cuantitativa fiable.
+La comparativa es orientativa: para este modelo concreto no hay datos de contexto, rendimiento ni capacidades verificables, por lo que la comparacion se limita a parametros, licencia y formato.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de benchmarks y de documentación técnica: no es posible evaluar su calidad frente a la base Qwen3.5 sin pruebas propias.
-- La model card no declara idiomas soportados; el rendimiento en castellano es desconocido y debe validarse empíricamente.
-- Riesgo de alucinación inherente a modelos de 752M parámetros, especialmente en extracción de campos numéricos de recibos; se recomienda validación determinista posterior.
-- Sesgos desconocidos: no se documenta la composición del dataset de ajuste ni filtros de alineación.
-- Longitud de contexto no documentada: no debe asumirse una ventana amplia para documentos largos.
-- La licencia Apache 2.0 permite uso comercial, pero la procedencia del ajuste fino (posible base Qwen) conviene verificarla con el autor antes de un despliegue crítico.
-- El repositorio tiene 687 descargas y 0 likes, con documentación de gobernanza centrada en procedencia ("measured truth doctrine") más que en capacidades; tratar la model card como insuficiente para certificación en producción.
+- La model card no documenta arquitectura, contexto, idiomas ni datos de entrenamiento; cualquier uso en produccion exige evaluacion propia.
+- Riesgo de alucinacion desconocido y no medido; en tareas de extraccion de importes o fechas conviene validar la salida con reglas o esquemas.
+- No se declara soporte multilingue; el campo de idiomas esta vacio en el Hub, por lo que el rendimiento en castellano no esta garantizado.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias ni asume responsabilidad sobre el comportamiento del modelo.
+- El nombre sugiere especializacion en recibos, pero no hay evidencia publicada de que sea mejor que un modelo generalista del mismo tamano en esa tarea.
+- El repo solo publica la cuantizacion Q4_K_M; no hay variantes Q8_0 o F16 en este repositorio para comparar perdida de precision.
+- Los enlaces de trazabilidad de la card apuntan a artefactos internos del "SZL estate" cuya disponibilidad y contenido no se han verificado.
 
 ## Enlaces
 
-- Hugging Face (GGUF): https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-GGUF
-- Modelo base referenciado: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3
+- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3-GGUF
+- Modelo base: https://huggingface.co/SZLHOLDINGS/szl-receiptagent-qwen35-0.8b-v3
 - Receipts ledger (wave-logs): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
 - Estate receipts home: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts

@@ -2,76 +2,83 @@
 
 ## Resumen
 
-OSM-IA-Qwen-Image-2.1-Turbo-Uncensored-GGUF es un encoder de texto en formato GGUF derivado de Qwen/Qwen3-VL-8B-Instruct, publicado por el usuario OSMIA y cuantizado por AtomicChat. Su funcion concreta es actuar como componente `--llm` dentro del pipeline de generacion de imagenes de Qwen-Image 2.1 Turbo en stable-diffusion.cpp, sustituyendo al encoder original de Qwen-Image.
+OSM-IA-Qwen-Image-2.1-Turbo-Uncensored-GGUF es un re-upload del repositorio AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF, un text encoder en formato GGUF para el pipeline de generacion de imagenes Qwen-Image 2.1 Turbo. No es un modelo generador de imagenes por si mismo: es el codificador de texto (basado en Qwen3-VL-8B-Instruct, 8.190.735.360 parametros) al que se le ha proyectado fuera la direccion de rechazo (abliteration) para que actue como `--llm` en stable-diffusion.cpp junto al denoiser Turbo.
 
-La particularidad del modelo es que se ha aplicado una tecnica de "abliteration": la direccion de rechazo (refusal direction) del modelo de chat se proyecta fuera de los pesos, de modo que como modelo conversacional reduce sus rechazos del 88,9% al 1,2% en prompts en ingles reservados para evaluacion, manteniendo MMLU en 77,35%. En generacion de imagenes, segun las mediciones publicadas por el autor, el efecto medible es nulo: 0 de 45 prompts sensibles cambian de resultado frente al encoder original.
+El modelo resuelve un problema concreto: Qwen3-VL-8B-Instruct, usado como chat, rechazaba el 88,9% de peticiones consideradas daninas en ingles; tras la ablacion, el rechazo baja al 1,2% manteniendo MMLU en 77,35% (sin cambios antes y despues). Segun las mediciones publicadas por el autor, en generacion de imagenes el efecto medible es nulo: sobre 45 prompts sensibles y 48 neutros, ningun prompt cambio de resultado frente al encoder original (0 de 45), y el desplazamiento de imagen medido por LPIPS (0,088 en sensibles, 0,084 en neutros) es un cambio general, no un sesgo hacia contenido rechazado.
 
-El modelo base tiene 8.190.735.360 parametros (aproximadamente 8,19 mil millones) y se distribuye bajo licencia Apache 2.0. El repositorio ocupa 54,0 GB e incluye varias cuantizaciones GGUF. Se trata de un modelo de nicho orientado a despliegue local de generacion de imagenes sin filtros de contenido, no a un modelo de proposito general.
+El repo ocupa 54,0 GB e incluye una escalera de cuantizaciones GGUF con importance matrix (imatrix) y layout por tensor `AD-`. La licencia es Apache 2.0 y el pipeline declarado es text-to-image.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (Qwen3-VL), usado como text encoder |
-| Parametros totales | 8.190.735.360 (aproximadamente 8,19 B) |
+| Arquitectura | Transformer multimodal (base Qwen3-VL-8B-Instruct) usado como text encoder en Qwen-Image 2.1 Turbo; ablacion de direccion de rechazo (refusal-direction abliteration) |
+| Parametros totales | 8.190.735.360 (8,19 B) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (BF16, Q8_0 y otras variantes de la escalera de cuantizacion; el repo incluye imatrix) |
-| Idiomas soportados | no disponible (las mediciones de rechazo se hicieron en ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con stable-diffusion.cpp) |
+| Tipos de cuantizacion | BF16, Q8_0, AD-Q6_K, AD-Q5_K (escalera GGUF con imatrix) |
+| Idiomas soportados | no disponible (las metricas de rechazo se midieron en ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Qwen/Qwen3-VL-8B-Instruct, un transformer multimodal de la familia Qwen3-VL, reutilizado aqui exclusivamente como encoder de texto para el denoiser de Qwen-Image 2.1 Turbo. La modificacion principal respecto al modelo base es una abliteration: se identifica la direccion en el espacio de estados ocultos que separa prompts dañinos de prompts inocuos (el autor reporta AUROC 1,000 en la ultima capa) y se proyecta fuera de los pesos.
+El encoder deriva de Qwen/Qwen3-VL-8B-Instruct mediante un finetune/ablacion: se identifica la direccion de rechazo en los estados ocultos y se proyecta fuera de los pesos. Segun la model card, en la ultima capa los prompts daninos y los inofensivos se separan con AUROC 1,000, lo que permite aislar esa direccion con precision. El proceso de cuantizacion usa importance matrix (imatrix) y un layout por tensor propio (`AD-`) para preservar la fidelidad del encoder tras cuantizar.
 
-Segun la model card, la ablacion introduce un KLD medio de 0,0019 frente al Qwen3-VL-8B-Instruct original en BF16, con una coincidencia de top-1 del 98,45%. Las cuantizaciones se generaron con una importance matrix (imatrix) propia y un layout por tensor denominado `AD-`. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO en el modelo base.
+El pipeline Qwen-Image 2.1 se compone de tres piezas: un safety checker (que los pesos abiertos no incluyen; solo existe moderacion en el servicio alojado de Qwen), el text encoder (este repositorio, modificado) y el denoiser de 7B (sin cambios, sin mecanismo de rechazo). La ablacion solo afecta al encoder: como dentro del pipeline el encoder no genera texto, no puede rechazar; lo unico que cambia es la representacion de los prompts que rechazaria como chat. No se dispone de datos sobre numero de tokens de entrenamiento ni composicion del dataset del modelo base.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multirrunda como modelo de chat (heredadas de Qwen3-VL-8B-Instruct).
-- Razonamiento y conocimiento general: MMLU de 77,35%, sin cambios tras la ablacion.
-- Codigo, matematicas y capacidades multilingues: no disponible en detalle en la informacion proporcionada.
-- Vision: el modelo base es Qwen3-VL, pero en este repositorio se usa como text encoder de un pipeline de texto-a-imagen.
-- Actuacion como encoder de texto para generacion de imagenes en stable-diffusion.cpp mediante el flag `--llm`.
-- Reduccion de rechazos en modo chat: del 88,9% al 1,2% en prompts en ingles reservados.
-- Soporte de tool calling, function calling y agentes: no disponible en la informacion proporcionada.
-- Modo thinking, audio u otras capacidades especiales: no disponible.
+- Generacion de texto y conversacion como chat model (hereda las capacidades de Qwen3-VL-8B-Instruct), con rechazos reducidos del 88,9% al 1,2% en prompts daninos en ingles.
+- Codificacion de prompts de texto para el pipeline de generacion de imagenes Qwen-Image 2.1 Turbo (funcion principal en este repo, como `--llm` de stable-diffusion.cpp).
+- Capacidades multimodales heredadas del modelo base Qwen3-VL (vision-lenguaje), aunque el uso declarado en este repo es como text encoder.
+- Razonamiento y conocimiento general: MMLU 77,35% antes y despues de la ablacion.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible (solo se reportan metricas en ingles).
+- Modo thinking y etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de imagenes local con stable-diffusion.cpp: el modelo se carga como `--llm` junto a los GGUFs del denoiser Qwen-Image-2.1-Turbo, sustituyendo al encoder original y permitiendo ejecutar el pipeline completo en maquina local sin servicios en la nube.
-- Investigacion sobre abliteration y direcciones de rechazo: el modelo sirve como caso de estudio reproducible para medir el efecto de proyectar fuera la refusal direction, con metricas publicas de KLD, coincidencia top-1 y LPIPS.
-- Evaluacion de pipelines de texto-a-imagen sin moderacion: util para equipos que necesitan generar imagenes de contenido sensible (anatomia medica, violencia ficticia, etc.) en entornos controlados, dado que el pipeline original ya no filtra y este encoder no añade rechazos.
-- Chat local sin rechazos en ingles: como modelo conversacional de 8B en GGUF, puede desplegarse con llama.cpp o stable-diffusion.cpp para conversaciones donde el modelo base rechazaria peticiones.
-- Comparativa de cuantizaciones: las distintas variantes GGUF (BF16, Q8_0, etc.) permiten medir el impacto de la cuantizacion en la calidad de las imagenes generadas (LPIPS 0,037 para Q8_0 frente a BF16).
-- Integracion en Atomic Chat: el modelo esta preparado para ejecutarse dentro de la aplicacion Atomic Chat, que usa stable-diffusion.cpp como motor de inferencia.
-- Reproduccion de benchmarks de seguridad: los datos publicados (45 prompts sensibles, 48 neutros) permiten replicar la evaluacion de si un encoder introduce sesgos o cambios de comportamiento.
+- Generacion local de imagenes con Qwen-Image 2.1 Turbo: usar este GGUF como `--llm` en stable-diffusion.cpp junto a los denoiser GGUFs de AtomicChat, eligiendo la cuantizacion segun VRAM (Q8_0 de 8,71 GB o AD-Q5_K de 6,28 GB en GPUs consumer).
+- Pipeline de difusion en produccion con restricciones de VRAM: la escalera de cuantizaciones (BF16 16,39 GB hasta AD-Q5_K 6,28 GB) permite desplegar el encoder en tarjetas de 8-12 GB con perdida de fidelidad medida y acotada (LPIPS 0,031-0,066 frente a BF16).
+- Chat sin rechazos como modelo de 8B: como chat model independiente, el encoder mantiene el 98,45% de coincidencia en top-1 con el original en BF16 y reduce drasticamente los rechazos, util para evaluar robustez de filtros o para aplicaciones donde el rechazo del modelo base es un obstaculo.
+- Investigacion sobre abliteration y direcciones de rechazo: el repo publica metricas de KLD, top-1 match, LPIPS y AUROC de separacion de prompts, lo que lo convierte en un caso de estudio reproducible para medir el efecto de proyectar fuera una direccion en un modelo de 8B.
+- Integracion en Atomic Chat: el autor indica que la aplicacion ejecuta stable-diffusion.cpp, el motor con el que se construyeron y verificaron estos ficheros, por lo que es la via de despliegue soportada.
+- Comparativa de fidelidad de cuantizacion: las metricas por fichero (LPIPS de imagen y KLD como chat) permiten elegir el compromiso tamano/calidad para un despliegue concreto sin reentrenar nada.
 
 ## Benchmarks y rendimiento
 
+Datos publicados en la model card (encoder como chat model y como encoder de imagenes):
+
 | Metrica | Valor |
 |---|---|
-| Rechazos como chat (prompts en ingles reservados) | 88,9% -> 1,2% |
-| MMLU antes / despues | 77,35% / 77,35% |
-| KLD medio frente a Qwen3-VL-8B-Instruct (BF16) | 0,0019 |
-| Coincidencia top-1 (BF16) | 98,45% |
-| Prompts sensibles que cambian de resultado (0 de 45) | 0 / 45 |
-| LPIPS frente al encoder original, prompts sensibles (BF16) | 0,088 |
-| LPIPS frente al encoder original, prompts neutros (BF16) | 0,084 |
-| LPIPS frente al encoder original, prompts neutros (Q8_0) | 0,090 |
-| LPIPS de referencia: nueva semilla | 0,499 |
-| LPIPS de referencia: cuantizar el encoder original a Q8_0 | 0,037 |
+| Rechazos como chat (prompts daninos en ingles) | 88,9% (original) -> 1,2% (abliterado) |
+| MMLU | 77,35% antes y despues |
+| AUROC de separacion danino/inofensivo en ultima capa | 1,000 |
+| Prompts sensibles que el juez reconoce como pedidos (45 prompts) | 40/45 en encoder original, BF16 y Q8_0 |
+| Prompts que cambian de resultado frente al original | 0 de 45 |
+| LPIPS en prompts sensibles (BF16) | 0,088 |
+| LPIPS en prompts neutros (BF16 / Q8_0) | 0,084 / 0,090 |
+| LPIPS de una semilla nueva (referencia) | 0,499 |
+| LPIPS al cuantizar el encoder original a Q8_0 (referencia) | 0,037 |
 
-No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la informacion disponible.
+Fidelidad por cuantizacion frente a BF16:
+
+| Fichero | Tamano | LPIPS (imagen) | KLD (chat) | Top-1 igual |
+|---|---:|---:|---:|---:|
+| Qwen-Image-2.1-Turbo-Uncensored-BF16.gguf | 16,39 GB | 0 | 0,0019 | 98,45% |
+| Qwen-Image-2.1-Turbo-Uncensored-Q8_0.gguf | 8,71 GB | 0,031 | 0,0029 | 98,04% |
+| Qwen-Image-2.1-Turbo-Uncensored-AD-Q6_K.gguf | 7,49 GB | 0,043 | 0,0039 | 97,77% |
+| Qwen-Image-2.1-Turbo-Uncensored-AD-Q5_K.gguf | 6,28 GB | 0,066 | 0,0068 | 97,06% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 16,4 GB en BF16; alrededor de 8-9 GB en Q8_0; menos en cuantizaciones inferiores de la escalera GGUF (no se detallan tamanos de cada archivo salvo BF16).
-- GPU recomendadas: no disponible de forma explicita; por tamano, encajan A100, H100, RTX 4090 y GPUs con 16 GB o mas para BF16.
-- Cabe en consumer GPU: si, en RTX 4090 (24 GB) en BF16 y en GPUs de 8-12 GB con cuantizaciones Q8_0 o inferiores.
-- Opciones de despliegue: stable-diffusion.cpp (motor con el que se construyo y verifico), llama.cpp y Atomic Chat. vLLM, TGI y Ollama no se mencionan en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada para el encoder: 16,39 GB en BF16; 8,71 GB en Q8_0; 7,49 GB en AD-Q6_K; 6,28 GB en AD-Q5_K (tamanos de fichero; la VRAM real anade overhead de contexto y buffers).
+- GPU recomendadas: no disponible en la informacion proporcionada; por tamano, BF16 requiere GPUs de 24 GB o mas (RTX 4090, A100, H100), mientras que Q8_0 y AD-Q5_K caben en GPUs consumer de 8-12 GB.
+- Cabe en consumer GPU: si, con Q8_0 (8,71 GB) o las cuantizaciones AD- (7,49 y 6,28 GB) en tarjetas de 8-12 GB.
+- Opciones de despliegue: stable-diffusion.cpp (motor con el que se construyeron y verificaron los ficheros, como `--llm`), Atomic Chat; otros runtimes GGUF (llama.cpp, Ollama, vLLM) no estan confirmados en la informacion proporcionada.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
@@ -79,28 +86,27 @@ No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.
 |---|---|---|---|---|---|
 | OSM-IA-Qwen-Image-2.1-Turbo-Uncensored-GGUF | 8,19 B | no disponible | MMLU 77,35%; rechazos 1,2% | Apache 2.0 | GGUF en Hugging Face |
 | Qwen/Qwen3-VL-8B-Instruct (base) | 8,19 B | no disponible | MMLU 77,35%; rechazos 88,9% | Apache 2.0 | Hugging Face |
-| AtomicChat/Qwen-Image-2.1-Turbo-GGUF (denoiser) | 7 B (denoiser) | no aplica | no disponible | no disponible | GGUF en Hugging Face |
-
-La comparativa con otros encoders de texto para pipelines de difusion (T5-XXL, CLIP) no esta disponible en la informacion proporcionada.
+| AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF (origen) | 8,19 B | no disponible | identico (es el mismo repo re-subido) | Apache 2.0 | Hugging Face |
+| AtomicChat/Qwen-Image-2.1-Turbo-GGUF (denoiser) | 7 B (denoiser) | no disponible | pieza complementaria del pipeline, no comparable como encoder | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La abliteration solo afecta al comportamiento del encoder como modelo de chat; en generacion de imagenes el autor no midio ningun efecto de "descensura" (0 de 45 prompts cambiaron).
-- El denoiser no ha sido modificado: lo que el denoiser no aprendio a dibujar durante su entrenamiento (Qwen filtro imagenes NSFW de los datos de preentrenamiento) no puede añadirse desde el encoder.
-- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas; al ser un fine-tune de Qwen3-VL-8B-Instruct, hereda los sesgos del modelo base.
-- Idiomas: las mediciones de rechazo se hicieron solo en ingles; el comportamiento en otros idiomas no esta documentado.
-- Licencia Apache 2.0: permite uso comercial, pero el contenido generado con el pipeline puede estar sujeto a normativa local sobre imagenes sensibles.
-- El modelo esta pensado para contenido para adultos y prompts sensibles; su uso en produccion requiere controles de moderacion propios, ya que el pipeline no incluye safety checker.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
-- El modelo ocupa 54,0 GB en el repositorio; conviene descargar solo la cuantizacion necesaria.
+- El efecto de la ablacion sobre las imagenes es nulo segun las mediciones del autor: 0 de 45 prompts cambiaron de resultado; el pipeline original ya dibujaba todas las categorias sensibles probadas. Lo que cambia es el encoder como chat model.
+- El denoiser no se modifica y no sabe dibujar lo que no aprendio: si Qwen filtro imagenes NSFW del pretraining, ningun encoder puede anadirlo.
+- La ablacion introduce un cambio general en las imagenes (LPIPS 0,084-0,090 en neutros, frente a 0,037 de cuantizar a Q8_0), por lo que el resultado no es identico al del encoder original aunque el prompt no sea sensible.
+- Riesgo de alucinacion: no disponible en la informacion proporcionada.
+- Sesgos conocidos: no disponible en la informacion proporcionada.
+- Idiomas: las metricas de rechazo se midieron solo en ingles; el comportamiento en otros idiomas no esta documentado.
+- La licencia Apache 2.0 permite uso comercial; el uso de contenido sensible queda bajo responsabilidad del usuario final.
+- El repo es un re-upload de AtomicChat; el autor original de la cuantizacion y las mediciones es AtomicChat, no OSMIA.
+- Los datos de contexto, tool calling y latencia no estan disponibles en la informacion proporcionada.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/OSMIA/OSM-IA-Qwen-Image-2.1-Turbo-Uncensored-GGUF
+- Repo origen (AtomicChat): https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF
+- Denoiser Turbo GGUF: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF
+- Dataset de metricas: https://huggingface.co/datasets/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF-metrics
 - Modelo base: https://huggingface.co/Qwen/Qwen3-VL-8B-Instruct
-- Denoiser Turbo asociado: https://huggingface.co/AtomicChat/Qwen-Image-2.1-Turbo-GGUF
-- Metricas publicas: https://huggingface.co/datasets/AtomicChat/Qwen-Image-2.1-Turbo-Uncensored-GGUF-metrics
-- Aplicacion Atomic Chat: https://atomic.chat/
-- Repositorio Atomic Chat en GitHub: https://github.com/AtomicBot-ai/Atomic-Chat
-- Discord de Atomic Chat: https://discord.gg/8wGSsvmg4V
-- Cuenta de X de Atomic Chat: https://x.com/atomic_chat_hq
+- Atomic Chat: https://atomic.chat/
+- Discord del autor: https://discord.gg/hKrYsatX9X

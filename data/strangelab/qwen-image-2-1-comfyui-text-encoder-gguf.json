@@ -150,6 +150,42 @@
       "dataset": "ComfyUI 0.49.0 on M4 CPU. Conditioning versus template INT8 at resolution 256. Eight reserved Kodak photos, five text prompts and three VAE cases. No diffusion sampling.",
       "metric": "Q4 with Q8 vision cases at least 0.95, out of 8",
       "value": 1
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on a 24 GB Apple M4, one 512px teapot image, seed 42. Encoder data as logged.",
+      "metric": "Template INT8 reported encoder load MB",
+      "value": 8917.48
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on a 24 GB Apple M4, one 512px teapot image, seed 42. Encoder data as logged.",
+      "metric": "Template INT8 blue pixels in the pot crop, percent",
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on a 24 GB Apple M4, one 512px teapot image, seed 42. Encoder data as logged.",
+      "metric": "Native W4A8 reported encoder load MB",
+      "value": 6019.5
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on a 24 GB Apple M4, one 512px teapot image, seed 42. Encoder data as logged.",
+      "metric": "Native W4A8 blue pixels in the pot crop, percent",
+      "value": 100
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on a 24 GB Apple M4, one 512px teapot image, seed 42. Encoder data as logged.",
+      "metric": "Compact GGUF reported encoder load MB",
+      "value": 8948.35
+    },
+    {
+      "task": null,
+      "dataset": "ComfyUI 0.49.0 on a 24 GB Apple M4, one 512px teapot image, seed 42. Encoder data as logged.",
+      "metric": "Compact GGUF blue pixels in the pot crop, percent",
+      "value": 100
     }
   ],
   "sources": []

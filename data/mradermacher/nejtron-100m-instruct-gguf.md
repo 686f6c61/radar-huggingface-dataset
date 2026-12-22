@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Nejtron-100M-Instruct-GGUF es la version cuantizada en formato GGUF del modelo Nejtron-100M-Instruct, desarrollado originalmente por Jadro-ML y convertido a GGUF por mradermacher. Se trata de un modelo de lenguaje de muy pequeno tamano (aproximadamente 105 millones de parametros) orientado a tareas de chat e instrucciones, con un enfoque declarado en la model card hacia el corpus TinyStories y el ambito de los pequenos modelos de lenguaje.
+Nejtron-100M-Instruct-GGUF es la version cuantizada en formato GGUF del modelo Jadro-ML/Nejtron-1-100M-Instruct, un modelo de lenguaje conversacional de 105.404.160 parametros (aproximadamente 100M) afinado para instrucciones y entrenado sobre datos tipo TinyStories. La cuantizacion la realiza mradermacher, un conocido publicador de versiones GGUF de modelos abiertos, y se distribuye bajo licencia Apache 2.0.
 
-El modelo base esta construido sobre arquitectura tipo Llama (segun los tags de la model card) y se distribuye bajo licencia Apache 2.0, lo que facilita su uso tanto en investigacion como en prototipado comercial. Su relevancia radica en su reducido coste computacional: con cuantizaciones de entre 0,1 y 0,3 GB, puede ejecutarse en practicamente cualquier dispositivo, incluidos CPUs y GPUs de gama baja, lo que lo convierte en una opcion util para experimentacion, educacion y despliegue en entornos con recursos muy limitados.
+El modelo esta pensado para entornos con recursos muy limitados: al tratarse de un modelo de ~100M de parametros, sus cuantizaciones ocupan entre 0,1 y 0,3 GB, lo que permite ejecutarlo en CPU, en microcontroladores con suficiente memoria o en GPUs de gama muy baja. Su relevancia radica en ser un ejemplo de modelo conversacional extremadamente pequeno, util para prototipado rapido, investigacion educativa sobre LLMs y despliegues en el borde (edge).
 
-Al tratarse de un modelo de 100M de parametros, sus capacidades son deliberadamente acotadas en comparacion con modelos de miles de millones de parametros. La informacion disponible no detalla la longitud de contexto, los datos exactos de entrenamiento ni resultados de benchmarks, por lo que esta ficha refleja unicamente los datos verificables publicados por el autor de la cuantizacion y los metadatos del Hub.
+No obstante, conviene ser realista: por su tamano y por el dominio de entrenamiento declarado (TinyStories, historias infantiles sinteticas), su capacidad de razonamiento, codigo y conocimiento general es muy limitada en comparacion con modelos de varios miles de millones de parametros. La model card no proporciona datos detallados sobre arquitectura interna, contexto o benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Tipo Llama (transformer decoder-only, segun tags de la model card) |
-| Parametros totales | 105.404.160 (aproximadamente 105,4 M) |
+| Arquitectura | Transformer tipo Llama (segun tags del repo: llama); detalles internos no disponibles |
+| Parametros totales | 105.404.160 (segun metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
-| Idiomas soportados | Ingles (segun metadatos de la model card) |
+| Idiomas soportados | Ingles (segun la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en formato transformers/safetensors |
+| Formato de pesos | GGUF (cuantizado); el modelo base esta en formato transformers/HF |
 
 ## Arquitectura y entrenamiento
 
-La model card identifica el modelo con los tags `llama` y `tinystories`, lo que sugiere una arquitectura transformer decoder-only de estilo Llama entrenada o ajustada sobre datos relacionados con TinyStories (un corpus de historias cortas sinteticas disenado para entrenar modelos pequenos). El modelo tiene aproximadamente 105,4 millones de parametros, coherente con un transformer compacto de pocas capas y dimensiones reducidas.
+La model card del repositorio cuantizado no describe la arquitectura interna del modelo. Los tags indican que se trata de un modelo tipo Llama (probablemente una implementacion de tipo Llama, no necesariamente el modelo original de Meta), y el modelo base es Jadro-ML/Nejtron-1-100M-Instruct. El tag "tinystories" sugiere que el entrenamiento se ha realizado sobre el corpus TinyStories, un dataset sintetico de historias cortas generadas para entrenar modelos de lenguaje muy pequenos con coherencia linguistica basica.
 
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otros metodos de alineacion. La model card del repositorio cuantizado no incluye estos datos, y la del modelo base no fue proporcionada en la informacion disponible. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. El sufijo "Instruct" y el tag "chat" indican que el modelo ha pasado por un proceso de afinado para instrucciones, pero no se detalla el metodo. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en ingles, orientada a conversacion e instrucciones (tags `chat` e `instruct`).
-- Razonamiento basico y generacion de texto corto, limitado por el tamano del modelo (100M de parametros).
+- Generacion de texto conversacional en ingles, con calidad limitada por el tamano y el dominio de entrenamiento.
+- Afinado para instrucciones y formato de chat (tags "instruct" y "chat"), aunque sin documentacion sobre el template de prompt exacto.
+- Capacidad muy basica de continuacion de historias o generacion de texto narrativo corto, gracias al entrenamiento sobre TinyStories.
 - No se documenta soporte de tool calling ni function calling.
 - No se documenta soporte de agentes ni razonamiento multi-paso.
-- Capacidad multilingue limitada al ingles segun los metadatos.
-- No se documenta soporte de vision, audio ni modo de razonamiento extendido (etiquetas think).
+- Capacidades multilingues: no disponibles; la model card solo declara ingles.
+- No se documenta modo de pensamiento (thinking), vision, audio ni otras modalidades.
 
 ## Casos de uso
 
-- Prototipado y pruebas de concepto de pipelines de chat: el modelo puede integrarse rapidamente en un entorno de desarrollo para validar flujos conversacionales sin necesidad de GPU, gracias a su tamano inferior a 0,3 GB en cuantizacion f16.
-- Educacion y aprendizaje sobre LLM: sirve para demostrar el ciclo completo de carga, cuantizacion e inferencia de un modelo transformer en un portatil o incluso en una Raspberry Pi.
-- Inferencia en dispositivos de borde (edge): con cuantizaciones Q4_K_S o Q4_K_M de aproximadamente 0,2 GB, puede ejecutarse en CPUs de bajo consumo para tareas de generacion de texto muy acotadas.
-- Generacion de historias cortas o texto creativo simple: el tag `tinystories` sugiere un entrenamiento orientado a narrativa breve, por lo que puede emplearse en demos de generacion de cuentos o textos infantiles en ingles.
-- Investigacion sobre cuantizacion: el repositorio ofrece 12 variantes de cuantizacion (desde Q2_K hasta f16), lo que permite estudiar el impacto de la cuantizacion en la calidad de un modelo pequeno.
-- Benchmarking de infraestructura de inferencia: al ser tan ligero, es util para medir latencia y throughput de motores como llama.cpp u Ollama en distintos hardware sin que el modelo sea el cuello de botella.
-- Filtrado o clasificacion de texto simple: puede emplearse en tareas de etiquetado o generacion de respuestas muy breves en ingles donde no se requiera alta precision.
+- Prototipado educativo de pipelines de inferencia: permite probar rapidamente flujos con llama.cpp, Ollama o servidores GGUF en una maquina sin GPU, usando cuantizaciones de ~0,1-0,2 GB.
+- Generacion de historias cortas y texto narrativo simple: su entrenamiento sobre TinyStories lo hace adecuado para tareas de continuacion de cuentos infantiles o ejercicios de generacion creativa muy acotados.
+- Despliegue en dispositivos de borde (edge): al caber en decenas o cientos de MB, puede integrarse en aplicaciones moviles, Raspberry Pi o entornos embebidos donde no cabe un modelo mayor.
+- Pruebas de integracion de servidores compatibles con GGUF: util como modelo "dummy" ligero para validar endpoints compatibles con OpenAI en infraestructura local antes de desplegar modelos mayores.
+- Investigacion sobre cuantizacion y degradacion de calidad: al ofrecer tantos niveles de cuantizacion (Q2_K a f16), sirve para estudiar el impacto de la cuantizacion en modelos muy pequenos.
+- Generacion de texto de bajo coste en aplicaciones de juguete o demos interactivas donde la latencia y el consumo de memoria son criticos y la calidad no es exigente.
+- Filtrado o clasificacion muy basica de texto en ingles si se afina ligeramente, aunque su tamano limita la fiabilidad.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +53,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,1 GB (Q2_K) y 0,3 GB (f16) solo para los pesos; el overhead de contexto y runtime es minimo.
-- GPU recomendadas: cualquier GPU, incluso integradas; no requiere GPU dedicada. Funciona en CPU sin problemas.
-- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, GTX 1650, etc.) y en GPUs integradas.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base puede cargarse con transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera inferencia muy rapida incluso en CPU.
+- VRAM estimada para inferencia: entre ~0,1 GB (Q2_K) y ~0,3 GB (f16); en la practica, la cuantizacion Q4_K_M o Q8_0 ocupa ~0,2 GB, por lo que cabe en cualquier GPU moderna y en CPU con RAM suficiente.
+- GPU recomendadas: cualquier GPU consumer (GTX 1050, RTX 3050, RTX 4090, etc.) e incluso iGPU; tambien funciona en CPU pura.
+- Cabe en consumer GPU: si, en practicamente todas; tambien en Raspberry Pi y dispositivos con poca RAM.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF (por ejemplo, llama-cpp-python, text-generation-webui). El repo indica "endpoints_compatible" en los tags.
+- Latencia y throughput estimados: no disponibles; por el tamano, se espera muy baja latencia incluso en CPU, pero no hay mediciones publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Nejtron-100M-Instruct-GGUF | ~105 M | No disponible | Apache 2.0 | GGUF | Cuantizaciones multiples, orientado a chat en ingles |
-| TinyLlama-1.1B | ~1,1 B | 2048 tokens | Apache 2.0 | Safetensors, GGUF | Diez veces mayor, mayor calidad general |
-| SmolLM-135M | ~135 M | 2048 tokens | Apache 2.0 | Safetensors, GGUF | Tamano comparable, entrenado con corpus web amplio |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Nejtron-100M-Instruct-GGUF (este) | ~105M | No disponible | Apache 2.0 | GGUF en HF; base en transformers |
+| TinyStories-33M / TinyStories-1M (Microsoft) | 1M-33M | No disponible | MIT (segun publicacion) | HF |
+| SmolLM-135M-Instruct | 135M | 2K-8K (segun version) | Apache 2.0 | HF, GGUF disponible |
+| Qwen2.5-0.5B-Instruct | 0,5B | 32K | Apache 2.0 | HF, GGUF disponible |
 
-La comparativa se ofrece como referencia de categoria; no se dispone de datos de rendimiento del modelo Nejtron para establecer comparaciones cuantitativas. Los datos de TinyLlama y SmolLM proceden de conocimiento general de la categoria y no de la informacion proporcionada en esta busqueda.
+Los datos de contexto y benchmarks de los modelos comparados no estan disponibles en la informacion proporcionada; la comparativa se limita a parametros, licencia y disponibilidad. En terminos practicos, Nejtron-100M se situa en la misma liga que SmolLM-135M o los modelos TinyStories, pero con mucha menos documentacion publica.
 
 ## Limitaciones y advertencias
 
-- Tamano muy reducido (100M de parametros): alta probabilidad de alucinaciones, incoherencias y respuestas pobres en tareas complejas.
-- Solo soporta ingles segun los metadatos; no apto para produccion multilingue.
-- Longitud de contexto no documentada; probablemente corta, lo que limita conversaciones multi-turno largas.
-- No se documentan tecnicas de alineacion (RLHF/DPO), por lo que el comportamiento en produccion puede ser impredecible.
-- La model card del repositorio cuantizado no incluye informacion sobre sesgos; al estar entrenado presumiblemente con TinyStories, el dominio de conocimiento es muy limitado.
-- Licencia Apache 2.0 permite uso comercial, pero la ausencia de benchmarks y de documentacion de entrenamiento dificulta evaluar su idoneidad en produccion.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso real.
+- Sesgos conocidos: no documentados; al entrenarse sobre TinyStories (historias sinteticas), es probable que el modelo refleje patrones narrativos simples y vocabulario limitado.
+- Riesgo de alucinacion: alto en terminos relativos, dado el tamano y el dominio de entrenamiento; no debe usarse para tareas que requieran precision factual.
+- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada, pero en modelos de este tamano suele ser corta (tipicamente 2K-4K tokens en arquitecturas tipo Llama, aunque no se confirma).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (Jadro-ML/Nejtron-1-100M-Instruct), que tambien es Apache 2.0 segun los metadatos.
+- Caveats para produccion: no hay benchmarks, ni documentacion de arquitectura, ni template de prompt; el modelo no es adecuado para tareas de codigo, matematicas o razonamiento complejo. Las cuantizaciones Q2_K y Q3_K_S pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior.
+- La model card del repo cuantizado advierte de que no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizado): https://huggingface.co/mradermacher/Nejtron-100M-Instruct-GGUF
-- Modelo base: https://huggingface.co/Jadro-ML/Nejtron-100M-Instruct
-- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Nejtron-100M-Instruct-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Nejtron-100M-Instruct-GGUF
+- Modelo base: https://huggingface.co/Jadro-ML/Nejtron-1-100M-Instruct
+- Pagina de descargas del autor: https://hf.tst.eu/model#Nejtron-100M-Instruct-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
 - Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Web del cuantizador: https://www.nethype.de/
+- Empresa del autor: https://www.nethype.de/

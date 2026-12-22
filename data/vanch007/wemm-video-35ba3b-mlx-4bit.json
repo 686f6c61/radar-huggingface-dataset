@@ -5,7 +5,7 @@
   "author": "vanch007",
   "url": "https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-4bit",
   "created_at": "2026-11-20T17:48:51.000Z",
-  "updated_at": "2026-11-21T03:30:26.000Z",
+  "updated_at": "2026-12-21T17:07:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 145,
+  "downloads_30d": 160,
   "trending_score": 0,
   "parameters": 36177564024,
   "parameters_human": "36.18B",

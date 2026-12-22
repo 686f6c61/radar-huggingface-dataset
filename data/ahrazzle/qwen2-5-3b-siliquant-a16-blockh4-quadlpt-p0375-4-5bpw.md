@@ -2,104 +2,105 @@
 
 ## Resumen
 
-Qwen2.5-3B-Siliquant-A16-BlockH4-QuadLPT-p0375-4.5bpw es un checkpoint cuantizado de Qwen2.5-3B publicado por Moissanite Labs / Foundation-0 (usuario `ahrazzle`). No es un modelo entrenado desde cero, sino una copia comprimida del modelo base de 3B parámetros de Qwen, almacenada a 5,2388 bits por peso de media en lugar de 16 bits (formato `siliquant-hf-v1`). El objetivo es reducir el coste de memoria y almacenamiento manteniendo la fidelidad del modelo original, con un enfoque de cuantización basado en redes de retículos A_16, códigos correctores de errores Extended Hamming [16,11,4] y rotaciones Hadamard por bloques de 4 pesos.
+Qwen2.5-3B-Siliquant-A16-BlockH4-QuadLPT-p0375-4.5bpw es una copia cuantizada del modelo Qwen2.5-3B (3.000 millones de parametros, arquitectura transformer `qwen2`) publicada por ahrazzle bajo el sello Moissanite Labs / Foundation-0. No es un modelo nuevo: es un checkpoint comprimido a una media de 5,2388 bits por peso (frente a 16 bits en BF16) mediante una tecnica propia denominada Siliquant, que combina codificacion sobre la red lattice A_16, un codigo corrector de errores Extended Hamming [16,11,4], rotacion Hadamard por bloques de 4 pesos (Block-H4) y un reordenamiento de columnas QuadLPT con ponderacion fraccionaria en ley de potencias (p=0.375).
 
-La innovación principal reside en la combinación de tres técnicas: codificación en el retículo A_16 con 11 bits por grupo de 16 pesos (las 5 coordenadas de paridad se reconstruyen con el código Extended Hamming), rotación Block-H4 para repartir los valores atípicos dentro de cada bloque, y un balanceo de columnas QuadLPT con ponderación de ley de potencias fraccional (p=0,375) que distribuye las columnas más sensibles entre sub-bloques. El checkpoint ocupa 2,27 GiB (2.439.973.575 bytes), lo que supone una compresión total de 2,5294x frente a BF16.
+El interes practico esta en el compromiso calidad/espacio: el checkpoint ocupa 2,27 GiB (2.439.973.575 bytes), lo que supone una compresion total de 2,5294x respecto a BF16, manteniendo una perplejidad en WikiText-2 de 11,131778 frente a 10,970193 del modelo BF16 original, con un 91,8542 % de acuerdo top-1. La calibracion se realizo con 6.144 tokens disjuntos de validacion de WikiText-2, y el autor declara cero errores de sindrome en 173.408.256 bloques A_16.
 
-Es relevante porque demuestra una alternativa de cuantización de 4,5 bpw con verificación de errores sin pérdidas (0 errores de síndrome en 173.408.256 bloques) y un rendimiento medido en perplejidad de WikiText-2 (11,131778 frente a 10,970193 en BF16, con 91,8542 % de acuerdo top-1) y en calidad de código CPython (3,162256 frente a 3,111936 en BF16, 95,1810 % top-1). Está orientado a evaluación en investigación, no a serving en producción.
+Es relevante ahora porque propone un formato de cuantizacion alternativo a GGUF/AWQ/GPTQ, con empaquetado bit-exacto y escalas almacenadas como patrones IEEE-754 sin perdida, orientado a investigacion y evaluacion, no a serving en produccion. Hereda la licencia Qwen Research del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Qwen2 (`qwen2`, `tie_word_embeddings=True`), pesos cuantizados en retículo A_16 con Extended Hamming [16,11,4] |
-| Parametros totales | 2.050.963.558 (metadatos del Hub); modelo base de 3B |
+| Arquitectura | Transformer `qwen2` (modelo base Qwen/Qwen2.5-3B, `tie_word_embeddings=True`) |
+| Parametros totales | 2.050.963.558 (metadatos del Hub); base nominal 3B |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | A_16 lattice con Extended Hamming [16,11,4] (`qham11`, 0,6875 bpw), cocientes empaquetados por bytes mínimos (`qquot`, k_bits en {2,3,4}), overflow CSR disperso, escalas exactas IEEE-754; 5,2388 bpw efectivos sobre 252 capas lineales |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | Qwen Research License (heredada del modelo base) |
-| Formato de pesos | safetensors, formato `siliquant-hf-v1`, con código personalizado (`custom_code`) |
-| Tamano del checkpoint | 2,27 GiB (2.439.973.575 bytes); repo de 2,4 GB |
-| Capas cuantizadas | 252 capas lineales; embeddings, `lm_head`, RMSNorm y biases en bfloat16 sin tocar |
-| Calibracion | 6.144 tokens de validación de WikiText-2 disjuntos |
+| Longitud de contexto | No disponible en la informacion proporcionada (heredada de Qwen2.5-3B) |
+| Tipos de cuantizacion | Siliquant A16-HF-v1: lattice A_16 con Extended Hamming [16,11,4] (`qham11`, 0,6875 bpw), cocientes `qquot` de 2/3/4 bits, overflow CSR disperso, escalas `scales_fp16_bits` y `colscale_fp32_bits` en IEEE-754 exacto; media de 5,2388 bpw sobre 252 capas lineales |
+| Idiomas soportados | Ingles (`language: en`) |
+| Licencia | Qwen Research License (heredada de Qwen/Qwen2.5-3B) |
+| Formato de pesos | safetensors con `custom_code` (transformers), formato `A16-HF-v1` |
+| Tamano del checkpoint | 2,27 GiB (2.439.973.575 bytes); repo 2,4 GB |
 | Compresion | 3,0541x sobre pesos cuantizados; 2,5294x total frente a BF16 |
+| Calibracion | 6.144 tokens de validacion de WikiText-2 (disjuntos) |
+| Embeddings y cabezas | Embeddings, `lm_head`, pesos RMSNorm y sesgos permanecen en `bfloat16` sin tocar |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-3B, un transformer decoder-only de la familia Qwen2 con `tie_word_embeddings=True`. Sobre esa base, el proceso de cuantización transforma cada vector de pesos en un punto del retículo A_16 = 2Z^16 + C_[16,11,4]. Cada grupo de 16 pesos se codifica con 11 bits sistemáticos del código Extended Hamming [16,11,4] (`qham11`, 0,6875 bpw), que permiten reconstruir las 5 coordenadas de paridad {0, 1, 2, 4, 8}. Los cocientes se empaquetan en bytes mínimos (`qquot`, con k_bits en {2,3,4}) y los desbordamientos se almacenan en tuplas CSR dispersas (`qov_rowptr`, `qov_col`, `qov_val`). Las escalas de bloque y de columna se guardan como patrones de bits enteros IEEE-754 exactos (`scales_fp16_bits`, `colscale_fp32_bits`), de modo que una conversión a BF16 no trunca silenciosamente la mantisa.
+El checkpoint no entrena un modelo desde cero: cuantiza post-entrenamiento los 252 modulos lineales de Qwen2.5-3B. Cada vector de 16 pesos se proyecta sobre la lattice A_16 = 2Z^16 + C_[16,11,4] y se codifica algebraicamente con 11 bits sistematicos de Extended Hamming [16,11,4], de modo que las 5 coordenadas de paridad {0, 1, 2, 4, 8} se reconstruyen en lugar de almacenarse. Los cocientes se empaquetan en el minimo numero de bytes (`qquot`, con k_bits en {2, 3, 4}) y los desbordamientos se guardan en tuplas CSR dispersas (`qov_rowptr`, `qov_col`, `qov_val`).
 
-Antes del redondeo, cada grupo de 4 pesos se mezcla con una rotación Hadamard (Block-H4) para repartir un peso grande entre las coordenadas del bloque en lugar de concentrarlo en una sola. El balanceo de columnas QuadLPT reordena las columnas para que las más pesadas caigan en sub-bloques distintos, usando una ponderación de ley de potencias fraccional p=0,375 (entre la magnitud bruta p=1 y la raíz cuadrada p=0,5) y reescalado de columnas (`use_colscale=True`, g=128). La calibración empleó 6.144 tokens de validación de WikiText-2 disjuntos. No se realizó entrenamiento adicional ni ajuste con RLHF/DPO: es una transformación puramente post-entrenamiento del checkpoint base.
+La innovacion principal es el preacondicionamiento antes del redondeo: rotacion Hadamard Block-H4 sobre cada grupo de 4 pesos para repartir un peso grande entre varias coordenadas, y reordenamiento de columnas QuadLPT con ponderacion en ley de potencias p=0,375 (entre magnitud bruta p=1 y raiz cuadrada p=0,5) junto con reescalado de columnas (`use_colscale=True`, g=128) para repartir la sensibilidad de los subbloques. Las escalas de bloque y de columna se almacenan como patrones de bits IEEE-754 enteros para evitar truncamientos silenciosos de mantisa al convertir a BF16. El autor reporta 0 errores de sindrome en 173.408.256 bloques, lo que valida el contenedor como sin perdida.
 
 ## Capacidades
 
-- Generación de texto en inglés, heredada de Qwen2.5-3B.
-- Razonamiento y matemáticas básicas propias del modelo base de 3B (no se aportan benchmarks específicos en la información disponible).
-- Generación de código, con calidad medida en CPython: PPL 3,162256 frente a 3,111936 en BF16 y 95,1810 % de acuerdo top-1.
-- Conversación multi-turno (tag `conversational` en el Hub).
-- Inferencia cuantizada mediante `from_pretrained` de Hugging Face transformers, en CPU o CUDA, sin compilación CUDA personalizada obligatoria.
-- Kernels PTX y AVX-512 incluidos como implementaciones de referencia.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido en la información proporcionada.
+- Generacion de texto en ingles, heredada de Qwen2.5-3B (el modelo base soporta conversacion multi-turno, razonamiento, codigo y matematicas; la model card de esta cuantizacion no documenta capacidades adicionales).
+- Razonamiento y generacion de codigo: el autor reporta la mejor calidad de codigo de su familia, con KL de CPython de 0,018248 y perplejidad 3,162256 frente a 3,111936 en BF16.
+- Inferencia cuantizada con `from_pretrained` estandar de Hugging Face transformers, en CPU o CUDA, sin compilacion CUDA personalizada.
+- Kernels de referencia incluidos en PTX y AVX-512 (el autor los describe como implementaciones de referencia, no optimizadas para produccion).
+- Soporte de tool calling / function calling y agentes: no documentado en la informacion disponible para esta cuantizacion; se asume el del modelo base Qwen2.5-3B.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del modelo.
+- Modo thinking, vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Evaluación de investigación en cuantización: el checkpoint sirve para reproducir y comparar métricas de perplejidad y KL frente a BF16 y frente a otras variantes de la familia SiliQuant (Block-H2, Sqrt p=0,50), gracias a los datos de calibración y verificación publicados.
-- Inferencia en equipos con poca memoria: al ocupar 2,27 GiB, permite cargar un modelo de 3B en GPU de consumo o en CPU, con la advertencia de que el autor lo destina a evaluación, no a serving en producción.
-- Validación de formatos de cuantización: los 173.408.256 bloques A_16 con 0 errores de síndrome permiten usar el checkpoint como caso de prueba para verificar herramientas de empaquetado y desempaquetado del formato `siliquant-hf-v1`.
-- Generación de código en entornos de prueba: la métrica CPython (PPL 3,162256, 95,1810 % top-1) lo hace adecuado para experimentos de autocompletado o generación de fragmentos Python en pipelines de evaluación, no para producción.
-- Estudio de compromisos precisión/compresión: la comparación de 5,2388 bpw efectivos frente a 16 bits con una caída de perplejidad de 11,131778 vs 10,970193 en WikiText-2 sirve para analizar curvas de degradación.
-- Prototipado de chat en inglés: el tag `conversational` y la licencia de investigación permiten experimentar con conversaciones multi-turno en entornos académicos o de I+D.
+- Evaluacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible para comparar Block-H4, QuadLPT con p=0,375 y codificacion lattice A_16 frente a BF16, con metricas publicadas de perplejidad y acuerdo top-1.
+- Inferencia en CPU sin GPU: al ejecutarse con `from_pretrained` y kernels AVX-512 de referencia, permite desplegar un modelo de 3B en equipos sin acelerador grafico con un checkpoint de 2,27 GiB.
+- Prototipado de pipelines de generacion de codigo en local: la calidad de CPython reportada (95,1810 % de acuerdo top-1) lo hace adecuado para asistentes de autocompletado en entornos de desarrollo sin acceso a la nube.
+- Investigacion academica sobre codigos correctores de errores aplicados a pesos: el contenedor SECDED con 0 errores de sindrome en 173 millones de bloques permite estudiar verificacion de integridad de checkpoints.
+- Experimentos de memoria y ancho de banda: con 5,2388 bpw efectivos y 2,5294x de compresion total, es util para medir el impacto de la reduccion de huella en latencia y throughput frente a BF16.
+- Docencia y formacion: la model card documenta de forma explicita cada etapa (lattice, Hamming, Hadamard, QuadLPT, escalas exactas), lo que lo convierte en material didactico para explicar cuantizacion post-entrenamiento.
+- Banco de pruebas de conversores de formato: util para validar herramientas de conversion entre `A16-HF-v1` y otros formatos de despliegue.
 
 ## Benchmarks y rendimiento
 
-| Metrica | SiliQuant 4.5 bpw | BF16 (base) | Diferencia |
+| Metrica | Este modelo (4,5 bpw) | Qwen2.5-3B BF16 | Diferencia |
 |---|---|---|---|
-| WikiText-2 PPL | 11,131778 | 10,970193 | +1,47 % |
-| WikiText-2 acuerdo top-1 | 91,8542 % | 100 % (referencia) | -8,1458 pp |
-| CPython PPL | 3,162256 | 3,111936 | +1,62 % |
-| CPython acuerdo top-1 | 95,1810 % | 100 % (referencia) | -4,8190 pp |
-| CPython KL | 0,018248 | 0 (referencia) | -20,58 % frente a Block-H2 (0,022975); -6,51 % frente a Sqrt p=0,50 (0,019520) |
-| Errores de síndrome | 0 en 173.408.256 bloques | No aplica | Verificación SECDED sin errores |
+| Perplejidad WikiText-2 | 11,131778 | 10,970193 | +1,47 % |
+| Acuerdo top-1 WikiText-2 | 91,8542 % | 100 % (referencia) | -8,1458 pp |
+| Perplejidad CPython | 3,162256 | 3,111936 | +1,62 % |
+| Acuerdo top-1 CPython | 95,1810 % | 100 % (referencia) | -4,8190 pp |
+| KL divergencia CPython | 0,018248 | 0 (referencia) | mejor de la familia |
+| Errores de sindrome | 0 en 173.408.256 bloques | no aplica | - |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Comparaciones internas de la familia reportadas por el autor: KL de CPython de 0,018248 frente a 0,022975 de Block-H2 (-20,58 %) y 0,019520 de Sqrt con p=0,50 (-6,51 %). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: alrededor de 2,3-2,5 GiB para los pesos cuantizados en el checkpoint de 2,27 GiB, más overhead de activaciones y caché KV (no cuantificados en la información disponible).
-- GPU recomendadas: no se especifican en la información proporcionada; por tamaño, cabe en GPU de consumo con 4 GB o más de VRAM.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4 GB o más (no confirmado por el autor).
-- Opciones de despliegue: Hugging Face transformers con `from_pretrained` (CPU o CUDA); kernels PTX y AVX-512 de referencia incluidos. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El autor advierte de que las permutaciones QuadLPT requieren gathers de índices en tiempo de ejecución salvo que se usen kernels de permutación fusionados, lo que afecta al rendimiento.
+- VRAM estimada para inferencia: el checkpoint pesa 2,27 GiB; con embeddings, `lm_head` y RMSNorm en BF16 y la cache KV, la huella practica ronda los 3-4 GiB en BF16 para el resto de componentes.
+- GPU recomendadas: cualquier GPU con 4-8 GiB de VRAM es suficiente por tamano; el autor menciona ejecucion en CPU o CUDA sin compilacion CUDA personalizada.
+- Cabe en GPU de consumo: si, en tarjetas tipo RTX 3060 12 GB, RTX 4060 8 GB o superiores; tambien en CPU con AVX-512.
+- Opciones de despliegue: Hugging Face transformers con `custom_code`; los kernels PTX y AVX-512 incluidos son implementaciones de referencia. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor advierte que las permutaciones QuadLPT requieren gathers de indices en tiempo de ejecucion salvo que se usen kernels fusionados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato / bpw | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen2.5-3B-Siliquant-A16-BlockH4-QuadLPT-p0375-4.5bpw | 2.050.963.558 | No disponible | Qwen Research License | safetensors `siliquant-hf-v1` | 5,2388 bpw efectivos, 2,27 GiB, PPL WikiText-2 11,131778 |
-| Qwen2.5-3B (base, BF16) | 3B (familia) | No disponible | Qwen Research License | safetensors | Referencia sin cuantizar, PPL WikiText-2 10,970193 |
-| Variante SiliQuant Block-H2 | No disponible | No disponible | Qwen Research License | `siliquant-hf-v1` | KL CPython 0,022975 (peor que la variante QuadLPT) |
-| Variante SiliQuant Sqrt p=0,50 | No disponible | No disponible | Qwen Research License | `siliquant-hf-v1` | KL CPython 0,019520 (peor que la variante QuadLPT) |
+| Qwen2.5-3B-Siliquant-A16-BlockH4-QuadLPT-p0375-4.5bpw | 2.050.963.558 | No disponible | A16-HF-v1, 5,2388 bpw | Qwen Research | PPL WikiText-2 11,131778 |
+| Qwen/Qwen2.5-3B (BF16) | 3B nominales | No disponible | BF16, 16 bpw | Qwen Research | Referencia, PPL WikiText-2 10,970193 |
+| Variante Block-H2 de la misma familia | No disponible | No disponible | A16-HF-v1 | Qwen Research | KL CPython 0,022975 |
+| Variante Sqrt (p=0,50) de la misma familia | No disponible | No disponible | A16-HF-v1 | Qwen Research | KL CPython 0,019520 |
 
-No se dispone de datos de otras familias de cuantización (GPTQ, AWQ, GGUF) en la información proporcionada.
+No se dispone de datos de otras alternativas de cuantizacion (GGUF Q4_K_M, AWQ, GPTQ) para este modelo base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia Qwen Research License heredada: restringe el uso comercial; revisar los términos antes de cualquier despliegue productivo.
-- El autor indica explícitamente que el modelo es para evaluación en investigación y no para serving en producción.
-- Solo soporta inglés (`en`); no se documentan otros idiomas.
-- Riesgo de alucinación inherente al modelo base Qwen2.5-3B, no mitigado por la cuantización.
-- Degradación medible frente a BF16: +1,47 % de perplejidad en WikiText-2 y -8,1458 puntos de acuerdo top-1; en CPython +1,62 % de PPL y -4,8190 puntos de top-1.
-- Las permutaciones QuadLPT requieren gathers de índices en tiempo de ejecución si no se usan kernels fusionados, lo que puede penalizar latencia.
-- Los kernels PTX y AVX-512 son implementaciones de referencia, no optimizadas para producción.
-- Requiere código personalizado (`custom_code`) y la librería `transformers`; no hay soporte documentado para otros runtimes.
-- Las escalas se almacenan como bits IEEE-754 exactos; convertir a BF16 puede truncar la mantisa si no se maneja con cuidado.
-- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) que permitan comparar con otros modelos de 3B.
+- El autor indica explicitamente que el modelo es para evaluacion en investigacion e inferencia cuantizada con transformers, no para serving en produccion.
+- Licencia Qwen Research heredada: restricciones para uso comercial; es necesario revisar los terminos del modelo base.
+- Idioma limitado al ingles segun la etiqueta del modelo; no se garantiza calidad multilingue.
+- Riesgo de alucinacion inherente a un modelo de 3B y agravado por la cuantizacion (8,1458 pp menos de acuerdo top-1 en WikiText-2).
+- Las permutaciones QuadLPT necesitan gathers de indices en tiempo de ejecucion, lo que anade coste si no se fusionan los kernels.
+- Los kernels PTX y AVX-512 se describen como implementaciones de referencia, sin optimizacion para produccion.
+- Requiere `trust_remote_code` / `custom_code` en transformers; no hay soporte documentado en motores de inferencia habituales.
+- Las escalas se guardan en IEEE-754 exacto, pero embeddings, `lm_head`, RMSNorm y sesgos siguen en BF16, por lo que la precision no es uniforme en todo el grafo.
+- No hay datos publicados de benchmarks estandar de tareas (MMLU, HumanEval, GSM8K) que permitan validar el rendimiento fuera de perplejidad y KL.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/ahrazzle/Qwen2.5-3B-Siliquant-A16-BlockH4-QuadLPT-p0375-4.5bpw
-- Colección SiliQuant: https://huggingface.co/collections/ahrazzle/siliquant-stratified-lattice-quantized-llms-6b060e6988afd65942cd7768
-- Repositorio GitHub (Moissanite-Labs/siliquant): https://github.com/Moissanite-Labs/siliquant
-- Modelo base Qwen2.5-3B: https://huggingface.co/Qwen/Qwen2.5-3B
-- Licencia Qwen Research: https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/ahrazzle/Qwen2.5-3B-Siliquant-A16-BlockH4-QuadLPT-p0375-4.5bpw
+- Repositorio de codigo y formato: https://github.com/Moissanite-Labs/quant
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
+- Variante relacionada: https://huggingface.co/ahrazzle/Qwen2.5-3B-A16-BlockH4-QuadLPT-p0375-4.5bpw-mlabs
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B
+- Licencia: https://huggingface.co/Qwen/Qwen2.5-3B/blob/main/LICENSE
 - Perfil del autor: https://huggingface.co/ahrazzle

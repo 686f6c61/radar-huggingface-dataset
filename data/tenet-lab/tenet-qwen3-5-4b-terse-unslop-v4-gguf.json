@@ -5,7 +5,7 @@
   "author": "tenet-lab",
   "url": "https://huggingface.co/tenet-lab/Tenet-Qwen3.5-4B-Terse-Unslop-v4-GGUF",
   "created_at": "2026-12-08T00:12:42.000Z",
-  "updated_at": "2026-12-18T11:36:50.000Z",
+  "updated_at": "2026-12-22T07:37:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "gguf",
+    "qwen3_5",
     "llama.cpp",
     "ollama",
     "lmstudio",
@@ -51,7 +52,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 4136,
+  "downloads_30d": 4168,
   "trending_score": 0,
   "parameters": 4326350848,
   "parameters_human": "4.33B",
@@ -86,29 +87,29 @@
   ],
   "sources": [
     {
-      "title": "Tenet - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tenet",
-      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …"
-    },
-    {
       "title": "Tenet (film) — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tenet_(film)",
-      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …"
+      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …Read more"
     },
     {
       "title": "Tenet - Film 2020 - AlloCiné",
       "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
-      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …"
+      "snippet": "Dec 21, 2019 · Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers …Read more"
+    },
+    {
+      "title": "Tenet - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tenet",
+      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …Read more"
     },
     {
       "title": "Tenet (2020) - IMDb",
       "url": "https://www.imdb.com/title/tt6723592/",
-      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …"
+      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …Read more"
     },
     {
       "title": "TENET - Explication de Film",
       "url": "https://explicationdefilm.com/2020/08/26/tenet/",
-      "snippet": "Aug 26, 2020 · Un agent secret emprunte les couloirs du temps pour empêcher la fin du monde. Découvrez l'explication du film …"
+      "snippet": "Aug 26, 2020 · Un agent secret emprunte les couloirs du temps pour empêcher la fin du monde. Découvrez l'explication du film …Read more"
     }
   ]
 }

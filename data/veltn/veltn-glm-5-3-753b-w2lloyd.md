@@ -2,90 +2,87 @@
 
 ## Resumen
 
-VELTN-GLM-5.3-753B-W2Lloyd es una derivada cuantizada del modelo base zai-org/GLM-5.3, publicado por el usuario Veltn bajo su propia especificacion de cuantizacion (formato Veltn). Se trata de un modelo de mezcla de expertos (MoE) con atencion dispersa (DSA) de aproximadamente 753.000 millones de parametros totales y 40.000 millones activos por token, disenado para generacion de texto en ingles y chino con una ventana de contexto de 1.048.576 tokens.
+VELTN-GLM-5.3-753B-W2Lloyd es una cuantización agresiva del modelo base zai-org/GLM-5.3, un transformer de mezcla de expertos (MoE) disperso con 753.000 millones de parámetros totales y 40.000 millones activos, ventana de contexto de 1 millón de tokens y arquitectura glm_moe_dsa. El autor de la cuantización es Veltn, que aplica su motor propietario VELTN W2-Lloyd ULTRA, una compresión adaptativa de precisión mixta sin calibración, para reducir el peso de 1,51 TB en BF16 (755,7 GB en FP8) hasta 207,55 GB, lo que supone una reducción del 86,2 % frente a BF16 y del 72,5 % frente a FP8.
 
-El principal valor del modelo es la compresion agresiva: reduce el peso nativo en FP8 de 755,7 GB a 207,58 GB (193,32 GiB) repartidos en 141 shards, lo que supone una reduccion aproximada del 72,5 %. Lo consigue aplicando cuantizacion de 2 bits con centroides Gaussianos Lloyd-Max y transformada de Hadamard (FWHT-128) a los expertos MoE enrutados, cuantizacion de 4 bits con Hadamard (FWHT-64) a las proyecciones de atencion, y preservando en FP16 las capas de embedding, normalizacion, router y lm_head.
-
-Es relevante porque permite desplegar un modelo de escala 753B en infraestructura mucho mas modesta que su version FP8 o BF16, aunque con la contrapartida de requerir un formato propietario (.npz) y un runtime especifico (VELTN-BioMind) que, segun la model card, se encuentra en vista previa privada.
+El repositorio se publica en formato de shards `.npz` (141 shards) con un manifiesto de integridad y un cargador mínimo en Python (`veltn_loader.py`), en lugar de safetensors o GGUF estándar. La relevancia de esta ficha radica en que permite evaluar si una compresión de este nivel, que declara una fidelidad de pesos del 95,2 % en coseno, es viable para despliegues de modelos de frontera en infraestructura limitada, y en qué condiciones técnicas y legales puede usarse.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE con atencion dispersa (DSA, glm_moe_dsa) |
-| Parametros totales | ~753B (etiqueta 744B/40B) |
-| Parametros activos | 40B (8 expertos enrutados + 1 compartido por token, sobre 256 expertos enrutados) |
-| Longitud de contexto | 1.048.576 tokens (1M) |
-| Tipos de cuantizacion | 2 bits (w2_lloyd, FWHT-128) en expertos MoE; 4 bits (w4_hadamard, FWHT-64) en proyecciones de atencion; FP16 en embed, norm, router, lm_head y bias |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | glm-5.3-license (licencia "other" del modelo base) |
-| Formato de pesos | .npz (141 shards, 207,58 GB / 193,32 GiB); exportable a safetensors mediante veltn_loader |
-| Tamano del repo | 32,0 GB (segun metadatos de Hugging Face) |
-| Hidden size / cabezas | 6.144 / 64 |
-| Centroides W2-Lloyd | [-1,5104, -0,4528, 0,4528, 1,5104] |
-| Libreria | veltn |
+| Arquitectura | Sparse MoE (glm_moe_dsa) |
+| Parametros totales | 753B |
+| Parametros activos | 40B |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | VELTN W2-Lloyd ULTRA (precisión mixta adaptativa propietaria); el modelo base se distribuye en FP8 y BF16 |
+| Idiomas soportados | en, zh (el model card declara también fa, pero los metadatos de Hugging Face solo listan en y zh) |
+| Licencia | other (GLM-5.3 License, incluida en el repositorio) |
+| Formato de pesos | Shards `.npz` (141 shards) con manifiesto `veltn_manifest.json`; exportación a safetensors mediante el cargador |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura del GLM-5.3 base: un transformer de mezcla de expertos con atencion dispersa (DSA), 256 expertos enrutados de los que se activan 8 mas 1 compartido por token, un tamano oculto de 6.144 y 64 cabezas de atencion. La ventana de contexto alcanza 1.048.576 tokens. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO, ya que la model card no lo detalla.
+La arquitectura subyacente es un transformer de mezcla de expertos disperso (`glm_moe_dsa`) con 753.000 millones de parámetros totales y 40.000 millones activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso del mismo tamaño. El modelo base, zai-org/GLM-5.3, soporta una ventana de contexto de 1 millón de tokens y está orientado a generación de texto y razonamiento de largo alcance.
 
-La innovacion tecnica de esta derivada reside en el esquema de cuantizacion por grupos: los expertos MoE enrutados se comprimen a 2 bits con cuantizacion Lloyd-Max de centroides gaussianos y transformada rapida de Walsh-Hadamard de 128 puntos (FWHT-128), con grupo de 128 y escalas en float16; las proyecciones de atencion se comprimen a 4 bits con FWHT-64, grupo de 64 y escalas en float16; y las capas sensibles (embedding, normalizacion, router, lm_head y bias) se mantienen en FP16 sin transformar. El resultado es un contenedor .npz de 141 shards que puede convertirse a un state_dict de PyTorch o exportarse a safetensors con la herramienta veltn_loader.py incluida en el repositorio.
+La cuantización aplicada por Veltn, denominada W2-Lloyd ULTRA, se describe como una compresión adaptativa de precisión mixta con protección de valores atípicos y sensibilidad por tensor, recuperación de error residual integrada y guardrails automáticos de calidad por tensor. El autor afirma que el proceso es data-free (sin conjunto de calibración), lo que evita el sobreajuste al dataset de calibración típico de AWQ o GPTQ. No se dispone de información sobre el número de tokens de entrenamiento del modelo base, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Razonamiento y procesamiento de contexto largo, hasta 1.048.576 tokens.
-- Arquitectura MoE con 40B de parametros activos, orientada a inferencia de alto rendimiento.
-- Capacidad de exportacion a safetensors y carga en PyTorch mediante veltn_loader.
-- No se documenta soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido en la informacion disponible.
-- No se documentan capacidades multilingues mas alla de en y zh.
+- Generación de texto en inglés y chino, con soporte declarado también de farsi en el model card.
+- Razonamiento de largo alcance gracias a la ventana de contexto de 1 millón de tokens.
+- Arquitectura MoE con 40B parámetros activos, lo que reduce el coste computacional por token frente a modelos densos equivalentes.
+- Capacidad de exportación a PyTorch FP16 y a safetensors mediante el cargador `veltn_loader.py`.
+- No se documentan capacidades de visión, audio, tool calling, function calling ni modo de razonamiento explícito (etiquetas think) en la información disponible.
 
 ## Casos de uso
 
-- Analisis de documentos extensos: con una ventana de 1M tokens, el modelo puede procesar libros completos, expedientes legales o repositorios de codigo en una sola pasada sin fragmentacion, lo que resulta adecuado para tareas de resumen y extraccion sobre corpus muy largos.
-- Generacion de texto en chino e ingles: el soporte bilingue en y zh lo hace util para sistemas de atencion al cliente o generacion de contenido en mercados que requieren ambos idiomas.
-- Despliegue en infraestructura limitada: la reduccion del 72,5 % frente a FP8 permite servir un modelo de 753B en nodos con menos memoria, siempre que se disponga del runtime VELTN-BioMind o se exporten los shards a safetensors.
-- Investigacion en cuantizacion extrema: el esquema W2-Lloyd con Hadamard es un caso de estudio para evaluar el impacto de la cuantizacion a 2 bits en modelos MoE de gran escala.
-- Experimentacion con atencion dispersa: la arquitectura DSA del modelo base permite estudiar el comportamiento de mecanismos de atencion dispersa en contextos de 1M tokens.
-- Prototipado de pipelines de inferencia: la API de veltn_loader facilita la inspeccion de shards y la conversion a formatos estandar para integrar el modelo en flujos de evaluacion existentes.
+- Análisis de documentos extensos: con 1M tokens de contexto, el modelo puede procesar libros completos, expedientes legales o bases de código enteras en una sola pasada, algo inviable en modelos con ventanas de 32K o 128K.
+- Investigación sobre cuantización extrema: el repositorio sirve como banco de pruebas para estudiar el impacto de una compresión de 2 bits adaptativa sobre la fidelidad de un modelo de 753B, comparando la métrica de coseno declarada (95,2 %) con evaluaciones aguas abajo.
+- Despliegue en infraestructura con memoria limitada: los 207,55 GB permiten cargar el modelo en un nodo con 8 GPU de 48 GB o 4 GPU de 80 GB, frente a los 1,5 TB que exigiría la versión BF16.
+- Generación de texto bilingüe inglés-chino: el modelo base está optimizado para ambos idiomas, útil en pipelines de traducción, resumen o atención al cliente en mercados asiáticos.
+- Evaluación de licencias y cumplimiento: el repositorio incluye la licencia GLM-5.3 verbatim, lo que permite a los equipos legales revisar las condiciones antes de integrar el modelo en productos comerciales.
+- Reproducción de experimentos de compresión: el manifiesto de integridad y los 141 shards permiten verificar la reconstrucción bit a bit de los pesos y auditar la metodología del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. El model card solo declara una fidelidad de pesos del 95,20 % (coseno 0,9520) frente al modelo base, sin métricas de MMLU, HumanEval, GSM8K ni evaluaciones aguas abajo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el peso comprimido ocupa 207,58 GB (193,32 GiB), por lo que se necesita al menos esa cantidad de memoria mas el overhead de activaciones y KV cache; no se dispone de cifras exactas de VRAM para inferencia.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el volumen de pesos, se requeriria un nodo multi-GPU de gama alta; no se especifican modelos concretos.
-- Compatibilidad con GPU de consumo: no cabe en GPU de consumo (RTX 4090, etc.) dado el tamano de 207,58 GB.
-- Opciones de despliegue: el runtime VELTN-BioMind se encuentra en vista previa privada; la model card menciona veltn_loader para exportar a safetensors y cargar en PyTorch, pero no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: el repositorio ocupa 207,55 GB (193,29 GiB) en disco; en memoria, la carga completa requiere al menos ~208 GB de VRAM o RAM más el overhead de activaciones y KV cache, que con 1M de contexto puede ser considerable.
+- GPU recomendadas: nodos con 4× H100 80GB (320 GB) o 8× A100 40GB (320 GB) para carga completa; con 8× RTX 4090 24GB (192 GB) no cabe el modelo completo sin offloading a RAM.
+- Consumer GPU: no cabe en una sola GPU de consumo; requeriría offloading masivo a RAM del sistema o disco, con latencia muy alta.
+- Opciones de despliegue: el autor distribuye un cargador propio (`veltn_loader.py`) que reconstruye shards a PyTorch FP16 o safetensors; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI. El runtime VELTN-BioMind de alto rendimiento está en Private Preview / Coming Soon.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Huella | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VELTN-GLM-5.3-753B-W2Lloyd | ~753B (40B activos) | 1M tokens | .npz, 207,58 GB | glm-5.3-license | Publico en HF, runtime en vista previa privada |
-| zai-org/GLM-5.3 (FP8) | ~753B (40B activos) | 1M tokens | .safetensors, 755,7 GB | glm-5.3-license | Publico en HF |
-| zai-org/GLM-5.3 (BF16) | ~753B (40B activos) | 1M tokens | .safetensors, ~1,5 TB | glm-5.3-license | Publico en HF |
+| VELTN-GLM-5.3-753B-W2Lloyd | 753B total / 40B activos | 1M | 207,55 GB | GLM-5.3 License | Hugging Face (636 descargas) |
+| zai-org/GLM-5.3 (base, FP8) | 753B total / 40B activos | 1M | 755,7 GB | GLM-5.3 License | Hugging Face |
+| zai-org/GLM-5.3 (base, BF16) | 753B total / 40B activos | 1M | 1.506 GB | GLM-5.3 License | Hugging Face |
+| VELTN-K3-2.8T-W2Lloyd | 2,8T total / 104B activos | no disponible | ~754 GB | no disponible | Hugging Face |
+| VELTN-Qwen3.5-397B-A17B-W2Lloyd | 397B total / 17B activos | no disponible | ~122 GB | no disponible | Hugging Face |
 
-La comparativa se limita al propio modelo base en sus variantes FP8 y BF16, ya que no se dispone de informacion sobre otros modelos cuantizados comparables en la documentacion proporcionada. Frente a FP8, la derivada W2-Lloyd reduce el tamano un 72,5 %; frente a BF16, la reduccion es aun mayor.
+La comparativa directa con cuantizaciones estándar (AWQ, GPTQ, Q2_K) no está disponible con métricas verificables; el model card solo aporta estimaciones del propio autor.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 2 bits en los expertos MoE puede degradar la calidad de generacion frente al modelo base; no se han publicado evaluaciones que cuantifiquen esta perdida.
-- El formato de pesos es .npz propietario y requiere veltn_loader o el runtime VELTN-BioMind, que esta en vista previa privada, lo que limita el despliegue en produccion con herramientas estandar.
-- La licencia glm-5.3-license es de tipo "other"; no se detallan en la informacion disponible las restricciones concretas para uso comercial, por lo que debe revisarse el archivo LICENSE del repositorio.
-- El soporte de idiomas se limita a ingles y chino; no se documentan otros idiomas.
-- No se documentan capacidades de tool calling, agentes, vision ni audio.
-- Riesgo de alucinacion: no se dispone de datos especificos para esta derivada cuantizada.
-- Sesgos conocidos: no disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- El tamano del repo en Hugging Face (32,0 GB) no coincide con el tamano declarado en la model card (207,58 GB); debe verificarse antes de descargar.
+- La compresión a 2 bits adaptativos implica una pérdida de fidelidad no cuantificada en tareas aguas abajo; el 95,2 % de coseno declarado no garantiza un rendimiento equivalente en razonamiento o código.
+- El formato `.npz` con cargador propietario no es compatible con los ecosistemas estándar (transformers, vLLM, llama.cpp); la integración en producción exige trabajo adicional de conversión.
+- El runtime VELTN-BioMind de alto rendimiento no está disponible públicamente (Private Preview / Coming Soon), por lo que el rendimiento real de inferencia no puede verificarse.
+- La licencia GLM-5.3 License debe revisarse antes de cualquier uso comercial; el repositorio la incluye verbatim pero no se resume en la información disponible.
+- El model card declara farsi como idioma soportado, pero los metadatos de Hugging Face solo listan inglés y chino; existe una discrepancia que conviene verificar.
+- Riesgo de alucinación propio de los modelos de lenguaje de gran escala, no mitigado por la cuantización.
+- El autor no publica datos de entrenamiento, composición del dataset ni metodología de evaluación, lo que limita la reproducibilidad.
+- La reducción de tamaño declarada (86,2 % frente a BF16) se mide solo en almacenamiento; el impacto en calidad no está cuantificado con benchmarks públicos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Veltn/VELTN-GLM-5.3-753B-W2Lloyd
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3
-- Especificacion del formato: veltn_format.json (referenciado en el repositorio)
-- Licencia: LICENSE (referenciado en el repositorio)
+- VELTN-K3-2.8T-W2Lloyd: https://huggingface.co/Veltn/VELTN-K3-2.8T-W2Lloyd
+- VELTN-Qwen4-35B-A3B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen4-35B-A3B-W2Lloyd
+- VELTN-Qwen3.5-397B-A17B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen3.5-397B-A17B-W2Lloyd
+- VELTN-Qwen3.8-2.4T-A95B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen3.8-2.4T-A95B-W2Lloyd
+- VELTN-K3.1-Pro-2.8T-W2Lloyd: https://huggingface.co/Veltn/VELTN-K3.1-Pro-2.8T-W2Lloyd

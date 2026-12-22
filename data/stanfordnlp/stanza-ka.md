@@ -2,93 +2,84 @@
 
 ## Resumen
 
-Stanza-ka es el paquete de modelos linguisticos de Stanza para el georgiano (codigo ISO `ka`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de mas de 70 lenguas que cubre desde la tokenizacion y el etiquetado morfosintactico hasta el analisis sintactico de dependencias y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los pesos correspondientes a la version 1.16.0 del pipeline y se publica bajo el pipeline de Hugging Face `token-classification`.
+Stanza-ka es el paquete de modelos lingüísticos de Stanza para el georgiano (código ISO 639-1 `ka`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en más de 70 idiomas que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas. Este repositorio concreto, versionado como v1.16.0, contiene los modelos entrenados específicamente para georgiano y se distribuye bajo licencia Apache 2.0.
 
-El modelo no es un modelo generativo ni un LLM: es un conjunto de anotadores neuronales especializados por tarea (tokenizacion, POS, lemas, dependencias y NER) entrenados sobre corpus anotados de georgiano. Su relevancia radica en que el georgiano es una lengua de recursos limitados con morfologia aglutinante y un alfabeto propio (mkhedruli), y Stanza ofrece un pipeline preentrenado listo para usar sin necesidad de entrenamiento adicional.
+El modelo se enmarca en la tarea de etiquetado de tokens (`token-classification`) y se integra en la librería Stanza, que expone pipelines de procesamiento lingüístico completos (segmentación de frases, lematización, etiquetado POS, análisis de dependencias y NER). Es relevante para desarrolladores e investigadores que necesitan procesar texto en georgiano con un pipeline mantenido y reproducible, en un idioma con recursos limitados donde las alternativas de código abierto son escasas.
 
-El repositorio ocupa 2,5 GB, lo que refleja que agrupa varios modelos (uno por tarea) mas los recursos auxiliares. La licencia Apache 2.0 permite uso comercial sin restricciones adicionales, lo que lo hace adecuado para integrarlo en productos de procesamiento de lenguaje natural para georgiano.
+El repositorio ocupa 3,4 GB, lo que refleja el conjunto completo de modelos neuronales que Stanza empaqueta para un idioma (varias cabezas de análisis sobre representaciones contextuales). No se proporcionan en la información disponible detalles sobre el número de parámetros de cada componente ni sobre la arquitectura exacta de los modelos subyacentes.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline neuronal multi-tarea de Stanza (BiLSTM con embeddings contextuales; tokenizacion, POS, lemas, dependencias y NER) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oracion, sin ventana fija documentada) |
-| Tipos de cuantizacion | no disponible (pesos PyTorch nativos; no se publican variantes GGUF/AWQ) |
-| Idiomas soportados | georgiano (ka) |
+| Arquitectura | No disponible (modelos neuronales de Stanza; la documentación del proyecto describe el uso de representaciones contextuales tipo transformer junto con cabezas de etiquetado) |
+| Parámetros totales | No disponible |
+| Parámetros activos | No disponible (no es MoE según la información disponible) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Georgiano (`ka`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (`.pt`), cargados mediante la libreria `stanza` |
-| Version del modelo | 1.16.0 (tag `v1.16.0`) |
-| Tamano del repositorio | 2,5 GB |
+| Formato de pesos | Pesos de Stanza (repositorio de 3,4 GB; no se especifica el formato exacto de los ficheros) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline neuronal en la que cada etapa se resuelve con una red recurrente bidireccional (BiLSTM) sobre representaciones de palabras y caracteres, con capas de atencion y clasificadores especificos por tarea. El pipeline para georgiano incluye, en el orden habitual de Stanza, tokenizacion, division de frases, etiquetado POS y de rasgos morfologicos (UPOS, XPOS, feats), lematizacion, analisis de dependencias (parser de arcos) y reconocimiento de entidades nombradas. Los modelos se entrenan sobre treebanks y corpus NER anotados, en el caso del georgiano principalmente sobre datos del proyecto Universal Dependencies y recursos de NER multilingue.
+La información disponible no detalla la arquitectura interna ni el proceso de entrenamiento de este paquete concreto. Stanza, como proyecto, combina modelos neuronales para múltiples niveles de análisis lingüístico: tokenización, segmentación de frases, lematización, etiquetado de partes de la oración, análisis morfológico, análisis de dependencias y reconocimiento de entidades nombradas. El paquete `stanza-ka` agrupa los modelos correspondientes al georgiano bajo la versión 1.16.0 del proyecto.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO (no aplicables a un modelo de etiquetado). Tampoco se documentan innovaciones especificas mas alla del diseno estandar de Stanza: embeddings preentrenados, capas BiLSTM y decodificacion con restricciones de transicion para el parser. La version 1.16.0 corresponde a la release del pipeline de Stanza y el repositorio se regenera automaticamente mediante el script `hugging_stanza.py`.
+No se han publicado en la información proporcionada datos sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF/DPO ni innovaciones técnicas específicas de este modelo. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que es un artefacto derivado del pipeline principal de Stanza.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de frases en texto georgiano.
-- Etiquetado morfosintactico: POS (UPOS y XPOS) y rasgos gramaticales (feats).
-- Lematizacion de formas georgianas.
-- Analisis sintactico de dependencias (dependency parsing) con etiquetas de relacion.
-- Reconocimiento de entidades nombradas (NER) sobre texto georgiano.
-- Procesamiento por lotes de documentos mediante la API de Stanza.
-- Integracion con el ecosistema Stanza (Python) y exportacion de anotaciones en formato CoNLL-U.
-- No soporta generacion de texto, tool calling, agentes ni capacidades multimodales.
+- Análisis lingüístico completo de texto en georgiano: tokenización, segmentación de frases, lematización y etiquetado morfosintáctico.
+- Etiquetado de partes de la oración (POS tagging) y análisis morfológico.
+- Análisis de dependencias sintácticas (parseo de dependencias).
+- Reconocimiento de entidades nombradas (NER) en georgiano.
+- Integración con la librería Stanza para pipelines multi-etapa.
+- Procesamiento por lotes de texto mediante la API de Stanza.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de pensamiento (thinking mode) en la información disponible.
 
 ## Casos de uso
 
-- Construccion de corpus anotados para linguistica computacional en georgiano: el pipeline genera anotaciones CoNLL-U (POS, lemas, dependencias) que pueden usarse como datos de entrenamiento o evaluacion para otros modelos.
-- Indexacion y busqueda linguistica: extraer lemas y entidades de documentos georgianos para construir indices de busqueda que normalicen variantes morfologicas.
-- Extraccion de entidades en dominios como noticias o documentos administrativos georgianos, aprovechando el anotador NER del pipeline.
-- Preprocesamiento para traduccion automatica o sistemas de recuperacion: tokenizar y lematizar texto georgiano antes de pasarlo a modelos generativos o de traduccion.
-- Analisis de opinion y mineria de texto: el etiquetado POS y las dependencias permiten identificar sujetos, objetos y modificadores en resenas o redes sociales en georgiano.
-- Ensenanza de lenguas y herramientas didacticas: generar analisis gramaticales automaticos de oraciones georgianas para estudiantes o correctores.
-- Anonimizacion y deteccion de datos personales: el NER puede localizar nombres de personas y organizaciones en textos georgianos antes de su publicacion.
+- Procesamiento de corpus en georgiano para investigación lingüística: el paquete permite aplicar un pipeline completo de análisis (POS, lemas, dependencias) sobre textos georgianos, lo que facilita estudios morfosintácticos y de frecuencia léxica sin necesidad de entrenar modelos propios.
+- Construcción de índices de búsqueda y recuperación de información en georgiano: la lematización y el etiquetado POS permiten normalizar términos y mejorar la precisión de motores de búsqueda sobre documentos en este idioma.
+- Extracción de entidades nombradas en documentos administrativos o periodísticos georgianos: el componente NER permite identificar personas, organizaciones y lugares en textos reales para tareas de archivado o análisis documental.
+- Análisis de opiniones y minería de texto en redes sociales en georgiano: el etiquetado morfosintáctico sirve como paso previo para clasificación de sentimiento o detección de temas.
+- Enriquecimiento de bases de datos textuales con anotación lingüística: investigadores pueden anotar corpus con POS, lemas y dependencias para construir recursos lingüísticos anotados.
+- Preprocesamiento para sistemas de traducción automática o generación en georgiano: la tokenización y segmentación de frases de Stanza pueden alimentar pipelines de NLP downstream que requieran texto segmentado y normalizado.
+- Educación y docencia en lingüística computacional: el paquete permite demostrar técnicas de análisis lingüístico automático sobre un idioma con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio no incluye metricas de F1, exactitud ni comparaciones con otros sistemas para el pipeline de georgiano.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- El pipeline completo ocupa 2,5 GB en disco; en memoria, la carga de todos los anotadores requiere varios GB de RAM.
-- Inferencia viable en CPU para volumenes moderados; GPU opcional para acelerar el procesamiento por lotes.
-- Cabe en GPUs de consumo (por ejemplo, RTX 3060 con 12 GB o superiores) y en cualquier GPU de datacenter (A100, H100), aunque el modelo no esta optimizado para GPU de forma nativa.
-- Despliegue mediante la libreria `stanza` (Python), con opcion de procesamiento por lotes (`bulk_process`) y uso de `torch` como backend.
-- No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI, ya que no es un modelo generativo.
-- Latencia y throughput no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El repositorio ocupa 3,4 GB en disco, lo que da una cota inferior del espacio necesario para cargar los pesos, pero no se especifica el consumo de memoria en inferencia.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no se detallan modelos concretos recomendados.
+- Compatibilidad con GPU de consumo: no disponible. Dado el tamaño del paquete (3,4 GB), es plausible su ejecución en GPUs de consumo con suficiente memoria, pero no se confirma en la documentación disponible.
+- Opciones de despliegue: la librería Stanza (Python) es la vía principal de uso; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idioma | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-ka | Pipeline linguistico (token-classification) | Georgiano | no disponible | Apache 2.0 | Hugging Face, libreria stanza |
-| spaCy (modelos para georgiano) | Pipeline linguistico | Georgiano | no disponible | MIT (libreria) | No hay modelo oficial para ka en spaCy; requiere entrenamiento propio |
-| UDPipe (modelos UD) | Pipeline linguistico | Multiples lenguas, incluido ka via UD | no disponible | MIT / UD | Repositorio LINDAT, modelos UD |
-| Stanza (otros idiomas, p. ej. es) | Pipeline linguistico | Espanol, etc. | no disponible | Apache 2.0 | Hugging Face, libreria stanza |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Stanza-ka (este modelo) | Georgiano (`ka`) | Pipeline lingüístico completo (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | Hugging Face, librería Stanza |
+| Modelos de spaCy para georgiano | Georgiano | Pipeline lingüístico (POS, dependencias, NER) | MIT (spaCy); modelos con licencias variables | Disponible vía spaCy, cobertura variable para georgiano |
+| UDPipe / modelos Universal Dependencies para georgiano | Georgiano | Tokenización, POS, lemas, dependencias | Varía según el modelo | Disponible vía UDPipe y repositorios UD |
 
-La comparacion detallada de rendimiento entre estos sistemas para georgiano no esta disponible en la informacion proporcionada.
+La comparación detallada de parámetros, contexto y rendimiento entre estas alternativas no está disponible en la información proporcionada. Stanza destaca por ofrecer un pipeline unificado y mantenido para georgiano bajo licencia permisiva, aunque no se dispone de cifras comparativas de precisión en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en una unica lengua (georgiano); no procesa otros idiomas.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
-- La calidad depende del dominio y del registro del texto; el rendimiento en generos no representados en el entrenamiento (por ejemplo, jerga o texto historico) puede degradarse.
-- Riesgo de errores en la tokenizacion de texto con alfabetos mezclados o con puntuacion no estandar.
-- La model card no documenta sesgos especificos; como en cualquier modelo entrenado con corpus anotados, pueden heredarse sesgos de los datos de origen.
-- No se publican metricas de evaluacion en este repositorio, por lo que la calidad debe validarse sobre un conjunto propio antes de usarlo en produccion.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los corpus subyacentes (Universal Dependencies y recursos NER) si se redistribuyen los pesos.
-- El repositorio se regenera automaticamente; conviene fijar la version (tag `v1.16.0`) para reproducibilidad.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; como todo modelo entrenado con corpus, puede reflejar sesgos presentes en los datos de entrenamiento.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos, pero el etiquetado puede producir errores en textos fuera de dominio o con ortografía no estándar.
+- Limitaciones de contexto o idioma: el modelo está entrenado exclusivamente para georgiano (`ka`); no se garantiza su funcionamiento en otros idiomas ni en variantes dialectales no representadas en el corpus de entrenamiento.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se identifican restricciones adicionales en la información disponible.
+- Caveats para producción: el repositorio ocupa 3,4 GB, lo que implica requisitos de almacenamiento y tiempos de carga considerables; la versión del modelo (1.16.0) debe coincidir con la versión de la librería Stanza para evitar incompatibilidades; el repositorio se actualiza automáticamente, por lo que conviene fijar una revisión concreta en entornos de producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-ka
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-ka
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
-- Proyecto Universal Dependencies: https://universaldependencies.org
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

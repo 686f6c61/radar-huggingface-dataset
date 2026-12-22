@@ -2,50 +2,53 @@
 
 ## Resumen
 
-PornMaster Krea2 V2.5 es un fine-tune del modelo de difusion de imagenes Krea-2-Turbo (arquitectura DiT, Diffusion Transformer) orientado a la generacion fotorrealista de contenido para adultos sin censura. Lo publica el usuario HuginnAI en Hugging Face, aunque el modelo original y sus pesos provienen de CivitAI, donde el autor iamddtla distribuye las distintas versiones. El repositorio de Hugging Face es un espejo de cuantizaciones: contiene unicamente los pesos del DiT, sin VAE ni codificador de texto, que deben descargarse por separado.
+PornMaster Krea2 V2.5 es un fine-tune del modelo de generación de imágenes Krea-2-Turbo (arquitectura DiT, Diffusion Transformer) orientado a contenido para adultos sin censura. Lo publica el usuario HuginnAI en Hugging Face a partir de un checkpoint original alojado en CivitAI, y el repositorio distribuye únicamente los pesos del DiT (en BF16 y cuantizaciones GGUF), sin modificar los pesos respecto al original.
 
-La relevancia de esta ficha es limitada desde el punto de vista tecnico: se trata de un fine-tune comunitario de nicho, con cero descargas y cero likes en el momento de la consulta, sin model card tecnica detallada, sin datos de entrenamiento publicados y sin benchmarks. Su interes practico reside en que ilustra el ecosistema de fine-tunes de difusion para ComfyUI, con cuantizaciones GGUF y soporte de LoRAs, y en las implicaciones legales y de moderacion que conlleva un modelo marcado como `not-for-all-audiences`.
+El modelo resuelve la generación text-to-image de contenido NSFW manteniendo, según su autor, la estética y los rasgos faciales del modelo base con mínima degradación, y priorizando la compatibilidad con LoRAs. Es relevante para desarrolladores que construyen pipelines de generación de imágenes en ComfyUI con modelos abliterated/uncensored, aunque su uso está restringido a audiencias adultas y sujeto a la licencia del modelo base.
 
-El modelo esta etiquetado solo para ingles (`en`), con licencia `other` (no estandar), y su uso en produccion exige revisar tanto la licencia del modelo base Krea-2-Turbo como las politicas de contenido de la plataforma de despliegue.
+El repositorio pesa 94,9 GB e incluye pesos de 12.820.073.036 parámetros (metadatos del Hub). El autor recomienda la versión V4 o V5 para usos nuevos, ya que V2.5 es una versión antigua dentro de la familia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DiT (Diffusion Transformer), fine-tune de Krea-2-Turbo |
-| Parametros totales | no disponible |
+| Arquitectura | Diffusion Transformer (DiT); solo se distribuyen pesos DiT |
+| Parametros totales | 12.820.073.036 (metadatos del Hub) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a modelos de difusion) |
-| Tipos de cuantizacion | GGUF (runtime ComfyUI-GGUF); el repo incluye BF16 copiado byte a byte |
-| Idiomas soportados | en |
+| Longitud de contexto | no disponible (modelo text-to-image, no LLM) |
+| Tipos de cuantizacion | BF16 (copia byte a byte del original) y GGUF |
+| Idiomas soportados | ingles (en) |
 | Licencia | other |
-| Formato de pesos | safetensors / GGUF (solo pesos DiT) |
+| Formato de pesos | safetensors, GGUF |
+| Modelo base | krea/Krea-2-Turbo |
+| Pipeline | text-to-image |
+| Tamano del repositorio | 94,9 GB |
+| Descargas / likes | 684 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Krea-2-Turbo, un modelo de difusion de imagenes basado en Diffusion Transformer (DiT) para generacion texto-a-imagen. El repositorio de Hugging Face no modifica los pesos respecto al original de CivitAI: la version BF16 se copio byte a byte. El pipeline declarado es `text-to-image`.
+El modelo es un fine-tune de un Diffusion Transformer (DiT) sobre Krea-2-Turbo. El repositorio no incluye el VAE ni el text encoder: para inferencia hay que descargar el VAE del repositorio de Comfy-Org y un text encoder Qwen3-VL-4B "heretic" (abliterated) de DreamFast, además del runtime ComfyUI-GGUF de City96.
 
-No se dispone de informacion sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de ajuste como LoRA merging o RLHF. La nota del autor indica que el diseno busca mejorar solo las caracteristicas NSFW y genitales minimizando el impacto en el estilo por defecto y en los rasgos faciales, y que se mantiene compatibilidad con LoRAs. Entre versiones (v2.5, v3.1, v4 y v5) cambian las imagenes de entrenamiento y los LoRAs fusionados; la v5 se describe como la de mejor compatibilidad con LoRAs de personaje y menor aparicion aleatoria de liquido en muestreo secundario. No hay innovaciones tecnicas documentadas mas alla del propio fine-tune.
+Según la nota del autor, el entrenamiento se centró en mejorar genitales y rasgos NSFW minimizando el impacto sobre el estilo por defecto y los rostros del modelo base, manteniendo compatibilidad con LoRAs. No se documentan en la información disponible el número de tokens, la composición del dataset ni si hubo etapas de RLHF/DPO o refinamiento con preferencias. El autor indica que cada versión (v2.5, v3.1, v4, v5) se entrenó con imágenes distintas y con LoRAs fusionados distintos.
 
 ## Capacidades
 
-- Generacion de imagenes fotorrealistas a partir de texto (text-to-image).
-- Generacion imagen-a-imagen (i2i), segun los workflows enlazados por el autor.
-- Contenido NSFW sin censura, con enfasis en anatomia genital.
-- Compatibilidad con LoRAs, especialmente LoRAs de personaje en la version v5.
-- Control de estilos de Krea 2 mediante nodos ComfyUI-NO8D-controls.
-- Control de zoom mediante prompting (articulo enlazado por el autor).
-- Soporte de cuantizacion GGUF para ejecucion en ComfyUI.
-- No se documenta soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multilingues (solo ingles).
+- Generación text-to-image (T2I) de contenido para adultos sin censura.
+- Generación image-to-image (i2i) mediante workflows publicados por el autor en CivitAI.
+- Compatibilidad con LoRAs, especialmente en versiones posteriores (V5 destaca por compatibilidad con LoRAs de personaje).
+- Control de estilos de Krea 2 mediante ComfyUI-NO8D-controls.
+- Control de "zoom" mediante prompts (artículo del autor en CivitAI).
+- Soporte de cuantización GGUF para reducir requisitos de VRAM.
+- No dispone de tool calling, agentes, razonamiento multi-paso ni capacidades de audio; es un modelo de difusión, no un LLM.
 
 ## Casos de uso
 
-- Generacion de imagenes para adultos en entornos controlados: el modelo produce imagenes fotorrealistas NSFW a partir de prompts en ingles, pensado para uso en plataformas con verificacion de edad y cumplimiento legal.
-- Flujos de trabajo en ComfyUI: se integra con el runtime ComfyUI-GGUF y con los workflows t2i e i2i publicados por el autor para generar y refinar imagenes.
-- Personalizacion con LoRAs de personaje: la version v5 prioriza la compatibilidad con LoRAs, lo que permite combinar rasgos de personajes concretos sin degradar el estilo base.
-- Control de encuadre y zoom por prompt: el autor documenta tecnicas para controlar el zoom solo con palabras, util en composicion de escenas.
-- Investigacion sobre fine-tunes de difusion: sirve como caso de estudio de como un fine-tune de nicho modifica un DiT base y como se distribuyen cuantizaciones GGUF.
-- Prototipado de pipelines de generacion de imagenes con VAE y codificador de texto externos: el repo obliga a ensamblar el pipeline completo (VAE de Comfy-Org y text encoder Qwen 3 VL 4B abliterado), lo que lo hace util para probar integraciones modulares.
+- Generación de imágenes para adultos en pipelines de ComfyUI: el modelo se integra como nodo DiT con VAE de Comfy-Org y text encoder Qwen3-VL-4B heretic, permitiendo T2I con cuantizaciones GGUF para ajustar VRAM.
+- Flujos image-to-image: el autor publica un workflow i2i específico en CivitAI que permite partir de una imagen de referencia y aplicar el estilo del checkpoint.
+- Personalización con LoRAs de personaje: la versión V2.5 mantiene compatibilidad con LoRAs, útil para proyectos que combinan checkpoints con LoRAs temáticos.
+- Control de encuadre mediante prompts: el artículo "Controlling Zoom With Words Alone" permite ajustar el zoom sin LoRAs de cámara, útil en composición de escenas.
+- Investigación sobre fine-tuning de DiT: el repositorio documenta el proceso de fine-tune sobre Krea-2-Turbo con pesos BF16 sin modificar, sirviendo como referencia reproducible.
+- Evaluación de cuantizaciones GGUF en modelos de difusión: al ofrecer BF16 y GGUF del mismo checkpoint, permite comparar calidad y VRAM entre formatos en un entorno ComfyUI-GGUF.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +56,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. El repo ocupa 61,6 GB e incluye cuantizaciones GGUF; el peso BF16 del DiT es el factor dominante. Las versiones GGUF reducen el requisito, pero no se publican cifras por cuantizacion.
-- GPU recomendadas: no disponible. Por el tamano del repo y el uso de GGUF, se orienta a GPUs con VRAM suficiente para el DiT en BF16 o cuantizado; no se especifican modelos concretos (A100, H100, RTX 4090, etc.).
-- Cabe en GPU consumer: no disponible; depende de la cuantizacion GGUF elegida y del resto de modulos (VAE y text encoder Qwen 3 VL 4B).
-- Opciones de despliegue: ComfyUI con ComfyUI-GGUF (City96); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a difusion).
+- VRAM estimada: no disponible de forma exacta; con 12.820 millones de parámetros en BF16 los pesos del DiT ocupan aproximadamente 25,6 GB, por lo que la inferencia en BF16 requiere GPU de 24-32 GB o más, sumando VAE y text encoder Qwen3-VL-4B.
+- Las cuantizaciones GGUF permiten reducir la huella de VRAM; el repositorio no detalla los niveles Q disponibles ni sus tamaños.
+- GPU recomendadas: no disponible en la información; por tamaño de pesos, encajan A100, H100, RTX 4090 (24 GB con cuantización) y GPUs de 32 GB o más en BF16.
+- Opciones de despliegue: ComfyUI con ComfyUI-GGUF (City96); no se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un DiT).
 - Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| PornMaster Krea2 V2.5 | no disponible | no aplica | sin benchmarks | other | Hugging Face (0 descargas) y CivitAI |
-| Krea-2-Turbo (base) | no disponible | no aplica | no disponible en esta ficha | no disponible | Hugging Face (krea/Krea-2-Turbo) |
-| Otras versiones PornMaster (v3.1, v4, v5) | no disponible | no aplica | sin benchmarks | other | CivitAI |
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| PornMaster Krea2 V2.5 | 12.820 M (DiT) | no aplica | other | Fine-tune NSFW de Krea-2-Turbo, solo pesos DiT |
+| Krea-2-Turbo (base) | no disponible | no aplica | no disponible | Modelo base oficial; sin fine-tune NSFW |
+| PornMaster Krea2 V4 / V5 | no disponible | no aplica | other | Versiones posteriores del mismo autor; V5 con mejor compatibilidad de LoRAs |
 
-La comparativa se limita al modelo base y a las versiones hermanas del mismo autor; no se dispone de datos de benchmarks ni de especificaciones de parametros para establecer comparaciones cuantitativas con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contenido para adultos: el modelo esta marcado como `not-for-all-audiences` y genera contenido NSFW sin censura; su uso exige verificacion de edad y cumplimiento legal en la jurisdiccion correspondiente.
-- Licencia `other` no estandar: no se detallan los terminos; es imprescindible revisar la licencia del modelo base Krea-2-Turbo y las condiciones de CivitAI antes de cualquier uso comercial.
-- Solo ingles: los prompts deben redactarse en ingles.
-- Riesgo de alucinacion y artefactos: como todo modelo de difusion, puede producir anatomia incorrecta, artefactos y resultados no deseados; el autor menciona aparicion aleatoria de liquido en versiones anteriores, mitigada en v5.
-- Repositorio incompleto para inferencia: solo contiene pesos DiT; requiere VAE, text encoder (Qwen 3 VL 4B abliterado) y runtime ComfyUI-GGUF.
-- Sin datos de entrenamiento ni benchmarks: no es posible evaluar sesgos, calidad objetiva ni reproducibilidad.
-- Reputacion nula en Hugging Face: 0 descargas y 0 likes en el momento de la consulta; el modelo se distribuye principalmente via CivitAI.
-- Fecha de creacion registrada en 2026-12-19, posterior a la fecha habitual de consulta; conviene verificar la integridad y procedencia de los pesos.
+- Contenido NSFW y para adultos: el repositorio está etiquetado como "not-for-all-audiences" y "uncensored"; no debe desplegarse en entornos sin control de edad.
+- Licencia "other": las condiciones exactas no están detalladas en la información disponible; hay que revisar la licencia del modelo base Krea-2-Turbo antes de uso comercial.
+- Solo se distribuyen pesos DiT: sin VAE ni text encoder no es funcional por sí solo; requiere descargar módulos adicionales.
+- Idioma: solo inglés en los metadatos; el comportamiento con prompts en otros idiomas no está documentado.
+- Riesgo de sesgos y de contenido no deseado: el autor menciona que versiones posteriores reducen la aparición aleatoria de líquidos, lo que sugiere que en V2.5 puede ocurrir con más frecuencia.
+- Versión antigua: el autor recomienda V4 o V5 para nuevos proyectos; V2.5 tiene menos compatibilidad con LoRAs que V5.
+- Sin benchmarks publicados: no hay métricas objetivas de calidad o fidelidad frente al base.
+- Riesgo de alucinación visual: como todo modelo de difusión, puede generar anatomía incorrecta o artefactos; no hay evaluación cuantitativa disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/HuginnAI/PornMaster-Krea2-V2.5-by-iamddtla
-- CivitAI (modelo original): https://civitai.red/models/2735032/pornmaster-krea2?modelVersionId=3171380
+- Modelo base: https://huggingface.co/krea/Krea-2-Turbo
+- Fuente original en CivitAI: https://civitai.red/models/2735032/pornmaster-krea2?modelVersionId=3171380
 - VAE (Comfy-Org): https://huggingface.co/Comfy-Org/Krea-2/tree/main/vae
-- Text encoder (Qwen 3 VL 4B Heretic, DreamFast): https://huggingface.co/DreamFast/Qwen3-VL-4b-Heretic-ComfyUI/tree/main
+- Text encoder Qwen3-VL-4B heretic (DreamFast): https://huggingface.co/DreamFast/Qwen3-VL-4b-Heretic-ComfyUI/tree/main
 - ComfyUI-GGUF (City96): https://github.com/city96/ComfyUI-GGUF
 - Workflow T2I: https://civitai.red/models/2755986/pornmaster-krea2-turbo-t2i-workflow?modelVersionId=3101062
 - Workflow i2i: https://civitai.red/models/2787374/pornmaster-krea2-i2i-workflow
 - ComfyUI-NO8D-controls: https://github.com/no8d/ComfyUI-NO8D-controls
-- Articulo sobre control de zoom: https://civitai.red/articles/32410/controlling-zoom-with-words-alone
+- Articulo sobre zoom con prompts: https://civitai.red/articles/32410/controlling-zoom-with-words-alone
+- Nueva version (V4): https://huggingface.co/HuginnAI/PornMaster-Krea2-V4-by-iamddtla

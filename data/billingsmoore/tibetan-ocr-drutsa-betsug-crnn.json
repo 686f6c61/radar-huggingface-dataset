@@ -1,0 +1,76 @@
+{
+  "schema": 2,
+  "id": "billingsmoore/tibetan-ocr-drutsa-betsug-crnn",
+  "slug": "billingsmoore-tibetan-ocr-drutsa-betsug-crnn",
+  "author": "billingsmoore",
+  "url": "https://huggingface.co/billingsmoore/tibetan-ocr-drutsa-betsug-crnn",
+  "created_at": "2026-12-21T19:51:38.000Z",
+  "updated_at": "2026-12-22T16:58:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "pytorch",
+  "languages": [
+    "bo"
+  ],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "ocr",
+    "image-to-text",
+    "tibetan",
+    "low-resource",
+    "ctc",
+    "optical-character-recognition",
+    "benchmark",
+    "research",
+    "bo",
+    "dataset:openpecha/OCR-Drutsa",
+    "dataset:openpecha/OCR-Betsug",
+    "arxiv:2611.21303",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8787870,
+  "parameters_human": "8.8M",
+  "storage_bytes": 70316168,
+  "storage_human": "70 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "CER",
+      "value": 0.0332
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "SER",
+      "value": 0.0522
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "BoTok-SWER",
+      "value": 0.075
+    }
+  ],
+  "sources": []
+}

@@ -2,99 +2,110 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-GEMQ-GGUF es un conjunto de cuantizaciones GGUF de precisión mixta (por debajo de 3,5 bits de media) del modelo Meta Muse-Glimmer-30B, con 27.854.794.240 parámetros y 52 capas densas. Lo publica el usuario jatterg en Hugging Face bajo licencia Apache 2.0, partiendo del repositorio base `meta-models/Muse-Glimmer-30B-GGUF`. Su objetivo es permitir la inferencia de un modelo de casi 28.000 millones de parámetros en GPU de 6 GB de VRAM (por ejemplo, GTX 1660 Ti, Turing SM75) combinadas con 16 GB de RAM del sistema, usando `llama.cpp` con FlashAttention cuantizada y caché KV en `q4_0`.
+Muse-Glimmer-30B-GEMQ-GGUF es una colección de cuantizaciones GGUF de precisión mixta (sub-3,5 bits) del modelo Meta Muse-Glimmer-30B (27.854.794.240 parámetros, 52 capas densas), publicada por el usuario jatterg. El objetivo declarado es reducir el peso del modelo de los 15,59 GiB del `Q4_K_M` oficial a entre 8,79 y 11,35 GiB, de modo que pueda ejecutarse en GPUs de 6 GB de VRAM (por ejemplo, GTX 1660 Ti, Turing SM75) combinadas con 16 GB de RAM del sistema mediante descarga parcial de capas (`-ngl`) y caché KV cuantizada (`q4_0`).
 
-La propuesta técnica combina una matriz de importancia (imatrix) calibrada con 150 fragmentos de dominios diversos (prosa, matemáticas, código y JSON/herramientas) con una asignación de precisión ponderada por sensibilidad inspirada en GEMQ, que resuelve un problema de optimización de presupuesto de distorsión a partir de la cabecera GGUF. El resultado son tres ficheros de 8,79 a 11,35 GiB que reducen el tamaño entre un 27,2 % y un 43,6 % respecto al `Q4_K_M` oficial (15,59 GiB), a cambio de una pérdida de coincidencia top-p del 10 % al 20 %.
+La relevancia práctica radica en el método de cuantización: un `imatrix` calibrado con 150 fragmentos de cuatro dominios (prosa, matemáticas/razonamiento, código Python/CUDA y JSON/tool-calls) y una asignación de precisión mixta por capas guiada por sensibilidad (`GEMQ`), que preserva `norm` en F16, `output`/`token_embd` en Q4_K, capas de borde en Q4_K/IQ3_XS, `attn` en IQ4_XS y `ffn_down` en IQ3_XS, mientras comprime `ffn_up`/`ffn_gate` a IQ2_S/IQ2_XXS.
 
-El interés actual radica en que demuestra que un modelo denso de ~28B puede servirse en hardware consumer antiguo con una degradación medible y acotada, y con ganancias de velocidad de decodificación de 1,34× a 1,66× frente al baseline de 4 bits. El repositorio incluye además el corpus de calibración, la imatrix, un informe técnico y scripts de cuantización y despliegue híbrido.
+Se distribuye bajo licencia Apache-2.0 en el repositorio, aunque los pesos cuantizados son derivados del modelo base y quedan sujetos a la licencia de este. El repositorio ocupa 32,5 GB e incluye los tres GGUF, la matriz de importancia, el corpus de calibración, un informe técnico y scripts de cuantización e inferencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 52 capas (según model card del cuantizador) |
-| Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8192 tokens en la configuración verificada de despliegue |
-| Tipos de cuantizacion | GGUF de precisión mixta: `F16` (norm), `Q4_K` (output, token_embd, capas de borde), `IQ4_XS` (atención), `IQ3_XS` (ffn_down y capas de borde), `IQ2_S`/`IQ2_XXS` (ffn_up y ffn_gate); caché KV `q4_0` |
+| Arquitectura | Transformer denso, 52 capas (según la model card); detalles de atención no disponibles |
+| Parametros totales | 27.854.794.240 (27,85B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8192 tokens (configuración usada en los benchmarks y en el quickstart) |
+| Tipos de cuantizacion | Precisión mixta sub-3,5 bits: F16 (`norm`), Q4_K (`output`/`token_embd`, capas de borde), IQ4_XS (`attn`), IQ3_XS (`ffn_down`, capas de borde), IQ2_S/IQ2_XXS (`ffn_up`/`ffn_gate`). Tres variantes: 2,71 BPW, 3,10 BPW y 3,50 BPW |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 (repositorio); pesos derivados sujetos a la licencia de `meta-models/Muse-Glimmer-30B-GGUF` |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Meta Muse-Glimmer-30B, un transformer denso de 52 capas y 27,85B de parámetros. No se dispone de información sobre el dataset de entrenamiento, el número de tokens, la composición de datos ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo base es un transformer denso de 52 capas y 27,85B de parámetros. La model card no documenta datos de entrenamiento del modelo original (número de tokens, composición del dataset, RLHF/DPO), por lo que esa información no está disponible.
 
-La innovación de esta publicación reside en el proceso de cuantización, no en el entrenamiento. Se aplican dos etapas: primero, una calibración con imatrix de 150 fragmentos (416 KiB) que mezcla prosa de `Salesforce/wikitext`, matemáticas y razonamiento de `openai/gsm8k`, código Python/CUDA de `bigcode/humanevalpack` y prompts estructurados de JSON y llamadas a herramientas. Segundo, una asignación de precisión mixta ponderada por sensibilidad (enfoque GEMQ) que resuelve un problema de optimización convexa del presupuesto de distorsión directamente desde la cabecera GGUF mediante `scripts/gemq_allocator.py`. Las normas se mantienen en `F16`, las capas de borde y la atención conservan mayor precisión (`Q4_K`, `IQ4_XS`), y los bloques `ffn_up`/`ffn_gate`, los más numerosos, se comprimen a `IQ2_S` o `IQ2_XXS`. El despliegue recomendado activa FlashAttention y caché KV cuantizada en `q4_0` para reducir el consumo de VRAM.
+La innovación de esta publicación es el proceso de cuantización, no la arquitectura. Se aplica un `imatrix` calibrado con 150 fragmentos de 416 KiB que mezclan `Salesforce/wikitext` (prosa), `openai/gsm8k` (matemáticas y razonamiento), `bigcode/humanevalpack` (código Python/CUDA) y prompts estructurados de JSON/tool-calls. Sobre esa matriz se resuelve un problema de optimización convexa de presupuesto de distorsión (`scripts/gemq_allocator.py`) que asigna bits por tensor según su sensibilidad, inspirado en GEMQ y MoEQuant. El resultado son tres variantes con 2,71, 3,10 y 3,50 bits por peso (BPW) medio, frente a los 4,81 BPW del `Q4_K_M` de referencia.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y matemáticas: la imatrix de calibración incluye `gsm8k`, lo que sugiere soporte razonable para problemas aritméticos y de razonamiento paso a paso.
-- Generación de código: calibración con `humanevalpack` en Python y CUDA.
-- Soporte de prompts estructurados y llamadas a herramientas: la calibración incluye JSON y tool-call prompts, y el servidor expone una API compatible con OpenAI (`/v1/chat/completions`).
-- Contexto de 8192 tokens en la configuración verificada.
-- Capacidades multilingües: no disponible.
-- No se documentan modos de razonamiento extendido, visión ni audio.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y matemáticas: el corpus de calibración incluye GSM8K, lo que sugiere soporte para tareas aritméticas y de razonamiento multi-paso, aunque no hay evaluación publicada específica.
+- Generación de código: calibrado con HumanEvalPack (Python/CUDA).
+- Soporte de tool calling y salidas JSON estructuradas: el `imatrix` incluye prompts de tool-call y JSON, y la model card menciona el formato de chat de la API OpenAI-compatible de `llama-server`.
+- Servido mediante API compatible con OpenAI (`/v1/chat/completions`) y cliente Python de streaming sin dependencias (`scripts/infer.py`).
+- Capacidades multilingües: no disponibles (el campo de idiomas del Hub está vacío).
+- No se documentan capacidades de visión, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional local en equipos con GPU de 6 GB: con `muse-hybrid-10.5G.gguf`, `-ngl 22`, `-ctk q4_0`, `-ctv q4_0` y `-fa on`, el modelo consume un pico de 5.100 MiB de VRAM y puede atender conversaciones multi-turno de hasta 8192 tokens en una GTX 1660 Ti o RTX 2060.
-- Servidor de API compatible con OpenAI en estaciones de trabajo modestas: `llama-server` expone `/v1/chat/completions`, lo que permite sustituir llamadas a APIs en la nube por inferencia local sin cambiar el código cliente.
-- Generación de código asistida en entornos sin GPU dedicada: la calibración con `humanevalpack` favorece la calidad en Python y CUDA, y el modo híbrido (GPU + RAM) mantiene el modelo operativo con 16 GB de RAM del sistema.
-- Prototipado de agentes y flujos con tool calling: el modelo se calibró con prompts JSON y de llamada a herramientas, y la API compatible con OpenAI facilita integrarlo en frameworks de agentes que esperan ese esquema.
-- Evaluación de técnicas de cuantización extrema: el repositorio incluye `muse_imatrix.dat`, `calibration_balanced.txt`, `REPORT.md` y `scripts/`, lo que permite reproducir la calibración, repetir barridos de calidad y comparar asignaciones de precisión.
-- Despliegue en servidores con GPU de 12–24 GB para mayor rendimiento: con `-ngl 99` en una RTX 4090 se alcanzan 76,71 tok/s de decodificación con el fichero de 10,07 GiB, útil para aplicaciones interactivas con baja latencia percibida.
-- Razonamiento matemático de uso general en local: los datos de calibración incluyen `gsm8k`, por lo que el modelo es adecuado para resolver problemas aritméticos en entornos con requisitos de privacidad de datos.
+- Inferencia local en equipos con GPU de gama de entrada: con `muse-hybrid-10.5G.gguf`, `-ngl 22`, caché KV `q4_0` y FlashAttention, el pico de VRAM medido es de 5.100 MiB, lo que permite ejecutar un modelo de 27,85B en una GTX 1660 Ti (6 GB) con más de 1 GiB de margen y 16 GB de RAM del sistema.
+- Servicio de chat en un servidor con GPU de 12-24 GB: con `-ngl 99` el modelo cabe completo en una RTX 3060 12 GB, 3090 o 4090; en la RTX 4090 se midieron 76,71 tok/s de decodificación con la variante de 10,07 GiB.
+- Asistentes de código en local: el calibrado con HumanEvalPack y el soporte de tool calling permiten integrarlo en flujos de autocompletado o revisión de código sin enviar datos a la nube.
+- Prototipado de agentes con salida JSON: la calibración con prompts de tool-call y el servidor compatible con OpenAI facilitan conectar el modelo a frameworks de agentes que esperan `/v1/chat/completions`.
+- Evaluación comparativa de técnicas de cuantización: el repositorio incluye `muse_imatrix.dat`, `calibration_balanced.txt`, `REPORT.md` y scripts de barrido, útiles para reproducir el estudio de compromiso calidad/velocidad entre 2,71 y 3,50 BPW.
+- Despliegue en entornos con restricciones de memoria: la variante de 8,79 GiB (`muse-hybrid-9.0G.gguf`) reduce el peso un 43,6 % respecto al `Q4_K_M` y alcanza 87,00 tok/s en RTX 4090, a costa de retener el 79,96 % de la masa top-p.
+- Chat interactivo por línea de comandos: `python3 scripts/infer.py --auto-serve --chat` levanta el servidor y abre una sesión de chat sin dependencias externas.
 
 ## Benchmarks y rendimiento
 
-Evaluación del cuantizador en NVIDIA GeForce RTX 4090 (CUDA 13.0), `llama.cpp` 1.2.0-dev con FlashAttention activado, 30 fragmentos × 512 tokens (15.360 tokens), frente al baseline oficial `Q4_K_M` de 15,59 GiB:
+Mediciones del autor en NVIDIA GeForce RTX 4090 (CUDA 13.0), `llama.cpp` 1.2.0-dev (`CUDA_ARCHS=75;89`, FlashAttention activado), 30 fragmentos × 512 tokens (15.360 tokens), frente al `Q4_K_M` oficial de 15,59 GiB:
 
-| Fichero | Tamano (GiB) | Reduccion vs. base | BPW medio | Coincidencia top-p (%) | Delta p medio (%) | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Aceleracion |
+| Fichero | Tamano (GiB) | vs. base | BPW medio | Top-p igual (%) | Delta p medio (%) | Prefill pp512 (tok/s) | Decode tg128 (tok/s) | Aceleracion |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Baseline `Q4_K_M` | 15,59 | — | 4,81 | 100,00 | 0,000 | 3.758,58 | 52,51 | 1,00× |
-| `muse-hybrid-11.5G.gguf` | 11,35 | -27,2 | 3,50 | 89,88 | -1,341 | 3.698,89 | 70,31 | 1,34× |
-| `muse-hybrid-10.5G.gguf` (recomendado) | 10,07 | -35,4 | 3,10 | 85,52 | -2,982 | 3.392,48 | 76,71 | 1,46× |
-| `muse-hybrid-9.0G.gguf` | 8,79 | -43,6 | 2,71 | 79,96 | -5,583 | 3.064,28 | 87,00 | 1,66× |
+| `Q4_K_M` (base) | 15,59 | — | 4,81 | 100,00 | 0,000 | 3.758,58 | 52,51 | 1,00x |
+| `muse-hybrid-11.5G.gguf` | 11,35 | -27,2 % | 3,50 | 89,88 | -1,341 | 3.698,89 | 70,31 | 1,34x |
+| `muse-hybrid-10.5G.gguf` (recomendado) | 10,07 | -35,4 % | 3,10 | 85,52 | -2,982 | 3.392,48 | 76,71 | 1,46x |
+| `muse-hybrid-9.0G.gguf` | 8,79 | -43,6 % | 2,71 | 79,96 | -5,583 | 3.064,28 | 87,00 | 1,66x |
 
-Verificación de servicio híbrido con 6 GB de VRAM (`muse-hybrid-10.5G.gguf`, contexto 8192, `-ngl 22 -ctk q4_0 -ctv q4_0 -fa on`): pico de VRAM de 5.100 MiB (4,98 GiB), prefill `pp512` de 612,25 tok/s y decodificación `tg128` de 4,64 tok/s con `-t 14`.
+Verificación de servido híbrido con 6 GB de VRAM (`muse-hybrid-10.5G.gguf`, contexto 8192, `-ngl 22 -ctk q4_0 -ctv q4_0 -fa on`): pico de VRAM de 5.100 MiB (4,98 GiB); con `-t 14`, 612,25 tok/s de prefill y 4,64 tok/s de decodificación.
 
-No se han publicado resultados de benchmarks de calidad estándar (MMLU, HumanEval, GSM8K) en la información disponible; la única métrica de calidad es la coincidencia top-p frente al baseline de 4 bits.
+No se han publicado resultados de benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K) en la información disponible; las métricas anteriores miden fidelidad de distribución y velocidad, no exactitud.
 
 ## Requisitos de hardware
 
-- VRAM para inferencia: 4,98 GiB de pico en modo híbrido con `muse-hybrid-10.5G.gguf`, contexto 8192, `-ngl 22` y caché KV `q4_0`; en modo GPU completa, el fichero de 10,07 GiB requiere al menos 12 GB de VRAM.
-- GPU verificadas: GTX 1660 Ti (6 GB, SM75) en modo híbrido; RTX 2060 y RTX 3060 en modo híbrido; RTX 3060 12 GB, RTX 3090 y RTX 4090 en modo GPU completa.
-- Cabe en GPU consumer: sí, en tarjetas de 6 GB con 16 GB de RAM del sistema (modo híbrido) y en tarjetas de 12–24 GB en modo GPU completa.
-- Opciones de despliegue: `llama.cpp` (`llama-server` con API compatible con OpenAI, y `llama-cli`); el formato GGUF es también compatible con Ollama y otros frontends basados en llama.cpp. No se mencionan vLLM ni TGI.
-- Latencia y throughput: en RTX 4090 con GPU completa, 76,71 tok/s de decodificación y 3.392,48 tok/s de prefill con el fichero de 10,07 GiB; en modo híbrido sobre GTX 1660 Ti, 4,64 tok/s de decodificación y 612,25 tok/s de prefill.
+- VRAM para servido híbrido: 5.100 MiB de pico con `muse-hybrid-10.5G.gguf`, `-ngl 22`, caché KV `q4_0` y contexto de 8192, más 16 GB de RAM del sistema.
+- VRAM para servido completo en GPU: entre 12 y 24 GB según variante y contexto; el autor cita RTX 3060 12 GB, RTX 3090 y RTX 4090 con `-ngl 99`.
+- GPU de consumo compatibles: GTX 1660 Ti (6 GB, SM75), RTX 2060, RTX 3060; el binario se compiló con `CUDA_ARCHS=75;89`.
+- Despliegue: `llama.cpp` (`llama-server`, con `-fa on`, `-ctk q4_0`, `-ctv q4_0`), cliente Python `scripts/infer.py`; no se mencionan vLLM, TGI ni Ollama.
+- Rendimiento: 76,71 tok/s de decodificación y 3.392,48 tok/s de prefill en RTX 4090 con la variante recomendada; 4,64 tok/s de decodificación en configuración híbrida con 14 hilos de CPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-30B-GEMQ `muse-hybrid-10.5G` | 27,85B (denso) | 8192 (verificado) | 85,52 % top-p vs. Q4_K_M; 76,71 tok/s en RTX 4090 | Apache 2.0 | Hugging Face (GGUF) |
-| Muse-Glimmer-30B `Q4_K_M` (baseline oficial) | 27,85B (denso) | No disponible | 100 % top-p de referencia; 52,51 tok/s en RTX 4090 | Apache 2.0 | Hugging Face (GGUF, 15,59 GiB) |
-| Muse-Glimmer-30B-GEMQ `muse-hybrid-9.0G` | 27,85B (denso) | 8192 (verificado) | 79,96 % top-p; 87,00 tok/s en RTX 4090 | Apache 2.0 | Hugging Face (GGUF, 8,79 GiB) |
-| Otros modelos de ~30B en GGUF | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La comparativa se limita a las variantes del mismo modelo base publicadas en este repositorio; no se dispone de datos de modelos de otros autores en la información proporcionada.
+| `muse-hybrid-10.5G.gguf` (esta ficha) | 27,85B | 8192 | GGUF, 10,07 GiB, 3,10 BPW | Apache-2.0 (repo) | 85,52 % top-p, 76,71 tok/s en RTX 4090 |
+| `Q4_K_M` de `meta-models/Muse-Glimmer-30B-GGUF` | 27,85B | No disponible | GGUF, 15,59 GiB, 4,81 BPW | La del modelo base | Referencia de calidad; 52,51 tok/s en RTX 4090 |
+| `muse-hybrid-9.0G.gguf` | 27,85B | 8192 | GGUF, 8,79 GiB, 2,71 BPW | Apache-2.0 (repo) | 79,96 % top-p, 87,00 tok/s en RTX 4090 |
+| Otras alternativas de 30B cuantizadas | No disponible | No disponible | No disponible | No disponible | No hay datos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- La cuantización por debajo de 3,5 bits introduce degradación medible: el fichero recomendado pierde un 14,48 % de coincidencia top-p y tiene un delta p medio de -2,982 % frente al `Q4_K_M`; el de 9,0 GiB baja al 79,96 % de coincidencia top-p.
-- La calidad se ha evaluado únicamente con una métrica de divergencia de distribución (top-p y delta p), no con benchmarks de tareas (MMLU, HumanEval, GSM8K); el impacto real en tareas concretas no está cuantificado.
-- El modo híbrido con 6 GB de VRAM ofrece solo 4,64 tok/s de decodificación, lo que limita su uso a aplicaciones no interactivas o de baja exigencia de latencia.
-- El contexto verificado es de 8192 tokens; no se documenta soporte para contextos mayores ni el comportamiento de la calidad con secuencias más largas.
-- No se dispone de información sobre idiomas soportados, sesgos conocidos ni riesgos específicos de alucinación del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `meta-models/Muse-Glimmer-30B-GGUF` por si impusieran restricciones adicionales.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria independiente de los resultados publicados.
-- Los scripts y la imatrix incluidos deben revisarse antes de ejecutarlos en producción, ya que provienen de un tercero no verificado.
+- Las métricas publicadas (top-p igual, delta p medio) miden fidelidad respecto al `Q4_K_M`, no exactitud en tareas; no hay evaluación en MMLU, HumanEval ni GSM8K, por lo que el impacto real de bajar a 2,71 BPW sobre razonamiento y código es desconocido.
+- La variante de 8,79 GiB retiene solo el 79,96 % de la masa top-p con un delta p medio de -5,583 %; el autor recomienda la de 10,07 GiB como compromiso.
+- El rendimiento en configuración híbrida cae a 4,64 tok/s de decodificación, insuficiente para uso interactivo fluido.
+- El campo de idiomas del Hub está vacío y la model card no documenta cobertura multilingüe; no se debe asumir buen rendimiento fuera del inglés.
+- Los pesos cuantizados son derivados de `meta-models/Muse-Glimmer-30B-GGUF` y quedan sujetos a la licencia del modelo base, no solo a la Apache-2.0 del repositorio; conviene verificar los términos del upstream antes de uso comercial.
+- La cuantización sub-3,5 bits con `IQ2_S`/`IQ2_XXS` en los tensores FFN puede degradar tareas sensibles a precisión numérica; se recomienda validar en el dominio de uso concreto.
+- Los benchmarks se midieron con `llama.cpp` 1.2.0-dev, CUDA 13.0 y FlashAttention activado; otros backends o versiones pueden dar cifras distintas.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual del modelo base ni de las variantes cuantizadas.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jatterg/Muse-Glimmer-30B-GEMQ-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF
-- Ficheros incluidos en el repositorio: `muse-hybrid-10.5G.gguf`, `muse-hybrid-11.5G.gguf`, `muse-hybrid-9.0G.gguf`, `muse_imatrix.dat`, `calibration_balanced.txt`, `REPORT.md`, `scripts/gemq_allocator.py`
-- No se han encontrado papers, blogs, demos ni repositorios adicionales en la información disponible.
+- Motor de referencia: https://github.com/meta-models/muse-inference
+- Runtime y cuantizador: https://github.com/ggml-org/llama.cpp
+- Dataset de calibración (prosa): https://huggingface.co/datasets/Salesforce/wikitext
+- Dataset de calibración (matemáticas): https://huggingface.co/datasets/openai/gsm8k
+- Dataset de calibración (código): https://huggingface.co/datasets/bigcode/humanevalpack
+- GPTQ: https://arxiv.org/abs/2210.17323
+- AWQ: https://arxiv.org/abs/2306.00978
+- QuIP#: https://arxiv.org/abs/2402.04396
+- QuaRot: https://arxiv.org/abs/2404.00456
+- SpinQuant: https://arxiv.org/abs/2405.16406
+- MoEQuant: https://arxiv.org/abs/2505.03804
+- MxMoE: https://arxiv.org/abs/2505.05799
+- EAQuant: https://arxiv.org/abs/2506.13329
+- KVmix: https://arxiv.org/abs/2506.08018
+- MixKVQ: https://arxiv.org/abs/2512.19206

@@ -2,98 +2,100 @@
 
 ## Resumen
 
-Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) dispersa desarrollado por Qwen, con capacidad para procesar texto e imágenes y una ventana de contexto nativa de 1.048.576 tokens. El modelo combina 35.000 millones de parámetros en el cuerpo, con 8 de 256 expertos enrutados más un experto compartido activos por token, una capa de predicción multi-token (MTP) de 0,86B y una tabla de embeddings por capa (PLE) de 20,5B valores. La arquitectura `qwen4exp` consta de 40 capas con atención completa en cada cuarta capa.
+Qwen4-35B-A3B es un modelo de mezcla de expertos (MoE) dispersa de Qwen que procesa texto e imagenes y ofrece una ventana de contexto nativa de 1.048.576 tokens. Esta ficha corresponde a la cuantizacion GGUF publicada por bitlamas, orientada a llama.cpp y con especial atencion a equipos AMD Strix Halo con 128 GB de memoria unificada (Ryzen AI MAX+ 395 y Radeon 8060S) bajo Windows 11.
 
-La ficha que nos ocupa es una cuantización GGUF realizada por bitlamas, orientada a equipos con memoria unificada (concretamente un AMD Strix Halo con 128 GB de DDR5 y GPU Radeon 8060S bajo Windows 11). El objetivo es ofrecer un rendimiento alto sin sacrificar la ventana de contexto de 1M de tokens, algo crítico en tareas agénticas y de análisis de documentos extensos.
+El modelo combina 35B de parametros en el cuerpo con 8 de 256 expertos enrutados mas un experto compartido activo por token, una capa de prediccion multi-token (MTP) de 0,86B y una tabla de embeddings por capa (PLE) de 20,5B valores que llama.cpp mantiene en RAM del host. La arquitectura qwen4exp tiene 40 capas con atencion completa en cada cuarta capa.
 
-Su relevancia radica en que demuestra que un modelo MoE de 35B con contexto de 1M y visión puede ejecutarse en hardware de consumo de gama alta con memoria unificada, mediante cuantizaciones optimizadas con matriz de importancia (imatrix) y despliegue con llama.cpp.
+La relevancia de esta publicacion radica en que ofrece cinco cuantizaciones por debajo de Q8_0 con una matriz de importancia propia, mediciones de calidad (KLD frente a BF16), memoria y velocidad en Windows, y recetas concretas para ejecutar el modelo a 1M de contexto en hardware de consumo de gama alta con memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | qwen4exp (MoE dispersa, 40 capas, atención completa cada 4 capas) |
-| Parametros totales | 35B en el cuerpo + 0,86B (capa MTP) + 20,5B valores en tabla PLE |
-| Parametros activos | 8 de 256 expertos enrutados + 1 experto compartido por token |
-| Longitud de contexto | 1.048.576 tokens nativa (KV cache de 25,0 KiB por token a f16; 25 GiB a 1M) |
-| Tipos de cuantizacion | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL y tres cuantizaciones más pequeñas; tabla PLE en Q8_0 (Q8_0/Q6_K_XL), Q5_1 (Q5_K_XL) o IQ4_NL (las tres menores) |
+| Arquitectura | qwen4exp, MoE dispersa, 40 capas, atencion completa en cada cuarta capa |
+| Parametros totales | 35B en el cuerpo (metadatos del Hub: 56.376.690.560 parametros de pesos completos) |
+| Parametros activos | 8 de 256 expertos enrutados mas un experto compartido por token; capa MTP de 0,86B |
+| Longitud de contexto | 1.048.576 tokens nativos; cache KV de 25,0 KiB por token en f16 (25 GiB a 1M) |
+| Tipos de cuantizacion | Q8_0, Q6_K_XL, Q5_K_XL, Q4_K_XL y tres cuantizaciones mas pequenas (IQ4_NL en la tabla PLE); proyector mmproj en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector multimodal `mmproj-Qwen4-35B-A3B-Q8_0.gguf` |
+| Formato de pesos | GGUF (llama.cpp), con proyector multimodal mmproj-Qwen4-35B-A3B-Q8_0.gguf |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura de mezcla de expertos dispersa (`qwen4exp`) con 40 capas, donde la atención completa se aplica en cada cuarta capa. Cada token activa 8 de 256 expertos enrutados más un experto compartido, lo que mantiene un coste de cómputo reducido pese a los 35B parámetros totales. Incluye una capa de predicción multi-token (MTP) de 0,86B parámetros y una tabla de embeddings por capa (PLE) de 20,5B valores que llama.cpp mantiene en RAM del host. El modelo acepta texto e imágenes mediante un proyector multimodal (`mmproj-Qwen4-35B-A3B-Q8_0.gguf`).
+Qwen4-35B-A3B es un transformer de mezcla de expertos dispersa con 40 capas y atencion completa aplicada en cada cuarta capa. Por token se activan 8 de los 256 expertos enrutados ademas de un experto compartido. Incluye una capa de prediccion multi-token (MTP) de 0,86B parametros, utilizada para decodificacion especulativa, y una tabla de embeddings por capa (PLE) de 20,5B valores que en llama.cpp reside en RAM del host y se lee por filas segun los tokens lo requieren.
 
-Las cuantizaciones de esta ficha se generaron con llama.cpp release b13017 y b13323, a partir del GGUF BF16 de bartowski, aplicando una matriz de importancia propia y una receta de tipos de tensor que mantiene los tensores no-expertos en Q8_0 o superior. Se incorporó la capa MTP de unsloth. El autor aplicó un parche que hace que los productos matriciales por lotes acumulen en FP32 y desactiva la ruta int8 de matrices cooperativas. Los datos de entrenamiento originales (número de tokens, composición del dataset, RLHF/DPO) no están disponibles en la información proporcionada.
+El autor de la cuantizacion genero las cinco variantes mas pequenas a partir del GGUF BF16 de bartowski usando su propia matriz de importancia y una receta unica de tipos de tensor, manteniendo los tensores no expertos en Q8_0 o superior e injertando la capa MTP de unsloth. El shard 2 de cada cuantizacion contiene la tabla PLE: Q8_0 en Q8_0 y Q6_K_XL, Q5_1 en Q5_K_XL e IQ4_NL en las tres cuantizaciones menores. Las mediciones se realizaron con llama.cpp b13323 y un parche propio que acumula los productos matriciales por lotes en FP32 y desactiva la ruta int8 de matrices cooperativas. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens ni si hubo RLHF o DPO en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento con niveles de esfuerzo configurables mediante `reasoning_effort` en `chat_template_kwargs`: `xhigh`, `high` (por defecto), `low` u `off`.
-- Procesamiento de imágenes y texto (pipeline `image-text-to-text`).
-- Codificación y trabajo agéntico con herramientas y archivos, según las pruebas del autor.
-- Soporte de tool calling / function calling (etiqueta `tool-calling`).
-- Contexto largo nativo de 1M de tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
-- Decodificación especulativa mediante `ngram-mod` drafting, y opción de drafting con la capa MTP (`draft-mtp` de llama.cpp, probado con 128 tokens en las cinco cuantizaciones menores).
-- Capacidades multilingües: no disponible en la información proporcionada.
+- Generacion de texto y razonamiento con niveles de esfuerzo configurables mediante `reasoning_effort` en `chat_template_kwargs`: `xhigh`, `high` (por defecto), `low` u `off`.
+- Procesamiento de imagenes y texto (pipeline image-text-to-text) a traves del proyector `mmproj-Qwen4-35B-A3B-Q8_0.gguf`.
+- Soporte de tool calling y function calling, con enfasis del autor en tareas agenticas con herramientas y ficheros.
+- Contexto nativo de 1M tokens, adecuado para tareas de codigo y agentes sobre repositorios extensos.
+- Decodificacion especulativa mediante drafting ngram-mod y soporte de la capa MTP con `draft-mtp` en llama.cpp.
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Análisis de repositorios completos: con 1M de tokens de contexto, el modelo puede ingerir un codebase extenso y responder preguntas sobre arquitectura, dependencias o refactorizaciones sin fragmentar el contexto.
-- Asistentes de programación agénticos: el soporte de tool calling y el modo de razonamiento configurable permiten integrarlo en bucles de edición de archivos, ejecución de tests y corrección iterativa.
-- Procesamiento de documentos largos con imágenes: informes, contratos o papers con figuras y tablas pueden analizarse en una sola pasada gracias a la ventana de 1M y al proyector multimodal.
-- Atención al cliente multi-turno: la ventana de 1M tokens permite mantener historiales de conversación muy largos sin truncamiento, con niveles de razonamiento ajustables según la complejidad de la consulta.
-- Despliegue local en estaciones de trabajo con memoria unificada: las cuantizaciones Q4_K_XL y Q5_K_XL caben en un Strix Halo de 128 GB con contexto completo, lo que permite ejecutar el modelo en local sin GPU dedicada de datacenter.
-- Extracción estructurada y agentes de automatización: el tool calling y el modo `reasoning_effort` permiten orquestar llamadas a APIs y pipelines de datos con control del coste de razonamiento.
-- Evaluación comparativa de cuantizaciones: el repo incluye métricas KLD frente a BF16 y ratios de velocidad, útil para equipos que necesitan elegir el equilibrio calidad/memoria/velocidad en su hardware.
+- Atencion al cliente automatizada: el modelo puede mantener conversaciones multi-turno con contexto muy largo gracias a su ventana de 1.048.576 tokens, lo que permite incluir historial extenso y documentacion de producto sin truncar.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para revision de cambios, generacion de pruebas o refactorizacion asistida sobre repositorios completos.
+- Agentes autonomos con acceso a ficheros: el autor lo describe como competente en trabajo agentico con herramientas y ficheros, por lo que encaja en flujos de edicion de codigo y ejecucion de comandos con multiples pasos.
+- Analisis de documentos e imagenes: al aceptar entrada de texto e imagen, sirve para extraer informacion de capturas, diagramas o documentos escaneados combinados con texto largo.
+- Asistente de investigacion sobre corpus extensos: con 1M de contexto puede ingerir libros tecnicos, papers o transcripciones completas y responder preguntas sobre ellos en una sola sesion.
+- Despliegue local en equipos Strix Halo: las recetas del autor permiten ejecutar Q8_0 a 1M de contexto en un Ryzen AI MAX+ 395 con 128 GB DDR5, util para desarrollo sin dependencia de la nube.
+- Servidor multimodal con multiples slots: la configuracion `-c 1048576 -ub 1024 -np 4 --kv-unified --cache-ram 0` permite cuatro ranuras de 262k tokens para atender varias peticiones concurrentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor proporciona métricas de calidad de cuantización (KLD frente a BF16 en wikitext-2 y transcripciones agénticas) y de rendimiento en su hardware (Strix Halo, Windows 11):
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones propias de calidad (KLD frente a BF16 en wikitext-2 y transcripciones agenticas), memoria y velocidad:
 
 | Metrica | Valor |
 |---|---|
-| Prefill 64k tokens (Q8_0, arranque limpio) | 986–990 tok/s |
-| Prefill 64k tokens (Q8_0, tras 5,6 días encendido) | 689–721 tok/s |
-| Decode (Q8_0, prompt de 600 tokens) | 39,7–40,0 tok/s |
-| Llenado de 1.044.527 tokens (Q8_0) | 426 tok/s de media |
-| Memoria GPU Q8_0 a 1M tras llenado completo | 66,2 GiB |
-| KV cache a f16 | 25,0 KiB por token (25 GiB a 1M) |
-| Q8_0 con matrices hyper-connection en F16 | 0,916 (prefill) y 0,920 (decode) respecto a Q8_0 |
+| Prefill de 64k tokens con Q8_0 | 986-990 tok/s en arranque limpio; 689-721 tok/s tras 5,6 dias encendido |
+| Decodificacion con Q8_0 | 39,7-40,0 tok/s tras prompt de 600 tokens |
+| Llenado de contexto | 1.044.527 tokens a 426 tok/s de media |
+| KLD Q6_K_XL | inferior al UD-Q6_K_XL de unsloth |
+| KLD desde Q5_K_XL hacia abajo | superior o igual a los ficheros de unsloth de tamano similar |
+| Memoria GPU Q8_0 a 1M | 66,2 GiB tras llenado completo (65,4 GiB en modo carve-out de 96 GB) |
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: Q8_0 a 1M requiere 66,2 GiB en GPU tras llenado completo; Q6_K_XL y Q4_K_XL cargan a 1M o como cuatro slots de 262k en un heap de 82,56 GiB (modo dinámico) o 96 GiB (carve-out fijo).
-- GPU recomendadas: el autor probó en AMD Strix Halo (Ryzen AI MAX+ 395, Radeon 8060S, 128 GB DDR5). No hay datos para A100, H100 ni RTX 4090 en la información proporcionada.
-- Cabe en GPU de consumo: sí, en equipos con memoria unificada de 128 GB (Strix Halo). Para RTX 4090 (24 GB) no hay datos; por tamaño de las cuantizaciones (repo de 104,3 GB) no cabría a contexto completo.
-- Opciones de despliegue: llama.cpp (b13017 y b13323 medidos), con `llama-server -hf`; compatible con endpoints. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: ver tabla de benchmarks (decode ~40 tok/s en Q8_0, prefill ~990 tok/s en arranque limpio).
-- Notas de memoria en Windows: con asignación dinámica (123 GB) un proceso obtiene 82,56 GiB de heap de dispositivo y los cargados empiezan a fallar por encima de ~79,9 GiB; con carve-out fijo de 96 GB quedan 31,6 GiB para Windows. En Linux con GTT no existe esta división y se dimensiona solo por RAM.
-- Flags recomendados: `-lm none` (carga pesos en GPU en lugar de mapear archivo), `-lzm on` (tabla PLE en disco leída bajo demanda), `-ub 1024` a 1M (buffer de cómputo host de 567 MiB; `-ub 2048` reserva 3,2 GiB), `-fa on`, `-ctk f16 -ctv f16`.
+- VRAM estimada: Q8_0 a 1M de contexto requiere 66,2 GiB de memoria GPU tras llenado completo; el modo carve-out fijo de 96 GB deja 65,4 GiB en GPU y 31,6 GiB para Windows.
+- GPU recomendadas: el autor valida AMD Strix Halo (Ryzen AI MAX+ 395 con Radeon 8060S y 128 GB DDR5) bajo Windows 11; no se han probado Linux ni Mac, aunque el autor espera que funcionen.
+- En GPU de consumo discreta: no disponible; el modelo no cabe en tarjetas de 24 GB como la RTX 4090 en cuantizaciones altas con contexto largo.
+- Opciones de despliegue: llama.cpp (release b13017 para construccion y b13323 para mediciones) mediante `llama-server`, con flags `-ngl 99 -fa on -ctk f16 -ctv f16 --jinja`, `-lm none` y `-lzm on`; drafting ngram-mod o `draft-mtp`.
+- Memoria del host: con `-ub 1024` el buffer de computo en host es de 567 MiB; con `-ub 2048` reserva 3,2 GiB.
+- Latencia y throughput: ver tabla de benchmarks; las cifras absolutas de prefill varian con el tiempo desde el arranque.
+- En Windows, el modo de asignacion dinamica al maximo (123 GB) da un heap de dispositivo de 82,56 GiB y los cargas empiezan a fallar alrededor de 79,9 GiB con el escritorio compartiendo memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B (esta cuantización) | 35B cuerpo + 0,86B MTP + 20,5B PLE | 1.048.576 | Apache 2.0 | GGUF en HF (bitlamas) | Cuantizaciones con imatrix propia; métricas KLD y velocidad publicadas |
-| Qwen/Qwen4-35B-A3B (original) | 35B cuerpo + 0,86B MTP + 20,5B PLE | 1.048.576 | Apache 2.0 | Pesos originales en HF | Modelo base; referencia BF16 para las métricas KLD |
-| Cuantizaciones de unsloth (UD-Q6_K_XL y similares) | Mismo modelo base | 1.048.576 | Apache 2.0 | GGUF en HF | El autor indica que Q6_K_XL mide KLD menor que UD-Q6_K_XL; desde Q5_K_XL, las de unsloth miden menor o empatan |
-| Cuantizaciones de ggml-org | Mismo modelo base | 1.048.576 | Apache 2.0 | GGUF en HF | Usadas como referencia en las comparativas KLD del autor |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B (esta cuantizacion, bitlamas) | 35B MoE, 8 de 256 expertos activos | 1.048.576 | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (BF16 de bartowski) | 35B MoE | 1.048.576 | Apache 2.0 | GGUF BF16 en Hugging Face |
+| Qwen4-35B-A3B UD-Q6_K_XL (unsloth) | 35B MoE | 1.048.576 | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (ggml-org) | 35B MoE | 1.048.576 | Apache 2.0 | GGUF en Hugging Face |
+
+La comparativa de calidad del autor indica que Q6_K_XL mide un KLD menor que el UD-Q6_K_XL de unsloth, mientras que desde Q5_K_XL hacia abajo los ficheros de unsloth de tamano similar miden igual o mejor. No se dispone de comparativas frente a modelos de otras familias.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se han publicado evaluaciones específicas; el modo `reasoning_effort` puede mitigar o agravar según configuración.
-- Limitaciones de contexto o idioma: la ventana es de 1M tokens, pero el KV cache consume 25 GiB a f16 a plena ocupación, lo que condiciona el hardware; los idiomas soportados no están documentados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución; verificar términos del modelo base Qwen/Qwen4-35B-A3B.
-- Caveats para producción: el autor solo ha medido en Windows 11 sobre Strix Halo; Linux y Mac no están probados. La decodificación especulativa `draft-mtp` solo se probó con 128 tokens y no se midió su velocidad ni tasa de aceptación. El flag `-hf` de llama.cpp no se ha probado en este repo. La tabla PLE reside en el shard 2 de cada cuantización y su tipo varía según el quant. El parche del autor (acumulación FP32 en productos matriciales, desactivación de int8 cooperativo) es necesario para reproducir sus cifras.
-- El rendimiento absoluto de prefill varía con el tiempo desde el arranque (986–990 tok/s en limpio frente a 689–721 tok/s tras 5,6 días).
-- El repo ocupa 104,3 GB, lo que exige espacio en disco considerable.
+- La cuantizacion esta orientada y medida en Windows 11 sobre AMD Strix Halo; Linux y Mac no han sido probados por el autor.
+- En Windows, el modo de asignacion de memoria condiciona lo que cabe: con asignacion dinamica los cargas fallan por encima de unos 79,9 GiB si el escritorio comparte memoria.
+- `reasoning_effort` solo acepta `xhigh`, `high`, `low` u `off`; cualquier otro valor provoca un error en la plantilla.
+- La tabla PLE se mantiene en disco con `-lzm on` y se lee por filas, lo que introduce dependencia de E/S; su tipo de cuantizacion varia segun la variante.
+- El rendimiento absoluto de prefill deriva con el tiempo desde el arranque (de 986-990 a 689-721 tok/s tras 5,6 dias), por lo que las cifras no son estables entre sesiones.
+- La decodificacion especulativa con `draft-mtp` solo paso una prueba de 128 tokens en las cinco cuantizaciones menores; no se midio su velocidad ni su tasa de aceptacion.
+- El parche de llama.cpp usado en las mediciones (acumulacion FP32 en productos por lotes, desactivacion de la ruta int8 cooperativa) es necesario para reproducir las cifras.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft.
+- El repositorio ocupa 207,4 GB, por lo que la descarga y el almacenamiento requieren planificacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/bitlamas/Qwen4-35B-A3B-GGUF
+- Hugging Face: https://huggingface.co/bitlamas/Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Harness gatto (C#): https://github.com/bitlamas/gatto
-- Documentación técnica del repo: TECHNICAL.md (referenciado en la model card)
-- Logs de medición: carpeta `method/` del repositorio
+- Arnés de evaluacion gatto: https://github.com/bitlamas/gatto
+- Documentacion tecnica y recetas: TECHNICAL.md y carpeta `method/` dentro del repositorio de Hugging Face

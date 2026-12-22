@@ -2,98 +2,110 @@
 
 ## Resumen
 
-lokal-n1-granite-3.0-1b-a400m es un modelo experimental de generacion de texto desarrollado por AssetsArt Research, derivado mediante fine-tuning y compresion del checkpoint base IBM Granite 3.0 1B A400M. El modelo parte de una arquitectura Mixture-of-Experts (MoE) con 32 expertos por capa, de los que selecciona ocho por token, y aplica una modificacion recurrente: las doce capas centrales se ejecutan tres veces compartiendo pesos. Ademas, incorpora dos readouts supervisados que puntuan respuestas cortas y continuaciones de historias para tareas de eleccion multiple.
+lokal-n1 Granite es un modelo de investigacion derivado de IBM Granite 3.0 1B A400M Base mediante compresion de expertos de bajo rango. Lo desarrolla AssetsArt Research como caso de estudio de su articulo *Low-Rank Expert Compression for Mixture-of-Experts Language Models*. El modelo conserva los 768 expertos del Granite original y aplica correcciones de bajo rango sobre 172 proyecciones, ademas de dos scorers de decision entrenados para tareas de opcion multiple.
 
-El checkpoint ocupa 808,9 MB en disco (el archivo de expertos suma 299.991.546 bytes) y esta pensado para investigacion sobre compresion, computo recurrente y seleccion de respuestas, no para uso conversacional. La evaluacion publicada muestra mejoras en HellaSwag (71,6% frente a 64,7% del base) y en un panel de razonamiento (55,1% frente a 48,0%), aunque con retrocesos en SciQ, QASC y WinoGrande XL. El modelo usa un formato de pesos personalizado (`lokal_n1_granite`) que requiere el script de inferencia incluido en el repositorio.
+El objetivo es reducir la huella de memoria en inferencia manteniendo el rendimiento en generacion de texto y en decisiones de opcion multiple. Segun las mediciones publicadas en una GPU L4, el consumo de memoria en una completacion corta baja de 2,899 GB (Granite Base) a 0,970 GB, mientras que la latencia de cuatro opciones con 32 tokens se reduce de 58,4 ms a 32,5 ms. El modelo tiene 126.702.592 parametros de pesos completos, una longitud de contexto de 4.096 tokens y se distribuye bajo licencia Apache 2.0.
+
+Es relevante porque propone una alternativa practica a la cuantizacion clasica para modelos MoE: en lugar de comprimir todos los pesos por igual, combina pesos de baja precision con correcciones de bajo rango especificas por experto. El coste es una degradacion de la perplejidad en ingles y tailandes (de 8,430 a 11,271) y un rendimiento inferior al modelo base cuando se evalua con probabilidad de verosimilitud pura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts con capas recurrentes compartidas |
-| Parametros totales | 126.702.592 (metadatos del Hub) |
-| Parametros activos | 8 de 32 expertos por token (valor exacto no disponible) |
-| Longitud de contexto | 4.096 posiciones |
-| Tipos de cuantizacion | Matrices de expertos en ternario, 2 bits y 3 bits; correcciones low-rank de 4 bits |
+| Arquitectura | Transformer Mixture-of-Experts (GraniteMoE) con compresion de expertos de bajo rango |
+| Parametros totales | 126.702.592 (pesos completos segun metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | 4.096 tokens |
+| Tipos de cuantizacion | Pesos de baja precision con correcciones de bajo rango; cuantizacion FP16 y FP32 para KV cache (dinamica) |
 | Idiomas soportados | Ingles (en) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors personalizado (`lokal_n1_granite`) + experts.zip |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria lokal) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la base MoE de IBM Granite 3.0 1B A400M: 32 expertos por capa con seleccion de ocho por token. Sobre esa base se aplican dos modificaciones principales. Primero, las doce capas centrales se ejecutan tres veces con pesos compartidos, introduciendo computo recurrente sin aumentar el numero de parametros. Segundo, los expertos se almacenan comprimidos en formatos ternarios, de 2 y 3 bits, con correcciones low-rank de 4 bits, lo que reduce el tamano a 808,9 MB.
+El modelo parte de IBM Granite 3.0 1B A400M Base, una arquitectura Mixture-of-Experts con 768 expertos. lokal-n1 conserva todos esos expertos y aplica dos tecnicas principales: pesos de baja precision en el archivo de expertos (300 MB) y correcciones de bajo rango para 172 proyecciones, junto con las puertas de enrutamiento y dos scorers de decision. Las 12 capas centrales se ejecutan tres veces con pesos compartidos. El paquete completo de descarga ocupa 809 MB e incluye el resto de pesos y el tokenizador.
 
-El entrenamiento de los readouts supervisados utiliza 12.288 ejemplos de historias y 8.192 ejemplos de preguntas y respuestas, extraidos de los datasets HellaSwag, ai2_arc, openbookqa y commonsense_qa. No se documenta en la informacion disponible el numero total de tokens de entrenamiento del backbone ni el uso de RLHF o DPO. El modelo restaura matrices densas en FP32 al cargar, por lo que la compresion afecta al almacenamiento pero no a la precision de la inferencia.
+El entrenamiento se realiza como fine-tuning sobre el modelo base (relacion `finetune`), utilizando los datasets Rowan/hellaswag, allenai/ai2_arc, allenai/openbookqa y tau/commonsense_qa. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni el uso de tecnicas de RLHF o DPO. La innovacion tecnica destacable es el esquema de compresion de expertos de bajo rango, que permite reducir la memoria en inferencia sin eliminar expertos, y la incorporacion de scorers entrenados especificamente para tareas de opcion multiple (denominadas System One).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles (modo `complete`).
-- Seleccion de respuestas de eleccion multiple entre dos y ocho opciones (modo `qa`).
-- Puntuacion de continuaciones de historias (modo `story`).
-- Ranking de respuestas mediante logits relativos dentro de una misma pregunta.
-- Soporte de contexto de hasta 4.096 posiciones.
-- Sin instruction tuning: no soporta conversacion, tool calling, agentes ni vision.
-- Sin capacidades multilingues: solo ingles.
+- Generacion de texto autoregresiva mediante un endpoint compatible con OpenAI (`/v1/completions`).
+- Decisiones de opcion multiple mediante el endpoint `/v1/systemone`, con soporte para preguntas de si o no y puntuaciones ordenadas.
+- Scorers entrenados que mejoran la precision en seleccion de opciones frente al uso de verosimilitud pura.
+- Soporte de KV cache dinamica en FP16 para texto y chat, y en FP32 para System One.
+- Capacidad multilingue limitada: el modelo declara solo ingles, aunque las mediciones de perplejidad incluyen tailandes.
+- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Investigacion sobre compresion de modelos MoE: el checkpoint permite estudiar el impacto de cuantizacion ternaria, de 2 y 3 bits con correcciones low-rank de 4 bits sobre tareas de seleccion de respuestas, comparando directamente con el Granite 3.0 base.
-- Estudio de computo recurrente: las doce capas centrales ejecutadas tres veces con pesos compartidos permiten analizar el efecto de la profundidad efectiva sin coste adicional de parametros.
-- Evaluacion de readouts supervisados: los dos scorers entrenados con 12.288 historias y 8.192 preguntas permiten medir como la supervision adicional afecta a HellaSwag y al panel de razonamiento frente a la puntuacion por log-likelihood.
-- Benchmarking academico en eleccion multiple: util para reproducir y comparar resultados en HellaSwag, ARC-Easy, ARC-Challenge, OpenBookQA, CommonsenseQA, SciQ, QASC y WinoGrande XL bajo reglas de decision especificas.
-- Analisis de sensibilidad a la regla de decision: los resultados publicados muestran que las ganancias de seleccion dependen de la regla de decision (con la misma supervision, el modelo base alcanza 87,5% en HellaSwag frente al 71,6% del comprimido), lo que lo hace adecuado para estudiar este fenomeno.
-- Prototipado de sistemas de ranking de respuestas cortas en tareas de comprension lectora, siempre en entornos de investigacion y sin decisiones consecuentes.
+- Clasificacion y seleccion de opciones en pipelines de evaluacion: el modelo puede utilizarse para elegir entre etiquetas predefinidas en tareas de sentido comun o razonamiento, aprovechando los scorers entrenados que elevan la precision de 61,6% a 71,6% en HellaSwag con 1.000 ejemplos.
+- Completacion de texto en entornos con memoria muy limitada: con 0,970 GB de pico en una L4 para completaciones cortas, es adecuado para servicios desplegados en GPUs de gama media o compartidas.
+- Prototipado de investigacion sobre compresion MoE: sirve como referencia reproducible para estudiar el equilibrio entre precision, memoria y latencia en modelos de expertos comprimidos.
+- Sistemas de decision de baja latencia: la seleccion entre cuatro opciones con 32 tokens se resuelve en 32,5 ms, lo que permite integrarlo en flujos interactivos donde la latencia es critica.
+- Evaluacion comparativa de tecnicas de cuantizacion: el modelo incluye un documento de evaluacion y un script de referencia en Python, util para replicar mediciones de perplejidad y precision.
+- Filtrado o enrutamiento de consultas: el endpoint System One puede usarse para asignar una consulta a una categoria o material concreto, aunque con las advertencias de calibracion indicadas por el autor.
 
 ## Benchmarks y rendimiento
 
-| Evaluacion | Items | IBM Granite Base | lokal-n1 Granite |
-|---|---:|---:|---:|
-| HellaSwag | 1.000 | 64,7% | 71,6% |
-| Panel de razonamiento (ARC-Easy, ARC-Challenge, OpenBookQA, CommonsenseQA) | 512 | 48,0% | 55,1% |
-| SciQ | 256 | 78,9% | 73,0% |
-| QASC | 925 | 53,4% | 52,2% |
-| WinoGrande XL | 1.267 | 57,5% | 53,3% |
+| Medicion | IBM Granite Base | lokal-n1 Granite |
+|---|---:|---:|
+| Completacion corta, memoria GPU | 2,899 GB | 0,970 GB |
+| Cache de texto completa, memoria GPU | 3,094 GB | 1,360 GB |
+| Cache de decision completa, memoria GPU | 3,296 GB | 1,763 GB |
+| Generacion, 64 entrada y 32 salida | 247,0 tok/s | 247,6 tok/s |
+| Cuatro opciones, 32 tokens | 58,4 ms | 32,5 ms |
+| Cuatro opciones, 512 tokens | 423,1 ms | 384,5 ms |
+| Cuatro opciones, 4.096 tokens | 4.451,4 ms | 4.069,8 ms |
+| Perplejidad ingles y tailandes (menor es mejor) | 8,430 | 11,271 |
 
-Datos adicionales publicados por el autor:
+| Regla de puntuacion | HellaSwag (1.000) | Razonamiento (512) |
+|---|---:|---:|
+| IBM Granite Base, verosimilitud | 64,7% | 48,0% |
+| lokal-n1 Granite, verosimilitud | 61,6% | 40,6% |
+| lokal-n1 Granite, scorers entrenados | 71,6% | 55,3% |
 
-- Con supervision identica en ambos modelos, el base alcanza 87,5% en HellaSwag y 68,0% en el panel de razonamiento, frente a 71,6% y 55,1% del comprimido.
-- Con log-likelihood solo, el backbone comprimido obtiene 61,6% en HellaSwag y 40,6% en el panel de razonamiento.
-- Perplejidad en 9.216 objetivos next-token en ingles y tailandes: 8,430 para el base y 11,273 para lokal-n1 (menor es mejor). Los readouts no alteran los logits de next-token.
+Las medianas de generacion se obtienen con siete ejecuciones, 100 peticiones cortas o cinco peticiones por longitud sintetica. Los scorers entrenados solo eligen entre opciones suministradas y no modifican el texto generado. Los resultados con scorers entrenados proceden de una ejecucion diagnostica previa en FP32.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos 8 GB de GPU para ejemplos cortos, con memoria adicional para entradas mas largas (el modelo restaura matrices densas en FP32 al cargar).
-- GPU recomendadas: NVIDIA L4 (probada por el autor con Python 3.13, PyTorch 2.14.1 y Transformers 5.27.1); cualquier GPU CUDA con 8 GB o mas deberia ser suficiente.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM.
-- Opciones de despliegue: solo el script `inference.py` incluido en el repositorio. No es compatible con la carga automatica estandar de Transformers sobre `model.safetensors` (omite los expertos). La integracion en runtime Rust esta en desarrollo. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. El script de referencia recalcula la secuencia en cada paso de generacion, por lo que no es optimo para produccion.
+- VRAM estimada: aproximadamente 0,970 GB para completaciones cortas, 1,360 GB con cache de texto completa y 1,763 GB con cache de decision completa en una GPU L4 (pico muestreado sobre el estado inactivo).
+- GPU recomendadas: NVIDIA L4 es la plataforma de referencia en las mediciones publicadas; el autor indica que se requiere Linux x86-64 con GPU NVIDIA.
+- Cabe en GPU de consumo: no se han publicado mediciones en GPUs de consumo; el consumo inferior a 2 GB sugiere compatibilidad con GPUs consumer con al menos 2-3 GB de VRAM, pero no hay datos confirmados.
+- Opciones de despliegue: servidor lokal v0.4.2 con endpoints `/v1/completions` y `/v1/systemone`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 247,6 tok/s en generacion con 64 tokens de entrada y 32 de salida; 32,5 ms para cuatro opciones con 32 tokens y 4.069,8 ms con 4.096 tokens.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| lokal-n1-granite-3.0-1b-a400m | 126,7 M (8/32 expertos activos) | 4.096 | Apache-2.0 | Hugging Face, formato personalizado |
-| IBM Granite 3.0 1B A400M Base | 1B totales (A400M activos) | 4.096 (no confirmado en la informacion) | Apache-2.0 | Hugging Face, Transformers estandar |
-| Otros MoE comprimidos de ~1B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| lokal-n1 Granite | 126.702.592 | 4.096 | HellaSwag 71,6% con scorers; 61,6% con verosimilitud | Apache 2.0 | Hugging Face |
+| IBM Granite 3.0 1B A400M Base | No disponible | No disponible | HellaSwag 64,7% con verosimilitud | Apache 2.0 | Hugging Face |
+| Inkling 2 Mini (variante experimental del paper) | No disponible | No disponible | No disponible | No disponible | Pesos privados |
 
-El modelo base de IBM es la referencia directa: mismo linaje, misma licencia Apache-2.0, pero con carga estandar en Transformers y sin compresion. lokal-n1 sacrifica perplejidad (11,273 frente a 8,430) y rendimiento en SciQ, QASC y WinoGrande XL a cambio de un tamano de 808,9 MB y ganancias en HellaSwag y el panel de razonamiento bajo su regla de decision especifica.
+La comparativa directa con otros modelos MoE comprimidos de tamano similar no esta disponible en la informacion proporcionada. El unico punto de comparacion documentado es el modelo base IBM Granite 3.0 1B A400M Base, que obtiene mejor perplejidad y mejor precision con verosimilitud pura, pero peor memoria y latencia en decisiones de opcion multiple.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: puede generar contenido inexacto o repetitivo.
-- Sin instruction tuning: no soporta conversacion, tool calling ni vision.
-- Solo ingles; no hay soporte multilingue documentado.
-- Los scorers de eleccion multiple en ingles pueden explotar el fraseo de las alternativas.
-- Las ganancias en seleccion dependen de la regla de decision y no demuestran mejor razonamiento general ni mejor generacion.
-- Los resultados son especificos del prompt utilizado ("prompt-specific laboratory results").
-- Los scores son logits relativos dentro de una misma pregunta; no son estimaciones de confianza.
-- El formato de pesos es personalizado (`lokal_n1_granite`); la carga automatica estandar de Transformers omite los expertos.
-- La integracion en runtime Rust esta en desarrollo.
-- Uso previsto exclusivamente para investigacion; evitar decisiones consecuentes.
-- Proyecto independiente de IBM, aunque basado en su checkpoint Apache-2.0.
+- El modelo es de investigacion y no esta pensado para produccion directa; la model card lo califica como "research model".
+- Puede repetirse en la generacion de texto, segun advierte el autor.
+- Las puntuaciones de System One no estan calibradas y cambian con la redaccion de la pregunta: sustituir la descripcion de un circuito por una lista JSON de materiales cambio la respuesta de `copper` a `rubber`.
+- La perplejidad empeora respecto al modelo base (11,271 frente a 8,430), lo que indica una perdida de calidad en generacion libre.
+- Con verosimilitud pura, el rendimiento en HellaSwag y razonamiento es inferior al del modelo base (61,6% frente a 64,7% y 40,6% frente a 48,0%).
+- El modelo solo declara soporte de ingles; no se garantiza un comportamiento correcto en otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero el caracter experimental y las limitaciones de calibracion desaconsejan su uso en sistemas criticos sin evaluacion adicional.
+- No se documenta soporte de tool calling, agentes ni capacidades multimodales.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m
-- Coleccion lokal-n1: https://huggingface.co/collections/assetsart/lokal-n1-6b0ee868bdfd056c2fcdfc7b
+- Modelo en Hugging Face: https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m
 - Modelo base: https://huggingface.co/ibm-granite/granite-3.0-1b-a400m-base
+- Articulo de investigacion (PDF): https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m/resolve/main/lokal-n1-moe.pdf
+- Evaluacion: https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m/blob/main/EVALUATION.md
+- Licencia: https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m/blob/main/LICENSE
+- Aviso legal: https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m/blob/main/NOTICE
+- Checksums: https://huggingface.co/assetsart/lokal-n1-granite-3.0-1b-a400m/blob/main/SHA256SUMS
+- Repositorio lokal: https://github.com/AssetsArt/lokal
+- Release lokal v0.4.2: https://github.com/AssetsArt/lokal/releases/tag/v0.4.2
+- Guia de instalacion: https://github.com/AssetsArt/lokal/blob/main/docs/guide.md#install-the-linux-binary
+- Documentacion de System One: https://github.com/AssetsArt/lokal/blob/main/docs/guide.md#system-one-for-text-and-json
+- Ajustes de cache KV: https://github.com/AssetsArt/lokal/blob/v0.4.2/docs/guide.md#granite-kv-memory

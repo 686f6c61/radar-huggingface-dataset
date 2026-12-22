@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "201STS102/STS_A_V3",
+  "slug": "201sts102-sts_a_v3",
+  "author": "201STS102",
+  "url": "https://huggingface.co/201STS102/STS_A_V3",
+  "created_at": "2026-12-21T07:36:31.000Z",
+  "updated_at": "2026-12-21T07:37:52.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "es"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "es",
+    "base_model:Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "base_model:adapter:Qwen/Qwen3-30B-A3B-Instruct-2507",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1696378232,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-30B-A3B-Instruct-2507",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

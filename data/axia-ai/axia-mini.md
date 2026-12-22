@@ -1,64 +1,69 @@
 # axia-ai/Axia-Mini
 
 ## Resumen
-Axia Mini es un ajuste fino (QLoRA) del modelo base Nanbeige4.3-3B, desarrollado por axia-ai y publicado en Hugging Face. Se presenta como un asistente local compacto y bilingüe (inglés y ruso) orientado a programación, matemáticas, razonamiento, ciencia y preguntas generales. La destilación se realizó a partir de 5.015 ejemplos curados generados con DeepSeek V4.1 Flash 1214.
 
-El modelo se distribuye en dos formatos principales: un adaptador PEFT LoRA (91,5 MiB) que requiere el modelo base Nanbeige4.3-3B para funcionar, y siete cuantizaciones GGUF listas para ejecutar con llama.cpp, desde Q2_K (1,76 GB) hasta BF16. El autor indica que el modelo tiene 4B de parámetros y fue entrenado con una ventana de contexto de 2.048 tokens.
+Axia Mini es un modelo de lenguage compacto de tipo asistente conversacional, publicado por el proyecto axia-ai y derivado del modelo base Nanbeige/Nanbeige4.3-3B. Se trata de un ajuste fino mediante QLoRA (4 bits) entrenado sobre 5.015 ejemplos de destilación generados con DeepSeek V4.1 Flash 1214, orientado a tareas cotidianas de programación, matemáticas, razonamiento, ciencia y preguntas generales en inglés y ruso.
 
-Su relevancia radica en ofrecer un modelo pequeño, con licencia Apache 2.0, ejecutable en hardware de consumo, y con resultados que, según la model card, superan a su modelo base en ocho benchmarks orientados a agentes y tareas de ingeniería (JobBench, APEX-Agents, SWE-bench Pro, entre otros).
+El modelo se distribuye en múltiples formatos (Safetensors fusionado, siete cuantizaciones GGUF y un adaptador PEFT LoRA de 91,5 MiB), lo que facilita su despliegue tanto en entornos con GPU como en máquinas de baja memoria mediante llama.cpp. Su relevancia actual radica en que ofrece un asistente bilingüe de aproximadamente 4.000 millones de parámetros con licencia Apache 2.0, pensado para ejecución local y con soporte de razonamiento (etiquetas think) activado durante el entrenamiento.
+
+La ventana de contexto declarada durante el entrenamiento es de 2.048 tokens, aunque el repositorio GGUF sugiere ejecución con `-c 4096` en llama.cpp. El modelo está etiquetado como compatible con endpoints y requiere `trust_remote_code=True` por el código de modelado personalizado heredado de Nanbeige4.3-3B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Nanbeige4.3-3B); ajuste mediante QLoRA (4-bit) y fusión a BF16 |
-| Parametros totales | 4B (según la model card; el recuento de parámetros del repositorio no está verificado) |
-| Parametros activos | No disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | 2.048 tokens durante el entrenamiento; el ejemplo de llama.cpp usa `-c 4096` |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 y BF16 (GGUF); adaptador LoRA en precisión original |
-| Idiomas soportados | Inglés y ruso |
+| Arquitectura | Transformer (código de modelado personalizado de Nanbeige4.3-3B) |
+| Parametros totales | 4B (según model card) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (entrenamiento); 4.096 tokens sugeridos en llama.cpp |
+| Tipos de cuantizacion | GGUF (7 cuantizaciones, desde Q2_K hasta BF16) |
+| Idiomas soportados | Inglés, ruso |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (adaptador PEFT LoRA) y GGUF (cuantizaciones y fusión BF16) |
+| Formato de pesos | Safetensors, GGUF, adaptador PEFT LoRA |
 
 ## Arquitectura y entrenamiento
-Axia Mini es un ajuste fino supervisado del modelo Nanbeige4.3-3B mediante QLoRA en 4 bits, con configuración de LoRA `r=16`, `alpha=32` y `dropout=0.05`. El entrenamiento se realizó sobre 5.015 ejemplos de destilación generados con DeepSeek V4.1 Flash 1214, con una longitud de contexto de 2.048 tokens. Posteriormente, el adaptador se fusionó en BF16 y se convirtió a GGUF en varias cuantizaciones.
 
-La model card indica que el razonamiento (modo thinking) se habilitó durante el entrenamiento y que el modelo fue entrenado con una plantilla de prompt concreta: un mensaje de sistema ("You are a helpful, precise assistant. Answer in the language of the user."), seguido del turno de usuario y el turno de asistente. No se detallan en la información disponible la composición del dataset de destilación, el uso de RLHF o DPO, ni innovaciones técnicas adicionales más allá del proceso de destilación y cuantización.
+Axia Mini parte de Nanbeige/Nanbeige4.3-3B, un transformer de aproximadamente 4.000 millones de parámetros con código de modelado propio que exige `trust_remote_code=True` en Transformers. Sobre esa base se aplicó un ajuste fino QLoRA en 4 bits con configuración `r=16`, `alpha=32` y `dropout=0.05`, seguido de la fusión a BF16 para generar los pesos Safetensors y las cuantizaciones GGUF.
+
+El conjunto de entrenamiento consta de 5.015 ejemplos curados de destilación producidos con DeepSeek V4.1 Flash 1214. La plantilla de prompt utilizada durante el entrenamiento es minimalista (System/User/Assistant) con una instrucción del tipo "eres un asistente útil y preciso, responde en el idioma del usuario". El razonamiento (etiquetas think) permanece habilitado durante el entrenamiento y puede activarse en tiempo de inferencia si el runner lo soporta. Se publican checkpoints intermedios (`step_100`, `step_200`, `step_296`) además del modelo final fusionado.
 
 ## Capacidades
+
 - Generación de texto conversacional en inglés y ruso.
-- Razonamiento y resolución de problemas de matemáticas y ciencia (la model card menciona matemáticas y ciencia entre los dominios objetivo).
-- Programación y tareas de ingeniería de software, con resultados reportados en benchmarks como SWE-bench Pro, SWE-Atlas-QnA y Terminal-Bench.
-- Capacidades orientadas a agentes y automatización (JobBench, APEX-Agents, AutomationBench, Agents' Last Exam).
-- Modo de razonamiento (thinking) habilitado durante el entrenamiento; puede activarse en runners que soporten canales de razonamiento.
-- Plantilla de prompt definida con mensaje de sistema, usuario y asistente.
-- No se menciona soporte explícito de tool calling, function calling, visión ni audio en la información disponible.
+- Razonamiento paso a paso con etiquetas think habilitables.
+- Programación y tareas de ingeniería de software (evaluado en SWE-bench Pro, SWE-Atlas-QnA y Terminal-Bench).
+- Matemáticas y resolución de problemas (GSM8K en pruebas internas).
+- Tareas de agentes y automatización (JobBench, APEX-Agents, AutomationBench, Agents' Last Exam CLI).
+- Soporte de tool calling y function calling: no confirmado explícitamente en la model card; no disponible.
+- Capacidades multimodales (visión, audio): no disponibles.
+- Compatibilidad con endpoints y servidores OpenAI-compatibles vía llama-server.
 
 ## Casos de uso
-- Asistente local de programación: el modelo puede ejecutarse con llama.cpp en un equipo de escritorio y usarse como servidor compatible con la API de OpenAI (`/v1/chat/completions`) para autocompletar, explicar o reparar código en un flujo de desarrollo local.
-- Automatización de tareas de terminal y CLI: los resultados reportados en Terminal-Bench 4.1 y Agents' Last Exam (CLI) lo sitúan como candidato para agentes que ejecutan comandos y resuelven tareas de línea de comandos en entornos controlados.
-- Atención al cliente bilingüe (inglés/ruso): con una ventana de contexto de 2.048 tokens durante el entrenamiento (ampliable en inferencia hasta 4.096 en el ejemplo de llama.cpp), puede gestionar conversaciones multi-turno breves en esos dos idiomas.
-- Resolución de problemas matemáticos y de ciencia en entornos educativos: la model card lo orienta a matemáticas y ciencia, y el smoke test reporta 4/5 en GSM8K (80%) en Q4_K_M sobre CPU.
-- Agentes de automatización de tareas: los benchmarks AutomationBench y APEX-Agents sugieren su uso en flujos de automatización con múltiples pasos, siempre que el runner soporte el modo de razonamiento.
-- Despliegue en hardware con poca memoria: las cuantizaciones Q2_K (1,76 GB) y Q3_K_M (2,17 GB) permiten ejecutarlo en máquinas con RAM limitada o en CPU, según la tabla de cuantizaciones de la model card.
-- Investigación y ajuste continuado: el adaptador LoRA (91,5 MiB) y los checkpoints intermedios (`step_100`, `step_200`, `step_296`) facilitan continuar el entrenamiento o fusionar el adaptador con el modelo base.
+
+- Asistente local de programación: el modelo puede integrarse en editores o terminales mediante llama.cpp y un servidor OpenAI-compatible, resolviendo tareas de generación y reparación de código (HumanEval con hasta 2 intentos de reparación alcanzó 7/8 en la prueba interna).
+- Atención al cliente bilingüe inglés/ruso: con una ventana de 2.048 tokens de entrenamiento y 4.096 en ejecución, es adecuado para conversaciones multi-turno de longitud moderada en soporte técnico o FAQ.
+- Automatización de tareas de agente: los resultados en AutomationBench (63,8) y APEX-Agents (25,1) lo hacen viable para flujos de agentes sencillos con herramientas externas en entornos controlados.
+- Asistencia matemática educativa: con GSM8K al 80% en la prueba interna (5 tareas), puede usarse como tutor de problemas aritméticos de nivel escolar.
+- Despliegue en hardware de consumo: gracias a las cuantizaciones GGUF (Q2_K a BF16), puede ejecutarse en portátiles o equipos sin GPU dedicada mediante llama.cpp u Ollama.
+- Investigación y ajuste continuado: el adaptador PEFT LoRA de 91,5 MiB permite continuar el entrenamiento o fusionar el adaptador sobre la base Nanbeige4.3-3B para experimentos de destilación.
+- Generación de documentación técnica y resúmenes: uso como asistente de redacción en inglés o ruso en pipelines internos con prompts de sistema personalizados.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (mayor es mejor; ejecuciones en GPU de escritorio):
+Resultados publicados en la model card (mayor es mejor):
 
 | Benchmark | Axia Mini | Nanbeige4.3-3B | Spark-X2.6-4B | MiniCPM5-15B-A2.5B | NeoHorse-1-9B | Qwen3.5-9B |
 |---|---:|---:|---:|---:|---:|---:|
-| JobBench | 18.9 | 16.4 | 11.6 | 7.7 | 2.6 | 2.2 |
-| APEX-Agents v1.1 | 25.1 | 20.8 | 15.4 | 4.2 | 6.2 | 8.3 |
-| DRACO | 69.7 | 64.2 | 44.3 | 46.4 | 46.9 | 29.5 |
-| AutomationBench | 63.8 | 57.2 | 33.7 | 24.7 | 4.2 | 6.9 |
-| SWE-bench Pro | 72.5 | 67.8 | 54.3 | 45.5 | 33.2 | 33.8 |
-| SWE-Atlas-QnA | 46.7 | 41.1 | 20.2 | 19.4 | 6.5 | 8.1 |
-| Terminal-Bench 4.1 | 14.6 | 12.2 | 1.5 | 0.0 | 0.0 | 0.0 |
-| Agents' Last Exam (CLI) v1.1 | 14.8 | 10.3 | 2.6 | 6.4 | 2.6 | 1.3 |
+| JobBench | 18,9 | 16,4 | 11,6 | 7,7 | 2,6 | 2,2 |
+| APEX-Agents v1.1 | 25,1 | 20,8 | 15,4 | 4,2 | 6,2 | 8,3 |
+| DRACO | 69,7 | 64,2 | 44,3 | 46,4 | 46,9 | 29,5 |
+| AutomationBench | 63,8 | 57,2 | 33,7 | 24,7 | 4,2 | 6,9 |
+| SWE-bench Pro | 72,5 | 67,8 | 54,3 | 45,5 | 33,2 | 33,8 |
+| SWE-Atlas-QnA | 46,7 | 41,1 | 20,2 | 19,4 | 6,5 | 8,1 |
+| Terminal-Bench 4.1 | 14,6 | 12,2 | 1,5 | 0,0 | 0,0 | 0,0 |
+| Agents' Last Exam (CLI) v1.1 | 14,8 | 10,3 | 2,6 | 6,4 | 2,6 | 1,3 |
 
-Smoke test interno (Q4_K_M, CPU; 13 tareas muestreadas, semilla 42, hasta 2 intentos de reparación en HumanEval):
+Prueba interna (Q4_K_M, CPU, 13 tareas con semilla 42, hasta 2 intentos de reparación en HumanEval):
 
 | Suite | Tareas | Primer intento | Tras reparación |
 |---|---:|---:|---:|
@@ -66,42 +71,43 @@ Smoke test interno (Q4_K_M, CPU; 13 tareas muestreadas, semilla 42, hasta 2 inte
 | GSM8K | 5 | 4/5 (80,0%) | 4/5 (80,0%) |
 | Total | 13 | 8/13 (61,5%) | 11/13 (84,6%) |
 
-La model card indica que las tareas del smoke test no se solapan con el dataset de entrenamiento y que la calidad depende de la cuantización y de los ajustes de muestreo.
-
 ## Requisitos de hardware
-- VRAM/RAM estimada para inferencia según la tabla de cuantizaciones GGUF de la model card: Q2_K 1,76 GB; Q3_K_M 2,17 GB; Q4_K_M 2,57 GB (recomendada por defecto para CPU); Q5_K_M 2,99 GB; Q6_K 3,42 GB; Q8_0 y BF16 con tamaños no disponibles en la información proporcionada.
-- Cabe en GPU de consumo: con Q4_K_M (2,57 GB) o Q5_K_M (2,99 GB) es viable en tarjetas con 4 GB o más de VRAM; las cuantizaciones mayores requieren más memoria.
-- GPU recomendadas: no se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible; la model card solo menciona ejecuciones en "desktop-GPU" para los benchmarks y en CPU para el smoke test.
-- Opciones de despliegue: llama.cpp (recomendado por el autor, con `llama-server` y API compatible con OpenAI), y PEFT/Transformers para el adaptador LoRA sobre el modelo base. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no disponibles. Se requiere una build de llama.cpp con soporte para la arquitectura Nanbeige4.3.
+
+- VRAM estimada para inferencia: no disponible de forma explícita. Para un modelo de 4B, las cuantizaciones GGUF permiten rangos aproximados desde ~2-3 GB (Q2_K) hasta ~8 GB (BF16), aunque el autor no publica cifras concretas.
+- GPU recomendadas: no disponibles en la documentación. El autor menciona ejecuciones en "desktop-GPU" sin especificar modelo.
+- Compatibilidad con GPU de consumo: sí, gracias a las cuantizaciones GGUF (Q4_K_M es la recomendada por el autor como valor por defecto). No se detallan modelos concretos (RTX 4090, etc.).
+- Opciones de despliegue: Transformers (con `trust_remote_code=True`), llama.cpp / llama-server (se requiere build con soporte para la arquitectura Nanbeige4.3), GGUF mediante Ollama u otros runtimes compatibles, y PEFT para el adaptador LoRA.
+- Latencia y throughput: no disponibles. La prueba interna se ejecutó en CPU con Q4_K_M sin métricas de velocidad publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Rendimiento (según model card de Axia Mini) |
-|---|---|---|---|---|
-| Axia Mini | 4B | 2.048 tokens de entrenamiento | Apache 2.0 | Referencia de la tabla de benchmarks |
-| Nanbeige4.3-3B | 3B (modelo base) | No disponible | No disponible en la información proporcionada | Inferior a Axia Mini en los 8 benchmarks reportados |
-| Spark-X2.6-4B | 4B | No disponible | No disponible | Inferior a Axia Mini en los 8 benchmarks reportados |
-| MiniCPM5-15B-A2.5B | 15B (A2.5B activos, MoE) | No disponible | No disponible | Inferior a Axia Mini en los 8 benchmarks reportados |
-| NeoHorse-1-9B | 9B | No disponible | No disponible | Inferior a Axia Mini en los 8 benchmarks reportados |
-| Qwen3.5-9B | 9B | No disponible | No disponible | Inferior a Axia Mini en los 8 benchmarks reportados |
+| Modelo | Parametros | Contexto | Licencia | Rendimiento (SWE-bench Pro) | Disponibilidad |
+|---|---|---|---|---|---|
+| Axia Mini | 4B | 2.048 (entrenamiento) / 4.096 (llama.cpp) | Apache 2.0 | 72,5 | HF (Safetensors, GGUF, LoRA) |
+| Nanbeige4.3-3B (base) | ~3B | no disponible | no disponible | 67,8 | HF |
+| Spark-X2.6-4B | 4B | no disponible | no disponible | 54,3 | no disponible |
+| MiniCPM5-15B-A2.5B | 15B (MoE, 2,5B activos) | no disponible | no disponible | 45,5 | no disponible |
+| Qwen3.5-9B | 9B | no disponible | no disponible | 33,8 | no disponible |
 
-Los datos de contexto, licencia y parámetros de los modelos comparables no están disponibles en la información proporcionada; los valores de rendimiento proceden únicamente de la tabla publicada por el autor de Axia Mini.
+Axia Mini supera a su modelo base en los ocho benchmarks publicados y mantiene ventaja sobre alternativas de mayor tamaño en las tareas evaluadas, aunque los datos de contexto y licencia de los comparadores no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
-- Sesgos conocidos: no se documentan en la información disponible.
-- Riesgo de alucinación: no se cuantifica; el smoke test con 13 tareas es una muestra pequeña y no representativa.
-- Limitaciones de idioma: solo inglés y ruso; no hay soporte declarado para español ni otros idiomas.
-- Limitación de contexto: el entrenamiento usó 2.048 tokens; el ejemplo de llama.cpp usa 4.096, pero no se garantiza el rendimiento más allá de la ventana de entrenamiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Nanbeige4.3-3B tiene su propia licencia, no disponible en la información proporcionada, que debe verificarse antes de producción.
-- El adaptador LoRA requiere el modelo base Nanbeige4.3-3B y `trust_remote_code=True`; el despliegue con llama.cpp requiere una build con soporte para la arquitectura Nanbeige4.3.
-- Los benchmarks publicados proceden del propio autor y no se han verificado de forma independiente; el recuento de parámetros del repositorio no está verificado.
-- El tamaño del repositorio (26,0 GB) incluye múltiples cuantizaciones y checkpoints, no solo los pesos de inferencia.
+
+- Sesgos: no se documentan sesgos específicos; al estar destilado de DeepSeek V4.1 Flash 1214 y entrenado con 5.015 ejemplos, puede heredar sesgos del modelo profesor y del dataset de destilación.
+- Riesgo de alucinación: presente como en cualquier modelo de 4B; los benchmarks de agentes y código no eliminan el riesgo en dominios fuera de distribución.
+- Limitación de contexto: la ventana de entrenamiento es de solo 2.048 tokens, lo que restringe conversaciones largas y documentos extensos; el autor sugiere 4.096 en llama.cpp sin garantizar calidad más allá del contexto de entrenamiento.
+- Cobertura de idiomas: solo inglés y ruso; no hay soporte declarado para español ni otros idiomas.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base Nanbeige4.3-3B tiene su propia licencia no detallada en la información disponible; conviene verificarla antes de uso comercial.
+- Requiere `trust_remote_code=True` por código de modelado personalizado, lo que implica ejecutar código del repositorio.
+- Dependencia de builds específicos de llama.cpp con soporte para la arquitectura Nanbeige4.3.
+- Pruebas internas con muestras muy pequeñas (13 tareas) y sin métricas de latencia o throughput publicadas.
+- El tamaño del repositorio (34,3 GB) incluye múltiples formatos y checkpoints, no solo los pesos finales.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/axia-ai/Axia-Mini
-- Modelo base: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
-- Web del autor: https://axia-ai.xyz
+- Modelo base Nanbeige4.3-3B: https://huggingface.co/Nanbeige/Nanbeige4.3-3B
+- Repositorio GGUF (referenciado en la model card): https://huggingface.co/axia-ai/Axia-Mini-GGUF
+- Sitio web del proyecto: https://axia-ai.xyz
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - Imagen de benchmarks: https://files.catbox.moe/xdpyne.png
-- Los resultados de búsqueda web devueltos corresponden a entidades no relacionadas (Axia Groupe, Axia Interim, Axia Consultants, Axia RH) y no son relevantes para este modelo.

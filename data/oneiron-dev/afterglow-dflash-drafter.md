@@ -2,92 +2,94 @@
 
 ## Resumen
 
-Afterglow DFlash drafter es un modelo auxiliar de decodificación especulativa (drafter) para Muse Glimmer 30B, desarrollado por oneiron-dev dentro del proyecto Afterglow. No es un modelo conversacional autónomo: es un modelo pequeño de 2.556 millones de parámetros que propone tokens candidatos que el modelo objetivo (Muse Glimmer 30B, 30B de parámetros) verifica en paralelo, acelerando la generación sin alterar la distribución de salida. Se entrenó mediante un fine-tune del drafter oficial de Meta para Muse Glimmer 30B sobre respuestas del propio modelo a prompts de asistente personal.
+`afterglow-dflash-drafter` es un modelo borrador (drafter) de decodificacion especulativa desarrollado por oneiron-dev para acelerar la inferencia de Muse Glimmer 30B, el modelo asistente de 30.000 millones de parametros de meta-models. No es un modelo conversacional autonomo: su funcion es proponer bloques de tokens candidatos que el modelo objetivo verifica en un solo paso, reduciendo el numero de pasos de decodificacion necesarios. Con 2.555.985.152 parametros, es un transformer pequeno derivado del drafter original de Meta y reentrenado sobre respuestas propias de Glimmer en prompts de asistente personal.
 
-El interés del modelo es metodológico: explora si un drafter ajustado a una carga de trabajo concreta (turnos de agente) mejora la decodificación especulativa frente al drafter genérico de Meta. Los resultados son matizados: en 25 prompts reservados alcanza 1,58× de aceleración frente a 1,62× del drafter oficial de Meta, y en 20 prompts de turno de agente llega a 1,41× frente a 1,40×. El propio autor advierte que no es una mejora de velocidad global, sino un punto de partida para reentrenar tras ajustar el modelo objetivo.
-
-La relevancia práctica está en su uso con llama.cpp como drafter (`-md`) junto al objetivo Muse Glimmer 30B en cuantización Q4_K_M, y en que se publican tanto pesos bf16 (para reentrenamiento) como GGUF Q4_K_M (para inferencia), además de un GGUF de control con el drafter original de Meta convertido por el mismo pipeline.
+El interes practico del modelo es acotado pero claro: esta pensado para quienes han hecho fine-tuning de Muse Glimmer 30B y quieren un drafter que puedan reentrenar para que se ajuste a su propio dominio. En las mediciones del autor (25 prompts reservados, un usuario, decodificacion greedy, una RTX 4090), el par Glimmer + drafter alcanza 81,2 tok/s frente a 51,3 tok/s de Glimmer solo, es decir, 1,58x de aceleracion, ligeramente por debajo del 1,62x del drafter oficial de Meta. El repositorio incluye pesos en safetensors (BF16) para seguir entrenando y una version GGUF Q4_K_M lista para llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash (drafter de decodificación especulativa sobre Muse Glimmer 30B) |
-| Parametros totales | 2.555.985.152 (2,556B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (reutiliza el contexto del objetivo; ejemplo de uso con `-c 8192`) |
-| Tipos de cuantizacion | Q4_K_M (GGUF publicado); bf16 (safetensors) |
-| Idiomas soportados | no disponible como lista formal; datos de entrenamiento en inglés, japonés y ucraniano |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), GGUF (Q4_K_M) |
+| Arquitectura | Transformer borrador para decodificacion especulativa DFlash (base: drafter de Muse Glimmer 30B) |
+| Parametros totales | 2.555.985.152 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (depende del modelo objetivo; el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | GGUF Q4_K_M (fichero `dflash-tuned-lr2e-05-Q4_K_M.gguf`); checkpoint BF16 en safetensors para entrenamiento |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0, sujeta ademas a la Muse Glimmer Usage Policy |
+| Formato de pesos | safetensors (BF16) y GGUF (Q4_K_M) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue el esquema DFlash descrito en el paper del mismo nombre: el drafter consume características ocultas del modelo objetivo y propone bloques de tokens candidatos que el objetivo verifica. Cada bloque de entrenamiento se compone de un token ancla dentro de la respuesta de Glimmer más 15 tokens de máscara. La pérdida es entropía cruzada sobre los logits crudos del `lm_head`, ponderada con `exp(−(k−1)/7)` para los slots 1 a 15. El checkpoint bf16 no incluye la tabla de embeddings ni el `lm_head`: DFlash reutiliza los del modelo objetivo.
+El modelo es un drafter de decodificacion especulativa de tipo DFlash: un transformer de 2.555.985.152 parametros que se ejecuta junto al modelo objetivo (Muse Glimmer 30B) y propone hasta 15 tokens por paso (`--spec-draft-n-max 15`). Glimmer verifica el bloque propuesto en una unica pasada y conserva el prefijo de tokens con el que coincide, de modo que cada paso de verificacion produce varios tokens aceptados en lugar de uno.
 
-El entrenamiento usó 1.964 prompts sin datos reales de usuarios: 976 turnos de chat y 488 preguntas de recuerdo de 488 personas ficticias (con notas, sesiones y salidas de herramientas), más 500 primeros turnos de UltraChat-200k `train_sft` (MIT). La señal de entrenamiento fueron las respuestas greedy del propio Glimmer (objetivo oficial Q4_K_M, hasta 512 tokens, 237.611 tokens de respuesta) y sus estados ocultos en los bloques 1, 13, 25, 37 y 49, obtenidos del checkpoint NF4 `unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit`. Se entrenaron los 2,556B parámetros del drafter con embeddings y `lm_head` congelados, AdamW (0,9; 0,95), sin weight decay, clipping 1,0, coseno con 10% de warmup, batch 16, una época (113 pasos) y learning rate 2e-5 (se probó 6e-5 y se descartó).
+El entrenamiento parte del drafter oficial de Meta (`meta-models/Muse-Glimmer-30B-assistant`) y lo reentrena sobre respuestas generadas por Glimmer en prompts de asistente personal. El autor documenta dos rondas: la primera, con learning rate 2e-5 (de ahi el nombre del fichero `dflash-tuned-lr2e-05`), empata con el drafter de Meta en turnos cortos de asistente y rinde peor en chat publico largo; la segunda, entrenada sobre trafico real servido por el agente Afterglow, supera al drafter de Meta en ese trafico concreto (2,85x frente a 2,59x). No se detalla la composicion exacta del dataset, el numero de tokens de entrenamiento ni si se aplico RLHF o DPO. El codigo de entrenamiento esta en el repositorio `oneiron-dev/afterglow`.
 
 ## Capacidades
 
-- Decodificación especulativa: propone tokens candidatos para Muse Glimmer 30B con el tipo `draft-dflash` de llama.cpp, manteniendo la distribución del modelo objetivo.
-- Aceleración en turnos de agente: 1,41× sobre el objetivo solo en 20 prompts de turno de agente, frente a 1,40× del drafter oficial de Meta.
-- Reentrenamiento: los pesos bf16 permiten ajustar el drafter tras un fine-tune del objetivo, que es el uso recomendado por el autor.
-- Multilingüismo de entrenamiento: datos en inglés, japonés y ucraniano (no hay lista formal de idiomas soportados).
-- No soporta tool calling, agentes ni razonamiento por sí mismo: es un componente auxiliar, no un modelo generativo independiente.
+- Decodificacion especulativa: genera bloques candidatos de hasta 15 tokens para verificacion por Muse Glimmer 30B.
+- Compatibilidad con llama.cpp mediante `--spec-type draft-dflash` (requiere un build con esa opcion; el autor uso el commit `69f201a`).
+- Reentrenamiento: los pesos BF16 en safetensors permiten seguir afinando el drafter sobre el trafico o el dominio de un Glimmer previamente ajustado.
+- No es un modelo generativo autonomo: no produce respuestas finales, no hace razonamiento ni tool calling por si mismo, y no debe usarse sin el modelo objetivo.
+- No dispone de capacidades multimodales; el ejemplo de despliegue incluye `--no-mmproj`.
+- Idiomas soportados: no disponibles (heredados implicitamente del modelo objetivo, sin datos publicados).
 
 ## Casos de uso
 
-- Acelerar un asistente personal local: desplegar Muse Glimmer 30B Q4_K_M con este drafter en llama.cpp para turnos cortos de conversación con herramientas, donde el drafter rinde cerca del oficial de Meta (1,41× frente a 1,40×).
-- Punto de partida para reentrenamiento: tras un fine-tune del objetivo con datos propios, reentrenar el drafter con los pesos bf16 para adaptarlo a la nueva distribución de salidas.
-- Evaluación de decodificación especulativa: comparar este drafter con el GGUF de control `dflash-stockmine-Q4_K_M.gguf` (mismo convertidor y cuantización) para medir el efecto real del ajuste.
-- Investigación sobre adaptación de drafters a cargas de trabajo: el repo incluye los scripts (`drafter/`) y las notas de release para reproducir el pipeline.
-- Despliegue en una sola RTX 4090: el ejemplo del autor usa un objetivo de 17 GB Q4_K_M más el drafter de 1,63 GB, con `-ngl 99 -fa on -np 1`.
-- Integración en pipelines de llama.cpp: usar `llama-server` con `--metrics` y `--spec-type draft-dflash` para medir throughput en producción.
+- Aceleracion de inferencia de Muse Glimmer 30B en local: el drafter se carga junto a Glimmer en llama.cpp y reduce la latencia de decodificacion de 51,3 a 81,2 tok/s en una RTX 4090 con greedy decoding, lo que mejora la experiencia en asistentes interactivos de un solo usuario.
+- Base para reentrenamiento en dominios propios: si se ha hecho fine-tuning de Glimmer para un dominio concreto (soporte tecnico, documentacion interna, codigo), este drafter sirve como punto de partida entrenable con el codigo de `oneiron-dev/afterglow` para que las propuestas se ajusten a la distribucion de salida del modelo ajustado.
+- Despliegue en estaciones de trabajo con una sola GPU consumer: al ser un drafter cuantizado a Q4_K_M, el coste adicional de memoria es reducido frente al modelo de 30B objetivo, y la ganancia de velocidad se obtiene sin cambiar el hardware.
+- Prototipado de pipelines de decodificacion especulativa: util para equipos que quieran evaluar el impacto real de DFlash en su carga de trabajo antes de invertir en un drafter propio o en el drafter oficial de Meta.
+- Servicio de asistente personal con turnos cortos: segun las mediciones del autor, el drafter empata con el de Meta en turnos cortos de asistente, por lo que es una alternativa valida en ese regimen de interaccion.
+- Investigacion sobre adaptacion de drafters: permite estudiar como cambia la tasa de aceptacion de propuestas al especializar el drafter sobre el trafico de un agente concreto, con resultados comparables publicados (1,58x frente a 1,62x en el mismo banco de pruebas).
 
 ## Benchmarks y rendimiento
 
-Datos del autor: una RTX 4090 a 400 W, llama.cpp `69f201a`, 25 prompts reservados, decodificación greedy.
+Mediciones publicadas por el autor: 25 prompts reservados, un usuario, decodificacion greedy, una RTX 4090 a 400 W, llama.cpp commit `69f201a`, modelo objetivo `Muse-Glimmer-30B-KQuant-17GB-Q4_K_M.gguf`.
 
-| Metrica | Este drafter | Drafter oficial de Meta |
-|---|---:|---:|
-| Aceleración sobre el objetivo solo (51,3 tok/s) | 1,58× | 1,62× |
-| Aceleración en los 20 prompts de turno de agente | 1,41× | 1,40× |
+| Metrica | Glimmer solo | Glimmer + este drafter | Glimmer + drafter de Meta |
+|---|---|---|---|
+| Velocidad de decodificacion (tok/s) | 51,3 | 81,2 | No disponible en tok/s |
+| Aceleracion frente a Glimmer solo | 1,00x | 1,58x | 1,62x |
+| Aceleracion en trafico del agente Afterglow (ronda 20261103) | No disponible | 2,85x | 2,59x |
 
-Con DFlash activo, 14 de 25 prompts igualaron la decodificación sin drafter en esta build de llama.cpp. Los drafters más recientes del directorio `20261103/` (entrenados el 3 de noviembre de 2026 sobre tráfico servido del agente Afterglow, 9 checkpoints bf16 y 5 GGUF Q4_K_M) alcanzaron 2,85× frente a 2,59× del archivo de Meta en un día reservado de ese tráfico.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El autor advierte que las cifras de 2,85x y 1,58x corresponden a cargas de trabajo distintas y no son comparables entre si, y que las mediciones se hicieron con un solo usuario.
 
 ## Requisitos de hardware
 
-- VRAM del drafter: aproximadamente 1,63 GB en Q4_K_M; unos 5,1 GB en bf16 para reentrenamiento (más el objetivo).
-- Objetivo asociado: Muse Glimmer 30B en Q4_K_M de unos 17 GB; el conjunto cabe en una RTX 4090 de 24 GB.
-- GPU recomendadas: RTX 4090 (configuración medida por el autor); A100/H100 para mayor throughput, sin datos publicados.
-- Despliegue: llama.cpp (`llama-server` con `-md`, `--spec-type draft-dflash`, `--spec-draft-n-max 15`, `--spec-draft-sampling greedy`); no se documentan vLLM, TGI ni Ollama.
-- Rendimiento: 51,3 tok/s del objetivo solo y hasta 1,58× con drafter según la tabla anterior.
+- VRAM estimada: el autor indica que el drafter debe residir en GPU junto a Glimmer y que no registro el consumo de memoria exacto. Con 2.555.985.152 parametros, el fichero Q4_K_M ocupa del orden de 1,5-2 GB adicionales; el checkpoint BF16 completo rondaria los 5 GB, aunque el tamano total del repo (62,5 GB) incluye otros artefactos.
+- GPU recomendadas: el autor valido el par sobre una RTX 4090 (24 GB). El modelo objetivo de 30B en Q4_K_M ocupa aproximadamente 17 GB, por lo que una GPU de 24 GB es el minimo practico para el par completo.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB o superiores (RTX 3090, RTX 4090) con el modelo objetivo cuantizado a Q4_K_M y `-ngl 99` para volcar todas las capas a GPU.
+- Opciones de despliegue: llama.cpp / llama-server con `--spec-type draft-dflash` (requiere un build que incluya esa opcion, commit `69f201a` en las pruebas del autor). No se documentan soportes para vLLM, TGI, Ollama ni otros motores.
+- Latencia y throughput estimados: 81,2 tok/s con el drafter frente a 51,3 tok/s sin el, en una RTX 4090 y con un solo usuario. El autor senala que, para servir a varios usuarios, la decodificacion por lotes puede ser mas rapida que el drafting.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Aceleracion medida | Licencia | Disponibilidad |
+| Modelo | Parametros | Funcion | Aceleracion medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Afterglow DFlash drafter (este) | 2,556B | no disponible | 1,58× / 1,41× (agente) | Apache 2.0 | Hugging Face |
-| Drafter oficial de Meta para Muse Glimmer 30B | no disponible | no disponible | 1,62× / 1,40× (agente) | no disponible | Hugging Face (meta-models) |
-| Drafter de Afterglow `20261103` (pooled) | no disponible | no disponible | 2,85× en tráfico del agente | no disponible | Hugging Face (mismo repo) |
+| afterglow-dflash-drafter (este) | 2.555.985.152 | Drafter DFlash para Muse Glimmer 30B, reentrenable | 1,58x (25 prompts, 1 usuario); 2,85x en trafico Afterglow | Apache-2.0 + Muse Glimmer Usage Policy | Hugging Face, safetensors y GGUF |
+| Drafter oficial de Meta (`meta-models/Muse-Glimmer-30B-assistant`) | No disponible | Drafter general para Muse Glimmer 30B | 1,62x en el mismo banco; 2,59x en trafico Afterglow | No disponible en la informacion proporcionada | Hugging Face |
+| DFlash2 drafter de oneiron-dev (`oneiron-dev/Muse-Glimmer-30B-DFlash2-GGUF`) | No disponible | Drafter alternativo para Glimmer orientado a velocidad | No disponible (medido en otros prompts, no comparable) | No disponible en la informacion proporcionada | Hugging Face, GGUF |
 
 ## Limitaciones y advertencias
 
-- No es más rápido en general que el drafter oficial de Meta: 1,58× frente a 1,62× en los 25 prompts reservados; solo empata en turnos de agente.
-- En chat público largo es más lento que el drafter de Meta, según el propio autor.
-- No es un reemplazo directo: está pensado como base para reentrenar tras ajustar el objetivo.
-- El checkpoint bf16 no incluye embeddings ni `lm_head`; requiere el modelo objetivo para funcionar.
-- Depende de una build concreta de llama.cpp (`69f201a`) y del objetivo Q4_K_M `70bf1b61`; otras versiones pueden alterar los resultados.
-- Entrenado con datos sintéticos (personas ficticias y UltraChat), con posible sesgo hacia ese estilo de respuestas; no se documentan evaluaciones de sesgo ni de alucinación.
-- Idiomas de entrenamiento limitados a inglés, japonés y ucraniano; sin lista formal de idiomas soportados.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base Muse Glimmer 30B tiene su propia licencia que debe verificarse.
+- Exclusivo para Muse Glimmer 30B: no funciona con otros modelos objetivo.
+- Fidelidad de salida: con el drafter activado, el texto de Glimmer coincidio con su salida sin drafting en solo 14 de 25 prompts de prueba, incluso con decodificacion greedy. El drafter de Meta produjo la misma salida que este en los 25. El autor no ha descartado un fallo en la verificacion de propuestas del build de llama.cpp; si se necesita exactamente el texto que Glimmer genera por si solo, no debe usarse drafting.
+- Rendimiento dependiente de la carga: empata con el drafter de Meta en turnos cortos de asistente y rinde peor en chat publico largo. Las ganancias de 2,85x corresponden a una carga distinta (trafico del agente Afterglow) y no son extrapolables.
+- Un solo usuario: las mediciones se hicieron con un usuario cada vez; en servicio multiusuario la decodificacion por lotes puede superar al drafting.
+- Restricciones de licencia: Apache-2.0 con la obligacion adicional de cumplir la Muse Glimmer Usage Policy; Muse Glimmer no esta destinado a menores de 18 anos.
+- Memoria no medida: se desconoce el consumo exacto de VRAM del par, por lo que hay que verificar que la GPU tenga espacio antes de desplegar.
+- Requiere un build especifico de llama.cpp con `--spec-type draft-dflash`; no hay soporte documentado en otros motores de inferencia.
+- Sesgos y alucinaciones: no hay informacion publicada sobre sesgos del drafter; al no generar respuestas finales, el riesgo de alucinacion recae en el modelo objetivo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/afterglow-dflash-drafter
-- Repositorio del proyecto: https://github.com/oneiron-dev/afterglow
-- Notas de release del drafter: https://github.com/oneiron-dev/afterglow/blob/main/drafter/RELEASE.md
-- Drafters de noviembre de 2026: https://huggingface.co/oneiron-dev/afterglow-dflash-drafter/tree/main/20261103
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
-- GGUF del objetivo: https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF
-- Checkpoint NF4 usado para estados ocultos: https://huggingface.co/unsloth/Muse-Glimmer-30B-unsloth-bnb-4bit
+- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/afterglow-dflash-drafter
+- Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/afterglow-dflash-drafter/resolve/main/oneiron-release.json
+- Politica de uso de Muse Glimmer: https://huggingface.co/oneiron-dev/afterglow-dflash-drafter/blob/main/USAGE_POLICY.md
+- Drafters de la ronda 20261103: https://huggingface.co/oneiron-dev/afterglow-dflash-drafter/tree/main/20261103
+- Codigo de entrenamiento (repositorio afterglow): https://github.com/oneiron-dev/afterglow
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Drafter oficial de Meta: https://huggingface.co/meta-models/Muse-Glimmer-30B-assistant
+- DFlash2 drafter de oneiron-dev: https://huggingface.co/oneiron-dev/Muse-Glimmer-30B-DFlash2-GGUF
+- GGUF de Muse Glimmer 30B: https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF

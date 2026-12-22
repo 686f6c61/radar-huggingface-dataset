@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Llama-3.1-8B-SAM (Small Assistant Model) es un ajuste fino mediante QLoRA de Llama-3.1-8B-Instruct, publicado por el usuario sam-llm-dev en Hugging Face. El objetivo declarado es ofrecer explicaciones educativas densas en hechos, rapidas y con bajo consumo de VRAM, de modo que pueda ejecutarse en hardware de consumo modesto sin la sobrecarga de una cache KV de servidor. El modelo se distribuye como adaptador PEFT (formato safetensors) sobre la base cuantizada en 4 bits `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, con un tamano de repositorio de 0,2 GB.
+Llama-3.1-8B-SAM (Small Assistant Model) es un ajuste fino mediante QLoRA de Meta Llama-3.1-8B-Instruct, desarrollado por el usuario sam-llm-dev y publicado como adaptador PEFT en Hugging Face. El objetivo declarado es ofrecer explicaciones educativas densas en hechos, rapidas y con un consumo de VRAM reducido, de modo que pueda ejecutarse en hardware de consumo modesto sin una gran sobrecarga de KV-cache en servidor.
 
-Es relevante porque ejemplifica el patron de adaptadores ligeros para especializacion vertical: un adaptador de bajo rango sobre un modelo de 8B permite reorientar el comportamiento hacia un dominio concreto (docencia) sin necesidad de reentrenar los pesos completos ni de disponer de GPUs de datacenter. El proyecto se presenta como educativo, con una hoja de ruta hacia una version 2.0 que incorporaria un pipeline RAG y una herramienta de calculo en Python.
+El modelo se distribuye como adaptador PEFT (0,2 GB de repositorio) sobre la base cuantizada en 4 bits `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, e incluye una variante GGUF publicada en un repositorio separado. Esta pensado para estudiantes y educadores que necesitan descomposiciones conceptuales claras y concisas, y no como un checkpoint generalista de proposito multiple.
 
-La informacion publicada es escasa: no se detallan hiperparametros del ajuste, composicion del dataset ni resultados de benchmarks salvo una cifra de precision matematica del 74%. Esta ficha recoge unicamente lo disponible y marca explicitamente los datos ausentes.
+Su relevancia actual reside en el nicho de modelos educativos ligeros: el autor documenta una precision del 74 % en evaluaciones de matematicas de varios pasos sin herramientas externas, y anuncia una hoja de ruta hacia la version 2.0 con un pipeline RAG y una herramienta de calculo o ejecucion de codigo en Python.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3.1), adaptador PEFT/QLoRA sobre base cuantizada en 4 bits |
-| Parametros totales | 8B (heredados de Llama-3.1-8B-Instruct; el repositorio contiene solo el adaptador) |
+| Arquitectura | Transformer decoder-only (derivado de Llama 3.1 8B Instruct) con adaptador QLoRA/PEFT |
+| Parametros totales | 8 000 millones (modelo base); el adaptador PEFT publicado ocupa 0,2 GB |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada (la base Llama 3.1 soporta hasta 128K tokens, pero el autor no lo especifica) |
-| Tipos de cuantizacion | Base entrenada en 4 bits (bnb-4bit); existe variante GGUF publicada aparte |
-| Idiomas soportados | Ingles (en) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la base Llama 3.1 soporta hasta 128 000 tokens, pero el autor no lo especifica para este ajuste) |
+| Tipos de cuantizacion | Base en 4 bits (bnb-4bit) para el entrenamiento QLoRA; variante GGUF publicada en repositorio separado |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Llama 3.1 Community License Agreement |
-| Formato de pesos | Safetensors (adaptador PEFT); GGUF en repositorio separado |
+| Formato de pesos | Safetensors (adaptador PEFT); GGUF en repositorio aparte |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador QLoRA de bajo rango aplicado sobre `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, una version de Llama-3.1-8B-Instruct cuantizada en 4 bits y optimizada para entrenamiento con Unsloth. La arquitectura subyacente es un transformer decoder-only con atencion por grupos (GQA) y RoPE, la propia de la familia Llama 3.1. El repositorio de 0,2 GB contiene exclusivamente los pesos del adaptador y el `config.json`; el autor indica que este ultimo se incluye solo para contabilizar descargas y que no es necesario al fusionar el adaptador con el modelo base.
+El modelo parte de `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit`, una version cuantizada en 4 bits de Llama 3.1 8B Instruct preparada por Unsloth. Sobre esa base se aplica un ajuste fino con QLoRA (Low-Rank Adaptation con cuantizacion de 4 bits), lo que permite entrenar un adaptador de bajo rango con requisitos de memoria muy inferiores a un ajuste completo. El resultado se publica como adaptador PEFT, no como pesos fusionados, de ahi que el repositorio ocupe solo 0,2 GB.
 
-El ajuste se realizo sobre el dataset `sam-llm-dev/SAM-Family-Dataset`, cuyo contenido, numero de ejemplos y composicion no se detallan en la model card. No se documenta el numero de tokens de entrenamiento, la tasa de aprendizaje, el rango del adaptador ni si hubo fases de RLHF o DPO adicionales. Tampoco se describe ninguna innovacion tecnica especifica mas alla de la combinacion QLoRA + Unsloth para reducir el uso de VRAM durante el entrenamiento y la inferencia.
+El conjunto de datos de entrenamiento es `sam-llm-dev/SAM-Family-Dataset`, propiedad del mismo autor. No se especifican en la informacion disponible el numero de tokens, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal. El autor indica que el archivo `config.json` incluido sirve unicamente para llevar un registro de descargas y que no es necesario al fusionar el adaptador con el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, orientada a explicaciones educativas claras y concisas.
-- Desglose de conceptos y definiciones para estudiantes y docentes (foco declarado del ajuste).
-- Razonamiento basico y matematicas de varios pasos, con una precision reportada del 74% en evaluaciones sin herramientas externas.
-- Soporte de conversaciones multiturno heredado de Llama-3.1-8B-Instruct.
-- Capacidad de ejecucion con bajo consumo de VRAM, pensada para hardware de consumo.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
-- Capacidad multilingue limitada al ingles segun los metadatos del modelo.
+- Generacion de texto conversacional en ingles, orientada a explicaciones educativas.
+- Descomposicion de conceptos y definiciones con enfoque didactico y conciso.
+- Razonamiento basico y resolucion de problemas matematicos de varios pasos, con una precision documentada del 74 % sin herramientas externas.
+- Capacidad conversacional heredada de Llama 3.1 8B Instruct.
+- Soporte de tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes y razonamiento multi-paso: no documentado; la hoja de ruta v2.0 menciona la integracion de una herramienta de calculo o ejecucion de codigo en Python junto a un pipeline RAG.
+- Capacidades multilingues: limitadas al ingles segun la etiqueta de idioma del repositorio.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Tutoria educativa automatizada: el modelo puede generar explicaciones paso a paso de conceptos academicos en ingles, aprovechando el ajuste especifico sobre material docente para producir respuestas concisas y centradas en hechos.
-- Asistente de estudio en portatil con GPU modesta: al distribuirse como adaptador sobre una base en 4 bits, puede desplegarse en equipos con 8-12 GB de VRAM, lo que lo hace adecuado para estudiantes que quieran un asistente local sin conexion.
-- Generacion de material de repaso: el modelo puede redactar resumenes, definiciones y preguntas de comprension a partir de apuntes, si bien requerira revision humana por el riesgo de alucinacion.
-- Prototipado de pipelines RAG en educacion: el autor planifica una version 2.0 con RAG y calculadora en Python; la version actual sirve como base para experimentar con recuperacion de documentos antes de integrar herramientas.
-- Clasificacion y etiquetado de texto en ingles: la ventana de contexto heredada de Llama 3.1 permite procesar documentos largos para tareas de extraccion y resumen, aunque la especializacion docente puede sesgar el estilo de salida.
-- Base para ajustes adicionales: al ser un adaptador PEFT ligero, puede combinarse o continuarse con nuevos datos de dominio sin reentrenar los 8B parametros completos, lo que reduce costes de experimentacion.
-- Evaluacion comparativa de tecnicas QLoRA: util como caso de estudio reproducible para investigadores interesados en medir el impacto de adaptadores de bajo rango sobre modelos de 8B.
+- Tutoria academica en linea: el modelo puede generar explicaciones breves y densas en hechos sobre definiciones y conceptos, adecuadas para plataformas de aprendizaje donde el alumno necesita respuestas claras y rapidas en lugar de texto extenso.
+- Asistente de estudio en portatil con GPU de gama media: al ser un adaptador sobre una base cuantizada en 4 bits, permite ejecutar un modelo de 8B en equipos con 8-12 GB de VRAM, algo util para estudiantes que no tienen acceso a servidores.
+- Generacion de material didactico: resumenes, glosarios y descomposiciones de temas para profesores que preparan apuntes en ingles.
+- Prototipado de chatbots educativos: el checkpoint sirve como base para experimentar con RAG o herramientas de calculo antes de pasar a la version 2.0 anunciada por el autor.
+- Evaluacion de tecnicas QLoRA en docencia: por su licencia y su publicacion como adaptador PEFT, es un ejemplo practico para cursos sobre ajuste fino eficiente en memoria.
+- Filtrado y clasificacion de preguntas educativas: la capacidad conversacional heredada de Llama 3.1 Instruct permite clasificar consultas de alumnos y redirigirlas a recursos adecuados.
+- Base para experimentos de investigacion sobre modelos pequenos de bajo consumo: el autor lo etiqueta explicitamente como `education` y `low-vram`, lo que lo hace adecuado como punto de partida reproducible.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado | Notas |
 |---|---|---|
-| Precision matematica multistep (sin herramientas) | 74% | Cifra reportada por el autor en la model card; no se especifica el conjunto de evaluacion |
-| Resto de benchmarks (MMLU, HumanEval, GSM8K, etc.) | No disponible | No se han publicado resultados en la informacion disponible |
+| Matematicas multi-paso (sin herramientas) | 74 % | Dato proporcionado por el autor en la model card; no se especifica el conjunto de evaluacion |
 
-No se han publicado resultados de benchmarks adicionales en la informacion disponible. La unica cifra objetiva es el 74% de precision matematica declarado por el autor, sin detalle del protocolo de evaluacion ni comparacion con la base.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor advierte explicitamente de que no se debe confiar en este checkpoint aislado para calculos numericos sin verificar.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: al cargar la base en 4 bits mas el adaptador, el peso ocupa aproximadamente 5-6 GB; con cache KV y overhead de runtime, se recomienda un minimo de 8 GB de VRAM para contexto corto y 12 GB para contextos medios.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A10G, L4, A100 y H100 para despliegues de mayor concurrencia.
-- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas usando cuantizacion 4 bits; la variante GGUF permite ademas ejecucion en CPU con llama.cpp u Ollama.
-- Opciones de despliegue: llama.cpp y Ollama mediante la variante GGUF publicada en `sam-llm-dev/Llama-3.1-8B-SAM-GGUF`; vLLM y TGI tras fusionar el adaptador con la base y, opcionalmente, recuantizar; tambien es posible cargar el adaptador con la libreria PEFT sobre la base en 4 bits.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor afirma que el ajuste esta optimizado para bajo consumo de VRAM, pero no publica mediciones de tokens por segundo.
+- VRAM estimada para inferencia: al tratarse de un adaptador sobre una base de 8B cuantizada en 4 bits, se estima un consumo en torno a 6-8 GB de VRAM en inferencia, aunque el autor no publica cifras exactas.
+- GPU recomendadas: el autor no especifica modelos concretos; el enfasis en `low-vram` sugiere GPU de consumo como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4070.
+- Cabe en GPU de consumo: si, segun la orientacion del autor hacia hardware modesto; no se detallan modelos concretos.
+- Opciones de despliegue: al publicarse como adaptador PEFT, requiere fusion con la base o carga mediante la libreria `peft`; existe una variante GGUF en `sam-llm-dev/Llama-3.1-8B-SAM-GGUF` compatible con llama.cpp y Ollama. No se documenta compatibilidad con vLLM o TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama-3.1-8B-SAM | 8B (adaptador sobre base 4 bits) | No disponible (base: hasta 128K) | 74% en matematica multistep segun autor; sin benchmarks publicos adicionales | Llama 3.1 Community License | Hugging Face (adaptador PEFT + GGUF) |
-| Llama-3.1-8B-Instruct | 8B | Hasta 128K tokens | Benchmark publico de Meta (no replicado aqui) | Llama 3.1 Community License | Hugging Face, ampliamente soportado |
-| Mistral-7B-Instruct | 7B | 32K tokens | Benchmarks publicos de Mistral AI | Apache 2.0 | Hugging Face, GGUF, vLLM |
-| Qwen2.5-7B-Instruct | 7B | 128K tokens | Benchmarks publicos de Alibaba | Apache 2.0 (mayoria de variantes) | Hugging Face, GGUF, vLLM |
+| Llama-3.1-8B-SAM | 8B (adaptador PEFT sobre base 4-bit) | No disponible | Explicaciones educativas, bajo VRAM | Llama 3.1 Community License | Hugging Face, adaptador PEFT y GGUF |
+| Llama-3.1-8B-Instruct | 8B | 128 000 tokens | Asistente generalista | Llama 3.1 Community License | Hugging Face, pesos completos |
+| Qwen2.5-7B-Instruct | 7B | 128 000 tokens | Asistente generalista multilingue | Apache 2.0 | Hugging Face, pesos completos |
+| Mistral-7B-Instruct-v0.3 | 7B | 32 000 tokens | Asistente generalista | Apache 2.0 | Hugging Face, pesos completos |
 
-La comparativa se limita a modelos de tamano similar; no se dispone de resultados de benchmarks del modelo SAM frente a estas alternativas, por lo que la comparacion de rendimiento no puede establecerse con datos.
+Los modelos alternativos son generalistas; Llama-3.1-8B-SAM se diferencia por su especializacion educativa y su empaquetado como adaptador ligero. No se dispone de datos de benchmarks comparativos directos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Precision matematica limitada: el 74% reportado en calculos multistep sin herramientas implica un riesgo alto de errores numericos; no debe usarse para calculos no verificados.
-- Riesgo de alucinacion: como todo modelo de 8B ajustado con datos educativos, puede inventar definiciones, citas o datos; la model card no documenta mitigaciones.
-- Sesgos conocidos: no se documentan evaluaciones de sesgo ni de toxicidad; al heredar de Llama 3.1, arrastra los sesgos de la base y del dataset de ajuste, cuya composicion no se detalla.
-- Cobertura idiomatica: solo ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Contexto: el autor no especifica la longitud de contexto efectiva tras el ajuste; no debe asumirse que las 128K de la base se mantengan sin evaluacion.
-- Restricciones de licencia: la Llama 3.1 Community License impone condiciones de uso comercial, umbrales de usuarios mensuales y obligaciones de atribucion; debe revisarse antes de desplegar en produccion.
-- Madurez del proyecto: 206 descargas y 0 likes; es un proyecto educativo sin senales de mantenimiento a largo plazo, y la version 2.0 con RAG y herramientas esta solo anunciada.
-- Dependencia del modelo base: el repositorio contiene unicamente el adaptador; es imprescindible descargar `unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit` o fusionar con Llama-3.1-8B-Instruct, lo que anade complejidad operativa.
-- Sin soporte documentado de tool calling ni agentes: no es adecuado para flujos que requieran invocacion de funciones sin trabajo adicional de ingenieria.
+- Precision matematica limitada: el 74 % en evaluaciones de matematicas multi-paso sin herramientas implica que no debe usarse para calculos numericos sin verificacion.
+- Solo ingles: la etiqueta de idioma del repositorio es `en`; no hay soporte declarado para castellano ni otros idiomas.
+- Licencia Llama 3.1: el uso comercial esta sujeto a la Llama 3.1 Community License y a la politica de uso aceptable de Meta; es necesario revisar ambas antes de desplegar en produccion.
+- Adaptador PEFT, no modelo completo: requiere fusionar con la base o cargar mediante `peft`; no es un checkpoint autonomo listo para servir sin pasos adicionales.
+- Riesgo de alucinacion: como cualquier modelo de 8B ajustado, puede generar afirmaciones incorrectas con tono seguro, especialmente en dominios tecnicos.
+- Contexto no documentado: el autor no especifica la longitud de contexto efectiva tras el ajuste.
+- Versionado confuso: el autor indica que la version 1.1 equivale a la 1.4 en la variante GGUF, lo que puede complicar la trazabilidad de versiones.
+- Poca adopcion: 293 descargas y 0 likes en el momento de la consulta; no hay evidencia de validacion comunitaria extensa.
+- Hoja de ruta incompleta: la v2.0 con RAG y herramienta de calculo esta "en desarrollo", no disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/sam-llm-dev/Llama-3.1-8B-SAM
+- Repositorio principal en Hugging Face: https://huggingface.co/sam-llm-dev/Llama-3.1-8B-SAM
 - Variante GGUF: https://huggingface.co/sam-llm-dev/Llama-3.1-8B-SAM-GGUF
-- Dataset de ajuste: https://huggingface.co/datasets/sam-llm-dev/SAM-Family-Dataset
+- Dataset de entrenamiento: https://huggingface.co/datasets/sam-llm-dev/SAM-Family-Dataset
 - Modelo base: https://huggingface.co/unsloth/Meta-Llama-3.1-8B-Instruct-bnb-4bit
-- Llama 3.1 Acceptable Use Policy: https://llama.meta.com/llama3_1/use-policy
+- Politica de uso aceptable de Llama 3.1: https://llama.meta.com/llama3_1/use-policy
 - Contacto del autor: samllmdev@gmail.com

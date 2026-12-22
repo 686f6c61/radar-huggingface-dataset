@@ -1,102 +1,99 @@
 # PatriotOSS/Patriot-Inkling2-Mini-GGUF
 
 ## Resumen
+Patriot-Inkling2-Mini-GGUF es una redistribución cuantizada en formato GGUF del modelo multimodal Inkling-2-Mini, publicada por PatriotOSS bajo licencia Apache 2.0. El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con arquitectura "looped" (controlador de bucle iterativo), 26.070.386.048 parámetros totales y unas 26,4 mil millones de parámetros según la model card. Está diseñado para inferencia local en GPU de gama de consumo con 6–8 GB de VRAM, con decodificación especulativa opcional (DFlash2) y ventana de contexto de hasta 64K tokens sin desbordamiento de VRAM.
 
-Patriot-Inkling2-Mini-GGUF es una cuantizacion GGUF del modelo multimodal Inkling 2 Mini (thinkingmachines/Inkling-2-Mini), publicada por PatriotOSS. Se trata de un modelo MoE de 26,4 mil millones de parametros totales con aproximadamente 3,5 mil millones de parametros activos, arquitectura de transformer con bucles (looped transformer) y capacidad de vision y uso de herramientas. El objetivo declarado del proyecto es ofrecer un kit todo-en-uno que permita ejecutar el modelo en GPUs de consumo de 6 y 8 GB de VRAM con contexto de hasta 64K tokens y sin derrame a memoria compartida de Windows (WDDM).
+A diferencia de una cuantización convencional del modelo base, este repositorio es un build "spliced, LoRA-merged y LabSlim": combina tensores base de `oracomputing/Inkling-2-Mini-Ora-GGUF` (2,6 bpw), sobrescrituras de `token_embd.weight` y `output.weight` de `ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF`, un LoRA de agente de código de rango 32 / alpha 64 de `harness-hub/Inkling-2-Mini-pi-adapted` fusionado en 96 tensores de atención, y la cuantización a Q8_0 de 168 tensores F32 de router y controlador de bucle. Es relevante ahora porque demuestra que un MoE multimodal de 26B puede ejecutarse con decodificación de 34,5–56,9 tok/s en una RTX 4060 de 8 GB, con parte de los expertos externos en CPU.
 
-La relevancia del lanzamiento radica en la combinacion de tecnicas de optimizacion: cuantizacion IQ2_XXS con empalme de tensores sensibles a la precision, fusion de un adaptador LoRA de atencion orientado a agentes de programacion (sin sobrecoste en tiempo de ejecucion) y cuantizacion a Q8_0 de tensores de router y control de bucles para liberar VRAM. El repositorio incluye tambien un proyector de vision en Q8_0 y un borrador especulativo DFlash2 que, segun el autor, aumenta la velocidad de decodificacion de codigo un 59 %.
-
-El modelo esta publicado bajo licencia Apache 2.0, con pesos en formato GGUF v3 estandar (711 tensores), compatible con llama.cpp sin modificaciones, LM Studio y Ollama. El repositorio ocupa 9,7 GB y acumula 877 descargas en el momento de la consulta.
+El repositorio incluye el modelo principal (`Patriot-Inkling2-Mini-Lean-IQ2_XXS.gguf`, 8,47 GiB), el proyector de visión (`mmproj-Inkling-2-Mini-Q8_0.gguf`, 0,32 GiB), el drafter DFlash2 (`dflash2-draft.gguf`, 0,28 GiB), un `manifest.json` con la procedencia y las ablaciones, y un `SHA256SUMS.txt` para verificación de integridad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con bucles (looped-MoE), multimodal (image-text-to-text) |
-| Parametros totales | 26.070.386.048 (26,4B) |
-| Parametros activos | Aproximadamente 3,5B (segun la model card) |
-| Longitud de contexto | Hasta 64K tokens en 8 GB de VRAM; 32K en 6 GB; 64K-128K en 12-16 GB+ |
-| Tipos de cuantizacion | IQ2_XXS (archivo principal, 9,10 GB); Q8_0 (proyector de vision); Q4_K_M (borrador DFlash2); KV cache Q4_0 o Q8_0 |
+| Arquitectura | Transformer MoE con controlador de bucle ("looped-MoE"), multimodal (image-text-to-text) |
+| Parametros totales | 26.070.386.048 (≈26,4B según model card) |
+| Parametros activos | No disponible (la model card cita `expert_used_count` por defecto 8, reducible a 6; no indica el total de parámetros activos) |
+| Longitud de contexto | 32K (tier 6 GB, KV Q4_0), 64K (tier 8 GB, KV Q4_0), 64K–128K (tier 12–16 GB, KV Q8_0) |
+| Tipos de cuantizacion | IQ2_XXS (2,6 bpw, modelo principal), Q8_0 (mmproj y tensores LabSlim), Q4_K_M (drafter DFlash2), KV cache Q4_0 / Q8_0 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF v3 (711 tensores estandar) |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
+La arquitectura es un transformer Mixture-of-Experts con un mecanismo de bucle iterativo (controlador de bucle) que permite reutilizar el bloque de capas varias veces por token. La model card menciona `inkling2_loop.expert_used_count` como parámetro de configuración del número de expertos enrutados por token, con valor por defecto 8 y posibilidad de bajarlo a 6 con un `--override-kv`. El modelo es multimodal: incorpora un proyector de visión separado (`mmproj-Inkling-2-Mini-Q8_0.gguf`) y la pipeline declarada en el Hub es `image-text-to-text`.
 
-La arquitectura subyacente es un transformer de mezcla de expertos (MoE) con mecanismo de bucles (looped transformer), segun la descripcion del autor. El modelo base es thinkingmachines/Inkling-2-Mini, con 26,4B de parametros totales y aproximadamente 3,5B activos por token. Incluye capacidad de vision mediante un proyector multimodal separado (`mmproj-Inkling-2-Mini-Q8_0.gguf`, 0,35 GB) y esta orientado a tareas agenticas y de programacion.
-
-La cuantizacion realizada por PatriotOSS aplica tres tecnicas documentadas en la model card: (1) empalme de tensores sensibles a la precision, partiendo de `oracomputing/Inkling-2-Mini-Ora-GGUF` (2,6 bpw) y sustituyendo `token_embd.weight` y `output.weight` por los de `ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF` para mejorar la fidelidad lexica y de codigo; (2) fusion de un adaptador LoRA de atencion para agentes de programacion (`harness-hub/Inkling-2-Mini-pi-adapted`, rango 32, alpha 64, escala 1.0) sobre 96 tensores de atencion, dequantizados a F32, fusionados y recuantizados a su formato nativo; y (3) cuantizacion a Q8_0 de 168 tensores F32 de router (`ffn_gate_inp.weight`) y control de bucles (`loop_*_ctrl_*.weight`), ahorrando aproximadamente 100 MB de VRAM.
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO en el modelo base. La innovación técnica destacable de esta redistribución es el proceso de construcción: fusión de un LoRA de agente de código (rango 32, alpha 64) en 96 tensores de atención con dequantización a F32, re-cuantización posterior y cuantización a Q8_0 de 168 tensores de router y controlador de bucle (LabSlim). Además, se incluye un drafter DFlash2 para decodificación especulativa, que acelera la generación de código hasta 55,0–56,9 tok/s frente a los 34,5 tok/s en modo estándar.
 
 ## Capacidades
-
-- Generacion de texto conversacional y razonamiento.
-- Generacion y edicion de codigo, incluyendo ediciones multi-argumento.
-- Capacidad multimodal de vision (image-text-to-text) mediante proyector Q8_0.
-- Soporte de tool calling / function calling con formato OpenAI.
-- Comportamiento agentico: multi-step reasoning, absteccion de herramientas cuando no son necesarias y salida JSON estricta.
-- Capacidades matematicas y ejecucion de pruebas unitarias de Python (segun la evaluacion del autor).
-- Recuerdo de aguja en contexto (needle recall) hasta 4K tokens, segun la evaluacion del autor.
-- Decodificacion especulativa opcional con el borrador DFlash2 incluido.
+- Generación de texto y conversación multi-turno con ventana de 32K–128K tokens según el tier de VRAM.
+- Razonamiento y capacidades de agente (etiquetado `agentic` en el repositorio), orientado a tareas de código y flujos multi-paso.
+- Generación y edición de código, con un LoRA específico de agente de programación fusionado en los tensores de atención.
+- Capacidades de visión: entrada de imagen y texto (pipeline `image-text-to-text`) mediante el proyector `mmproj`.
+- Soporte de decodificación especulativa con DFlash2 para acelerar la generación de código.
+- Compatibilidad con llama.cpp y endpoints compatibles (etiqueta `endpoints_compatible`).
+- Capacidades multilingües: no disponibles (no se especifican idiomas soportados).
+- Modo de razonamiento extendido: no disponible en la información proporcionada.
 
 ## Casos de uso
-
-- Asistente de programacion local en equipos de desarrollo: el modelo puede ejecutar ediciones de codigo multi-argumento y llamadas a herramientas con salida JSON estricta, integrándose en flujos de trabajo de agentes de codigo que corren sobre una GPU de 8 GB sin depender de la nube.
-- Atencion al cliente automatizada en local: con ventana de 64K tokens en 8 GB de VRAM, puede gestionar conversaciones multi-turno con historial extenso y documentacion de referencia sin derrame a memoria compartida.
-- Analisis de imagenes en entornos con recursos limitados: el proyector de vision Q8_0 (0,35 GB) permite procesar imagenes junto con texto en GPUs de consumo, util para clasificacion de capturas, extraccion de informacion de documentos escaneados o asistencia visual.
-- Pipelines de CI/CD con agentes autonomos: el soporte de tool calling y la capacidad de abstenerse de usar herramientas lo hacen adecuado para tareas de revision de codigo, generacion de parches y ejecucion de pruebas unitarias dentro de un flujo automatizado.
-- Prototipado de agentes en portatiles con GPU de 6 GB: el tier Lean IQ2_XXS con contexto de 32K y `k=6` permite desarrollar y depurar agentes localmente antes de desplegarlos en infraestructura mayor.
-- Despliegue en servidores con multiples GPUs pequeñas: al ser GGUF estandar compatible con llama.cpp, LM Studio y Ollama, puede servirse con `llama-server` y repartir expertos entre VRAM y RAM del sistema.
-- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio incluye manifiesto SHA-256 y configuraciones de referencia, util para reproducir mediciones de rendimiento y validar cuantizaciones en hardware concreto.
+- Asistente de código en local para desarrolladores con GPU de 8 GB: el modelo puede generar código y mantener conversaciones multi-turno con 64K de contexto, aprovechando el LoRA de agente fusionado y la decodificación DFlash2 para alcanzar 55–57 tok/s en tareas de código.
+- Agente de programación en pipelines de CI/CD: con soporte de tool calling y razonamiento multi-paso, puede integrarse en flujos automatizados de revisión de código, generación de parches o resolución de incidencias, ejecutándose en una RTX 4060 sin depender de la nube.
+- Análisis de capturas de pantalla y documentación técnica: la capacidad de visión permite describir, resumir o extraer información de imágenes y diagramas combinados con texto, útil para soporte técnico y documentación.
+- Atención al cliente automatizada: la ventana de 32K–64K tokens permite gestionar conversaciones multi-turno con historial largo en una GPU de consumo, con la parte de expertos externos ejecutándose en CPU.
+- Prototipado de agentes autónomos en estaciones de trabajo modestas: el tier de 6 GB con `expert_used_count=6` reduce el cómputo de expertos un 25% por token a cambio de un coste medido de +0,156 en Wiki PPL y +0,005 en Code PPL, adecuado para pruebas y desarrollo.
+- Despliegue en entornos con presupuesto de VRAM estricto (6–8 GB): la matriz de tiers del repositorio permite elegir contexto (32K con KV Q4_0 o 64K) según la VRAM disponible, con headroom medido de 438–2.080 MiB en una RTX 4060.
+- Inferencia local con privacidad de datos: al ejecutarse íntegramente en local con llama.cpp, es adecuado para casos donde el código o las imágenes no pueden salir de la organización.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. La model card sí publica métricas de rendimiento de inferencia y de calidad de cuantización:
 
-Los datos de rendimiento publicados por el autor se midieron en una RTX 4060 de 8 GB con Windows 11 y 32 GB de RAM, partiendo de una linea base de escritorio de 591/8.188 MiB de VRAM.
-
-| Configuracion | Contexto | KV cache | VRAM pico | Margen libre | Prefill ~4K (pp) | Decodificacion de codigo (tg) |
-|---|---|---:|---:|---:|---:|---:|
-| llama.cpp estandar (8 GB) | 64K | Q4_0 | 6.467 / 8.188 MiB | 1.490 MiB | 562,8 tok/s | 34,5 tok/s |
-| Con DFlash2 + vision Q8_0 (8 GB) | 64K | Q4_0 | 7.077 MiB | 880 MiB | 612,6 tok/s | 55,0 tok/s |
-| Tier de 6 GB (`k=6`) | 32K | Q4_0 | 5.877 MiB (5,29 GB sobre escritorio) | 2.080 MiB (en 8 GB) | No disponible | 39,2 tok/s |
-
-El autor declara una puntuacion de 10/10 en su "Patriot Agentic Quality Gate", que cubre tool calling de OpenAI, ediciones de codigo multi-argumento, absteccion de herramientas, JSON estricto, matematicas, pruebas unitarias de Python ejecutadas y recuerdo de aguja en 4K. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | Valor |
+|---|---|
+| Decode stock (RTX 4060 8 GB, 64K, k=8) | 34,5 tok/s |
+| Decode con DFlash2 (código) | 55,0–56,9 tok/s |
+| Decode con DFlash2 (prosa) | 31,1 tok/s |
+| Decode tier 6 GB (k=6, 32K) | 39,2–42,4 tok/s |
+| Coste de calidad k=6 vs k=8 | +0,156 Wiki PPL / +0,005 Code PPL |
+| Fiabilidad (b13468) | 15/18 PASS |
+| Gate nativo (tier 6 GB) | 10/10 PASS |
+| VRAM medida (stock, 64K) | 6.467 MiB |
+| VRAM medida (con DFlash2) | 7.077–7.519 MiB |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 5,9 GB en el tier de 6 GB (contexto 32K, KV Q4_0); 6,5 GB en 8 GB con llama.cpp estandar (contexto 64K); 7,1 GB con DFlash2 y vision activos.
-- GPU recomendadas: RTX 4060 de 8 GB (medicion de referencia del autor); GPUs de 6 GB con 16 GB+ de RAM del sistema; GPUs de 12-16 GB o superiores para carga completa en GPU (`-ngl 99`) y contexto de 64K-128K con KV Q8_0.
-- Cabe en GPU de consumo: si, en tarjetas de 6 GB y 8 GB con las configuraciones documentadas; en 12-16 GB+ funciona con todos los tensores en GPU.
-- Opciones de despliegue: llama.cpp (version igual o superior a b12894, sin modificar), `llama-server`, LM Studio, Ollama.
-- Latencia y throughput estimados: prefill de 562,8 tok/s (estandar) o 612,6 tok/s (con DFlash2); decodificacion de codigo de 34,5 tok/s (estandar), 55,0 tok/s (con DFlash2) o 39,2 tok/s (tier de 6 GB).
-- El proyector de vision puede mantenerse fuera de VRAM con `--no-mmproj-offload` (0 MiB de VRAM).
+- VRAM estimada para inferencia: 5.877–6.137 MiB en tier 6 GB (32K, KV Q4_0); 6.467 MiB en stock y 7.077–7.519 MiB con DFlash2 en tier 8 GB (64K, KV Q4_0); 100% GPU estimado sin medir para 12–16 GB con KV Q8_0.
+- GPU recomendadas: RTX 4060 8 GB (hardware de testbench medido); cualquier GPU de 6–8 GB para los tiers bajos; 12–16 GB o más para carga completa en GPU.
+- Cabe en GPU de consumo: sí, en GPUs de 6–8 GB, con la salvedad de que 3.295,7 MiB de expertos externos se ejecutan en CPU y se requiere RAM del sistema (16–32 GB recomendados).
+- Opciones de despliegue: llama.cpp (versión ≥ b12894; b13468 verificada), con `llama-server` como servidor; el repositorio incluye drafter DFlash2 y proyector mmproj para visión.
+- Latencia y throughput estimados: 34,5 tok/s stock y 55,0–56,9 tok/s en código con DFlash2 sobre RTX 4060 8 GB; 39,2–42,4 tok/s en tier 6 GB con k=6. El hardware de testbench fue Intel Core i5-13400F (10C/16T, `-t 6` decode) y 32 GB DDR4-3200 en Windows 11.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada. Como alternativas de la misma categoría (MoE multimodal de ~26B en GGUF para VRAM baja) pueden citarse, sin comparación numérica disponible:
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Patriot-Inkling2-Mini-GGUF | 26,4B totales / ~3,5B activos | 64K en 8 GB; 128K en 12-16 GB+ | Apache 2.0 | GGUF v3 | Cuantizacion optimizada para 6-8 GB con adaptador de agente fusionado |
-| oracomputing/Inkling-2-Mini-Ora-GGUF | 26,4B (base) | No disponible | No disponible | GGUF | Fuente de partida de la cuantizacion (2,6 bpw) |
-| ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF | 26,4B (base) | No disponible | No disponible | GGUF | Fuente de los tensores de embedding y salida empalmados |
-| thinkingmachines/Inkling-2-Mini | 26,4B / ~3,5B activos | No disponible | No disponible | No disponible | Modelo base original |
-
-No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Patriot-Inkling2-Mini-GGUF | ≈26,4B (26.070.386.048) | 32K–128K según tier | Apache 2.0 | GGUF en Hugging Face |
+| Inkling-2-Mini (base) | ≈26,4B | No disponible | No disponible | Hugging Face (thinkingmachines) |
+| Inkling-2-Mini-pi-adapted | No disponible | No disponible | No disponible | Hugging Face (harness-hub) |
+| Inkling-2-Mini-Ora-GGUF | No disponible | No disponible | No disponible | GGUF en Hugging Face |
+| Inkling-2-Mini-GSQ-RCO-GGUF | No disponible | No disponible | No disponible | GGUF en Hugging Face |
 
 ## Limitaciones y advertencias
-
-- La cuantizacion IQ2_XXS (2,6 bpw) implica una perdida de precision significativa respecto al modelo base; el rendimiento en tareas sensibles a la precision numerica o al razonamiento complejo puede degradarse.
-- No hay informacion sobre sesgos conocidos ni sobre la composicion del dataset de entrenamiento del modelo base.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones independientes de fidelidad.
-- Los idiomas soportados no estan documentados; no se garantiza un rendimiento multilingue equilibrado.
-- La licencia Apache 2.0 permite uso comercial, pero las obligaciones de atribucion y las condiciones del modelo base deben verificarse en el repositorio original.
-- Las mediciones de rendimiento provienen del propio autor y de un unico hardware (RTX 4060 8 GB, Windows 11); el rendimiento en otras configuraciones puede variar.
-- El adaptador LoRA fusionado esta orientado a agentes de programacion; su efecto en otras tareas no esta evaluado de forma independiente.
-- El uso de decodificacion especulativa con DFlash2 requiere el borrador incluido y consume VRAM adicional (aproximadamente 610 MiB en la medicion del autor).
+- Este repositorio no es una cuantización pura del modelo base: es un build spliced con LoRA fusionado y LabSlim, por lo que el comportamiento puede diferir del modelo original.
+- La model card advierte de que el tier de 6 GB no ha sido verificado en una tarjeta física de 6 GB, solo medido en una RTX 4060 de 8 GB.
+- 3.295,7 MiB de expertos externos se ejecutan en CPU: el rendimiento depende de la RAM del sistema y de la CPU, no solo de la GPU.
+- El headroom de VRAM con DFlash2 depende del uso del escritorio y del navegador (438–880 MiB libres medidos); en entornos con mucho consumo de VRAM puede no caber.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad factual ni de sesgos en la información disponible.
+- Idiomas soportados no disponibles: no se puede garantizar un rendimiento multilingüe concreto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero las licencias de los modelos base y de los componentes fusionados (Ora-GGUF, GSQ-RCO-GGUF, pi-adapted, DFlash2, mmproj) no están detalladas en la información proporcionada y deben verificarse antes de producción.
+- El modelo base y los componentes de terceros provienen de repositorios distintos; la procedencia exacta está documentada en `manifest.json` y `SHA256SUMS.txt`, que conviene verificar antes de desplegar.
+- La reducción de `expert_used_count` de 8 a 6 tiene un coste de calidad medido (+0,156 Wiki PPL / +0,005 Code PPL); no es gratuita.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/PatriotOSS/Patriot-Inkling2-Mini-GGUF
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Cuantizacion fuente Ora-GGUF: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF
-- Cuantizacion fuente GSQ-RCO-GGUF: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
-- Adaptador LoRA de agente: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- LoRA de agente de código: https://huggingface.co/harness-hub/Inkling-2-Mini-pi-adapted
+- Tensores base 2,6 bpw: https://huggingface.co/oracomputing/Inkling-2-Mini-Ora-GGUF
+- Sobrescrituras de embeddings y output: https://huggingface.co/ISTA-DASLab/Inkling-2-Mini-GSQ-RCO-GGUF
+- Proyector de visión: https://huggingface.co/drofn/Inkling-2-Mini-8GB-GGUF
+- Drafter DFlash2: https://huggingface.co/maternion/Inkling-2-Mini-DFlash2-GGUF
+- llama.cpp (upstream): https://github.com/ggml-org/llama.cpp

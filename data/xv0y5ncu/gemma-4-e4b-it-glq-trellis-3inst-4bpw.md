@@ -2,99 +2,99 @@
 
 ## Resumen
 
-GLQ 4bpw es una cuantización del modelo multimodal `google/gemma-4-E4B-it` de Google, publicada por el usuario `xv0y5ncu`. Emplea GLQ (una variante de cuantización con codebook de trellis, concretamente QTIP TCQ en su variante `3inst`, combinada con transformada de Hadamard aleatorizada y LDLQ) a 4,0 bits por peso, manteniendo los pesos comprimidos en memoria y decodificándolos al vuelo mediante un kernel CUDA fusionado. El objetivo es reducir drásticamente la huella de memoria del modelo base (de aproximadamente 16 GB en bf16 a 6,58 GiB cargados) sin renunciar a la calidad de forma significativa.
+`xv0y5ncu/gemma-4-E4B-it-GLQ-trellis-3inst-4bpw` es una cuantizacion de 4.0 bits por peso del modelo multimodal `google/gemma-4-E4B-it`, publicada por el usuario xv0y5ncu. Emplea GLQ, un metodo que combina cuantizacion con codigo de trellis (QTIP TCQ, variante `3inst`), transformada de Hadamard aleatorizada (RHT) y LDLQ, con los pesos comprimidos en memoria y decodificados al vuelo mediante un kernel CUDA fusionado.
 
-El modelo base es un transformer multimodal de tipo any-to-any (texto, imagen y audio) con 3.295.349.322 parámetros totales según los safetensors del repositorio. Esta versión cuantizada conserva las torres de visión y audio en su formato nativo y solo cuantiza el decodificador de texto, por lo que sigue siendo utilizable para tareas image-text-to-text.
+El checkpoint ocupa 6.6 GB en el repositorio y declara 3.295.349.322 parametros en los metadatos del Hub, frente a los aproximadamente 16.0 GB de la referencia en bf16. La cuantizacion se aplica unicamente al decodificador de texto: las torres de vision y audio se mantienen en su formato nativo. La licencia declarada es Apache 2.0.
 
-Es relevante ahora porque permite ejecutar un modelo multimodal de ~3,3B parámetros en GPUs de consumo con VRAM limitada, con una velocidad de decodificación de 119,5 tok/s a batch 1 en una RTX PRO 6000 Blackwell bajo vLLM. La licencia declarada es Apache 2.0, aunque el modelo base remite a la licencia específica de Gemma 4 de Google.
+Su relevancia practica es la reduccion de huella de memoria: segun el autor, la ventaja de velocidad de GLQ proviene de mover cuatro veces menos bytes de pesos, por lo que es mayor en tarjetas con poco ancho de banda (24-32 GB) y aproximadamente equivalente en una GPU Blackwell de 96 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (any-to-any: texto, imagen, audio); decodificador de texto cuantizado con GLQ, torres de visión y audio en formato nativo |
-| Parametros totales | 3.295.349.322 |
+| Arquitectura | Transformer multimodal (decodificador de texto cuantizado; torres de vision y audio nativas) |
+| Parametros totales | 3.295.349.322 (metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de vLLM usa `max_model_len=4096`; el autor menciona que el KV cache E8 permite contexto más largo en la misma VRAM) |
-| Tipos de cuantizacion | GLQ 4,0 bits/peso (trellis-coded QTIP TCQ variante `3inst` + RHT + LDLQ); KV cache E8 opcional (~4× más pequeño) |
+| Longitud de contexto | no disponible en la model card; el ejemplo de vLLM usa `max_model_len=4096` |
+| Tipos de cuantizacion | GLQ 4.0 bpw uniforme (trellis-coded QTIP TCQ variante `3inst` + RHT + LDLQ) |
 | Idiomas soportados | no disponible |
-| Licencia | apache-2.0 (con enlace a la licencia de Gemma 4 de Google) |
-| Formato de pesos | safetensors (trellis en layout MMA-fragment para kernels 3INST) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (libreria transformers), con trellis en layout de fragmento MMA para kernels CUDA 3INST |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-E4B-it` es un transformer multimodal de tipo any-to-any que procesa texto, imágenes y audio. Esta publicación no reentrena el modelo: aplica cuantización post-entrenamiento sobre el decodificador de texto, dejando las torres de visión y audio en su precisión nativa. La técnica GLQ combina un codebook de trellis (QTIP TCQ, variante `3inst`) con una transformada de Hadamard aleatorizada (RHT) y LDLQ, a una tasa uniforme de 4,0 bits por peso en una sola pasada de decodificación, sin apilamiento de residuales.
+El modelo base es `google/gemma-4-E4B-it`, un modelo multimodal de tipo any-to-any con decodificador de texto y torres de vision y audio. Esta publicacion no entrena el modelo: aplica una compresion post-entrenamiento sobre los pesos del decodificador de texto. El esquema GLQ usa un codebook de trellis (QTIP TCQ) con la variante `3inst`, una transformada de Hadamard aleatorizada y LDLQ, a una tasa nativa de 4.0 bits por peso en una sola pasada de decodificacion, sin apilamiento de residuales.
 
-La calibración se realizó con 128 muestras de 2048 tokens de WikiText-2. El SQNR medio de los pesos es de 22,12 dB sobre 343 capas cuantizadas. Los pesos permanecen comprimidos en memoria y se decodifican al vuelo mediante un kernel CUDA fusionado específico (3INST, sin tabla de búsqueda). No se dispone de información sobre los datos de entrenamiento originales del modelo base ni sobre si se aplicó RLHF o DPO en su desarrollo.
+La calibracion se realizo con 128 muestras de 2048 tokens de WikiText-2. El SQNR medio de los pesos cuantizados es de 22.12 dB sobre 343 capas cuantizadas. El checkpoint almacena el trellis en el layout de fragmento MMA que consumen los kernels CUDA 3INST sin busqueda en tablas, y requiere `glq >= 0.8.0`. No se dispone de informacion sobre el entrenamiento original de gemma-4-E4B-it (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
 
 ## Capacidades
 
-- Generación de texto y razonamiento: el modelo base es instruction-tuned (`-it`) y el autor verifica un modo de razonamiento extendido (thinking) con una media de 6114 tokens generados en las pruebas de AIME-2026.
-- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`), así como audio según el pipeline `any-to-any` declarado.
-- Razonamiento matemático: resultados medidos en AIME-2026 con modo thinking.
-- Servido como endpoint compatible con la API de OpenAI mediante vLLM, lo que habilita su uso en herramientas de agentes de código (pi-code, opencode).
-- Soporte de tool calling y function calling: no disponible en la información proporcionada (el uso como endpoint OpenAI-compatible sugiere compatibilidad, pero no se documenta explícitamente).
-- Capacidades multilingües: no disponible.
-- Modo thinking: confirmado por el autor en las pruebas de AIME-2026.
+- Generacion de texto y razonamiento, con modo de pensamiento confirmado en las evaluaciones (etiquetas think).
+- Entrada multimodal any-to-any: imagen, texto y audio en el modelo base; las torres de vision y audio no estan cuantizadas.
+- Generacion de codigo y matematicas (se reporta AIME-2026).
+- Capacidad de servir como backend compatible con OpenAI mediante vLLM, lo que habilita agentes de codigo como pi-code y opencode.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible explicitamente en la model card.
+- Capacidad de agentes multi-paso: inferida por la integracion documentada con agentes de codigo, sin datos de evaluacion especificos.
 
 ## Casos de uso
 
-- Despliegue local de un modelo multimodal en GPUs de consumo: con 6,58 GiB de pesos cargados, cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) dejando espacio para KV cache y contexto, lo que permite prototipar aplicaciones image-text-to-text sin infraestructura de datacenter.
-- Asistente de código en local mediante agentes: el autor documenta la integración con pi-code y opencode apuntando a un endpoint OpenAI-compatible servido con `vllm serve`, adecuado para autocompletado y razonamiento sobre código en entornos con requisitos de privacidad.
-- Razonamiento matemático con modo thinking: útil para resolución de problemas con presupuesto de tokens amplio (el autor usa 32k de presupuesto en AIME-2026), por ejemplo en herramientas educativas o de verificación de cálculos.
-- Servicio de inferencia de bajo coste: la ventaja de velocidad de GLQ es mayor en tarjetas con poco ancho de banda (24–32 GB), donde mover 4× menos bytes de pesos se traduce en mayor throughput; adecuado para servir a varios usuarios en hardware modesto.
-- Procesamiento de documentos con imagen y texto: al conservar las torres de visión nativas, puede emplearse para extracción de información de capturas, formularios o figuras combinadas con instrucciones textuales.
-- Contexto largo en VRAM limitada: combinando GLQ con el KV cache E8 (~4× más pequeño), se puede ampliar la ventana de contexto efectiva en la misma GPU para conversaciones multi-turno o análisis de documentos extensos.
-- Evaluación e investigación de técnicas de cuantización: el checkpoint sirve como referencia reproducible de GLQ a 4 bpw con métricas publicadas (SQNR, tok/s, AIME), útil para comparar métodos de cuantización en modelos multimodales.
+- Servicio de inferencia local en GPU de 24-32 GB: el checkpoint carga 6.58 GiB de pesos, lo que permite ejecutar un modelo multimodal de 3.3B parametros en tarjetas consumer de gama alta donde la version bf16 (aproximadamente 16 GB) no dejaria margen para cache KV.
+- Agentes de codigo locales: la model card documenta la configuracion de pi-code y opencode contra un endpoint `vllm serve` en el puerto 8000, de modo que el modelo puede actuar como backend de un asistente de programacion sin salida a la nube.
+- Razonamiento matematico con modo thinking: con 32k de presupuesto de generacion se obtiene un 44.2% en AIME-2026 (avg@8), util para pipelines de resolucion de problemas con verificacion posterior.
+- Atencion al cliente o asistentes conversacionales multiuso: al conservar las torres de vision y audio, el modelo puede procesar imagenes o audio del usuario junto con texto, siempre que se levante el limite de `limit_mm_per_prompt`.
+- Prototipado de pipelines multimodales en investigacion: el checkpoint permite experimentar con un modelo any-to-any en una sola GPU de 24 GB, reduciendo el coste de iteracion frente a la referencia bf16.
+- Servicio de texto de alto rendimiento con vLLM: el ejemplo de la model card desactiva imagen, video y audio (`limit_mm_per_prompt={"image": 0, "video": 0, "audio": 0}`) para servir solo texto, con 119.5 tok/s en batch 1 sobre una RTX PRO 6000 Blackwell.
 
 ## Benchmarks y rendimiento
 
-Datos medidos por el autor sobre este checkpoint exacto, en una RTX PRO 6000 Blackwell (sm_120) con vLLM 0.25.1:
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| AIME-2026 (avg@8, thinking) | 44.2% | n=30 problemas x 8 muestras, presupuesto 32k, sin system message, temperatura 1.0, top_p 0.95, top_k 64, seed 0 |
+| AIME-2026 pass@8 | 20/30 problemas | 0 truncamientos; 26/240 generaciones sin `\boxed{}` parseable; media de 6114 tokens generados |
+| SQNR medio de pesos | 22.12 dB | 343 capas cuantizadas |
+| Velocidad de decodificacion | 119.5 tok/s | Batch 1, RTX PRO 6000 Blackwell (sm_120), vLLM 0.25.1 |
+| Pesos cargados | 6.58 GiB | Linea `Model loading took X GiB` de vLLM; referencia bf16 aproximadamente 16.0 GB |
 
-| Metrica | Valor |
-|---|---|
-| Pesos cargados (vLLM) | 6,58 GiB (referencia bf16 ≈ 16,0 GB) |
-| Decodificacion, batch 1 | 119,5 tok/s |
-| SQNR medio de pesos | 22,12 dB (343 capas) |
-| AIME-2026 (avg@8, thinking) | 44,2% (pass@8 en 20/30 problemas, 0 truncamientos, 26/240 generaciones sin `\boxed{}` parseable, media 6114 tokens generados) |
-
-El autor advierte que no hay una ejecución pareada en bf16 bajo el mismo arnés, por lo que estas cifras no deben interpretarse como un delta de cuantización. Tampoco se han medido perplejidad en WikiText-2 ni MMLU-Pro. No se han publicado resultados de benchmarks del modelo base en la información disponible.
+No se han publicado resultados de WikiText-2 perplexity, MMLU-Pro ni una ejecucion emparejada en bf16 bajo el mismo harness, por lo que la tabla no puede leerse como delta de cuantizacion. La velocidad de decodificacion es especifica de la GPU indicada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 6,58 GiB solo de pesos; hay que añadir KV cache, activaciones y overhead del runtime (el ejemplo de vLLM usa 4096 tokens de contexto).
-- GPU recomendadas: RTX PRO 6000 Blackwell (medición del autor); por huella de memoria, cabría en GPUs de 24 GB o más (RTX 4090, RTX 3090, L4, A10G) con contexto moderado.
-- Cabe en GPU de consumo: sí, en tarjetas de 24 GB en adelante; en 16 GB es ajustado y depende de la longitud de contexto y del KV cache.
-- Opciones de despliegue: vLLM (recomendado, con `quantization="glq"` y `glq >= 0.8.0`), Transformers con `glq.hf_integration` (requiere `transformers>=5.13.1,<5.15`). No se documenta soporte para llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 119,5 tok/s de decodificación a batch 1 en RTX PRO 6000 Blackwell; el autor señala que la ventaja de velocidad es mayor en tarjetas con poco ancho de banda (24–32 GB) y aproximadamente paritaria en Blackwell de 96 GB.
+- VRAM estimada: 6.58 GiB de pesos cargados en vLLM, mas cache KV y overhead del runtime; el autor recomienda combinar con la cache KV E8 (aproximadamente 4x menor) para ampliar el contexto en la misma VRAM.
+- GPU recomendadas: RTX PRO 6000 Blackwell (medicion reportada); el autor senala que la ventaja de velocidad es mayor en tarjetas con poco ancho de banda de 24-32 GB y aproximadamente equivalente en una Blackwell de 96 GB.
+- Cabe en GPU consumer: si, en tarjetas de 24 GB o superiores, dado el tamano de pesos de 6.58 GiB.
+- Opciones de despliegue: vLLM (recomendado, con `quantization="glq"` y plugin automatico de `glq`), transformers con `glq.hf_integration` y `AutoModelForImageTextToText`. No se documenta soporte para llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 119.5 tok/s en batch 1 sobre RTX PRO 6000 Blackwell con vLLM 0.25.1. No hay datos de batch mayor.
+- Requisitos de software: `glq >= 0.8.0`, `transformers >= 5.13.1, < 5.15` (la 5.15.0 rompe gemma-4 por configuracion por capa), verificado con vLLM 0.27.1 y transformers 5.14.1. El guard `if __name__ == "__main__"` es obligatorio al ejecutar vLLM como script por el metodo de arranque `spawn`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| gemma-4-E4B-it-GLQ-trellis-3inst-4bpw (este) | 3,295B | no disponible | GLQ 4,0 bpw | apache-2.0 | Pesos 6,58 GiB; 119,5 tok/s en RTX PRO 6000; AIME-2026 44,2% |
-| google/gemma-4-E4B-it (bf16) | 3,295B | no disponible | bf16 | licencia Gemma 4 | Referencia ≈16,0 GB; sin ejecución pareada publicada por el autor |
-| Otras cuantizaciones de gemma-4-E4B-it | 3,295B | no disponible | no disponible | según autor | No disponible en la información proporcionada |
+| xv0y5ncu/gemma-4-E4B-it-GLQ-trellis-3inst-4bpw | 3.295.349.322 | no disponible | GLQ 4.0 bpw | Apache 2.0 | Hugging Face, vLLM y transformers con `glq` |
+| google/gemma-4-E4B-it | no disponible | no disponible | bf16 (referencia, aproximadamente 16.0 GB) | Apache 2.0 (license_link de Google) | Hugging Face |
+| Otras cuantizaciones de gemma-4-E4B-it (GGUF, AWQ, GPTQ) | no disponible | no disponible | no disponible | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de datos de benchmarks del modelo base ni de alternativas comparables en la información proporcionada, por lo que no es posible establecer una comparación de rendimiento fiable.
+La unica comparacion con datos es frente a la referencia bf16 en huella de memoria (6.58 GiB frente a aproximadamente 16.0 GB). No hay datos de rendimiento emparejado con bf16 ni de otras cuantizaciones en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- No existe una ejecución pareada en bf16 bajo el mismo arnés, por lo que no se puede cuantificar la pérdida de calidad respecto al modelo original; el SQNR de 22,12 dB indica cierta degradación de pesos.
-- El autor no ha medido perplejidad en WikiText-2 ni MMLU-Pro; las cifras de AIME-2026 son de un único checkpoint y configuración de muestreo.
-- La velocidad de decodificación es específica de la GPU: citar 119,5 tok/s sin indicar la RTX PRO 6000 Blackwell es incorrecto según el propio autor.
-- Requiere `transformers>=5.13.1,<5.15`: la versión 5.15.0 rompe la carga de gemma-4 en vLLM por un cambio en la configuración por capa (afecta también al modelo bf16 original).
-- Requiere `glq >= 0.8.0` por el layout MMA-fragment del trellis; versiones anteriores no pueden consumir este checkpoint.
-- Al ejecutar vLLM como script es obligatorio el guard `if __name__ == "__main__"`, o el proceso se reimporta recursivamente y falla antes de cargar el modelo.
-- Solo se cuantiza el decodificador de texto; las torres de visión y audio permanecen en formato nativo y consumen VRAM adicional.
-- Idiomas soportados no documentados; riesgo de alucinación y sesgos del modelo base no evaluados en esta publicación.
-- La licencia declarada es Apache 2.0, pero el enlace remite a la licencia de Gemma 4 de Google; conviene verificar las condiciones de uso comercial del modelo base antes de producción.
-- No se documenta soporte para llama.cpp, Ollama o TGI, lo que limita las opciones de despliegue fuera de vLLM y Transformers.
+- No existe una ejecucion emparejada en bf16 bajo el mismo harness, por lo que no se conoce el delta real de precision frente al modelo original.
+- El SQNR medio de 22.12 dB sobre 343 capas es un indicador agregado; no se reportan metricas por capa ni evaluaciones de perplexity.
+- La cuantizacion solo afecta al decodificador de texto; las torres de vision y audio se mantienen nativas y su comportamiento bajo este runtime no esta evaluado.
+- En la evaluacion de AIME-2026, 26 de 240 generaciones no produjeron un `\boxed{}` parseable, lo que implica una tasa de fallo de extraccion de respuesta relevante para pipelines automatizados.
+- La velocidad reportada (119.5 tok/s) es de una RTX PRO 6000 Blackwell; el autor advierte que no escala por un factor constante entre GPUs.
+- Requiere versiones concretas de software: `glq >= 0.8.0` y `transformers < 5.15`; con 5.15.0 el modelo falla al cargar (tambien la version bf16).
+- El checkpoint almacena el trellis en layout de fragmento MMA, por lo que no es portable a runtimes que no sean los kernels 3INST de GLQ.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni restricciones adicionales de uso comercial mas alla de la licencia Apache 2.0 declarada; conviene revisar el enlace de licencia de Google para gemma-4.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/xv0y5ncu/gemma-4-E4B-it-GLQ-trellis-3inst-4bpw
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Licencia Gemma 4: https://ai.google.dev/gemma/docs/gemma_4_license
-- Paper QTIP (referencia en tags): https://arxiv.org/abs/2406.11235
-- Paper referenciado en tags: https://arxiv.org/abs/2607.02770
+- Repositorio GLQ: https://github.com/cnygaard/glq
+- Licencia gemma-4: https://ai.google.dev/gemma/docs/gemma_4_license
+- Paper QTIP (referencia arXiv): https://arxiv.org/abs/2406.11235
+- Referencia arXiv adicional citada en tags: https://arxiv.org/abs/2607.02770
+- Configuracion de pi-code y opencode: documentada en la model card del checkpoint

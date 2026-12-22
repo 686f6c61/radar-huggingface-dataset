@@ -2,53 +2,50 @@
 
 ## Resumen
 
-Mozhi TTS v1 es un modelo de síntesis de voz (text-to-speech) en malabar (malayalam) desarrollado por el usuario nuhmanpk, obtenido mediante ajuste fino del modelo base hexgrad/Kokoro-82M. Su objetivo es ofrecer síntesis de voz expresiva y de calidad para malabar en dispositivos locales, incluyendo CPU, sin necesidad de conexión a internet ni de GPUs dedicadas.
+Mozhi TTS v1 es un modelo de síntesis de voz (text-to-speech) en malabar (malayalam) desarrollado por nuhmanpk, obtenido mediante ajuste fino del modelo base hexgrad/Kokoro-82M. Su objetivo es ofrecer una voz sintética natural y expresiva en malabar, un idioma con recursos limitados en el ecosistema TTS, con capacidad de ejecución en dispositivo (on-device), sin conexión y en tiempo real sobre CPU.
 
-El modelo está diseñado para ejecutarse en inferencia local y offline, con formatos de pesos ONNX y safetensors, lo que facilita su despliegue en aplicaciones de escritorio, móviles o servidores ligeros. Además del malabar nativo, las etiquetas indican soporte para manglish (malabar escrito con alfabeto latino), un caso de uso frecuente en redes sociales y mensajería en la región.
+El modelo se distribuye en formatos ONNX y safetensors, lo que permite su despliegue tanto en entornos de servidor como en aplicaciones locales y embebidas. Incluye soporte para manglish (malabar escrito con alfabeto latino), una variante muy habitual en la comunicación digital de hablantes de malabar. El acceso está restringido (gated) en Hugging Face, por lo que es necesario aceptar las condiciones de uso antes de la descarga.
 
-Su relevancia actual radica en cubrir un hueco de modelos TTS de código abierto para una lengua con más de 35 millones de hablantes y recursos limitados en herramientas de voz de calidad. La licencia CC-BY-SA 4.0 permite uso comercial con atribución y compartir-al-igual, y el acceso restringido (gated) exige aceptar las condiciones en Hugging Face.
+Su relevancia actual radica en la combinación de un modelo base compacto (Kokoro-82M), licencia abierta CC-BY-SA-4.0 y capacidad de inferencia offline en CPU, lo que facilita la integración en aplicaciones de accesibilidad, doblaje y asistentes de voz para comunidades malabar parlantes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el modelo base es Kokoro-82M, arquitectura no detallada en la informacion proporcionada) |
-| Parametros totales | no disponible (el recuento de parametros no esta verificado; el modelo base se denomina Kokoro-82M) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (se ofrecen pesos en ONNX y safetensors) |
-| Idiomas soportados | malabar (ml); manglish segun etiquetas |
-| Licencia | cc-by-sa-4.0 |
-| Formato de pesos | ONNX, safetensors |
-| Tamano del repositorio | 2,3 GB |
-| Modelo base | hexgrad/Kokoro-82M |
-| Acceso | restringido (gated) |
-| Libreria | transformers |
-| Pipeline | text-to-speech |
+| Arquitectura | No disponible (modelo base: hexgrad/Kokoro-82M) |
+| Parametros totales | No disponible (el nombre del modelo base sugiere 82M, dato no verificado) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Malabar (ml); soporte de manglish segun los tags |
+| Licencia | CC-BY-SA-4.0 |
+| Formato de pesos | ONNX y safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. Se sabe que deriva de hexgrad/Kokoro-82M mediante ajuste fino, y que el repositorio incluye pesos en safetensors (compatible con la libreria transformers) y en ONNX, lo que sugiere que se ha optimizado para inferencia en CPU y despliegue on-device.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo en la informacion proporcionada. El modelo es un ajuste fino (finetune) del modelo base hexgrad/Kokoro-82M, un sistema TTS de codigo abierto orientado a inferencia ligera. Los tags indican que el modelo se ha entrenado o ajustado utilizando los datasets nuhmanpk/mozhi-malayalam-speech y ai4bharat/Rasa, ambos orientados a voz en malabar.
 
-En cuanto a los datos de entrenamiento, las etiquetas del repositorio referencian dos conjuntos: nuhmanpk/mozhi-malayalam-speech (dataset propio) y ai4bharat/Rasa (dataset de voz en idiomas indios). No se especifican el numero de horas de audio, la composicion exacta del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
+No se especifican en la informacion disponible el numero de tokens de audio, la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La presencia de formatos ONNX junto a safetensors sugiere que el proyecto prioriza la portabilidad y la ejecucion en CPU.
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) en malabar a partir de texto.
-- Soporte de manglish segun las etiquetas del repositorio (texto malabar transliterado al alfabeto latino).
-- Inferencia offline y on-device, con enfasis en ejecucion en CPU y en tiempo real.
-- Voz expresiva segun las etiquetas del modelo.
-- No se documentan capacidades de clonacion de voz, control de emociones, tool calling, agentes ni vision.
+- Sintesis de voz (text-to-speech) en malabar (ml).
+- Soporte de manglish (malabar romanizado) segun los tags del modelo.
+- Ejecucion on-device y offline, sin necesidad de conexion a red.
+- Inferencia en tiempo real sobre CPU.
+- Voz expresiva (tag "expressive").
+- Generacion de voice-over para contenido audiovisual.
+- No se dispone de informacion sobre clonacion de voz, control de emociones, tool calling ni capacidades multimodales adicionales.
 
 ## Casos de uso
 
-- Lectura de noticias y articulos en malabar: el modelo convierte texto malabar en audio para aplicaciones de accesibilidad o consumo de contenido en movilidad, aprovechando su ejecucion offline en CPU.
-- Asistentes de voz locales para aplicaciones moviles: al ejecutarse on-device sin conexion, permite integrar respuestas habladas en apps para usuarios malabarparlantes con conectividad limitada.
-- Audiolibros y narracion de contenido educativo: sintetiza materiales de aprendizaje en malabar para escuelas o plataformas de e-learning, con la licencia CC-BY-SA 4.0 permitiendo uso comercial con atribucion.
-- Accesibilidad para personas con discapacidad visual: lectura en voz alta de interfaces, mensajes y documentos en malabar en sistemas operativos o lectores de pantalla.
-- Atencion al cliente automatizada en malabar: combinado con un sistema de dialogo, puede generar respuestas habladas en centros de atencion telefonicos o chatbots de voz para el mercado de Kerala.
-- Traduccion y doblaje de contenido: generacion de pistas de voz en malabar para videos, tutoriales o anuncios, incluyendo texto en manglish para redes sociales.
-- Sistemas de megafonia y avisos publicos: generacion de anuncios hablados en malabar para transporte, comercios o servicios publicos con despliegue en hardware modesto.
+- Accesibilidad para personas con discapacidad visual: el modelo puede leer en voz alta contenido en malabar desde aplicaciones moviles o de escritorio, funcionando offline en CPU sin depender de servicios en la nube.
+- Voice-over para videos y contenido divulgativo: permite generar narraciones en malabar para YouTube, cursos o documentales con un coste marginal nulo, gracias a su licencia abierta y ejecucion local.
+- Asistentes de voz embebidos: al ejecutarse en ONNX sobre CPU, puede integrarse en dispositivos con recursos limitados (Raspberry Pi, moviles) para dar respuestas habladas en malabar.
+- Traduccion y doblaje de contenido educativo: combinado con un sistema de traduccion, permite doblar materiales didacticos al malabar para escuelas y plataformas de aprendizaje.
+- Aplicaciones de lectura de noticias y articulos: integrado en un lector RSS o agregador, puede convertir articulos en malabar o manglish en audio para consumo en movilidad.
+- Sistemas de atencion al cliente en malabar: puede generar respuestas habladas en flujos IVR o chatbots de voz para usuarios que se comunican en malabar o manglish.
+- Generacion de audiolibros: permite producir audiolibros en malabar de forma automatizada y local, sin costes por caracter ni limites de cuota.
 
 ## Benchmarks y rendimiento
 
@@ -56,33 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Al ofrecer pesos ONNX y estar orientado a CPU, es plausible que la inferencia pueda ejecutarse sin GPU, pero no se proporcionan cifras de memoria.
-- GPU recomendadas: no disponible. El modelo esta disenado para ejecucion en CPU y on-device, por lo que no requiere GPU dedicada.
-- Cabe en GPU de consumo: no disponible como dato explicito; el enfoque on-device y CPU sugiere que si, pero no hay confirmacion en la informacion.
-- Opciones de despliegue: transformers (libreria declarada), runtime ONNX para ejecucion en CPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible, aunque las etiquetas indican soporte para tiempo real en CPU.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El modelo base Kokoro-82M y los formatos ONNX/CPU indican que la inferencia puede ejecutarse sin GPU dedicada.
+- GPU recomendadas: no disponible. El modelo esta disenado para ejecucion en CPU.
+- Cabe en consumer GPU: si, previsiblemente en cualquier GPU consumer, aunque no se especifican requisitos concretos.
+- Opciones de despliegue: ONNX Runtime (formato ONNX incluido), transformers (libreria declarada), y potencialmente otros runners compatibles con ONNX. No se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el tag "real-time" sugiere inferencia en tiempo real en CPU, pero no se aportan cifras.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base hexgrad/Kokoro-82M es el punto de partida del ajuste fino, pero no se ofrecen cifras comparativas de calidad, latencia ni cobertura de idiomas.
+No se dispone de datos suficientes para comparar con modelos TTS alternativos en malabar. Como referencia estructural, el modelo base hexgrad/Kokoro-82M es un TTS abierto de 82M de parametros orientado a inferencia ligera, pero no se dispone de resultados comparativos publicados en la informacion proporcionada.
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Acceso |
-|---|---|---|---|---|---|
-| mozhi-tts-v1 | no disponible | no disponible | malabar (ml) | cc-by-sa-4.0 | restringido |
-| hexgrad/Kokoro-82M (base) | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mozhi TTS v1 | No disponible | No disponible | CC-BY-SA-4.0 | Gated en Hugging Face |
+| hexgrad/Kokoro-82M (base) | ~82M (segun nombre) | No disponible | No disponible | Publico |
+| Alternativas TTS en malabar | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos; al entrenarse con datasets de voz en malabar (mozhi-malayalam-speech y ai4bharat/Rasa), puede heredar sesgos de acento, genero o registro presentes en esas grabaciones.
-- Riesgo de alucinacion: en TTS el riesgo se manifiesta como pronunciacion incorrecta, entonacion atipica o artefactos en texto fuera de dominio; no se aportan evaluaciones al respecto.
-- Limitaciones de contexto o idioma: el soporte se limita a malabar y manglish; no se documenta cobertura de otros idiomas ni de variantes dialectales.
-- Restricciones de licencia: CC-BY-SA 4.0 exige atribucion y compartir-al-igual; las obras derivadas deben publicarse bajo la misma licencia, lo que puede afectar a productos propietarios.
-- Acceso restringido: el repositorio es gated y requiere aceptar condiciones en Hugging Face antes de la descarga.
-- Caveats para produccion: no hay datos publicados de latencia, throughput, calidad MOS ni estabilidad en textos largos; conviene realizar evaluaciones propias antes de desplegar en produccion.
+- Sesgos conocidos: no se dispone de informacion sobre sesgos del modelo.
+- Riesgo de alucinacion: en TTS, el riesgo se traduce en pronunciacion incorrecta o prosodia anomala; no se aportan datos especificos.
+- Limitaciones de contexto o idioma: el modelo esta orientado exclusivamente al malabar (y manglish); no se confirma soporte multilingue adicional.
+- Restricciones de licencia: CC-BY-SA-4.0 exige atribucion y compartir derivados bajo la misma licencia; es importante revisar las implicaciones para uso comercial y productos derivados.
+- Acceso restringido: el modelo es gated en Hugging Face, por lo que requiere aceptar condiciones antes de la descarga.
+- Advertencia de parametros: el recuento de parametros no esta verificado; no se debe inferir tamano de pesos ni VRAM a partir de el.
+- No se dispone de informacion sobre latencia, calidad subjetiva (MOS) ni evaluaciones formales en la informacion proporcionada.
+- Para produccion, conviene validar la calidad de la voz en el dominio de aplicacion concreto antes de desplegar.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nuhmanpk/mozhi-tts-v1
+- Hugging Face: https://huggingface.co/nuhmanpk/mozhi-tts-v1
 - Modelo base: https://huggingface.co/hexgrad/Kokoro-82M
-- Dataset propio: https://huggingface.co/datasets/nuhmanpk/mozhi-malayalam-speech
+- Dataset nuhmanpk/mozhi-malayalam-speech: https://huggingface.co/datasets/nuhmanpk/mozhi-malayalam-speech
 - Dataset ai4bharat/Rasa: https://huggingface.co/datasets/ai4bharat/Rasa

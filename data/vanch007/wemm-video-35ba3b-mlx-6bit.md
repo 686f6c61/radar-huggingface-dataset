@@ -2,92 +2,91 @@
 
 ## Resumen
 
-WeMM-Video-35BA3B es un modelo multimodal de la familia WeMM (WeChat Multimodal) desarrollado por Tencent, capaz de procesar vídeo, audio, imagen y texto de forma conjunta. Esta ficha describe la conversión a formato MLX en cuantización mixta de 6 bits publicada por el usuario vanch007, pensada para ejecución nativa en Apple Silicon mediante la librería MLX y el runtime oMLX. El modelo base combina un backbone de lenguaje Qwen3.5 con arquitectura MoE (256 expertos), una torre visual Qwen3-VL de 27 capas y una torre de audio compuesta por un encoder Whisper de 32 capas más un Q-Former BERT de 2 capas.
+WeMM-Video-35BA3B-mlx-6bit es una conversion cuantizada en 6 bits con MLX de tencent/WeMM-Video-35BA3B, un modelo multimodal de video, audio e imagen-a-texto orientado a Apple Silicon. La publica el usuario vanch007 y esta pensada para ejecutarse de forma nativa con MLX y con el motor oMLX, mediante la herramienta mlx-wemm-video.
 
-El modelo resuelve tareas de comprensión conjunta de vídeo y audio: descripción de escenas, resumen de habla, respuesta a preguntas sobre contenido audiovisual y diálogo multi-turno con material multimedia. Su relevancia actual radica en que permite llevar un modelo multimodal de ~36.000 millones de parámetros a equipos con memoria unificada de Apple Silicon, algo inviable con los pesos en bfloat16 originales, gracias a la cuantización selectiva (6 bits en el backbone y los expertos, 8 bits en el router y sin cuantizar las torres de visión y audio).
+El modelo base combina una columna vertebral de lenguaje del tipo Qwen3.5 MoE, una torre de vision Qwen3-VL ViT de 27 capas y una torre de audio compuesta por un Whisper de 32 capas mas un Q-Former BERT de 2 capas. La conversion mantiene sin cuantizar las torres de vision y audio, cuantiza el backbone de lenguaje y los 256 expertos MoE en 6 bits afines, y conserva en 8 bits el router MoE y el shared_expert_gate.
 
-La conversión mantiene las torres perceptivas en bfloat16 y float16 respectivamente para preservar la fidelidad de las representaciones visuales y auditivas, mientras que solo el backbone lingüístico y los expertos MoE se comprimen. El repositorio ocupa 31,81 GB y se distribuye bajo licencia Apache 2.0, con soporte declarado de inglés y chino.
+Es relevante porque permite ejecutar un modelo multimodal de video y audio de gran tamano en hardware Apple Silicon con un peso total en disco de 31,81 GB, algo inviable para un Mac de consumo en su version sin cuantizar. La licencia Apache 2.0 y el soporte de ingles y chino lo hacen utilizable en entornos de desarrollo e investigacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal (backbone Qwen3.5 + 256 expertos MoE, torre visual Qwen3-VL de 27 capas, torre de audio Whisper de 32 capas + Q-Former BERT de 2 capas, Gated DeltaNet) |
-| Parametros totales | 36.177.564.024 (~36,2 B) |
+| Arquitectura | Transformer multimodal MoE (backbone Qwen3.5 MoE con Gated DeltaNet, torre de vision Qwen3-VL ViT de 27 capas, torre de audio Whisper de 32 capas + Q-Former BERT de 2 capas) |
+| Parametros totales | 35BA3B (segun el nombre del modelo; no se aporta desglose verificado) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MLX 6-bit mixta: 6-bit affine (group_size=64) en backbone y expertos MoE; 8-bit affine (group_size=64) en router MoE y shared_expert_gate; bfloat16 en torre visual; float16 en torre de audio; float32 en A_log de Gated DeltaNet. Variantes 4-bit (23,27 GB) y 8-bit (40,35 GB) disponibles |
+| Tipos de cuantizacion | 6-bit affine (group_size=64) para backbone y 256 expertos MoE; 8-bit affine (group_size=64) para router MoE y shared_expert_gate; bfloat16 para torre de vision; float16 para torre de audio; float32 para Gated DeltaNet A_log |
 | Idiomas soportados | en, zh |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), librería mlx |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura híbrida: un backbone de lenguaje Qwen3.5 con mezcla de expertos de 256 vías, complementado por componentes Gated DeltaNet (con parámetros A_log en float32 para estabilidad numérica). La percepción multimodal se reparte en dos torres independientes: una torre visual basada en el ViT de Qwen3-VL de 27 capas, que procesa fotogramas de vídeo e imágenes, y una torre de audio que combina un encoder Whisper de 32 capas con un Q-Former de 2 capas derivado de BERT para alinear las representaciones acústicas con el espacio del lenguaje.
+La arquitectura combina un backbone de lenguaje MoE de la familia Qwen3.5 con 256 expertos, un router y un shared_expert_gate, ademas de un mecanismo Gated DeltaNet con parametro A_log en float32. La torre de vision es un ViT Qwen3-VL de 27 capas mantenido en bfloat16 sin cuantizar, y la torre de audio es un Whisper de 32 capas seguido de un Q-Former BERT de 2 capas en float16, cuya fidelidad frente a la referencia FP32 se verifica con coseno 0,999826.
 
-La conversión MLX aplica cuantización mixta selectiva: el backbone y los 256 expertos MoE se cuantizan a 6 bits con grupo de 64, el router y la compuerta del experto compartido a 8 bits para preservar la precisión del enrutamiento, y las torres de visión y audio se mantienen sin cuantizar (bfloat16 y float16). El autor reporta una verificación de fidelidad de la torre de audio con coseno de similitud de 0,999826 frente a la referencia FP32. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada.
+La conversion cuantiza en 6 bits afines con group_size=64 el backbone de lenguaje y los 256 expertos MoE, y en 8 bits afines el router y el shared_expert_gate, con el objetivo de preservar la precision del enrutamiento de expertos. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Comprensión conjunta de vídeo, audio, imagen y texto en una sola pasada.
-- Descripción de escenas de vídeo y resumen del habla contenida en la pista de audio.
-- Respuesta a preguntas sobre contenido audiovisual (vídeo question answering).
-- Diálogo conversacional multi-turno con material multimedia como contexto.
-- Procesamiento de audio mediante encoder Whisper, con transcripción y comprensión semántica del habla.
-- Procesamiento visual mediante ViT de Qwen3-VL, incluyendo imágenes individuales y fotogramas de vídeo.
-- Soporte multilingüe limitado a inglés y chino según la model card.
-- Ejecución nativa en Apple Silicon mediante MLX y el runtime oMLX.
-- No se documenta soporte explícito de tool calling, function calling ni modo de razonamiento extendido (thinking mode) en la información disponible.
+- Generacion de texto e imagen-a-texto (pipeline image-text-to-text).
+- Comprension de video: procesa archivos de video y responde a instrucciones sobre la escena y el habla.
+- Comprension de audio: transcripcion y resumen del habla mediante la torre Whisper + Q-Former.
+- Razonamiento multimodal sobre contenido audiovisual.
+- Conversacion multi-turno (tag conversational).
+- Soporte de ingles y chino.
+- No se documenta soporte explicito de tool calling, function calling ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Análisis de contenido audiovisual para archivo y catalogación: el modelo puede recibir un vídeo y generar una descripción de la escena junto con un resumen del habla, útil para indexar bibliotecas de vídeo históricas o corporativas en equipos Apple Silicon.
-- Accesibilidad y subtitulado enriquecido: combinando la torre Whisper con el backbone de lenguaje, se pueden generar descripciones de audio y resúmenes de diálogo para personas con discapacidad auditiva o visual.
-- Revisión de reuniones y videoconferencias: procesar la grabación de una reunión para extraer un resumen de los temas tratados y de las intervenciones, aprovechando la comprensión conjunta de audio y vídeo.
-- Moderación de contenido multimedia: analizar vídeos subidos por usuarios para detectar y describir escenas o discursos potencialmente problemáticos antes de su publicación.
-- Asistencia a la investigación en humanidades digitales: analizar grabaciones de campo, entrevistas o material de archivo para extraer descripciones estructuradas y transcripciones resumidas en local, sin enviar datos a servicios en la nube.
-- Prototipado de aplicaciones multimodales en local para desarrolladores: gracias a la integración con MLX y oMLX, permite iterar sobre pipelines de vídeo-a-texto en un Mac con memoria unificada, sin depender de GPUs dedicadas ni de APIs externas.
-- Educación y formación: generar material de apoyo a partir de vídeos docentes, resumiendo el contenido visual y las explicaciones habladas para su reutilización en apuntes o guiones.
+- Analisis de video en local: el modelo recibe un archivo de video y un prompt como "Describe la escena y resume el habla", devolviendo una descripcion y un resumen del audio. Es adecuado para revisar grabaciones sin subir contenido a la nube.
+- Transcripcion y resumen de reuniones: la torre de audio Whisper de 32 capas permite transcribir el habla y el backbone de lenguaje resume y estructura el contenido en ingles o chino.
+- Accesibilidad audiovisual: generacion de descripciones de escenas y subtitulos resumidos para videos, util en flujos de revision de contenido.
+- Investigacion multimodal en Apple Silicon: permite experimentar con un modelo MoE de 35BA3B en un Mac sin necesidad de GPU dedicada, gracias a la conversion MLX de 31,81 GB.
+- Prototipado de aplicaciones de video y audio: la CLI python -m mlx_wemm_video.generate facilita integrar el modelo en scripts de procesamiento por lotes de archivos multimedia.
+- Evaluacion de cuantizacion: la disponibilidad de variantes de 4, 6 y 8 bits permite medir el compromiso entre calidad y tamano en disco (23,27 GB, 31,81 GB y 40,35 GB respectivamente) para un mismo modelo base.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio pesa 31,81 GB en disco para la variante de 6 bits; se requiere al menos esa cantidad de memoria unificada más el overhead del runtime. La variante de 4 bits ocupa 23,27 GB y la de 8 bits 40,35 GB.
-- Hardware objetivo: Apple Silicon con memoria unificada suficiente (Mac Studio, MacBook Pro con M-series Max/Ultra). No está pensado para GPUs NVIDIA ni AMD.
-- GPU dedicadas (A100, H100, RTX 4090): no aplicable, ya que los pesos están en formato MLX y requieren el runtime de Apple.
-- Cabe en GPU de consumo: no en el sentido tradicional; requiere equipos Apple con memoria unificada de al menos ~32 GB para la variante de 6 bits, ~24 GB para la de 4 bits y ~40 GB para la de 8 bits.
-- Opciones de despliegue: MLX y oMLX mediante el repositorio vanch007/mlx-wemm-video; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Tamano en disco: 31,81 GB para la variante de 6 bits; 23,27 GB para la de 4 bits y 40,35 GB para la de 8 bits.
+- VRAM/memoria unificada estimada: no disponible de forma verificada; el recuento de parametros no esta verificado y no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- Hardware objetivo: Apple Silicon con MLX y oMLX; no se documentan GPU NVIDIA ni otros aceleradores.
+- No se indica si cabe en GPU de consumo; el requisito real es memoria unificada suficiente en un Mac para alojar los 31,81 GB de pesos mas el estado de inferencia.
+- Opciones de despliegue: MLX y oMLX mediante el repositorio vanch007/mlx-wemm-video; no se documentan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidades | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WeMM-Video-35BA3B (MLX 6-bit) | ~36,2 B (MoE) | no disponible | vídeo, audio, imagen, texto | Apache 2.0 | Hugging Face (MLX) |
-| tencent/WeMM-Video-35BA3B (original) | ~36,2 B (MoE) | no disponible | vídeo, audio, imagen, texto | Apache 2.0 | Hugging Face |
-| vanch007/WeMM-Video-35BA3B-mlx-4bit | ~36,2 B (MoE) | no disponible | vídeo, audio, imagen, texto | Apache 2.0 | Hugging Face (MLX) |
-| vanch007/WeMM-Video-35BA3B-mlx-8bit | ~36,2 B (MoE) | no disponible | vídeo, audio, imagen, texto | Apache 2.0 | Hugging Face (MLX) |
+| vanch007/WeMM-Video-35BA3B-mlx-6bit | 35BA3B (segun nombre) | no disponible | 6-bit MLX | Apache 2.0 | Hugging Face, MLX/oMLX |
+| vanch007/WeMM-Video-35BA3B-mlx-4bit | 35BA3B (segun nombre) | no disponible | 4-bit MLX | Apache 2.0 | Hugging Face, MLX/oMLX |
+| vanch007/WeMM-Video-35BA3B-mlx-8bit | 35BA3B (segun nombre) | no disponible | 8-bit MLX | Apache 2.0 | Hugging Face, MLX/oMLX |
+| tencent/WeMM-Video-35BA3B | 35BA3B (segun nombre) | no disponible | sin cuantizar | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a otros modelos multimodales de la misma categoría.
+No se dispone de datos de rendimiento comparativo entre estas variantes ni frente a modelos de otra familia en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas limitados a inglés y chino; el rendimiento en castellano no está documentado y probablemente sea inferior.
-- Riesgo de alucinación inherente a los modelos de lenguaje, especialmente en descripciones de escenas ambiguas o audio de baja calidad.
-- No se documenta la longitud de contexto soportada, lo que impide planificar despliegues con vídeos largos o conversaciones extensas.
-- La cuantización a 6 bits puede introducir degradación sutil en tareas de razonamiento lingüístico frente a los pesos originales en bfloat16, aunque las torres perceptivas se mantienen sin cuantizar.
-- La cuantización mixta depende del runtime MLX y oMLX; no es portable a otras plataformas sin reconversión.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base tencent/WeMM-Video-35BA3B y de los componentes subyacentes (Qwen3.5, Qwen3-VL, Whisper) antes de producción.
-- El repositorio tiene un uso muy limitado (140 descargas, 1 like) en el momento de la consulta, por lo que la validación comunitaria es escasa.
-- No se documentan capacidades de tool calling ni de agentes, lo que limita su uso en pipelines automatizados complejos.
+- Solo se documentan los idiomas ingles y chino; el rendimiento en castellano no esta garantizado.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni VRAM.
+- La cuantizacion en 6 bits del backbone y de los expertos MoE puede introducir degradacion de calidad frente al modelo base sin cuantizar; no se aportan metricas de evaluacion.
+- Las torres de vision y audio se mantienen sin cuantizar, por lo que el ahorro de memoria se concentra en el backbone de lenguaje.
+- No se documenta soporte de tool calling, agentes ni contexto largo; conviene validar estos usos antes de llevarlos a produccion.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y las dependencias de terceros (Qwen3.5, Qwen3-VL, Whisper) deben revisarse por separado.
+- El despliegue esta limitado a Apple Silicon con MLX/oMLX; no hay soporte documentado para otros backends.
+- Riesgo de alucinacion en descripciones de video y resumenes de audio no evaluado en la informacion disponible.
 
 ## Enlaces
 
-- [vanch007/WeMM-Video-35BA3B-mlx-6bit en Hugging Face](https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-6bit)
-- [tencent/WeMM-Video-35BA3B (modelo base)](https://huggingface.co/tencent/WeMM-Video-35BA3B)
-- [vanch007/WeMM-Video-35BA3B-mlx-4bit](https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-4bit)
-- [vanch007/WeMM-Video-35BA3B-mlx-8bit](https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-8bit)
-- [Repositorio vanch007/mlx-wemm-video](https://github.com/vanch007/mlx-wemm-video)
+- Hugging Face: https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-6bit
+- Modelo base: https://huggingface.co/tencent/WeMM-Video-35BA3B
+- Variante 4-bit: https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-4bit
+- Variante 8-bit: https://huggingface.co/vanch007/WeMM-Video-35BA3B-mlx-8bit
+- Repositorio de inferencia: https://github.com/vanch007/mlx-wemm-video
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007
+- X (Twitter) del autor: https://x.com/vanchYe

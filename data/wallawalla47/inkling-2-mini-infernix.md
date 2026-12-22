@@ -2,99 +2,96 @@
 
 ## Resumen
 
-Inkling-2-Mini-Infernix es un artefacto de pesos cuantizados del modelo multimodal Inkling 2 Mini de Thinking Machines, empaquetado por wallawalla47 para el motor de inferencia Infernix, un runtime en C++/CUDA. El objetivo es ejecutar el modelo completo en VRAM dentro de una unica GPU de consumo, en concreto una RTX 5090 de 32 GB, sin recurrir a CPU offloading. El paquete integra en un solo fichero el modelo de texto, el drafter DSpark del checkpoint original, la torre de vision y una tabla de ranking de frecuencias de tokens para decodificacion especulativa.
+Inkling-2-Mini-Infernix es un artefacto de cuantizacion y empaquetado del modelo multimodal Inkling 2 Mini de Thinking Machines, preparado por el usuario wallawalla47 para el motor de inferencia Infernix, un runtime en C++/CUDA. El paquete reune en un unico fichero de 20,3 GB el modelo de texto, el drafter DSpark, la torre de vision y una tabla de frecuencia de tokens para decodificacion especulativa, con el objetivo de ejecutar el modelo completo en VRAM de una sola RTX 5090 (32 GB).
 
-La relevancia del artefacto es practica: demuestra que un modelo MoE multimodal con expertos cuantizados en NVFP4 y MXFP8 puede caber en 20,8 GB y ejecutarse con precision bit-exacta respecto al checkpoint original, siempre que el hardware sea una GPU Blackwell. La conversion preserva los codigos y escalas de los expertos enrutados sin alteracion y mantiene en BF16/FP32 el resto de tensores (atencion, routers, normas, convoluciones).
+La conversion es bit-exacta: los expertos enrutados de las capas 0-19 se almacenan en NVFP4 sin modificar y los de las capas 20-23 en MXFP8, mientras que atencion, gates, router, normas y convoluciones conservan sus valores BF16/FP32 originales. Se trata de un trabajo de hobby, segun advierte el propio autor, con soporte experimental y dependiente de una version concreta del motor Infernix.
 
-El modelo base pertenece a la familia Inkling 2 de Thinking Machines, con arquitectura MoE y capacidades imagen-texto. La licencia del artefacto es Apache 2.0. La model card advierte que tanto la conversion como el motor y buena parte de la documentacion se generaron con asistencia de IA y que se trata de trabajo de aficionado, potencialmente incompleto o inexacto.
+Su relevancia radica en que demuestra una via practica para servir un modelo MoE multimodal de gran tamano en hardware de consumo Blackwell mediante cuantizacion de baja precision combinada con decodificacion especulativa.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con torre de vision y drafter especulativo DSpark; motor de inferencia Infernix en C++/CUDA |
-| Parametros totales | no disponible (el checkpoint base no declara el total en la informacion proporcionada) |
+| Arquitectura | MoE multimodal (transformer con expertos enrutados y torre de vision) |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados, capas 0-19, activaciones de 4 bits con regla four-over-six), MXFP8 (expertos enrutados, capas 20-23, activaciones de 8 bits), BF16/FP32 para atencion, gates, router, normas y convoluciones; KV cache en int8 recomendado (`--kv-dtype int8`) |
-| Idiomas soportados | no disponible de forma oficial; el ranking de tokens se construyo con corpus ponderado ingles 50 %, chino 20 %, codigo 15 %, otros idiomas 12 %, matematicas 3 % |
+| Tipos de cuantizacion | NVFP4 (capas 0-19), MXFP8 (capas 20-23), BF16/FP32 (resto) |
+| Idiomas soportados | no disponible (la tabla de ranking cubre ingles, chino, codigo, matematicas y otros idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.infernix` (formato propietario del motor Infernix); el repositorio incluye `config.json` solo para conteo de descargas, no se lee en inferencia |
+| Formato de pesos | `.infernix` (formato propietario del motor Infernix) |
 
 ## Arquitectura y entrenamiento
 
-El artefacto es una conversion del checkpoint `thinkingmachines/Inkling-2-Mini`, que emplea una arquitectura MoE con 24 bancos de expertos distribuidos en capas. Las capas 0-19 almacenan los expertos enrutados en NVFP4 (codigos y escalas originales, con su `amax` y denominador), mientras que las capas 20-23 los almacenan en MXFP8. El resto de componentes (atencion, gates, router, normas y convoluciones) se conserva en BF16 y FP32, con algunos tensores reordenados pero sin cambios de valor. La torre de vision mantiene sus tensores en BF16, y la fila de clase se obtiene como suma BF16 de dos tensores, tal como hace la referencia.
+El modelo base es Inkling 2 Mini de Thinking Machines, un modelo MoE multimodal con 24 capas de expertos enrutados (capas 0-19 en NVFP4 y 20-23 en MXFP8), torre de vision y un drafter DSpark integrado para decodificacion especulativa. El artefacto de Infernix preserva los pesos sin cambios y anade una tabla `proposal/token_rank` derivada de 51,7 millones de posiciones de asistente en un corpus ponderado (ingles 50 %, chino 20 %, codigo 15 %, otros idiomas 12 %, matematicas 3 %), construida a partir de WildChat-1M, OpenCodeInstruct y OpenMathInstruct-2.
 
-El proceso de conversion se verifico con la herramienta `tools.convert.verify_inkling2`, que releyo el checkpoint con un lector independiente y comparo palabra a palabra cada tensor almacenado: 1.168 tensores, 24 bancos de expertos, 3 tensores derivados y el ranking de tokens. La conversion es bit-exacta. El paquete incorpora ademas el drafter DSpark del checkpoint (tensores BF16, con `Fold` y `fold_bias` derivados del head y `hidden_out`) y, de forma opcional, el drafter DFlash2 de incoai en un subdirectorio aparte, mas rapido en prompts cortos.
-
-La innovacion principal es la integracion de decodificacion especulativa con verificacion completa: el drafter propone tokens a partir de una lista corta de los 65.536 tokens mas frecuentes, construida a partir de un ranking medido con el propio Inkling sobre 51,7 millones de posiciones de asistente (corpus WildChat-1M, OpenCodeInstruct y OpenMathInstruct-2, entre otros). En 1,35 millones de posiciones reservadas, la lista corta cubre el 99,0 % de los tokens bajo la ponderacion indicada (ingles 99,2 %, codigo 99,9 %, chino 99,7 %, matematicas 99,9 %, otros idiomas 95,8 %). El modelo completo verifica cada token, por lo que la salida no cambia.
+La innovacion principal del empaquetado es la combinacion de cuantizacion de 4 y 8 bits con decodificacion especulativa: con `--lm-head-draft`, el drafter propone tokens desde una lista corta de los 65.536 tokens mas frecuentes (que cubre el 99,0 % de las posiciones en el conjunto de validacion) y el modelo completo verifica cada token, de modo que la salida no cambia. Opcionalmente se puede anadir un drafter DFlash2 de incoai como companero.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat incluida sin modificaciones.
-- Procesamiento de imagen y texto (pipeline `image-text-to-text`), gracias a la torre de vision integrada.
-- Razonamiento y generacion de codigo: el ranking de tokens incluye un 15 % de peso en codigo y el corpus incorpora OpenCodeInstruct.
-- Matematicas: el corpus de ranking incluye OpenMathInstruct-2 con un 3 % de peso.
-- Capacidades multilingues, con especial cobertura de ingles y chino segun la composicion del corpus de ranking.
-- Decodificacion especulativa opcional mediante `--lm-head-draft` con DSpark o con el drafter DFlash2, con hasta ocho peticiones decodificando en paralelo.
-- KV cache en int8 opcional (`--kv-dtype int8`), que almacena tambien las ventanas deslizantes en 8 bits.
-- Sidecar opcional de ablacion de rechazos (`ablation/refusal-cut-v1-inkling2-mini/`) activable con `--dynamic-ablation on`.
-- No se documenta en la informacion disponible soporte explicito de tool calling ni de agentes multi-paso.
+- Generacion de texto conversacional multimodal (pipeline `image-text-to-text`).
+- Comprension de imagenes mediante torre de vision integrada.
+- Razonamiento y generacion de codigo (el ranking de tokens cubre codigo con un 99,9 % de cobertura).
+- Capacidades matematicas (99,9 % de cobertura en el ranking).
+- Soporte multilingue, con enfasis en ingles y chino.
+- Decodificacion especulativa mediante DSpark y, opcionalmente, DFlash2.
+- Modo de ablacion de rechazos opcional (`--dynamic-ablation on`) mediante sidecar.
+- No se documenta soporte explicito de tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente conversacional multimodal en local: el modelo procesa imagenes y texto en una unica RTX 5090, lo que permite desplegar un chatbot con vision sin depender de APIs externas ni de centros de datos.
-- Generacion de codigo en entornos de desarrollo: con el ranking de tokens ponderado al 15 % en codigo y cobertura del 99,9 % en la lista corta, la decodificacion especulativa acelera la generacion de parches y autocompletado en IDE sobre GPU de consumo.
-- Analisis de documentos con imagenes: la torre de vision permite extraer informacion de capturas, diagramas o formularios, manteniendo el contexto conversacional en la misma sesion.
-- Investigacion en cuantizacion: el artefacto sirve como referencia bit-exacta para estudiar el impacto de NVFP4 y MXFP8 en calidad frente al checkpoint BF16 original, con informe por tensor incluido (`conversion.json`).
-- Evaluacion de decodificacion especulativa: los dos drafters (DSpark y DFlash2) permiten comparar latencia y aceptacion de tokens en prompts cortos y largos dentro del mismo runtime.
-- Despliegue en estaciones de trabajo con GPU Blackwell: al caber en 32 GB de VRAM, es viable en equipos de investigador o en prototipos de producto que requieran privacidad de datos.
-- Estudio de alineacion y rechazos: el sidecar de ablacion permite analizar el comportamiento de rechazo del modelo con una puerta configurable, util en investigacion de seguridad.
+- Asistente conversacional multimodal en local: el modelo procesa imagenes y texto en una unica RTX 5090, adecuado para prototipos de asistencia visual sin depender de la nube.
+- Generacion de codigo asistida: el ranking de tokens cubre codigo al 99,9 %, lo que favorece la decodificacion especulativa en tareas de programacion.
+- Razonamiento matematico: la cobertura del 99,9 % en matematicas permite usar `--lm-head-draft` sin degradar la salida.
+- Investigacion sobre cuantizacion NVFP4/MXFP8: el artefacto sirve como referencia bit-exacta para estudiar el impacto de la cuantizacion en modelos MoE.
+- Evaluacion de decodificacion especulativa: comparar DSpark frente a DFlash2 en prompts cortos y largos con el mismo modelo base.
+- Despliegue en estaciones de trabajo con GPU Blackwell: inferencia local de un MoE multimodal con todo el modelo en VRAM.
+- Experimentacion con ablacion de rechazos: el sidecar opcional permite estudiar el comportamiento del modelo ante solicitudes sensibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas internas de cobertura del ranking de tokens (99,0 % global en 1,35 millones de posiciones reservadas) y el tamano del artefacto (20.287.047.912 bytes para el fichero principal y 515.118.080 bytes para el drafter DFlash2).
+No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento es la cobertura de la lista corta de tokens para decodificacion especulativa:
+
+| Metrica | Valor |
+|---|---|
+| Cobertura global de la lista de 65.536 tokens | 99,0 % |
+| Cobertura en ingles | 99,2 % |
+| Cobertura en codigo | 99,9 % |
+| Cobertura en chino | 99,7 % |
+| Cobertura en matematicas | 99,9 % |
+| Cobertura en otros idiomas | 95,8 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el modelo completo cabe en 32 GB (una RTX 5090), con el artefacto principal de 20,8 GB y margen para KV cache y buffers.
-- GPU recomendadas: RTX 5090 (32 GB) como objetivo declarado; requiere arquitectura Blackwell por el uso de NVFP4 y MXFP8.
-- No cabe en GPUs de consumo anteriores (RTX 4090, 3090) segun la informacion disponible, al depender de formatos de cuantizacion de Blackwell.
-- Motor de despliegue: Infernix, compilado desde GitHub `main` en el commit `a487ad24f` o posterior, o una release de Windows posterior a `windows-2026.11.20`. El drafter DFlash2 requiere `main` en `6dbeb011d` o posterior; el KV cache int8 con ventanas deslizantes requiere `c0e69d556`.
-- Opciones adicionales: `--lm-head-draft` para decodificacion especulativa, `--kv-dtype int8` para cache comprimida y `--dynamic-ablation on` para el sidecar de ablacion.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM: el modelo completo cabe en 32 GB (una RTX 5090), segun el autor.
+- GPU recomendada: NVIDIA RTX 5090 (Blackwell) con 32 GB; el artefacto usa NVFP4 y MXFP8, que requieren soporte Blackwell.
+- No se documenta compatibilidad con GPUs consumer anteriores ni con A100/H100.
+- Motor de despliegue: Infernix (C++/CUDA), compilado desde `main` en el commit `a487ad24f` o posterior, o release de Windows posterior a `windows-2026.11.20`.
+- Opciones recomendadas: `--kv-dtype int8` (requiere `main` en `c0e69d556`), `--lm-head-draft` para decodificacion especulativa y `--dynamic-ablation on` para el sidecar de ablacion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Inkling-2-Mini-Infernix | no disponible | no disponible | NVFP4, MXFP8, BF16/FP32 | Apache 2.0 | Hugging Face, requiere Infernix |
-| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | BF16 (checkpoint original) | no disponible | Hugging Face |
-| DFlash2 drafter (incoai) | no disponible | no disponible | NVFP4-MLP | Apache 2.0 | Incluido en subdirectorio `drafter/` |
-
-No se dispone de datos de benchmarks ni de especificaciones completas de modelos alternativos en la informacion proporcionada para establecer una comparativa cuantitativa fiable.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explicitamente que el artefacto, el motor y la documentacion se generaron con asistencia de IA y que es trabajo de aficionado, probablemente incompleto o inexacto.
-- Dependencia estricta de versiones del motor Infernix: builds anteriores no soportan el modelo, y cada funcionalidad opcional (DFlash2, KV cache int8) requiere un commit minimo distinto.
-- Requiere hardware Blackwell; no es desplegable en GPUs de generaciones anteriores ni en CPU.
-- El formato `.infernix` es propietario del motor Infernix; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- El ranking de tokens se midio con el propio modelo y un corpus ponderado, lo que puede introducir sesgo hacia los dominios representados (ingles, chino, codigo, matematicas) y penalizar idiomas con menor presencia (cobertura del 95,8 % en "otros idiomas").
-- La cuantizacion NVFP4/MXFP8 de los expertos, aunque bit-exacta respecto al checkpoint, puede degradar la calidad frente a una ejecucion BF16 completa; no se aportan benchmarks que lo cuantifiquen.
+- El autor advierte que es trabajo de hobby, generado en gran parte con IA, y que puede estar incompleto o contener imprecisiones.
+- Requiere una version concreta del motor Infernix; builds anteriores no soportan el modelo.
+- Depende de hardware Blackwell (RTX 5090); no hay soporte documentado para otras GPUs.
+- El formato `.infernix` es propietario y no es compatible con vLLM, llama.cpp, Ollama ni TGI.
+- La licencia Apache 2.0 permite uso comercial, pero el artefacto incluye datos derivados de terceros (WildChat-1M, OpenCodeInstruct, OpenMathInstruct-2) con sus propias licencias (ODC-BY 1.0, CC BY 4.0).
 - Riesgo de alucinacion no evaluado en la informacion disponible.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los datasets del corpus tienen sus propias licencias (ODC-BY 1.0, CC BY 4.0) que deben respetarse.
-- El sidecar de ablacion de rechazos modifica el comportamiento de seguridad del modelo; su uso en produccion requiere evaluacion propia.
+- La lista de idiomas soportados no esta documentada.
+- El sidecar de ablacion de rechazos modifica el comportamiento del modelo y debe usarse con cautela en produccion.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/wallawalla47/Inkling-2-Mini-Infernix
+- Hugging Face: https://huggingface.co/wallawalla47/Inkling-2-Mini-Infernix
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - Motor Infernix: https://github.com/Wallawalla47/Infernix
-- Herramienta de ranking de tokens: https://github.com/Wallawalla47/Infernix/tree/main/tools/freq_corpus
-- Dataset WildChat-1M: https://huggingface.co/datasets/allenai/WildChat-1M
-- Dataset OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
-- Dataset OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2
+- Herramienta de corpus de frecuencia: https://github.com/Wallawalla47/Infernix/tree/main/tools/freq_corpus
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Licencia ODC-BY 1.0: https://opendatacommons.org/licenses/by/1-0/
-- Licencia CC BY 4.0: https://creativecommons.org/licenses/by/4.0/
+- WildChat-1M: https://huggingface.co/datasets/allenai/WildChat-1M
+- OpenCodeInstruct: https://huggingface.co/datasets/nvidia/OpenCodeInstruct
+- OpenMathInstruct-2: https://huggingface.co/datasets/nvidia/OpenMathInstruct-2

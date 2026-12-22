@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "payamprivate/backgammon-bearoff",
+  "slug": "payamprivate-backgammon-bearoff",
+  "author": "payamprivate",
+  "url": "https://huggingface.co/payamprivate/backgammon-bearoff",
+  "created_at": "2026-12-21T13:38:09.000Z",
+  "updated_at": "2026-12-21T13:38:40.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "onnx",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "backgammon",
+    "board-games",
+    "dynamic-programming",
+    "synthetic-data",
+    "tabular-regression",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 11226,
+  "storage_human": "11226 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -61,6 +61,19 @@
   "removal_pattern": null,
   "renamed_to": "Smilyai-labs/StarBurst-1220",
   "renamed_at": "2026-12-19T05:46:52.101Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "3-D scene construction (Blender/bpy)",
+      "dataset": "SBB (Smilyai Blender Bench)",
+      "metric": "Pass rate (%)",
+      "value": 15.6
+    },
+    {
+      "task": "3-D scene construction (Blender/bpy)",
+      "dataset": "SBB (Smilyai Blender Bench)",
+      "metric": "Pass rate (%), base DeepSeek-V4.1-Flash-1214",
+      "value": 3.3
+    }
+  ],
   "sources": []
 }

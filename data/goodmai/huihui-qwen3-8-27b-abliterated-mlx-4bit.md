@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Huihui-Qwen3.8-27B-abliterated-mlx-4Bit es una cuantizacion en 4 bits en formato MLX del modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, que a su vez es una variante "abliterated" (sin los mecanismos de rechazo alineados) de un modelo de la familia Qwen3. El repositorio lo publica el usuario goodmai y deriva de una conversion previa realizada por AutisticAF mediante mlx-lm 0.31.2. Su proposito es permitir la inferencia del modelo en hardware Apple Silicon (macOS) sin necesidad de Python, a traves de la herramienta Basalt.
+Huihui-Qwen3.8-27B-abliterated-mlx-4Bit es una cuantizacion en formato MLX de 4 bits del modelo huihui-ai/Huihui-Qwen3.8-27B-abliterated, un derivado "abliterated" (sin rechazo de contenido) de la familia Qwen3. El repositorio lo publica el usuario goodmai y el propio autor de la model card indica que la conversion a MLX se realizo con mlx-lm 0.31.2 a partir del repositorio AutisticAF/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit.
 
-El modelo cuenta con 26.895.993.856 parametros totales (aproximadamente 27 mil millones) en formato safetensors, con un tamano de repositorio de 15,2 GB, coherente con una cuantizacion de 4 bits. La pipeline declarada es image-text-to-text, lo que indica capacidades multimodales de entrada (imagen y texto), aunque la model card no aporta detalles sobre el componente visual ni sobre la longitud de contexto.
+El modelo esta orientado a ejecucion local en Apple Silicon mediante MLX, con un pipeline declarado de image-text-to-text, lo que sugiere capacidad multimodal de entrada de imagen y texto. Su relevancia practica radica en ofrecer un modelo de aproximadamente 27.000 millones de parametros (segun el nombre del repositorio, dato no verificado) comprimido a 4 bits para caber en memoria unificada de equipos Mac con GPU integrada, con una licencia Apache 2.0.
 
-La relevancia de esta ficha es doble: por un lado, documenta un caso de cuantizacion MLX orientada a despliegue local en Mac; por otro, advierte de que se trata de un modelo "abliterated" y "uncensored", con las implicaciones eticas y de seguridad que ello conlleva. La informacion disponible sobre arquitectura interna, datos de entrenamiento y benchmarks es muy limitada, por lo que muchos campos se marcan como no disponibles.
+El repositorio ocupa 15,2 GB, lo que es coherente con pesos de 4 bits de un modelo de ese tamano. No se dispone de informacion detallada sobre arquitectura interna, datos de entrenamiento ni evaluaciones en la model card proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta qwen3_5; transformer presumiblemente, sin confirmar) |
-| Parametros totales | 26.895.993.856 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (familia Qwen3, tags indican qwen3_5) |
+| Parametros totales | no disponible (el nombre del repo indica 27B, dato no verificado) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX); el modelo base dispone de otras variantes no detalladas |
+| Tipos de cuantizacion | 4 bits (MLX) |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (MLX), 15,2 GB de repositorio |
+| Formato de pesos | MLX (safetensors), cuantizado a 4 bits |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo en la documentacion proporcionada. La etiqueta de Hugging Face `qwen3_5` sugiere que deriva de la familia Qwen3, y la pipeline `image-text-to-text` indica que incorpora un componente de procesamiento de imagen ademas del modelo de lenguaje. El dato de 26.895.993.856 parametros totales corresponde a los pesos safetensors del repositorio.
+La model card no describe la arquitectura interna del modelo base. Los tags del repositorio apuntan a la familia Qwen3 (con la etiqueta qwen3_5) y al pipeline image-text-to-text, lo que indica un modelo multimodal de entrada de imagen y texto. El modelo base es huihui-ai/Huihui-Qwen3.8-27B-abliterated, que a su vez es una variante "abliterated" de un modelo Qwen3 de 27.000 millones de parametros: la tecnica de abliteration modifica los pesos para eliminar direcciones de rechazo, reduciendo las negativas del modelo a peticiones consideradas sensibles.
 
-El proceso conocido es el de cuantizacion: el modelo original huihui-ai/Huihui-Qwen3.8-27B-abliterated fue convertido a formato MLX en 4 bits por AutisticAF usando mlx-lm 0.31.2, y goodmai publica una version derivada. El termino "abliterated" hace referencia a una tecnica de modificacion de pesos que elimina o atenua la direccion de rechazo aprendida durante el alineamiento, dando lugar a un modelo "uncensored". No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO en el modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La conversion a MLX se realizo con mlx-lm 0.31.2, y el repositorio se presenta como conversor del modelo de AutisticAF, que a su vez deriva del modelo de huihui-ai.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de respuesta a instrucciones, segun la etiqueta `conversational`.
-- Procesamiento de entrada multimodal imagen-texto (`image-text-to-text`), aunque no se detallan las capacidades visuales concretas.
-- Comportamiento "uncensored": el proceso de abliteration elimina los rechazos alineados, por lo que el modelo tiende a responder a peticiones que un modelo alineado rechazaria.
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Ejecucion en Apple Silicon mediante MLX y la herramienta Basalt (macOS 27+, Swift 6.4, sin Python).
-- No se documentan capacidades de tool calling, agentes, modo thinking ni audio en la informacion disponible.
+- Generacion de texto conversacional en formato chat (la model card muestra el uso de chat template).
+- Procesamiento de entradas de imagen y texto (pipeline image-text-to-text declarado).
+- Razonamiento y generacion de codigo: capacidades esperables de la familia Qwen3, aunque no documentadas en la informacion disponible.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible.
+- Comportamiento "uncensored": el modelo ha sido modificado mediante abliteration para reducir rechazos, segun los tags del repositorio.
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el formato MLX 4-bit y la integracion con Basalt permiten ejecutar un modelo de ~27B en equipos Apple sin depender de CUDA ni de Python, usando `basalt serve --model ... --rest`.
-- Experimentacion en investigacion sobre alineamiento y seguridad: al ser un modelo abliterated, resulta util para estudiar el efecto de la eliminacion de la direccion de rechazo en el comportamiento del modelo, siempre en entornos controlados.
-- Prototipado de asistentes conversacionales multimodales: la pipeline image-text-to-text permite probar flujos que combinan imagen y texto en local.
-- Evaluacion de tecnicas de cuantizacion: sirve como caso practico para medir la degradacion de calidad de un modelo de ~27B al pasar a 4 bits en MLX frente al modelo original en precision completa.
-- Desarrollo de herramientas de escritorio para macOS: la CLI y app Basalt facilitan integrar el modelo en aplicaciones nativas Swift sin stack Python.
-- Pruebas de generacion de contenido sin filtros en entornos de investigacion cerrados, asumiendo la responsabilidad legal y etica del uso.
+- Ejecucion local en Mac con Apple Silicon: el formato MLX y la cuantizacion a 4 bits permiten cargar el modelo en memoria unificada de equipos Mac, usando mlx-lm o la aplicacion Basalt, sin necesidad de GPU dedicada ni Python en el caso de Basalt.
+- Asistente conversacional offline: la model card proporciona un ejemplo de carga con mlx-lm y chat template, adecuado para prototipos de chatbot local con privacidad de datos.
+- Analisis de imagenes con descripcion textual: el pipeline image-text-to-text permite tareas de vision-lenguaje como descripcion de imagenes o preguntas sobre imagenes, siempre que el modelo base conserve esas capacidades tras la cuantizacion.
+- Investigacion sobre modelos sin rechazo: util para estudiar el efecto de la abliteration en el comportamiento del modelo y en la calidad de las respuestas.
+- Integracion mediante API local compatible con OpenAI y Anthropic: Basalt expone endpoints /v1/* y /v1/messages, lo que permite conectar el modelo a herramientas existentes que hablan esos protocolos.
+- Servidor MCP para agentes: Basalt ofrece modo MCP (basalt serve --mcp), util para integrar el modelo en flujos de agentes locales.
+- Evaluacion comparativa de cuantizaciones: permite medir la perdida de calidad de la cuantizacion 4 bits frente al modelo base sin cuantizar en tareas de chat y vision.
 
 ## Benchmarks y rendimiento
 
@@ -51,37 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repositorio ocupa 15,2 GB en 4 bits; se requiere memoria unificada suficiente para cargar los pesos mas el overhead de inferencia (orientativamente por encima de 16 GB, valor no confirmado por el autor).
-- Hardware objetivo: Apple Silicon (macOS 27+), segun la model card; la herramienta Basalt esta pensada para chips Apple.
-- GPU CUDA: no se documenta soporte; el formato es MLX, no GGUF ni safetensors estandar para CUDA.
-- Despliegue: `mlx-lm` (Python) o Basalt v0.11.0 (Swift, sin Python) mediante `basalt serve --model ... --rest`.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria estimada: el repositorio ocupa 15,2 GB, por lo que se necesita al menos esa cantidad de memoria unificada, mas overhead de contexto y KV cache; el valor exacto no esta documentado.
+- GPU recomendadas: Apple Silicon exclusivamente, ya que el formato es MLX; no hay soporte documentado para CUDA.
+- Cabe en consumer GPU: no en GPUs NVIDIA convencionales por el formato MLX; en Mac con memoria unificada de 24 GB o superior es el escenario previsto, aunque no se confirma en la informacion disponible.
+- Opciones de despliegue: mlx-lm (pip install mlx-lm), Basalt v0.11.0 o v0.23.0 (macOS 27+, Swift 6.4, Apple Silicon, sin Python), con servidor REST compatible con OpenAI y Anthropic y modo MCP.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| goodmai/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit | 26,9B | no disponible | 4-bit MLX | apache-2.0 | safetensors (MLX) |
-| huihui-ai/Huihui-Qwen3.8-27B-abliterated (base) | ~27B | no disponible | precision original | apache-2.0 | safetensors |
-| AutisticAF/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit (upstream) | ~27B | no disponible | 4-bit MLX | apache-2.0 | safetensors (MLX) |
+| goodmai/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit | 27B (segun nombre, no verificado) | no disponible | MLX 4 bits | apache-2.0 | Cuantizado, abliterated, Apple Silicon |
+| AutisticAF/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit | 27B (segun nombre, no verificado) | no disponible | MLX 4 bits | no disponible | Repositorio upstream de la conversion MLX |
+| huihui-ai/Huihui-Qwen3.8-27B-abliterated | 27B (segun nombre, no verificado) | no disponible | safetensors (formato original) | no disponible | Modelo base abliterated sin cuantizar |
 
-No se dispone de datos de rendimiento para establecer una comparativa cuantitativa con alternativas de la misma categoria.
+Los datos de rendimiento comparativo no estan disponibles.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated" y "uncensored": se ha eliminado el comportamiento de rechazo, lo que incrementa el riesgo de generar contenido danino, ilegal o sesgado; no es adecuado para despliegues publicos sin filtros adicionales.
-- Riesgo elevado de alucinacion y de respuestas no verificadas, comun en modelos sin alineamiento estricto.
-- La cuantizacion a 4 bits puede degradar la calidad respecto al modelo en precision completa; no se aportan mediciones.
-- No se documentan sesgos especificos, idiomas soportados ni longitud de contexto, lo que dificulta evaluar su idoneidad para produccion.
-- La licencia apache-2.0 permite uso comercial, pero el uso de un modelo sin censura puede contravenir politicas de plataformas y normativas locales; la responsabilidad recae en el desplegador.
-- Dependencia de hardware Apple Silicon y de la herramienta Basalt; no hay soporte documentado para CUDA, vLLM o llama.cpp.
-- Fecha de creacion y actualizacion (noviembre de 2026) y ausencia de likes/descargas elevadas sugieren un modelo poco validado por la comunidad.
+- La abliteration elimina direcciones de rechazo, lo que puede aumentar la probabilidad de generar contenido sensible o inapropiado; requiere filtros y politicas de uso en produccion.
+- La cuantizacion a 4 bits introduce perdida de calidad frente al modelo original, no cuantificada en la informacion disponible.
+- No hay informacion sobre sesgos, idiomas soportados ni evaluaciones de alucinacion.
+- El formato MLX limita el despliegue a hardware Apple Silicon; no es portable a CUDA sin reconversion.
+- La licencia apache-2.0 se declara en el repositorio, pero la model card advierte que cada repositorio de modelo lleva su propia licencia de pesos; conviene verificar la del modelo base antes de uso comercial.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- No se documentan capacidades de tool calling, agentes ni modo de pensamiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/goodmai/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit
+- Repositorio Hugging Face: https://huggingface.co/goodmai/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
-- Conversion upstream MLX: https://huggingface.co/AutisticAF/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit
-- Basalt (repositorio): https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Basalt (web): https://bas-alt.vercel.app
-- Demo de ejecucion: https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FHuihui-Qwen3.8-27B-abliterated-mlx-4Bit&role=chat
+- Repositorio upstream MLX: https://huggingface.co/AutisticAF/Huihui-Qwen3.8-27B-abliterated-mlx-4Bit
+- Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
+- Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Web de Basalt: https://bas-alt.vercel.app
+- Indice de agentes (llms.txt): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index: https://www.modelscope.ai/models/goodmai/Basalt
+- Lanzador de un clic: https://goodmai-run-with-basalt.static.hf.space/

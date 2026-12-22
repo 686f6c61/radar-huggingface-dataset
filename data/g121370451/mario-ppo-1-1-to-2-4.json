@@ -1,0 +1,65 @@
+{
+  "schema": 2,
+  "id": "g121370451/mario-ppo-1-1-to-2-4",
+  "slug": "g121370451-mario-ppo-1-1-to-2-4",
+  "author": "g121370451",
+  "url": "https://huggingface.co/g121370451/mario-ppo-1-1-to-2-4",
+  "created_at": "2026-12-22T03:02:43.000Z",
+  "updated_at": "2026-12-22T03:03:53.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "reinforcement-learning",
+    "ppo",
+    "super-mario-bros",
+    "nes",
+    "impala-cnn",
+    "deep-reinforcement-learning",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24289100,
+  "storage_human": "24 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Super Mario Bros. (NES) 1-1 to 2-4 One-Life Zero-Warp",
+      "dataset": "SuperMarioBros-v0 (1-1 to 2-4)",
+      "metric": "Greedy One-Life Clear (Zero Warps)",
+      "value": 100
+    },
+    {
+      "task": "Super Mario Bros. (NES) 1-1 to 2-4 One-Life Zero-Warp",
+      "dataset": "SuperMarioBros-v0 (1-1 to 2-4)",
+      "metric": "Training Recent-200 One-Life Clear Rate",
+      "value": 52.5
+    },
+    {
+      "task": "Super Mario Bros. (NES) 1-1 to 2-4 One-Life Zero-Warp",
+      "dataset": "SuperMarioBros-v0 (1-1 to 2-4)",
+      "metric": "Visual Noise Clear Rate (sigma=3, +-4% contrast)",
+      "value": 30
+    }
+  ],
+  "sources": []
+}

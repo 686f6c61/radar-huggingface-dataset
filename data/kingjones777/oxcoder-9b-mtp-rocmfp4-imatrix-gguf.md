@@ -2,122 +2,117 @@
 
 ## Resumen
 
-OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF es una cuantización en formato GGUF del modelo OrionLLM/OxCoder-9B, publicada por el usuario kingjones777. No es un modelo nuevo, sino una versión cuantizada a 4 bits con calibración mediante matriz de importancia (imatrix) y optimizada para la arquitectura AMD Strix Halo (gfx1151), en concreto el Ryzen AI Max+ 395 con GPU integrada Radeon 8060S. Incluye además una cabeza MTP (multi-token prediction) injertada para decodificación especulativa y un proyector de visión, lo que habilita el pipeline image-text-to-text.
+OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF es una cuantización en formato GGUF del modelo OrionLLM/OxCoder-9B, publicada por el usuario kingjones777. Se trata de una build de 4 bits calibrada con matriz de importancia (imatrix) y optimizada para ROCmFP4, pensada para ejecutarse en GPUs AMD Strix Halo (gfx1151, Ryzen AI Max+ 395, Radeon 8060S) mediante el motor de inferencia Super Roc, un fork de llama.cpp orientado a este hardware.
 
-El modelo base es un transformer denso de 32 capas con arquitectura híbrida Qwen3.5: 24 capas de atención lineal Gated DeltaNet y 8 capas de atención completa (una de cada cuatro), con 9.409.813.744 parámetros totales, dimensión oculta 4096, FFN de 12288, 16 cabezas de atención y 4 cabezas KV, y una ventana de contexto de 262.144 tokens. La cuantización ROCmFP4 reduce el peso a unos 4,85-5,34 GiB según el nivel, permitiendo ejecutar un modelo de casi 9,4 mil millones de parámetros con visión y contexto largo en hardware de consumo integrado AMD.
+El modelo base es un transformer denso híbrido de 32 capas basado en Qwen3.5, con 9.409.813.744 parámetros, 24 capas de atención lineal Gated DeltaNet y 8 capas de atención completa (una de cada cuatro), ventana de contexto de 262.144 tokens y soporte multimodal de texto e imagen. La cuantización añade un cabezal MTP (multi-token prediction) injertado para decodificación especulativa y un proyector de visión, lo que permite acelerar la generación y procesar imágenes en el mismo paquete.
 
-Su relevancia radica en que demuestra que es posible servir un modelo de código y visión de 9B con contexto de 131.072 tokens en un SoC AMD, con velocidades medidas de 62-97 tok/s de generación y más de 1800 tok/s de procesamiento de prompt, usando un motor de inferencia específico (Super Roc) sobre llama.cpp/ggml.
+Su relevancia radica en que ofrece un modelo de código de 9B con contexto de 256K en un formato de 4 bits que cabe en memoria unificada de equipos con Ryzen AI Max+ 395, con velocidades medidas de 1.862 tok/s en prompt processing y 62-99 tok/s en generación. La calibración imatrix reduce la divergencia KL frente a BF16 en un 30,6 % respecto a la build estándar, sin cambiar el tamaño ni el coste computacional por token.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer denso híbrido Qwen3.5: 32 capas (24 Gated DeltaNet de atención lineal + 8 de atención completa, una cada 4) |
-| Parametros totales | 9.409.813.744 (modelo base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso híbrido Qwen3.5: 32 capas (24 Gated DeltaNet de atención lineal + 8 de atención completa, una de cada cuatro), hidden 4096, FFN 12288, 16 cabezas de atención y 4 KV heads |
+| Parámetros totales | 9.409.813.744 (modelo base) |
+| Parámetros activos | No aplica (modelo denso) |
 | Longitud de contexto | 262.144 tokens (modelo base); 131.072 tokens cargados en la medición de referencia |
-| Tipos de cuantizacion | ROCmFP4 (4 bits) con imatrix, en tres niveles: STRIX_LEAN (5,03 GiB), COHERENT (5,34 GiB), FAST (4,85 GiB); proyector de visión en BF16 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Tipos de cuantización | ROCmFP4 en tres niveles: STRIX_LEAN (5,03 GiB), COHERENT (5,34 GiB) y un tercer nivel no detallado en la información disponible; proyector de visión en BF16 |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp / Super Roc), con fichero mmproj separado para visión |
 
 ## Arquitectura y entrenamiento
 
-El modelo base OrionLLM/OxCoder-9B emplea una arquitectura híbrida de 32 capas que combina 24 capas de atención lineal Gated DeltaNet con 8 capas de atención completa, intercaladas de forma que cada cuarta capa es de atención completa. La dimensión oculta es 4096, la FFN de 12288, con 16 cabezas de atención y 4 cabezas KV. El contexto nativo alcanza 262.144 tokens y el modelo es multimodal (texto e imagen).
+El modelo base OrionLLM/OxCoder-9B emplea una arquitectura híbrida de atención: 24 de sus 32 capas usan Gated DeltaNet (atención lineal con estado recurrente), mientras que las 8 restantes usan atención completa, intercaladas cada cuatro capas. Esta combinación reduce el coste de atención en contextos largos manteniendo capacidad de recuperación exacta en las capas de atención completa. El modelo tiene 4096 dimensiones ocultas, FFN de 12288 y 16 cabezas de atención con 4 KV heads, y soporta entrada de texto e imagen.
 
-Esta publicación concreta no entrena el modelo, sino que lo cuantiza. La cuantización ROCmFP4 dispone de una ruta de cuantización ponderada por importancia: con `--imatrix`, la escala de cada bloque se elige mediante una búsqueda exhaustiva que minimiza el error ponderado por la intensidad con que las activaciones de calibración usan cada peso. La calibración se realizó sobre BF16 GGUF con el conjunto `bartowski calibration_datav3.txt`, 129 fragmentos de 512 tokens en CPU, cargando 248 entradas. Quedan sin datos de importancia tres grupos de tensores: la proyección de salida `output.weight`, la tabla de embeddings `token_embd.weight` y los 8 tensores del bloque MTP injertado `blk.32.*`. El fichero de imatrix es `OxCoder-9B.imatrix` (sha256 `4d99e1dda542f1692ce310c4e05f710100d6ac8eb138ff0739541c4b9affb17a`).
-
-Además, se injerta una cabeza MTP (multi-token prediction) para decodificación especulativa, un proyector de visión compatible con el pipeline image-text-to-text y un parche de caché de prompt. La diferencia respecto a la build estándar (kingjones777/OxCoder-9B-MTP-ROCmFP4-GGUF) reside únicamente en cómo se eligen las escalas de cada bloque de 4 bits, no en el tamaño ni en el cómputo por token.
+La cuantización publicada no modifica la arquitectura, pero sí añade dos componentes: un cabezal MTP (multi-token prediction) injertado en el bloque `blk.32.*` para decodificación especulativa, y un proyector de visión en BF16 (`mmproj-OxCoder-9B-BF16.gguf`). La calibración imatrix se calculó sobre el GGUF en BF16 con 129 chunks de 512 tokens en CPU, usando el conjunto `calibration_datav3.txt` de bartowski, y cargó 248 entradas de importancia. Quedan sin datos de importancia la proyección de salida `output.weight`, el embedding `token_embd.weight` y los 8 tensores del bloque MTP injertado. No se dispone de información sobre el dataset de entrenamiento del modelo base, número de tokens, ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en un modelo de 9,4B parámetros con arquitectura híbrida de atención lineal y completa.
-- Generación de código: el modelo se etiqueta como `code` y `coding`, y el autor reporta 99,4 tok/s en generación de código.
-- Capacidades multimodales de visión: pipeline image-text-to-text con proyector de visión BF16; la prueba de visión figura como "pass" en las mediciones.
-- Modo de razonamiento ("thinking") controlable por petición mediante `chat_template_kwargs.enable_thinking`; por defecto desactivado en el comando de ejemplo.
-- Soporte de tool calling / function calling: el autor reporta 7/8 en modo required y 7/8 en modo auto.
-- Decodificación especulativa mediante cabeza MTP injertada (`--speculative mtp -d 3`).
-- Caché de prompt: en el segundo turno se reutilizaron 6961 de 6986 tokens de prompt.
-- Contexto largo: 131.072 tokens cargados en la medición de referencia, sobre un máximo nativo de 262.144.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento en contextos de hasta 262.144 tokens.
+- Generación y asistencia de código, con medición específica de velocidad en prompts de código (99,4 tok/s).
+- Capacidad multimodal de visión: entrada de imagen junto con texto mediante el proyector mmproj en BF16 (verificado como "pass" en las mediciones del autor).
+- Soporte de tool calling / function calling: 7 de 8 llamadas requeridas y 7 de 8 automáticas en las pruebas del autor.
+- Modo de razonamiento (thinking) activable por petición mediante `chat_template_kwargs.enable_thinking`, con etiquetas think; desactivado por defecto en el comando de ejemplo.
+- Decodificación especulativa mediante cabezal MTP injertado, con profundidad de borrador configurable (`-d 3`).
+- Caché de prompt persistente entre turnos: 6.961 de 6.986 tokens reutilizados en el segundo turno en la medición de referencia.
+- Capacidades multilingües: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de código local en un Ryzen AI Max+ 395: el modelo puede ejecutarse íntegramente en la GPU integrada Radeon 8060S con 128 GB de memoria unificada, ofreciendo generación de código a ~99 tok/s y soporte de tool calling para integrarse en flujos de edición de código.
-- Atención al cliente automatizada con contexto largo: la ventana de 131.072 tokens cargados permite gestionar conversaciones multi-turno con historiales extensos y reutilización de caché de prompt (6961/6986 tokens en el segundo turno).
-- Análisis de documentos e imágenes: al ser multimodal (image-text-to-text) con proyector de visión BF16, puede procesar capturas, diagramas o documentos escaneados junto con texto.
-- Agentes de múltiples pasos: el soporte de tool calling (7/8 en required y auto) y la decodificación especulativa MTP lo hacen adecuado para bucles de agente con llamadas a herramientas.
-- Despliegue en portátiles o mini-PC AMD Strix Halo: con 4,85-5,34 GiB de pesos, cabe holgadamente en la memoria unificada de 128 GB y permite servir modelos locales sin GPU discreta.
-- Evaluación de cuantizaciones: la publicación incluye métricas KLD frente a BF16 sobre wikitext-2 test, útil para quien quiera comparar el efecto de imatrix en sus propias cargas de trabajo.
-- Integración con Lemonade: el autor documenta `lemonade pull OxCoder-9B-MTP-ROCmFP4-imatrix` y `lemonade chat` para uso interactivo.
+- Asistente de programación local en estaciones de trabajo con Ryzen AI Max+ 395: el modelo puede atender peticiones de autocompletado y generación de código a 99,4 tok/s con contexto de 131K tokens cargado, suficiente para incluir varios ficheros del repositorio en la ventana sin truncar.
+- Revisión de código en repositorios grandes: con 262.144 tokens de contexto teórico y caché de prompt entre turnos (6.961 de 6.986 tokens reutilizados), es viable mantener un fichero o módulo completo en contexto y hacer preguntas sucesivas sin reprocesar el prefijo.
+- Agentes de automatización con tool calling: el soporte de function calling (7/8 en llamadas requeridas y automáticas) permite integrar el modelo en flujos de agente que invocan herramientas externas, como consultas a APIs o ejecución de comandos.
+- Análisis de capturas de pantalla y diagramas: el proyector de visión en BF16 permite pasar imágenes junto con texto, útil para explicar interfaces, extraer texto de capturas o interpretar diagramas de arquitectura.
+- Generación de documentación técnica a partir de código e imágenes: combinando visión y contexto largo, el modelo puede producir documentación que referencie tanto el código fuente como diagramas o capturas del sistema.
+- Inferencia local sin GPU dedicada de gran VRAM: al ocupar 5,03-5,34 GiB en 4 bits y ejecutarse sobre memoria unificada de Strix Halo, permite desplegar un modelo de 9B con contexto de 128K en equipos compactos con 128 GB de memoria compartida.
+- Despliegue en servidor de desarrollo con Super Roc: el comando `superroc serve` expone una API compatible con OpenAI en `127.0.0.1:8080`, adecuada para entornos de desarrollo interno con un solo usuario o baja concurrencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor sí publica métricas de rendimiento de inferencia y de fidelidad de la cuantización.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. El autor publica métricas de calidad de cuantización frente a BF16 sobre wikitext-2 test (40 chunks de 1.023 tokens puntuados, 40.920 tokens en total) y métricas de velocidad en hardware concreto:
 
-Rendimiento medido en Ryzen AI Max+ 395 (128 GB), Super Roc 0.20.0, una petición a la vez, 2026-11-23:
-
-| Metrica | Valor |
-|---|---|
-| Tiempo de carga (s) | 7 |
-| Prompt tok/s (p1k) | 1862,1 |
-| Prompt tok/s (p8k) | 1960,7 |
-| Generacion tok/s (p1k) | 62,35 |
-| Generacion tok/s (p8k) | 97,21 |
-| Generacion de codigo tok/s | 99,4 (media de 2 prompts) |
-| Tool calls (required / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 (cached / prompt tokens) | 6961 / 6986 |
-| Contexto cargado | 131072 tokens |
-| Vision | pass |
-| Drafter | mtp |
-
-Fidelidad de la cuantización frente a BF16 GGUF (referencia en CPU), evaluada sobre wikitext-2 test con `-c 2048`, 40 fragmentos de 1023 tokens puntuados cada uno (40.920 tokens):
-
-| Nivel | Build | Tamano | KLD vs BF16 | Same top-1 | PPL (x BF16) | KLD percentil 99 |
+| Tier | Build | Tamaño | KLD vs BF16 | Same top-1 | PPL (× BF16) | KLD percentil 99 |
 |---|---|---:|---:|---:|---:|---:|
-| STRIX_LEAN | standard | 5,03 GiB | 0,0879 ± 0,0034 | 89,29 % | 6,7713 ± 0,0829 (x1,0185) | 0,5442 |
-| STRIX_LEAN | imatrix | 5,03 GiB | 0,0610 ± 0,0027 | 90,76 % | 6,7525 ± 0,0822 (x1,0157) | 0,3689 |
-| COHERENT | standard | 5,34 GiB | 0,0857 ± 0,0033 | 89,31 % | 6,6389 ± 0,0802 (x0,9986) | 0,5211 |
-| COHERENT | imatrix | 5,34 GiB | 0,0550 ± 0,0025 | 91,05 % | 6,6343 ± 0,0798 (x0,9979) | 0,3435 |
-| FAST | standard | 4,85 GiB | 0,0890 ± 0,0033 | 88,94 % | 6,8166 ± 0,0835 (x1,0253) | 0,5682 |
-| FAST | imatrix | 4,85 GiB | 0,0637 ± 0,0029 | 90,44 % | 6,7536 ± 0,0822 (x1,0159) | 0,3873 |
+| STRIX_LEAN | estándar | 5,03 GiB | 0,0879 ± 0,0034 | 89,29 % | 6,7713 ± 0,0829 (×1,0185) | 0,5442 |
+| STRIX_LEAN | imatrix | 5,03 GiB | 0,0610 ± 0,0027 | 90,76 % | 6,7525 ± 0,0822 (×1,0157) | 0,3689 |
+| COHERENT | estándar | 5,34 GiB | 0,0857 ± 0,0033 | 89,31 % | 6,6389 ± 0,0802 (×0,9986) | 0,5211 |
 
-La mejora de imatrix reduce el KLD entre un 28,4 % y un 35,9 % según el nivel, con un incremento de same top-1 de 1,46 a 1,74 puntos porcentuales.
+La mejora de imatrix en STRIX_LEAN es de -30,6 % en KLD (6,2σ), +1,46 puntos porcentuales en coincidencia top-1 y -32,2 % en KLD del percentil 99. Los datos de COHERENT en modo imatrix no están completos en la información disponible.
+
+Mediciones de velocidad en Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.0, una petición a la vez, 2026-11-23:
+
+| Métrica | Valor |
+|---|---|
+| Tiempo de carga | 7 s |
+| Prompt tok/s (p1k) | 1.862,1 |
+| Prompt tok/s (p8k) | 1.960,7 |
+| Generación tok/s (p1k) | 62,35 |
+| Generación tok/s (p8k) | 97,21 |
+| Generación de código tok/s | 99,4 (media de 2 prompts) |
+| Tool calls (requeridas / automáticas) | 7/8 / 7/8 |
+| Caché de prompt turno 2 (cached / prompt) | 6.961 / 6.986 tokens |
+| Contexto cargado | 131.072 tokens |
+| Visión | pass |
+| Borrador | mtp |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: entre 4,85 GiB (FAST) y 5,34 GiB (COHERENT) para los pesos cuantizados, más el proyector de visión BF16 y la caché KV para el contexto elegido. En un Ryzen AI Max+ 395 con 128 GB de memoria unificada, el modelo completo con 131.072 tokens de contexto cabe sin problemas.
-- GPU objetivo: AMD Strix Halo (gfx1151), en concreto Ryzen AI Max+ 395 con GPU Radeon 8060S. El autor lo etiqueta para `rocm`, `amd`, `rocmfp4`, `strix-halo`, `ryzen-ai-max-395`.
-- No está diseñado para GPUs NVIDIA ni consumer de otra marca: la cuantización ROCmFP4 y el motor Super Roc apuntan específicamente a gfx1151.
-- Opciones de despliegue: Super Roc (motor local del autor para Strix Halo, sobre llama.cpp/ggml), integración con Lemonade (`lemonade pull` / `lemonade chat`) y, en general, llama.cpp con soporte ROCmFP4.
-- Latencia y throughput: 1862,1-1960,7 tok/s de prompt y 62,35-97,21 tok/s de generación según longitud de prompt; 99,4 tok/s en generación de código. Tiempo de carga de 7 s.
+- VRAM/memoria estimada: 5,03 GiB para STRIX_LEAN y 5,34 GiB para COHERENT, más el proyector de visión BF16 y la caché KV para el contexto cargado; con 131.072 tokens de contexto el consumo total no está detallado en la información disponible.
+- GPU objetivo: AMD Strix Halo (gfx1151), Ryzen AI Max+ 395 con Radeon 8060S y 128 GB de memoria unificada, donde están medidas las velocidades publicadas.
+- Otras GPU AMD en vista previa: RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante la build AMD Preview 1, sin velocidades publicadas.
+- Si la GPU tiene menos memoria que el modelo, algunas capas pueden mantenerse en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc (`superroc serve`), integración con Lemonade (`lemonade config set llamacpp.rocm_bin=/opt/superroc/lemonade`), y llama.cpp/ggml como base del motor.
+- Latencia y throughput: 1.862,1 tok/s de prompt processing a 1K y 1.960,7 tok/s a 8K; generación de 62,35 tok/s a 1K y 97,21 tok/s a 8K; generación de código de 99,4 tok/s; tiempo de carga de 7 s.
+- No hay datos publicados sobre ejecución en GPU NVIDIA ni en GPUs de consumo de otros fabricantes.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF (esta ficha) | 9,41B (base) | 262.144 (131.072 cargados en medicion) | Si (proyector BF16) | Apache-2.0 | GGUF, motor Super Roc / llama.cpp ROCmFP4 |
-| OrionLLM/OxCoder-9B (base) | 9,41B | 262.144 | Si | Apache-2.0 | Pesos originales en Hugging Face |
-| kingjones777/OxCoder-9B-MTP-ROCmFP4-GGUF (build estandar) | 9,41B (base) | 262.144 | Si | Apache-2.0 | GGUF, mismos tres niveles sin imatrix |
-
-La comparativa se limita a las variantes del mismo modelo base presentes en la información disponible; no se han proporcionado datos de modelos de terceros con los que contrastar rendimiento.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad / notas |
+|---|---:|---:|---|---|
+| OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF (esta ficha) | 9,41B | 262.144 | Apache 2.0 | GGUF para Super Roc / llama.cpp en AMD Strix Halo |
+| OxCoder-9B-MTP-ROCmFP4-GGUF (build estándar) | 9,41B | 262.144 | Apache 2.0 | Mismos tres niveles 4 bits, mismo MTP y visión; sin calibración imatrix (KLD 0,0879 frente a 0,0610) |
+| OrionLLM/OxCoder-9B (modelo base) | 9,41B | 262.144 | Apache 2.0 | Pesos originales del modelo, sin cuantizar; referencia BF16 para las métricas de calidad |
+| Otros modelos de código de ~9B | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- Es una cuantización a 4 bits: aunque imatrix reduce el KLD un 28-36 %, persiste una divergencia medible frente a BF16 (KLD de 0,055-0,064 y same top-1 del 90,4-91,1 %), por lo que no es equivalente al modelo en precisión completa.
-- Tres grupos de tensores carecen de datos de importancia (`output.weight`, `token_embd.weight` y `blk.32.*`), lo que puede afectar de forma desigual a la calidad respecto a una cuantización con imatrix completa.
-- El modelo está optimizado para AMD Strix Halo (gfx1151) y el motor Super Roc; en otras plataformas el soporte de ROCmFP4 y de la cabeza MTP puede no estar disponible.
-- Las mediciones de rendimiento son de una sola petición a la vez y de un único autor; no hay datos de concurrencia ni de cargas de producción.
-- Idiomas soportados no disponibles: no se puede confirmar el rendimiento multilingüe del modelo base.
-- Riesgo de alucinación inherente a un modelo de 9,4B parámetros; no se han publicado evaluaciones de fiabilidad ni de sesgos.
-- La licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base OrionLLM/OxCoder-9B y de las herramientas de terceros citadas (ROCmFPX, llama.cpp).
-- El bloque MTP injertado no se ejecuta en el pase de calibración, por lo que su cuantización no está calibrada con imatrix.
+- La cuantización a 4 bits introduce degradación medible frente a BF16: KLD de 0,0610 en STRIX_LEAN imatrix y coincidencia top-1 del 90,76 %, lo que implica un porcentaje no despreciable de tokens con distribución distinta a la del modelo completo.
+- La calibración imatrix no cubre la proyección de salida `output.weight`, el embedding `token_embd.weight` ni los 8 tensores del bloque MTP `blk.32.*`, por lo que esas partes mantienen la selección de escalas estándar.
+- Las velocidades publicadas corresponden a un único hardware (Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0) con una sola petición a la vez; no hay datos de concurrencia ni de otros chips.
+- Para GPUs AMD distintas de gfx1151 solo existe una build en vista previa sin velocidades publicadas; el autor pide informar de fallos en el issue #4 del repositorio.
+- El modelo está orientado a código y a hardware AMD Strix Halo; no se documentan sesgos conocidos, riesgos de alucinación específicos ni limitaciones de idioma en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la cuantización deben verificarse contra las condiciones del repositorio de OrionLLM/OxCoder-9B.
+- El modo thinking está desactivado por defecto en el comando de ejemplo y debe activarse por petición con `chat_template_kwargs.enable_thinking`.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kingjones777/OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/OxCoder-9B-MTP-ROCmFP4-imatrix-GGUF
 - Modelo base: https://huggingface.co/OrionLLM/OxCoder-9B
-- Build estándar companion: https://huggingface.co/kingjones777/OxCoder-9B-MTP-ROCmFP4-GGUF
+- Build estándar: https://huggingface.co/kingjones777/OxCoder-9B-MTP-ROCmFP4-GGUF
 - Motor Super Roc: https://github.com/kingjones30/superroc
-- Documentación de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes en otras GPU AMD: https://github.com/kingjones30/superroc/issues/4
+- Documentación de integración con Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX

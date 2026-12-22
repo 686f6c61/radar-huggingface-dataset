@@ -1,0 +1,71 @@
+{
+  "schema": 2,
+  "id": "StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-ternary",
+  "slug": "studioyebisu-ship-it-edama-petit-0-1-31b-a3b-roleplay-ja-ternary",
+  "author": "StudioYebisu-ship-it",
+  "url": "https://huggingface.co/StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-ja-ternary",
+  "created_at": "2026-12-22T18:35:29.000Z",
+  "updated_at": "2026-12-22T18:39:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "ja",
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "nemotron_h",
+    "text-generation",
+    "ternary",
+    "q2_0",
+    "2bit",
+    "japanese",
+    "roleplay",
+    "character-chat",
+    "engram",
+    "lora",
+    "nemotron-h",
+    "mamba",
+    "moe",
+    "colab",
+    "conversational",
+    "ja",
+    "en",
+    "base_model:StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja",
+    "base_model:adapter:StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1121854224,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "StudioYebisu-ship-it/edama-petit-0.1-31b-a3b-roleplay-character-lora-kit-ja",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Amazon.fr : livres, DVD, jeux vidéo, musique, high-tech, informatique ...",
+      "url": "https://www.amazon.fr/",
+      "snippet": "Achat et vente en ligne parmi des millions de produits en stock. Livraison gratuite à partir de 25€. Vos articles à petits prix : culture, …Read more"
+    }
+  ]
+}

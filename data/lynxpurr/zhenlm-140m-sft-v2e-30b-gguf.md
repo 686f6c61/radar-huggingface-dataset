@@ -2,98 +2,99 @@
 
 ## Resumen
 
-ZhenLM-140M-SFT-v2e-30b-GGUF es la conversion a formato GGUF del modelo ZhenLM-140M-SFT-v2e-30b, un modelo decoder-only bilingue chino-ingles entrenado desde cero por el autor lynxpurr. Se trata de un modelo de 137.847.552 parametros (162.423.552 segun los metadatos del Hub) con tokenizador BPE de 32k y una ventana de contexto de 1024 tokens, disenado como artefacto de aprendizaje e investigacion, no como modelo de produccion.
+ZhenLM-140M-SFT-v2e-30b-GGUF es la conversión a formato GGUF del modelo ZhenLM-140M-SFT-v2e-30b, un modelo decoder-only de 137,8 millones de parámetros desarrollado desde cero por el usuario lynxpurr. Está entrenado sobre un corpus de 30.000 millones de tokens (FineWeb-Edu, Cosmopedia v2 y SkyPile-150B, con proporción inglés:chino de 60:40) y posteriormente ajustado con 250 millones de tokens de SFT. El modelo tiene una ventana de contexto de 1.024 tokens y un vocabulario BPE de 32.000 tokens.
 
-El modelo fue entrenado integramente en una unica GPU de 16 GB: 30.000 millones de tokens de preentrenamiento (6,8 dias) sobre un corpus compuesto por FineWeb-Edu, Cosmopedia v2 y SkyPile-150B con una proporcion aproximada en:zh de 60:40, seguido de 250 millones de tokens de SFT. La relevancia de esta publicacion radica en que demuestra que es posible entrenar desde cero un modelo bilingue funcional con recursos muy limitados, y en que documenta de forma transparente sus limitaciones, incluida una regresion de calibracion respecto a su predecesor.
-
-Esta variante GGUF incluye cuantizaciones Q8_0 (166 MiB, opcion por defecto de despliegue) y F16 (311 MiB), junto con Modelfiles para Ollama. El autor advierte explicitamente que Q4_K_M no es fiel para esta familia de modelos.
+Su relevancia es fundamentalmente investigadora: se trata de un artefacto de aprendizaje entrenado íntegramente en una única GPU de 16 GB (6,8 días de preentrenamiento), lo que lo convierte en un caso de estudio sobre modelos pequeños bilingües chino-inglés. El autor lo describe explícitamente como un artefacto de investigación y no como un modelo de producción. Esta versión GGUF facilita su ejecución local mediante llama.cpp y Ollama, con cuantizaciones Q8_0 (166 MiB) y F16 (311 MiB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (entrenado desde cero) |
-| Parametros totales | 137.847.552 (model card); 162.423.552 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | Q8_0, F16 (Q4_K_M no soportada de forma fiel) |
-| Idiomas soportados | zh, en |
+| Arquitectura | Transformer decoder-only (from-scratch) |
+| Parametros totales | 137.847.552 según model card; 162.423.552 según metadatos del Hub |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 1.024 tokens |
+| Tipos de cuantizacion | Q8_0 (166 MiB), F16 (311 MiB). Q4_K_M no es fiel para esta familia |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
-| Tokenizador | BPE de 32k |
-| Tamano del repositorio | 0,5 GB |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-ZhenLM-140M es un transformer decoder-only entrenado desde cero, sin partir de un modelo preentrenado existente. El preentrenamiento consumio 30.000 millones de tokens durante 6,8 dias en una sola GPU de 16 GB, sobre un corpus formado por FineWeb-Edu, Cosmopedia v2 y SkyPile-150B, con proporcion aproximada de ingles a chino de 60:40. Posteriormente se aplico una fase de SFT con 250 millones de tokens (receta v2e).
+Modelo transformer decoder-only entrenado desde cero, con vocabulario BPE de 32.000 tokens y ventana de contexto de 1.024 tokens. El preentrenamiento consumió 30.000 millones de tokens procedentes de FineWeb-Edu, Cosmopedia v2 y SkyPile-150B, con una proporción inglés:chino de aproximadamente 60:40. El ajuste SFT utilizó 250 millones de tokens adicionales. Todo el entrenamiento se realizó en una única GPU de 16 GB, con 6,8 días dedicados al preentrenamiento.
 
-El autor reporta que la receta SFT v2e mejora la perdida de validacion (1,4848 frente a 1,6065 en el modelo v2e de 3B-base), reduce la repeticion en holdout (rep-4 de 0,106 frente a 0,138) y mejora la traduccion en→zh (7/14 frente a 4/14). Sin embargo, la calibracion empeoro (4/6 frente a 6/6), con tendencia a fabricar detalles de eventos futuros como ciudades anfitrionas de los Juegos Olimpicos. Dos intentos de corregir la calibracion fracasaron, atribuidos a un problema de suma cero a 140M de parametros. No se mencionan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+La receta v2e se comparó con la variante de 3B-base v2e: pérdida de validación SFT de 1,4848 frente a 1,6065, repetición holdout rep-4 de 0,106 frente a 0,138 y traducción en→zh de 7/14 frente a 4/14. Sin embargo, la calibración empeoró (4/6 frente a 6/6): el modelo fabrica detalles de eventos futuros, como ciudades anfitrionas de los Juegos Olímpicos. Las salidas son más verbosas que en la versión anterior.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles.
-- Traduccion en→zh (7/14 aciertos en la evaluacion del autor).
-- Razonamiento matematico muy limitado (1/14 en la evaluacion del autor).
-- Soporte de conversaciones multi-turno mediante plantilla de chat (tag conversational, Modelfiles para Ollama).
-- Compatibilidad con endpoints (tag endpoints_compatible).
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento con etiquetas think.
+- Generación de texto conversacional bilingüe chino-inglés.
+- Traducción en→zh (7/14 en la evaluación del autor).
+- Razonamiento matemático muy limitado (1/14 en la evaluación del autor).
+- Capacidad de seguir instrucciones mediante SFT (250M tokens).
+- No dispone de tool calling, function calling ni soporte de agentes.
+- No dispone de modo de razonamiento extendido ni etiquetas think.
+- No dispone de capacidades de visión ni audio.
+- Autodentificación poco fiable: en chino responde "minimind" y en inglés afirma ser "Qwen / Alibaba Cloud" (medido el 2026-12-18).
 
 ## Casos de uso
 
-- Investigacion y docencia sobre entrenamiento desde cero: el modelo sirve como caso de estudio reproducible de un pipeline completo de preentrenamiento y SFT en una sola GPU de 16 GB, con evaluaciones y limitaciones documentadas publicamente.
-- Experimentos de tokenizacion y arquitectura a escala reducida: con 137M de parametros y tokenizador BPE de 32k, es adecuado para probar modificaciones de arquitectura o recetas de datos antes de escalar.
-- Pruebas de despliegue local con Ollama y llama.cpp: los Modelfiles incluidos permiten validar flujos de cuantizacion GGUF y comparar fidelidad Q8_0 frente a F16 respecto a PyTorch greedy (5/6 y 6/6 coincidencias verbatim, respectivamente).
-- Generacion de texto bilingue zh/en de baja latencia en hardware modesto: al ocupar 166 MiB en Q8_0, cabe en CPU o en cualquier GPU consumer y permite experimentar con inferencia local sin requisitos de VRAM.
-- Evaluacion de calibracion y alucinacion en modelos pequenos: el comportamiento documentado (fabricacion de detalles de eventos futuros) lo convierte en un banco de pruebas para tecnicas de mitigacion de alucinacion a escala 140M.
-- Prototipado de interfaces conversacionales: su formato de chat y compatibilidad con endpoints permiten montar demos de chatbot bilingue para validar integraciones antes de sustituir el modelo por uno de mayor escala.
+- Investigación sobre entrenamiento from-scratch de modelos pequeños: sirve como referencia reproducible de una receta completa (preentrenamiento + SFT) ejecutada en una sola GPU de 16 GB, útil para estudiar escalado y calibración en modelos de ~140M.
+- Experimentos de destilación y ajuste fino: su tamaño reducido permite iterar rápidamente sobre técnicas de SFT, DPO o RLHF en hardware doméstico antes de escalar a modelos mayores.
+- Evaluación de cuantización GGUF: la comparación entre Q8_0 y F16 (con la advertencia de que Q4_K_M degrada el comportamiento aprendido) lo convierte en un banco de pruebas para medir fidelidad de cuantización en modelos pequeños.
+- Pruebas de pipelines de despliegue local con llama.cpp y Ollama: los Modelfiles incluidos permiten validar flujos de `ollama create` y `ollama run` con un modelo de 166 MiB, útil para integrar en CI o demos educativas.
+- Estudio de sesgos y calibración en modelos bilingües: los fallos documentados (fabricación de detalles de eventos futuros, autodentificación errónea) lo convierten en un caso práctico para investigar alucinación y calibración en modelos pequeños.
+- Docencia y demostraciones de LLM: su huella mínima (166 MiB en Q8_0) permite ejecutarlo en portátiles y Raspberry Pi para ilustrar conceptos de tokenización, contexto y cuantización sin depender de servicios en la nube.
+- Generación de texto breve en chino e inglés en entornos con recursos muy limitados, siempre que no se requiera fiabilidad factual ni razonamiento matemático.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la evaluacion interna del autor en la model card del modelo base. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K).
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la información disponible. El autor reporta únicamente métricas internas de su evaluación:
 
-| Metrica | ZhenLM-140M-SFT-v2e-30b | v2e 3B-base (referencia del autor) |
+| Metrica | ZhenLM-140M-SFT-v2e-30b | 3B-base v2e |
 |---|---|---|
-| Perdida de validacion SFT | 1,4848 | 1,6065 |
-| Repeticion holdout (rep-4) | 0,106 | 0,138 |
-| Traduccion en→zh | 7/14 | 4/14 |
-| Calibracion | 4/6 | 6/6 |
-| Matematicas | 1/14 | no disponible |
-| Fidelidad GGUF vs PyTorch greedy | Q8_0: 5/6 verbatim + 1 variante de cola; F16: 6/6 verbatim | no aplica |
+| Pérdida de validación SFT | 1,4848 | 1,6065 |
+| Repetición holdout rep-4 | 0,106 | 0,138 |
+| Traducción en→zh | 7/14 | 4/14 |
+| Calibración | 4/6 | 6/6 |
+| Matemáticas | 1/14 | no disponible |
+| Fidelidad Q8_0 vs PyTorch greedy | 5/6 verbatim + 1 variante final | no disponible |
+| Fidelidad F16 vs PyTorch greedy | 6/6 verbatim | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 166 MiB en Q8_0 y 311 MiB en F16, mas el overhead del runtime (llama.cpp u Ollama).
-- GPU recomendadas: cualquier GPU consumer, incluida una RTX 4090, o incluso CPU, dado el tamano reducido del modelo.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y en CPU.
-- Opciones de despliegue: llama.cpp, Ollama (Modelfiles incluidos para Q8_0 y F16) y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible.
-- Nota: el autor desaconseja Q4_K_M por perdida de fidelidad; usar Q8_0 o F16.
+- VRAM estimada para inferencia: aproximadamente 200-250 MiB en Q8_0 y 350-400 MiB en F16, incluyendo overhead de contexto (1.024 tokens).
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; funciona en CPU sin problema.
+- Cabe en cualquier GPU de consumo, incluidas integradas, y en Raspberry Pi.
+- Opciones de despliegue: llama.cpp, Ollama (Modelfiles incluidos para Q8_0 y F16), y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada. Por el tamaño (137M parámetros), se espera inferencia en tiempo real en CPU moderna, pero no hay mediciones publicadas.
+- Advertencia: no usar Q4_K_M; el autor indica que pierde el comportamiento aprendido (matemáticas y traducción degradadas) y que no se construyó para este modelo.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
 |---|---|---|---|---|---|
-| ZhenLM-140M-SFT-v2e-30b-GGUF | 137,8M | 1024 | zh, en | Apache-2.0 | Entrenado desde cero en 1 GPU de 16 GB; artefacto de investigacion |
-| ZhenLM-140M-SFT-v2e-30b (base) | 137,8M | 1024 | zh, en | Apache-2.0 | Pesos originales en PyTorch; referencia de evaluacion |
-| v2e 3B-base (familia del autor) | 3B | no disponible | zh, en | no disponible | Predecesor de mayor escala; mejor calibracion (6/6) pero peor traduccion y repeticion |
+| ZhenLM-140M-SFT-v2e-30b | 137,8M | 1.024 | zh, en | Apache-2.0 | From-scratch, entrenado en 1 GPU de 16 GB; calibración y matemáticas débiles |
+| SmolLM2-135M | 135M | 8.192 | en (principalmente) | Apache-2.0 | Modelo pequeño de Hugging Face; contexto mucho mayor y benchmarks publicados |
+| Qwen2.5-0.5B | 494M | 32.768 | multilingüe | Apache-2.0 | Mayor tamaño y contexto; rendimiento muy superior en tareas estándar |
+| MiniMind-2 (26M-108M) | variable | no disponible | zh, en | Apache-2.0 | Proyecto educativo chino de modelos from-scratch; el propio ZhenLM se autodentifica como "minimind" en chino |
 
-No se dispone de comparativas con modelos externos de tamano similar en la informacion proporcionada.
+La comparativa con SmolLM2-135M y Qwen2.5-0.5B se basa en datos públicos conocidos de esos modelos; no se dispone de una evaluación cruzada directa con ZhenLM en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es un artefacto de aprendizaje e investigacion, no un modelo de produccion, segun el propio autor.
-- Alucinacion y calibracion deficiente: fabrica detalles especificos de eventos futuros (por ejemplo, ciudades anfitrionas de los Juegos Olimpicos); la calibracion empeoro respecto al predecesor (4/6 frente a 6/6).
-- Razonamiento matematico practicamente inexistente (1/14).
-- Ventana de contexto muy limitada (1024 tokens), insuficiente para documentos largos o conversaciones extensas.
-- Solo soporta chino e ingles; sin capacidades multilingues adicionales documentadas.
-- Q4_K_M no es fiel para esta familia: pierde comportamiento aprendido en el predecesor (matematicas y traduccion degradadas) y no se construyo para este modelo.
-- Las salidas son mas verbosas que en el predecesor.
-- Dos intentos de corregir la calibracion fallaron por un problema de suma cero a 140M de parametros.
-- Restricciones de datos upstream: SkyPile-150B bajo Skywork Community License y FineWeb-Edu / Cosmopedia v2 bajo ODC-BY, detalladas en el archivo NOTICE; revisar antes de uso comercial aunque los pesos sean Apache-2.0.
-- Sin soporte documentado de tool calling, agentes, vision ni modo de razonamiento.
+- El autor lo declara explícitamente como artefacto de aprendizaje e investigación, no apto para producción.
+- Calibración deficiente: fabrica detalles de eventos futuros (por ejemplo, ciudades anfitrionas de los Juegos Olímpicos), con 4/6 en la evaluación frente a 6/6 de la variante anterior.
+- Razonamiento matemático prácticamente inexistente (1/14).
+- Autodentificación errónea: responde "minimind" en chino y reclama ser "Qwen / Alibaba Cloud" en inglés. Dos rondas de reescritura de identidad fallaron sus puertas de calidad y no se desplegaron; dos intentos de corrección de calibración también fallaron (suma cero a 140M).
+- Contexto muy corto (1.024 tokens), lo que limita conversaciones multi-turno y documentos largos.
+- Salidas más verbosas que en la versión anterior.
+- Q4_K_M no es fiel para esta familia; usar Q8_0 o F16.
+- Riesgo de alucinación elevado por el tamaño reducido y la calibración deficiente.
+- Licencia Apache-2.0 para los pesos, pero con atribuciones de datos upstream en el fichero NOTICE: Skywork Community License para SkyPile-150B y ODC-BY para FineWeb-Edu y Cosmopedia v2. Revisar esas condiciones antes de uso comercial.
+- Discrepancia en el recuento de parámetros: 137.847.552 según la model card frente a 162.423.552 según los metadatos del Hub.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/lynxpurr/ZhenLM-140M-SFT-v2e-30b-GGUF
 - Modelo base: https://huggingface.co/lynxpurr/ZhenLM-140M-SFT-v2e-30b
-- Paper, blog, repositorio de codigo o demos: no disponible en la informacion proporcionada.
+- Informes de evaluación e intentos de corrección de identidad y calibración: mencionados en la model card como disponibles en GitHub del autor (enlace no incluido en la información proporcionada).

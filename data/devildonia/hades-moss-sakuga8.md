@@ -2,98 +2,106 @@
 
 ## Resumen
 
-HaDeS MOSS Sakuga8 v1.0 es un modelo de difusion texto-a-imagen especializado en estetica anime, derivado de MossYume v0.1 (un finetune anime de MOSS-Image-Base desarrollado por duongve) y publicado por DeVilDoNia. Se distribuye como un unico archivo safetensors autocontenido que ya incorpora dos LoRAs fusionados en los pesos de difusion: HaDeS MOSS Turbo Faithful 8-steps v0.1 y QwenLook Base, de modo que no es necesario cargar ningun LoRA adicional para generar imagenes en 8 pasos.
+HaDeS MOSS Sakuga8 v2.0 es un modelo de difusion de texto a imagen especializado en anime e ilustracion, publicado por DeVilDoNia y disenado para funcionar en ComfyUI con un unico archivo safetensors en BF16. Parte de MossYume v0.1 de duongve, un finetune anime de MOSS-Image-Base, y anade influencias de estilo mediante la fusion de cinco LoRA, entre ellas una LoRA turbo propia que permite generar imagenes en solo 8 pasos sin necesidad de cargar LoRA adicionales.
 
-El modelo esta disenado especificamente para ComfyUI y sigue el pipeline de MOSS-Image, lo que implica que requiere un text encoder Qwen3.5 9B (en formato int8 convrot) y el VAE flux2, ambos distribuidos por separado por Comfy-Org. El archivo principal en BF16 pesa 10,16 GB, con variantes cuantizadas int8 ConvRot (5,41 GB) y HMS v1 (3,96 GB) orientadas a reducir el consumo de VRAM.
+El modelo esta pensado para usuarios de ComfyUI que quieren un flujo de text-to-image rapido y de calidad para estilos anime, ilustracion y comic, con una sola carga de pesos y sin dependencias de LoRA externas. La version 2.0 incrementa la nitidez de lineas y la saturacion de color respecto a la 1.0, segun una prueba ciega del autor en la que la 2.0 fue preferida en 25 de 30 prompts.
 
-Su relevancia actual radica en que ofrece generacion de imagenes anime de alta fidelidad en solo 8 pasos de muestreo con CFG 3.5, lo que se traduce en unos 3 segundos por imagen a 864x1152 en una RTX 5090 (con la variante cuantizada). Ademas, el modelo demuestra capacidad para renderizar texto legible dentro de la imagen (titulos, caligrafia, numeros de pagina) en la misma pasada, una habilidad poco comun en modelos de difusion de este tamano.
+Es relevante ahora porque consolida en un solo archivo el modelo base, el LoRA turbo de 8 pasos y varias LoRA de estilo, simplificando el despliegue en pipelines de generacion de imagen con requisitos de latencia bajos. El repo ocupa 29,7 GB e incluye tambien los archivos de la version 1.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo de difusion (MOSS-Image), single-file para ComfyUI |
+| Arquitectura | Modelo de difusion (MOSS-Image) con text encoder Qwen3.5 9B y VAE Flux2 |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (texto-a-imagen); el text encoder Qwen3.5 9B gestiona el prompt |
-| Tipos de cuantizacion | BF16, int8 ConvRot, HMS v1 (W4A8 / W6A8) |
-| Idiomas soportados | no disponible (prompts en lenguaje natural, principalmente ingles) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (archivo principal); v1.0 incluye BF16, int8 ConvRot y HMS |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (single file, solo difusion; sin text encoder ni VAE) |
+| Formato de pesos | safetensors (diffusion-single-file) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusion para generacion de imagenes, construido sobre la arquitectura MOSS-Image. Se obtiene mediante un proceso de finetune en dos etapas: primero se parte de MossYume v0.1 en BF16 (finetune anime de MOSS-Image-Base), y despues se fusionan dos LoRAs directamente en los pesos de difusion: HaDeS MOSS Turbo Faithful 8-steps v0.1 (que habilita la generacion en 8 pasos) y QwenLook Base. La fusion se realiza con la herramienta MOSS Model Saver de HaDeS MOSS Suite 1.0.4, en BF16 con redondeo nearest.
+Se trata de un modelo de difusion para generacion de imagen a partir de texto, derivado de MOSS-Image-Base a traves de MossYume v0.1 (finetune anime en BF16). La construccion de la version 2.0 parte de MossYume v0.1 y aplica cinco LoRA con distintas intensidades: Turbo Faithful 8-steps v0.1 (fuerza 1,00, propia, responsable de los 8 pasos), QwenLook Base (0,60, propia, no publicada por separado), Hassaku MOSS v0.1 de Ikena (0,70, extraida como LoRA de rango 128 respecto a MOSS-Image-Base), una LoRA de estilo de ilustracion (0,60, propia, no publicada) y MOSS-Image-heal de KBlueLeaf (0,20, extraida como LoRA de rango 256). La fusion se guarda con MOSS Model Saver en BF16 con redondeo estocastico.
 
-No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO (no aplicables habitualmente en difusion, pero no confirmado). La innovacion principal es la integracion del LoRA Turbo directamente en los pesos, eliminando la necesidad de cargar LoRAs separados y simplificando el flujo de trabajo en ComfyUI. El modelo requiere el text encoder Qwen3.5 9B y el VAE flux2, que no estan incluidos en el archivo.
+El archivo principal pesa 10,16 GB (9,47 GiB) y contiene unicamente el modelo de difusion; el text encoder (qwen3.5_9b_int8_convrot.safetensors, tipo moss_image) y el VAE (flux2-vae.safetensors) se cargan por separado desde Comfy-Org/MOSS-Image. El modelo esta optimizado para 8 pasos de muestreo, con CFG en torno a 3,5-4 y flow shift 5 por defecto (9 en la prueba ciega). No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre el dataset empleado.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con estetica anime y estilos artisticos variados (ukiyo-e, sumi-e, acuarela, lapiz de color, oleo, pagina de manga, manuscrito iluminado, fotograma de pelicula pintado a mano de los anos 90).
-- Generacion en 8 pasos de muestreo con CFG 3.5, sampler Euler y scheduler simple, con flow shift 9.
-- Renderizado de texto legible dentro de la imagen (titulos, caligrafia latina, numeros de pagina) en la misma pasada de generacion.
-- Reconocimiento de nombres de estilos, medios artisticos, personajes y artistas por nombre en el prompt.
-- Soporte de prompts largos y detallados en lenguaje natural (el autor reporta prompts de 1.200 a 3.800 caracteres).
-- Sensibilidad al negative prompt (a diferencia de MOSS-Image Base), util para reducir resultados realistas o 3D.
-- No soporta tool calling, agentes ni razonamiento multi-paso (es un modelo de difusion, no un LLM).
-- Capacidades multilingues: no disponible; los ejemplos y notas se centran en prompts en ingles.
+- Generacion de texto a imagen en estilos anime e ilustracion, con soporte de estilos como ligne claire, maki-e lacquer y scratchboard.
+- Generacion en 8 pasos gracias al LoRA turbo integrado, sin necesidad de cargar LoRA turbo adicional.
+- Resolucion de trabajo de al menos 2720 x 1536 (segun el workflow de ejemplo) y 1152 x 1536 en la prueba ciega.
+- Renderizado de texto y rotulacion dentro de la imagen (el autor indica que el lettering fue dibujado por el modelo).
+- Prompt negativo soportado (calidad, artefactos JPEG, estilos fotorrealistas).
+- Integracion con ComfyUI mediante Load Diffusion Model o MOSS Loader de HaDeS MOSS Suite.
+- No dispone de capacidades de tool calling, agentes, razonamiento multi-paso, vision ni audio, al ser un modelo de difusion text-to-image.
 
 ## Casos de uso
 
-- Ilustracion anime para publicaciones: el modelo genera ilustraciones con estetica anime coherente en 8 pasos, adecuado para bocetos rapidos y arte final de personajes en proyectos editoriales o de videojuegos.
-- Creacion de paginas de manga: puede generar paginas en blanco y negro con paneles multiples y el mismo personaje recurrente, como demuestra el ejemplo de la model card, util para prototipado de guiones graficos.
-- Diseno de posters con texto integrado: al renderizar titulos y caligrafia legibles en la misma pasada, sirve para generar posters, portadas y material promocional sin edicion posterior.
-- Exploracion de estilos artisticos: permite generar la misma escena en multiples medios (acuarela, oleo, grafito, cel shading anime) para comparar direcciones artisticas en preproduccion.
-- Generacion de arte tradicional japones: reproduce estilos como ukiyo-e o sumi-e con fidelidad, util para ilustraciones de tematica historica o cultural.
-- Prototipado rapido en ComfyUI: con 3 segundos por imagen en RTX 5090 (variante cuantizada), es adecuado para iteracion rapida de conceptos en flujos de trabajo automatizados.
-- Generacion de arte conceptual para animacion: la capacidad de mantener composiciones coherentes y estilos definidos lo hace util para moodboards y arte de referencia en produccion de animacion.
+- Generacion rapida de ilustraciones anime en ComfyUI: con 8 pasos y CFG 3,5-4 el modelo produce una imagen en unos 10 segundos en una RTX 5090, adecuado para iteracion creativa de alto volumen.
+- Produccion de portadas y posters ilustrados: el modelo maneja composiciones complejas con multiples elementos (personajes, arquitectura, texto) como muestra el poster de ejemplo a 2720 x 1536.
+- Creacion de arte de estilo comic europeo (ligne claire): util para proyectos editoriales que requieren un lenguaje visual limpio y de lineas definidas.
+- Ilustracion de estilo japones tradicional (maki-e, lacquer): aplicable a material promocional o editorial con estetica nipona.
+- Generacion de arte en blanco y negro tipo scratchboard: para portadas, carteles o piezas graficas de alto contraste.
+- Prototipado de escenas para animacion o storyboard: la velocidad de 8 pasos permite generar variantes de una escena con la misma semilla y comparar resultados.
+- Flujos de trabajo automatizados en ComfyUI con la suite HaDeS MOSS: el workflow JSON incluido permite integrar la generacion en pipelines repetibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, ya que se trata de un modelo de difusion y no de un LLM. La model card proporciona mediciones internas de fidelidad entre variantes cuantizadas y BF16 sobre 12 prompts de prueba:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible, al tratarse de un modelo de difusion. El autor si publica una comparacion interna entre v1.0 y v2.0:
 
-| Variante | Tamano | Diferencia media de pixel vs BF16 | Texto citado | Tiempo por imagen (864x1152, RTX 5090) |
-|---|---|---|---|---|
-| BF16 | 10,16 GB | referencia | ambos correctos | no disponible |
-| int8 ConvRot | 5,41 GB | 7,7 / 255 (2,1 % a tamano miniatura) | ambos correctos | ~3 s |
-| HMS v1 | 3,96 GB | 12,2 / 255 (3,5 %) | uno de los dos perdio una letra | ~3 s |
+| Metrica | v1.0 | v2.0 |
+|---|---:|---:|
+| Voto ciego (30 prompts) | 5 | 25 |
+| Prompts en frase (15) | 2 | 13 |
+| Prompts en tags (15) | 3 | 12 |
+| Checklist (6 items por prompt) | 177 / 180 | 172 / 180 |
+| Nitidez (varianza laplaciana mediana) | 431 | 778 |
+| Color (croma media) | 21,3 | 24,6 |
+| Sombras aplastadas | 1,6 % | 4,2 % |
+| Segundos por imagen | 10,5 | 9,9 |
 
-Estas mediciones corresponden a una semilla por prompt y no representan una tasa de exito. No se han medido otros conteos de pasos, otros tamanos, CFG fuera de 3-4, otros samplers ni negative prompts.
+La prueba se realizo con 30 prompts nuevos, una semilla por prompt, 1152 x 1536, 8 pasos, CFG 3,5, er_sde / simple, flow shift 9, en una RTX 5090.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el archivo BF16 pesa 10,16 GB, el int8 ConvRot 5,41 GB y el HMS v1 3,96 GB, a lo que hay que sumar el text encoder Qwen3.5 9B int8 y el VAE flux2.
-- GPU recomendadas: RTX 5090 (medido por el autor, ~3 s por imagen con variantes cuantizadas a 864x1152); GPU de gama alta con suficiente VRAM para el encoder y el modelo de difusion.
-- Cabe en consumer GPU: probablemente en GPU con 24 GB o mas de VRAM usando las variantes cuantizadas, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: ComfyUI (Load Diffusion Model o MOSS Loader de HaDeS MOSS Suite); requiere el text encoder qwen3.5_9b_int8_convrot.safetensors y el VAE flux2-vae.safetensors de Comfy-Org/MOSS-Image.
-- Latencia y throughput: ~3 s por imagen a 864x1152 en RTX 5090 con variantes cuantizadas; ~5 s por imagen con CFG superior a 1 (el modelo se ejecuta dos veces por paso al usar negative prompt). No medido en otras GPU.
+- VRAM estimada: no disponible de forma explicita; el archivo de difusion en BF16 ocupa 10,16 GB, a lo que hay que sumar el text encoder Qwen3.5 9B en int8 y el VAE Flux2, por lo que se requiere una GPU con al menos 16-24 GB de VRAM para cargar todo en memoria.
+- GPU recomendadas: RTX 5090 (el autor reporta unos 40 s para una imagen de 2720 x 1536 en el workflow de ejemplo y unos 10 s por imagen a 1152 x 1536). No se han publicado mediciones en A100, H100 u otras GPU.
+- Cabe en GPU de consumo: si, en tarjetas de gama alta con 24 GB o mas (por ejemplo RTX 4090 o RTX 5090); no se confirma su funcionamiento en tarjetas de 8-12 GB.
+- Opciones de despliegue: ComfyUI (Load Diffusion Model o MOSS Loader de HaDeS MOSS Suite), con text encoder y VAE separados de Comfy-Org/MOSS-Image. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: aproximadamente 10 s por imagen a 1152 x 1536 con er_sde en RTX 5090; el sampler heun ejecuta el modelo unas dos veces por paso, por lo que tarda aproximadamente el doble que er_sde con el mismo numero de pasos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| HaDeS MOSS Sakuga8 v1.0 | no disponible | no aplica | 8 pasos, ~3 s/imagen en RTX 5090 (cuantizado) | Apache 2.0 | Hugging Face (DeVilDoNia) |
-| MossYume v0.1 (base) | no disponible | no aplica | finetune anime de MOSS-Image-Base; requiere LoRA Turbo separado | no disponible | Hugging Face (duongve) |
-| MOSS-Image-Base | no disponible | no aplica | modelo base; el negative prompt no es tan relevante | no disponible | Hugging Face (OpenMOSS-Team) |
-| HaDeS MOSS Shutter8 | no disponible | no aplica | variante de fotografia del mismo autor | Apache 2.0 | Hugging Face (DeVilDoNia) |
+| Modelo | Tipo | Pasos | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| HaDeS MOSS Sakuga8 v2.0 | Difusion MOSS-Image, merge de LoRA | 8 | Apache 2.0 | Hugging Face (DeVilDoNia) |
+| MossYume v0.1 | Difusion MOSS-Image, finetune anime | no disponible | no disponible | Hugging Face (duongve) |
+| HaDeS MOSS Sakuga8 v1.0 | Difusion MOSS-Image, merge de LoRA | 8 | Apache 2.0 | Hugging Face (mismo repo) |
+| Hassaku MOSS v0.1 | Difusion MOSS-Image | no disponible | no disponible | Civitai (Ikena) |
 
-No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
+No se dispone de datos comparativos de parametros, contexto ni rendimiento frente a alternativas fuera del ecosistema MOSS-Image.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al ser un modelo anime, puede reflejar sesgos esteticos y de representacion del dataset de entrenamiento.
-- Riesgo de alucinacion: en difusion se traduce en artefactos visuales, anatomia incorrecta o texto mal renderizado; el autor senala que ocasionalmente aparecen imagenes realistas o 3D pese al negative prompt.
-- Limitaciones de contexto o idioma: no se especifican idiomas soportados; los ejemplos y notas se centran en prompts en ingles. El rendimiento con otros idiomas no esta medido.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base MossYume y de MOSS-Image-Base, cuyas licencias no se detallan en la informacion disponible.
-- Caveats para produccion: el modelo solo contiene los pesos de difusion; requiere text encoder y VAE externos. No se han medido otros conteos de pasos, tamanos, CFG fuera de 3-4, samplers ni negative prompts. La variante HMS v1 puede perder letras en el texto renderizado. Las mediciones se basan en una semilla por prompt y no representan tasas de exito.
-- El modelo es de noviembre/diciembre de 2026 segun metadatos, con 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion comunitaria.
+- La evaluacion de v2.0 frente a v1.0 la realizo un unico votante con una semilla por prompt, por lo que los resultados no son estadisticamente concluyentes.
+- El modelo puede anadir texto pequeno no solicitado en la imagen.
+- v2.0 pierde algunos items de checklist respecto a v1.0 (172/180 frente a 177/180) y presenta mas sombras aplastadas (4,2 % frente a 1,6 %).
+- Algunos estilos que v1.0 conocia podrian haberse perdido; el autor indica que no se ha medido.
+- No se deben cargar LoRA turbo adicionales al muestrear, porque el archivo ya incorpora una.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni comportamiento multilingue.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base MossYume v0.1 y las LoRA de terceros (Hassaku MOSS, MOSS-Image-heal) tienen condiciones propias que no se detallan en la informacion disponible.
+- El repo incluye archivos de v1.0 (BF16, int8 ConvRot, HMS); hay que seleccionar el archivo correcto para v2.0.
+- No se han publicado datos de entrenamiento ni de composicion del dataset.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Sakuga8
 - Modelo base MossYume v0.1: https://huggingface.co/duongve/MossYume
-- MOSS-Image-Base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- LoRA HaDeS MOSS Turbo: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo
-- Repositorio HaDeS MOSS Suite: https://github.com/Devildonia/HaDeS-MOSS-Suite
-- Resultados de cuantizacion: https://github.com/Devildonia/HaDeS-MOSS-Suite/blob/main/tools/RESULTS.md
-- Text encoder y VAE (Comfy-Org): https://huggingface.co/Comfy-Org/MOSS-Image
+- Text encoder y VAE (Comfy-Org/MOSS-Image): https://huggingface.co/Comfy-Org/MOSS-Image
+- LoRA turbo propia: https://huggingface.co/DeVilDoNia/HaDeS-MOSS-Turbo
+- Hassaku MOSS v0.1 (Civitai): https://civitai.com/models/3042737
+- MOSS-Image-heal: https://huggingface.co/KBlueLeaf/MOSS-Image-heal
+- Suite de nodos HaDeS MOSS: https://github.com/Devildonia/HaDeS-MOSS-Suite
+- Resultados de la comparativa (referencia parcial): https://github.com/ (enlace truncado en la model card)

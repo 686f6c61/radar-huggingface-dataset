@@ -42,8 +42,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zelusmeetai/LFM3-1.7B-Vortecks-Q4_0-GGUF",
+  "renamed_at": "2026-12-22T14:02:27.337Z",
   "benchmarks": [],
   "sources": []
 }

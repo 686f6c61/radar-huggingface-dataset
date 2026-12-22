@@ -2,86 +2,92 @@
 
 ## Resumen
 
-Orrery Zero 1B (GQA) es un modelo de lenguaje denso, tipo transformer decoder-only, entrenado desde cero por el autor krill156 sobre código fuente en 25 lenguajes de programación, con un objetivo causal de predicción del siguiente token. Se trata de un punto de control de preentrenamiento (Stage 1) publicado como parte de un proyecto de entrenamiento abierto en curso, con hitos públicos que van desde los 9.032B hasta los 12.008B tokens vistos. La revisión histórica documentada en la model card corresponde a 8.029.470.720 tokens comprometidos, un 53,53 % del objetivo de 15,0B tokens de la primera etapa.
+Orrery Zero 1B GQA (identificador `krill156/orrery-zero-1b-gqa`) es un modelo de lenguaje de tipo base orientado a completado de codigo fuente, publicado por el usuario krill156 en Hugging Face. Cuenta con 968.973.331 parametros totales segun los metadatos del Hub y utiliza una arquitectura denominada ResFormer, una variante de transformer con atencion de tipo Grouped-Query Attention (GQA) y una extension de residual de valores en la atencion. Se distribuye bajo licencia MIT y esta entrenado sobre `bigcode/starcoderdata`, con soporte declarado para Python, C, C++, C#, JavaScript, TypeScript, Java, Go, Rust, Kotlin, PHP, Ruby, Lua, SQL, shell, PowerShell, HTML, CSS, Markdown, YAML y JSON.
 
-El problema que aborda es la completación de código fuente: el modelo estima continuaciones de un fichero dado un prefijo, sin pasar por ninguna fase de instruction tuning ni optimización de preferencias. Utiliza grouped-query attention (GQA), lo que reduce el coste de memoria de la atención respecto al MHA clásico, y se distribuye en safetensors y GGUF bajo licencia MIT. Es relevante como experimento de entrenamiento abierto y reproducible con DiLoCo (federated/distributed training), y como base ligera para autocompletado de código, aunque no está afinado para chat ni instrucciones.
+El modelo se encuentra en fase de preentrenamiento (etiqueta `pretraining-checkpoint`) y no es un modelo de chat ni ajustado por instrucciones. El checkpoint destacado en la model card corresponde al Stage 1, paso 49.256, con 12.008B tokens procesados, distribuido en safetensors en BF16; existe ademas un GGUF antiguo de 8.03B tokens del mismo Stage 1. Su relevancia actual radica en que es un ejemplo de modelo pequeno (sub-1000M) entrenado desde cero con una innovacion arquitectonica concreta (residual de valores en la atencion) y publicado de forma abierta con checkpoints intermedios, lo que permite estudiar el efecto de esa modificacion en el entrenamiento de modelos de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso decoder-only con grouped-query attention (GQA), custom code |
+| Arquitectura | Transformer tipo ResFormer con Grouped-Query Attention (GQA) y residual de valores en la atencion (`attention.value_residual`) |
 | Parametros totales | 968.973.331 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (las evaluaciones usan secuencias de 2.048 tokens) |
-| Tipos de cuantizacion | no disponible (pesos en BF16; se distribuyen safetensors y GGUF) |
-| Idiomas soportados | Inglés y código en 25 lenguajes (Python, C++, C, C#, JavaScript, TypeScript, Java, Go, Rust, Kotlin, PHP, Ruby, Lua, SQL, Shell, PowerShell, HTML, CSS, Markdown, YAML, JSON, entre otros) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 (checkpoint destacado en safetensors); F16 en el GGUF de 8.03B tokens; no se documentan otras cuantizaciones |
+| Idiomas soportados | Ingles (`en`) y codigo fuente en 23 lenguajes/formatos declarados en las etiquetas |
 | Licencia | MIT |
-| Formato de pesos | safetensors y GGUF |
+| Formato de pesos | safetensors (checkpoint 12.008B) y GGUF (checkpoint 8.03B) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso decoder-only con atención agrupada por consultas (GQA), que comparte proyecciones de clave y valor entre varios cabezales de consulta para reducir el tamaño de la caché KV y el coste de inferencia. Emplea código personalizado cargable con `trust_remote_code=True`, por lo que requiere revisar los ficheros Python incluidos antes de ejecutarlo. La model card menciona además un mecanismo de residuo de valor (value-residual, estilo ResFormer) que exige un runtime GGUF compatible para los ficheros GGUF existentes.
+El modelo emplea una arquitectura transformer con Grouped-Query Attention y una extension propia llamada ResFormer, que introduce un residual de valores en la atencion: en las capas 1 a 19 se calcula una combinacion del vector de valores de la capa actual con el de la capa 0 mediante un escalar aprendido por capa, segun la formula `v_l <- lambda_l * v_l + (1 - lambda_l) * v_0`. Esta modificacion anade 19 tensores escalares FP32 (`blk.1..19.attn_v_residual.weight`) al grafo estandar de Qwen3, de modo que el GGUF contiene 241 tensores frente a los 222 esperados por `llama.cpp` y Ollama sin parchear. En el GGUF de 8.03B tokens, los valores de `lambda_l` van de `+1.0108` a `-2.0507`, con valores negativos en las capas 13 y 15 a 19 (hasta `-2.05` en las capas 17 y 18), lo que implica que omitir esos tensores produce salidas rotas.
 
-El entrenamiento se realizó desde inicialización aleatoria sobre el dataset bigcode/starcoderdata con un objetivo causal de siguiente token, sin fases de RLHF, DPO ni instruction tuning en este punto. La revisión histórica stage1-8.03B corresponde al paso global 34.225 del optimizador, con 8.029.470.720 tokens comprometidos (53,53 % del objetivo de 15,0B tokens de Stage 1) y en fase estable del calendario de learning rate. La infraestructura usa rondas asíncronas de DiLoCo: el coordinador registra el contador de tokens al confirmar una ronda, y un guardado entre rondas puede incluir actualizaciones locales posteriores. La precisión almacenada es BF16 para las matrices principales y FP32 para tensores seleccionados. El hito destacado más reciente es el checkpoint stage1-12b (paso 49.256, 12.008B tokens), que sustituye a los pesos por defecto del repositorio.
+El entrenamiento se realiza sobre `bigcode/starcoderdata` y se documenta como preentrenamiento en Stage 1, con hitos publicados a 9.032B, 10.841B, 11.038B, 11.352B y 12.008B tokens. No se dispone de informacion sobre el numero total de tokens planificado, la composicion exacta del dataset, el uso de RLHF o DPO, ni sobre tecnicas adicionales como decodificacion especulativa o atencion lineal. El modelo incluye codigo personalizado (`custom_code`), por lo que requiere `trust_remote_code=True` en Transformers.
 
 ## Capacidades
 
-- Completación de código fuente: predice la continuación de un fichero dado un prefijo, con tokens especiales de contexto como `<|file_sep|>` para delimitar ficheros.
-- Generación de texto en inglés con estilo de código y documentación técnica.
-- Cobertura de 25 lenguajes de programación, incluidos Python, JavaScript, TypeScript, Rust, Go, Java, Kotlin, SQL y Shell.
-- Comprensión de formatos estructurados (Markdown, YAML, JSON, HTML, CSS).
-- No dispone de instruction tuning: no sigue instrucciones ni mantiene conversaciones de forma fiable.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de visión o audio según la información disponible.
+- Generacion de texto y completado de codigo fuente en modo base (sin ajuste por instrucciones ni formato de chat).
+- Soporte declarado de 23 lenguajes y formatos: Python, C, C++, C#, JavaScript, TypeScript, Java, Go, Rust, Kotlin, PHP, Ruby, Lua, SQL, shell, PowerShell, HTML, CSS, Markdown, YAML y JSON.
+- Rellenado de codigo a partir de un prefijo con separador de fichero (`<|file_sep|>`), tal como muestra el ejemplo de la model card con `math_utils.py`.
+- Ejecucion en CPU, GPU (CUDA, ROCm, MPS) y modo hibrido GPU + CPU mediante la consola incluida (`console.py --device both`), con reparto de capas configurable (`--gpu-layers N`).
+- Capacidad conversacional declarada en las etiquetas del Hub (`conversational`), aunque la model card indica explicitamente que no es un modelo de chat ni ajustado por instrucciones.
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Autocompletado de código en un editor local: dado un prefijo de función en Python o Rust, el modelo genera la continuación determinista (`do_sample=False`) con baja latencia, adecuado para completaciones cortas de 32 tokens o menos.
-- Relleno de funciones repetitivas: completar utilidades típicas (validaciones, conversores, wrappers) donde el patrón aparece en Starcoderdata.
-- Generación de documentación de código: completar docstrings y comentarios Markdown a partir del cuerpo de la función precedente.
-- Experimentación con arquitecturas GQA y value-residual: investigadores pueden estudiar el efecto de GQA y del residuo de valor en un modelo de ~1B entrenado de forma abierta y auditable.
-- Pipeline de evaluación de preentrenamiento: usar los checkpoints públicos (9.032B, 10.841B, 11.038B, 11.352B, 12.008B tokens) para analizar curvas de pérdida y escalado de un entrenamiento DiLoCo real.
-- Prototipado de runtimes de inferencia: los GGUF con residuo de valor sirven como banco de pruebas para implementar soporte de ResFormer en llama.cpp u otros runtimes.
-- Análisis de corpus: dado que se entrenó sobre Starcoderdata, sirve para estudiar memorización y filtrado de datos en corpus de código.
+- Autocompletado de codigo en el editor: el modelo puede recibir un prefijo con el nombre de fichero y el contexto de la funcion y generar la continuacion, como se muestra en el ejemplo con `def square(n: int) -> int:`. Es adecuado por su entrenamiento especifico sobre codigo y su tamano reducido, que permite inferencia en CPU.
+- Rellenado de plantillas y boilerplate en varios lenguajes: al cubrir 23 lenguajes y formatos, puede generar esqueletos de clases, funciones y ficheros de configuracion (YAML, JSON) a partir de un contexto breve.
+- Experimentacion en investigacion sobre arquitecturas: al publicar checkpoints intermedios de Stage 1 y una modificacion concreta (residual de valores en la atencion), sirve para reproducir y analizar el efecto de esa variante frente a un transformer Qwen3 estandar.
+- Evaluacion de inferencia hibrida GPU + CPU: la consola incluida permite dividir las capas del trunk entre GPU y CPU con enrutamiento `v_first` completo, util para medir latencia y consumo en equipos con VRAM limitada.
+- Generacion de codigo en entornos sin GPU: el ejemplo oficial se ejecuta en CPU con PyTorch en BF16, lo que permite integrarlo en portatiles o servidores sin acelerador para tareas de completado de baja frecuencia.
+- Traduccion y conversion entre lenguajes de programacion en tareas acotadas: con un prompt que incluya el codigo fuente y el separador de fichero, puede generar equivalentes en otro lenguaje, aunque al ser un modelo base la calidad dependera del contexto proporcionado.
+- Generacion de documentacion tecnica en Markdown a partir de fragmentos de codigo, aprovechando el soporte declarado de Markdown y su entrenamiento sobre repositorios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de ejecución (HumanEval, MBPP, etc.) en la información disponible. La model card reporta únicamente evaluación de predicción de siguiente token en datos retenidos para la revisión stage1-8.03B, con 1.999.919 objetivos sobre 6.324.029 bytes en 245 lotes y longitud de secuencia 2.048, pero los valores numéricos de la tabla de evaluación no están incluidos en el contenido proporcionado, por lo que no pueden citarse.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El ejemplo oficial de la model card funciona en CPU con PyTorch y Transformers, cargando el modelo en BF16; con ~969M de parámetros, se necesitan aproximadamente 2 GB de RAM en BF16.
-- Para inferencia en GPU, cualquier tarjeta con 4 GB de VRAM o más es suficiente en BF16 (por ejemplo, RTX 3060, RTX 4060 o superiores).
-- Cabe con holgura en GPUs de consumo; no se necesitan A100 ni H100 para inferencia.
-- Despliegue: Transformers con `trust_remote_code=True` (vía oficial); GGUF soportado, pero solo con un runtime consciente del residuo de valor según la documentación de Sonder-Inference; no disponible información sobre compatibilidad con vLLM, TGI u Ollama.
-- No hay datos de latencia ni throughput publicados.
+- VRAM estimada para inferencia: aproximadamente 2 GB en BF16 para los 968.973.331 parametros (unos 1,94 GB solo de pesos, mas overhead de activaciones y cache KV). El GGUF F16 de 8.03B tokens ocupa un tamano comparable en pesos, aunque el repo completo alcanza 33,1 GB por incluir multiples checkpoints.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM es suficiente para el checkpoint de 1B en BF16; no se especifican modelos concretos (A100, H100, RTX 4090) en la informacion disponible.
+- Cabe en GPU de consumo: si, al tratarse de un modelo de menos de 1000M de parametros; el ejemplo oficial esta probado en CPU.
+- Opciones de despliegue: Transformers con `trust_remote_code=True` (soporta el checkpoint de 12.008B tokens); Sonder Inference o una build parcheada de `llama.cpp` para el GGUF de 8.03B tokens. Ollama, `llama.cpp` estandar y LM Studio fallan al cargar el GGUF con el error `done_getting_tensors: wrong number of tensors; expected 241, got 222` por los 19 tensores de residual de valores.
+- Latencia y throughput estimados: no disponibles. La model card indica que el ejemplo esta probado offline con Python 3.12.10, PyTorch 2.14.1 y Transformers 5.24.1, sin cifras de rendimiento.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Arquitectura | Datos | Licencia | Instruction tuning |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Orrery Zero 1B (GQA) | 969M | Denso decoder-only, GQA, value-residual | Starcoderdata (8-12B tokens vistos) | MIT | No |
-| StarCoderBase 1B | ~1B | Denso decoder-only | Starcoderdata (más de 1T tokens) | BigCode OpenRAIL-M | No |
-| Qwen2.5-Coder-0.5B | 0,5B | Denso decoder-only | Corporación propietaria multi-fase | Apache 2.0 | Sí |
+| Orrery Zero 1B GQA | 968.973.331 | no disponible | MIT | safetensors, GGUF | Base de codigo, ResFormer con residual de valores, 23 lenguajes |
+| Qwen3 (base estandar) | no disponible en la informacion | no disponible | no disponible | no disponible | El GGUF de Orrery declara `general.architecture = qwen3` y anade 19 tensores sobre los 222 estandar |
+| Alternativas de 1B para codigo | no disponible | no disponible | no disponible | no disponible | No se proporcionan datos de modelos comparables en la informacion |
 
-Orrery se distingue por su entrenamiento abierto y auditable con checkpoints públicos frecuentes y por GQA con residuo de valor, pero está mucho menos entrenado (del orden de 12B tokens frente a billones de tokens en alternativas consolidadas), por lo que su calidad de completación es inferior a la de modelos equivalentes maduros. Su ventaja es la licencia MIT sin restricciones y la transparencia total del proceso.
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con alternativas concretas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base de preentrenamiento, no afinado: no sigue instrucciones ni es adecuado para chat sin un ajuste posterior.
-- Riesgo elevado de alucinación y de generación de código incorrecto o inseguro, agravado por el bajo número de tokens de entrenamiento respecto a modelos comerciales.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código Python del autor: revisa los ficheros incluidos antes de usarlo en producción.
-- Los GGUF existentes no funcionan con runtimes genéricos: necesitan un runtime consciente del residuo de valor (value-residual/ResFormer).
-- Los resultados de la model card histórica (8.03B tokens) no aplican al checkpoint destacado de 12.008B tokens; el repositorio raíz y los botones autogenerados de Hugging Face cargan pesos antiguos por defecto.
-- Entrenado principalmente en inglés y código; no apto para otros idiomas naturales.
-- Sesgos: hereda los del corpus Starcoderdata (código público, posible contenido inseguro o con licencias problemáticas).
-- La licencia MIT no impone restricciones de uso comercial.
+- Es un modelo base de preentrenamiento, no ajustado por instrucciones ni para chat: no debe esperarse seguimiento de instrucciones ni formato conversacional fiable.
+- Riesgo de alucinacion en la generacion de codigo: al no haber pasado por RLHF ni DPO, no hay garantia de correccion sintactica o semantica en las continuaciones.
+- El GGUF publicado no carga en Ollama, `llama.cpp` estandar ni LM Studio: requiere Sonder Inference o una build parcheada de `llama.cpp` con el parche `0004-qwen3-value-residual.patch`. Omitir los 19 tensores de residual de valores invierte signos en la atencion de las capas superiores y produce salidas rotas.
+- El checkpoint destacado (12.008B tokens) solo esta en safetensors; el GGUF disponible corresponde al checkpoint anterior de 8.03B tokens.
+- Requiere `trust_remote_code=True`, lo que permite a Transformers ejecutar codigo personalizado del repositorio; la model card recomienda revisar los ficheros Python incluidos antes de ejecutarlo.
+- Idioma: solo ingles y codigo; no se declara soporte de castellano ni de otros idiomas naturales.
+- Longitud de contexto no documentada, lo que impide planificar tareas que requieran ventanas largas.
+- Licencia MIT: permite uso comercial, pero el modelo se distribuye sin garantias y sin datos de evaluacion de seguridad o sesgos.
+- El repositorio ocupa 33,1 GB por acumular multiples checkpoints, aunque el modelo individual ronda los 2 GB en BF16.
 
 ## Enlaces
 
-- Model card: https://huggingface.co/krill156/orrery-zero-1b-gqa
-- Checkpoint destacado (12.008B tokens): https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/6a7f0b5e93ddd54d1a29ab8b39879f5463c58bcb/checkpoints/stage1-12b-step-49256
-- Revisión histórica stage1-8.03B: https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/stage1-8.03B
-- Repositorio de código y métodos: https://github.com/Krilliac/Orrery-Coder
-- Documentación del runtime con residuo de valor: https://github.com/Krilliac/Sonder-Inference/blob/main/docs/integration/orrery.md#value-residual-resformer
+- Modelo en Hugging Face: https://huggingface.co/krill156/orrery-zero-1b-gqa
+- Checkpoint destacado (Stage 1, 12.008B tokens, paso 49.256): https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/6a7f0b5e93ddd54d1a29ab8b39879f5463c58bcb/checkpoints/stage1-12b-step-49256
+- Hito 9.032B tokens: https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/16183577ee0e4ca59ebe027a1e467c55e7b98086/checkpoints/stage1-9b-step-38031
+- Hito 10.841B tokens: https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/40378dd24387c9d7b65a9d737af52766f769908f/checkpoints/stage1-10.84b-step-44931
+- Hito 11.038B tokens: https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/8b53850b10475de3bb08a225e1435cac67eb27dc/checkpoints/stage1-11.04b-step-45681
+- Hito 11.352B tokens: https://huggingface.co/krill156/orrery-zero-1b-gqa/tree/259dcefcdd27aebcf689616c6e476f8af7fa1e3d/checkpoints/stage1-11.352b-step-46581
+- README del GGUF: https://huggingface.co/krill156/orrery-zero-1b-gqa/blob/main/gguf/README.md
+- Sonder Inference (integracion Orrery y residual de valores): https://github.com/Krilliac/Sonder-Inference/blob/main/docs/integration/orrery.md#value-residual-resformer
+- Parche `0004-qwen3-value-residual.patch`: https://github.com/Krilliac/Sonder-Inference/blob/main/third_party/ggml-patches/0004-qwen3-value-residual.patch
+- Documentacion de inferencia AMD Vulkan en Orrery-Coder: https://github.com/Krilliac/Orrery-Coder/blob/808692fc353189532f8f0699db439db45846c5f4/docs/AMD-VULKAN-INFERENCE.md
 - Dataset de entrenamiento: https://huggingface.co/datasets/bigcode/starcoderdata

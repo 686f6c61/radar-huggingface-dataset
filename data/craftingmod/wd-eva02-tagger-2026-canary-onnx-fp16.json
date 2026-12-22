@@ -1,0 +1,64 @@
+{
+  "schema": 2,
+  "id": "craftingmod/wd-eva02-tagger-2026-canary-onnx-fp16",
+  "slug": "craftingmod-wd-eva02-tagger-2026-canary-onnx-fp16",
+  "author": "craftingmod",
+  "url": "https://huggingface.co/craftingmod/wd-eva02-tagger-2026-canary-onnx-fp16",
+  "created_at": "2026-12-22T14:40:04.000Z",
+  "updated_at": "2026-12-22T15:04:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "base_model:ashen-sensored/wd-eva02-tagger-2026-canary",
+    "base_model:quantized:ashen-sensored/wd-eva02-tagger-2026-canary",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 654828891,
+  "storage_human": "655 MB",
+  "context_length": null,
+  "base_model": "ashen-sensored/wd-eva02-tagger-2026-canary",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "FCA applying increased scrutiny to Annex 1 firms | FCA",
+      "url": "https://www.fca.org.uk/news/statements/fca-applying-increased-scrutiny-annex-1-firms",
+      "snippet": "Aug 7, 2026 · We are concerned about a number of risks we’ve identified among Annex 1 firms, in particular the potential for them to …"
+    },
+    {
+      "title": "FCA and Annex 1 firms: What you need to know",
+      "url": "http://www.brownejacobson.com/insights/financial-regulation-quarterly-autumn-2026/fca-turns-up-the-heat-on-annex-1-firms",
+      "snippet": "Oct 19, 2026 · The FCA is intensifying scrutiny of Annex 1 firms. Learn what the latest regulatory statement means for AML …"
+    },
+    {
+      "title": "‘Annex 1’ non-authorised firms face tougher FCA oversight as AML ...",
+      "url": "https://www.pinsentmasons.com/out-law/analysis/annex-1-non-authorised-firms-fca-oversight-aml",
+      "snippet": "Oct 27, 2026 · Recent interventions by the UK’s Financial Conduct Authority (FCA) indicate a significant shift in its approach to …"
+    },
+    {
+      "title": "FCA Unregulated Lenders & Annex 1 Firms: 2026 AML Compliance …",
+      "url": "https://www.aigovhub.io/guides/navigating-fca-warnings-unregulated-lenders-guide-2026",
+      "snippet": "3 days ago · This guide provides regulated firms with actionable steps to manage financial crime risks when dealing with unregulated …"
+    }
+  ]
+}

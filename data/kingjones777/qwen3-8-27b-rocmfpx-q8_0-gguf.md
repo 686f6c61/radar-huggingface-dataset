@@ -2,66 +2,63 @@
 
 ## Resumen
 
-Qwen3.8-27B-ROCmFPX-Q8_0-GGUF es una cuantización en 8 bits (formato `Q8_0_ROCMFPX`, ftype 111) del modelo Qwen/Qwen3.8-27B, publicada por el usuario kingjones777. Está construida específicamente para GPUs AMD gfx1151, es decir, el Ryzen AI MAX+ 395 (Strix Halo) con memoria unificada, y deriva del GGUF BF16 original de 51,3 GiB, no de una build de menor precisión. El resultado es un único archivo de 25,92 GiB con 8,28 bits por peso (bpw), pensado para aprovechar los 128 GB de memoria unificada de esa plataforma.
+Qwen3.8-27B-ROCmFPX-Q8_0-GGUF es una cuantizacion en 8 bits (tipo `Q8_0_ROCMFPX`, ftype 111) del modelo Qwen3.8-27B, publicada por el usuario kingjones777. El modelo base es un transformer de tipo mezcla de expertos (MoE) de 26.896 millones de parametros, desarrollado por Qwen, y esta cuantizacion esta orientada especificamente a hardware AMD gfx1151 (Ryzen AI MAX+ 395 / Strix Halo) con memoria unificada de 128 GB. El archivo GGUF ocupa 25,92 GiB con 8,28 bits por peso (bpw) y se ha cuantizado directamente desde el GGUF BF16 de 51,3 GiB, no desde una version de menor precision.
 
-El modelo base es un Qwen3.8-27B de arquitectura MoE con 26.895.998.464 parámetros totales según los metadatos del Hub, licencia Apache-2.0 y soporte declarado de tool calling, modo thinking y visión (el repositorio incluye referencia a un `mmproj` BF16). La relevancia de esta ficha radica en que el formato `Q8_0_ROCMFPX` no existe en `llama.cpp` upstream: requiere un fork concreto (ROCmFPX), lo que condiciona por completo el despliegue.
+La relevancia de esta ficha radica en que el formato ROCmFPX no es compatible con llama.cpp estandar: requiere el fork ROCmFPX (o el motor Super Roc) para cargar el modelo. Ademas, el autor incluye una cabeza de borrador MTP (`mtp-Qwen3.8-27B-Q4_0.gguf`) que multiplica por 3,2 la velocidad de generacion (de ~7,9 tok/s a 25,07 tok/s). La cuantizacion esta pensada para aprovechar la memoria unificada de 128 GB de Strix Halo, donde un modelo de 8 bits es viable sin recurrir a precisiones inferiores.
 
-La model card reporta 7,76 tok/s de generación en prompt de 1k sin decodificación especulativa, y 25,07 tok/s cuando se activa el draft head MTP incluido en el repositorio (aceptación de borradores de 0,911). Conviene señalar que el repositorio tiene 600 descargas y 1 like en el momento de redactar esta ficha.
+El modelo soporta tool calling (7/8 en modo requerido y automatico), vision (con el mmproj BF16) y un modo de razonamiento opcional activable por peticion. La licencia es Apache 2.0 y el unico idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) sobre transformer, segun etiquetas del repositorio; detalles de capas no disponibles |
-| Parametros totales | 26.895.998.464 (~26,9B) |
+| Arquitectura | Transformer MoE (mezcla de expertos) |
+| Parametros totales | 26.895.998.464 (~26,9 B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (contexto cargado en las mediciones del autor; el comando de ejemplo usa `--ctx-size 32768`) |
-| Tipos de cuantizacion | Q8_0_ROCMFPX (ftype 111), 8,28 bpw; el repositorio incluye ademas un draft head MTP en Q4_0 |
-| Idiomas soportados | Ingles (`en` en metadatos) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (un unico archivo de 25,92 GiB; 27.834.808.672 bytes) |
-| Tamano del repo | 33,6 GB |
-| SHA-256 del archivo | `960978d5b230485c35c2456988082fa5d1e27a05ac74150604127b0e95b904bf` |
-| Modelo base | Qwen/Qwen3.8-27B (relacion: quantized) |
-| Pipeline | text-generation |
+| Longitud de contexto | 131.072 tokens (configurado en las pruebas del autor) |
+| Tipos de cuantizacion | Q8_0_ROCMFPX (8,28 bpw); el repo tambien ofrece variantes AGENT y 4-bit ROCmFP4 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (ftype `Q8_0_ROCMFPX`, 111) + mmproj BF16 para vision + cabeza MTP Q4_0 |
 
 ## Arquitectura y entrenamiento
 
-La model card etiqueta el modelo como MoE y con soporte de tool calling, pero no detalla el número de expertos, la dimensión del modelo, el número de capas ni los parámetros activos por token. Tampoco se documenta el proceso de entrenamiento del modelo base: número de tokens, composición del dataset, ni si hubo RLHF, DPO u otra etapa de alineamiento. Esa información corresponde a la model card de Qwen/Qwen3.8-27B, que no forma parte de la información disponible aquí.
+El modelo base Qwen3.8-27B emplea una arquitectura de mezcla de expertos (MoE), segun las etiquetas del repositorio. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones ocultas, numero de expertos, tokens de entrenamiento, composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se especifican innovaciones como atencion lineal o decodificacion especulativa en el modelo base.
 
-Lo que sí está documentado es el proceso de cuantización: el archivo se generó desde el GGUF BF16 de 51,3 GiB, no por recuantización de una build de menor precisión, lo que evita la pérdida acumulada de calidad típica de las cadenas de recuantización. La auditoría de tensores cubre 851 tensores, con `output.weight` en Q8_0. El formato `Q8_0_ROCMFPX` es una extensión del ecosistema ROCmFPX orientada a kernels ROCm/HIP para gfx1151, y el repositorio acompaña un draft head MTP (`mtp-Qwen3.8-27B-Q4_0.gguf`) para decodificación especulativa, con `--spec-draft-n-max 4`.
+La cuantizacion si incorpora una innovacion tecnica destacable: el formato ROCmFPX, desarrollado por el equipo de ROCmFPX (Carlo Pasquale y colaboradores), que implementa formatos ROCm-FP4 y trabajo sobre llama.cpp/ggml. Esta cuantizacion concreta se ha generado desde el GGUF BF16 de 51,3 GiB, lo que preserva mayor fidelidad que una recuantizacion desde una build de menor precision. El autor incluye ademas una cabeza de borrador MTP (`mtp-Qwen3.8-27B-Q4_0.gguf`) que, segun sus mediciones, eleva la tasa de aceptacion del borrador a 0,911 y multiplica por 3,2 la velocidad de generacion respecto a ejecutar sin ella. El motor Super Roc 0.20.2 es el entorno de inferencia recomendado para Strix Halo.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con plantilla de chat compatible con Jinja (`--jinja`).
-- Modo thinking activable por petición mediante `chat_template_kwargs.enable_thinking`; el autor lo desactiva por defecto en el comando de ejemplo (`--think off`).
-- Tool calling verificado por el autor: 7/7 en modo thinking y 7/7 en modo non-thinking, cubriendo multi-argumento, objetos anidados, enums, rechazos, multi-turno, streaming y llamadas en paralelo. En el conjunto de mediciones de Super Roc se reporta 7/8 en tool calls requeridas y 7/8 en automáticas.
-- Razonamiento multi-paso y uso como agente, con decodificación especulativa MTP que acelera la generación de secuencias largas.
-- Capacidad de visión: la medición "Vision: pass" y la referencia a `mmproj-Qwen3.8-27B-BF16.gguf` indican soporte multimodal con un proyector separado.
-- Aritmética y conocimiento general básicos verificados: 17 × 23 = 391, capital de Japón = Tokio, días de 2024 = 366.
-- Generación de código: se reportan 7,6 tok/s en una media de dos prompts de código, aunque no se documenta calidad de código con benchmarks.
+- Generacion de texto conversacional y de codigo (medido a 7,6 tok/s en prompts de codigo).
+- Razonamiento opcional mediante modo thinking, activable por peticion con `chat_template_kwargs.enable_thinking`; por defecto desactivado en el comando de ejemplo.
+- Tool calling / function calling: 7/8 en modo requerido y 7/8 en modo automatico, tanto con thinking como sin el.
+- Capacidades de vision: pasa las pruebas con el archivo mmproj BF16 incluido en el repo.
+- Soporte de agentes y razonamiento multi-paso (el repo hermano AGENT mejora la aceptacion de borradores a 0,953).
+- Capacidades multilingues limitadas: solo ingles declarado.
+- Cache de prompt: en la segunda vuelta se reutilizaron 6.962 de 6.986 tokens de prompt.
+- Compatible con endpoints (etiqueta `endpoints_compatible`) y con Lemonade para despliegue local.
 
 ## Casos de uso
 
-- Asistente local de programación en un Ryzen AI MAX+ 395: el modelo cabe en memoria unificada junto con el draft head MTP y el proyector de visión, y con 131k de contexto puede cargar un repositorio mediano para consultas sobre el código, manteniendo los datos en local sin dependencia de la nube.
-- Agentes con tool calling en flujos de automatización: el 7/7 verificado en llamadas con objetos anidados, enums y llamadas paralelas permite integrarlo como planificador que invoca APIs internas, con la advertencia de que hay que usar `--jinja` para que la plantilla de chat procese correctamente las herramientas.
-- Atención al cliente multi-turno: la ventana de 131.072 tokens y la caché de prompt (6.962 de 6.986 tokens reutilizados en el segundo turno en las mediciones) hacen viable mantener historiales largos con coste de preprocesado bajo.
-- Análisis de documentos e imágenes en local: con el `mmproj` BF16 cargado, el modelo puede procesar capturas, diagramas o páginas escaneadas y responder preguntas sobre ellas sin salir del equipo.
-- Generación de código en pipelines de CI/CD: con 7,6 tok/s en prompts de código y soporte de tool calling, es utilizable para tareas de revisión o generación de parches en lote, aunque el throughput limita su uso interactivo intensivo.
-- Evaluación y benchmarking de cuantizaciones: al estar construido desde BF16 y con SHA-256 publicado, sirve como referencia de fidelidad frente a builds de 4 bits (14 GiB, 38,32 tok/s) en estudios de compromiso calidad/velocidad.
-- Servidor de inferencia personal compatible con OpenAI: la etiqueta `endpoints_compatible` y el ejemplo con `superroc serve` permiten exponerlo como endpoint local para clientes que hablan la API de OpenAI.
+- Asistente local en Ryzen AI MAX+ 395: el modelo cabe en los 128 GB de memoria unificada de Strix Halo y ofrece 25,07 tok/s con la cabeza MTP, lo que permite conversaciones interactivas con contexto de 131.072 tokens sin depender de la nube.
+- Generacion de codigo en estaciones de trabajo AMD: con 7,6 tok/s en prompts de codigo y tool calling funcional, es adecuado para completar funciones, generar tests o asistir en refactorizaciones en entornos donde no se quiere enviar codigo a servicios externos.
+- Agentes con tool calling: los 7/8 en modo requerido y automatico permiten integrar el modelo en flujos de agente que invocan herramientas (busqueda, ejecucion, APIs) con razonamiento multi-paso.
+- Analisis de documentos e imagenes: la capacidad de vision con mmproj BF16 permite procesar capturas, diagramas o documentos escaneados junto con texto, siempre que el contexto no supere los 131.072 tokens.
+- Servidor local compatible con API OpenAI: mediante Super Roc (`superroc serve`) o Lemonade, el modelo se expone como endpoint compatible con clientes que usan la API de chat completions, lo que facilita integrarlo en pipelines existentes.
+- Evaluacion de cuantizaciones en hardware AMD: el repo sirve como referencia para comparar fidelidad y velocidad entre Q8_0_ROCMFPX, la variante AGENT y la build 4-bit ROCmFP4 (38,32 tok/s), util para decidir el equilibrio precision/rendimiento en produccion.
+- Prototipado de razonamiento con modo thinking: activando `enable_thinking` por peticion se puede usar el modelo para tareas de razonamiento mas complejas sin cambiar de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos son mediciones de rendimiento del autor en Ryzen AI MAX+ 395 (gfx1151, 128 GB unificados, ROCm 7.2.4), mediana de 3 ejecuciones, con calentamiento descartado y máquina en reposo:
+Mediciones del autor en Ryzen AI MAX+ 395 (gfx1151, 128 GB unificados, ROCm 7.2.4), mediana de 3 ejecuciones, warm-up descartado, con flags de serving `--spec-type draft-mtp --model-draft mtp-Qwen3.8-27B-Q4_0.gguf --spec-draft-n-max 4 -ngl 999 -fa on -fit off`:
 
-| Build | Tamano | Decode con MTP (tok/s) | Rango | Aceptacion de borradores |
+| Build | Tamano | Decode con MTP (tok/s) | Rango | Aceptacion de borrador |
 |---|---|---|---|---|
-| Q8_0_ROCMFPX (esta) | 25,92 GiB | 25,07 | 25,07 – 25,51 | 0,911 |
-| Q8_0_ROCMFPX_AGENT | 26,28 GiB | 26,62 | 26,61 – 27,15 | 0,953 |
-| Q4_0_ROCMFP4_STRIX (4 bits) | 14 GiB | 38,32 | 37,91 – 38,61 | 1,000 |
+| Q8_0_ROCMFPX (este) | 25,92 GiB | 25,07 | 25,07 - 25,51 | 0,911 |
+| Q8_0_ROCMFPX_AGENT | 26,28 GiB | 26,62 | 26,61 - 27,15 | 0,953 |
+| Q4_0_ROCMFP4_STRIX (4-bit) | 14 GiB | 38,32 | 37,91 - 38,61 | 1,000 |
 
-Sin draft head, el modelo rinde aproximadamente 7,9 tok/s, de modo que el MTP aporta un factor de 3,2×. Mediciones de Super Roc 0.20.2 en la misma plataforma, una petición a la vez, 24-11-2026:
+Metricas detalladas de este archivo (Super Roc 0.20.2, una peticion a la vez, 2026-11-24):
 
 | Metrica | Valor |
 |---|---|
@@ -70,55 +67,56 @@ Sin draft head, el modelo rinde aproximadamente 7,9 tok/s, de modo que el MTP ap
 | Prompt tok/s (p8k) | 505,6 |
 | Generacion tok/s (p1k) | 7,76 |
 | Generacion tok/s (p8k) | 7,46 |
-| Generacion de codigo tok/s | 7,6 |
-| Tool calls (requeridas / auto) | 7/8 / 7/8 |
-| Cache de prompt, turno 2 | 6.962 / 6.986 tokens |
+| Generacion de codigo tok/s | 7,6 (media de 2 prompts) |
+| Tool calls (requerido / automatico) | 7/8 / 7/8 |
+| Cache de prompt turno 2 (cacheado / total) | 6.962 / 6.986 |
 | Contexto cargado | 131.072 tokens |
 | Vision | pass |
 | Drafter | off |
 
+Sin la cabeza MTP el modelo rinde a ~7,9 tok/s; con ella alcanza 25,07 tok/s (factor 3,2x). No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+
 ## Requisitos de hardware
 
-- VRAM o memoria unificada: 25,92 GiB solo para los pesos; con contexto de 131.072 tokens, caché KV y el draft head MTP en Q4_0, el consumo total supera holgadamente los 26 GiB. La plataforma objetivo (Ryzen AI MAX+ 395 con 128 GB) deja margen amplio.
-- GPU objetivo: AMD gfx1151 (Ryzen AI MAX+ 395 / Strix Halo). El formato `Q8_0_ROCMFPX` está orientado a kernels ROCm/HIP para esa arquitectura; no hay datos de funcionamiento en NVIDIA ni en otras GPU AMD.
-- GPU de consumo: no cabe en tarjetas de 24 GB (RTX 4090, RTX 3090) por el tamaño de los pesos y el contexto. Solo es viable en configuraciones con memoria unificada grande o en varias GPU, y aun así el formato no está soportado en el ecosistema CUDA estándar.
-- Despliegue: no funciona con `llama.cpp` upstream. Requiere el fork ROCmFPX (`charlie12345/ROCmFPX`, o el repositorio oficial `ROCmFPX/ROCmFPX` para la ruta MTP), o el motor Super Roc (`superroc serve`). También se documenta integración con Lemonade (`lemonade pull Qwen3.8-27B-ROCmFPX-Q8_0`).
-- Comando de referencia con MTP: `llama-server -m Qwen3.8-27B-Q8_0_ROCMFPX.gguf --spec-type draft-mtp --model-draft mtp-Qwen3.8-27B-Q4_0.gguf --spec-draft-ngl 99 --spec-draft-n-max 4 -ngl 999 -fa on -fit off --jinja --ctx-size 32768`.
-- Latencia y throughput: 497,4 tok/s de procesado de prompt y 7,76 tok/s de generación sin MTP; 25,07 tok/s de generación con MTP y aceptación de 0,911. El tiempo de carga medido es de 6 s.
+- VRAM/memoria estimada: 25,92 GiB para el archivo Q8_0_ROCMFPX, mas la cabeza MTP Q4_0 y el mmproj BF16 si se usan vision y decodificacion especulativa. En Strix Halo se emplea memoria unificada de 128 GB.
+- GPU recomendadas: Ryzen AI MAX+ 395 (gfx1151, Strix Halo) es el objetivo principal. Hay una build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
+- En consumer GPU: no cabe en GPUs de consumo con menos de 26 GB de VRAM; en GPUs con memoria insuficiente el motor puede mantener capas en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc 0.20.2 (recomendado), ROCmFPX (fork de llama.cpp), Lemonade (`lemonade pull Qwen3.8-27B-ROCmFPX-Q8_0`). llama.cpp estandar no carga este modelo.
+- Latencia y throughput: 497,4-505,6 tok/s de prompt processing; 7,76 tok/s de generacion sin MTP; 25,07 tok/s con MTP; 38,32 tok/s en la build 4-bit. Carga en 6 s.
+- Nota sobre MTP: la ruta `draft-mtp` con modelo separado tiene errores conocidos en la linea legacy de ROCmFPX (Windows 11 / gfx1151 / HIP SDK 7.2); el autor recomienda compilar el repo oficial ROCmFPX, donde se verifico funcionamiento a 24-31 tok/s con tool calling operativo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en gfx1151 | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (tok/s) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-ROCmFPX-Q8_0 (esta) | ~26,9B, MoE | 131.072 | 25,07 tok/s con MTP; 7,76 sin MTP | Apache-2.0 | GGUF ROCmFPX, solo fork ROCmFPX / Super Roc |
-| Qwen3.8-27B-ROCmFPX-Q8_0-AGENT | ~26,9B, MoE | no disponible | 26,62 tok/s con MTP; aceptación 0,953 | Apache-2.0 | GGUF ROCmFPX, mismo ecosistema |
-| Qwen3.8-27B-ROCmFP4-STRIX-MTP (4 bits) | ~26,9B, MoE | no disponible | 38,32 tok/s con MTP; 14 GiB | Apache-2.0 | GGUF ROCmFP4, mismo ecosistema |
-| Qwen/Qwen3.8-27B (BF16) | ~26,9B, MoE | no disponible | no disponible (51,3 GiB, requiere más memoria) | Apache-2.0 | GGUF BF16 en el Hub |
+| Qwen3.8-27B-ROCmFPX-Q8_0 (este) | 26,9 B | 131.072 | 25,07 con MTP / 7,76 sin MTP | Apache 2.0 | GGUF ROCmFPX |
+| Qwen3.8-27B-ROCmFPX-Q8_0-AGENT | 26,9 B | no disponible | 26,62 con MTP (aceptacion 0,953) | Apache 2.0 | GGUF ROCmFPX |
+| Qwen3.8-27B-ROCmFP4-STRIX (4-bit) | 26,9 B | no disponible | 38,32 con MTP (aceptacion 1,000) | Apache 2.0 | GGUF ROCmFP4 |
 
-No hay datos disponibles de comparación con modelos de otros fabricantes en el mismo hardware.
+No se dispone de datos de comparacion con modelos de otros proveedores (por ejemplo Llama o Mistral de tamano similar) en la informacion proporcionada. Las tres variantes comparadas son cuantizaciones del mismo modelo base Qwen3.8-27B; la diferencia esta en precision, tamano (25,92 GiB frente a 14 GiB) y velocidad.
 
 ## Limitaciones y advertencias
 
-- El formato `Q8_0_ROCMFPX` (ftype 111) no existe en `llama.cpp` upstream: los comandos de uso autogenerados por el Hub no funcionan. Es imprescindible compilar el fork ROCmFPX o usar Super Roc.
-- La ruta `draft-mtp` con modelo separado tiene errores conocidos en la línea legacy `charlie12345/ROCmFPX`, reportados en Windows 11 / gfx1151 / HIP SDK 7.2 (cinco errores encadenados, el último un desajuste de anchura de fila en el buffer de embeddings del draft). La solución recomendada es compilar el repositorio oficial `ROCmFPX/ROCmFPX`, donde la ruta MTP se rehízo. Las builds Linux de la línea legacy no se consideran afectadas.
-- Sin el draft head MTP el rendimiento cae a unos 7,9 tok/s, un tercio de la velocidad con MTP. El repositorio incluye `mtp-Qwen3.8-27B-Q4_0.gguf`; hay que usarlo.
-- El modelo está etiquetado únicamente en inglés (`en`). No hay evidencia de calidad multilingüe, y en particular no se documenta rendimiento en castellano.
-- La licencia Apache-2.0 permite uso comercial, pero las restricciones del modelo base Qwen/Qwen3.8-27B deben verificarse en su propia model card, no incluida aquí.
-- No se han publicado benchmarks de calidad (MMLU, HumanEval, GSM8K). Las verificaciones del autor son puntuales (tres preguntas de conocimiento y aritmética, y una batería de tool calling de 7 casos), insuficientes para estimar el rendimiento en producción.
-- Riesgo de alucinación: no cuantificado en la información disponible; es una cuantización de 8 bits de un modelo de 26,9B, con la pérdida esperable respecto a BF16, no medida.
-- El repositorio tiene 600 descargas y 1 like, con soporte comunitario escaso; la mayoría de los datos proviene del propio autor de la cuantización.
-- La cuantización está optimizada para una única arquitectura (gfx1151). No hay datos de portabilidad a otras GPU AMD ni a CUDA.
-- El comando de ejemplo de Super Roc desactiva el modo thinking por defecto (`--think off`) y fija `--presence-penalty 0`; cambiar estos valores puede alterar el comportamiento de tool calling verificado.
+- Compatibilidad restringida: llama.cpp estandar no carga el tipo `Q8_0_ROCMFPX`; es necesario el fork ROCmFPX o Super Roc. Los comandos "Use this model" autogenerados por el Hub no son validos.
+- Rendimiento dependiente de MTP: sin la cabeza de borrador la generacion cae a ~7,9 tok/s, un tercio de la velocidad con MTP.
+- Errores conocidos en la ruta MTP de la linea legacy de ROCmFPX en Windows 11 / gfx1151 / HIP SDK 7.2 (cinco errores encadenados, incluido un desajuste de anchura de fila en el buffer de embeddings del borrador); se recomienda el repo oficial ROCmFPX.
+- Idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado.
+- Contexto: 131.072 tokens configurados en las pruebas; no se especifica si el modelo base soporta longitudes mayores.
+- Sesgos y alucinaciones: no se documentan sesgos conocidos ni tasas de alucinacion en la informacion disponible; al ser un modelo cuantizado en 8 bits, la fidelidad respecto al BF16 no se cuantifica en la ficha.
+- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen3.8-27B y del formato ROCmFPX.
+- Hardware: las velocidades publicadas solo aplican a Strix Halo; en otras GPUs AMD el rendimiento es desconocido y puede requerir descargar capas a memoria del sistema.
+- Vision: requiere el archivo mmproj BF16 adicional; sin el, la capacidad de vision no esta disponible.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFPX-Q8_0-GGUF
 - Variante AGENT: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFPX-Q8_0-AGENT-GGUF
-- Variante 4 bits: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
+- Variante 4-bit ROCmFP4: https://huggingface.co/kingjones777/Qwen3.8-27B-ROCmFP4-STRIX-MTP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Fork ROCmFPX (linea legacy): https://github.com/charlie12345/ROCmFPX
-- Repositorio oficial ROCmFPX: https://github.com/ROCmFPX/ROCmFPX
-- PR #109 del fork legacy: https://github.com/charlie12345/ROCmFPX/pull/109
+- Fork ROCmFPX (legacy): https://github.com/charlie12345/ROCmFPX
+- Repo oficial ROCmFPX: https://github.com/ROCmFPX/ROCmFPX
+- PR #109 (parche linea legacy): https://github.com/charlie12345/ROCmFPX/pull/109
 - Motor Super Roc: https://github.com/kingjones30/superroc
-- Documentacion de Lemonade en Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Toolboxes de Strix Halo de kyuz0: https://github.com/kyuz0
+- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue #4 (reportes de compatibilidad): https://github.com/kingjones30/superroc/issues/4
+- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md

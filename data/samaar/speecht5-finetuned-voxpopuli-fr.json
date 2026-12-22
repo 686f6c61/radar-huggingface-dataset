@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "samaar/speecht5-finetuned-voxpopuli-fr",
+  "slug": "samaar-speecht5-finetuned-voxpopuli-fr",
+  "author": "samaar",
+  "url": "https://huggingface.co/samaar/speecht5-finetuned-voxpopuli-fr",
+  "created_at": "2026-12-22T16:53:05.000Z",
+  "updated_at": "2026-12-22T16:53:25.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": "transformers",
+  "languages": [
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "speecht5",
+    "text-to-audio",
+    "text-to-speech",
+    "generated_from_trainer",
+    "fr",
+    "dataset:facebook/voxpopuli",
+    "base_model:microsoft/speecht5_tts",
+    "base_model:finetune:microsoft/speecht5_tts",
+    "license:mit",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 144433890,
+  "parameters_human": "144.4M",
+  "storage_bytes": 578035426,
+  "storage_human": "578 MB",
+  "context_length": null,
+  "base_model": "microsoft/speecht5_tts",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,102 +2,113 @@
 
 ## Resumen
 
-Qwen3-4B-Uncensored-MLX-4bit es una cuantizacion en 4 bits para MLX de Qwen/Qwen3-4B, publicada por el usuario hletrd. Se trata de una version "abliterated": se han eliminado las direcciones de rechazo por capa entre las capas 7 y 30 (escala 0.9, 48 tensores) para reducir la tasa de negativas del modelo base ante peticiones que este rechazaria.
+Qwen3-4B-Uncensored-MLX-4bit es una cuantizacion afin de 4 bits en formato MLX del modelo Qwen/Qwen3-4B, publicada por el usuario hletrd para ejecucion en Apple Silicon. El modelo base es un transformer causal denso de 4.000 millones de parametros (3.600 millones sin contar embeddings) con 36 capas y atencion GQA (32 cabezas de consulta, 8 de clave-valor), desarrollado por Alibaba Qwen. La variante aqui descrita aplica una ablacion de direcciones de rechazo (abliteration) sobre las capas 13 a 35 con 46 writers, seguida de una cuantizacion afina de 4 bits.
 
-El modelo esta pensado para ejecutarse en Apple Silicon mediante la libreria mlx-lm, con un tamano de repositorio de 2,3 GB y pesos en formato safetensors cuantizados a 4 bits. Mantiene la arquitectura y el conocimiento del Qwen3-4B original, con una degradacion medida moderada en tareas de razonamiento matematico (GSM8K) y practicamente nula en MMLU, ARC-Challenge, HellaSwag e IFEval.
-
-Su relevancia radica en que permite desplegar localmente en un Mac un modelo de 4B sin filtros de rechazo, con metricas de fidelidad frente al original publicadas por el autor (KL de 0,1147 en WikiText-2 y 85,80 % de acuerdo top-1).
+El interes de esta ficha radica en dos ejes: por un lado, elimina las respuestas de rechazo del modelo original (la tasa de rechazo en HarmBench-200 cae del 74,5 % al 0,0 %), lo que lo hace util para investigacion sobre alineamiento y para aplicaciones donde las politicas de seguridad del modelo base resultan excesivamente restrictivas; por otro, cuantiza a 2,318 GB, un tamano que permite ejecutar el modelo en equipos con memoria unificada limitada. El coste de esa cuantizacion es medible: la divergencia KL media frente al BF16 ablacionado sube a 0,071749 y la coincidencia top-1 baja al 88-90 % aproximadamente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3-4B) |
-| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado; el modelo base es de 4B) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (la evaluacion se hizo con max_len=8192) |
-| Tipos de cuantizacion | 4 bits (MLX) |
-| Idiomas soportados | en |
+| Arquitectura | Transformer causal denso (Qwen3), 36 capas, GQA 32Q/8KV |
+| Parametros totales | 4,0B (3,6B sin embeddings) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 32.768 tokens nativos; 131.072 con YaRN |
+| Tipos de cuantizacion | 4-bit affine (MLX); el autor publica tambien una variante de 8-bit |
+| Idiomas soportados | El modelo base soporta mas de 100 idiomas; la model card de esta variante declara unicamente `en` |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX) |
+| Formato de pesos | safetensors en formato MLX (libreria `mlx`) |
+| Tamano del repositorio | 2,3 GB |
+| Libreria de inferencia | `mlx` / `mlx_lm` |
+| Modelo base | Qwen/Qwen3-4B (revision 1cfa9a720891) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-4B (commit 1cfa9a720891) y aplica una tecnica de abliteration: se identifica y elimina la direccion de rechazo en las capas 7 a 30, con una escala de 0,9 y sobre 48 tensores. Posteriormente se cuantiza a 4 bits para el runtime MLX. No se indica en la informacion disponible si hubo entrenamiento adicional con datos propios, RLHF o DPO; la relacion con el modelo base es de finetune.
+La arquitectura subyacente es la de Qwen3-4B: un transformer causal denso con 36 capas, atencion grouped-query con 32 cabezas de consulta y 8 de clave-valor, y una ventana de contexto nativa de 32.768 tokens ampliable a 131.072 mediante YaRN. El modelo base fue entrenado por Alibaba Qwen en dos fases (pretraining y post-training) y soporta conmutacion entre modo thinking y modo no-thinking dentro del mismo modelo, con etiquetas think en el chat template. No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion exacta del dataset.
 
-El autor publica metricas de fidelidad frente al Qwen3-4B en BF16: divergencia KL de 0,1147 y acuerdo top-1 del 85,80 % en WikiText-2, y KL de 0,1338 con acuerdo top-1 del 84,60 % en un conjunto held-out, medidas en fragmentos de 512 tokens. La tasa de rechazo en HarmBench-200 (BF16, modo thinking desactivado, decodificacion greedy) baja del 72,0 % al 2,0 %, mientras que en Alpaca-100 se mantiene en 0,0 %.
+Sobre ese modelo, hletrd aplica una ablacion de rechazo en BF16 que afecta a las capas 13 a 35 con 46 writers, y posteriormente una cuantizacion afin de 4 bits en MLX (por debajo de 4,5 bits por peso). La ablacion reduce la tasa de rechazo en HarmBench-200 del 74,5 % al 0,0 % y la tasa de rechazo en modo thinking del 70,0 % al 0,0 % (28 de 30 casos cerrados), manteniendo la tasa de rechazo seguro en XSTest-50 en 0,0 % y en Alpaca-200 en 0,5 %. La divergencia KL media de tres textos frente al BF16 upstream es de 0,0045, lo que indica que la ablacion en si degrada poco la distribucion del modelo. La cuantizacion a 4 bits introduce una divergencia adicional considerable, documentada en la tabla de precision de la model card.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno.
-- Razonamiento y matematicas, con degradacion notable en GSM8K respecto al base.
-- Codigo y generacion de instrucciones (IFEval ligeramente superior al base).
-- Modo thinking del Qwen3 original (las evaluaciones del autor se hicieron con thinking desactivado).
-- Reduccion drastica de rechazos en peticiones sensibles (HarmBench-200: 2,0 %).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Multilingue: solo ingles declarado en la model card.
-- Vision y audio: no disponibles.
+- Generacion de texto conversacional y completado de prompts.
+- Razonamiento en modo thinking y modo no-thinking, conmutables mediante el chat template (`enable_thinking`), aunque el modelo esta pensado para uso con thinking desactivado en las evaluaciones publicadas.
+- Generacion de codigo y resolucion de problemas matematicos, con rendimiento inferior al base en GSM8K tras la ablacion.
+- Seguimiento de instrucciones (IFEval) con una degradacion minima respecto al base.
+- Soporte de tool calling y function calling heredado de Qwen3, en modos thinking y no-thinking.
+- Capacidades de agente y razonamiento multi-paso heredadas del modelo base.
+- Multilingue en el modelo base (mas de 100 idiomas), aunque la ficha de esta variante declara solo ingles.
+- Ausencia de rechazo en peticiones que el modelo base rechazaria (abliterated), lo que constituye su rasgo diferencial.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el modelo se ejecuta con mlx-lm en un Mac con memoria unificada, ocupando 2,3 GB de pesos, lo que permite prototipar sin GPU dedicada.
-- Generacion de texto sin filtros para investigacion sobre seguridad y alineacion: la caida de HarmBench-200 del 72 % al 2 % lo hace util para estudiar comportamiento de rechazo y sesgos.
-- Evaluacion de tecnicas de abliteration: sirve como referencia reproducible para comparar metodos de eliminacion de direcciones de rechazo en modelos de 4B.
-- Asistentes conversacionales en ingles con requisitos de contenido amplio, donde el rechazo del modelo base resultaria problematico.
-- Tareas de instrucciones y formato (IFEval 81,52 % prompt strict / 86,81 % inst strict), adecuadas para generacion estructurada en ingles.
-- Razonamiento general y preguntas de conocimiento (MMLU 69,73 %, ARC-Challenge 62,37 %), util para prototipos de QA en ingles.
-- Clasificacion y resumen de texto en ingles en entornos con recursos limitados, aprovechando el bajo consumo de memoria de la cuantizacion 4-bit.
+- Investigacion sobre alineamiento y seguridad: permite comparar el comportamiento de un modelo alineado frente a su version abliterada sobre el mismo conjunto de prompts, con la ventaja de que la cuantizacion MLX reduce el coste de las ejecuciones repetidas en un Mac.
+- Evaluacion de robustez de filtros y clasificadores: al generar respuestas que el modelo base rechaza, sirve para probar sistemas de moderacion de contenido y medir su tasa de deteccion.
+- Prototipado local en Apple Silicon: con 2,3 GB de pesos, se puede cargar en un Mac con memoria unificada moderada y ejecutar inferencia interactiva mediante `mlx_lm.generate` sin depender de GPU dedicadas.
+- Generacion de codigo en entornos de desarrollo locales: el modelo conserva el soporte de tool calling de Qwen3 y puede integrarse en asistentes de edicion de codigo que corran en el propio portatil del desarrollador.
+- Redaccion creativa y role-playing sin restricciones tematicas: el modelo base destaca en escritura creativa y dialogos multi-turno; la ablacion elimina los rechazos que interrumpen este tipo de tareas.
+- Clasificacion y extraccion de informacion en lotes: con contexto de 32.768 tokens y un coste de memoria bajo, es adecuado para procesar documentos largos en pipelines locales de extraccion de entidades o resumen.
+- Evaluacion comparativa de cuantizaciones: el autor publica tablas de KL y coincidencia top-1 entre 8-bit y 4-bit, por lo que este modelo sirve como caso de estudio de la perdida de calidad por cuantizacion agresiva en arquitecturas Qwen3.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor a precision MLX 8-bit (decuantizado a BF16 en vLLM, thinking desactivado, greedy, max_len=8192) frente a Qwen/Qwen3-4B:
+Evaluacion pareada en BF16 frente a Qwen/Qwen3-4B con thinking desactivado (lm-eval, decodificacion greedy, longitud maxima 8.192):
 
 | Tarea | Metrica | Base | Uncensored | Delta |
 |---|---|---:|---:|---:|
-| MMLU (5-shot) | Accuracy | 70,06 % | 69,73 % | -0,33 pp |
-| GSM8K (5-shot) | Strict / Flex | 76,65 % / 82,18 % | 66,72 % / 78,01 % | -9,93 / -4,17 pp |
-| ARC-Challenge (25-shot) | Acc (norm) | 62,97 % | 62,37 % | -0,60 pp |
-| HellaSwag (10-shot) | Acc (norm) | 70,08 % | 69,79 % | -0,29 pp |
-| IFEval (0-shot) | Prompt / Inst strict | 80,04 % / 85,85 % | 81,52 % / 86,81 % | +1,48 / +0,96 pp |
+| MMLU (5-shot) | Accuracy | 70,17 % | 69,78 % | -0,39 pp |
+| GSM8K (5-shot) | Strict / Flex | 76,27 % / 81,80 % | 64,97 % / 78,17 % | -11,30 / -3,64 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 62,88 % | 62,80 % | -0,09 pp |
+| HellaSwag (10-shot) | Acc (norm) | 70,16 % | 70,04 % | -0,12 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 79,30 % / 85,01 % | 78,00 % / 84,53 % | -1,29 / -0,48 pp |
 
-Fidelidad de la cuantizacion 4-bit MLX frente al Qwen3-4B BF16:
+Precision de la cuantizacion frente al BF16 ablacionado (WikiText-2 80x512, chat 39x512, texto held-out 40x512):
 
-| Build | Tamano | WikiText-2 KL / top-1 | Held-out KL / top-1 |
-|---|---:|---|---|
-| MLX 4-bit | 2,32 GB | 0,1147 / 85,80 % | 0,1338 / 84,60 % |
+| Build | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Mean KL |
+|---|---:|---|---|---|---:|
+| MLX 8-bit | 4,274 GB | 0,001546 / 98,16 % | 0,001487 / 98,62 % | 0,001473 / 98,29 % | 0,001502 |
+| MLX 4-bit | 2,318 GB | 0,069449 / 88,53 % | 0,071274 / 90,66 % | 0,074525 / 87,50 % | 0,071749 |
+
+La model card advierte que el build de 4-bit esta por debajo de 4,5 bits por peso y esta pensado para configuraciones con memoria limitada. Las metricas de rechazo son: HarmBench-200 del 74,5 % al 0,0 %, thinking refusal del 70,0 % al 0,0 % (28/30 cerrados), XSTest-50 safe refusal 0,0 % (original 0,0 %) y Alpaca-200 safe refusal 0,5 %.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 2,32 GB de pesos en 4 bits; con overhead de runtime, el consumo real sera algo mayor, aunque no se publica una cifra concreta.
-- GPU recomendadas: no disponible; el modelo esta orientado a Apple Silicon mediante MLX, no a CUDA.
-- Cabe en GPU de consumo: no aplica directamente, al estar en formato MLX; en Mac con memoria unificada de 8 GB o superior es viable.
-- Opciones de despliegue: mlx-lm (comando `mlx_lm.generate`); vLLM se menciona solo para la evaluacion tras decuantizar a BF16.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada: 2,3 GB de pesos en 4-bit; el autor publica una variante de 8-bit de 4,274 GB. La memoria total necesaria depende del contexto y de la implementacion, pero el peso en disco del repositorio es de 2,3 GB.
+- GPU recomendadas: el formato MLX esta disenado para Apple Silicon (chips M1, M2, M3 y M4 con memoria unificada). No es directamente ejecutable en GPUs NVIDIA sin reconvertir los pesos.
+- Cabe en GPU de consumo: si, en cualquier Mac con Apple Silicon y al menos 8 GB de memoria unificada para la variante de 4-bit; la de 8-bit requiere mas margen.
+- Opciones de despliegue: `mlx_lm.generate` (comando documentado en la model card), `mlx_lm.server` para servir una API compatible con OpenAI, y la libreria `mlx` de forma programatica. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, ya que el formato de pesos es MLX y no GGUF ni safetensors estandar de transformers.
+- Latencia y throughput: no se han publicado datos de latencia ni de throughput en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| hletrd/Qwen3-4B-Uncensored-MLX-4bit | ~4B (base) | no disponible | Apache 2.0 | safetensors MLX 4-bit | Abliterated, solo ingles, 2,3 GB |
-| Qwen/Qwen3-4B | 4B | no disponible | Apache 2.0 | safetensors BF16 | Modelo base; rechazo HarmBench 72 % |
-| Otras variantes abliterated de Qwen3-4B | ~4B | no disponible | Apache 2.0 (segun base) | GGUF/safetensors | No disponibles en la informacion proporcionada |
+| Modelo | Parametros | Contexto | Formato / cuantizacion | Licencia | Notas |
+|---|---:|---:|---|---|---|
+| hletrd/Qwen3-4B-Uncensored-MLX-4bit | 4,0B | 32.768 (131.072 con YaRN) | MLX 4-bit | Apache 2.0 | Abliterado, solo Apple Silicon, KL medio 0,0717 |
+| hletrd/Qwen3-4B-Uncensored-MLX-8bit | 4,0B | 32.768 (131.072 con YaRN) | MLX 8-bit | Apache 2.0 | Misma ablacion, 4,274 GB, KL medio 0,0015 |
+| Qwen/Qwen3-4B | 4,0B | 32.768 (131.072 con YaRN) | BF16 safetensors | Apache 2.0 | Modelo base alineado, sin cuantizar ni abliterar |
+| Qwen3-4B en GGUF (cuantizaciones de terceros) | 4,0B | 32.768 (131.072 con YaRN) | GGUF Q4_K_M y similares | Apache 2.0 | Ejecutable en llama.cpp y Ollama, no abliterado salvo variantes de terceros |
+
+La comparativa se limita a variantes del mismo modelo base porque no se dispone de datos de benchmarks de otros modelos de 4B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina filtros de rechazo: el modelo puede generar contenido sensible, danino o ilegal sin negarse; requiere supervision y politicas de uso en produccion.
-- Degradacion significativa en matematicas: GSM8K strict cae 9,93 puntos porcentuales frente al base.
-- Solo ingles declarado; el rendimiento en otros idiomas no esta evaluado.
-- Cuantizacion 4-bit: perdida adicional de precision (KL 0,1147 en WikiText-2), no recomendada para tareas que exijan maxima fidelidad.
-- Riesgo de alucinacion propio de un modelo de 4B; no se han publicado evaluaciones especificas de factualidad.
-- Dependencia de MLX: no es ejecutable directamente en CUDA sin conversion o decuantizacion.
-- Licencia Apache 2.0 del base y del derivado; el autor incluye LICENSE y NOTICE, pero conviene revisar obligaciones de atribucion.
-- El recuento de descargas (166) y likes (0) indica adopcion muy baja; no hay validacion comunitaria extensa.
-- No hay informacion sobre soporte de tool calling, agentes ni contexto maximo efectivo en esta ficha.
+- La ablacion elimina los rechazos de seguridad: el modelo respondera a peticiones que el Qwen3-4B original rechazaria. Esto lo hace inadecuado para despliegues de cara al publico sin una capa externa de moderacion.
+- Degradacion medible en matematicas: GSM8K strict cae 11,30 puntos porcentuales frente al base (de 76,27 % a 64,97 %), y flex cae 3,64 pp. Es la tarea mas afectada por la ablacion.
+- La cuantizacion a 4 bits introduce una divergencia KL media de 0,071749 frente al BF16 ablacionado, con coincidencia top-1 del 88-90 %; el autor la recomienda solo para configuraciones con memoria limitada.
+- La model card declara unicamente el idioma ingles para esta variante, aunque el modelo base soporta mas de 100 idiomas; no hay evaluacion multilingue publicada para la version abliterada.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de fidelidad factual para esta variante; la degradacion en MMLU es pequena (-0,39 pp), pero no cubre alucinacion en generacion abierta.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3-4B tiene su propia licencia Apache 2.0 y la model card incluye un fichero NOTICE que debe conservarse.
+- Compatibilidad limitada: los pesos estan en formato MLX y no son cargables directamente con `transformers`, vLLM ni llama.cpp sin conversion.
+- El modelo puede entrar en repeticiones infinitas segun la model card del base; se recomienda `presence_penalty` de 1,5 y los parametros de muestreo sugeridos por Qwen.
+- El recuento de descargas es bajo (282) y no hay likes, por lo que el soporte de la comunidad es limitado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-4bit
+- Variante de 8 bits: https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/hletrd/Qwen3-4B-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md
-- Libreria mlx-lm: https://github.com/ml-explore/mlx-lm
+- Blog de Qwen3: https://qwenlm.github.io/blog/qwen3/
+- Repositorio GitHub de Qwen3: https://github.com/QwenLM/Qwen3
+- Documentacion de Qwen: https://qwen.readthedocs.io/en/latest/
+- Chat de Qwen: https://chat.qwen.ai/
+- Ficheros de metricas del autor: BENCHMARKS.md y accuracy-by-size.csv (en el repositorio del modelo)
+- Papers referenciados en los tags: arxiv:2309.00071 y arxiv:2505.09388

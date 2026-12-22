@@ -1,0 +1,87 @@
+{
+  "schema": 2,
+  "id": "strangelab/GMR-v4-FP16-TFLite",
+  "slug": "strangelab-gmr-v4-fp16-tflite",
+  "author": "strangelab",
+  "url": "https://huggingface.co/strangelab/GMR-v4-FP16-TFLite",
+  "created_at": "2026-12-22T18:52:38.000Z",
+  "updated_at": "2026-12-22T18:53:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": "tflite",
+  "languages": [],
+  "tags": [
+    "tflite",
+    "litert",
+    "gnm",
+    "gmr",
+    "3dmm",
+    "face-mesh",
+    "head-tracking",
+    "fp16",
+    "image-to-3d",
+    "base_model:google/gmr-v4",
+    "base_model:quantized:google/gmr-v4",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 938418368,
+  "storage_human": "938 MB",
+  "context_length": null,
+  "base_model": "google/gmr-v4",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Agreement with Google GMR v4 FP32 on reconstructed head meshes",
+      "dataset": "32 public portraits, 17,821 vertices per mesh, GNM on Apple M4 CPU",
+      "metric": "Model file size in decimal MB",
+      "value": 938.418368
+    },
+    {
+      "task": "Agreement with Google GMR v4 FP32 on reconstructed head meshes",
+      "dataset": "32 public portraits, 17,821 vertices per mesh, GNM on Apple M4 CPU",
+      "metric": "Model size reduction versus stock FP32 in percent",
+      "value": 49.8885
+    },
+    {
+      "task": "Agreement with Google GMR v4 FP32 on reconstructed head meshes",
+      "dataset": "32 public portraits, 17,821 vertices per mesh, GNM on Apple M4 CPU",
+      "metric": "Default input, pooled p95 displacement as percent of stock mesh diagonal",
+      "value": 0.0099
+    },
+    {
+      "task": "Agreement with Google GMR v4 FP32 on reconstructed head meshes",
+      "dataset": "32 public portraits, 17,821 vertices per mesh, GNM on Apple M4 CPU",
+      "metric": "With camera, pooled p95 displacement as percent of stock mesh diagonal",
+      "value": 0.01012
+    },
+    {
+      "task": "Agreement with Google GMR v4 FP32 on reconstructed head meshes",
+      "dataset": "32 public portraits, 17,821 vertices per mesh, GNM on Apple M4 CPU",
+      "metric": "Default input, median of 64 warm GMR calls in milliseconds",
+      "value": 300.8
+    },
+    {
+      "task": "Agreement with Google GMR v4 FP32 on reconstructed head meshes",
+      "dataset": "32 public portraits, 17,821 vertices per mesh, GNM on Apple M4 CPU",
+      "metric": "With camera, median of 64 warm GMR calls in milliseconds",
+      "value": 309.9
+    }
+  ],
+  "sources": []
+}

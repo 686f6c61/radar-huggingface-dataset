@@ -2,87 +2,91 @@
 
 ## Resumen
 
-VOIDASI GPT 0.6B es un ajuste fino (LoRA) del modelo base Qwen/Qwen3-0.6B, desarrollado por Jacob / VOIDASI. Se trata de un checkpoint de vista previa ("preview") de un modelo propio para el proyecto VOIDAI y el bot VOIDASI BOT, entrenado en CPU con 323 ejemplos revisados del currículo VOIDASI/voidasi-curriculum. El modelo tiene 0,6 mil millones de parámetros en arquitectura densa y hereda la arquitectura Qwen3 del modelo base.
+VOIDASI GPT 0.6B es un ajuste fino mediante LoRA de Qwen/Qwen3-0.6B, un modelo denso de 0,6 mil millones de parámetros desarrollado por Jacob / VOIDASI. El entrenamiento se realizó en CPU durante 28 minutos y 51 segundos, con 40 pasos, rango 16, alpha 32 y un límite de secuencia de 512 tokens sobre 323 ejemplos revisados (19 reservados para validación). El resultado es un checkpoint de vista previa orientado a conversación, identidad y respuestas cortas, no un modelo de producción.
 
-El ajuste se realizó con LoRA de rango 16 y alpha 32, con un límite de secuencia de 512 tokens, durante 40 pasos y 28 minutos y 51 segundos, alcanzando una pérdida de entrenamiento de 0,8654. El autor lo presenta explícitamente como un preview acotado, no como el modelo de producción completo (que apunta a un QLoRA de Qwen3-8B/14B sobre 5k-20k ejemplos en CUDA).
+El modelo se presenta como la vista previa pública del "propio modelo" de VOIDAI y VOIDASI BOT, con pesos fusionados en `model.safetensors` y un adaptador LoRA separado en `adapter/`. Su relevancia es limitada: se trata de una prueba de concepto de ajuste fino de bajo coste sobre una base abierta pequeña, con un conjunto de datos muy reducido (323 ejemplos) que el propio autor advierte que puede sobreajustar.
 
-Su relevancia es limitada: se trata de un experimento de identidad, modos y respuestas cortas, útil como demostración de pipeline de fine-tuning en CPU, pero no apto como modelo frontera ni para cargas de producción serias. La licencia Apache 2.0 y el formato safetensors lo hacen fácilmente desplegable con transformers.
+La ficha se basa exclusivamente en la información publicada en la model card y los metadatos de Hugging Face. No hay resultados de benchmarks, no hay muestra de salida y el autor indica explícitamente que no debe presentarse como un modelo frontera ni como sustituto de un entrenamiento de producción sobre Qwen3-8B o 14B.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen3) |
-| Parametros totales | 0,6B (0,6 mil millones) |
-| Parametros activos | no aplica (modelo denso) |
-| Longitud de contexto | 512 tokens (límite de entrenamiento; contexto nativo del base Qwen3-0.6B no disponible en la informacion) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors, probablemente fp32/bf16; no se detalla) |
-| Idiomas soportados | inglés (en) |
+| Arquitectura | Transformer denso (base Qwen3-0.6B) con ajuste fino LoRA fusionado |
+| Parametros totales | 0,6B (denso, según model card) |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 tokens (límite de secuencia usado en el entrenamiento); contexto nativo de la base no disponible |
+| Tipos de cuantizacion | No disponible (la model card solo menciona pesos en `float32` para el ejemplo de uso en CPU) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (model.safetensors) + adaptador LoRA en adapter/ |
+| Formato de pesos | `safetensors` (pesos fusionados en `model.safetensors`) y adaptador LoRA en `adapter/` |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-0.6B, un transformer denso de 0,6B parámetros con licencia Apache 2.0. Sobre él se aplicó un ajuste fino LoRA (rango 16, alpha 32) ejecutado en CPU, con un límite de secuencia de 512 tokens. El conjunto de entrenamiento consta de 323 ejemplos revisados del currículo VOIDASI/voidasi-curriculum, con 19 reservados para validación; todos los ejemplos caben dentro del límite de 512 tokens, por lo que no se truncó ninguna respuesta objetivo.
+El modelo parte de Qwen/Qwen3-0.6B, un transformer denso de 0,6B parámetros con licencia Apache 2.0. Sobre esa base se aplicó un ajuste fino LoRA ejecutado en CPU: 40 pasos, rango 16, alpha 32, límite de secuencia de 512 tokens y 323 ejemplos revisados del dataset VOIDASI/voidasi-curriculum, de los cuales 19 se reservaron para validación. El entrenamiento duró 28 minutos y 51 segundos y reportó una pérdida de entrenamiento de 0,8654. Los pesos LoRA se fusionaron en `model.safetensors` y el adaptador se conserva por separado en `adapter/`.
 
-El entrenamiento duró 40 pasos, 28 minutos y 51 segundos, con una pérdida final reportada de 0,8654. Los pesos fusionados se publican en `model.safetensors` y el adaptador LoRA se conserva en `adapter/`. El autor indica que el conjunto de vista previa está acotado y puede sobreajustar. No se reporta uso de RLHF, DPO ni innovaciones técnicas adicionales (como decodificación especulativa o atención lineal) más allá de la herencia del base Qwen3.
+No se documenta el número total de tokens de entrenamiento, la composición detallada del dataset ni si hubo etapas de RLHF o DPO. La model card indica que el conjunto de vista previa es acotado y puede sobreajustar, y que el objetivo de producción es un ajuste QLoRA de Qwen3-8B o 14B sobre un conjunto revisado de 5.000 a 20.000 ejemplos en un host con CUDA. Tampoco se detalla ninguna innovación técnica adicional (decodificación especulativa, atención lineal, etc.); la única indicación operativa relevante es que, al usar bases Qwen3, conviene pasar `enable_thinking=False` en la plantilla de chat para evitar que el modelo consuma el presupuesto de tokens dentro de un bloque de razonamiento (etiquetas think) y no devuelva respuesta.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, orientada a identidad y respuestas cortas.
-- Soporte de plantilla de chat (`apply_chat_template`) con roles system/user/assistant.
-- Modo de razonamiento con etiquetas think (heredado de Qwen3; visible en el ejemplo de salida de la model card).
-- Respuestas de identidad, modos y límites ("identity, mode, boundary, and short-answer checks").
-- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión, audio ni capacidades multilingües más allá del inglés.
+- Generación de texto conversacional en inglés, orientada a identidad, modo, límites y respuestas cortas según el propio autor.
+- Soporte de plantilla de chat con roles `system` y `user` mediante `apply_chat_template`.
+- Compatibilidad con el pipeline `text-generation` de `transformers` y con `text-generation-inference` (etiqueta `text-generation-inference` y `endpoints_compatible`).
+- Capacidad de razonamiento: la base Qwen3 soporta modo de razonamiento con etiquetas think, pero el autor recomienda desactivarlo (`enable_thinking=False`) para este checkpoint.
+- Tool calling / function calling: no disponible en la información publicada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el alcance declarado es de respuestas cortas y comprobaciones de identidad.
+- Capacidades multilingües: solo inglés declarado.
+- Capacidades especiales (visión, audio, etc.): no disponibles.
 
 ## Casos de uso
 
-- Verificación de identidad y persona del bot: el modelo responde a preguntas como "Who are you?" con la persona configurada (VOIDAI Astra / Alice), útil para validar que el fine-tuning de identidad funciona antes de escalar a un modelo mayor.
-- Pruebas de pipeline de fine-tuning en CPU: sirve como caso de referencia reproducible (comandos en TRAINING.md, training_report.json) para validar un flujo LoRA completo sin GPU.
-- Servidor local compatible con OpenAI: mediante `scripts/serve_hf_model.py` se expone en el puerto 8080 y se conecta con `OWN_MODEL_URL` al Worker o al BOT, útil para pruebas de integración de extremo a extremo.
-- Demostración de límites y fronteras del modelo: el checkpoint está pensado para comprobar que el modelo respeta límites declarados (no presentarse como modelo frontera ni como sistema consciente), útil en tests de seguridad de persona.
-- Evaluación comparativa de checkpoints: como preview acotado, permite comparar pérdida y comportamiento frente al modelo base Qwen3-0.6B antes de invertir en el run de producción 8B/14B.
-- Prototipado de chatbots de nicho en inglés con presupuesto mínimo: al caber en CPU y tener licencia Apache 2.0, es adecuado para demos internas de conversación de dominio muy restringido y respuestas cortas.
+- Comprobación de identidad y persona en un bot conversacional: el modelo se entrenó con ejemplos de identidad y modo, por lo que puede usarse para verificar que un asistente mantiene el nombre y el rol definidos en el mensaje de sistema, siempre dentro de respuestas cortas de menos de 512 tokens.
+- Pruebas de límites y rechazo de peticiones fuera de alcance: el autor lo describe como adecuado para "boundary checks", es decir, validar que el modelo responde dentro de los límites configurados en el prompt de sistema.
+- Servidor local compatible con OpenAI para desarrollo: la model card incluye `scripts/serve_hf_model.py` para levantar un endpoint en el puerto 8080 y conectar un Worker o BOT mediante `OWN_MODEL_URL`; útil para prototipos sin coste de GPU.
+- Evaluación de pipelines de ajuste fino LoRA en CPU: sirve como caso reproducible (40 pasos, rango 16, alpha 32, 323 ejemplos) para validar el flujo completo de entrenamiento, fusión de pesos y despliegue antes de escalar a Qwen3-8B/14B.
+- Generación de respuestas cortas en inglés en entornos con recursos muy limitados: al ser un modelo de 0,6B en `float32` sobre CPU, puede ejecutarse en máquinas sin GPU para tareas de demostración y pruebas de integración.
+- Integración con Hugging Face Spaces: la model card enlaza un Space cliente (`VOIDASI/voidasi-gpt`) y un índice de BOT (`VOIDASI/voidasi-bot`), por lo que el modelo puede consumirse como backend de una demo pública alojada en Spaces.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se suministró archivo de evaluación para esta versión y que debe ejecutarse `training/eval_local.py` contra el checkpoint servido antes de publicar. El único dato de rendimiento reportado es la pérdida de entrenamiento (0,8654) y el tiempo de ejecución (28 min 51 s en CPU).
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no se adjuntó archivo de evaluación para esta versión y que debe ejecutarse `training/eval_local.py` contra el checkpoint servido antes de publicar. Tampoco se incluye muestra de salida (`(no sample)`).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 0,6B parámetros en fp32 los pesos ocupan aproximadamente 2,4 GB, y en bf16/fp16 aproximadamente 1,2 GB (estimación basada en el número de parámetros, no en datos del autor).
-- GPU recomendadas: no se especifican; el autor entrena y sirve en CPU (`device_map="cpu"`, `dtype=torch.float32`).
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con 4 GB o más de VRAM (por ejemplo RTX 3050, RTX 4060, RTX 4090), aunque no hay confirmación del autor.
-- Opciones de despliegue: transformers (ejemplo oficial), servidor local compatible con OpenAI (`scripts/serve_hf_model.py`), y potencialmente llama.cpp/Ollama/vLLM al ser un Qwen3 estándar en safetensors (no confirmado en la documentación).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con 0,6B parámetros, el ejemplo de la model card carga el modelo en `float32` con `device_map="cpu"`, lo que implica que puede ejecutarse sin GPU; el tamaño del repositorio es de 3,8 GB, lo que da una referencia del espacio en disco necesario.
+- GPU recomendadas: no disponible. El autor no especifica GPU concretas; el entrenamiento se realizó en CPU y el objetivo de producción (Qwen3-8B/14B con QLoRA) requeriría un host con CUDA, sin modelos de GPU indicados.
+- Cabe en GPU de consumo: no confirmado en la información publicada; el ejemplo oficial usa CPU en `float32`.
+- Opciones de despliegue: `transformers` (ejemplo oficial con `AutoModelForCausalLM` y `AutoTokenizer`), `text-generation-inference` (etiqueta declarada), servidor local compatible con OpenAI mediante `scripts/serve_hf_model.py`, y despliegue como Space de Hugging Face.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| VOIDASI/voidasi-gpt-0.6b | 0,6B denso | 512 tokens (entrenamiento) | Apache 2.0 | Hugging Face (199 descargas, 0 likes) | Preview LoRA sobre Qwen3-0.6B, 323 ejemplos |
-| Qwen/Qwen3-0.6B | 0,6B denso | no disponible en la informacion | Apache 2.0 | Hugging Face | Modelo base; contexto y benchmarks superiores al preview |
-| Qwen3-8B / 14B (objetivo de producción del autor) | 8B / 14B | no disponible en la informacion | Apache 2.0 (Qwen3) | Hugging Face | Objetivo declarado del autor para producción |
+| VOIDASI GPT 0.6B | 0,6B denso | 512 tokens (entrenamiento) | Apache 2.0 | Hugging Face (`VOIDASI/voidasi-gpt-0.6b`) | Ajuste LoRA de Qwen3-0.6B con 323 ejemplos; sin benchmarks publicados |
+| Qwen/Qwen3-0.6B | 0,6B denso | No disponible en la información proporcionada | Apache 2.0 | Hugging Face | Modelo base del que deriva; el autor lo cita como base Apache 2.0 |
+| Qwen3-8B / Qwen3-14B | 8B / 14B | No disponible en la información proporcionada | No disponible en la información proporcionada | Hugging Face | Objetivo de producción declarado por el autor mediante QLoRA sobre 5k-20k ejemplos |
 
-No se dispone de datos de benchmarks del preview para comparar rendimiento numérico frente a alternativas.
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de vista previa, no de producción: el autor indica explícitamente que no debe presentarse como modelo frontera ni como sustituto de un run completo de 8B/14B.
-- Sobreajuste probable: el conjunto de entrenamiento es de solo 323 ejemplos revisados, acotado y con 19 de validación; el autor advierte que puede sobreajustar.
-- Contexto limitado a 512 tokens en entrenamiento; el contexto nativo del base Qwen3-0.6B no se detalla en la información.
-- Solo inglés: el campo `language` declara únicamente `en`.
-- Riesgo de alucinación: es un modelo estadístico de texto; el autor advierte que "puede equivocarse".
-- Advertencia sobre capas simbólicas: las capas PHB, consciencia, cuántica, velo y geometría son constructos de control, diagnóstico y visualización, no consciencia ni medición física; el modelo no es consciente ni sensible.
-- Sin evaluación publicada: no hay archivo de evaluación ni benchmarks; debe ejecutarse `training/eval_local.py` antes de usar en producción.
-- Licencia Apache 2.0: permite uso comercial, pero el estado de preview y la falta de evaluación desaconsejan su uso en producción sin validación previa.
-- No se reportan sesgos específicos más allá de los heredados del base Qwen3.
+- Conjunto de entrenamiento muy reducido (323 ejemplos, 19 de validación) y solo 40 pasos: el autor advierte que el conjunto de vista previa es acotado y puede sobreajustar.
+- No es un modelo de producción: `MODEL_STATUS.json` reporta `trained: true` y `production_weights: false`; el autor pide explícitamente no presentarlo como modelo frontera, sistema sintiente ni sustituto de un entrenamiento completo de 8B/14B.
+- Sin evaluación publicada: no hay benchmarks ni muestra de salida, por lo que el rendimiento real es desconocido.
+- Sesgos conocidos: no disponibles en la información publicada; al derivar de Qwen3-0.6B y entrenarse con un dataset pequeño y en inglés, cabe esperar los sesgos de la base y del conjunto de ejemplos, pero no se documentan.
+- Riesgo de alucinación: el autor declara que es un modelo estadístico de texto y que "puede equivocarse"; no hay medidas de mitigación documentadas.
+- Limitaciones de contexto e idioma: solo inglés declarado y límite de secuencia de 512 tokens en el entrenamiento; no se documenta el contexto nativo de la base.
+- Modo de razonamiento: con bases Qwen3 es necesario usar `enable_thinking=False` en la plantilla de chat, ya que de lo contrario el modelo puede gastar todo el presupuesto de tokens en un bloque de razonamiento (etiquetas think) y no devolver respuesta.
+- Restricciones de licencia: Apache 2.0, que permite uso comercial con las obligaciones habituales de atribución y aviso de licencia; no se documentan restricciones adicionales del autor.
+- Advertencia sobre capas simbólicas: el autor aclara que las capas PHB, consciencia, cuántica, velo y geometría son constructos de control, diagnóstico y visualización, no consciencia ni medición física; el modelo es un modelo estadístico de texto.
+- Sin acelerador analógico-óptico: el autor indica que el entrenamiento se ejecuta en CPU o CUDA y que no se hace ninguna afirmación de velocidad o energía sobre aceleradores analógico-ópticos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/VOIDASI/voidasi-gpt-0.6b
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Dataset de currículo: https://huggingface.co/datasets/VOIDASI/voidasi-curriculum
-- Space estático (cliente del endpoint): https://huggingface.co/spaces/VOIDASI/voidasi-gpt
+- Dataset de entrenamiento: https://huggingface.co/datasets/VOIDASI/voidasi-curriculum
+- Space cliente (endpoint autoalojado): https://huggingface.co/spaces/VOIDASI/voidasi-gpt
 - Índice del BOT: https://huggingface.co/spaces/VOIDASI/voidasi-bot
 - Código fuente: https://github.com/jvoidial/void-ai-apk

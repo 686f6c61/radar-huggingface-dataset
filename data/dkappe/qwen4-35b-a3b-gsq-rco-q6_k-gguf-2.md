@@ -2,94 +2,94 @@
 
 ## Resumen
 
-`dkappe/Qwen4-35B-A3B-GSQ-RCO-Q6_K-GGUF` es una cuantizacion GGUF de precision mixta de **Qwen4-35B-A3B**, un modelo MoE de 35.000 millones de parametros totales con 3.000 millones activos por token, 256 expertos enrutados y arquitectura hibrida Gated DeltaNet + atencion dispersa con 1M de tokens de contexto. Lo publica el usuario dkappe, no el equipo de Qwen, y deriva del checkpoint oficial `Qwen/Qwen4-35B-A3B` (licencia Apache-2.0).
+Qwen4-35B-A3B-GSQ-RCO-Q6_K-GGUF es una cuantizacion GGUF de Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos, desarrollado por Qwen (Alibaba) y cuantizado por el usuario dkappe. El modelo base emplea una arquitectura hibrida que combina Gated DeltaNet con atencion dispersa (sparse attention), 256 expertos enrutados y una ventana de contexto de 1 millon de tokens, con capacidad de procesamiento de imagen y texto.
 
-La particularidad de este build es que reutiliza el manifiesto de asignacion por tensor (`tensor-allocation`) publicado por IST-DASLab para su release `Q4_K_S` GSQ-RCO, pero **no** sus pesos cuantizados: parte del BF16 de `unsloth/Qwen4-35B-A3B-GGUF`, sube cada tipo dos niveles de cuantizacion y cuantiza localmente con `llama-quantize`. El resultado es un shard de 30,32 GB (28 GiB) con un promedio de ~10,11 BPW sobre el conjunto completo de 912 tensores.
+La particularidad de esta release es que aplica un manifiesto de asignacion por tensor derivado del trabajo GSQ-RCO de IST-DASLab (arXiv 2604.18556 y 2605.00649), desplazando dos niveles de cuantizacion hacia arriba respecto al `Q4_K_S` original para obtener un build de clase `Q6_K` de aproximadamente 6,5 bits por peso. El resultado ocupa 28 GiB en un unico shard de 911 tensores.
 
-Es relevante como ejemplo practico de cuantizacion heterogenea guiada por manifiesto, pero **el repositorio esta incompleto**: solo incluye el shard 1 (los 911 tensores del LLM) y falta el shard 2 con la tabla n-gram (`per_layer_token_embd.weight`), indispensable para ejecutar el modelo. Sin ese fichero, el GGUF no arranca.
+Es relevante ahora porque demuestra una tecnica practica de cuantizacion mixta no uniforme para modelos MoE grandes: en lugar de cuantizar todo el modelo al mismo nivel, asigna tipos de cuantizacion distintos por tensor segun su sensibilidad, lo que permite reducir el espacio en disco y la memoria necesaria manteniendo mayor fidelidad en las capas criticas. La pega principal es que esta release solo incluye el shard 1 (el LLM); falta el shard 2 con la tabla n-gram (Engram), imprescindible para ejecutar el modelo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp`; hibrida Gated DeltaNet + atencion dispersa, MoE con 256 expertos enrutados |
+| Arquitectura | MoE hibrida: Gated DeltaNet + atencion dispersa (sparse attention), 256 expertos enrutados; arquitectura `qwen4exp` en GGUF |
 | Parametros totales | 35.000 millones (35B) |
 | Parametros activos | 3.000 millones (3B) |
-| Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | Precision mixta: Q8_0 (361 tensores), F32 (335), Q6_K (127), BF16 (78), Q5_K (8), Q4_K (2); ftype global Q6_K |
+| Longitud de contexto | 1.000.000 tokens (1M) |
+| Tipos de cuantizacion | Mixta no uniforme de clase Q6_K: Q8_0 (361 tensores), F32 (335), Q6_K (127), BF16 (78), Q5_K (8), Q4_K (2); embedding de tokens en BF16; ~6,5 bpw |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (2 shards; solo se publica el shard 1) |
-
-Datos adicionales del build: 30.323.933.536 bytes (28 GiB) para el shard 1; 911 tensores en el shard 1 y 912 en el mapeo completo; `token_embd.weight` (1,02 GB) mantenido en BF16; capa draft MTP (`blk.40.*`) incluida en Q6_K; ~10,1139 BPW sobre el conjunto de 912 tensores (incluyendo la copia BF16 de 39.063,38 MiB de la tabla PLE); shard 1 aislado ≈ 28.910,59 MiB. Tiempo de cuantizacion ~9,7 min con mmap y 32 GB de RAM (`--max-buffer-size 2048`). No se uso imatrix.
+| Formato de pesos | GGUF (2 shards; este repo solo incluye el shard 1 de 911 tensores, 28 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B combina capas de **Gated DeltaNet** (mecanismo de atencion lineal con estado recurrente) con capas de **atencion dispersa**, dentro de un esquema MoE de 256 expertos enrutados que activa 3B de los 35B parametros por token. La arquitectura se identifica en el GGUF como `qwen4exp` e incluye una capa draft MTP (multi-token prediction) en `blk.40.*`, presente en el shard 1 cuantizada a Q6_K. El pipeline declarado es `image-text-to-text`, lo que indica soporte multimodal de entrada imagen+texto.
+El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados, del que se activan 3B parametros por token. Combina capas de Gated DeltaNet (una variante de atencion lineal con estado recurrente) con atencion dispersa, lo que le permite sostener un contexto de 1M tokens con un coste de computo subcuadratico. La arquitectura GGUF se identifica como `qwen4exp` y requiere una version de llama.cpp con soporte para Qwen4 (PR ggml-org/llama.cpp#33626; verificado con build 12973, commit `59b716523`).
 
-Sobre el entrenamiento del modelo base no hay informacion en la model card: no se especifican tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO. Lo que si se documenta es el proceso de cuantizacion: los tres shards BF16 de `unsloth/Qwen4-35B-A3B-GGUF` (36,11 + 35,74 + 40,96 GB) se fusionaron con `llama-gguf-split --merge` (112,8 GB, 912 tensores) y se re-dividieron con `--split-max-size 75G` para aislar el shard del LLM. Cada tipo del manifiesto `Q4_K_S` de DASLab se mapeo dos niveles hacia arriba (Q2_0/Q2_K → Q4_K; Q3_K → Q5_K; IQ4_XS/Q4_K → Q6_K; Q6_K de `output.weight` → Q8_0; Q8_0 sin cambios; BF16/F32/F16 sin cambios), y se anadio `per_layer_token_embd.weight=BF16` para copiar la tabla PLE sin cuantizar. El generador ordena las entradas por longitud descendente de nombre porque `llama-quantize --tensor-type` compila cada nombre como `std::regex` y usa `regex_search` con primera coincidencia (de lo contrario `output.weight` eclipsaria a `blk.40.attn_output.weight`). Es un build k-quant escalar de llama.cpp: no hay pesos aprendidos por GSQ ni se re-ejecuto RCO con un presupuesto de 6,5 bpw, sino que se reutiliza el resultado de busqueda de DASLab desplazado, lo que el autor califica explicitamente de heuristica.
+Esta release no es un entrenamiento, sino una cuantizacion. El autor partio del GGUF BF16 de `unsloth/Qwen4-35B-A3B-GGUF`, lo fusiono y re-dividio en dos shards (shard 1 = 911 tensores del LLM, 71,85 GB en BF16; shard 2 = `per_layer_token_embd.weight`, 40,96 GB), y luego cuantizo localmente con `llama-quantize` usando un manifiesto de tipos por tensor derivado del `Q4_K_S` de IST-DASLab, desplazando cada tipo dos niveles hacia arriba (Q2→Q4_K, Q3_K→Q5_K, IQ4_XS/Q4_K→Q6_K, Q6_K→Q8_0, Q8_0 sin cambios). No se uso imatrix ni pesos aprendidos por GSQ; el proceso completo tardo unos 9,7 minutos con 32 GB de RAM y `--max-buffer-size 2048`. La capa MTP draft (`blk.40.*`) se incluye en el shard 1 a Q6_K.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con ventana de contexto de hasta 1M tokens.
-- Procesamiento multimodal imagen-texto segun el `pipeline_tag` declarado (`image-text-to-text`).
-- Eficiencia de inferencia propia de un MoE: 3B parametros activos por token frente a 35B totales.
-- Decodificacion especulativa mediante la capa draft MTP (`blk.40.*`) incluida en el shard.
-- Tabla n-gram por capa (`per_layer_token_embd.weight`, tipo PLE/Engram) usada como lookup de una fila por token, mapeada desde SSD y nunca en VRAM.
-- Soporte de tool calling, agentes o razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados).
-- Modo thinking o etiquetas think: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en contexto largo (hasta 1M tokens).
+- Procesamiento de imagen y texto (pipeline `image-text-to-text`).
+- Generacion de codigo y matematicas (capacidades esperadas del modelo base Qwen4-35B-A3B; no se detallan en la informacion disponible).
+- Capacidad multilingue: no disponible en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento tipo thinking: no disponible en la informacion proporcionada.
+- Decodificacion especulativa mediante capa MTP draft (`blk.40.*`) incluida en el shard 1.
+- Tabla n-gram (Engram) por capa: requerida en tiempo de ejecucion pero no incluida en este repo; debe aportarse como shard 2.
 
 ## Casos de uso
 
-- **Evaluacion de estrategias de cuantizacion heterogenea**: el repo sirve como referencia reproducible para quien quiera aplicar un manifiesto por tensor de un release ajeno (DASLab) sobre pesos BF16 propios, subiendo tipos dos niveles y verificando la asignacion con la tabla de histograma. Util para laboratorios que calibran el compromiso tamano/calidad en modelos MoE.
-- **Inferencia local de contexto largo en hardware con ~30 GB de VRAM**: con el modelo base de 1M de tokens de contexto y 3B activos, encaja en estaciones de trabajo con una GPU de 32-48 GB (o dos consumer de 24 GB) para analisis de documentos extensos, resumenes de repositorios o revision de contratos largos.
-- **Procesamiento de documentos con imagen y texto**: el pipeline `image-text-to-text` permite extraer informacion de capturas, formularios escaneados o diagramas acompanados de instrucciones textuales, integrado en pipelines de digitalizacion.
-- **Servicio de chat con decodificacion especulativa**: la capa MTP incluida permite acelerar la generacion en llama.cpp, util en asistentes conversacionales con muchos usuarios concurrentes donde cada token cuenta en latencia.
-- **Despliegue en entornos air-gapped con llama.cpp**: al ser GGUF y no requerir frameworks Python pesados, se puede servir con llama.cpp (build 12973 o superior, commit `59b716523`, soporte Qwen4 via `ggml-org/llama.cpp#33626`) en infraestructura sin acceso a internet.
-- **Prototipado de agentes con contexto de 1M**: el modelo puede mantener estado de conversacion o de tarea muy largo; sin embargo, antes de usarlo en produccion hay que completar el shard 2 con una tabla n-gram compatible y validar calidad, ya que el autor no ejecuto benchmarks de tarea.
-- **Cuantizacion de referencia para pipelines CI**: el script `scripts/gen_q6k_tensor_types.py` y la invocacion exacta de `llama-quantize --keep-split --tensor-type-file` documentan un flujo automatizable para regenerar el shard tras actualizaciones del modelo base.
+- Inferencia local de un MoE de 35B con calidad cercana a BF16: el build de clase Q6_K (6,5 bpw) reduce el peso del LLM a 28 GiB frente a los 71,85 GB en BF16, lo que permite ejecutarlo en estaciones de trabajo con 32-48 GB de RAM o VRAM y GPU de consumo alto, manteniendo mayor fidelidad que un Q4_K_S.
+- Procesamiento de documentos largos: la ventana de 1M tokens permite analizar libros completos, expedientes o bases de codigo en una sola pasada sin troceado, algo especialmente util para resumen y extraccion de entidades sobre corpus extensos.
+- Analisis de imagenes con contexto textual: al ser un modelo image-text-to-text, puede describir graficos, capturas de pantalla o diagramas tecnicos y responder preguntas sobre ellos combinando vision y texto.
+- Despliegue en servidores con llama.cpp: al ser GGUF compatible con llama.cpp (build 12973 o superior), se integra en servidores de inferencia CPU/GPU sin necesidad de stacks CUDA propietarios, usando `--ple` para cargar la tabla n-gram externa.
+- Evaluacion de tecnicas de cuantizacion mixta: investigadores que estudien GSQ/RCO pueden usar este build como referencia practica de como un manifiesto por tensor desplazado dos niveles afecta a calidad y tamano, comparandolo con el Q4_K_S original de DASLab.
+- Prototipado de agentes con contexto largo: aunque no se documenta tool calling, el contexto de 1M tokens y la capa MTP draft lo hacen candidato para pipelines de razonamiento multi-paso donde el estado se acumula en el prompt; requiere validar el soporte de herramientas en el modelo base.
+- Fine-tuning o destilacion sobre el modelo base: los pesos cuantizados no son aptos para entrenamiento, pero el manifiesto y los scripts del autor (`gen_q6k_tensor_types.py`) sirven para reproducir el proceso sobre otras variantes del modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no ejecuto benchmarks de tarea y que las cifras de DASLab se midieron con la tabla BF16 (no con la tabla `UD-Q5_K_M` de 15,36 GB usada en su prueba de humo). Solo se documenta el rendimiento del proceso de cuantizacion (~9,7 min) y las metricas de tamano/BPW.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no ejecuto benchmarks de tarea; las cifras de DASLab se midieron con la tabla n-gram en BF16.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: ~28-30 GB para el shard 1 en Q6_K con precision mixta; la tabla n-gram no consume VRAM (lookup mapeado desde SSD, una fila por token), pero ocupa disco: 40,96 GB en BF16, 21,76 GB en Q8_0 o 11,52-15,36 GB en builds UD de unsloth.
-- **GPU recomendadas**: A100 40/80 GB, H100, L40S 48 GB o RTX 6000 Ada; en consumer, dos RTX 4090 de 24 GB (48 GB combinados) o una RTX 5090 de 32 GB.
-- **Cabe en consumer GPU**: si, en configuraciones de 32 GB o dual-GPU de 24 GB; no cabe en una unica GPU de 16 GB o menos sin descargar capas a RAM.
-- **RAM del sistema**: 32 GB suficientes para cuantizar con `--max-buffer-size 2048`; para inferencia conviene al menos 32-64 GB para cache y mapeo de la tabla PLE.
-- **Opciones de despliegue**: llama.cpp (obligatorio: build 12973, commit `59b716523`, con soporte Qwen4); el formato GGUF no es compatible con vLLM/TGI sin conversion a otro formato. El shard 2 debe colocarse junto al shard 1 con el nombre `Qwen4-35B-A3B-GSQ-RCO-Q6_K-00002-of-00002.gguf` o pasarse con `--ple`.
-- **Latencia y throughput**: no disponible; el autor solo realizo una prueba de humo sin mediciones publicadas.
+- VRAM/RAM para inferencia: el shard 1 del LLM ocupa 28 GiB (30.323.933.536 bytes); sumando la tabla n-gram externa (15,36 GB en `UD-Q5_K_M`, 21,76 GB en `Q8_0` o 40,96 GB en BF16), el total en disco ronda 44-69 GB. La tabla n-gram se mapea en memoria desde SSD, no en VRAM.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, encaja en GPUs de 48 GB o superiores (A6000, L40S, A100 80GB, H100) y en configuraciones multi-GPU de 24 GB.
+- GPU de consumo: no cabe completo en una RTX 4090 de 24 GB; requeriria offload parcial a RAM o cuantizaciones menores (UD-IQ4_NL de 11,52 GB para la tabla n-gram, aunque el LLM sigue en 28 GiB).
+- Opciones de despliegue: llama.cpp (build 12973 o superior con soporte Qwen4, commit `59b716523`), con `--ple` para la tabla n-gram; vLLM, Ollama y TGI no estan confirmados en la informacion disponible.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros (total/activo) | Contexto | Tamano en disco | Licencia | Estado |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dkappe/Qwen4-35B-A3B-GSQ-RCO-Q6_K-GGUF | 35B / 3B | 1M | 30,32 GB (shard 1) + tabla n-gram aparte | Apache-2.0 | Incompleto: falta shard 2 |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF (Q4_K_S) | 35B / 3B | 1M | 20,92 GB / 4,50 BPW | Apache-2.0 | Completo, con tablas n-gram BF16 y Q8_0 |
-| unsloth/Qwen4-35B-A3B-GGUF (UD-Q5_K_M) | 35B / 3B | 1M | shard 2 de 15,36 GB (UD-IQ4_NL: 11,52 GB) | Apache-2.0 | Completo, builds UD |
-| Qwen/Qwen4-35B-A3B (BF16 original) | 35B / 3B | 1M | 112,8 GB en 3 shards | Apache-2.0 | Checkpoint de referencia |
-
-Este build ocupa una posicion intermedia en precision (~10,11 BPW globales, 30,32 GB) entre el BF16 original (112,8 GB) y el Q4_K_S de DASLab (20,92 GB), pero con la desventaja de que no es autonomo: depende de una tabla n-gram externa que el usuario debe obtener por su cuenta.
+| Qwen4-35B-A3B-GSQ-RCO-Q6_K (este) | 35B totales / 3B activos | 1M | Mixta Q6_K (~6,5 bpw), 28 GiB shard 1 | Apache-2.0 | GGUF, requiere shard 2 externo |
+| Qwen4-35B-A3B-GSQ-RCO-Q4_K_S (IST-DASLab) | 35B / 3B | 1M | Mixta Q4_K_S (4,4970 bpw) | Apache-2.0 | GGUF completo con tabla n-gram BF16/Q8_0 |
+| Qwen4-35B-A3B BF16 (unsloth) | 35B / 3B | 1M | BF16 | Apache-2.0 | GGUF en 3 splits (112,8 GB) |
+| Qwen4-35B-A3B UD-Q5_K_M (unsloth) | 35B / 3B | 1M | Unsloth Dynamic Q5_K_M | Apache-2.0 | GGUF con shard 2 de 15,36 GB |
 
 ## Limitaciones y advertencias
 
-- **Repositorio incompleto**: falta el shard 2 (`per_layer_token_embd.weight`), necesario en tiempo de ejecucion. Sin el, el modelo no arranca. Hay que aportar una tabla compatible (BF16 de 40,96 GB, Q8_0 de 21,76 GB o un shard UD de unsloth de 11,52-15,36 GB) y colocarla con el nombre de split esperado o pasarla con `--ple`.
-- **Asignacion heuristica, no optima**: el manifiesto es el resultado de busqueda de DASLab para Q4_K_S desplazado dos niveles; no se re-ejecuto RCO a 6,5 bpw ni se usaron pesos aprendidos por GSQ. La calidad real de esta combinacion no esta medida.
-- **Sin benchmarks**: no hay evaluaciones de tarea; el autor solo hizo una prueba de humo con la tabla `UD-Q5_K_M`. No se puede afirmar paridad de calidad con el BF16.
-- **Dependencia de version de llama.cpp**: requiere soporte Qwen4 (`ggml-org/llama.cpp#33626`, build 12973, commit `59b716523`); versiones anteriores no cargaran la arquitectura `qwen4exp`.
-- **Riesgo de alucinacion y sesgos**: no disponible; no hay informacion sobre sesgos del modelo base ni evaluaciones de robustez.
-- **Idiomas**: no declarados; no se puede asumir cobertura multilingue concreta.
-- **Licencia**: Apache-2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base y de la tabla n-gram que se anada, que puede tener su propia licencia.
-- **Caveat de produccion**: al no haber imatrix ni validacion de calidad, no se recomienda su uso en produccion sin una evaluacion propia frente al BF16 o al Q4_K_S de DASLab.
-- **Uso de disco**: ademas de los 30,32 GB del shard 1, hay que reservar entre 11,5 y 41 GB para la tabla n-gram segun la variante elegida.
+- El repositorio solo contiene el shard 1 (911 tensores del LLM). Sin el shard 2 (`per_layer_token_embd.weight`, tabla n-gram) el modelo no arranca; hay que aportarlo manualmente con el nombre `Qwen4-35B-A3B-GSQ-RCO-Q6_K-00002-of-00002.gguf` o via `--ple`.
+- La asignacion de tipos por tensor es una heuristica: se tomo el manifiesto `Q4_K_S` de DASLab y se desplazo dos niveles, sin re-optimizar con RCO a 6,5 bpw ni usar pesos aprendidos por GSQ. No es un optimo verificado.
+- No se uso imatrix en la cuantizacion, lo que puede penalizar la calidad frente a cuantizaciones calibradas.
+- El autor no ejecuto benchmarks de tarea; el rendimiento real frente a BF16 o Q4_K_S no esta medido en esta release.
+- Requiere una version concreta de llama.cpp con soporte Qwen4 (build 12973, commit `59b716523`); versiones anteriores no cargaran la arquitectura `qwen4exp`.
+- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplican los habituales de un LLM de 35B en contexto muy largo.
+- Idiomas soportados y capacidades de tool calling no documentados; validar antes de usar en produccion.
+- La licencia Apache-2.0 del modelo base permite uso comercial, pero la responsabilidad de verificar el cumplimiento con los terminos de Qwen recae en el usuario.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dkappe/Qwen4-35B-A3B-GSQ-RCO-Q6_K-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Release GSQ-RCO de IST-DASLab (manifiesto y tablas n-gram): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Builds UD de unsloth (input BF16 y shards n-gram alternativos): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626
+- Paper GSQ: https://arxiv.org/abs/2604.18556
+- Paper RCO: https://arxiv.org/abs/2605.00649
+- Codigo GSQ: https://github.com/IST-DASLab/GSQ
+- Codigo RCO: https://github.com/IST-DASLab/RCO
+- Organizacion DASLab: https://github.com/IST-DASLab
+- Release GSQ-RCO de DASLab: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- GGUF BF16 de unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- PR de soporte Qwen4 en llama.cpp: https://github.com/ggml-org/llama.cpp/pull/33626

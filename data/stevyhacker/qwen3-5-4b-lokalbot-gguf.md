@@ -2,109 +2,112 @@
 
 ## Resumen
 
-Qwen3.5-4B-LokalBot-GGUF es un fine-tune del modelo base Qwen/Qwen3.5-4B, desarrollado por Stevan Bogosavljević (usuario stevyhacker) para su aplicación LokalBot. Se trata de un modelo orientado a tareas de procesamiento de reuniones en dispositivo (on-device), como la generación de notas de reunión con fuentes enlazadas, extracción de decisiones y acciones, retención de memoria de contexto personal y extracción de foco para resúmenes diarios, con soporte nativo de tool calling en inglés y serbio (tanto en alfabeto latino como cirílico).
+Qwen3.5-4B-LokalBot-GGUF es un conjunto de fine-tunes del modelo base Qwen/Qwen3.5-4B, desarrollado por Stevan Bogosavljević (usuario stevyhacker) para su aplicación LokalBot. El modelo está especializado en tareas de procesamiento de reuniones ejecutadas en dispositivo (on-device): generación de notas de reunión con fuentes enlazadas, extracción de decisiones y acciones, retención de memoria de contexto personal, extracción de foco para resúmenes diarios y uso nativo de herramientas (tool calling) mediante el modo Ask. Soporta inglés y serbio (tanto en alfabeto latino como cirílico).
 
-El modelo se distribuye exclusivamente en formato GGUF cuantizado a Q4_K_M con calibración imatrix (inglés, serbio y JSON), lo que permite su despliegue en hardware de consumo. La versión recomendada es v4, entrenada sobre 4.117 filas verificadas con Swift, y que corrige los colapsos de "cero acciones" observados en v3 con reuniones reales que contienen hablantes diarizados sin nombre.
+El repositorio distribuye cuatro checkpoints en cuantización Q4_K_M calibrada con imatrix (v1 a v4), siendo v4 el recomendado. Todos los ficheros ocupan aproximadamente 2,741 GB, coincidiendo con el footprint de Qwen3.5-4B-Q4_K_M estándar, lo que permite sustituir el modelo base sin cambios en la infraestructura. El fine-tuning se realizó sobre 4.117 filas verificadas con Swift y datos de licencias abiertas (Apache-2.0, ODC-By-1.0, CC-BY-4.0, MIT y CC0), sin reuniones privadas de usuarios.
 
-Su relevancia actual radica en que demuestra que un modelo de 4B parámetros puede ejecutar tareas estructuradas de extracción de información y tool calling con calidad competitiva frente al modelo base, manteniendo una huella de memoria idéntica (2,741 GB) y con menores tasas de rechazo del validador y menor latencia en el pipeline de LokalBot.
+La relevancia actual radica en que ofrece un modelo de 4B parámetros optimizado para ejecución local con llama.cpp, con mejoras medibles frente al modelo base en retención de memoria personal (98,3 % frente a 67,5 %), solapamiento de decisiones en reuniones (45,0 % frente a 7,5 % en el conjunto Blind21) y reducción de rechazos del validador (60,6 % menos), manteniendo una latencia mediana hasta 1,78 veces menor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B; detalles específicos no disponibles) |
-| Parametros totales | 4B (según el nombre del modelo base; recuento sin verificar) |
-| Parametros activos | No disponible (no es MoE según la información disponible) |
-| Longitud de contexto | 32.768 tokens (configurado en las evaluaciones con `-c 32768`) |
-| Tipos de cuantizacion | Q4_K_M con calibración imatrix (EN + SR + JSON) |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B); detalles específicos de la arquitectura base no disponibles |
+| Parametros totales | 4B (según el modelo base Qwen/Qwen3.5-4B); recuento exacto no disponible |
+| Parametros activos | No aplica (no es MoE según la información disponible) |
+| Longitud de contexto | 32.768 tokens (configuración de evaluación con `-c 32768`) |
+| Tipos de cuantizacion | Q4_K_M (calibrada con imatrix EN + SR + JSON) |
 | Idiomas soportados | Inglés (en) y serbio (sr), latino y cirílico |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura transformer de Qwen/Qwen3.5-4B y se ha especializado mediante fine-tuning con LoRA (escala 1.0 en v4, 0.85 en v3). El entrenamiento se realizó sobre 4.117 filas verificadas con Swift, utilizando exclusivamente datos de licencia abierta: fuentes públicas con licencias Apache-2.0, ODC-By-1.0, CC-BY-4.0, MIT y CC0, además de salidas sintéticas de modelos profesor de pesos abiertos validadas contra el validador de evidencias y propiedad de LokalBot. No se emplearon reuniones privadas de usuarios en el entrenamiento.
+El modelo parte de Qwen/Qwen3.5-4B y se ha ajustado mediante LoRA merge (escala 1.0 en v1, v2 y v4; 0.85 en v3) sobre 4.117 filas verificadas con Swift. La cuantización Q4_K_M emplea calibración imatrix con datos en inglés, serbio y JSON, lo que permite mantener el tamaño en 2.741.241.952 bytes (2,741 GB) para v4, idéntico al Qwen3.5-4B-Q4_K_M estándar.
 
-La cuantización Q4_K_M se calibró con imatrix específicamente para inglés, serbio y JSON, lo que preserva el rendimiento en tareas estructuradas y multilingües. El modelo está diseñado para ejecutarse con `enable_thinking=false` por defecto en LokalBot, aunque soporta modo thinking (con etiquetas think) cuando se activa mediante `enable_thinking=true`, si bien en las pruebas ThinkOnSmoke6 la versión v4 pasa 4 de 6 casos con una fuga de etiqueta de cierre.
+El entrenamiento utilizó exclusivamente datos de licencias abiertas (Apache-2.0, ODC-By-1.0, CC-BY-4.0, MIT y CC0) junto con salidas sintéticas de profesores de pesos abiertos, validadas contra el validador de evidencia y propiedad de LokalBot. No se emplearon reuniones privadas de usuarios. No se dispone de información sobre el número total de tokens de entrenamiento, la composición exacta del dataset ni sobre el uso de RLHF o DPO. La versión v4 corrige los colapsos a cero acciones observados en v3 sobre listas de hablantes diarizados sin nombre (them 1..8, local 1..3, them, them unclear).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y serbio (latino y cirílico).
-- Generación de notas de reunión con enlaces a fuentes (source-linked meeting notes).
+- Generación de texto y razonamiento en inglés y serbio (latino y cirílico).
+- Generación de notas de reunión con enlaces a fuentes.
 - Extracción de decisiones y acciones a partir de transcripciones de reuniones.
-- Retención de memoria de contexto personal (Personal Context Memory Retention).
+- Retención de memoria de contexto personal (Personal Context memory retention).
 - Extracción de foco para resúmenes diarios (Day Digest focus extraction).
-- Tool calling nativo (Ask tool-calling) con bucle de agente multi-paso.
-- Salida estructurada en JSON validada.
-- Modo thinking opcional (etiquetas think) mediante `enable_thinking=true`.
-- Manejo de hablantes diarizados sin nombre (`them 1..8`, `local 1..3`, `them`, `them unclear`).
-- Capacidad multilingüe limitada a inglés y serbio.
+- Tool calling nativo mediante el modo Ask de LokalBot, con bucles de agente multi-paso.
+- Salida estructurada en JSON.
+- Modo de razonamiento configurable mediante etiquetas think (enable_thinking); LokalBot lo ejecuta por defecto con enable_thinking=false.
+- Capacidad conversacional multi-turno.
 
 ## Casos de uso
 
-- Generación automática de notas de reunión: el modelo procesa transcripciones y produce notas estructuradas con enlaces a las fuentes originales, aprovechando su entrenamiento específico en tareas de meeting notes y su ventana de 32K tokens para reuniones largas.
-- Extracción de decisiones y acciones en pipelines de productividad: con una tasa de solapamiento de decisiones del 45,0% en el holdout Blind21 (frente al 7,5% del modelo base), es adecuado para sistemas que necesitan identificar compromisos y tareas pendientes en reuniones de trabajo.
-- Memoria de contexto personal en asistentes on-device: con una retención del 98,3% en 120 casos held-out (frente al 67,5% del stock) y 13/13 en recuerdo en serbio, el modelo es apto para asistentes personales que deben recordar información del usuario entre sesiones.
-- Tool calling y agentes multi-paso: el modelo pasa 6/6 herramientas nativas y bucles de agente multi-paso en SparkX26, por lo que puede integrarse en flujos de automatización que requieran invocar funciones externas (calendario, correo, bases de datos).
-- Procesamiento de reuniones en serbio: es uno de los pocos modelos de 4B con fine-tuning específico para serbio (latino y cirícilo) en tareas estructuradas, con 0 derivas al ruso frente a 21 del modelo base en el replay Golden6.
-- Resúmenes diarios y extracción de foco: la capacidad de Day Digest focus extraction permite construir resúmenes personalizados de la jornada a partir de múltiples reuniones, con latencia mediana de 5,28 s en Golden6.
-- Despliegue en dispositivo con recursos limitados: al ocupar 2,741 GB en Q4_K_M, cabe en GPUs de consumo y en equipos con poca VRAM, lo que lo hace adecuado para aplicaciones de escritorio o móviles con procesamiento local.
+- Generación de notas de reunión en dispositivo: el modelo procesa transcripciones diarizadas y produce notas con decisiones y acciones enlazadas a sus fuentes, con 21/21 trabajos completados en el conjunto Blind21 frente a 20/21 del modelo base, lo que lo hace adecuado para pipelines locales donde la privacidad impide enviar transcripciones a la nube.
+- Extracción de acciones y decisiones en reuniones de trabajo: con un solapamiento de decisiones del 45,0 % frente al 7,5 % del modelo base en Blind21 y un 60,6 % menos de rechazos del validador, es útil en flujos de post-procesado de reuniones que requieren salida estructurada validada.
+- Memoria de contexto personal: con una retención del 98,3 % (118/120) frente al 67,5 % del modelo base en casos retenidos, y 13/13 en recuperación en serbio con 0 no deseados, sirve para asistentes personales que deben recordar información del usuario entre sesiones.
+- Asistente conversacional bilingüe inglés-serbio: el soporte de ambos alfabetos y la ausencia de deriva hacia ruso (0 impactos frente a 21 del modelo base en staging-sr) lo hacen adecuado para usuarios serbios que alternan latino y cirílico.
+- Agentes con tool calling en local: el paso de 6/6 herramientas nativas y bucles de agente multi-paso en SparkX26 permite integrarlo en asistentes que consultan calendarios, correo o bases de datos locales mediante function calling.
+- Resúmenes diarios y extracción de foco: la extracción de foco para Day Digest permite construir resúmenes personalizados de la jornada a partir de notas y memorias previas, ejecutándose íntegramente en el dispositivo.
+- Despliegue en entornos con requisitos de privacidad: al no requerir conexión a servicios externos y caber en 2,741 GB de pesos, es apto para equipos macOS o estaciones de trabajo con GPU consumer donde las transcripciones no pueden salir del equipo.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones realizadas en la misma GPU (NVIDIA RTX PRO 6000 Blackwell) con `llama.cpp v1.0.0` (commit `b1b770d9`), `-c 32768 -ngl 99 --jinja --reasoning on`, `enable_thinking: false`, temperatura 0.
+Evaluación realizada en la misma GPU (NVIDIA RTX PRO 6000 Blackwell) con llama.cpp v1.0.0 (commit b1b770d9), `-c 32768 -ngl 99 --jinja --reasoning on`, enable_thinking=false y temperatura 0.
 
-| Benchmark | Métrica | Stock Qwen3.5-4B | LokalBot v4 |
-|---|---|---|---|
-| Blind21 (21 reuniones EN, 85 acciones ref, 40 decisiones ref) | Trabajos completados | 20/21 | 21/21 |
-| Blind21 | Recall de segmentos de acción | 47/85 (55,3%) | 40/85 (47,1%) |
-| Blind21 | Recall de acciones de 2 palabras | 44/85 (51,8%) | 38/85 (44,7%) |
-| Blind21 | Aciertos limpios con propietario resuelto | 38 | 27 |
-| Blind21 | Precisión de acciones candidatas | 27,9% (179 emitidas) | 22,8% (193 emitidas) |
-| Blind21 | Tasa de propietario resuelto | 57,0% | 47,2% |
-| Blind21 | Solapamiento de segmentos de decisión | 3/40 (7,5%) | 18/40 (45,0%) |
-| Blind21 | Reuniones con decisión acertadas | 3/12 | 12/12 |
-| Blind21 | Falsos positivos en reuniones sin decisiones (9 mtgs) | 6 | 25 |
-| Blind21 | Rechazos del validador | 175 | 69 (-60,6%) |
-| Blind21 | Latencia mediana | 24,24 s | 13,64 s (1,78x más rápido) |
-| Private28 (28 reuniones reales, 147 acciones ref, 58 decisiones ref) | Recall de acciones | 73/147 (49,7%) | 76/147 (51,7%) |
-| Private28 | Solapamiento de decisiones | 0/58 | 14/58 (24,1%) |
-| Private28 | Rechazos del validador | 160 | 67 (-58,1%) |
-| Private28 | Latencia mediana | 21,88 s | 17,74 s (1,23x más rápido) |
-| Personal Context Memory (120 casos held-out) | Retención | 81/120 (67,5%, 12 no deseados) | 118/120 (98,3%, 1 no deseado) |
-| Personal Context Memory (serbio) | Recall | 0/13 (9 no deseados) | 13/13 (0 no deseados) |
-| Golden6 (replay Swift producción) | Completados | — | 6/6, 8 decisiones, 29 acciones, 1 rechazo, 0 derivas al ruso, 5,28 s mediana vs 6,46 s |
-| SparkX26 (extracción + tool calling nativo) | Casos / campos | 8/12, 38/43 campos | 9/12, 39/43 campos; 6/6 herramientas nativas; bucle multi-paso aprobado |
-| ThinkOnSmoke6 (`enable_thinking=true`) | Aprobados | — | 4/6 con una fuga de etiqueta de cierre |
+| Conjunto y metrica | Stock 4B | v4 (s=1.0) |
+|---|---:|---:|
+| Blind21: trabajos completados | 20/21 | 21/21 |
+| Blind21: recall de acciones (85 ref) | 47/85 (55,3 %) | 40/85 (47,1 %) |
+| Blind21: recall de acciones de 2 palabras | 44/85 (51,8 %) | 38/85 (44,7 %) |
+| Blind21: aciertos limpios con propietario resuelto | 38 | 27 |
+| Blind21: precision de acciones candidatas | 27,9 % (179 emitidas) | 22,8 % (193 emitidas) |
+| Blind21: tasa de propietario resuelto | 57,0 % | 47,2 % |
+| Blind21: solapamiento de decisiones (40 ref) | 3/40 (7,5 %) | 18/40 (45,0 %) |
+| Blind21: reuniones con decision acertadas (12 ref) | 3/12 | 12/12 |
+| Blind21: falsos positivos en reuniones sin decisiones (9) | 6 | 25 |
+| Blind21: latencia mediana | 24,24 s | 13,64 s (1,78x mas rapido) |
+| Blind21: rechazos del validador | 175 | 69 (60,6 % menos) |
+| Private28: recall de acciones (147 ref) | 73/147 (49,7 %) | 76/147 (51,7 %) |
+| Private28: solapamiento de decisiones (58 ref) | 0/58 | 14/58 (24,1 %) |
+| Private28: rechazos del validador | 160 | 67 (58,1 % menos) |
+| Private28: latencia mediana | 21,88 s | 17,74 s (1,23x mas rapido) |
+| Memoria personal (120 casos retenidos) | 81/120 (67,5 %, 12 no deseados) | 118/120 (98,3 %, 1 no deseado) |
+| Memoria personal en serbio | 0/13, 9 no deseados | 13/13, 0 no deseados |
+| Golden6 (replay Swift) | 6/6, 21 impactos de deriva rusa | 6/6, 0 impactos de deriva rusa |
+| Golden6: latencia mediana | 6,46 s | 5,28 s |
+| SparkX26 (extraccion + tool calling) | 8/12 casos, 38/43 campos | 9/12 casos, 39/43 campos |
+| ThinkOnSmoke6 (enable_thinking=true) | no disponible | 4/6, 1 fuga de etiqueta think |
+
+Diferencias no significativas: en Blind21, la diferencia de recall de acciones (p = 0,2478, McNemar exacto bilateral) y en Private28 (p = 0,7359) no alcanzan significación estadística.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,741 GB de pesos en Q4_K_M; con overhead de contexto de 32K tokens, se recomienda al menos 4-6 GB de VRAM.
-- GPU recomendadas: cualquier GPU con 6 GB o más de VRAM; el autor evaluó en NVIDIA RTX PRO 6000 Blackwell con `-ngl 99` (descarga completa a GPU).
-- Cabe en GPU de consumo: sí, en tarjetas como RTX 3060 (12 GB), RTX 4060 (8 GB), RTX 4090 (24 GB) y similares; también en Apple Silicon con memoria unificada.
-- Opciones de despliegue: llama.cpp (servidor integrado en LokalBot con `enable_thinking=false`, temperatura 0, contexto 32K), Ollama, y cualquier runtime compatible con GGUF (llama.cpp, KoboldCpp, LM Studio). No se menciona soporte para vLLM o TGI (requieren formatos safetensors y no se distribuyen en este repo).
-- Latencia y throughput estimados: latencia mediana de 13,64 s en Blind21 y 17,74 s en Private28 para el pipeline completo de reuniones (RTX PRO 6000 Blackwell, llama.cpp v1.0.0); 5,28 s en Golden6.
+- VRAM estimada para inferencia: aproximadamente 2,741 GB de pesos en Q4_K_M, más overhead de contexto; con 32K de contexto se recomienda disponer de al menos 4-6 GB de VRAM para el modelo y la caché KV.
+- GPU recomendadas: NVIDIA RTX PRO 6000 Blackwell (configuración usada en la evaluación); cualquier GPU con al menos 6-8 GB de VRAM debería ser suficiente para Q4_K_M.
+- Cabe en GPU consumer: sí, en tarjetas con 6 GB o más de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4070 y superiores); también es viable en Apple Silicon mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (versión fijada v1.0.0, commit b1b770d9 en la evaluación), servidor integrado de llama.cpp en LokalBot; otros runtimes compatibles con GGUF no están documentados en la información disponible.
+- Latencia y throughput estimados: latencia mediana de 13,64 s en Blind21 y 17,74 s en Private28 (reuniones completas, RTX PRO 6000 Blackwell, 32K de contexto); 5,28 s en Golden6. Throughput en tokens por segundo no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Rendimiento en tareas LokalBot | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen3.5-4B (stock) | 4B | 32K | Apache 2.0 | GGUF Q4_K_M | Blind21: 55,3% acción, 7,5% decisión; Personal Memory: 67,5% | Hugging Face (Qwen/Qwen3.5-4B) |
-| Qwen3.5-4B-LokalBot v4 | 4B | 32K | Apache 2.0 | GGUF Q4_K_M | Blind21: 47,1% acción, 45,0% decisión; Personal Memory: 98,3% | Hugging Face (stevyhacker/Qwen3.5-4B-LokalBot-GGUF) |
-| Qwen3.5-4B-LokalBot v3 | 4B | 32K | Apache 2.0 | GGUF Q4_K_M | Corrige colapsos de cero acciones de v3; escala LoRA 0,85 | Hugging Face (mismo repo) |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen3.5-4B-LokalBot v4 (Q4_K_M) | 4B | 32K | Memoria 98,3 %; decisiones Blind21 45,0 %; latencia 13,64 s | Apache-2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-4B (stock, Q4_K_M) | 4B | 32K | Memoria 67,5 %; decisiones Blind21 7,5 %; latencia 24,24 s | Apache-2.0 (según modelo base) | GGUF en Hugging Face |
+| Qwen3.5-4B-LokalBot v3 (Q4_K_M) | 4B | 32K | Colapsos a cero acciones en listas diarizadas sin nombre; resto de metricas no disponibles | Apache-2.0 | GGUF en Hugging Face |
 
-No se dispone de datos comparativos con otros modelos de la misma categoría (por ejemplo, Llama 3.2 3B o Gemma 2 2B) en la información proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- En Blind21, el modelo base stock obtiene mayor recall bruto de acciones (55,3% vs 47,1%, p = 0,2478) y menos falsos positivos de decisión en reuniones sin decisiones (6 vs 25).
-- En modo thinking (`enable_thinking=true`), v4 pasa 4/6 casos en ThinkOnSmoke6 con una fuga de etiqueta de cierre; LokalBot lo ejecuta con `enable_thinking=false` por defecto.
-- El soporte multilingüe se limita a inglés y serbio; no hay evidencia de rendimiento en otros idiomas.
-- Riesgo de alucinación en extracción de acciones y decisiones: la precisión de acciones candidatas es del 22,8% en Blind21, lo que implica una proporción significativa de candidatos no válidos que requieren validación posterior.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo está especializado en tareas concretas de LokalBot; su uso fuera de ese dominio no está evaluado.
-- El recuento de parámetros (4B) proviene del nombre del modelo base y no está verificado; no se debe inferir VRAM a partir de él.
-- El modelo se distribuye solo en GGUF Q4_K_M; no hay versiones en safetensors ni en otras cuantizaciones en este repositorio.
-- Los benchmarks se realizaron con una configuración específica (llama.cpp v1.0.0, RTX PRO 6000 Blackwell, temperatura 0); el rendimiento puede variar en otro hardware o runtime.
+- En Blind21, el modelo base obtiene mayor recall bruto de acciones (55,3 % frente a 47,1 %, p = 0,2478) y menos falsos positivos de decisiones en reuniones sin decisiones (6 frente a 25).
+- En ThinkOnSmoke6 con enable_thinking=true, v4 pasa 4/6 casos con una fuga de etiqueta think; LokalBot lo ejecuta por defecto con enable_thinking=false.
+- El modelo está especializado en tareas de LokalBot (notas de reunión, memoria personal, tool calling); su rendimiento fuera de ese dominio no está documentado.
+- Soporte lingüístico limitado a inglés y serbio (latino y cirílico); no se documentan otros idiomas.
+- Riesgo de alucinación no cuantificado de forma específica; los benchmarks miden extracción y solapamiento, no veracidad factual general.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base Qwen3.5-4B debe verificarse por separado.
+- El recuento de parámetros de 4B proviene del nombre del modelo base y no está verificado en la información disponible.
+- La evaluación se realizó con una versión fijada de llama.cpp (v1.0.0, commit b1b770d9); otras versiones pueden alterar los resultados.
+- Los datos de entrenamiento son exclusivamente de licencias abiertas y salidas sintéticas; no se usaron reuniones privadas, por lo que el dominio de reuniones reales puede presentar sesgos de distribución.
 
 ## Enlaces
 
@@ -112,5 +115,5 @@ No se dispone de datos comparativos con otros modelos de la misma categoría (po
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Repositorio LokalBot: https://github.com/stevyhacker/LokalBot
 - Perfil del autor: https://stevan.bogosavljevic.me/
-- X (Twitter): https://x.com/stevyhacker
+- X: https://x.com/stevyhacker
 - LinkedIn: https://www.linkedin.com/in/stevan-bogosavljevic/

@@ -2,82 +2,84 @@
 
 ## Resumen
 
-Stanza para serbio (sr) es un paquete de modelos de procesamiento del lenguaje natural desarrollado por el Stanford NLP Group, distribuido a través de la librería Stanza. No se trata de un modelo generativo ni de un LLM, sino de una colección de modelos especializados en tareas de análisis lingüístico: tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas (NER), entre otras. El repositorio identificado como `stanfordnlp/stanza-sr` corresponde a la variante para el idioma serbio dentro de la familia de modelos Stanza.
+Stanza for Serbian (sr) es el paquete de modelos de análisis lingüístico que el proyecto Stanza (Stanford NLP) publica para el serbio. No es un modelo generativo, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico (tokenización, lematización, POS tagging, dependencias y NER) entrenados para procesar texto en serbio desde texto bruto hasta representaciones lingüísticas estructuradas.
 
-El modelo se enmarca en la filosofía de Stanza de ofrecer herramientas precisas y eficientes para el análisis lingüístico de numerosos idiomas partiendo de texto en bruto. Para el serbio, Stanza proporciona un pipeline completo que abarca desde la segmentación de oraciones y tokens hasta el análisis sintáctico y la extracción de entidades. La versión del modelo es la 1.16.0, etiquetada como `v1.16.0` en el repositorio.
+El repositorio corresponde a la versión 1.16.0 del pipeline de Stanza y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. Su relevancia radica en que ofrece un pipeline lingüístico completo y mantenido para una lengua eslava de bajos recursos como el serbio, con modelos entrenados sobre corpus anotados y una interfaz uniforme con el resto de idiomas soportados por Stanza.
 
-La relevancia de este paquete radica en su utilidad para tareas de procesamiento lingüístico estructurado en serbio, un idioma eslavo meridional con relativamente pocos recursos NLP en comparación con lenguas como el inglés. Su licencia Apache 2.0 facilita la integración en proyectos comerciales y de investigación. El tamaño del repositorio (8.0 GB) refleja que contiene múltiples componentes (modelos de tokenización, POS, dependencias, NER, etc.) empaquetados conjuntamente.
+El repositorio ocupa 8,9 GB, un tamaño que refleja que contiene múltiples componentes (tokenizador, tagger, parser, lematizador, NER) y sus ficheros de vocabulario y embeddings asociados, no un único modelo neuronal.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales especificas por tarea (tokenizacion, POS, dependencias, NER) dentro del pipeline Stanza; no es un transformer generativo unico |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de oracion y documento, sin ventana fija declarada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | serbio (sr) |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, POS tagging, lematización, análisis de dependencias y NER); arquitectura interna no detallada en la información disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (procesa documentos completos mediante segmentación en frases) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Serbio (sr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (empaquetado propio de Stanza, cargado via libreria `stanza`) |
+| Formato de pesos | Ficheros de modelo de Stanza (formato propio de la librería `stanza`); no se distribuye en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que combina modelos neuronales especificos para cada etapa del pipeline: segmentacion de oraciones y tokens, lematizacion, etiquetado POS, analisis de dependencias y reconocimiento de entidades nombradas. Cada componente se entrena de forma independiente sobre corpus anotados del idioma correspondiente. En el caso del serbio, los modelos se entrenan sobre treebanks y corpus anotados disponibles para dicha lengua, aunque la model card no detalla la composicion exacta de los datos de entrenamiento ni el numero de tokens utilizados.
+Stanza es una colección de herramientas de análisis lingüístico que encadena varios modelos neuronales especializados: un tokenizador, un etiquetador de partes de la oración (POS), un lematizador, un analizador de dependencias y un reconocedor de entidades nombradas (NER). Cada componente se entrena de forma supervisada sobre corpus anotados del idioma correspondiente y se ejecuta secuencialmente sobre el texto de entrada.
 
-La model card no proporciona informacion sobre innovaciones tecnicas especificas (como decodificacion especulativa o atencion lineal) ni sobre el uso de RLHF o DPO, algo esperable dado que no se trata de un modelo generativo. El paquete se distribuye como un conjunto de pesos y configuraciones versionados (v1.16.0) que la libreria Stanza carga y orquesta automaticamente.
+La información disponible no detalla el número de tokens de entrenamiento, la composición exacta de los datasets del serbio ni si se aplicaron técnicas de ajuste fino específicas más allá del entrenamiento supervisado estándar de cada componente. El repositorio se actualiza automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, y la versión publicada es la 1.16.0.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en serbio.
-- Lematizacion de formas verbales y nominales.
-- Etiquetado morfosintactico (POS tagging) con conjuntos de etiquetas especificos para serbio.
-- Analisis de dependencias sintacticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER) mediante el pipeline de token-classification.
-- Procesamiento de texto en bruto a analisis linguistico estructurado de extremo a extremo.
-- Integracion con la libreria Stanza y su API de Python para pipelines multilingues.
-- No soporta generacion de texto, razonamiento generativo, codigo ni vision.
-- No dispone de tool calling ni capacidades de agente.
+- Tokenización de texto en serbio, incluyendo segmentación en frases y palabras.
+- Etiquetado de partes de la oración (POS tagging) con el conjunto de etiquetas del proyecto Universal Dependencies.
+- Lematización de formas flexionadas a su lema.
+- Análisis sintáctico de dependencias (dependency parsing) para obtener la estructura de la oración.
+- Reconocimiento de entidades nombradas (NER) mediante etiquetado de tokens.
+- Procesamiento de texto bruto de principio a fin con una única llamada al pipeline.
+- Interfaz coherente con el resto de idiomas de Stanza, lo que facilita el procesamiento multilingüe cuando se combina con otros paquetes de idioma.
+- No es un modelo generativo: no produce texto libre, no soporta tool calling ni razonamiento multi-paso, y no tiene modo de pensamiento ni capacidades de visión o audio.
 
 ## Casos de uso
 
-- Analisis morfosintactico de corpus en serbio: el pipeline permite anotar grandes volumenes de texto con POS y lemas para estudios linguisticos o construccion de corpus anotados.
-- Extraccion de entidades nombradas en documentos serbios: util para enriquecer bases de datos documentales identificando personas, organizaciones y lugares.
-- Preprocesamiento para pipelines de NLP downstream: la tokenizacion, lematizacion y dependencias sirven como entrada para sistemas de extraccion de informacion o clasificacion de texto.
-- Analisis sintactico para traduccion automatica o sistemas de parafrasis: las estructuras de dependencias generadas pueden alimentar modulos de transferencia sintactica.
-- Construccion de indices de busqueda linguistica: la lematizacion mejora la recuperacion de informacion al normalizar formas flexionadas del serbio.
-- Investigacion en linguistica computacional eslava: el paquete facilita experimentos comparativos sobre el serbio dentro de la familia eslava meridional.
-- Enriquecimiento de datos para modelos de dominio: la anotacion linguistica estructurada puede usarse como caracteristica adicional en clasificadores o sistemas de recomendacion de contenido.
+- Análisis de opiniones y redes sociales en serbio: el pipeline extrae POS, lemas y entidades de publicaciones y comentarios, lo que permite construir índices de búsqueda y estudios de opinión sobre corpus serbios sin depender de servicios en la nube.
+- Construcción de corpus lingüísticos anotados: investigadores pueden procesar grandes volúmenes de texto serbio para obtener anotaciones morfosintácticas y sintácticas que sirvan como base de estudios o de entrenamiento de otros modelos.
+- Normalización y enriquecimiento de datos para motores de búsqueda: la lematización y el POS tagging permiten indexar documentos serbios por lema en lugar de por forma superficial, mejorando la recuperación ante variaciones morfológicas.
+- Extracción de entidades para sistemas de información: el componente NER identifica personas, organizaciones y lugares en noticias y documentos serbios, útil para sistemas de seguimiento de medios o de gestión documental.
+- Preprocesamiento para pipelines de NLP aguas abajo: el análisis de dependencias y el POS tagging sirven de entrada a tareas como extracción de relaciones, análisis de sentimiento basado en aspectos o resumen extractivo.
+- Digitalización y análisis de patrimonio documental serbio: el pipeline procesa textos históricos o administrativos para generar metadatos lingüísticos que faciliten su consulta y preservación.
+- Evaluación y benchmarking de herramientas de NLP para lenguas eslavas del sur: al ser un pipeline mantenido y con licencia permisiva, sirve como línea base reproducible en comparativas de análisis lingüístico para el serbio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al no ser un modelo generativo de gran tamano, el consumo es moderado y depende de los componentes cargados del pipeline.
-- GPU recomendadas: no especificadas por el autor; el pipeline puede ejecutarse en CPU para volumentes moderados y en GPU consumer (por ejemplo, RTX 3060 o superiores) para mayor throughput.
-- Cabe en GPU consumer: si, aunque no hay cifras oficiales de VRAM.
-- Opciones de despliegue: libreria `stanza` (Python), con soporte de ejecucion en CPU y GPU via PyTorch.
-- Latencia y throughput estimados: no disponibles.
+- El repositorio ocupa 8,9 GB en disco, aunque en tiempo de ejecución solo se cargan los componentes del pipeline que se invoquen; el consumo de memoria depende de los procesadores activados.
+- Inferencia en CPU: viable para volúmenes moderados de texto, ya que los modelos de Stanza son de tamaño reducido por componente en comparación con modelos generativos.
+- GPU: no es imprescindible; Stanza puede ejecutarse en CPU y aprovecha GPU (CUDA) si está disponible para acelerar el procesamiento por lotes.
+- No se dispone de estimaciones de VRAM específicas ni de cifras de latencia o throughput en la información proporcionada.
+- Despliegue: la librería `stanza` de Python es la vía principal; el paquete se descarga desde Hugging Face o desde los servidores del proyecto. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, al no tratarse de un modelo generativo con pesos en formatos estándar de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tipo | Contexto | Licencia | Disponibilidad |
+| Modelo | Idioma | Tipo | Licencia | Contexto / alcance | Disponibilidad |
 |---|---|---|---|---|---|
-| Stanza sr (este modelo) | Serbio | Pipeline linguistico (tokenizacion, POS, dependencias, NER) | No aplica | Apache 2.0 | Hugging Face, libreria Stanza |
-| spaCy (modelos para lenguas eslavas) | Multiples, incluido serbio/croata | Pipeline linguistico | No aplica | MIT (libreria) / modelos con licencias variables | pip, GitHub |
-| UDPipe (modelos para serbio) | Serbio | Pipeline linguistico (tokenizacion, POS, dependencias) | No aplica | Modelos con licencias variables (a menudo CC BY-NC-SA) | GitHub, web |
+| Stanza sr (este modelo) | Serbio | Pipeline lingüístico (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | Documento completo por segmentación en frases | Hugging Face, librería `stanza` |
+| spaCy sr | Serbio | Pipeline lingüístico | MIT (librería); modelos con licencias propias | Documento completo | Repositorio de modelos de spaCy |
+| UDPipe (modelos UD para serbio) | Serbio | Pipeline lingüístico (tokenización, POS, lemas, dependencias) | Apache 2.0 / UD | Documento completo | Repositorio UDPipe y Universal Dependencies |
+| Stanza para otros idiomas eslavos del sur (p. ej. hr, sl) | Croata, esloveno | Pipeline lingüístico | Apache 2.0 | Documento completo | Hugging Face, librería `stanza` |
+
+No se dispone de datos de rendimiento comparativo en la información proporcionada; la comparación se limita a alcance, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en analisis linguistico, no en generacion de texto; no debe usarse para tareas generativas.
-- Cobertura limitada al serbio; no soporta otros idiomas.
-- Posibles sesgos derivados de los corpus de entrenamiento, no documentados en la model card.
-- Riesgo de errores en textos ruidosos, dominios especializados o variedades dialectales no representadas en los datos de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la procedencia de los corpus de entrenamiento subyacentes.
-- El repositorio es de gran tamano (8.0 GB), lo que puede complicar el despliegue en entornos con almacenamiento limitado.
-- No se documentan limitaciones especificas de contexto ni de rendimiento en la informacion disponible.
+- El modelo está especializado exclusivamente en serbio; el texto en otros idiomas o en variantes cercanas (croata, bosnio) puede degradar la calidad de la anotación.
+- Al ser un pipeline de etiquetado y no un modelo generativo, no puede responder preguntas, generar texto ni mantener conversaciones.
+- El rendimiento en dominios muy alejados del corpus de entrenamiento (texto histórico, jerga, dominios técnicos muy específicos) no está documentado y puede ser inferior.
+- Riesgo de errores en la tokenización de texto ruidoso (redes sociales, abreviaturas) y en la desambiguación morfológica de formas ambiguas del serbio.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus anotados subyacentes si se redistribuyen datos derivados.
+- El repositorio se actualiza automáticamente y su tamaño (8,9 GB) puede suponer un coste de almacenamiento y descarga considerable en entornos con recursos limitados.
+- No se publican métricas de evaluación en la información disponible, por lo que no es posible verificar el rendimiento actual frente a versiones anteriores o alternativas.
 
 ## Enlaces
 

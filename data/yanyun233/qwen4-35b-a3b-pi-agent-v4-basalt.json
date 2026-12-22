@@ -63,11 +63,5 @@
   "renamed_to": "Yanyun233/Qwen4-35B-A3B-Pi-Agent-v5-Basalt",
   "renamed_at": "2026-12-22T06:15:47.788Z",
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Compare Cheap Flights & Book Airline Tickets to Everywhere",
-      "url": "https://www.skyscanner.net/?msockid=258f542f237b617a1ebb4c1c22b76042",
-      "snippet": "Compare cheap flight prices from all major airlines and travel agents, and find the cheapest tickets to all your favourite destinations. …"
-    }
-  ]
+  "sources": []
 }

@@ -2,100 +2,106 @@
 
 ## Resumen
 
-`mradermacher/gemma-4-12b-super-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF generadas por el usuario mradermacher a partir del modelo base `shareit/gemma-4-12b-super`. El modelo original pertenece a la familia Gemma 4 de Google y, por su nomenclatura, se trata de un modelo de aproximadamente 12 000 millones de parámetros, presumiblemente orientado a uso general con capacidades de razonamiento y generación de texto.
+`mradermacher/gemma-4-12b-super-GGUF` es un repositorio de cuantizaciones GGUF estáticas del modelo base `shareit/gemma-4-12b-super`, publicado por el cuantizador mradermacher. No es un modelo entrenado desde cero: se trata de una conversión a formatos GGUF (de Q2_K a Q8_0, más suplementos multimodales mmproj) pensada para ejecución local con llama.cpp, Ollama o motores compatibles, sin necesidad de GPU de datacenter.
 
-El repositorio no aporta información propia sobre arquitectura, entrenamiento, idiomas o licencia más allá de los metadatos de la cuantización. Su valor práctico es permitir la ejecución del modelo en entornos con recursos limitados mediante llama.cpp y derivados (Ollama, LM Studio, text-generation-webui), ofreciendo múltiples niveles de compresión desde Q2_K hasta Q8_0 y F16.
+El modelo subyacente tiene 11.907.350.576 parámetros (aproximadamente 11,9 mil millones) según los metadatos del Hub, y la model card lo etiqueta con las categorías `gemma4` y `continual-learning`. El repositorio ocupa 83,7 GB en total, lo que refleja la suma de todos los ficheros de cuantización publicados, y acumula 4.265 descargas desde su creación el 19 de diciembre de 2026.
 
-La relevancia de esta ficha es limitada por la ausencia de datos verificables en la información proporcionada: se desconoce el pipeline, la licencia, los idiomas y cualquier benchmark. Cualquier evaluación rigurosa del modelo debería consultarse en el repositorio del modelo base (`shareit/gemma-4-12b-super`) o en la documentación oficial de Google sobre la familia Gemma 4.
+Su relevancia práctica es que permite desplegar un modelo de ~12B en hardware de consumo con cuantizaciones de 4,9 GB (Q2_K) a 12,8 GB (Q8_0), incluyendo variantes multimodales (mmproj) para entrada de imagen. La licencia declarada es Apache 2.0, aunque conviene verificar las condiciones del modelo base antes de uso comercial.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (familia Gemma 4, presumiblemente transformer decoder-only) |
-| Parámetros totales | ~12 000 millones (inferido del nombre del repositorio, no confirmado) |
-| Parámetros activos | no disponible |
+| Arquitectura | no disponible (etiqueta `gemma4`; familia Gemma) |
+| Parametros totales | 11.907.350.576 (~11,9B) |
+| Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible en este repositorio (consultar el modelo base) |
-| Formato de pesos | GGUF (cuantizaciones estáticas, `quantize_version: 2`, `output_tensor_quantised: 1`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-f16, mmproj-Q8_0 |
+| Idiomas soportados | en (ingles, segun la model card) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato Hugging Face/transformers |
+| Tamano del repo | 83,7 GB |
+| Modelo base | shareit/gemma-4-12b-super |
+| Libreria | transformers |
+| Pipeline | no disponible |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura ni el proceso de entrenamiento en la información disponible de este repositorio. El nombre del modelo (`gemma-4-12b-super`) sugiere que deriva de la familia Gemma 4 de Google con un tamaño aproximado de 12 000 millones de parámetros, pero no se confirma ni la arquitectura concreta (transformer denso, MoE, híbrido), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base `shareit/gemma-4-12b-super` en la informacion proporcionada. Las etiquetas del Hub indican `gemma4` y `continual-learning`, lo que sugiere que pertenece a la familia Gemma 4 y que fue sometido a un proceso de aprendizaje continuo sobre el modelo original, pero no se especifican capas, tipo de atencion, dimensiones ni mecanismos concretos.
 
-El único detalle técnico explícito en el repositorio es que las cuantizaciones se generaron con `quantize_version: 2` y `output_tensor_quantised: 1`, lo que indica una conversión desde pesos Hugging Face (`convert_type: hf`) a GGUF mediante la herramienta estándar de llama.cpp. Los niveles disponibles cubren desde F16 (sin pérdida) hasta Q2_K (compresión muy agresiva), pasando por cuantizaciones K-quant y una variante IQ4_XS de cuantización con importancia.
+Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. La model card del repositorio GGUF es exclusivamente una ficha de cuantizacion: documenta los ficheros generados, los tipos de cuantizacion y las recomendaciones de uso, sin informacion de entrenamiento. La presencia de ficheros `mmproj` (multi-modal supplement) indica que el modelo base admite entrada multimodal (imagen), aunque no se detalla el codificador visual ni la resolucion soportada.
 
 ## Capacidades
 
-No se han documentado capacidades específicas en la información proporcionada para este repositorio. Por la nomenclatura del modelo base (`gemma-4-12b-super`) y su pertenencia a la familia Gemma, cabe esperar capacidades típicas de un modelo de lenguaje de uso general, pero no es posible confirmarlas con los datos disponibles:
-
-- Generación de texto en lenguaje natural (presumible, no confirmado)
-- Razonamiento y matemáticas (presumible, no confirmado)
-- Generación de código (presumible, no confirmado)
-- Soporte de tool calling / function calling: no disponible
-- Soporte de agentes y razonamiento multi-paso: no disponible
-- Capacidades multilingües: no disponible
-- Capacidades especiales (modo thinking, visión, audio): no disponible
+- Generacion de texto conversacional: el tag `conversational` y el pipeline de la libreria transformers apuntan a un uso de chat multi-turno.
+- Capacidades multimodales: la existencia de ficheros `mmproj-f16` y `mmproj-Q8_0` indica soporte de entrada de imagen en llama.cpp (vision).
+- Aprendizaje continuo: etiqueta `continual-learning`, lo que sugiere ajuste incremental sobre el modelo Gemma base.
+- Idiomas: la model card declara unicamente `en`; no se confirma soporte multilingue.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento (etiquetas think): no disponible en la informacion proporcionada.
+- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
+- Generacion de codigo y matematicas: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que las capacidades concretas del modelo no están documentadas en este repositorio, los casos de uso se plantean como escenarios plausibles para un modelo de lenguaje de ~12B cuantizado en GGUF, sujetos a verificación con el modelo base:
-
-- Inferencia local en equipos de sobremesa: las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar un modelo de ~12B en GPU de consumo con 8-12 GB de VRAM o incluso en CPU con suficiente RAM, usando llama.cpp u Ollama.
-- Prototipado de aplicaciones de chat sin conexión: un modelo de este tamaño y cuantización Q5_K_M ofrece un equilibrio razonable entre calidad y velocidad para asistentes conversacionales en local.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce niveles de cuantización, lo que permite medir el impacto de la compresión en calidad (perplejidad, benchmarks) frente a tamaño y velocidad.
-- Despliegue en entornos con GPU de gama media (RTX 3060 12 GB, RTX 4070): con Q4_K_S o IQ4_XS el modelo cabe en VRAM y deja margen para el contexto.
-- Integración en pipelines de generación aumentada por recuperación (RAG) en local: si el modelo base soporta contextos largos, las cuantizaciones Q5/Q6 permiten servir documentos extensos sin salir del entorno del usuario.
-- Fines educativos y de investigación: útil para estudiar el efecto de distintas técnicas de cuantización (K-quants, IQ) sobre un modelo de la familia Gemma sin depender de servicios en la nube.
+- Asistente conversacional local en estacion de trabajo: con Q4_K_M (7,5 GB) el modelo cabe en una GPU de 8-12 GB y permite chat multi-turno sin conexion a servicios externos, util para entornos con requisitos de privacidad.
+- Analisis de imagenes en local: usando el fichero `mmproj` junto con la cuantizacion principal en llama.cpp, se pueden procesar capturas, diagramas o fotos para extraccion de texto y descripcion, sin enviar datos a la nube.
+- Prototipado rapido de aplicaciones de IA: el rango de cuantizaciones (de Q2_K a Q8_0) permite ajustar el equilibrio calidad/memoria en portatiles con 8 GB de RAM o GPU, acelerando iteraciones de desarrollo.
+- Despliegue en edge o entornos sin GPU: la variante Q2_K (4,9 GB) o Q3_K_S (5,6 GB) puede ejecutarse en CPU con llama.cpp u Ollama, adecuada para dispositivos con memoria limitada.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica 11 variantes de cuantizacion, lo que permite medir la degradacion de perplejidad y calidad entre Q2_K y Q8_0 en un mismo modelo, util para investigacion de metodos de cuantizacion.
+- Integracion en pipelines de inferencia con endpoints compatibles: el tag `endpoints_compatible` facilita servir el modelo mediante APIs compatibles con OpenAI en herramientas como llama.cpp server u Ollama.
+- Filtrado y clasificacion de contenido multimodal: con la variante mmproj se pueden clasificar imagenes o documentos escaneados en flujos batch locales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, para ~12B parámetros):
-  - F16: ~24 GB
-  - Q8_0: ~13 GB
-  - Q6_K: ~10 GB
-  - Q5_K_M: ~8,5 GB
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~4,9 GB
+  - Q3_K_S: ~5,6 GB
+  - Q4_K_S: ~7,1 GB
   - Q4_K_M: ~7,5 GB
-  - Q4_K_S / IQ4_XS: ~7 GB
-  - Q3_K_M: ~5,5 GB
-  - Q2_K: ~4,5 GB
-  (estimaciones aproximadas basadas en el tamaño nominal; no confirmadas en el repositorio)
-- GPU recomendadas: A100 40 GB o H100 para F16; RTX 4090 (24 GB) para Q8_0 o Q6_K; RTX 4080/4070 Ti (16 GB) para Q5/Q4; RTX 3060 12 GB o RTX 4070 para Q4_K_S o IQ4_XS.
-- Cabe en GPU de consumo: sí, en cualquier tarjeta con 8 GB o más usando Q4_K_M o inferior; con Q2_K podría ejecutarse incluso en 6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui (oobabooga), KoboldCpp, Jan. Los formatos GGUF son compatibles con todas ellas.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+  - Q5_K_M: ~8,6 GB
+  - Q6_K: ~9,9 GB
+  - Q8_0: ~12,8 GB
+  - mmproj-f16: ~0,2 GB adicionales si se usa vision
+- GPU recomendadas: no se especifican en la informacion proporcionada. Por tamano de pesos, una RTX 4090 (24 GB) ejecuta Q8_0 con holgura; una RTX 4070/4080 (12-16 GB) ejecuta Q4_K_M a Q6_K; una RTX 3060 (12 GB) ejecuta Q4_K_M con margen limitado.
+- Cabe en GPU de consumo: si, desde Q2_K hasta Q8_0 segun VRAM disponible; las variantes Q4_K_S y Q4_K_M estan marcadas como "fast, recommended" por el autor.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el modelo base puede servirse con transformers. El tag `endpoints_compatible` sugiere compatibilidad con APIs tipo OpenAI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Nota: para contexto largo, sumar el consumo de la KV cache al tamano de los pesos; no se indica la longitud de contexto soportada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para establecer una comparativa fiable, ya que se desconocen los parámetros, contexto, benchmarks y licencia del modelo base. Como referencia estructural, se comparan repositorios GGUF de tamaño similar:
+No se dispone de datos suficientes en la informacion proporcionada para comparar con modelos alternativos concretos (no hay benchmarks ni especificaciones del modelo base mas alla del numero de parametros). Como referencia estructural, el repositorio ofrece cuantizaciones GGUF de un modelo de ~11,9B, categoria comparable a otros modelos de ~12B en formato GGUF, pero no se aportan cifras de rendimiento, contexto ni licencia de esos alternativos.
 
-| Modelo | Parámetros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| mradermacher/gemma-4-12b-super-GGUF | ~12B (inferido) | no disponible | no disponible | GGUF |
-| Alternativas de ~12B en GGUF (p. ej. Mistral NeMo 12B, Gemma 2 12B en repositorios GGUF) | ~12B | 32K-128K (según modelo) | Apache 2.0 / Gemma Terms | GGUF |
-
-La comparativa detallada con modelos concretos no está disponible en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| gemma-4-12b-super-GGUF | ~11,9B | no disponible | apache-2.0 | GGUF | Cuantizaciones estaticas de shareit/gemma-4-12b-super |
+| Alternativas de ~12B | no disponible | no disponible | no disponible | no disponible | No hay datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en este repositorio: antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base (`shareit/gemma-4-12b-super`) y, en su caso, los términos de la familia Gemma de Google, que suelen incluir restricciones de uso.
-- Riesgo de alucinación: no evaluado; cualquier modelo de ~12B presenta riesgo de generar información incorrecta con aparente confianza, especialmente en dominios especializados.
-- Idiomas soportados desconocidos: no se puede garantizar un rendimiento adecuado en castellano u otros idiomas sin verificación.
-- Longitud de contexto desconocida: no se puede planificar su uso en tareas que requieran ventanas largas sin consultar el modelo base.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_M o superior para uso en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su fiabilidad.
-- No se ha verificado la integridad de las cuantizaciones ni su correspondencia exacta con el modelo base.
+- Sesgos conocidos: no se documentan en la informacion proporcionada; al tratarse de un modelo de la familia Gemma, es previsible que herede sesgos del entrenamiento original, pero no hay evidencia concreta en los datos disponibles.
+- Riesgo de alucinacion: no se cuantifica; no hay benchmarks ni evaluaciones de fidelidad publicadas.
+- Limitaciones de idioma: la model card declara solo `en`; el uso en castellano no esta verificado y podria degradar la calidad.
+- Restricciones de licencia: la licencia del repositorio es Apache 2.0, pero el modelo base `shareit/gemma-4-12b-super` puede tener condiciones adicionales (la familia Gemma suele usar licencias propias); verificar antes de uso comercial.
+- Cuantizaciones de baja precision: Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad; para produccion se recomienda Q4_K_M o superior.
+- Ficheros multimodales: el uso de vision requiere descargar ademas el fichero `mmproj` correspondiente; sin el, el modelo solo procesa texto.
+- Longitud de contexto: no disponible, por lo que no se puede garantizar el comportamiento en conversaciones largas.
+- Fecha de creacion: el repositorio figura creado el 19 de diciembre de 2026; comprobar la vigencia y posibles actualizaciones del modelo base.
+- Sin likes ni evaluaciones de la comunidad: el repositorio tiene 0 likes, lo que limita la validacion social del artefacto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/gemma-4-12b-super-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/gemma-4-12b-super-GGUF
 - Modelo base: https://huggingface.co/shareit/gemma-4-12b-super
-- Perfil del autor: https://huggingface.co/mradermacher
-- Documentación de llama.cpp (formato GGUF): https://github.com/ggml-org/llama.cpp
-- Familia Gemma de Google: https://ai.google.dev/gemma
+- Cuantizaciones ponderadas/imatrix (i1): https://huggingface.co/mradermacher/gemma-4-12b-super-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#gemma-4-12b-super-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

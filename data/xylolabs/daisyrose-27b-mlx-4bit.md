@@ -2,99 +2,92 @@
 
 ## Resumen
 
-DaisyRose-27B-MLX-4bit es una cuantización en 4 bits del modelo RadixArk/DaisyRose-27B, publicada por Xylolabs y empaquetada en el formato nativo de MLX para su ejecución con `mlx-lm` sobre hardware de Apple (silicio M1/M2/M3/M4). El modelo base es un transformer de la familia Qwen 3.5 (según la etiqueta `qwen3_5`) con 27.000 millones de parámetros nominales, y esta conversión conserva únicamente los pesos de texto: la torre de visión del modelo original se ha omitido.
+DaisyRose-27B-MLX-4bit es una cuantizacion en 4 bits para la libreria MLX (Apple Silicon) del modelo RadixArk/DaisyRose-27B, publicada por Xylolabs. El repositorio contiene unicamente los pesos convertidos y cuantizados, no un entrenamiento propio: el modelo base es el que aporta las capacidades, y esta version se limita a reducir el espacio de almacenamiento a 16,0 GB para ejecucion local en hardware Apple.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 27B en un Mac con memoria unificada moderada (el repo ocupa 15,5 GB), a costa de una pérdida de precisión medida y documentada por el autor: una divergencia KL media frente a BF16 de 0,0191 en WikiText-2 y un 93,52 % de acuerdo top-1. Es, por tanto, una opción práctica para desarrollo local y prototipado en macOS, no para despliegues de producción en GPU.
+El pipeline declarado es image-text-to-text y la arquitectura de referencia es qwen3_5, segun las etiquetas del repositorio, aunque la model card aclara que se trata de pesos "text-only" para `mlx-lm`. La licencia es Apache 2.0 y el modelo esta pensado para ejecutarse con `mlx-lm` (version 0.32.2 en los ejemplos) y con `oMLX >= 0.8.6rc1` para decodificacion especulativa MTP.
 
-No se dispone de información sobre el proceso de entrenamiento del modelo base, su composición de datos, sus idiomas soportados ni sus benchmarks de tareas (MMLU, HumanEval, GSM8K). Todos esos apartados se marcan como no disponibles.
+Su relevancia practica es la de una distribucion optimizada: permite cargar un modelo de 27B en 16 GB de memoria unificada con una perdida de fidelidad medida y publicada frente a BF16 (KL de 0,019 en WikiText-2 y 93,52 % de acuerdo top-1), lo que lo hace candidato para estaciones de trabajo Mac con memoria unificada de 24-32 GB o superiores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen 3.5 (etiqueta `qwen3_5`); detalles internos no disponibles |
-| Parametros totales | 27B nominales (según el nombre del modelo; recuento sin verificar) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit (MLX); existe también una variante 8-bit del mismo autor |
-| Idiomas soportados | No disponible |
+| Arquitectura | qwen3_5 (segun etiquetas del repositorio); pesos text-only para `mlx-lm` |
+| Parametros totales | 27B (denominacion del modelo; recuento no verificado en el repositorio) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit (MLX); existe variante 8-bit del mismo autor |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (`mlx`, `safetensors`), 15,5 GB en el repo |
-| Modelo base | RadixArk/DaisyRose-27B |
-| Libreria de inferencia | `mlx-lm` (versión recomendada 0.32.2) |
-| Modalidad | Solo texto (la torre de visión del modelo base se omite en la conversión) |
+| Formato de pesos | safetensors (formato MLX), repositorio de 16,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base RadixArk/DaisyRose-27B es un transformer de 27B parámetros de la familia Qwen 3.5, según la etiqueta `qwen3_5` presente en el repositorio. Esta publicación no es un modelo entrenado desde cero, sino una conversión de pesos: Xylolabs ha tomado los pesos de texto del modelo base, los ha convertido al formato MLX y los ha cuantizado a 4 bits. La conversión descarta explícitamente la torre de visión, de modo que el resultado es un modelo estrictamente de texto.
+El repositorio no documenta el entrenamiento del modelo base ni detalles de su arquitectura interna mas alla de la etiqueta `qwen3_5`. Lo que si documenta es el proceso de conversion: pesos de RadixArk/DaisyRose-27B convertidos a MLX y cuantizados a 4 bits, con un aviso legal (`NOTICE`) que indica que Xylolabs realizo la conversion y la cuantizacion.
 
-No hay información disponible sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas del modelo base (decodificación especulativa, atención lineal, etc.). La única métrica de calidad publicada por el autor es la divergencia KL media frente a BF16 y el acuerdo top-1, que se detallan en la sección de rendimiento.
+La innovacion tecnica destacable de esta ficha es la decodificacion especulativa MTP (multi-token prediction) soportada en `oMLX >= 0.8.6rc1` activando `mtp_enabled = true` en la configuracion del modelo. El autor publica ademas una evaluacion de fidelidad de la cuantizacion frente a BF16 mediante divergencia KL media y acuerdo top-1 sobre WikiText-2, un conjunto de chat y texto reservado, y un changelog que registra una mejora sustancial: el 2026-12-02 se reemplazaron los pesos de 4 bits y la KL en WikiText-2 bajo de 0,0440 a 0,0191.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Ejecución local en macOS mediante `mlx-lm`, con comandos `mlx_lm.generate` y `mlx_lm.chat`.
-- Capacidad de razonamiento, código y matemáticas: no documentada en la información disponible.
-- Soporte de tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas (idiomas no disponibles).
-- Capacidades especiales (modo thinking, visión, audio): la visión está explícitamente excluida en esta conversión; no hay información sobre otras.
+- Generacion de texto conversacional, segun la etiqueta `conversational` y el pipeline declarado.
+- El pipeline del repositorio es image-text-to-text, pero la model card especifica que estos pesos son text-only para `mlx-lm`; no hay confirmacion de soporte de vision en esta conversion.
+- Decodificacion especulativa MTP en `oMLX >= 0.8.6rc1`.
+- Ejecucion local en Apple Silicon mediante `mlx-lm` (`mlx_lm.generate`, `mlx_lm.chat`).
+- Tool calling, agentes, razonamiento multi-paso, matemeticas, codigo y capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local en macOS: el modelo puede ejecutarse con `mlx_lm.chat` sobre un Mac con Apple Silicon, gestionando conversaciones multi-turno sin conexión a servicios en la nube, gracias a que los pesos en 4 bits ocupan 15,5 GB y caben en memoria unificada de 24-32 GB.
-- Prototipado de aplicaciones de texto en desarrollo: los desarrolladores pueden integrar el modelo en scripts Python con `mlx-lm` para probar prompts, plantillas y flujos conversacionales antes de pasar a un modelo mayor o a un despliegue en servidor.
-- Generación de texto por lotes en local: uso de `mlx_lm.generate` para tareas de redacción, resumen o transformación de texto en entornos sin GPU dedicada, aprovechando la aceleración de MLX en Apple Silicon.
-- Evaluación comparativa de cuantizaciones: el autor publica métricas KL frente a BF16 para 4-bit y 8-bit, lo que permite usar esta ficha como referencia para decidir entre ambas variantes según el presupuesto de memoria y la tolerancia a pérdida de precisión.
-- Investigación sobre cuantización: el repositorio sirve como caso de estudio de cuantización 4-bit en MLX con métricas de divergencia KL documentadas (0,0191 en WikiText-2), útil para investigar el impacto de la cuantización en modelos de 27B.
-- Uso educativo y de experimentación: al estar bajo Apache 2.0 y ser ejecutable en hardware de consumo Apple, es adecuado para aulas, talleres y experimentos de investigación con presupuesto limitado.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local, el modelo es apto para procesar texto sensible sin enviar datos a terceros.
+- Asistente conversacional local en Mac: el modelo se carga con `mlx_lm.chat` sobre memoria unificada y atiende conversaciones multi-turno sin salida a red, lo que resulta adecuado para entornos con requisitos de privacidad.
+- Prototipado de aplicaciones de chat en Apple Silicon: `mlx_lm.generate` permite integrar el modelo en scripts y notebooks con una dependencia unica (`mlx-lm==0.32.2`), sin necesidad de CUDA.
+- Evaluacion de tecnicas de cuantizacion: el repositorio publica KL y acuerdo top-1 frente a BF16, por lo que sirve como referencia reproducible para comparar 4-bit frente a 8-bit en tareas de texto.
+- Despliegue con servidor local: `omlx serve --model-dir ./models` expone el modelo como servicio y permite activar MTP para reducir la latencia de generacion.
+- Generacion de texto por lotes en estaciones de trabajo con memoria unificada limitada: los 16,0 GB del repositorio permiten cargar el modelo en equipos donde una version de 8 bits (29,08 GB) no cabria.
+- Base para ajuste fino o experimentacion en MLX: al estar en safetensors y con licencia Apache 2.0, los pesos pueden reutilizarse en flujos de trabajo sobre el ecosistema MLX.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de fidelidad de la cuantización frente al modelo en BF16 (divergencia KL media, menor es mejor, y acuerdo top-1) en tres conjuntos: WikiText-2, chat y texto reservado (held-out).
+El autor publica unicamente metricas de fidelidad de cuantizacion frente a BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
 
-| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Held-out KL | Top-1 |
+| Cuantizacion | Tamano | WikiText-2 KL | top-1 | Chat KL | top-1 | Held-out KL | top-1 |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 15,49 GB | 0,019141 | 93,52 % | 0,030330 | 94,82 % | 0,037781 | 93,60 % |
-| Xylolabs MLX 8-bit | 28,58 GB | 0,001034 | 97,89 % | 0,002293 | 98,62 % | 0,001117 | 98,54 % |
+| Xylolabs MLX 4-bit | 16,00 GB | 0,019141 | 93,52 % | 0,030330 | 94,82 % | 0,037781 | 93,60 % |
+| Xylolabs MLX 8-bit | 29,080144 GB | 0,001034 | 97,887 % | 0,002293 | 98,623 % | 0,001117 | 98,539 % |
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks de tareas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: los pesos en 4 bits ocupan 15,49 GB; con overhead de contexto y activaciones, se recomienda al menos 20-24 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: hardware Apple Silicon (M1/M2/M3/M4, especialmente variantes Pro, Max o Ultra con 24 GB o más de memoria unificada). No está pensado para GPU NVIDIA/AMD, ya que el formato es MLX.
-- Cabe en GPU de consumo: sí, en Macs con Apple Silicon y memoria unificada suficiente; no aplica a GPU de consumo NVIDIA en este formato.
-- Opciones de despliegue: `mlx-lm` (versión 0.32.2 recomendada), con `mlx_lm.generate` y `mlx_lm.chat`. No se documentan opciones para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio ocupa 16,0 GB en disco; la carga en memoria requiere al menos esa cantidad mas el overhead de contexto y el runtime de MLX, por lo que se recomienda un minimo de 24 GB de memoria unificada.
+- GPU recomendadas: Apple Silicon con memoria unificada (series M con 24 GB o mas). No aplica a GPU NVIDIA/AMD, ya que el formato es MLX.
+- Cabe en GPU de consumo: si, en equipos Mac con memoria unificada suficiente; no en GPUs de consumo con 16 GB o menos de VRAM dedicada, porque MLX no las soporta.
+- Opciones de despliegue: `mlx-lm` (0.32.2 en los ejemplos), `oMLX >= 0.8.6rc1` con `omlx serve` y `mtp_enabled = true` para decodificacion especulativa.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| Xylolabs/DaisyRose-27B-MLX-4bit | 27B nominales | No disponible | MLX 4-bit, 15,49 GB | Apache 2.0 | Solo texto; KL 0,0191 en WikiText-2 |
-| Xylolabs/DaisyRose-27B-MLX-8bit | 27B nominales | No disponible | MLX 8-bit, 28,58 GB | Apache 2.0 | Solo texto; KL 0,001034 en WikiText-2 |
-| RadixArk/DaisyRose-27B | 27B nominales | No disponible | Pesos originales (BF16) | No disponible | Modelo base; incluye torre de visión |
+| Modelo | Parametros | Contexto | Cuantizacion | Tamano | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Xylolabs/DaisyRose-27B-MLX-4bit | 27B (no verificado) | no disponible | 4-bit MLX | 16,00 GB | Apache 2.0 | Hugging Face, 325 descargas |
+| Xylolabs/DaisyRose-27B-MLX-8bit | 27B (no verificado) | no disponible | 8-bit MLX | 29,08 GB | Apache 2.0 | Hugging Face |
+| RadixArk/DaisyRose-27B | 27B (no verificado) | no disponible | BF16 (modelo base) | no disponible | Apache 2.0 (heredada) | Hugging Face |
 
-No se dispone de información sobre otros modelos comparables de la misma categoría en la documentación proporcionada.
+La comparativa se limita a las tres variantes del mismo modelo base; no hay datos suficientes para comparar con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- La cuantización 4-bit introduce pérdida de precisión medible: divergencia KL de 0,0191 en WikiText-2 y acuerdo top-1 del 93,52 %, frente a 0,001034 y 97,89 % en la variante 8-bit.
-- La torre de visión del modelo base se ha omitido: el modelo no procesa imágenes.
-- No hay información sobre sesgos, idiomas soportados ni comportamiento multilingüe.
-- Riesgo de alucinación: no documentado; al ser un modelo de 27B cuantizado, es esperable un comportamiento similar al del modelo base, pero no hay datos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar el archivo `NOTICE` del repositorio, que documenta la conversión y cuantización realizadas por Xylolabs.
-- El formato MLX limita el despliegue a hardware Apple Silicon; no es directamente portable a GPU NVIDIA sin reconversión.
-- El recuento de parámetros de 27B procede del nombre del modelo y no está verificado; no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- El modelo tiene un uso muy limitado en la comunidad (198 descargas, 0 likes) y no se han publicado benchmarks de tareas, lo que dificulta evaluar su calidad frente a alternativas.
+- La cuantizacion a 4 bits introduce una perdida medible: KL de 0,0191 en WikiText-2 y 93,52 % de acuerdo top-1 frente a BF16, frente a 0,0010 y 97,887 % de la version 8-bit. Para tareas sensibles a la fidelidad, la variante 8-bit es preferible.
+- El pipeline declarado es image-text-to-text, pero la model card indica que los pesos son text-only; no debe asumirse soporte de vision en esta conversion.
+- No se dispone de informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto del modelo base.
+- El recuento de parametros no esta verificado en el repositorio y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- La licencia Apache 2.0 permite uso comercial, pero el aviso `NOTICE` debe respetarse al redistribuir los pesos convertidos.
+- Dependencia de Apple Silicon: no es ejecutable en CUDA sin una conversion adicional a otro formato.
+- El repositorio tiene 325 descargas y 0 likes, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-4bit
+- Hugging Face: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-4bit
 - Modelo base: https://huggingface.co/RadixArk/DaisyRose-27B
 - Variante 8-bit: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-8bit
-- Repositorio MLX: https://github.com/ml-explore/mlx
-- Repositorio de la herramienta de cuantización: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Benchmarks detallados: https://huggingface.co/Xylolabs/DaisyRose-27B-MLX-4bit/blob/main/BENCHMARKS.md
+- Guia de ejecucion: https://modelzoo.xylolabs.com/m/daisyrose-27b-mlx-4bit/
+- Libreria MLX-LM: https://github.com/ml-explore/mlx-lm
+- Repositorio del autor: https://github.com/XylolabsInc/tensix-bfp-gptq

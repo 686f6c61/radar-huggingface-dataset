@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Baphomet-1.0-4B es un modelo multimodal de tipo imagen-texto a texto publicado por el usuario CloudGoat en Hugging Face. No se trata de un entrenamiento desde cero, sino de un *merge* lineal por aritmética de tareas (task arithmetic) construido sobre la base Qwen/Qwen3.5-4B, al que se le suman ocho vectores de tarea extraídos de otros tantos modelos afinados por la comunidad. El resultado conserva la arquitectura original de Qwen3.5, un transformer híbrido con atención lineal y atención completa, y un total de 4.659.865.088 parámetros en bfloat16.
+Baphomet-1.0-4B es un modelo de lenguaje y vision de 4.000 millones de parametros publicado por el usuario CloudGoat en Hugging Face, construido mediante un merge lineal de ocho task-vectors sobre la base `Qwen/Qwen3.5-4B`. No es un entrenamiento desde cero: se trata de un modelo fusionado con la herramienta goatmerge (formato v1.1.0) aplicando Task Arithmetic puro, con un coeficiente de 0,1375 por vector (suma configurada 1,10, con normalizacion y reescalado activados).
 
-El modelo resuelve, en teoría, la agregación de capacidades especializadas (agénticas, de código, de razonamiento y de alineación) en un único checkpoint de 4B, algo relevante para quienes despliegan modelos pequeños en entornos con recursos limitados y quieren cubrir varios dominios sin encadenar varios modelos. La ventana de contexto es notablemente amplia: 262.144 tokens con RoPE intercalado M-RoPE, lo que lo sitúa por encima de muchos modelos de su tamaño.
+El modelo hereda la arquitectura `Qwen3_5ForConditionalGeneration` de Qwen3.5-4B: 32 capas de texto, atencion hibrida con patron repetido de 3 capas de atencion lineal seguidas de 1 capa de atencion completa, GQA (16 cabezas de consulta y 4 de clave/valor), ventana de contexto de 262.144 tokens y un codificador de vision de 24 capas con patch de 16. Su interes practico reside en que combina, en un unico checkpoint de ~8,9 GB en bfloat16, contribuciones de modelos comunitarios especializados en agentes, codigo, razonamiento y vision, manteniendo la licencia Apache 2.0 y un pipeline `image-text-to-text`.
 
-La relevancia es sobre todo metodológica: el autor documenta de forma reproducible la receta de merge (herramienta goatmerge, coeficientes, huellas de los modelos origen) y publica pesos en safetensors y una cuantización GGUF Q8_0. Sin embargo, el propio autor advierte de que no ha realizado ninguna evaluación cuantitativa y no reclama mejoras de rendimiento ni herencia de capacidades concretas, por lo que debe tratarse como un artefacto experimental.
+Es relevante porque ejemplifica una tendencia creciente en el ecosistema open source: modelos derivados por fusion de pesos en lugar de por reentrenamiento, con trazabilidad completa del proceso (fingerprint de la base, lista de task-vectors y receta YAML reproducible). El autor advierte explicitamente de que no reclama mejoras de rendimiento ni herencia garantizada de capacidades.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3_5ForConditionalGeneration (transformer híbrido con atención lineal y atención completa, más torre de visión) |
-| Parametros totales | 4.659.865.088 |
+| Arquitectura | `Qwen3_5ForConditionalGeneration` (transformer hibrido con atencion lineal y atencion completa, mas codificador de vision) |
+| Parametros totales | 4B (segun el nombre del modelo; el recuento de parametros del repo figura como no verificado) |
 | Parametros activos | no disponible (no es un modelo MoE) |
-| Longitud de contexto | 262.144 tokens (RoPE theta = 10.000.000, M-RoPE intercalado) |
-| Tipos de cuantizacion | bfloat16 (safetensors) y GGUF Q8_0 |
-| Idiomas soportados | inglés (declarado en la model card) |
+| Longitud de contexto | 262.144 tokens (RoPE theta 10.000.000, M-RoPE intercalado) |
+| Tipos de cuantizacion | bfloat16 (safetensors) y Q8_0 (GGUF) |
+| Idiomas soportados | ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (10 shards, bf16) y GGUF (Q8_0, 4,2 GB) |
+| Formato de pesos | safetensors (10 shards, ~8,9 GB) y GGUF Q8_0 (4,2 GB) |
+
+Detalles adicionales de configuracion: 32 capas de texto, hidden size 2560, 16 cabezas de consulta y 4 de clave/valor (GQA), head_dim 256, FFN con intermediate 9216 y activacion SiLU, `tie_word_embeddings: true`, vocabulario de 248.320 tokens con `Qwen2Tokenizer` (BPE). El codificador de vision tiene hidden size 1024, 24 capas, patch_size 16, spatial_merge_size 2 y temporal_patch_size 2. Tokens especiales incluyen etiquetas think, `<tool_call>`, `<|vision_start|>`, `<|vision_end|>`, `<|image_pad|>` y `<|video_pad|>`.
 
 ## Arquitectura y entrenamiento
 
-El modelo no se ha entrenado: es el resultado de una combinación lineal de vectores de tarea sobre los pesos de Qwen/Qwen3.5-4B, siguiendo la fórmula W_merged = W_base + Σ αᵢ · Tᵢ, con αᵢ = 0,1375 para cada uno de los ocho vectores (suma bruta 1,10, con normalización y reescalado activados en la herramienta goatmerge v1.1.0). Los vectores de tarea se extrajeron como diferencia entre cada modelo donante y la base, y los donantes son: InternScience/Agents-A1-4B, Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B, empero-ai/Qwen3.8-4B-Distill, Jackrong/Qwopus3.5-4B-Coder, Jackrong/Qwopus3.5-4B-v3, BAAI/AREX-Turbo, TokenRhythm/NeoHorse-1-4B (con conversión de claves de `model.*` a `model.language_model.*`) y allenai/tmax-4b. El autor cita un artículo de 2025 (hitit et al., arXiv:2603.09938) según el cual la aritmética de tareas pura es el único método de merge que mejora de forma consistente en modelos "in-the-wild".
+La arquitectura subyacente es la de Qwen3.5-4B, un transformer multimodal con atencion hibrida: cada bloque de cuatro capas combina tres capas de atencion lineal (eficientes en memoria y computo para contextos largos) con una capa de atencion completa. El modelo combina un tronco de texto de 32 capas con un codificador de vision de 24 capas que procesa imagenes y video mediante patches de 16x16 con fusion espacial y temporal. El contexto de 262.144 tokens se soporta con RoPE de theta 10.000.000 y M-RoPE intercalado, lo que permite manejar entradas multimodales de gran longitud.
 
-La arquitectura subyacente es la de Qwen3.5-4B: 32 capas de texto con hidden size 2560, 16 cabezas de consulta y 4 de clave/valor (GQA) con head_dim 256, y un patrón repetido de tres capas de atención lineal seguidas de una de atención completa. El FFN tiene dimensión intermedia 9216 con activación SiLU y embeddings atados. El vocabulario es de 248.320 tokens con tokenizador Qwen2 (BPE). La torre de visión tiene hidden size 1024, 24 capas, patch_size 16, spatial_merge_size 2 y temporal_patch_size 2, con procesador Qwen3VLProcessor. El chat template incluye tokens especiales para visión, vídeo, modo de razonamiento (`<think>`) y llamadas a herramientas (`<tool_call>`).
+No hay entrenamiento adicional en este modelo. El proceso es un merge lineal de pesos: `W_merged = W_base + Σ αᵢ · Tᵢ`, donde cada `Tᵢ = W_donor − W_base` se extrae de un modelo donante y `αᵢ = 0,1375` para los ocho vectores. Los donantes registrados en `goatmerge.json` son `InternScience/Agents-A1-4B`, `Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B`, `empero-ai/Qwen3.8-4B-Distill`, `Jackrong/Qwopus3.5-4B-Coder`, `Jackrong/Qwopus3.5-4B-v3`, `BAAI/AREX-Turbo`, `NeoHorse-1-4B-Aligned` (claves convertidas desde `TokenRhythm/NeoHorse-1-4B`) y `allenai/tmax-4b`. La fusion se realizo con `density=1.0`, `normalize=true`, `rescale=true`, chunks de 8.388.608 elementos y `drop_caches=true`. El autor cita un paper de 2025 (hitit et al., arXiv:2603.09938) segun el cual el Task Arithmetic puro es el unico metodo de merge que mejora de forma consistente en modelos "in-the-wild". No se documenta RLHF, DPO ni datos de entrenamiento propios.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno en inglés.
-- Procesamiento de imagen y texto combinados (pipeline image-text-to-text), con soporte de tokens de imagen y vídeo en el template.
-- Modo de razonamiento explícito mediante el token `<think>`, heredado del template de Qwen3.5.
-- Llamada a herramientas y function calling mediante `<tool_call>`, lo que habilita flujos agénticos.
-- Capacidades de código y matemáticas potencialmente incorporadas por los donantes Qwopus3.5-4B-Coder y Qwen3.8-4B-Distill, aunque el autor no garantiza su herencia.
-- Contexto largo de hasta 262.144 tokens para documentos extensos o historiales de conversación prolongados.
-- Capacidades multilingües: no disponibles; la model card solo declara inglés.
+- Generacion de texto conversacional en ingles, con plantilla de chat (`chat_template.jinja`) y tokens especiales de rol.
+- Procesamiento de imagen y video como entrada (`image-text-to-text`), con tokens `<|image_pad|>` y `<|video_pad|>`.
+- Razonamiento con modo de pensamiento: la configuracion incluye etiquetas think, lo que sugiere soporte de cadenas de razonamiento explicitas.
+- Soporte de tool calling / function calling mediante el token `<tool_call>`.
+- Capacidades de agente y razonamiento multi-paso, heredadas del donante `Agents-A1-4B`.
+- Generacion de codigo, heredada de los donantes `Qwopus3.5-4B-Coder` y `Qwopus3.5-4B-v3`.
+- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos o conversaciones multi-turno largas.
+- Capacidades multilingues: no disponibles; el modelo declara solo ingles.
 
 ## Casos de uso
 
-- Asistente conversacional con imágenes: el modelo acepta entradas de imagen y texto en el mismo turno, por lo que puede usarse para describir capturas, responder preguntas sobre diagramas o extraer información de documentos escaneados, aprovechando la torre de visión y el procesador Qwen3VL.
-- Análisis de documentos largos: con 262.144 tokens de contexto puede ingerir contratos, informes o bases de código completas en una sola pasada, algo poco habitual en modelos de 4B.
-- Automatización agéntica con tool calling: el template incluye `<tool_call>`, de modo que puede integrarse en orquestadores de agentes que necesiten invocar APIs, consultar bases de datos o ejecutar búsquedas encadenadas.
-- Asistencia de programación en local: los donantes incluyen un modelo específico de código (Qwopus3.5-4B-Coder), por lo que puede emplearse para autocompletado, explicación de funciones o generación de tests en entornos de desarrollo con GPU de consumo.
-- Despliegue en edge o en portátil: la cuantización GGUF Q8_0 de 4,2 GB permite ejecutarlo con llama.cpp u Ollama en equipos con 8-12 GB de VRAM o incluso en CPU, útil para prototipos sin infraestructura cloud.
-- Razonamiento paso a paso en modo thinking: para tareas de matemáticas o lógica donde convenga separar la cadena de razonamiento de la respuesta final, usando el token `<think>` del template.
-- Experimentación en investigación sobre merging: al publicar la receta completa y la procedencia, sirve como caso de estudio reproducible para evaluar aritmética de tareas en modelos multimodales pequeños.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 262.144 tokens, lo que permite mantener el historial completo de una sesion larga sin truncar. Su plantilla de chat y tokens de rol facilitan la integracion en pipelines conversacionales.
+- Generacion de codigo asistida: al incorporar task-vectors de modelos especializados en codigo (`Qwopus3.5-4B-Coder`, `Qwopus3.5-4B-v3`), puede usarse como asistente de programacion en IDE o en revision de pull requests, aunque el autor no garantiza la herencia de esas capacidades.
+- Agentes autonomos con tool calling: el soporte de `<tool_call>` y el linaje de `Agents-A1-4B` lo hacen candidato para orquestacion de herramientas en flujos multi-paso, como consulta de APIs o ejecucion de tareas encadenadas.
+- Analisis de documentos con imagenes: el pipeline `image-text-to-text` y el codificador de vision permiten extraer informacion de capturas, diagramas o documentos escaneados junto con texto, por ejemplo en tareas de extraccion estructurada.
+- Procesamiento de video de corta duracion: los tokens `<|video_pad|>` y el `temporal_patch_size` de 2 habilitan tareas de descripcion o resumen de clips, aunque no se documentan resultados especificos.
+- Razonamiento sobre contextos extensos: con 262.144 tokens de ventana, es adecuado para resumen de libros tecnicos, analisis de repositorios completos o comparacion de contratos legales largos.
+- Despliegue en entornos con recursos limitados: la version GGUF Q8_0 de 4,2 GB permite ejecucion local en GPU de consumo mediante llama.cpp u Ollama, lo que facilita prototipado y demos sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor declara explícitamente que no ha realizado ninguna evaluación cuantitativa y que no reclama mejoras de rendimiento.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor menciona una evaluacion propia de muestra pequena en la seccion 6 de la model card, pero no se incluyen cifras en la informacion proporcionada y el propio autor advierte de que es indicativa y no ha sido replicada de forma independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bfloat16: en torno a 9,3 GB solo para pesos, más overhead de activaciones y caché KV; se recomienda un mínimo de 16 GB para contexto moderado y bastante más para contextos cercanos a 262.144 tokens.
-- VRAM estimada con GGUF Q8_0: aproximadamente 4,2 GB de pesos; cabe en GPUs de 8 GB con contexto corto.
-- GPUs recomendadas: A100 40/80 GB o H100 para contexto completo y serving concurrente; RTX 4090 (24 GB) para bf16 con contexto largo; RTX 3090/4080 (16-24 GB) para bf16 con contexto moderado.
-- GPU de consumo: sí, en tarjetas de 8-12 GB usando la cuantización Q8_0; en CPU es viable con llama.cpp aunque con throughput bajo.
-- Opciones de despliegue: transformers con `AutoModelForVision2Seq` y `trust_remote_code=True`; llama.cpp para el GGUF; Ollama si se importa el GGUF; vLLM y TGI no están confirmados para esta arquitectura híbrida con visión en la información disponible.
-- Latencia y throughput: no disponibles; no se han publicado mediciones.
+- VRAM estimada para inferencia: aproximadamente 9-10 GB en bfloat16 (pesos de ~8,9 GB mas overhead de activaciones y KV cache); alrededor de 4,5-5,5 GB con la cuantizacion Q8_0 de 4,2 GB.
+- GPU recomendadas: A100 40GB, H100, L40S o RTX A6000 para bfloat16 con contexto largo; para Q8_0 bastan GPU de consumo de 8-12 GB.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas para Q8_0 (RTX 3060 12GB, RTX 4060 Ti 16GB, RTX 4070, RTX 4090). En bfloat16 requiere al menos 12 GB, por lo que una RTX 4090 o 3090 es el minimo comodo.
+- Opciones de despliegue: transformers (`AutoModelForVision2Seq` y `AutoProcessor`, con `trust_remote_code=True`), llama.cpp y Ollama mediante el GGUF Q8_0. No se documenta soporte explicito de vLLM o TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Evaluación publicada |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Baphomet-1.0-4B | 4,66B | 262.144 | imagen-texto a texto | Apache 2.0 | ninguna (según el autor) |
-| Qwen/Qwen3.5-4B (base) | ~4B | 262.144 | imagen-texto a texto | no disponible en la información | no disponible en la información |
-| InternScience/Agents-A1-4B | ~4B | no disponible | texto (donante) | no disponible en la información | no disponible en la información |
-| allenai/tmax-4b | ~4B | no disponible | texto (donante) | no disponible en la información | no disponible en la información |
+| Baphomet-1.0-4B | 4B | 262.144 | Texto + imagen/video | Apache 2.0 | Hugging Face (safetensors + GGUF) |
+| Qwen/Qwen3.5-4B (base) | 4B | 262.144 | Texto + imagen/video | Apache 2.0 | Hugging Face |
+| InternScience/Agents-A1-4B | 4B | no disponible | Texto | no disponible | Hugging Face |
+| Jackrong/Qwopus3.5-4B-Coder | 4B | no disponible | Texto | no disponible | Hugging Face |
 
-La comparación relevante es contra la base Qwen3.5-4B: Baphomet añade los deltas de ocho fine-tunes pero no documenta ninguna ganancia medible, por lo que la elección entre ambos debería basarse en evaluación propia. Los demás modelos de la tabla son donantes del merge y no alternativas directas de despliegue.
+La comparativa directa con los donantes es la mas relevante: Baphomet-1.0-4B es una mezcla de ocho de ellos sobre Qwen3.5-4B, por lo que hereda la arquitectura y el contexto de la base, pero no se dispone de datos de rendimiento que permitan afirmar que supere a ninguno de ellos en tareas concretas. Frente a la base Qwen3.5-4B, la diferencia es la incorporacion de task-vectors especializados; frente a los donantes individuales, la diferencia es la cobertura multi-dominio a costa de diluir cada contribucion (coeficiente 0,1375 por vector).
 
 ## Limitaciones y advertencias
 
-- Ausencia total de evaluación: el autor no ha medido rendimiento, por lo que no hay evidencia de que el merge mejore a la base ni de que las capacidades de los donantes se conserven.
-- Riesgo de degradación por interferencia de vectores: sumar ocho vectores con coeficiente 0,1375 (suma 1,10 antes de normalizar) puede producir interferencias entre direcciones de tarea y degradar capacidades que la base tenía intactas.
-- Idiomas: solo se declara inglés; no hay garantía de comportamiento correcto en castellano ni en otros idiomas.
-- Sesgos: no disponibles; no se documenta ninguna evaluación de sesgos ni de seguridad.
-- Alucinación: sin datos de evaluación, el riesgo es desconocido y probablemente comparable o superior al de la base por la mezcla de pesos.
-- Licencia Apache 2.0 declarada, pero la procedencia de ocho modelos donantes con licencias posiblemente distintas no se detalla; conviene verificar la compatibilidad antes de un uso comercial.
-- Adopción nula: 0 descargas y 0 likes en el momento de la consulta, sin issues ni validación de la comunidad.
-- Soporte de tooling incierto: la arquitectura híbrida con visión puede no estar soportada por vLLM o TGI; el GGUF Q8_0 es la vía más segura para producción ligera.
-- El nombre del repositorio de la herramienta aparece con dos grafías en la model card (`CroudGoat` y `CloudGoat`), lo que puede complicar la reproducción exacta del merge.
+- El autor declara explicitamente que no reclama mejoras de rendimiento ni herencia de capacidades especificas; el merge es una hipotesis de trabajo, no un resultado validado.
+- La evaluacion reportada es de muestra pequena, ejecutada por el autor y no replicada de forma independiente.
+- Solo soporta ingles (`en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni de tasas de alucinacion; al ser un merge de pesos, los comportamientos de los donantes pueden interferir entre si.
+- Sesgos conocidos: no documentados, pero al derivar de modelos comunitarios de Qwen3.5-4B y de donantes no auditados, los sesgos de esos modelos pueden persistir o amplificarse.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos donantes por si impusieran restricciones adicionales; no se documentan en la informacion disponible.
+- El recuento de parametros del repositorio figura como no verificado; el tamano de 4B proviene del nombre del modelo.
+- La conversion de claves de `NeoHorse-1-4B` (de `model.*` a `model.language_model.*`) es un paso manual documentado que puede introducir discrepancias si se reproduce el merge sin seguir la receta exacta.
+- El contexto de 262.144 tokens es el maximo de la arquitectura base; el rendimiento efectivo en contextos muy largos no esta medido en este modelo fusionado.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/CloudGoat/Baphomet-1.0-4B
-- Herramienta de merge goatmerge: https://github.com/CroudGoat/GoatMerge
-- Artículo citado sobre merging (hitit et al., 2025): https://arxiv.org/pdf/2603.09938
-- Referencia adicional citada en los tags: arXiv:2511.21437 (https://arxiv.org/abs/2511.21437)
+- Hugging Face: https://huggingface.co/CloudGoat/Baphomet-1.0-4B
+- Repositorio de la herramienta de merge (goatmerge): https://github.com/CroudGoat/GoatMerge
+- Paper citado sobre model merging (hitit et al., 2025): https://arxiv.org/pdf/2603.09938
+- Paper adicional referenciado en los tags: arXiv:2511.21437 (https://arxiv.org/abs/2511.21437)
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
 - Donante Agents-A1-4B: https://huggingface.co/InternScience/Agents-A1-4B
-- Donante DeepSeek-V4-Pro-Qwen3.5-4B: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B
-- Donante Qwen3.8-4B-Distill: https://huggingface.co/empero-ai/Qwen3.8-4B-Distill
 - Donante Qwopus3.5-4B-Coder: https://huggingface.co/Jackrong/Qwopus3.5-4B-Coder
 - Donante Qwopus3.5-4B-v3: https://huggingface.co/Jackrong/Qwopus3.5-4B-v3
+- Donante DeepSeek-V4-Pro-Qwen3.5-4B: https://huggingface.co/Jackrong/DeepSeek-V4-Pro-Qwen3.5-4B
+- Donante Qwen3.8-4B-Distill: https://huggingface.co/empero-ai/Qwen3.8-4B-Distill
 - Donante AREX-Turbo: https://huggingface.co/BAAI/AREX-Turbo
-- Donante NeoHorse-1-4B: https://huggingface.co/TokenRhythm/NeoHorse-1-4B-GGUF
+- Donante NeoHorse-1-4B-GGUF: https://huggingface.co/TokenRhythm/NeoHorse-1-4B-GGUF
 - Donante tmax-4b: https://huggingface.co/allenai/tmax-4b

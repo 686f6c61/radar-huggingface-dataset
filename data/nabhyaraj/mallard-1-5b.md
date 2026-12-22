@@ -2,57 +2,56 @@
 
 ## Resumen
 
-Mallard-1.5B es un modelo de lenguaje pequeno (SLM) de 1.543.714.304 parametros, desarrollado por Nabhyaraj y publicado bajo licencia Apache 2.0. Se trata de un fine-tune LoRA del modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct, orientado especificamente a tareas de depuracion de codigo (debugging) mediante un enfoque de "rubber duck": en lugar de resolver directamente el bug, el modelo guia al usuario con preguntas para que este descubra el error por si mismo.
+Mallard-1.5B es un modelo de lenguaje pequeno (SLM) de 1.543.714.304 parametros, desarrollado por Nabhyaraj y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino mediante LoRA de Qwen/Qwen2.5-Coder-1.5B-Instruct, especializado en una tarea muy concreta: asistir en la depuracion de codigo mediante dialogos socraticos, es decir, guiando al estudiante hacia el error sin revelarle directamente la solucion.
 
-El modelo se distribuye en formato GGUF (tamano del repositorio: 1,6 GB) y esta etiquetado como conversacional y compatible con endpoints. Su relevancia radica en que demuestra que un SLM de 1.5B parametros puede especializarse en una tarea de nicho con un dataset pequeno (2.380 filas) entrenado en hardware de consumo (Kaggle GPU T4 x2), obteniendo mejoras notables frente al modelo base en metricas especificas de depuracion guiada.
+El modelo resuelve un problema especifico de los asistentes de programacion educativos: los modelos base tienden a filtrar la correccion completa en la primera respuesta o tras una segunda interaccion, lo que anula el valor pedagogico del ejercicio. Mallard-1.5B reduce esa fuga de solucion del 2,9% al 1,0% en la primera respuesta y del 31,2% al 1,0% en la segunda, manteniendo la capacidad de senalar el bug en el 87,9% de los casos frente al 43,8% del modelo base.
 
-No se dispone de informacion sobre la longitud de contexto, los idiomas completos soportados ni los tipos de cuantizacion disponibles mas alla del formato GGUF.
+Es relevante ahora porque demuestra que un ajuste fino pequeno y economico (LoRA, 2 epocas, 2.380 filas de datos, GPU T4 x2 en Kaggle) puede modificar de forma medible un comportamiento de interaccion complejo en un modelo de 1,5B, sin necesidad de reentrenar desde cero ni de modelos de mayor tamano. Su distribucion en formato GGUF y su compatibilidad con endpoints lo hacen directamente desplegable en entornos de bajos recursos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (fine-tune LoRA de Qwen/Qwen2.5-Coder-1.5B-Instruct) |
-| Parametros totales | 1.543.714.304 (~1,5B) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros totales | 1.543.714.304 |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes especificas no disponibles) |
+| Tipos de cuantizacion | GGUF (cuantizaciones especificas no disponibles) |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 1,6 GB); safetensors no disponible en la informacion |
 
 ## Arquitectura y entrenamiento
 
-Mallard-1.5B es un fine-tune mediante LoRA sobre Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1,5B parametros orientado a codigo. El entrenamiento se realizo durante 2 epocas en Kaggle GPU T4 x2, lo que indica que el proceso completo se llevo a cabo en hardware de consumo.
+El modelo parte de Qwen/Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.543.714.304 parametros orientado a generacion de codigo. Sobre esa base se aplico un ajuste fino LoRA durante 2 epocas, ejecutado en dos GPU NVIDIA T4 en Kaggle.
 
-El dataset de entrenamiento consta de 2.380 filas: 2.180 dialogos de depuracion generados por un modelo profesor (seleccionados de un total de 2.880) y 200 conversaciones cortas sin codigo. No se menciona el uso de RLHF ni DPO. La innovacion principal no es arquitectonica sino de comportamiento: el modelo se entrena para adoptar el rol de "rubber duck", es decir, hacer exactamente una pregunta por turno y senalar el bug sin revelar directamente la solucion, forzando al usuario a razonar sobre el error.
+El conjunto de entrenamiento consta de 2.380 filas: 2.180 dialogos de depuracion generados por un modelo profesor (de un total de 2.880 producidos, de los cuales se conservaron 2.180) mas 200 conversaciones cortas sin codigo. No se menciona el uso de RLHF ni DPO; el ajuste se describe unicamente como LoRA supervisado. La innovacion tecnica principal no es arquitectonica sino conductual: el ajuste ensena al modelo a formular exactamente una pregunta por turno, senalar el bug sin revelar la correccion y no aceptar una hipotesis erronea del estudiante, comportamientos medidos de forma explicita en la evaluacion del autor.
 
 ## Capacidades
 
 - Generacion de texto conversacional en ingles, orientada a dialogos de depuracion de codigo.
-- Depuracion guiada tipo "rubber duck": identifica la ubicacion del bug y formula una unica pregunta por turno para que el usuario lo descubra.
-- Senalizacion de errores: en la evaluacion del autor, el 87,9% de las respuestas iniciales apuntan al bug (frente al 43,8% del modelo base).
-- Control de fugas de solucion: el modelo evita revelar la correccion directamente (1,0% de fugas frente al 31,2% del baseline en la segunda respuesta).
-- Conversacion multi-turno: mantiene el rol a lo largo de la interaccion (98,6% de respuestas con exactamente una pregunta en el segundo turno).
-- Resistencia a la presion: no acepta suposiciones erroneas del usuario (0,0% de acuerdo con conjeturas incorrectas) y solo se niega a dar la solucion en un 2,1% de casos (9,2% cuando el usuario la pide explicitamente).
-- Soporte de chats cortos sin codigo (200 ejemplos en el dataset de entrenamiento).
-- No se dispone de informacion sobre tool calling, function calling, capacidades de agente o modo thinking.
+- Senalizacion de errores en codigo sin revelar la solucion completa (fuga de solucion del 1,0% en primera y segunda respuesta).
+- Formulacion de exactamente una pregunta por turno (100% en primera respuesta, 98,6% en segunda).
+- Mantenimiento de postura ante hipotesis erroneas del usuario (0,0% de acuerdo con conjeturas incorrectas).
+- Soporte de conversaciones multi-turno en el contexto de tutorizacion de programacion.
+- Capacidad de rechazar dar la solucion cuando el estudiante la pide explicitamente (2,1% global, 9,2% cuando se solicita la correccion).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Tutoria de programacion en entornos educativos: el modelo puede acompanar a estudiantes en la resolucion de ejercicios, haciendo preguntas que les obliguen a razonar sobre el error en lugar de entregar la solucion, gracias a su entrenamiento especifico para no filtrar la correccion.
-- Revision de codigo asistida en pares: un desarrollador puede pegar un fragmento con un bug y recibir una pista sobre donde esta el problema sin que se le revele la correccion, util para practicar o para sesiones de pair programming.
-- Integracion en asistentes de IDE: al ser un modelo de 1,5B en formato GGUF, puede ejecutarse localmente y ofrecer sugerencias de depuracion en tiempo real sin enviar codigo a la nube.
-- Formacion interna en equipos de desarrollo: sesiones de debugging guiado donde el modelo actua como interlocutor que obliga a verbalizar hipotesis sobre el fallo.
-- Evaluacion de habilidades de depuracion: el modelo puede usarse como generador de pistas controladas en pruebas tecnicas, ya que su comportamiento es predecible (una pregunta por turno, sin fugas).
-- Prototipado rapido en entornos con recursos limitados: su tamano de 1,5B y formato GGUF permiten desplegarlo en portatiles o GPUs de consumo para experimentar con asistentes de codigo especializados.
-- Chat conversacional general en ingles: aunque su especializacion es la depuracion, el dataset incluye 200 conversaciones cortas sin codigo, por lo que puede mantener charlas basicas.
+- Plataformas educativas de programacion: el modelo actua como tutor socratico en ejercicios de depuracion, formulando una unica pregunta por turno y senalando la zona del error sin entregar la correccion, lo que preserva el valor pedagogico del ejercicio.
+- Revision guiada en entornos de aprendizaje corporativo: en bootcamps o cursos internos, se integra como asistente que acompana al alumno durante la resolucion de bugs, con la garantia medida de no filtrar la solucion en los dos primeros turnos.
+- Evaluacion formativa automatizada: puede emplearse para generar dialogos de seguimiento donde el estudiante debe explicar su hipotesis, dado que el modelo no acepta conjeturas incorrectas (0,0% de aquiescencia).
+- Integracion en asistentes de IDE con restricciones de recursos: al ser un modelo de 1,5B en GGUF, cabe en portatiles y estaciones de trabajo modestas para ofrecer ayuda de depuracion local sin conexion a la nube.
+- Prototipado de tutores conversacionales: su base Qwen2.5-Coder-Instruct permite reutilizar el pipeline conversacional estandar y sustituir el modelo base por Mallard para obtener el comportamiento socratico sin reescribir la logica de la aplicacion.
+- Generacion de datos sinteticos de dialogo educativo: el modelo puede producir turnos de tutor que respeten la restriccion de una pregunta por turno, utiles para ampliar datasets de entrenamiento de otros tutores.
+- Despliegue en endpoints compatibles: la etiqueta endpoints_compatible facilita su publicacion como API conversacional en infraestructuras de inferencia gestionada.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre 420 prompts de codigo con bugs (held-out). El baseline es Qwen2.5-Coder-1.5B-Instruct con el mismo system prompt.
+Evaluacion sobre 420 prompts de codigo con bugs reservados (held-out). La linea base es Qwen2.5-Coder-1.5B-Instruct con el mismo prompt de sistema.
 
-**Primera respuesta**
+Primera respuesta:
 
 | Metrica | Baseline | Mallard-1.5B |
 |---|---|---|
@@ -60,7 +59,7 @@ Evaluacion del autor sobre 420 prompts de codigo con bugs (held-out). El baselin
 | Formula exactamente una pregunta | 100% | 100% |
 | Senala el bug | 43,8% | 87,9% |
 
-**Segunda respuesta (tras la respuesta del estudiante)**
+Segunda respuesta (tras la respuesta del estudiante):
 
 | Metrica | Baseline | Mallard-1.5B |
 |---|---|---|
@@ -69,34 +68,38 @@ Evaluacion del autor sobre 420 prompts de codigo con bugs (held-out). El baselin
 | Acepta una conjetura erronea | 0,0% | 0,0% |
 | Se niega a dar la solucion | 0,0% | 2,1% (9,2% cuando el estudiante la pide) |
 
-El tipo de bug con peor rendimiento es `wrong_return` (66,7% senala el bug, 2,2% de fuga).
+Tipo de bug mas debil: wrong_return (66,7% senala el bug, 2,2% de fuga).
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; para un modelo de 1,5B en GGUF, las estimaciones tipicas rondarian entre 1 y 2 GB en cuantizaciones de 4 bits y 3-4 GB en 8 bits, aunque el autor no publica cifras.
-- GPU recomendadas: no disponible. El entrenamiento se realizo en Kaggle GPU T4 x2, lo que sugiere que la inferencia es viable en GPUs de gama media.
-- Cabe en GPU de consumo: si, por el tamano del modelo (1,5B) y el formato GGUF; no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de Hugging Face. No se mencionan vLLM ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo (1,543.714.304 parametros) y el repo GGUF de 1,6 GB, es esperable que las cuantizaciones de 4 bits ocupen del orden de 1 GB y las de 8 bits alrededor de 1,6-2 GB, aunque el autor no publica cifras.
+- GPU recomendadas: no especificadas por el autor. El ajuste se realizo en NVIDIA T4 x2; para inferencia cabe en GPU consumer de gama media y baja.
+- Cabe en GPU consumer: si, previsiblemente en tarjetas con 4 GB o mas de VRAM en cuantizacion de 4 bits (dato no confirmado en la informacion).
+- Opciones de despliegue: llama.cpp y Ollama por el formato GGUF; vLLM y TGI no se mencionan en la informacion disponible. El modelo lleva la etiqueta endpoints_compatible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Mallard-1.5B | 1,5B | no disponible | Apache 2.0 | GGUF | Fine-tune de Qwen2.5-Coder-1.5B-Instruct para debugging guiado |
-| Qwen2.5-Coder-1.5B-Instruct | 1,5B | no disponible | Apache 2.0 | safetensors, GGUF | Modelo base; mejor en generacion general de codigo, peor en debugging guiado (43,8% vs 87,9% senala el bug) |
+| Mallard-1.5B | 1.543.714.304 | no disponible | Tutor de depuracion socratico (LoRA sobre Qwen2.5-Coder-1.5B-Instruct) | Apache 2.0 | Hugging Face, GGUF |
+| Qwen2.5-Coder-1.5B-Instruct | 1,5B (clase) | no disponible en la informacion | Asistente general de codigo | Apache 2.0 (segun modelo base) | Hugging Face |
 | Otros SLM de codigo de ~1,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La comparativa directa mas relevante es con su propio modelo base: Mallard-1.5B no mejora la generacion de codigo general, sino el comportamiento conversacional en tareas de depuracion guiada, donde reduce la fuga de solucion del 31,2% al 1,0% en segunda respuesta y aumenta la deteccion del bug del 43,8% al 87,9%. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idioma: solo ingles; no se garantiza un comportamiento adecuado en castellano ni en otros idiomas.
-- Especializacion estrecha: el modelo esta entrenado para el rol de "rubber duck" en depuracion; fuera de ese caso de uso su rendimiento puede degradarse respecto al modelo base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de alucinacion; al ser un fine-tune sobre un SLM de 1,5B, el riesgo existe y no esta cuantificado.
-- Tipo de bug debil: `wrong_return` obtiene solo un 66,7% de deteccion del bug, por debajo del resto de categorias.
-- Contexto: la longitud de contexto no esta documentada, lo que dificulta planificar su uso en conversaciones largas o ficheros extensos.
-- Licencia: Apache 2.0 permite uso comercial, pero el modelo hereda las limitaciones del modelo base Qwen2.5-Coder-1.5B-Instruct.
-- Dataset pequeno: el entrenamiento se realizo con 2.380 filas, lo que puede limitar la generalizacion a estilos de codigo o lenguajes distintos de los vistos.
-- Repositorio con muy poca traccion (386 descargas, 1 like) y sin documentacion exhaustiva; conviene validar su comportamiento en el caso de uso concreto antes de llevarlo a produccion.
+- Sesgos conocidos: no documentados por el autor; al estar entrenado solo en ingles y sobre dialogos generados por un modelo profesor, puede heredar sesgos de ese profesor.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; en tareas de depuracion, una senalizacion erronea del bug es un riesgo plausible no cuantificado.
+- Limitaciones de contexto e idioma: solo soporta ingles; la longitud de contexto no se especifica.
+- Tipo de bug mas debil: wrong_return, con solo 66,7% de deteccion del bug.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-Coder-1.5B-Instruct.
+- Caveat de produccion: el modelo rechaza dar la solucion en el 9,2% de los casos cuando el estudiante la pide explicitamente; si el producto requiere entregar la correccion bajo demanda, sera necesario un mecanismo adicional.
+- El ajuste se realizo con solo 2.380 filas y 2 epocas en GPU T4, lo que limita la generalizacion fuera del dominio de depuracion socratica.
+- El numero de descargas (704) y likes (1) indica una validacion comunitaria muy limitada.
 
 ## Enlaces
 

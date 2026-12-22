@@ -2,96 +2,92 @@
 
 ## Resumen
 
-Qwen3-1.7B-Distilled-30B-A3B es un modelo de lenguaje causal de 1.700 millones de parametros (2.031.739.904 parametros exactos segun los metadatos del Hub) desarrollado por reaperdoesntknow / Convergent Intelligence LLC: Research Division. Se trata de un ajuste fino del modelo base Qwen/Qwen3-1.7B destilado a partir del profesor Qwen/Qwen3-30B-A3B-Instruct-2507 sobre 6.122 muestras de chain-of-thought de ambito STEM (fisica, algebra lineal, electromagnetismo, biologia molecular, fisiologia, mecanica clasica, ecuaciones diferenciales, ingenieria y matematicas). El objetivo es transferir capacidad de razonamiento estructurado y demostraciones a un modelo pequeno apto para entornos edge.
+Qwen3-1.7B-Distilled-30B-A3B es un modelo de lenguaje causal de 1.700 millones de parametros desarrollado por reaperdoesntknow (Convergent Intelligence LLC: Research Division) y publicado en Hugging Face. Se trata de un ajuste fino por destilacion de conocimiento del modelo base Qwen/Qwen3-1.7B, que actua como estudiante, tomando como profesor a Qwen/Qwen3-30B-A3B-Instruct-2507. El objetivo es trasladar capacidades de razonamiento STEM (matematicas, fisica, ingenieria, biologia) a un modelo pequeno apto para entornos con recursos limitados.
 
-La relevancia tecnica del modelo reside en su metodologia de destilacion, denominada "discrepancy-informed knowledge distillation" (DISC v3), que no trata todos los tokens por igual: detecta "pivotes de razonamiento" mediante picos locales en la divergencia KL profesor-alumno y amplifica el peso de destilacion en esos tokens. Ademas, aplica suavizado sobre tokens del alumno con entropia anomala y monitoriza la "energia de discrepancia" como regularizador estructural. El resultado es un modelo de 1,7B con contexto de entrenamiento de 1.024 tokens, precisión bf16, licencia Apache 2.0 y un repositorio de 12,2 GB.
+La propuesta tecnica se denomina "discrepancy-informed knowledge distillation" (DISC v3) y se aplica sobre 6.122 muestras de chain-of-thought de diez datasets de dominio especifico. En lugar de ponderar todos los tokens por igual, el entrenamiento detecta los "pivotes de razonamiento" mediante la divergencia KL por token entre profesor y estudiante, amplifica la senal de destilacion en esos puntos y suaviza los tokens de alta entropia del estudiante. El resultado es un modelo de 2.031 millones de parametros, con contexto de entrenamiento de 1.024 tokens, precision bf16 y licencia Apache 2.0, orientado a despliegue en edge y a tareas de generacion de texto con enfasis en derivaciones matematicas y cientificas.
 
-El modelo esta orientado a generacion de texto en ingles, con enfasis declarado en demostraciones matematicas y cientificas, y se distribuye en formato safetensors compatible con transformers y con endpoints de text-generation-inference.
+Su relevancia actual radica en que demuestra una via practica para comprimir el comportamiento de razonamiento de un MoE de 30.000 millones de parametros en un modelo denso de 1.700 millones, manteniendo la estructura de las demostraciones y no solo la respuesta final.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer causal (familia Qwen3), fine-tune de Qwen/Qwen3-1.7B |
-| Parametros totales | 2.031.739.904 (~2,03B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1.024 tokens (longitud de contexto de entrenamiento); la context window nativa del base Qwen3-1.7B no se detalla en la informacion disponible |
-| Tipos de cuantizacion | No disponible en la model card; al ser safetensors en bf16, admite cuantizacion estandar via llama.cpp/GGUF o AWQ/GPTQ, pero no se documentan conversiones oficiales |
-| Idiomas soportados | Ingles (en) |
+| Arquitectura | Qwen3 causal language model (transformer decoder-only) |
+| Parametros totales | 2.031.739.904 (~2.031M segun metadatos del Hub; ~1.7B nominales) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 1.024 tokens en entrenamiento; longitud maxima de inferencia no disponible |
+| Tipos de cuantizacion | no disponible en la informacion proporcionada (pesos publicados en bf16) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 12,2 GB, precision bf16) |
-| Modelo base | Qwen/Qwen3-1.7B |
-| Modelo profesor | Qwen/Qwen3-30B-A3B-Instruct-2507 |
-| Precision de entrenamiento | bf16 (autocast) |
-| Libreria / pipeline | transformers / text-generation |
-| Etiquetas relevantes | causal-lm, distillation, knowledge-distillation, reasoning, mathematics, physics, engineering, biology, stem, edge |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-1.7B: un transformer causal denso de ~2,03B parametros. El entrenamiento es un ajuste fino con destilacion de conocimiento desde Qwen3-30B-A3B-Instruct-2507 (modelo MoE de 30B con ~3B activos) sobre un corpus de 6.122 muestras de chain-of-thought STEM procedentes de 10 datasets de 0xZee (fisica: 2.254; algebra lineal: 667; ecuaciones diferenciales: 636; electromagnetismo: 580; ingenieria: 574; mecanica clasica: 343; mecanica teorica: 307; fisica general: 225; fisiologia: 114; biologia molecular: 71; matematicas sin recuento desglosado). El split es de 5.815 muestras de entrenamiento y 307 de evaluacion, una sola epoca, batch efectivo 8 (gradiente acumulado 8), AdamW con learning rate 1,5e-5, cosine decay, 30 pasos de warmup, weight decay 0,01, grad clipping 1,0 y temperatura de destilacion 2,0.
+El modelo parte de Qwen/Qwen3-1.7B, un transformer causal decoder-only de la familia Qwen3, y se ajusta mediante destilacion de conocimiento supervisada por Qwen/Qwen3-30B-A3B-Instruct-2507. El conjunto de entrenamiento consta de 6.122 muestras de chain-of-thought STEM, divididas en 5.815 de entrenamiento y 307 de evaluacion, agregadas de diez datasets de dominio: fisica (2.254 muestras), algebra lineal (667), ecuaciones diferenciales (636), electromagnetismo (580), ingenieria (574), mecanica clasica (343), mecanica teorica (307), fisica general (225), fisiologia (114), biologia molecular (71) y matematicas.
 
-La innovacion tecnica es la funcion de perdida DISC v3, compuesta por tres terminos: (1) cross-entropy ponderada por demostracion, donde los tokens dentro del tramo `Proof:` a `Final Answer:` reciben un peso que decae linealmente de 2,5x a 1,5x durante el entrenamiento; (2) destilacion ponderada por discrepancia, que calcula la KL por token entre alumno y profesor, detecta saltos locales en esa secuencia KL (umbral media + 2 sigma) y amplifica el peso KD en esos tokens "pivote" con un factor de 3,0x; y (3) regularizacion por energia de discrepancia, que penaliza la degradacion estructural en los pivotes con un termino aditivo de peso lambda = 0,02. Adicionalmente se aplica un suavizado DG-Limit (ventana de 3 tokens, umbral de entropia media + 1 sigma) que sustituye los logits del alumno por una media de vecindad cuando la entropia es anomala. Los pesos combinados son alpha_ce = 0,55 y alpha_kd = 0,45. No se documenta uso de RLHF ni DPO.
+La innovacion tecnica principal es el objetivo de destilacion discrepancy-informed, que combina tres componentes. Primero, una entropia cruzada ponderada por prueba: los tokens dentro del tramo de derivacion (delimitado entre `Proof:` y `Final Answer:`) reciben un peso que decae linealmente de 2,5x a 1,5x durante el entrenamiento. Segundo, una destilacion KL ponderada por discrepancia: se calcula la divergencia KL por token entre profesor y estudiante, se aplica un operador de discrepancia discreta para identificar cambios bruscos locales (pivotes de razonamiento) y se amplifica el peso KD de esos tokens con un factor de 3,0x cuando superan el umbral media + 2 sigma. Tercero, una regularizacion de energia de discrepancia: se calcula la energia de discrepancia sobre los tokens validos y se incorpora al loss con un coeficiente lambda de 0,02, ademas de registrarse como senal de monitorizacion.
+
+El objetivo combinado es L = 0,55 * CE_weighted + 0,45 * KD_disc + 0,02 * E_disc. Se entrena una sola epoca con AdamW, learning rate de 1,5e-5 con decaimiento coseno y 30 pasos de warmup, batch efectivo de 8 via acumulacion de gradientes, clipping de gradiente de 1,0, temperatura de destilacion de 2,0 y autocast en bf16. Para los tokens del estudiante con entropia superior a media + 1 sigma se aplica un suavizado DG-Limit con ventana de 3 tokens, sustituyendo los logits del estudiante por la media de su vecindad antes de calcular la KL.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en ingles con enfasis en razonamiento paso a paso (chain-of-thought).
-- Resolucion de problemas y demostraciones de matematicas: algebra lineal, ecuaciones diferenciales, calculo y matematicas generales.
-- Razonamiento cientifico en fisica (mecanica clasica, mecanica teorica, electromagnetismo, fisica general), ingenieria, biologia molecular y fisiologia.
-- Produccion de derivaciones estructuradas con formato explicito `Proof:` ... `Final Answer:`, que es el esquema con el que fue entrenado.
-- Conversacion multi-turno basica (etiqueta `conversational`), orientada a consultas tecnicas.
-- Ajuste a despliegue edge por su tamano reducido (~2B parametros) y bajo requisito de memoria en bf16 o cuantizado.
-- No se documenta soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito con etiquetas think. El modelo base Qwen3 si incorpora modo thinking, pero la model card de este fine-tune no lo confirma ni lo describe.
+- Generacion de texto autoregresiva en ingles con enfasis en razonamiento STEM.
+- Razonamiento paso a paso (chain-of-thought) con estructura de demostracion explicita: el modelo fue entrenado para producir tramos de derivacion delimitados por `Proof:` y `Final Answer:`.
+- Resolucion de problemas de matematicas, fisica, electromagnetismo, mecanica clasica y teorica, algebra lineal, ecuaciones diferenciales, ingenieria, fisiologia y biologia molecular.
+- Capacidad conversacional basica, segun los tags del modelo.
+- No se documenta soporte de tool calling ni function calling en la informacion disponible.
+- No se documenta soporte de agentes ni multi-step reasoning fuera del propio chain-of-thought.
+- No se documenta modo thinking explicito con etiquetas think, ni capacidades de vision o audio.
+- Capacidades multilingues: solo ingles declarado; no se documenta soporte de otros idiomas.
 
 ## Casos de uso
 
-- Tutoria STEM automatizada: el modelo puede generar explicaciones paso a paso de problemas de fisica o matematicas siguiendo el formato de demostracion con el que fue entrenado (`Proof:` ... `Final Answer:`), util para plataformas educativas que necesitan derivaciones detalladas y no solo la respuesta final.
-- Generacion de soluciones de algebra lineal y ecuaciones diferenciales: adecuado para asistentes de estudio que resuelven ejercicios universitarios y muestran el procedimiento, gracias al entrenamiento especifico en datasets CoT de estas materias.
-- Preprocesado y resumen tecnico en pipelines de documentacion cientifica: con 1.024 tokens de contexto puede resumir fragmentos de articulos o apuntes de fisica e ingenieria y extraer pasos de derivacion, integrándose como paso intermedio en un pipeline mayor.
-- Despliegue en dispositivos edge o entornos con GPU de gama baja: al ser un modelo de ~2B en bf16 (unos 4 GB de pesos), cabe en GPUs consumer como RTX 3060/4060/4090 y en placas tipo Jetson, lo que permite inferencia local sin depender de la nube para tareas de razonamiento cientifico acotado.
-- Prototipado rapido de asistentes conversacionales tecnicos: la etiqueta `conversational` y el formato transformers estandar permiten levantar un chatbot de consultas de fisica o matematicas con vLLM o TGI en minutos para validar producto antes de escalar a un modelo mayor.
-- Generacion de conjuntos de datos sinteticos de chain-of-thought: el modelo puede producir derivaciones etiquetadas en el formato Proof/Final Answer que sirvan como datos de entrenamiento o evaluacion para otros modelos, aprovechando que fue destilado especificamente en ese esquema.
-- Evaluacion comparativa de tecnicas de destilacion: investigadores pueden usar este checkpoint como referencia reproducible de DISC v3 frente a destilaciones estandar sobre el mismo base Qwen3-1.7B y el mismo corpus de 6.122 muestras.
+- Tutoria academica de matematicas y fisica: el modelo puede generar derivaciones paso a paso con estructura de prueba, util para explicar ejercicios de algebra lineal, ecuaciones diferenciales o mecanica clasica a estudiantes, ya que fue entrenado especificamente en ese formato de respuesta.
+- Generacion de soluciones razonadas en entornos educativos con recursos limitados: al tratarse de un modelo de ~2.000 millones de parametros, puede desplegarse en una unica GPU consumer o incluso en CPU con cuantizacion, lo que permite servir asistencia STEM en aulas o laboratorios sin infraestructura de datacenter.
+- Preprocesado y verificacion de problemas cientificos en pipelines de datos: el modelo puede generar cadenas de razonamiento para problemas de fisica o ingenieria que luego se filtran o se usan como datos sinteticos de entrenamiento para modelos mayores.
+- Asistencia en calculo de ingenieria y mecanica: para consultas sobre electromagnetismo, mecanica teorica o ecuaciones diferenciales, el modelo produce derivaciones intermedias que un ingeniero puede revisar, aprovechando el enfasis en estructura de prueba del entrenamiento.
+- Prototipado de asistentes conversacionales de nicho cientifico en edge: con contexto de 1.024 tokens y tamano reducido, es adecuado para asistentes locales en dispositivos con recursos moderados que respondan preguntas de un dominio STEM concreto.
+- Generacion de datasets de chain-of-thought para destilacion posterior: el modelo puede actuar como generador de derivaciones etiquetadas en dominios como biologia molecular o fisiologia, donde los datasets de entrenamiento originales eran pequenos (71 y 114 muestras respectivamente).
+- Evaluacion comparativa de tecnicas de destilacion: como artefacto de investigacion, sirve para reproducir y comparar el metodo DISC v3 frente a destilacion estandar en tareas de razonamiento con modelos pequenos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card describe la metodologia de entrenamiento y los hiperparametros, pero no incluye tablas de MMLU, GSM8K, HumanEval ni metricas comparativas frente al modelo base o al profesor.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 4,1 GB solo para pesos (2,03B x 2 bytes), mas overhead de KV cache y activaciones; en la practica, entre 5 y 6 GB para contextos de 1.024 tokens.
-- VRAM estimada en cuantizacion de 8 bits: ~2,2 GB de pesos; en 4 bits (GGUF Q4_K_M o similar): ~1,2-1,4 GB de pesos, aunque no se distribuyen conversiones oficiales en el repo.
-- GPU recomendadas: A100, H100 o L40S para serving de alta concurrencia; RTX 4090, RTX 3090, RTX 4080 para inferencia local sin problemas; RTX 3060 12 GB, RTX 4060 Ti 16 GB o incluso GPUs de 8 GB en cuantizacion 4 bits.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 6 GB o mas en bf16, y en GPUs de 4-8 GB si se cuantiza.
-- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (etiqueta `text-generation-inference` y `endpoints_compatible`), vLLM y llama.cpp/Ollama mediante conversion a GGUF no oficial.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por tamano, en una RTX 4090 en bf16 cabria esperar decenas de tokens por segundo, pero no hay mediciones publicadas por el autor.
+- VRAM estimada para inferencia en bf16: aproximadamente 4,1 GB solo para pesos (2.031 millones de parametros a 2 bytes), mas overhead de activaciones y KV cache; en la practica, entre 5 y 6 GB para contexto de 1.024 tokens.
+- VRAM estimada en cuantizacion de 8 bits: alrededor de 2,5 GB; en 4 bits, alrededor de 1,5 GB (estimaciones derivadas del numero de parametros; no se documentan cuantizaciones oficiales publicadas).
+- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para bf16 (RTX 3060 8 GB, RTX 4060 Ti, RTX 4070, RTX 4090, A10, L4, A100, H100). En cuantizacion 4 bits puede caber en GPUs de 4 GB o en CPU.
+- Cabe en GPU consumer: si, en RTX 3060 8 GB o superiores en bf16; en RTX 3050 6 GB o inferiores requeriria cuantizacion.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference` y `endpoints_compatible` en el Hub). No se documenta soporte explicito de vLLM, llama.cpp u Ollama en la informacion disponible, aunque al ser un Qwen3 estandar en safetensors deberia ser convertible a GGUF con herramientas habituales.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen3-1.7B-Distilled-30B-A3B (este) | ~2,03B | 1.024 (entrenamiento) | Destilacion DISC v3 en STEM CoT | Apache 2.0 | Hugging Face, transformers/TGI |
-| Qwen/Qwen3-1.7B (base) | ~2,03B | No disponible en la ficha | Modelo generalista con modo thinking | Apache 2.0 | Hugging Face, ampliamente soportado |
-| Qwen/Qwen3-30B-A3B-Instruct-2507 (profesor) | 30B totales, ~3B activos | No disponible en la ficha | MoE generalista instruct | Apache 2.0 | Hugging Face, requiere hardware mucho mayor |
-| DeepSeek-R1-Distill-Qwen-1.5B | ~1,5B | No disponible en la ficha | Destilacion de razonamiento de R1 | MIT (segun su model card publica) | Hugging Face, muy extendido |
+| Qwen3-1.7B-Distilled-30B-A3B (este modelo) | ~2.031M | 1.024 tokens (entrenamiento) | Apache 2.0 | Hugging Face, 2.651 descargas, 2 likes | Destilado de Qwen3-30B-A3B-Instruct-2507 con DISC v3 sobre 6.122 muestras STEM |
+| Qwen/Qwen3-1.7B (modelo base) | ~1.7B | no disponible en esta ficha | Apache 2.0 | Hugging Face (oficial Qwen) | Modelo base sin el ajuste de destilacion STEM; capacidades generales |
+| Qwen/Qwen3-30B-A3B-Instruct-2507 (profesor) | 30B totales, 3B activos (MoE) | no disponible en esta ficha | Apache 2.0 | Hugging Face (oficial Qwen) | Modelo profesor; mucho mayor coste de inferencia, no apto para edge |
 
-La comparativa cualitativa: este modelo se diferencia del base Qwen3-1.7B por el ajuste especifico en demostraciones STEM y por la perdida DISC v3, pero no hay benchmarks que cuantifiquen la mejora. Frente al profesor Qwen3-30B-A3B ofrece una reduccion de ~15x en parametros totales a costa de menor capacidad general y de un contexto de entrenamiento limitado a 1.024 tokens. Frente a DeepSeek-R1-Distill-Qwen-1.5B comparte categoria (destilacion de razonamiento en ~1,5-2B), pero se enfoca en STEM con formato Proof/Final Answer y tiene mucha menos traccion (2 likes, 2.567 descargas).
+La comparativa se limita a los modelos referenciados en la informacion proporcionada (base y profesor). No se dispone de datos de benchmarks que permitan comparar el rendimiento numerico frente a alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Contexto de entrenamiento de solo 1.024 tokens: las tareas que requieran razonamiento largo o documentos extensos pueden degradarse, aunque el modelo base soporte ventanas mayores.
-- Entrenado exclusivamente en ingles: no hay garantia de calidad en castellano ni en otros idiomas, pese a que el base Qwen3 es multilingue.
-- Corpus de entrenamiento pequeno (6.122 muestras, una epoca): riesgo de sobreajuste al formato `Proof:` ... `Final Answer:` y de pobre generalizacion fuera de los dominios STEM cubiertos.
-- Riesgo de alucinacion en derivaciones cientificas: el modelo puede producir pasos plausibles pero incorrectos, especialmente en problemas fuera de la distribucion de los 10 datasets de entrenamiento. No hay evaluacion publicada de exactitud.
-- Sesgos conocidos: no documentados por el autor; al ser un fine-tune de Qwen3-1.7B hereda los sesgos del base, pero no hay analisis especifico.
-- Licencia Apache 2.0: permite uso comercial sin restricciones adicionales, pero el autor no ofrece garantias ni soporte.
-- Repositorio de 12,2 GB para un modelo de ~2B en bf16: sugiere la presencia de checkpoints intermedios u otros artefactos; conviene revisar el contenido antes de descargar en entornos con cuota de almacenamiento.
-- Adopcion muy baja (2 likes, 2.567 descargas) y sin benchmarks publicados: no se recomienda como dependencia critica de produccion sin evaluacion propia.
-- No se documenta soporte de tool calling, agentes ni modo thinking, por lo que no es adecuado para pipelines que dependan de function calling.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado solo con datasets STEM en ingles, es previsible un sesgo hacia contenido tecnico y academico.
+- Riesgo de alucinacion: presente como en cualquier modelo generativo; el enfasis en estructura de prueba reduce pero no elimina la posibilidad de derivaciones plausibles pero incorrectas, especialmente fuera de los dominios de entrenamiento.
+- Limitaciones de contexto: el entrenamiento se realizo con contexto de 1.024 tokens, por lo que el rendimiento en secuencias mas largas no esta garantizado aunque la arquitectura base Qwen3 lo permita.
+- Limitaciones de idioma: solo ingles declarado; el rendimiento en castellano u otros idiomas no esta documentado y probablemente sea degradado.
+- Restricciones de licencia: Apache 2.0, permite uso comercial y modificacion con atribucion; no obstante, al derivar de Qwen3-1.7B, conviene revisar las condiciones del modelo base.
+- Caveat de produccion: el modelo tiene solo 2 likes y 2.651 descargas en el Hub, con fecha de creacion en 2026 y actualizacion posterior; es un artefacto de investigacion de un autor individual, sin evaluacion independiente publicada ni benchmarks verificables.
+- El nombre del modelo ("Distilled-30B-A3B") puede inducir a confusion: el modelo resultante tiene ~2.031M de parametros, no 30B; el "30B-A3B" hace referencia al profesor MoE.
+- No se documentan cuantizaciones oficiales ni resultados de evaluacion en el model card mas alla del conjunto de evaluacion interno de 307 muestras, cuyos resultados no se publican.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B
+- Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3-1.7B-Distilled-30B-A3B
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
 - Modelo profesor: https://huggingface.co/Qwen/Qwen3-30B-A3B-Instruct-2507
-- Datasets de entrenamiento (autor 0xZee): https://huggingface.co/0xZee (coleccion de datasets CoT de fisica, matematicas, ingenieria y biologia)
-- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion proporcionada.
+- Datasets de entrenamiento (prefijo 0xZee en Hugging Face): 0xZee/dataset-CoT-Theoretical-Mechanics-307, 0xZee/dataset-CoT-Linear-Algebra-667, 0xZee/dataset-CoT-Electromagnetism-580, 0xZee/dataset-CoT-Molecular-Biology-71, 0xZee/dataset-CoT-Physiology-114, 0xZee/dataset-CoT-Classical-Mechanics-343, 0xZee/dataset-CoT-Differential-Equations-636, 0xZee/dataset-CoT-Physics-2254, 0xZee/dataset-CoT-Engineering-574, 0xZee/dataset-CoT-mathematics
+- No se han encontrado en la informacion proporcionada papers, blogs, repositorios de codigo ni demos adicionales.

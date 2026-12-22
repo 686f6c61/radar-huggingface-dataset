@@ -49,6 +49,61 @@
   "removal_pattern": null,
   "renamed_to": "oneiron-dev/gemma-4-E2B-it-MTP-GGUF",
   "renamed_at": "2026-12-22T11:42:26.054Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "IFEval (80 prompts)",
+      "metric": "Decode speed (tok/s)",
+      "value": 513.62
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "IFEval (80 prompts)",
+      "metric": "Speed-up vs plain decoding",
+      "value": 1.787
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "IFEval (80 prompts)",
+      "metric": "Speed-up vs the fastest public drafter",
+      "value": 1.1204
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "HumanEval (20 prompts)",
+      "metric": "Decode speed (tok/s)",
+      "value": 577.9
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "HumanEval (20 prompts)",
+      "metric": "Speed-up vs plain decoding",
+      "value": 2.024
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "HumanEval (20 prompts)",
+      "metric": "Speed-up vs the fastest public drafter",
+      "value": 1.1101
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "GSM8K (20 prompts)",
+      "metric": "Decode speed (tok/s)",
+      "value": 625.49
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "GSM8K (20 prompts)",
+      "metric": "Speed-up vs plain decoding",
+      "value": 2.181
+    },
+    {
+      "task": "Speculative decoding, single user, greedy (RTX 4090, upstream llama.cpp)",
+      "dataset": "GSM8K (20 prompts)",
+      "metric": "Speed-up vs the fastest public drafter",
+      "value": 1.1397
+    }
+  ],
   "sources": []
 }

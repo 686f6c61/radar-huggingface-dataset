@@ -2,11 +2,11 @@
 
 ## Resumen
 
-khipu-r3-GGUF es un artefacto cuantizado en formato GGUF (Q4_K_M) derivado del modelo base SZLHOLDINGS/khipu-r3, publicado por el autor SZLHOLDINGS. Se trata de una cuantización de 4 bits en formato K-quant medio, generada el 2 de diciembre de 2026 en un clúster de GPUs A6000 dentro de la denominada "estate acceleration campaign 1". El artefacto está pensado para ejecutarse directamente en llama.cpp y en cualquier runtime compatible con GGUF, como LM Studio, Ollama, text-generation-webui o mlc-llm.
+khipu-r3-GGUF es la version cuantizada en formato GGUF (Q4_K_M) del modelo SZLHOLDINGS/khipu-r3, publicada por SZLHOLDINGS el 2 de diciembre de 2026 y actualizada el 21 de diciembre de 2026. El artefacto pesa 0,5 GB en el repositorio y el modelo original cuenta con 752.393.024 parametros segun los metadatos del Hub. Su proposito es permitir la ejecucion directa del modelo en llama.cpp y en cualquier runtime compatible con GGUF (LM Studio, Ollama, text-generation-webui, mlc-llm) sin necesidad de infraestructura de GPU de datacenter.
 
-El modelo cuenta con aproximadamente 752 millones de parámetros en los pesos completos según los metadatos del Hub, y el repositorio ocupa unos 0,5 GB, lo que refleja la reducción de tamaño típica de una cuantización de 4 bits frente a los pesos en fp16. La model card indica que la cuantización Q4_K_M sacrifica un pequeño margen de precisión a cambio de una reducción de tamaño de aproximadamente 4x respecto a fp16, y recomienda usar el adaptador fuente si el caso de uso es crítico en precisión.
+La relevancia de esta publicacion es practica: la cuantizacion Q4_K_M reduce el tamano aproximadamente 4x respecto a fp16, lo que permite desplegar un modelo de unos 752 millones de parametros en hardware de consumo. La model card es deliberadamente sobria y no incluye afirmaciones de capacidades ni resultados de evaluacion del artefacto cuantizado, por lo que cualquier decision de despliegue debe basarse en pruebas propias contra el adaptador original.
 
-La relevancia de esta ficha radica en que permite evaluar rápidamente un artefacto cuantizado listo para despliegue local en hardware de consumo, con soporte para servidor compatible con OpenAI a través de llama-server. No obstante, la información pública disponible es escasa: no se detallan arquitectura, datos de entrenamiento, benchmarks ni idiomas soportados.
+No se dispone de informacion sobre la arquitectura interna, los datos de entrenamiento, los idiomas soportados ni las capacidades especificas del modelo fuente en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -15,7 +15,7 @@ La relevancia de esta ficha radica en que permite evaluar rápidamente un artefa
 | Arquitectura | no disponible |
 | Parametros totales | 752.393.024 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible (el ejemplo de quickstart usa -c 8192, pero no se confirma como contexto máximo) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 8192`, pero no se confirma como contexto nativo) |
 | Tipos de cuantizacion | Q4_K_M (4-bit K-quant medium) |
 | Idiomas soportados | no disponible |
 | Licencia | other |
@@ -23,55 +23,58 @@ La relevancia de esta ficha radica en que permite evaluar rápidamente un artefa
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base khipu-r3 en la documentación disponible. La model card del artefacto GGUF no describe si se trata de un transformer denso, un modelo MoE, una arquitectura híbrida o un SSM. Tampoco se indican el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+No se ha publicado informacion sobre la arquitectura del modelo fuente en la documentacion disponible. La model card del artefacto GGUF no describe si el modelo base es un transformer denso, un modelo MoE, una arquitectura hibrida o un SSM, ni detalla el numero de capas, dimensiones de atencion o tipo de normalizacion.
 
-La única información técnica concreta es el proceso de cuantización: Q4_K_M, un esquema K-quant de 4 bits con precisión media, aplicado sobre el adaptador fuente SZLHOLDINGS/khipu-r3 en un clúster de GPUs A6000. La model card advierte explícitamente de que no se ha publicado ningún "receipt" de evaluación por cuantización, por lo que no hay datos verificables sobre la degradación de calidad introducida por la cuantización.
+Tampoco se especifican los datos de entrenamiento: no hay cifras de tokens, composicion del dataset, ni referencia a fases de RLHF, DPO o ajuste por instrucciones. La unica informacion tecnica concreta del proceso de produccion del artefacto es que la cuantizacion Q4_K_M se realizo en la "estate acceleration campaign 1" sobre un cluster "Massed A6000" el 2 de diciembre de 2026, partiendo del adaptador fuente SZLHOLDINGS/khipu-r3. No se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal u otras optimizaciones.
 
 ## Capacidades
 
-- Generación de texto conversacional, según el pipeline declarado (text-generation) y la etiqueta "conversational".
-- Compatibilidad con endpoints OpenAI a través de llama-server, lo que permite integrarlo con clientes existentes.
-- Ejecución en runtimes GGUF: llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- No se documentan capacidades multilingües ni idiomas soportados.
+- Generacion de texto conversacional: el pipeline declarado es text-generation y el tag de la ficha incluye "conversational".
+- Compatibilidad con runtimes GGUF: llama.cpp, LM Studio, Ollama, text-generation-webui y mlc-llm.
+- Servidor compatible con la API de OpenAI: el ejemplo de la model card arranca `llama-server` en `http://127.0.0.1:8080/v1`, lo que permite usar clientes OpenAI-compatibles.
+- Tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponible.
+- Capacidades especiales (modo thinking, vision, audio): no disponible.
 
 ## Casos de uso
 
-- Despliegue local en estación de trabajo: el artefacto Q4_K_M de ~0,5 GB puede cargarse en llama.cpp con `llama-server -m ./khipu-r3-GGUF-Q4_K_M.gguf -c 8192` y exponerse como API compatible con OpenAI en localhost, adecuado para prototipado rápido sin dependencia de la nube.
-- Integración con Ollama o LM Studio: al ser un GGUF estándar, puede importarse directamente en estas herramientas para pruebas de conversación interactiva en equipos de desarrollo.
-- Servicio de generación de texto en entornos con recursos limitados: con 752 millones de parámetros en 4 bits, el modelo cabe en GPUs de consumo y permite servir texto generado en portátiles o estaciones sin GPU dedicada de gama alta.
-- Evaluación comparativa de cuantizaciones: el artefacto sirve como referencia para medir la degradación de calidad frente al adaptador fuente en tareas concretas antes de decidir un despliegue en producción.
-- Backend de chat conversacional en aplicaciones internas: la etiqueta "conversational" y la compatibilidad con clientes OpenAI permiten conectarlo a interfaces de chat existentes con cambios mínimos.
-- Pruebas de integración en pipelines de CI: el tamaño reducido del repositorio (0,5 GB) facilita incluirlo en entornos de test para validar flujos de inferencia sin aprovisionar GPUs grandes.
+- Asistente conversacional local en estacion de trabajo: el modelo puede servirse con `llama-server -m ./khipu-r3-GGUF-Q4_K_M.gguf -c 8192 --host 127.0.0.1 --port 8080` y consumirse desde cualquier cliente OpenAI-compatible, lo que permite integrarlo en aplicaciones de chat sin depender de servicios en la nube.
+- Prototipado rapido de aplicaciones de texto generativo: al ocupar 0,5 GB en disco y caber en GPU de consumo, permite iterar sobre prompts y flujos conversacionales antes de decidir si se necesita un modelo mayor.
+- Despliegue en entornos con recursos limitados: la cuantizacion Q4_K_M reduce el peso aproximadamente 4x frente a fp16, lo que lo hace adecuado para portatiles, mini-PC o contenedores con poca memoria.
+- Integracion en pipelines de prueba y evaluacion: sirve como modelo de referencia para validar infraestructura de inferencia GGUF (llama.cpp, Ollama, LM Studio) antes de sustituirlo por el adaptador fuente o por modelos mayores.
+- Uso en aplicaciones de escritorio offline: la combinacion de formato GGUF y servidor local permite ofrecer generacion de texto sin conexion a internet en herramientas de escritorio.
+- Evaluacion comparativa de cuantizaciones: el artefacto puede usarse como punto de partida para medir la perdida de precision de Q4_K_M frente al adaptador original en las tareas concretas del usuario, tal como recomienda la propia model card.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que no existe un "receipt" de evaluación por cuantización y recomienda evaluar el artefacto cuantizado frente al adaptador fuente en los propios criterios de calidad antes de hacer afirmaciones de calidad de despliegue.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe un "per-quant eval receipt" para este artefacto y recomienda evaluar la version cuantizada contra el adaptador fuente antes de hacer afirmaciones de calidad de despliegue.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio ocupa 0,5 GB en Q4_K_M; con overhead de contexto (por ejemplo, 8192 tokens) el consumo real será algo mayor, pero no se publican cifras exactas.
-- GPU recomendadas: no se especifican; el proceso de cuantización se realizó en GPUs A6000, pero el artefacto está pensado para ejecutarse en cualquier runtime GGUF.
-- Cabe en GPU de consumo: sí, por el tamaño del artefacto (0,5 GB) es compatible con GPUs de consumo y con ejecución en CPU mediante llama.cpp.
-- Opciones de despliegue: llama.cpp (llama-server), LM Studio, Ollama, text-generation-webui, mlc-llm.
+- VRAM estimada para inferencia: no disponible de forma oficial; por el tamano del repositorio (0,5 GB) y los 752 millones de parametros en Q4_K_M, el peso en memoria es de aproximadamente 0,5 GB, a lo que hay que sumar la cache KV segun el contexto configurado (el ejemplo usa 8192 tokens).
+- GPU recomendadas: no especificadas en la documentacion. La cuantizacion se genero en un cluster de A6000, pero el artefacto esta pensado para runtimes GGUF en hardware variado.
+- GPU de consumo: por el tamano del artefacto, es razonable esperar que quepa en GPUs de consumo con 6-8 GB o mas de VRAM, aunque no hay confirmacion oficial.
+- Opciones de despliegue: llama.cpp (`llama-server`), LM Studio, Ollama, text-generation-webui y mlc-llm, segun la model card.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo base khipu-r3 no incluye datos de arquitectura, contexto ni rendimiento que permitan una comparación rigurosa con alternativas de la misma categoría (modelos de ~750M parámetros en GGUF). No disponible.
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento que permitan establecer una comparativa con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Licencia "other": las condiciones exactas no se detallan en la model card, por lo que el uso comercial requiere revisar los términos del modelo base SZLHOLDINGS/khipu-r3.
-- La cuantización Q4_K_M introduce una pérdida de precisión frente a fp16; la model card recomienda usar el adaptador fuente en casos críticos de precisión.
-- No hay evaluación publicada del artefacto cuantizado, por lo que no se puede afirmar su calidad en producción sin evaluarlo en los propios criterios.
-- No se documentan idiomas soportados, sesgos conocidos ni riesgos de alucinación específicos.
-- No se documenta la longitud de contexto máxima real; el valor 8192 del ejemplo de quickstart es solo una configuración de servidor, no una especificación confirmada.
-- La información sobre arquitectura, entrenamiento y capacidades es muy escasa, lo que limita la evaluación técnica del modelo.
+- Sesgos conocidos: no disponibles; la model card no documenta sesgos del modelo fuente ni del artefacto cuantizado.
+- Riesgo de alucinacion: no cuantificado; no hay evaluaciones publicadas que permitan estimarlo.
+- Limitaciones de contexto o idioma: no se especifican idiomas soportados ni longitud de contexto nativa. El ejemplo de la model card usa `-c 8192`, pero no confirma que ese sea el contexto de entrenamiento.
+- Restricciones de licencia: la licencia es "other", heredada del banner original sin modificaciones. No se detallan los terminos, por lo que es necesario consultar la licencia del modelo fuente SZLHOLDINGS/khipu-r3 antes de cualquier uso comercial.
+- Perdida de precision por cuantizacion: Q4_K_M sacrifica un margen de precision a cambio de una reduccion de tamano de aproximadamente 4x frente a fp16. La propia model card recomienda usar el adaptador fuente para casos criticos de precision.
+- Ausencia de evaluacion del artefacto: no hay resultados de evaluacion publicados para esta cuantizacion concreta, por lo que no deben hacerse afirmaciones de calidad de despliegue sin pruebas propias.
+- Documentacion escasa: no hay informacion sobre arquitectura, entrenamiento, capacidades ni tool calling, lo que limita la evaluacion tecnica del modelo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SZLHOLDINGS/khipu-r3-GGUF
-- Modelo base: https://huggingface.co/SZLHOLDINGS/khipu-r3
-- Receipts ledger (wave-logs mesh): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
-- Estate receipts home: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts
+- Repositorio Hugging Face del artefacto GGUF: https://huggingface.co/SZLHOLDINGS/khipu-r3-GGUF
+- Modelo fuente (adaptador original): https://huggingface.co/SZLHOLDINGS/khipu-r3
+- Ledger de receipts (wave-logs mesh): https://huggingface.co/datasets/SZLHOLDINGS/wave-logs
+- Home de receipts del estate: https://huggingface.co/SZLHOLDINGS/salad-flagship54-v1/tree/main/receipts

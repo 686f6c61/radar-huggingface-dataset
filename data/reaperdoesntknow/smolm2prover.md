@@ -1,82 +1,88 @@
 # reaperdoesntknow/SMOLM2Prover
 
 ## Resumen
-SMOLM2Prover (SmolLM2Prover) es un ajuste fino del modelo prithivMLmods/SmolLM2-CoT-360M, un transformer de tipo Llama con 361.821.120 parametros, desarrollado por el usuario reaperdoesntknow dentro del portafolio de Convergent Intelligence LLC. El modelo esta especializado en razonamiento matematico, generacion de pruebas formales y razonamiento paso a paso (chain-of-thought), manteniendo al mismo tiempo capacidades conversacionales heredadas de su modelo base.
 
-El problema que aborda es la generacion de explicaciones y demostraciones matematicas estructuradas en modelos de muy pequeno tamano, un nicho poco cubierto frente a modelos de decenas de miles de millones de parametros. Se entreno mediante varias rondas de SFT con la libreria TRL sobre el dataset AI-MO/NuminaMath-1.5 y aproximadamente un millon de tokens adicionales de datos de razonamiento con formato personalizado.
+SMOLM2Prover es un ajuste fino (fine-tuning) de prithivMLmods/SmolLM2-CoT-360M, un modelo de lenguaje de 361,8 millones de parametros basado en la arquitectura SmolLM2 de Hugging Face. Lo desarrolla el usuario reaperdoesntknow (Convergent Intelligence LLC) y esta especializado en generacion de demostraciones matematicas paso a paso, razonamiento logico y problemas de calculo, manteniendo capacidades conversacionales generales.
 
-Su relevancia practica radica en que, con solo 360 millones de parametros y licencia Apache 2.0, puede desplegarse en hardware muy modesto (incluso CPU o GPU de consumo), lo que lo hace util para prototipado rapido de asistentes matematicos, pipelines educativos y componentes de razonamiento en aplicaciones con restricciones de recursos. El repositorio ocupa 1,4 GB y acumula 2693 descargas en Hugging Face.
+El modelo se entrena mediante rondas iterativas de Supervised Fine-Tuning (SFT) con la libreria TRL sobre el dataset AI-MO/NuminaMath-1.5, complementado con aproximadamente un millon de tokens adicionales de datos de razonamiento con formato personalizado. Su relevancia radica en ofrecer un modelo pequeno (360M) capaz de generar cadenas de pensamiento (chain-of-thought) en matematicas, desplegable en hardware muy modesto, con licencia Apache 2.0 y compatible con el ecosistema transformers y text-generation-inference.
+
+El modelo esta orientado a un publico que necesita un componente de "razonamiento" ligero para aplicaciones educativas, generacion de pruebas y asistentes de resolucion de problemas, sin los requisitos de VRAM de modelos de decenas de miles de millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Llama (derivado de SmolLM2-CoT-360M) |
+| Arquitectura | Transformer decoder-only (SmolLM2) |
 | Parametros totales | 361.821.120 |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No especificados en la model card; los pesos safetensors permiten cuantizacion posterior a 8 y 4 bits con herramientas estandar (GGUF, bitsandbytes) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (libreria transformers) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantizacion estandar de transformers/llama.cpp) |
+| Idiomas soportados | ingles (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
-El modelo es un transformer causal de tipo Llama, heredado de SmolLM2-CoT-360M, con 361.821.120 parametros. No es un modelo MoE ni hibrido: es un transformer denso de pequeno tamano pensado para inferencia ligera.
 
-El entrenamiento consistio en varias rondas iterativas de Supervised Fine-Tuning (SFT) con SFTTrainer de TRL (version 0.22.2), usando como dataset principal AI-MO/NuminaMath-1.5, complementado con aproximadamente un millon de tokens adicionales de datos de razonamiento con formato personalizado disenado para inducir razonamiento paso a paso. La model card menciona el uso de etiquetas think en el formato de prompts para elicitir cadenas de razonamiento. No se reporta uso de RLHF, DPO ni tecnicas de decodificacion especulativa. Las versiones de framework declaradas son Transformers 4.56.0, PyTorch 2.8.0+cu126, Datasets 4.0.0 y Tokenizers 0.22.0.
+SMOLM2Prover hereda la arquitectura SmolLM2 del modelo base prithivMLmods/SmolLM2-CoT-360M, un transformer decoder-only de 361,8 millones de parametros. No se dispone de detalles adicionales sobre la configuracion de capas, dimensiones de atencion o mecanismos especificos en la informacion proporcionada.
+
+El entrenamiento consistio en varias rondas de Supervised Fine-Tuning (SFT) usando SFTTrainer de TRL (version 0.22.2), con Transformers 4.56.0, PyTorch 2.8.0+cu126 y Datasets 4.0.0. El dataset principal fue AI-MO/NuminaMath-1.5, al que se anadieron aproximadamente 1 millon de tokens de datos de razonamiento con un formato de prompt disenado para elicitar cadenas de pensamiento paso a paso. El enfoque iterativo de SFT busco refinar progresivamente las capacidades de razonamiento del modelo. No se menciona el uso de RLHF, DPO ni tecnicas de decodificacion especulativa.
 
 ## Capacidades
-- Generacion de texto conversacional en ingles, heredada del modelo base.
-- Razonamiento matematico de nivel avanzado: calculo, algebra, logica y demostraciones paso a paso.
-- Generacion de pruebas formales y explicaciones detalladas con cadena de razonamiento (chain-of-thought), usando etiquetas think en el formato de prompt.
-- Seguimiento de instrucciones complejas con estructura de chat (roles user y assistant mediante plantilla de chat).
-- Resolucion de problemas matematicos paso a paso orientada a uso educativo.
-- Capacidad de actuar como componente de "pensamiento" en aplicaciones que requieren razonamiento profundo.
-- No se declara soporte de tool calling, function calling, vision, audio ni capacidades de agente multi-paso.
+
+- Generacion de texto conversacional en ingles, manteniendo las habilidades del modelo base.
+- Razonamiento matematico de nivel avanzado: calculo, logica y demostraciones paso a paso.
+- Generacion de demostraciones (proof generation) con cadena de pensamiento explicita.
+- Resolucion de problemas matematicos con explicaciones detalladas.
+- Seguimiento de instrucciones complejas gracias al ajuste SFT.
+- Formato de chat mediante plantilla de chat (chat template) del tokenizer.
+- No se menciona soporte de tool calling, function calling, agentes multi-paso, vision, audio ni modo thinking con etiquetas think.
 
 ## Casos de uso
-- Asistente educativo de matematicas: el modelo puede generar explicaciones paso a paso de derivadas, integrales y demostraciones basicas, usando la plantilla de chat para mantener el rol de asistente matematico; su tamano permite ejecutarlo en portatiles o incluso en CPU para aulas con recursos limitados.
-- Generacion automatica de borradores de demostraciones: util como primer paso en pipelines de formalizacion donde un humano o un verificador simbolico revisa la salida; el modelo produce el esqueleto de la prueba con justificaciones intermedias.
-- Chatbot de apoyo a estudiantes de calculo y logica: al heredar capacidades conversacionales del modelo base, puede mantener dialogos multi-turno sobre problemas matematicos, aunque con contexto limitado por la ventana no documentada.
-- Componente de razonamiento en aplicaciones de bajo coste: integrable como "thinking module" en sistemas que necesitan generar cadenas de razonamiento antes de una respuesta final, con despliegue en GPU de consumo o entornos edge.
-- Generacion de contenido tecnico con consistencia logica: redaccion de explicaciones tecnicas que requieren pasos ordenados y justificados, aprovechando el entrenamiento en NuminaMath.
-- Prototipado rapido de agentes educativos: al ser un modelo de 360M con licencia Apache 2.0, sirve para validar arquitecturas de asistentes antes de escalar a modelos mayores, con coste de inferencia minimo.
-- Fine-tuning adicional para dominios matematicos especificos: su tamano permite reentrenar en una sola GPU de consumo con datasets pequenos, por ejemplo problemas de un temario concreto.
+
+- Herramienta educativa de matematicas superiores: el modelo genera demostraciones paso a paso de teoremas de calculo y logica, adecuado para estudiantes que necesitan ver el desarrollo completo de una prueba.
+- Asistente de resolucion de problemas en linea: integrado en una interfaz conversacional, puede recibir un enunciado y devolver una solucion razonada en varios pasos gracias a su entrenamiento en chain-of-thought.
+- Generacion automatica de ejercicios resueltos: util para plataformas de e-learning que necesitan producir explicaciones detalladas de problemas matematicos a partir de un enunciado.
+- Componente de "pensamiento" en pipelines de agentes: por su tamano reducido, puede actuar como modulo de razonamiento previo que genera una traza de pensamiento antes de pasar la respuesta a un modelo mayor o a un verificador.
+- Chatbot de proposito general con enfasis en consistencia logica: su base conversacional permite usarlo en asistentes que requieren respuestas coherentes y estructuradas.
+- Prototipado y experimentacion en investigacion: al caber en GPU de consumo, sirve para probar tecnicas de SFT, evaluacion de razonamiento o comparativas de chain-of-thought sin infraestructura pesada.
+- Verificacion asistida de demostraciones: puede generar borradores de pruebas que un experto humano revisa y corrige, acelerando el trabajo en entornos academicos.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: aproximadamente 0,7 GB en bfloat16/float16 para los pesos (361,8M parametros), mas overhead de activaciones y cache KV; en cuantizacion de 8 bits baja a unos 0,4 GB y en 4 bits a unos 0,2-0,3 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; funciona en RTX 3060, RTX 4090, A100, H100 y tambien en GPUs integradas o CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo, e incluso en Raspberry Pi o CPU con 2-4 GB de RAM en cuantizacion.
-- Opciones de despliegue: transformers (pipeline y AutoModelForCausalLM), text-generation-inference (el tag endpoints_compatible indica compatibilidad con endpoints), llama.cpp/Ollama tras conversion a GGUF, y vLLM para servir en produccion.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano, se espera inferencia de decenas de tokens por segundo en GPU de consumo, pero no hay datos medidos publicados.
+
+- VRAM estimada para inferencia: aproximadamente 0,7-0,8 GB en bfloat16/float16 (361,8M parametros x 2 bytes), y alrededor de 0,4 GB en cuantizacion de 8 bits o 0,2-0,3 GB en 4 bits.
+- GPU recomendadas: cualquier GPU moderna con al menos 1-2 GB de VRAM libre; funciona en RTX 3060, RTX 4090, A100, H100 y tambien en CPU.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer con 2 GB o mas de VRAM, e incluso en GPUs integradas.
+- Opciones de despliegue: transformers (pipeline o AutoModelForCausalLM), text-generation-inference (el repo incluye el tag text-generation-inference y endpoints_compatible), y potencialmente llama.cpp/Ollama si se convierte a GGUF (no confirmado en la informacion).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SMOLM2Prover | 361,8M | No disponible | Pruebas matematicas y CoT | Apache 2.0 | Hugging Face |
-| prithivMLmods/SmolLM2-CoT-360M (base) | ~360M | No disponible | CoT general | No disponible en la informacion | Hugging Face |
-| SmolLM2-360M (original de HuggingFaceTB) | 362M | 8192 tokens (segun documentacion publica del original) | Proposito general | Apache 2.0 | Hugging Face |
-| Qwen2.5-Math-1.5B | 1,5B | 32K tokens (segun documentacion publica) | Matematicas | Apache 2.0 | Hugging Face |
+| SMOLM2Prover | 361,8M | no disponible | Demostraciones matematicas y CoT | Apache 2.0 | Hugging Face |
+| prithivMLmods/SmolLM2-CoT-360M | ~360M | no disponible | Chain-of-thought general | no disponible en la informacion | Hugging Face |
+| SmolLM2-360M (Hugging Face) | 360M | no disponible en la informacion | Modelo base generalista | Apache 2.0 | Hugging Face |
 
-Nota: los datos del modelo base y de SmolLM2-360M original no aparecen en la informacion proporcionada salvo la referencia al modelo base; los valores de contexto de los comparadores se indican solo cuando son de conocimiento publico general y deben verificarse en sus respectivas model cards.
+La comparativa se limita al modelo base y a la familia SmolLM2; no se dispone de datos de benchmarks ni de contexto para comparar rendimiento numerico con alternativas.
 
 ## Limitaciones y advertencias
-- Precision matematica: el propio autor advierte que el modelo puede cometer errores o alucinar pasos incorrectos en demostraciones complejas; toda salida critica debe ser verificada por un experto humano.
-- Rendimiento por dominio: la fiabilidad es mayor en problemas similares a los datos de entrenamiento (NuminaMath); en dominios novedosos o esotericos la precision debe evaluarse con cuidado.
-- Sesgos heredados: el modelo hereda los sesgos del modelo base SmolLM2-CoT-360M y de los datasets de entrenamiento.
-- Idioma: solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Contexto: la longitud de contexto no esta documentada en la model card, lo que supone un riesgo para planificar aplicaciones que requieran ventanas largas.
-- Licencia: Apache 2.0 permite uso comercial, pero al derivar de un modelo base con su propia licencia conviene revisar las condiciones del modelo base antes de produccion.
-- Sin benchmarks publicados: no hay metricas verificables de MMLU, GSM8K ni HumanEval en la informacion disponible, por lo que las afirmaciones de capacidad deben validarse empíricamente.
-- Modelo de muy pequeno tamano: con 360M parametros, su capacidad de razonamiento profundo es limitada en comparacion con modelos de miles de millones de parametros, aunque este especializado.
+
+- Precision matematica: el propio autor advierte de que el modelo puede cometer errores o alucinar pasos incorrectos en demostraciones complejas; toda salida critica debe ser verificada por un experto humano.
+- Rendimiento de dominio: la fiabilidad es mayor en problemas similares a los datos de entrenamiento; en dominios novedosos o esotericos la precision debe evaluarse con cuidado.
+- Sesgos heredados: el modelo hereda los sesgos del modelo base (SmolLM2-CoT-360M) y de los datasets de entrenamiento.
+- Idioma: solo soporta ingles; no hay soporte declarado de castellano ni de otros idiomas.
+- Longitud de contexto: no disponible en la informacion proporcionada, lo que impide garantizar el manejo de conversaciones o demostraciones muy largas.
+- Licencia: Apache 2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales que conviene revisar.
+- Tamano reducido: con 361,8M de parametros, la capacidad de razonamiento profundo esta limitada en comparacion con modelos de mayor escala; es adecuado para tareas acotadas, no para razonamiento matematico de investigacion sin supervision.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/SMOLM2Prover
 - Modelo base: https://huggingface.co/prithivMLmods/SmolLM2-CoT-360M
 - Dataset de entrenamiento: https://huggingface.co/datasets/AI-MO/NuminaMath-1.5
 - Libreria TRL: https://github.com/huggingface/trl
-- Portafolio del autor (Convergent Intelligence LLC): https://huggingface.co/reaperdoesntknow
+- Perfil del autor: https://huggingface.co/reaperdoesntknow

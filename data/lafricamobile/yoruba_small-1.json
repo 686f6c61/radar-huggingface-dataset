@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "LAfricaMobile/yoruba_small-1",
+  "slug": "lafricamobile-yoruba_small-1",
+  "author": "LAfricaMobile",
+  "url": "https://huggingface.co/LAfricaMobile/yoruba_small-1",
+  "created_at": "2026-12-21T16:39:15.000Z",
+  "updated_at": "2026-12-21T16:39:25.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "generated_from_trainer",
+    "dataset:thisniyi/yoruba-tts-dataset-openslr",
+    "base_model:NCAIR1/Yoruba-ASR",
+    "base_model:finetune:NCAIR1/Yoruba-ASR",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 241734912,
+  "parameters_human": "241.7M",
+  "storage_bytes": 967000921,
+  "storage_human": "967 MB",
+  "context_length": null,
+  "base_model": "NCAIR1/Yoruba-ASR",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "thisniyi/yoruba-tts-dataset-openslr",
+      "metric": "Wer",
+      "value": 0.3638676844783715
+    }
+  ],
+  "sources": []
+}

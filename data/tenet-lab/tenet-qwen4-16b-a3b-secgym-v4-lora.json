@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "tenet-lab/Tenet-Qwen4-16B-A3B-SecGym-v4-LoRA",
+  "slug": "tenet-lab-tenet-qwen4-16b-a3b-secgym-v4-lora",
+  "author": "tenet-lab",
+  "url": "https://huggingface.co/tenet-lab/Tenet-Qwen4-16B-A3B-SecGym-v4-LoRA",
+  "created_at": "2026-12-22T06:06:35.000Z",
+  "updated_at": "2026-12-22T06:06:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "gguf",
+    "tenet",
+    "lora",
+    "llama.cpp",
+    "secgym",
+    "paired-safe",
+    "model-compression",
+    "doi:10.5281/zenodo.24945467",
+    "doi:10.5281/zenodo.24845085",
+    "text-generation",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 13,
+  "trending_score": 0,
+  "parameters": 8847360,
+  "parameters_human": "8.8M",
+  "storage_bytes": 53157976,
+  "storage_human": "53 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "gguf",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Tenet (film) — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tenet_(film)",
+      "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …Read more"
+    },
+    {
+      "title": "Tenet - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tenet",
+      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …Read more"
+    },
+    {
+      "title": "Tenet - Film 2020 - AlloCiné",
+      "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
+      "snippet": "Dec 21, 2019 · Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers …Read more"
+    },
+    {
+      "title": "Tenet (2020) - IMDb",
+      "url": "https://www.imdb.com/title/tt6723592/",
+      "snippet": "Sep 3, 2020 · Armed with only the word \"Tenet,\" and fighting for the survival of the entire world, CIA operative, The Protagonist, …Read more"
+    },
+    {
+      "title": "Regarder Tenet | Netflix",
+      "url": "https://www.netflix.com/fr/title/81198930",
+      "snippet": "Après avoir fait ses preuves, un agent spécial doit empêcher un redoutable oligarque d'utiliser une technologie futuriste d'inversion …Read more"
+    }
+  ]
+}

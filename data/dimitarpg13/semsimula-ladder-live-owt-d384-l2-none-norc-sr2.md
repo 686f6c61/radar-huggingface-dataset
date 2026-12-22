@@ -2,120 +2,111 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-sr2` es un modelo de lenguaje de investigación desarrollado por el usuario de Hugging Face dimitarpg13, perteneciente a la familia SemSimula ("conservative language model"). No es un transformer: es un modelo basado en energía con potencial escalar y dinámica lagrangiana, sin mecanismo de atención, con inferencia de memoria constante. Tiene 2 capas, dimensión oculta de 384 y fue entrenado sobre OpenWebText con un presupuesto exacto de 532.480.000 tokens.
+`semsimula-ladder-live-owt-d384-l2-none-norc-sr2` es un modelo de lenguaje de investigación desarrollado por el usuario de Hugging Face `dimitarpg13`, perteneciente a la familia SemSimula (modelos de lenguaje conservativos basados en mecánica lagrangiana y potenciales escalares). No es un transformer: se trata de un modelo sin atención (attention-free) y con memoria constante en inferencia, entrenado sobre OpenWebText con un presupuesto de 532.480.000 tokens.
 
-Su relevancia es metodológica más que de rendimiento: forma parte de un estudio pre-registrado ("ladder study") de ablación de mecanismos que compara variantes con el mismo presupuesto de tokens, corpus, tokenizador y lotes de validación. Esta variante concreta (SR2) sustituye el paso dividido deriva-fricción-deriva de la versión F3.1 por una integración exacta de osciladores amortiguados forzados para los modos rígidos de Vθ, logrando una perplejidad de validación de 58,32 en bloques de 512 tokens, prácticamente idéntica a la de F3.1 (57,76) pero con un coste de tiempo por paso un 34 % mayor.
+Esta variante concreta (denominada SR2, "stiff-mode flow") es la Generación 3 del modelo escalera con L=2 capas, profundidad d384 y configuración "none-norc". Su cambio respecto a la versión F3.1 es la integración exacta de los modos rígidos de Vθ como osciladores forzados y amortiguados, en lugar de un paso dividido drift–friction–drift. El resultado es un modelo con perplejidad de validación de 58,32 en OpenWebText a bloque 512, dentro de la dispersión de evaluación de su predecesor (±2 %).
 
-El modelo está pensado para investigación en arquitecturas alternativas a la atención, no para uso en producción. Su licencia CC-BY-4.0 permite uso comercial con atribución, pero su escala (d384, L=2) y su perplejidad (1,171× la de GPT-2 equivalente) lo sitúan como objeto de estudio, no como herramienta desplegable.
+Su relevancia es fundamentalmente metodológica: forma parte de un estudio pre-registrado sobre flujos por capa y convergencia de profundidad en inferencia, y demuestra que un modelo de lenguaje no-transformer, sin atención y con memoria constante, puede igualar a variantes transformer-equiparables en presupuesto de tokens (la referencia gpt2-matched obtiene 49,81). Es un artefacto de investigación, no un modelo listo para producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención; modelo de lenguaje conservativo basado en energía con potencial escalar y dinámica lagrangiana (integrador exacto de flujo por capa, BAOAB, potencial gaussiano anisotrópico) |
-| Parametros totales | No disponible (el repo ocupa 0,6 GB; la dimensión es d384 con L=2 capas) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (evaluado con bloques de 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | No-transformer, attention-free, modelo de lenguaje conservativo (parflm, potencial gaussiano anisotrópico, mecánica lagrangiana, integrador exacto BAOAB/CFC) |
+| Parametros totales | no disponible (profundidad d384, L=2 capas; el repo pesa 0,6 GB) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible explícitamente; evaluado a bloque 512 |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (librería: pytorch); no se indica GGUF ni safetensors |
+| Formato de pesos | PyTorch (librería `pytorch`); no se indica safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la generación 3 de la familia SemSimula y se describe como un "conservative language model" con potencial escalar Vθ y dinámica lagrangiana, sin atención ("attention-free") y con memoria constante en inferencia. La arquitectura emplea un espacio de Fock (PARFLM), un potencial gaussiano anisotrópico y geometría riemanniana con geodésicas y métrica de Jacobi. Cada una de las dos capas integra la dinámica durante un tiempo Δt = 4; en inferencia, el parámetro `substeps_per_layer` permite dividir cada capa en k subpasos de Δt/k, lo que constituye una muestra del flujo por capa convergente.
+El modelo es un "conservative language model" de la familia SemSimula: en lugar de atención, cada capa integra una dinámica definida por un potencial escalar Vθ con fuerzas obtenidas por autograd, siguiendo mecánica lagrangiana en espacio de Fock (parflm). La arquitectura es explícitamente no-transformer y attention-free, con inferencia de memoria constante. La innovación de esta versión SR2 (Gen 3) es que los modos rígidos de Vθ se integran como osciladores forzados y amortiguados exactos (integrador CFC/BAOAB), en lugar del paso dividido drift–friction–drift de F3.1. Además, el modelo admite un parámetro `substeps_per_layer` (k) que subdivide cada capa en k subpasos de Δt/k, aproximando un flujo por capa convergente; k=1 reproduce el modelo entrenado bit a bit.
 
-La innovación concreta de esta variante SR2 respecto a F3.1 es que los modos rígidos de Vθ se integran como osciladores forzados amortiguados exactos en lugar de mediante el paso dividido deriva-fricción-deriva. El entrenamiento usa exactamente 532.480.000 tokens (32.500 pasos × 32 × 512) sobre OpenWebText, con el mismo presupuesto, corpus, tokenizador y lotes de validación que el resto de modelos de la escalera comparativa. No se menciona RLHF ni DPO. El estudio es pre-registrado: el Test 2 de `Refinement_Invariance_Tests.md` fijó dos criterios antes de ejecutar (reducción de al menos la mitad de la penalización de Gate 3 en N = 3, y perplejidad estabilizada dentro del +3 % de F3.1), y ambos se cumplieron (0,405 nats frente al umbral de 0,45; 58,32 frente al umbral de 59,5). El entrenamiento registró 0 watchdog y 0 picos; la norma global del gradiente superó 1,0 en 1 de 650 pasos registrados (máximo 1,16), frente a 4 de 650 en F3.1.
+El entrenamiento usa exactamente 532.480.000 tokens (32.500 pasos × 32 × 512) sobre OpenWebText (`Skylion007/openwebtext`), con el mismo corpus, tokenizador y lotes de validación que el resto de la escalera. No se menciona RLHF, DPO ni ajuste por preferencias. El estudio está pre-registrado: el Test 2 de `Refinement_Invariance_Tests.md` fijó dos criterios (E1: reducción de la penalización de Gate 3 a N=3 al menos a la mitad, de 0,89 a ≤0,45 nats; E2: perplejidad asentada dentro de +3 % de F3.1, ≤59,5). Ambos se cumplieron (0,405 nats y 58,32). El coste del integrador exacto es un 34 % más de tiempo por paso (1,72 s frente a 1,28 s) sin coste en perplejidad.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline `text-generation`).
-- Modelado de lenguaje autorregresivo evaluado por perplejidad en bloques de 512 tokens.
-- Inferencia de memoria constante gracias a la ausencia de atención.
-- Control de profundidad en inferencia mediante `substeps_per_layer` (k subpasos por capa); el modo de entrenamiento rechaza k > 1 y la inferencia con k > 1 requiere `torch.enable_grad()` porque las fuerzas usan autograd.
-- No se documentan capacidades de razonamiento, código, matemáticas, visión, audio, tool calling, function calling ni agentes multi-paso.
-- Capacidades multilingües: solo inglés declarado.
+- Generación de texto autoregresiva en inglés (pipeline `text-generation`).
+- Modelo de lenguaje de investigación con dinámica conservativa; no se documentan capacidades de razonamiento, código o matemáticas más allá de la generación de texto.
+- Sin soporte documentado de tool calling ni function calling.
+- Sin soporte documentado de agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al inglés (etiqueta `en`).
+- Capacidad especial: profundidad de inferencia ajustable mediante `substeps_per_layer` (k), que aproxima un flujo por capa convergente; requiere `torch.enable_grad()` en inferencia porque las fuerzas usan autograd.
+- Sin visión, audio ni modo "thinking" documentados.
 
 ## Casos de uso
 
-- Investigación en arquitecturas sin atención: el modelo sirve como punto de comparación controlado (mismo presupuesto de tokens, corpus y tokenizador) para medir el efecto de sustituir atención por dinámica lagrangiana conservativa en modelos de lenguaje.
-- Estudios de convergencia de integradores numéricos: la tabla de perplejidad frente a `substeps_per_layer` (k = 1 a 8) permite analizar el comportamiento de un flujo por capa frente a un refinamiento de pila completa, que diverge (154,30 en k = 2 hasta 815,03 en k = 8).
-- Reproducción de experimentos pre-registrados: los criterios de `Refinement_Invariance_Tests.md` y los resultados replicados en datos frescos permiten verificar hipótesis sobre invariancia al refinamiento.
-- Ablación de mecanismos en modelos basados en energía: la comparación con F3.1 (paso dividido) y con Fock-PARFLM no conservativo (53,12 de perplejidad) aísla el coste y beneficio de la integración exacta.
-- Docencia y divulgación sobre modelos físicos: el código de inferencia con `substeps_per_layer` y autograd ilustra cómo se evalúa un modelo de lenguaje definido por un potencial escalar.
-- Prototipado de inferencia de memoria constante: útil para estudiar escenarios donde el coste de memoria no debe crecer con la longitud de contexto, aunque el modelo no está validado para producción.
+- Investigación en arquitecturas no-transformer: sirve como punto de comparación controlado frente a transformers con el mismo presupuesto de tokens (532,48 M) y el mismo corpus (OpenWebText), para medir si las dinámicas conservativas igualan a la atención.
+- Estudio de convergencia de profundidad en inferencia: el parámetro `substeps_per_layer` permite evaluar cómo varía la perplejidad al refinar la integración de cada capa (k=1 a 8), útil para validar integradores numéricos en modelos de lenguaje.
+- Ablación de mecanismos: la escalera SemSimula (F3.1, SR2, SR2-mix, SR2-NP, Fock-PARFLM) permite aislar el efecto del potencial par, del enrutado y del integrador exacto con datos y semillas controlados.
+- Reproducción de estudios pre-registrados: los criterios E1/E2 y los resultados están documentados, lo que permite replicar el experimento y auditar la metodología.
+- Prototipado de inferencia con memoria constante: al ser attention-free, es adecuado para experimentos donde el coste de memoria no debe crecer con la longitud de secuencia (aunque la ventana evaluada es de 512 tokens).
+- Docencia y formación en modelos basados en energía: ilustra cómo un potencial escalar con fuerzas por autograd puede sustituir a la atención en un LM.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Datos declarados por el autor (no verificados, `verified: false`):
 
-| Metrica | Dataset | Valor |
-|---|---|---|
-| Perplejidad de validación (bloque 512, estabilizada; media de las tres últimas evaluaciones de 500 pasos) | OpenWebText, split validation | 58,32 |
-
-Comparativa declarada en la model card (mismo presupuesto de 532.480.000 tokens):
-
-| Modelo | PPL estabilizada | Diferencia frente a este modelo | vs GPT-2 |
+| Modelo | Perplejidad asentada (OpenWebText, bloque 512) | Frente a este modelo | vs GPT-2 |
 |---|---:|---:|---:|
-| Este modelo (SR2) | 58,32 | — | 1,171× |
-| F3.1, mismo modelo con paso dividido (Gen 3) | 57,76 | +1,0 % | 1,160× |
-| Fock-PARFLM, L=2, gradientes vivos (Gen 3, no conservativo) | 53,12 | +9,8 % | 1,066× |
-| Brazo gpt2-matched | 49,81 | +17,1 % | 1,000× |
+| **SR2 (este modelo)** | **58,32** | — | 1,171× |
+| F3.1 (mismo modelo con paso dividido) | 57,76 | +1,0 % | 1,160× |
+| Fock-PARFLM, L=2, live gradients | 53,12 | +9,8 % | 1,066× |
+| gpt2-matched (referencia) | 49,81 | +17,1 % | 1,000× |
 
-Notas del autor: la PPL estabilizada es la media de las tres últimas evaluaciones (58,28; 58,36; 58,32); el mejor valor fue 56,49 en el paso 31.000. La diferencia con F3.1 (+1,0 %) está dentro del ruido de evaluación de ±2 %; entre los pasos 8.000 y 18.000 la diferencia media fue +0,0 % (desviación estándar 2,0 %). El flujo exacto cuesta un 34 % más de tiempo por paso (1,72 s frente a 1,28 s) sin ganancia en perplejidad.
-
-Perplejidad de validación frente a `substeps_per_layer` (k), con 12 × 4 × 512 tokens por fila:
-
-| k | 1 | 2 | 3 | 4 | 6 | 8 |
-|---|---:|---:|---:|---:|---:|---:|
-| Flujo por capa, lotes frescos (FLOW-R) | 55,04 | 67,64 | 59,83 | 61,00 | 61,08 | 61,09 |
-| Flujo por capa, lotes de Cell 6b-7 (FLOW-C) | 57,59 | 72,99 | 63,71 | 65,41 | 65,55 | 65,54 |
-| Refinamiento de pila completa, lotes de Cell 6b-7 | 57,59 | 154,30 | 323,33 | 474,90 | 683,63 | 815,03 |
-
-El flujo por capa converge: sobrepasa en k = 2 y luego se estabiliza (entre k = 4 y k = 8 la perplejidad varía como máximo 0,13; de k = 6 a k = 8, menos de 0,001 nats). El límite queda 0,104 nats por encima del modelo entrenado (k = 1) en lotes frescos y 0,129 en los lotes de Cell 6b-7.
+- "Asentada" es la media de las tres últimas evaluaciones (58,28; 58,36; 58,32); mejor valor 56,49 en el paso 31.000.
+- Frente a F3.1: +1,0 % asentada, dentro de la dispersión de evaluación de ±2 %; la diferencia en evaluaciones emparejadas entre los pasos 8.000 y 18.000 promedió +0,0 % (sd 2,0 %).
+- Salud del entrenamiento: 0 watchdog, 0 picos; la norma global del gradiente superó 1,0 en 1 de 650 pasos registrados (máx. 1,16), frente a 4 de 650 en F3.1.
+- Perplejidad de validación frente a `substeps_per_layer` k (12 × 4 × 512 tokens por fila; k=1 es el modelo entrenado): en lotes frescos (FLOW-R), 55,04 (k=1), 67,64 (k=2), 59,83 (k=3), 61,00 (k=4), 61,08 (k=6), 61,09 (k=8).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio ocupa 0,6 GB, lo que sugiere que el modelo cabe holgadamente en cualquier GPU de consumo actual, pero no se publican cifras de VRAM.
-- GPU recomendadas: no disponibles. Por tamaño del repo (0,6 GB), cualquier GPU consumer con al menos 2-4 GB de VRAM debería ser suficiente, aunque no está confirmado por el autor.
-- Cabe en GPU consumer: probablemente sí, dado el tamaño del repositorio, sin datos oficiales.
-- Opciones de despliegue: solo se documenta PyTorch (`library_name: pytorch`) con `model.eval()` y `torch.enable_grad()` para k > 1. No se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer estos motores probablemente no lo soporten.
-- Latencia y throughput: el autor reporta 1,72 s por paso de entrenamiento para SR2 frente a 1,28 s para F3.1 (34 % más). No hay datos de latencia de inferencia ni de throughput.
+- VRAM estimada para inferencia: no disponible explícitamente; el repo pesa 0,6 GB, lo que sugiere que el modelo en precisión de entrenamiento cabe en una GPU consumer de gama media-alta (por ejemplo, RTX 3060 12 GB o superior), pero no hay cifras confirmadas.
+- GPU recomendadas: no disponible; por tamaño de repo, cualquier GPU con ≥8 GB probablemente sea suficiente, aunque el requisito de autograd en inferencia (`torch.enable_grad()`) aumenta el consumo de memoria respecto a una inferencia estándar.
+- Cabe en GPU consumer: probablemente sí, dado el peso de 0,6 GB, pero sin confirmación del autor.
+- Opciones de despliegue: solo PyTorch (librería `pytorch`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, y el uso de autograd en inferencia complica la integración con servidores de inferencia estándar.
+- Latencia y throughput: no disponible; solo se indica el coste de entrenamiento (1,72 s por paso frente a 1,28 s de F3.1, +34 %).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | PPL (OpenWebText, bloque 512) | Licencia | Disponibilidad |
+| Modelo | Arquitectura | Capas / profundidad | Perplejidad (bloque 512) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| semsimula-ladder-live-owt-d384-l2-none-norc-sr2 | No disponible (d384, L=2) | No disponible | 58,32 | CC-BY-4.0 | Hugging Face (dimitarpg13) |
-| semsimula-ladder-live-owt-d384-l2-none-norc (F3.1) | No disponible (d384, L=2) | No disponible | 57,76 | No disponible en la información | Hugging Face (dimitarpg13) |
-| semsimula-ladder-live-owt-d384-l2-none (Fock-PARFLM, no conservativo) | No disponible (d384, L=2) | No disponible | 53,12 | No disponible en la información | Hugging Face (dimitarpg13) |
-| semsimula-ladder-owt-d384-l2-gpt2-matched | No disponible | No disponible | 49,81 | No disponible en la información | Hugging Face (dimitarpg13) |
+| SR2 (este modelo) | Conservativo, no-transformer, attention-free | L=2, d384 | 58,32 | CC-BY-4.0 | Hugging Face (`dimitarpg13`) |
+| F3.1 (`semsimula-ladder-live-owt-d384-l2-none-norc`) | Conservativo, paso dividido | L=2, d384 | 57,76 | CC-BY-4.0 | Hugging Face (`dimitarpg13`) |
+| Fock-PARFLM L=2 (`semsimula-ladder-live-owt-d384-l2-none`) | No conservativo, parflm | L=2, d384 | 53,12 | no disponible | Hugging Face (`dimitarpg13`) |
+| gpt2-matched (`semsimula-ladder-owt-d384-l2-gpt2-matched`) | Transformer de referencia con presupuesto igualado | L=2, d384 | 49,81 | no disponible | Hugging Face (`dimitarpg13`) |
 
-Todas las alternativas comparables pertenecen a la misma escalera experimental del mismo autor, con idéntico presupuesto de tokens y corpus. No se dispone de comparación con modelos externos de la misma categoría (modelos de lenguaje no transformer basados en energía) en la información proporcionada.
+No hay comparación con modelos externos a la familia SemSimula en la información disponible; la referencia gpt2-matched es el propio control del autor con el mismo presupuesto de tokens.
 
 ## Limitaciones y advertencias
 
-- Escala muy reducida (d384, L=2): la perplejidad es un 17,1 % peor que el brazo gpt2-matched, por lo que no es adecuado para tareas de generación de calidad en producción.
-- Solo inglés declarado; no hay soporte multilingüe documentado.
-- Riesgo de alucinación no evaluado: no se publican benchmarks de fidelidad, razonamiento ni código.
-- La inferencia con `substeps_per_layer` > 1 requiere `torch.enable_grad()`, lo que incrementa el coste computacional y de memoria; el modo de entrenamiento rechaza k > 1.
-- El refinamiento de pila completa diverge fuertemente (hasta 815,03 de perplejidad en k = 8), por lo que no debe usarse como método de mejora en inferencia.
-- El flujo exacto cuesta un 34 % más de tiempo por paso sin mejora medible de perplejidad frente a F3.1.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo es de investigación y no está validado para producción.
-- No se documentan sesgos conocidos, aunque el entrenamiento sobre OpenWebText (texto web en inglés) implica los sesgos habituales de ese corpus.
-- No hay soporte documentado para motores de inferencia estándar (vLLM, llama.cpp, Ollama, TGI) al no ser un transformer.
+- Modelo de investigación: no está orientado a producción ni se documentan evaluaciones de seguridad, sesgos o robustez.
+- Riesgo de alucinación: no evaluado; al ser un LM entrenado sobre OpenWebText con 532,48 M de tokens, su calidad de generación es limitada y comparable a la de un modelo pequeño.
+- Solo inglés; no hay soporte multilingüe.
+- Ventana de contexto: evaluado a bloque 512; no se documenta una longitud de contexto mayor.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero al ser un artefacto de investigación no hay garantías de idoneidad para producción.
+- Requiere `torch.enable_grad()` en inferencia porque las fuerzas se calculan por autograd, lo que impide usar motores de inferencia estándar optimizados (vLLM, llama.cpp, TGI) sin adaptaciones.
+- El modo de entrenamiento rechaza `substeps_per_layer > 1`; la profundidad ajustable es solo de inferencia.
+- Los benchmarks están declarados por el autor y marcados como no verificados (`verified: false`).
+- El integrador exacto cuesta un 34 % más de tiempo por paso que F3.1 sin mejora de perplejidad, por lo que su interés es metodológico, no de rendimiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Modelo F3.1 (paso dividido): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
-- Modelo Fock-PARFLM no conservativo: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
-- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- F3.1 (predecesor): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- SR2-mix: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-vfmix
+- SR2-NP: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- Fock-PARFLM L=2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
+- gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Colección Gen 3 (live-gradient ladder): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Colección Gen 3 mean-field pair force: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-mean-field-pair-force-6b27f6814f572e3dc39e9e0e
 - Repositorio del paper: https://github.com/dimitarpg13/semsimula-paper
-- Notas sobre el test de flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
-- Test de flujo por capa en lotes frescos: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test_on_Fresh_Batches.md
-- Tests de invariancia al refinamiento: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Invariance_Tests.md
-- Experimentos de refinamiento y entrenamiento con paso variable: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
+- Nota sobre el flujo por capa: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test.md
+- Tests de invarianza por refinamiento: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Refinement_Invariance_Tests.md
+- Experimentos de refinamiento y paso variable: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
+- Flujo por capa en lotes frescos: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/The_Per_Layer_Flow_Test_on_Fresh_Batches.md
 - Celdas de diagnóstico del cuaderno de la escalera: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Ladder_Notebook_Diagnostic_Cells.md
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

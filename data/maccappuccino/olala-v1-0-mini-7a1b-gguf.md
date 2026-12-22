@@ -2,78 +2,99 @@
 
 ## Resumen
 
-Olala-v1.0-mini-7A1B-GGUF es un modelo de lenguaje publicado en Hugging Face por el usuario Maccappuccino, distribuido exclusivamente en formato GGUF y bajo licencia Apache 2.0. El identificador sugiere una variante "mini" con una nomenclatura de tipo "7A1B" que, por convención habitual en la comunidad, podría indicar una arquitectura de mezcla de expertos (MoE) con aproximadamente 7.000 millones de parámetros totales y 1.000 millones activos, aunque el autor no confirma esta interpretación en la información disponible.
+Olala-v1.0-mini-7A1B-GGUF es una cuantizacion GGUF de precision mixta del modelo base OVHaiLLM/Olala-v1.0-mini-7A1B, publicada por el usuario Maccappuccino bajo el proyecto Olala-XDNA2. El objetivo es ofrecer una version optimizada para inferencia en CPU, con un equilibrio entre tamano de fichero (4,77 GB, unos 4,44 GiB) y calidad de la distribucion de tokens respecto al modelo BF16 de referencia.
 
-La model card publicada es mínima: únicamente contiene la declaración de licencia, sin descripción de arquitectura, datos de entrenamiento, capacidades, idiomas ni benchmarks. El repositorio registra cero descargas y cero likes en el momento de la consulta, y no se ha publicado información sobre el pipeline, los idiomas soportados ni los archivos de pesos concretos más allá de su formato GGUF.
+El modelo base tiene 6.775.272.608 parametros y una nomenclatura "7A1B" que sugiere una arquitectura de tipo mezcla de expertos (MoE) con aproximadamente 7.000 millones de parametros totales y 1.000 millones activos, aunque la model card no detalla la arquitectura interna. La cuantizacion emplea una mezcla de tipos Q4_1, Q5_K, Q6_K, BF16 y F32 sobre 989 tensores, calibrada con estadisticas imatrix.
 
-Su relevancia actual es muy limitada desde el punto de vista técnico, ya que no existe documentación que permita evaluar su calidad o su idoneidad para producción. Esta ficha se redacta con la información disponible y marca explícitamente como "no disponible" todos los datos que el autor no ha publicado.
+Su relevancia radica en que permite ejecutar un modelo conversacional de este tamano en equipos sin GPU dedicada, con una perdida de calidad medida (KLD de 0,029159 y 92,059 % de acuerdo Top-1 con BF16) inferior a la de una cuantizacion Q4 convencional. Requiere, eso si, un fork especifico de llama.cpp (OVHai-LLM) que anade soporte para la arquitectura Olala.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la nomenclatura "7A1B" sugiere posible MoE, sin confirmar) |
-| Parametros totales | no disponible (posible ~7B segun el identificador, sin confirmar) |
-| Parametros activos | no disponible (posible ~1B segun el identificador, sin confirmar) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (formato GGUF; niveles concretos no publicados) |
-| Idiomas soportados | no disponible |
+| Arquitectura | No disponible (nomenclatura 7A1B sugiere MoE; no confirmado en la model card) |
+| Parametros totales | 6.775.272.608 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible (evaluado con 512 tokens en el protocolo de calidad) |
+| Tipos de cuantizacion | Mixta: Q4_1 (36 tensores), Q5_K (267), Q6_K (36), BF16 (36), F32 (614) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (fichero de 4.770.471.264 bytes, ~4,44 GiB) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El sufijo "7A1B" del identificador es consistente con la convención empleada por algunos modelos de mezcla de expertos para indicar parámetros totales y activos, pero se trata de una inferencia no confirmada por el autor.
+La model card no describe la arquitectura del modelo base Olala v1.0 mini 7A1B ni sus datos de entrenamiento. La unica informacion disponible es la nomenclatura "7A1B" y el hecho de que el tokenizer deriva del proyecto Qwen (Copyright 2024 Alibaba Cloud, Apache 2.0), lo que apunta a una arquitectura transformer con vocabulario Qwen y posiblemente a un diseno MoE con unos 7.000 millones de parametros totales y 1.000 millones activos.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de técnicas de alineación como RLHF o DPO, ni sobre innovaciones técnicas como decodificación especulativa o atención lineal. Toda esta información debe considerarse no disponible.
+En cuanto al proceso de cuantizacion, se aplico una estrategia de precision mixta sobre el modelo base verificado en BF16: 813 tensores se conservaron bit a bit desde una referencia BF16 (denominada H3B-Train) y 176 tensores se recodificaron desde BF16 mediante `llama-quantize` con calibracion imatrix, partiendo de un mapa derivado de una referencia local Q5_K. No se aplico optimizacion adicional GPTQ ni AutoRound durante el ensamblado final. La herramienta de conversion fue gguf-py del fork OVHai-LLM/llama.cpp (commit de build `7c8d1e7`).
 
 ## Capacidades
 
-- Generación de texto: no confirmada explícitamente, aunque es la función esperada de un modelo de lenguaje en formato GGUF.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible; el campo de idiomas del repositorio está vacío.
-- Capacidades especiales (modo de razonamiento con etiquetas think, visión, audio): no disponible.
+- Generacion de texto de tipo conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Inferencia en CPU sin GPU, con `-ngl 0` en llama-cli.
+- Soporte de cuantizacion mixta con calibracion imatrix para preservar calidad frente a Q4 estandar.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling, agentes o modo thinking: no disponibles en la informacion proporcionada.
+- Capacidades multilingues: no disponibles (idiomas no declarados).
 
 ## Casos de uso
 
-- Evaluación exploratoria en local: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama para inspeccionar su comportamiento cualitativo antes de considerar cualquier uso adicional. Es el único caso razonable dada la ausencia de documentación.
-- Pruebas de integración de pipelines GGUF: sirve como artefacto de prueba para validar el soporte de un runtime (llama.cpp, Ollama, LM Studio) con un modelo de licencia permisiva.
-- Experimentación académica con modelos pequeños: si la nomenclatura "7A1B" refleja realmente una arquitectura MoE de ~7B totales y ~1B activos, podría interesar como objeto de estudio de eficiencia de inferencia, siempre que se verifique su comportamiento empíricamente.
-- Generación de texto de baja criticidad en entornos de desarrollo: únicamente tras una evaluación manual de calidad, y sin garantías de corrección.
-- Base para fine-tuning experimental: la licencia Apache 2.0 permite modificaciones y redistribución, por lo que podría usarse como punto de partida en experimentos personales o de investigación.
-- Benchmarking de herramientas de cuantización: útil para comparar el impacto de distintas cuantizaciones GGUF sobre un modelo concreto, sin implicaciones de producción.
-
-No se recomienda su uso en atención al cliente, generación de código en producción, sistemas agénticos ni ninguna aplicación con requisitos de fiabilidad, dado que no existe evidencia publicada de su rendimiento.
+- Inferencia local en CPU para prototipado: el modelo cabe en ~4,44 GiB de disco y se ejecuta con el fork OVHai-LLM de llama.cpp usando `llama-cli -ngl 0 -t 6`, lo que permite probar un modelo conversacional de ~6.800 millones de parametros en portatiles o equipos sin GPU dedicada.
+- Servicio de chat de bajo coste en servidores sin acelerador: con un throughput de decodificacion de ~51 tokens/s en un AMD Ryzen AI 5 340, es viable para cargas ligeras de atencion al cliente o asistentes internos donde no se justifica el coste de una GPU.
+- Evaluacion de tecnicas de cuantizacion: el paquete incluye metricas reproducibles (KLD, Top-1 frente a BF16, PPL sobre WikiText-2) y checksum SHA-256, por lo que sirve como referencia para comparar estrategias de cuantizacion mixta frente a Q4 y Q5 convencionales.
+- Integracion en pipelines de generacion de texto por lotes en CPU: el prefill de ~370 tokens/s permite procesar prompts de forma razonablemente rapida en entornos con solo CPU, por ejemplo para clasificacion o resumen de documentos cortos.
+- Despliegue en entornos con requisitos de trazabilidad y licencia permisiva: al estar bajo Apache 2.0, puede incorporarse a productos comerciales con atribucion a OVHai LLM SAS, siempre que se use el runtime compatible.
+- Experimentacion con arquitecturas no estandar: al requerir un fork especifico de llama.cpp, es util en proyectos de investigacion que exploran arquitecturas Olala o su ejecucion en hardware AMD Ryzen AI (aunque la aceleracion NPU queda fuera del alcance de esta release).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Metricas de calidad y throughput publicadas en la model card, medidas sobre WikiText-2 validation (contexto de 512 tokens, 16 chunks), con BF16 como referencia y hardware AMD Ryzen AI 5 340 con Radeon 840M, 6 hilos:
+
+| Metrica | Q4 | Mixed-CPU | Q5 |
+|---|---:|---:|---:|
+| Tamano (GB) | 5,693 | 4,770 | 5,991 |
+| KLD | 0,048288 | 0,029159 | 0,019253 |
+| Top-1 (%) | 89,118 | 92,059 | 93,897 |
+| PPL | 11,553 | 11,274 | 11,256 |
+| pp512 (t/s) | 381,865 | 370,350 | 380,746 |
+| tg128 (t/s) | 54,471 | 51,859 | 49,375 |
+
+Evaluacion adicional con build limpio de OVHai-LLM/llama.cpp (`7c8d1e7`):
+
+| Metrica | Valor |
+|---|---|
+| Prefill | 366,80 ± 3,43 tokens/s |
+| Decode | 51,27 ± 0,02 tokens/s |
+| Perplexity | 11,273825 |
+| KLD | 0,029159 |
+| Acuerdo Top-1 con BF16 | 92,059 % |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si el identificador "7A1B" correspondiera a un MoE de ~7B totales, una cuantización Q4_K_M ocuparía aproximadamente 4-5 GB en disco y requeriría una VRAM similar más el espacio de contexto; se trata de una estimación orientativa no confirmada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; dependería del tamaño real de los pesos, que no se ha publicado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa sin conversión previa.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: no aplica para el caso principal, ya que la cuantizacion esta disenada para inferencia en CPU. El fichero ocupa 4,44 GiB en disco.
+- GPU recomendadas: no disponibles; la model card indica explicitamente que no se ha realizado cualificacion en GPU ni en NPU.
+- Cabe en consumer GPU: no confirmado. Por tamano (~4,44 GiB) cabria teoricamente en GPUs con 6-8 GB de VRAM, pero el runtime requerido (fork OVHai-LLM de llama.cpp) no ha sido validado en GPU.
+- Opciones de despliegue: exclusivamente el fork OVHai-LLM/llama.cpp (commit `7c8d1e7`). Upstream llama.cpp, Ollama y LM Studio no estan soportados actualmente.
+- Latencia y throughput estimados: ~367 tokens/s de prefill y ~51 tokens/s de decode en AMD Ryzen AI 5 340 con 6 hilos (`taskset -c 0-5`). El rendimiento puede variar en otro hardware.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay información suficiente sobre el modelo (tamaño real, arquitectura, rendimiento) para establecer una comparación rigurosa con alternativas de la misma categoría.
+No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparativa disponible es interna, entre las variantes de cuantizacion Q4, Mixed-CPU y Q5 del mismo modelo (ver seccion de benchmarks). No se conocen alternativas publicas de la misma categoria con datos verificables en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación: la model card solo contiene la licencia; no hay descripción de arquitectura, datos de entrenamiento ni evaluación.
-- Sesgos conocidos: no disponible; no se ha publicado ninguna evaluación de sesgos.
-- Riesgo de alucinación: no cuantificado. Sin benchmarks ni evaluación cualitativa, el riesgo debe asumirse como desconocido y potencialmente alto.
-- Limitaciones de contexto e idioma: no disponibles; el campo de idiomas del repositorio está vacío.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin garantías. No obstante, la licencia no acredita la calidad ni la procedencia lícita de los datos de entrenamiento, que no se documentan.
-- Repositorio sin tracción: cero descargas y cero likes en el momento de la consulta, lo que impide contrastar su comportamiento con experiencias de terceros.
-- Caveat para producción: no debe desplegarse en entornos productivos sin una evaluación independiente previa que cubra calidad, seguridad, sesgos y cumplimiento normativo.
+- No se ha realizado cualificacion en GPU ni en NPU; el rendimiento fuera de CPU no esta garantizado.
+- No hay benchmarks de consumo energetico ni de dominios especificos o empresariales.
+- El throughput se midio en una unica plataforma (AMD Ryzen AI 5 340); los resultados pueden variar en otro hardware.
+- Las metricas de calidad se midieron solo sobre WikiText-2 validation; la generalizacion a otros dominios no esta garantizada.
+- Requiere un fork especifico de llama.cpp (OVHai-LLM); no funciona con upstream llama.cpp, Ollama ni LM Studio, lo que limita su portabilidad.
+- Riesgo de alucinacion y sesgos conocidos: no disponibles en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion a OVHai LLM SAS; el tokenizer deriva de Qwen (Apache 2.0, Copyright 2024 Alibaba Cloud).
+- Los tensores heredados de H3B-Train conservan su historial de cuantizacion previo, por lo que la precision efectiva no es uniforme en todo el modelo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Maccappuccino/Olala-v1.0-mini-7A1B-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información disponible.
+- Modelo base: https://huggingface.co/OVHaiLLM/Olala-v1.0-mini-7A1B
+- Fork de llama.cpp: https://github.com/OVHai-LLM/llama.cpp

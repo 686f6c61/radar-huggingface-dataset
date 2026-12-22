@@ -2,102 +2,107 @@
 
 ## Resumen
 
-feishengmt-GGUF es la distribucion cuantizada en formato GGUF para llama.cpp del modelo hsilvosa/feishengmt v2.0, un fine-tune de tencent/Hy-MT2-1.8B orientado a la traduccion de novelas web chinas (genero wuxia/xianxia) al ingles, con soporte adicional para frances, portugues, espanol, indonesio, japones y coreano. Lo desarrolla el usuario independiente hsilvosa y resuelve un problema muy concreto: traducir ficcion serial china de forma coherente, preservando terminologia de artes marciales, honorificos y nombres propios, algo que los traductores genericos suelen degradar.
+feishengmt-GGUF es la colección de cuantizaciones GGUF para llama.cpp del modelo hsilvosa/feishengmt (versión v2.5, 1.8B parámetros), desarrollado por el usuario hsilvosa. Se trata de un modelo especializado en traducción de novelas web chinas de género wuxia y xianxia hacia 12 idiomas, con el chino como lengua origen. Deriva de tencent/Hy-MT2-1.8B (licencia Apache-2.0), modificado y cuantizado para su uso en CPU y GPU de consumo.
 
-El modelo base tiene 1.791.080.448 parametros (aproximadamente 1,8B) y es un transformer decoder-only derivado de la familia Hy-MT2 de Tencent. Esta version GGUF incluye unicamente tres cuantizaciones seleccionadas por su relacion tamano/calidad (IQ4_XS, Q4_K_S y Q4_K_M), descartando Q8_0 y Q3_K_M, e incorpora una importance matrix calculada sobre 300 ejemplos libres de fuga de datos.
+El modelo resuelve un problema concreto: la traducción de ficción web china de gran volumen, donde los modelos generalistas suelen fallar en terminología de artes marciales, cultivación y nombres propios, además de producir fugas de caracteres CJK en la salida. Con 1.791.080.448 parámetros y un grafo de 32 capas, ofrece un equilibrio entre calidad de traducción y requisitos de hardware modestos.
 
-Su relevancia actual reside en que ofrece traduccion de calidad cercana a bf16 en ficheros de menos de 1,2 GB, ejecutables en CPU y en GPU de consumo, con un pipeline CLI incluido que gestiona glosarios por novela y ventanas de parrafo. La licencia Apache 2.0 facilita su uso comercial, aunque el autor advierte de que no cuenta con el aval de Tencent.
+Su relevancia actual radica en que las cuantizaciones IQ4_XS y Q4_K_S permiten ejecutar traducción multilingüe de alta calidad en hardware de consumo (por ejemplo, una RTX 3060 de 12 GB), con rendimientos de hasta 187 tok/s en GPU y 33,5 tok/s en CPU, y con una matriz de importancia calibrada específicamente para los 12 idiomas de destino.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tune de tencent/Hy-MT2-1.8B) |
-| Parametros totales | 1.791.080.448 (aproximadamente 1,8B) |
+| Arquitectura | Transformer (32 capas, grafo de 1,79B parámetros; derivado de Hy-MT2) |
+| Parametros totales | 1.791.080.448 (1,8B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8.192 tokens configurados en llama-server (2.048 por slot con -np 4); contexto nativo del modelo base no disponible |
-| Tipos de cuantizacion | IQ4_XS (970,07 MB), Q4_K_S (1.083,67 MB), Q4_K_M (1.133,08 MB); referencia bf16 (3.582,20 MB) |
-| Idiomas soportados | zh, en, fr, pt, es, id, ja, ko |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); modelo base en safetensors |
+| Longitud de contexto | no disponible en la información proporcionada; el ejemplo de servidor usa -c 16384 |
+| Tipos de cuantizacion | IQ4_XS (con embeddings Q4_K), Q4_K_S, Q4_K_M; todas con imatrix |
+| Idiomas soportados | zh (origen), en, es, fr, pt, id, ja, ko, de, ru, th, ar, vi (12 idiomas de destino) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only de 1,8B parametros afinado a partir de tencent/Hy-MT2-1.8B, un modelo especializado en traduccion. El fine-tune se orienta a la traduccion zh→en de novelas web de wuxia y xianxia, con extension a otros seis idiomas de destino. La model card no detalla el numero de tokens de entrenamiento ni la composicion exacta del dataset, por lo que esos datos deben considerarse no disponibles en la informacion proporcionada; el autor remite a la model card principal para los detalles completos de entrenamiento.
+El modelo base es tencent/Hy-MT2-1.8B, un transformer de 32 capas y 1,79B parámetros orientado a traducción. hsilvosa lo ha modificado y cuantizado para el dominio de novelas web wuxia/xianxia, sin que la información disponible detalle el proceso de ajuste (datos, número de tokens o métodos de alineación como RLHF/DPO).
 
-La innovacion tecnica de esta distribucion GGUF esta en el proceso de cuantizacion: se calculo una importance matrix con llama-imatrix sobre 300 ejemplos verificados sin solapamiento (0 shingles chinos de 20 caracteres en comun con los seis conjuntos de evaluacion), compuestos por 240 ventanas de novela web en ingles y 60 ventanas multilingues (10 por idioma en fr/pt/es/id/ja/ko), aproximadamente 94.256 tokens en 46 fragmentos de 2.048 tokens. IQ4_XS emplea ademas embeddings de tokens en Q4_K. El pipeline incluye un glosario v2 con 175 entradas principales y 66 multilingues, con presets core, ri, martial y pinyin, y soporte de overrides por novela.
+La innovación técnica destacable de esta colección está en la cuantización: las tres variantes incluidas usan una matriz de importancia (imatrix) equilibrada para los 12 idiomas, construida con 330 bloques sin fugas (110 en inglés y 220 repartidos entre los otros 11 idiomas), 96 fragmentos de 2.048 tokens y cero solapamiento de shingles de 20 caracteres en chino con cualquier conjunto de evaluación. La variante IQ4_XS emplea además embeddings de tokens en Q4_K. El modelo base mantiene el mismo grafo de 32 capas que la versión v2.0.
 
 ## Capacidades
 
-- Traduccion zh→en especializada en ficcion wuxia/xianxia, con preservacion de terminologia marcial, honorificos y nombres propios mediante glosario.
-- Traduccion multilingue hacia fr, pt, es, id, ja y ko, con calidad medida y documentada por idioma.
-- Procesamiento por ventanas de parrafo con CLI dedicado (webnovel_mt.translate) que gestiona ficheros de capitulo completos.
-- Soporte de glosarios externos en formato JSON, TSV o CSV y presets predefinidos.
-- Servidor compatible con la API de llama-server (endpoints compatibles), con plantilla jinja y modo conversacional.
-- Ejecucion en CPU y GPU mediante llama.cpp, con cuantizaciones de menos de 1,2 GB.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Traducción de chino a 12 idiomas de destino: inglés, español, francés, portugués, indonesio, japonés, coreano, alemán, ruso, tailandés, árabe y vietnamita.
+- Traducción especializada en ficción web wuxia y xianxia, con terminología de artes marciales, cultivación y nombres propios.
+- Traducción de capítulos completos mediante el pipeline incluido (webnovel_mt.translate).
+- Control de fugas de caracteres CJK en la salida (0 fugas reportadas en las pruebas de humo y en la evaluación multilingüe).
+- Soporte de etiquetas think según la model card, con modo conversacional (tag conversational).
+- Compatibilidad con endpoints (tag endpoints_compatible) y servidor llama-server con ventanas de capítulo en paralelo, caché KV en Q8 y FlashAttention.
+- Multilingüe en 12 idiomas de destino con una tasa de lang_ok del 99,9% en la evaluación Multilang Eval v2.
 
 ## Casos de uso
 
-- Traduccion de capitulos de novelas web chinas: el pipeline CLI procesa un fichero de capitulo en chino y genera la version en ingles por ventanas de parrafo, manteniendo coherencia terminologica gracias al glosario v2 con 175 entradas principales.
-- Localizacion de ficcion wuxia/xianxia a espanol, frances, portugues, japones, coreano o indonesio: el modelo cubre los seis idiomas de destino con calidad medida (QE multilingue del 100% en Q4_K_M), adecuado para editoriales o plataformas de serializacion.
-- Despliegue en servidor modesto: con IQ4_XS (970 MB) y llama-server en CPU se obtienen 33,5 tok/s, suficiente para traducir por lotes sin GPU dedicada.
-- Traduccion de alto rendimiento en GPU de consumo: Q4_K_S alcanza 187,0 tok/s de generacion en una RTX 3060, lo que permite procesar varios capitulos por minuto con cuatro slots paralelos.
-- Integracion en pipelines editoriales automatizados: la compatibilidad con endpoints de llama-server y el formato GGUF permiten encadenar la traduccion con revisores automaticos o sistemas de control de calidad basados en COMET.
-- Traduccion con terminologia controlada: el soporte de glosarios por novela (--glossary) permite fijar la traduccion de nombres de tecnicas, sectas y personajes para mantener consistencia a lo largo de cientos de capitulos.
-- Prototipado e investigacion en traduccion literaria: el modelo sirve como referencia ligera para experimentos de MT especializada, con metricas publicadas de COMET, chrF y BLEU sobre conjuntos propios y externos.
+- Traducción masiva de novelas web chinas: el pipeline webnovel_mt.translate procesa capítulos completos desde chino a cualquiera de los 12 idiomas, con detección de fin de secuencia limpia (fin=stop) y sin fugas CJK, lo que permite automatizar catálogos editoriales completos.
+- Servidor de traducción de alto rendimiento: con llama-server y los flags recomendados (-c 16384 -np 8 -ctk q8_0 -ctv q8_0 -fa on), se atienden 8 ventanas de capítulo en paralelo, adecuado para plataformas de lectura que traducen bajo demanda.
+- Traducción en equipos sin GPU: la variante IQ4_XS (970 MB) alcanza unos 33,5 tok/s en CPU (Ryzen 7 5700X, 8 hilos), suficiente para traducir capítulos en portátiles o servidores sin acelerador.
+- Localización editorial de sagas wuxia/xianxia: el ajuste al dominio y la terminología específica reducen las traducciones literales erróneas de términos de cultivación y artes marciales frente a modelos generalistas.
+- Integración en pipelines de publicación: al ser GGUF y compatible con endpoints, puede conectarse a flujos de CI/CD o a gestores de contenido para traducir y publicar capítulos de forma programática.
+- Traducción multilingüe simultánea de un mismo texto: la matriz de importancia equilibrada para 12 idiomas permite generar versiones en español, francés, alemán, ruso, árabe, tailandés, vietnamita, indonesio, japonés y coreano desde el mismo modelo sin degradación severa.
+- Evaluación y control de calidad automatizado: las métricas reportadas (COMET, MetricX-24, COMET-QE20, lang_ok) y la ausencia de fugas CJK permiten usar el modelo como referencia en validaciones de calidad de traducción.
 
 ## Benchmarks y rendimiento
 
-Datos medidos en RTX 3060 12 GB con Ryzen 7 5700X a 8 hilos. Velocidad con llama-bench (-ngl 99 -p 512 -n 128 en GPU; -ngl 0 -t 8 -p 256 -n 64 en CPU). Calidad con llama-server --jinja, temperature=0, greedy, build 10615, COMET (wmt22-comet-da) y QE (wmt20-comet-qe-da).
+Resultados reportados en la model card para la versión bf16 de referencia (v2.5-1.8B):
 
-| Fichero | Tamano (MB) | GPU pp512 / tg128 | CPU tg64 | Unseen (chrF / BLEU / COMET) | BWB COMET | Own COMET | OOD QE | Multilang (%) / QE |
-|---|---:|---|---:|---|---:|---:|---:|---:|
-| bf16 referencia | 3.582,20 | — | — | 48,32 / 18,08 / 78,43 | 81,48 | 77,76 | -35,48 | 100% / 19,85 |
-| IQ4_XS | 970,07 | 5.112 / 152,1 tok/s | 33,5 tok/s | 48,35 / 18,02 / 78,41 | 81,38 | 77,72 | -36,67 | 98,3% / 19,27 |
-| Q4_K_S | 1.083,67 | 5.748 / 187,0 tok/s | 30,9 tok/s | 48,08 / 17,91 / 78,42 | — | — | — | — |
-| Q4_K_M | 1.133,08 | 5.831 / 183,0 tok/s | 29,1 tok/s | 48,13 / 18,23 / 78,35 | 81,35 | 77,63 | -36,23 | 100% / 19,43 |
+| Metrica | Resultado |
+|---|---|
+| COMET holdout (inglés y clásico) | 78,61 (0,0% runaway, 0 CJK) |
+| BWB externo | 81,62 |
+| In-Domain | 77,80 |
+| OOD Classical QE | -32,55 (+2,93 vs v2.0) |
+| MetricX-24 (11 idiomas secundarios, 1.100 items) | 6,334 (↓ mejor) |
+| COMET-QE20 (11 idiomas secundarios) | -10,02 |
+| lang_ok (11 idiomas secundarios) | 99,9% |
+| Fugas CJK (11 idiomas secundarios) | 0 |
 
-Q4_K_S se evaluo solo sobre eval_holdout (120 ventanas no vistas) y llama-bench; IQ4_XS y Q4_K_M pasaron la evaluacion completa de seis benchmarks. Metricas legacy de v1.2 sobre el test externo BWB: 53,0 chrF / 22,7 BLEU, 98,9% de parrafos exactos, 1,5% de ventanas con CJK residual, 1,73 s/ventana en peticion unica y 1,06 s/ventana con cuatro slots en RTX 3060 (frente a 2,02 s y 1,17 s de Index-Translate-2B Q4_K_M).
+Rendimiento de hardware reportado (RTX 3060 12 GB + Ryzen 7 5700X 8 hilos, mismo grafo de 32 capas y 1,79B que v2.0):
+
+| Cuantizacion | Tamano | GPU (tok/s) | CPU (tok/s) |
+|---|---|---|---|
+| IQ4_XS (q4kemb) | 970,07 MB | ~152 | ~33,5 |
+| Q4_K_S | 1.083,67 MB | ~187 | ~30,9 |
+| Q4_K_M | 1.133,08 MB | ~183 | ~29,1 |
+
+No se han publicado resultados de benchmarks comparativos con otros modelos en la información disponible más allá de las referencias a Index-Translate-2B (superado en 6 de 6 barridos según la model card).
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1 GB para IQ4_XS con contexto de 8.192 tokens; entre 1,1 y 1,3 GB para Q4_K_S y Q4_K_M; unos 3,6 GB para la referencia bf16.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; los datos publicados usan una RTX 3060 12 GB. En GPU de gama alta (A100, H100, RTX 4090) el modelo esta limitado por su tamano y no aprovechara la capacidad de computo.
-- Cabe en GPU de consumo: si, en cualquier tarjeta con 4 GB o mas (GTX 1650, RTX 3050, RTX 3060, RX 6600, etc.).
-- Despliegue: llama.cpp (llama-server build 10615 probado, Vulkan/CPU), con -c 8192 -np 4 --jinja. Ollama y LM Studio no fueron probados por el autor. El modelo base puede servirse en otros runtimes con soporte GGUF.
-- Rendimiento: 187,0 tok/s de generacion en RTX 3060 con Q4_K_S y 152,1 tok/s con IQ4_XS; 33,5 tok/s en CPU (8 hilos) con IQ4_XS. Latencia legacy de 1,06 s por ventana con cuatro slots paralelos.
+- VRAM estimada para inferencia: entre aproximadamente 1 GB y 1,5 GB para los pesos cuantizados (970 MB a 1.133 MB), más la caché KV; con -c 16384 y caché KV en Q8 el consumo adicional es moderado.
+- GPU recomendadas: RTX 3060 12 GB es la referencia medida (152-187 tok/s); cualquier GPU con 4 GB o más de VRAM puede ejecutar las cuantizaciones Q4.
+- Cabe en GPU de consumo: sí, en tarjetas con 4 GB o más de VRAM (GTX 1650, RTX 3050, RTX 3060, etc.).
+- Opciones de despliegue: llama.cpp (llama-server), con soporte de FlashAttention, caché KV Q8 y procesamiento paralelo (-np 8); también compatible con endpoints.
+- Latencia y throughput estimados: IQ4_XS ~152 tok/s en GPU y ~33,5 tok/s en CPU; Q4_K_S ~187 tok/s en GPU y ~30,9 tok/s en CPU; Q4_K_M ~183 tok/s en GPU y ~29,1 tok/s en CPU (RTX 3060 12 GB + Ryzen 7 5700X 8 hilos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| feishengmt-GGUF v2.0 | 1,8B | 8.192 configurados | Traduccion zh→en wuxia/xianxia + 6 idiomas | Apache 2.0 | GGUF en HF |
-| feishengmt-v2-1.2B-GGUF | 1,2B (no confirmado) | no disponible | Traduccion zh→en, version reducida (643-765 MB, hasta 270,3 tok/s en RTX 3060) | Apache 2.0 | GGUF en HF |
-| Index-Translate-2B Q4_K_M | 2B (no confirmado) | no disponible | Traduccion generica | no disponible | Referenciado en la model card |
-| tencent/Hy-MT2-1.8B | 1,8B | no disponible | Traduccion multilingue generica | no disponible | Modelo base en HF |
-
-La comparativa cuantitativa disponible es limitada: en el test BWB legacy, feishengmt v1.2 obtuvo 1,73 s/ventana frente a 2,02 s de Index-Translate-2B en peticion unica, y 1,06 s frente a 1,17 s con cuatro slots. No se han publicado comparaciones directas de calidad COMET entre estos modelos en la informacion disponible.
+| Modelo | Parametros | Contexto | Idiomas de destino | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| feishengmt-GGUF (v2.5) | 1,8B | no disponible | 12 | Apache-2.0 | GGUF | Especializado en wuxia/xianxia; imatrix de 12 idiomas |
+| tencent/Hy-MT2-1.8B | 1,8B | no disponible | no disponible | Apache-2.0 | no disponible | Modelo base original de Tencent |
+| hsilvosa/feishengmt-v2-1.2B-GGUF | 1,2B | no disponible | 12 | Apache-2.0 | GGUF (643-765 MB) | Variante más pequeña y rápida del mismo autor |
+| Index-Translate-2B | 2B | no disponible | no disponible | no disponible | no disponible | Referencia comparativa citada en la model card (superado 6/6 por feishengmt en MetricX-24) |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en traduccion: no es un modelo de proposito general y su uso fuera de tareas de traduccion no esta validado.
-- Riesgo de caracteres CJK residuales en la salida: IQ4_XS deja 27 caracteres en el conjunto propio y 9 en OOD, frente a 0 de Q4_K_M; para minimizar residuos conviene Q4_K_M.
-- Calidad inferior en frances con IQ4_XS (QE de 1,78 frente a 10,95 de Q4_K_M); el autor recomienda Q4_K_M para frances y chino clasico antiguo.
-- El fine-tune esta orientado principalmente a zh→en; el rendimiento en el resto de idiomas es secundario y con menos validacion.
-- No cuenta con el aval de Tencent; es una version modificada y cuantizada por un tercero.
-- Ollama y LM Studio no fueron probados; solo llama-server build 10615 esta validado.
-- Riesgo de alucinacion y de degradacion en textos muy alejados del dominio (ficcion wuxia/xianxia); no se documentan sesgos especificos.
-- La licencia Apache 2.0 permite uso comercial, pero el usuario debe verificar las condiciones del modelo base Hy-MT2 de Tencent.
-- El contexto practico por slot se reduce a 2.048 tokens con -np 4 y -c 8192; para parrafos muy largos hay que ajustar la configuracion.
+- Es un modelo especializado en traducción de chino a otros idiomas; no está diseñado para generación de texto general, razonamiento o código.
+- El dominio está sesgado hacia novelas web wuxia/xianxia; el rendimiento en otros géneros o en textos técnicos puede degradarse.
+- Riesgo de alucinación y de traducciones literales en terminología muy específica no cubierta por el ajuste.
+- La información disponible no detalla la longitud de contexto máxima del modelo; el ejemplo de servidor usa 16384 tokens, pero no se confirma como límite oficial.
+- La model card advierte de que el modelo no está respaldado por Tencent; es una modificación de terceros del modelo original.
+- Licencia Apache-2.0: permite uso comercial, pero debe conservarse la atribución a Tencent (Hy-MT2) y el aviso NOTICE.
+- Las cuantizaciones Q4 pueden introducir pérdida de calidad frente al bf16 de referencia; la model card recomienda Q4_K_M como equilibrio de calidad y IQ4_XS como opción compacta.
+- El pipeline de traducción incluido (webnovel_mt) es necesario para el flujo de capítulos completos; el uso directo del GGUF requiere gestionar el formato de entrada y las etiquetas think.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/hsilvosa/feishengmt-GGUF
-- Modelo base (fine-tune): https://huggingface.co/hsilvosa/feishengmt
-- Version reducida 1.2B: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-GGUF
+- Hugging Face (GGUF): https://huggingface.co/hsilvosa/feishengmt-GGUF
+- Modelo base: https://huggingface.co/hsilvosa/feishengmt
+- Variante 1.2B: https://huggingface.co/hsilvosa/feishengmt-v2-1.2B-GGUF
 - Modelo original de Tencent: https://huggingface.co/tencent/Hy-MT2-1.8B
-- Tags legacy v1.2-glossary-v2: https://huggingface.co/hsilvosa/feishengmt-GGUF/tree/v1.2-glossary-v2
-- Tags legacy v1.2: https://huggingface.co/hsilvosa/feishengmt-GGUF/tree/v1.2
-- Tags legacy v1.1: https://huggingface.co/hsilvosa/feishengmt-GGUF/tree/v1.1
-- Tags legacy v1.0: https://huggingface.co/hsilvosa/feishengmt-GGUF/tree/v1.0

@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Kartoffel-TinyVoca-v0.3 ("Drillinge") es un modelo de sintesis de voz (text-to-speech) en aleman, no autorregresivo, desarrollado por SebastianBodza. Con solo 6,8 millones de parametros (25,97 MB en `safetensors`), su propuesta es ofrecer TTS de calidad cercana a la locucion humana en CPU, sin dependencias de nube ni de motores externos de G2P como `espeak-ng`.
+Kartoffel-TinyVoca-Nano v0.3.2 es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por SebastianBodza, diseñado para funcionar en CPU con un consumo mínimo de recursos. Con 6,84 millones de parámetros totales, es un modelo ultraligero que prioriza la eficiencia computacional sobre la calidad máxima, logrando una velocidad aproximada de 15 veces en tiempo real en un solo hilo de CPU.
 
-El modelo emplea una arquitectura NSF-iSTFTNet (vocoder neural con generacion de fase) y se entrena con supervision perceptual de WavLM-base-plus, optimizacion diferenciable de SpeechMOS (DiffRO) y un G2P aleman nativo incluido (`dizione`, Apache-2.0). Soporta 74 voces distintas y alcanza 4,403 UTMOS de media en su suite de evaluacion alemana, con un rendimiento de 15,7x tiempo real en un solo hilo de CPU (19,3x con el vocoder ONNX).
+La versión v0.3.2 introduce control de emociones (neutral, angry, happy, sad) mediante pequeños offsets aprendidos de aproximadamente 41.000 parámetros adicionales sobre las características de texto, frame y decoder. El modelo emplea una arquitectura NSF-iSTFTNet con un vocoder ONNX integrado de 7,83 MB y un sistema G2P alemán nativo (dizione, Apache-2.0) que elimina la dependencia de espeak-ng en tiempo de ejecución.
 
-Es relevante porque demuestra que un modelo de menos de 7M de parametros puede superar en UTMOS al ground truth de estudio en algunos ejes, lo que lo hace adecuado para despliegue embebido, aplicaciones offline y entornos con recursos muy limitados.
+El modelo está orientado a aplicaciones donde los recursos son limitados: dispositivos embebidos, sistemas de atención al cliente en CPU, generación de audio en tiempo real sin GPU y prototipado rápido de aplicaciones de voz en alemán. Su licencia CC-BY-4.0 permite uso comercial con atribución.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | NSF-iSTFTNet (no autorregresiva) con vocoder neural; G2P aleman nativo `dizione` |
-| Parametros totales | 6.799.144 (6,8M) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; ventana de prediccion de prosodia de 128 frames (1,37 s) |
-| Tipos de cuantizacion | no disponible (pesos en safetensors; vocoder ONNX de 7,83 MB) |
-| Idiomas soportados | aleman (de) |
+| Arquitectura | NSF-iSTFTNet (text-to-speech) con encoder de texto, predictor de duración, decoder y vocoder ONNX |
+| Parámetros totales | 6.840.488 (aproximadamente 6,8M) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantización | No disponible (pesos en safetensors y ONNX; el vocoder ONNX ocupa 7,83 MB) |
+| Idiomas soportados | Alemán (de) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors, ONNX (vocoder), PyTorch |
+| Formato de pesos | safetensors, ONNX, PyTorch |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un TTS no autorregresivo basado en NSF-iSTFTNet, con un vocoder neural que sintetiza la forma de onda a partir de la representacion acustica predicha. La version v0.3 incorpora supervision perceptual multi-capa con `microsoft/wavlm-base-plus` congelado (capas 2, 4, 6, 8, 10 y 12 para matching de caracteristicas, y capas 3 y 6 para consistencia de timbre del hablante) y un entrenamiento con crops de frase multi-palabra 2,7 veces mas largos (128 frames, 1,37 s) con un 50% de prosodia de voz suave predicha para reducir el sesgo de exposicion entre entrenamiento y prueba.
+El modelo sigue una arquitectura NSF-iSTFTNet (Neural Source-Filter iSTFTNet), un tipo de red generativa para síntesis de voz que combina un modelo de fuente neural con un vocoder basado en iSTFT. El pipeline incluye un encoder de texto, un predictor de duración, un decoder acústico y un vocoder ONNX integrado. La versión v0.3 introdujo supervisión perceptual y de timbre de hablante mediante WavLM-base-plus congelado (capas 2, 4, 6, 8, 10 y 12 para coincidencia de características, y capas 3 y 6 para consistencia de timbre), entrenamiento con contexto largo de 128 frames (1,37 segundos) con prosodia predicha, optimización diferenciable de SpeechMOS anclada (DiffRO) con discriminadores MPD/Complex-STFT y pérdida anti-wrapping de fase (APNet2).
 
-El entrenamiento incluye optimizacion diferenciable de SpeechMOS anclada (DiffRO) con perdidas multi-escala de mel BigVGAN-v2 (45x), perceptual WavLM (12x), timbre de hablante (8x), discriminadores MPD/Complex-STFT y una perdida de fase anti-aliasing (APNet2). El G2P aleman `dizione` (Apache-2.0) va incluido en el repositorio, eliminando la dependencia de `espeak-ng` en tiempo de ejecucion. No se dispone de datos sobre el numero exacto de tokens de entrenamiento ni de la composicion completa del dataset.
+El entrenamiento de v0.3.1 añadió 483.000 clips sintéticos en alemán sobre el conjunto de v0.3, y por primera vez se ajustaron el encoder de texto, el predictor de duración y los embeddings de hablante (20.000 pasos), seguido de 35.000 pasos con la receta GAN de v0.3. La versión v0.3.2 se obtuvo con 8.000 pasos de fine-tuning adicionales sobre v0.3.1 usando 3.204 clips emocionales generados con Qwen3-TTS, mezclados con los datos de entrenamiento regulares. El vocoder no se modificó en v0.3.2. El modelo soporta 74 voces diferentes.
 
 ## Capacidades
 
-- Sintesis de voz (TTS) en aleman con 74 voces distintas (masculinas, femeninas, narrador, presentador de noticias, etc.).
-- Generacion no autorregresiva, lo que permite inferencia rapida y determinista.
-- Ejecucion en CPU sin GPU: 15,7x tiempo real en un solo hilo; 19,3x con el vocoder ONNX.
-- G2P aleman nativo incluido (`dizione`), sin dependencia de `espeak-ng`.
-- Soporte de anglicismos y vocabulario tecnico aleman moderno (entrenado con 5.415 utterances adicionales de tech/anglicismos en v0.2).
-- Prosodia predicha de extremo a extremo con ventana de 128 frames (1,37 s).
-- No dispone de tool calling, agentes, vision, audio de entrada ni modo de razonamiento: es exclusivamente un modelo de sintesis de voz.
+- Síntesis de voz en alemán con 74 voces distintas (masculinas y femeninas, incluyendo estilos como "Deep Male · Tech", "Clear Female · Tech" y "News Anchor").
+- Control de emociones: neutral, angry, happy y sad, con intensidad ajustable mediante el parámetro `strength`.
+- Generación de audio en tiempo real en CPU (aproximadamente 15 veces en tiempo real en un solo hilo).
+- G2P alemán nativo integrado (dizione, Apache-2.0), sin dependencia de espeak-ng.
+- Vocoder ONNX integrado de 7,83 MB para despliegue ligero.
+- Soporte de inferencia en PyTorch y exportación a ONNX.
+- No soporta tool calling, agentes, visión ni audio de entrada (es un modelo TTS puro).
+- Capacidades multilingües: únicamente alemán.
 
 ## Casos de uso
 
-- **Lectura de noticias y podcasts offline**: el modelo genera voz de presentador (`s01`) con prosodia natural y 15,7x tiempo real en CPU, adecuado para sintetizar boletines completos en dispositivos sin GPU.
-- **Asistentes de voz embebidos**: con 25,97 MB de pesos y ejecucion en un hilo de CPU, puede integrarse en Raspberry Pi, moviles o sistemas empotrados para respuestas habladas en aleman sin conexion.
-- **Accesibilidad y lectura de pantalla**: sintetizar texto de interfaces, articulos o documentos en aleman para usuarios con discapacidad visual, con 74 voces para personalizar el timbre.
-- **Audioguías y contenido turistico**: generar locuciones en aleman para museos, transporte publico o aplicaciones de viaje con voces variadas y sin coste de API.
-- **Prototipado de IVR y atencion al cliente**: crear respuestas de voz para menus telefonicos y flujos de atencion en aleman, con la ventaja de poder regenerar audios rapidamente en local.
-- **Doblaje y narracion de contenido tecnico**: la version v0.2 incorpora vocabulario tech/anglicismos (WER de 8,20% en terminos tecnicos), util para tutoriales, documentacion hablada y videos de software.
-- **Generacion de audiolibros y cuentos**: la voz `f29` (warm storyteller) y `m07` (narrator) permiten narrar textos largos por fragmentos con prosodia consistente.
+- Atención al cliente automatizada en alemán: el modelo puede generar respuestas de voz en tiempo real en servidores sin GPU, gestionando conversaciones multi-turno con latencia mínima gracias a su velocidad de 15x en tiempo real en CPU.
+- Sistemas embebidos y dispositivos IoT: con 6,8M de parámetros y un vocoder ONNX de 7,83 MB, cabe en dispositivos con memoria limitada (Raspberry Pi, routers, altavoces inteligentes) donde no hay GPU disponible.
+- Generación de audiolibros y contenido educativo en alemán: las 74 voces permiten asignar voces distintas a personajes o secciones, y el control emocional añade expresividad a la narración.
+- Anuncios y avisos en transporte público o comercios: el modelo puede generar locuciones dinámicas en tiempo real en CPU, con control de emoción para adaptar el tono (urgente, informativo, amable).
+- Prototipado rápido de aplicaciones de voz: los desarrolladores pueden integrar TTS alemán en prototipos sin infraestructura GPU, usando PyTorch o ONNX Runtime en cualquier máquina.
+- Accesibilidad: lectura de texto en voz alta para personas con discapacidad visual en aplicaciones de escritorio o móviles, con funcionamiento offline en CPU.
+- Generación de voces para videojuegos indie: 74 voces y control emocional permiten crear diálogos de personajes sin contratar actores de voz, con licencia CC-BY-4.0 que permite uso comercial con atribución.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre una suite hold-out de 48 frases en aleman:
+| Métrica | v0.3.2 | v0.3.1 | v0.3 |
+|---|---|---|---|
+| UTMOS (neutral, 72 frases) | 4,295 | 4,367 | 4,403 |
+| UTMOS promedio | No disponible | 4,437 | 4,403 |
+| Similitud de hablante (ECAPA, 353 clips, 72 voces) | No disponible | 0,776 | 0,764 |
+| WER (word error rate) | No disponible | 3,08% | 3,14% |
+| Similitud de voz con emoción (strength 1.0) | Neutral 110%, angry 75%, happy 92%, sad 93% | No aplica | No aplica |
+| Whisper CER (character error rate) con emociones | 0,0% en las cuatro emociones | No aplica | No aplica |
 
-| Version | Tamano | Low-Male UTMOS | Female UTMOS | Hard Tech/Anglicisms UTMOS | Avg UTMOS | Low hop14 | WavLM Spk Sim | Velocidad CPU 1 hilo |
-|---|---:|---:|---:|---:|---:|---:|---:|---:|
-| Baseline TinyVoca | 17,5 MB | 3,602 | 4,059 | — | — | -3,21 dB | — | 55,5x RT |
-| Studio Ground Truth | — | 4,174 | 4,273 | — | — | -1,99 dB | — | — |
-| Kartoffel-TinyVoca-v0.1 | 25,97 MB | 4,198 | 4,243 | — | — | -3,27 dB | — | 15,7x RT |
-| Kartoffel-TinyVoca-v0.2 | 25,97 MB | 4,223 | 4,229 | 4,168 | 4,207 | -3,87 dB | 0,7568 | 15,7x RT |
-| Kartoffel-TinyVoca-v0.3 | 25,97 MB | 4,391 | 4,422 | 4,397 | 4,403 | no disponible | no disponible | 15,7x RT (19,3x ONNX) |
-
-La model card indica tambien un WER de 5,50% global y 8,20% en terminos tecnicos para v0.2. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) por tratarse de un modelo de TTS.
+Nota: el autor advierte que UTMOS forma parte del objetivo de entrenamiento, por lo que debe interpretarse con cautela. La similitud de voz se mide con ECAPA en 24 voces × 3 frases no vistas (0% = otra voz del mismo sexo, 100% = clon neutral de la misma voz).
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: no requiere GPU; el modelo pesa 25,97 MB en safetensors y el vocoder ONNX 7,83 MB, por lo que cabe en cualquier dispositivo con unos pocos cientos de MB de RAM.
-- **GPU recomendadas**: no aplica; el diseno esta optimizado para CPU. Cualquier GPU moderna (RTX 4090, A100, H100) puede ejecutarlo, pero no es necesario.
-- **Consumer GPU**: si, cabe en cualquier GPU consumer e incluso en CPU sin GPU dedicada.
-- **Opciones de despliegue**: PyTorch nativo, ONNX Runtime (vocoder incluido), integracion en aplicaciones Python; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a TTS).
-- **Latencia y throughput**: 15,7x tiempo real en un solo hilo de CPU; 19,3x tiempo real con el vocoder ONNX. No se publican cifras de latencia absoluta en milisegundos.
+- VRAM estimada para inferencia: inferior a 1 GB (el modelo completo pesa aproximadamente 0,2 GB en el repositorio; el vocoder ONNX ocupa 7,83 MB).
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (RTX 4090, RTX 3060, etc.) puede ejecutarlo, pero no es necesario.
+- Cabe en cualquier GPU consumer y en CPU de gama baja (aproximadamente 15x tiempo real en un solo hilo de CPU).
+- Opciones de despliegue: PyTorch (biblioteca `pytorch`), ONNX Runtime (vocoder ONNX integrado), Hugging Face Spaces (demo disponible).
+- Latencia y throughput estimados: aproximadamente 15 veces en tiempo real en un solo hilo de CPU; el throughput exacto en GPU no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / ventana | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kartoffel-TinyVoca-v0.3 | 6,8M | 128 frames (1,37 s) | 4,403 UTMOS medio (suite alemana) | CC-BY-4.0 | Hugging Face, ONNX, CPU |
-| TinyVoca baseline | 4,56M | no disponible | 3,602 UTMOS (low-male) | no disponible | rama `baseline` del mismo repo |
-| Modelos TTS alemanes de mayor tamano (p. ej. Piper, Coqui) | no disponible en la informacion | no disponible | no disponible en la informacion | no disponible | no disponible |
+| Kartoffel-TinyVoca-Nano v0.3.2 | 6,8M | No aplica (TTS) | Alemán | CC-BY-4.0 | Hugging Face |
+| Kartoffel-TinyVoca-Small (v0.4–v0.6) | 13M | No aplica (TTS) | Alemán | No disponible en la información | Hugging Face |
+| Kartoffel-TinyVoca baseline | 4,56M | No aplica (TTS) | Alemán | No disponible en la información | Hugging Face (rama baseline) |
 
-No se dispone de datos comparativos con otros modelos TTS alemanes en la informacion proporcionada; la comparativa se limita a las versiones del propio repositorio.
+No se dispone de datos de benchmarks comparativos con otros modelos TTS en la información proporcionada. El autor menciona que el modelo baseline (4,56M) obtenía un UTMOS bajo de 3,602, frente a los 4,295–4,437 de las versiones v0.3.x.
 
 ## Limitaciones y advertencias
 
-- **Idioma unico**: solo soporta aleman; no hay capacidades multilingues.
-- **Riesgo de alucinacion acustica**: como todo TTS neuronal, puede producir artefactos o prosodia incorrecta en textos fuera de dominio, especialmente con extranjerismos no vistos.
-- **Cobertura de voces**: 74 voces, pero no se documenta la distribucion por genero, acento o edad; pueden existir sesgos de timbre.
-- **Licencia CC-BY-4.0**: permite uso comercial con atribucion; es necesario citar al autor y mantener la licencia.
-- **Ventana de prosodia limitada**: 128 frames (1,37 s) por segmento; textos largos deben trocearse y puede haber discontinuidades entre fragmentos.
-- **Dependencia de G2P**: aunque `dizione` va incluido, la calidad en palabras extranjeras o nombres propios no esta garantizada.
-- **Sin datos de benchmarks estandar**: no hay evaluaciones con metricas habituales (WER sobre corpus publicos, MOS humano independiente) mas alla de la suite propia del autor.
-- **Version en desarrollo**: el repositorio mantiene ramas `v0.1`, `v0.2`, `v0.3` y `baseline`; conviene fijar la revision al desplegar.
+- El habla emocional puede sonar ligeramente metálica, especialmente en el caso de la emoción "angry".
+- Con `strength` superior a 1,0, la voz se aleja del hablante original.
+- El habla neutral de v0.3.2 puntúa ligeramente peor que v0.3.1 (UTMOS 4,295 frente a 4,367 en 72 frases); para habla neutral se recomienda usar `revision="v0.3.1"`.
+- El modelo solo soporta alemán; no hay capacidades multilingües.
+- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero la calidad de la síntesis puede degradarse con textos fuera de dominio o con estructuras gramaticales complejas.
+- La similitud de voz con emociones a strength 1.0 cae al 75% en el caso de "angry", lo que puede afectar a la consistencia del hablante en aplicaciones que requieran identidad de voz estable.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero requiere citar al autor y la licencia.
+- El autor advierte que UTMOS forma parte del objetivo de entrenamiento, por lo que las métricas de calidad perceptual deben interpretarse con cautela.
+- No se han publicado datos sobre sesgos del modelo en la información disponible.
+- El modelo está diseñado para TTS; no soporta tool calling, agentes, visión ni otras capacidades de modelos de lenguaje.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca
+- Rama v0.3.1: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/tree/v0.3.1
+- Rama v0.3: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/tree/v0.3
+- Rama v0.2: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/tree/v0.2
+- Rama v0.1: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/tree/v0.1
+- Rama baseline: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/tree/baseline
+- Modelo hermano (Small, 13M): https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Small
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/SebastianBodza/Kartoffel-TinyVoca
-- Rama v0.2: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca/tree/v0.2
-- Rama v0.1: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca/tree/v0.1
-- Rama baseline: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca/tree/baseline
-- WavLM-base-plus (supervision): https://huggingface.co/microsoft/wavlm-base-plus
+- Imagen del modelo: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/resolve/main/kartoffel.webp
+- Ejemplos de audio (emoción angry): https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/resolve/main/examples/emotion_angry_m10.wav
+- Ejemplos de audio (emoción happy): https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/resolve/main/examples/emotion_happy_f01.wav
+- Ejemplos de audio (emoción sad): https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano/resolve/main/examples/emotion_sad_f29.wav

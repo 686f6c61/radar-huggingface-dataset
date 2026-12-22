@@ -2,93 +2,116 @@
 
 ## Resumen
 
-Chopstick v1 es un sistema de voz a voz en tiempo real publicado por el usuario giddynaya en Hugging Face, pensado para ejecutarse en dispositivo (movil, hardware de consumo) con un peso total de 929 MB. No es una red neuronal unica, sino una cascada empaquetada como un unico modelo detras de una interfaz `from_pretrained` / `generate` / `stream`: reconocimiento de voz Moonshine Tiny en 8 bits, deteccion de turno basada en reglas, razonamiento con Llama 3.2 1B Instruct en GGUF Q4_K_M y sintesis de voz Gradium Phonon 31m en GGUF q8 con 42 voces en ingles.
+Chopstick v1 es un sistema de conversión de voz a voz (speech-to-speech) en tiempo real para inglés, publicado por el usuario giddynaya en Hugging Face. No es una red neuronal única, sino una cascada de tres modelos empaquetada bajo una interfaz común `from_pretrained` / `generate` / `stream`: reconocimiento de voz con Moonshine Tiny (cuantizado a 8 bits en formato `.ort`), razonamiento con Liquid AI LFM2.5 1.2B Instruct (GGUF `Q4_K_M`) y síntesis de voz con Gradium Phonon 31m (GGUF `q8`, 42 voces en inglés). El conjunto pesa 852 MB y está diseñado para ejecutarse en dispositivo, incluyendo móviles y navegador.
 
-El modelo resuelve el problema de construir un asistente conversacional por voz completamente local, sin depender de APIs de ASR o TTS en la nube, con soporte de streaming y full duplex (el usuario puede interrumpir al asistente). Su relevancia radica en la combinacion de latencia baja, huella de memoria reducida y un pipeline unificado, algo poco habitual en cascadas ASR-LLM-TTS de codigo abierto.
+El modelo resuelve el problema de construir un asistente de voz conversacional de baja latencia sin depender de la nube: acepta audio mono a cualquier frecuencia de muestreo (16 kHz preferido), detecta el fin de turno de forma adaptativa y basada en reglas, genera una respuesta razonada y la sintetiza en audio mono a 24 kHz. Soporta streaming bidireccional con interrupción por parte del usuario y emite eventos (`speech_start`, `partial`, `text`, `audio`, `interrupted`, `done`).
 
-Los metadatos del Hub indican 1.235.814.432 parametros de pesos completos y un tamano de repositorio de 0,9 GB, coherente con la suma de los tres componentes cuantizados descritos en la model card.
+Su relevancia actual radica en que demuestra que una cascada completa ASR + LLM + TTS puede caber en menos de 1 GB con cuantización agresiva y ofrecer latencia de primera respuesta de audio de 560–830 ms en un Apple M1 Max, con despliegue en Python, iOS, Android y navegador vía WebGPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Cascada de tres redes: Moonshine Tiny (ASR, streaming) + Llama 3.2 1B Instruct (razonamiento) + Gradium Phonon 31m (TTS). Deteccion de turno por reglas adaptativas sin pesos |
-| Parametros totales | 1.235.814.432 (metadatos del Hub); 929 MB en disco tras cuantizacion |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | ASR: 8 bits (.ort, 45 MB); LLM: Q4_K_M GGUF (808 MB); TTS: q8 GGUF (75 MB) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | other / mixed-see-notice (ver NOTICE en el repositorio) |
-| Formato de pesos | GGUF (LLM y TTS), .ort (ASR); repo de 0,9 GB |
+| Arquitectura | Cascada de tres modelos: Moonshine Tiny (ASR, streaming, 8-bit `.ort`), LFM2.5 1.2B Instruct (LLM de razonamiento, GGUF `Q4_K_M`) y Gradium Phonon 31m (TTS, GGUF `q8`) |
+| Parametros totales | 1.170.340.608 (metadatos del Hub; suma de los tres componentes) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 8-bit (ASR `.ort`), `Q4_K_M` (LLM GGUF), `q8` (TTS GGUF) |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | `other` / `mixed-see-notice` (ver NOTICE en el repositorio) |
+| Formato de pesos | GGUF (LLM y TTS), `.ort` (ASR); repo de 1,8 GB |
+
+Desglose de componentes según la model card:
+
+| Etapa | Red | Formato | Tamano |
+|---|---|---|---|
+| Voz a texto y actividad de voz | Moonshine Tiny (streaming) | `.ort` cuantizado a 8 bits | 45 MB |
+| Deteccion de turno | Adaptativa, basada en reglas sobre la salida de Moonshine | sin pesos | 0 |
+| Razonamiento | Liquid AI LFM2.5 1.2B Instruct | GGUF `Q4_K_M` | 731 MB |
+| Texto a voz | Gradium Phonon 31m, 42 voces en inglés | GGUF `q8` | 75 MB |
+
+Total: 852 MB. Entrada: audio mono a cualquier frecuencia (16 kHz preferido). Salida: audio mono a 24 kHz.
 
 ## Arquitectura y entrenamiento
 
-Chopstick v1 es una cascada, no un modelo extremo a extremo. La etapa de entrada usa Moonshine Tiny en modo streaming, cuantizado a 8 bits en formato ONNX Runtime (.ort), que produce texto y actividad de voz. Sobre esa salida opera un detector de turno adaptativo basado en reglas, sin parametros entrenados. La etapa de razonamiento es Llama 3.2 1B Instruct en GGUF Q4_K_M, y la etapa de salida es Gradium Phonon 31m en GGUF q8, que sintetiza audio mono a 24 kHz con 42 voces en ingles (15 americanas, 15 britanicas y 12 personajes).
+Chopstick v1 es explícitamente una cascada empaquetada como un solo modelo, no una red neuronal única. La primera etapa es Moonshine Tiny en modo streaming, que transcribe voz a texto y detecta actividad de voz; la detección de fin de turno es adaptativa y basada en reglas sobre la salida de Moonshine, sin pesos propios. La etapa de razonamiento emplea Liquid AI LFM2.5 1.2B Instruct, un modelo de 1.200 millones de parámetros cuantizado a `Q4_K_M` en GGUF. La etapa final es Gradium Phonon 31m, un modelo TTS de 31 millones de parámetros cuantizado a `q8` que incluye 42 voces en inglés (15 americanas, 15 británicas y 12 personajes), con Reuben como voz por defecto.
 
-La entrada acepta audio mono a cualquier frecuencia de muestreo, con preferencia por 16 kHz. El diseno prioriza el despliegue en dispositivo: todas las etapas estan cuantizadas y soportan streaming. La model card no detalla datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO; los componentes base son modelos preentrenados de terceros (meta-llama/Llama-3.2-1B-Instruct y gradium/phonon-31m-en), por lo que el trabajo del autor se centra en el empaquetado, la cuantizacion y la orquestacion de la cascada.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La innovación técnica destacable es la integración de las tres etapas tras una interfaz única con streaming de extremo a extremo: `generate_stream` emite audio por fragmentos mientras se sintetiza, y `stream` implementa modo full-duplex en el que el modelo decide cuándo termina el turno del hablante, empieza a responder mientras piensa y se detiene si es interrumpido. La configuración es ajustable por sección (`llm__n_gpu_layers`, `llm__system_prompt`, `tts__speed`, `tts__voice`, `turn__hold_complete`), lo que permite forzar ejecución solo en CPU o cambiar la voz en mitad de una conversación.
 
 ## Capacidades
 
-- Voz a voz en tiempo real: audio de entrada en ingles, audio de salida en ingles a 24 kHz, con un paso de razonamiento intermedio.
-- Streaming de la respuesta: `generate_stream` emite trozos de audio sintetizado a medida que se generan.
-- Full duplex: el modelo detecta el fin de turno del hablante, empieza a responder mientras razona y se detiene si el usuario lo interrumpe.
-- Eventos de streaming: `speech_start`, `partial` (transcripcion en vivo), `user`, `text`, `audio`, `interrupted` y `done` con tiempos.
-- Seleccion de voz: 42 voces en ingles incluidas en el repositorio, con cambio de voz a mitad de conversacion.
-- Historial de conversacion: `generate` acepta `history` para mantener el contexto entre turnos.
-- Configuracion por secciones: cualquier campo de `config.json` se puede sobrescribir en carga con `seccion__campo` (por ejemplo `llm__n_gpu_layers`, `llm__system_prompt`, `tts__speed`, `turn__hold_complete`).
-- Ejecucion en CPU: soporta `llm__n_gpu_layers=0` para inferencia sin GPU.
-- No se documentan capacidades de vision, tool calling, agentes multi-paso ni otros idiomas distintos del ingles.
+- Conversión de voz a voz en inglés: entrada de audio mono a cualquier frecuencia de muestreo (16 kHz preferido) y salida de audio mono a 24 kHz.
+- Reconocimiento de voz en streaming con transcripción parcial en vivo (evento `partial`).
+- Detección adaptativa de fin de turno basada en reglas sobre la salida del ASR.
+- Razonamiento intermedio antes de responder mediante LFM2.5 1.2B Instruct.
+- Síntesis de voz con 42 voces en inglés (15 americanas, 15 británicas, 12 personajes), con cambio de voz en mitad de conversación (`stream.voice = "Maeve"`).
+- Modo full-duplex con interrupción: el modelo deja de hablar si el usuario le interrumpe (evento `interrupted`).
+- Streaming de audio por fragmentos mientras se sintetiza la respuesta.
+- Gestión de historial conversacional multi-turno (`history=out.history`).
+- Configuración por secciones en `config.json` con sobrescritura en tiempo de carga (`seccion__campo`).
+- Ejecución en dispositivo: Python, iOS, Android y navegador (WebGPU, experimental).
+- No se menciona soporte de tool calling, function calling, visión, audio de entrada directa (sin ASR) ni otros idiomas distintos del inglés en la versión v1.
 
 ## Casos de uso
 
-- Asistente de voz en movil sin conexion: la cascada completa ocupa 929 MB y soporta ejecucion en CPU, por lo que puede integrarse en aplicaciones Android o iOS que necesiten conversacion por voz sin enviar audio a la nube.
-- Atencion al cliente con interrupcion natural: el modo full duplex y los eventos `interrupted` permiten que el usuario corte al asistente a mitad de frase, algo necesario en dialogos telefonicos o de soporte.
-- Domotica y control por voz en el hogar: el streaming de ASR y la deteccion de turno basada en reglas reducen la latencia percibida en comandos cortos, y el cambio de voz permite personalizar el asistente por usuario.
-- Kioscos y terminales interactivos: la sintesis con 42 voces (incluidas 12 voces de personaje) permite asignar una voz distinta a cada contexto o marca sin descargar pesos adicionales.
-- Educacion de idiomas y lectura asistida: el evento `partial` expone la transcripcion en vivo y el evento `text` la respuesta escrita, lo que facilita mostrar subtitulos sincronizados junto al audio.
-- Prototipado de agentes conversacionales: la interfaz unica `from_pretrained` / `generate` / `stream` y la sobrescritura de `llm__system_prompt` permiten cambiar el rol del asistente sin tocar el pipeline de audio.
-- Demos en navegador: la model card menciona un ejemplo de navegador en el repositorio de GitHub, util para validar el comportamiento antes de portar a dispositivo.
+- Asistente de voz en móvil sin conexión: el pipeline completo (852 MB) cabe en un teléfono y procesa audio localmente sin enviar datos a un servidor, adecuado para aplicaciones de privacidad o entornos sin conectividad.
+- Atención al cliente automatizada por voz: la detección de turno adaptativa y el modo full-duplex permiten conversaciones multi-turno naturales con interrupciones, con latencia de primera respuesta de audio de 560–830 ms en Apple M1 Max.
+- Demo interactiva en navegador: el Space de Chopstick v1 ejecuta el pipeline completo en una pestaña con WebGPU (descarga inicial de 850 MB), útil para prototipos y validación sin instalación local.
+- Aplicaciones de accesibilidad: conversión de voz a voz en tiempo real para usuarios con discapacidad visual o motriz, con 42 voces seleccionables para personalizar la experiencia.
+- Integración en pipelines de voz para robótica o domótica: la interfaz `stream()` con eventos (`speech_start`, `partial`, `text`, `audio`, `done`) facilita conectar el modelo a un bucle de control que reaccione a la transcripción y a la respuesta hablada.
+- Evaluación de cascadas ASR + LLM + TTS cuantizadas: el repositorio sirve como referencia reproducible para medir latencia, throughput y calidad de cada etapa por separado, ya que cada componente es sustituible y configurable.
+- Prototipado de asistentes de voz con personalidad: el system prompt configurable (`llm__system_prompt`) y las 42 voces permiten definir roles concretos (por ejemplo, asistente de cocina que responde en una o dos frases habladas) sin reentrenar.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta latencias de primera respuesta de audio en Apple M1 Max: 560–830 ms para Chopstick v1 y aproximadamente 840 ms para Chopstick v1 Large.
+
+| Metrica | Chopstick v1 | Chopstick v1 Large |
+|---|---|---|
+| Primera respuesta de audio (Apple M1 Max) | 560–830 ms | ~840 ms |
+| Tamano | 852 MB | 1,4 GB |
+| Plataformas | Python, iOS, Android, navegador | Python en ordenador |
+| Idiomas | inglés | inglés conversacional; reconocimiento, traducción y voz propia en 19 idiomas |
+| Funciones extra | no disponible | tool calling, preguntas sobre una grabación, razonamiento previo a la respuesta |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el peso total en disco es de 929 MB (45 MB ASR + 808 MB LLM + 75 MB TTS), por lo que la huella en memoria es inferior a 1 GB en CPU o GPU.
-- GPU recomendadas: no se especifican; el modelo esta disenado para hardware de consumo como telefonos moviles y admite ejecucion en CPU con `llm__n_gpu_layers=0`.
-- Cabe en GPU de consumo: si, por el tamano inferior a 1 GB, en cualquier GPU con al menos 1-2 GB de memoria libre, aunque la model card no da cifras concretas.
-- Opciones de despliegue: el repositorio de codigo propio `GiddyNaya/chopstick` (instalable con `pip install git+https://github.com/GiddyNaya/chopstick`); el LLM y el TTS usan formato GGUF, y el ASR usa ONNX Runtime (.ort). No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles; la model card solo indica que el diseno es de tiempo real y streaming, sin cifras de latencia ni de tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita; el peso total cuantizado es de 852 MB (ASR 45 MB, LLM 731 MB, TTS 75 MB), por lo que la huella de memoria es inferior a 1 GB más las activaciones y buffers de audio.
+- GPU recomendadas: no se especifican en la información disponible. La model card cita Apple M1 Max como referencia de latencia y menciona ejecución en móviles y en navegador con WebGPU.
+- Cabe en GPU de consumo: sí, dado que el modelo completo pesa 852 MB y la etapa LLM puede ejecutarse solo en CPU con `llm__n_gpu_layers=0`.
+- Opciones de despliegue: Python vía `pip install git+https://github.com/GiddyNaya/chopstick`; iOS y Android según la model card; navegador con WebGPU (Chrome o Edge en ordenador, demo experimental); el LLM y el TTS usan GGUF, compatible con backends tipo llama.cpp, aunque no se detallan en la información disponible.
+- Latencia y throughput estimados: primera respuesta de audio de 560–830 ms en Apple M1 Max. No se reportan cifras de throughput (tokens/s o audio generado por segundo).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Modalidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Chopstick v1 | 1.235.814.432 (929 MB cuantizado) | No disponible | Audio a audio (cascada ASR-LLM-TTS) | other / mixed-see-notice | Hugging Face, codigo en GitHub |
-| Llama 3.2 1B Instruct | 1B | No disponible en la informacion | Texto a texto | Licencia Llama 3.2 | Hugging Face |
-| Gradium Phonon 31m | 31M | No aplica (TTS) | Texto a audio | No disponible en la informacion | Hugging Face |
-| Moonshine Tiny | No disponible en la informacion | No disponible | Audio a texto | No disponible en la informacion | Hugging Face |
+| Chopstick v1 | 1.170.340.608 (cascada de 3 componentes) | no disponible | 560–830 ms primera respuesta de audio en M1 Max | `other` / `mixed-see-notice` | Hugging Face (`giddynaya/Chopstick-v1`), GitHub, Space |
+| Chopstick v1 Large | no disponible (repo de 1,4 GB) | no disponible | ~840 ms primera respuesta de audio en M1 Max | no disponible | Hugging Face (`giddynaya/Chopstick-v1-Large`), GitHub |
+| LiquidAI/LFM2.5-1.2B-Instruct | ~1,2B | no disponible | no disponible | no disponible | Hugging Face (modelo base del LLM) |
+| Gradium Phonon 31m | 31M | no disponible | no disponible | no disponible | Hugging Face (modelo base del TTS) |
 
-La comparativa directa con otros sistemas de voz a voz de codigo abierto no esta disponible en la informacion proporcionada; los tres modelos de la tabla son los componentes base de la propia cascada, no alternativas equivalentes.
+No se dispone de datos de benchmarks ni de otros modelos comparables de speech-to-speech en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no hay soporte documentado de otros idiomas.
-- La licencia es mixta (`mixed-see-notice`) y remite a un fichero NOTICE en el repositorio; es obligatorio revisarlo antes de cualquier uso comercial, ya que las condiciones de los componentes base (Llama 3.2, Phonon, Moonshine) pueden imponer restricciones adicionales.
-- Al ser una cascada de tres modelos, los errores de ASR se propagan al razonamiento y a la sintesis; no se documenta ninguna mitigacion.
-- Riesgo de alucinacion heredado del LLM base (Llama 3.2 1B Instruct), especialmente en preguntas factuales o con audio ruidoso.
-- La deteccion de turno es basada en reglas y adaptativa, sin pesos entrenados; su comportamiento en entornos con ruido, acentos marcados o habla solapada no esta documentado.
-- No se documentan sesgos conocidos ni evaluaciones de robustez.
-- No hay benchmarks publicados que permitan comparar calidad de transcripcion, fidelidad de respuesta o naturalidad de la voz frente a alternativas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026; no hay evidencia de uso en produccion.
-- La longitud de contexto del LLM dentro de la cascada no se especifica en la informacion disponible.
+- Solo soporta inglés en la versión v1; no hay reconocimiento ni síntesis en otros idiomas.
+- Licencia `other` con nombre `mixed-see-notice`: es necesario revisar el archivo NOTICE del repositorio antes de cualquier uso comercial, ya que combina componentes con licencias potencialmente distintas (LFM2.5, Moonshine, Phonon).
+- La detección de fin de turno es basada en reglas sobre la salida del ASR, no un modelo aprendido; puede fallar en entornos ruidosos o con hablantes que hacen pausas largas (ajustable con `turn__hold_complete`).
+- La demo en navegador es experimental y, según la model card, se comporta de forma algo distinta al modelo descrito; requiere Chrome o Edge en ordenador y una descarga inicial de 850 MB.
+- No se han publicado benchmarks de calidad (WER, MOS, precisión del LLM) en la información disponible, por lo que no es posible evaluar objetivamente la calidad de transcripción, razonamiento o síntesis.
+- Riesgo de alucinación heredado del LLM de razonamiento LFM2.5 1.2B Instruct; no se documentan mitigaciones específicas.
+- No se documentan sesgos conocidos del sistema en la información disponible.
+- La latencia reportada (560–830 ms) corresponde a Apple M1 Max; en móviles o hardware de gama baja el rendimiento puede degradarse y no se ofrecen cifras.
+- El repositorio ocupa 1,8 GB aunque el pipeline en ejecución pesa 852 MB; conviene tener en cuenta el espacio en disco para la descarga inicial.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/giddynaya/Chopstick-v1
 - Aviso de licencia (NOTICE): https://huggingface.co/giddynaya/Chopstick-v1/blob/main/NOTICE
 - Codigo en GitHub: https://github.com/GiddyNaya/chopstick
-- Demo de conversacion: https://huggingface.co/giddynaya/Chopstick-v1/resolve/main/samples/demo_conversation.wav
-- Modelo base LLM: https://huggingface.co/meta-llama/Llama-3.2-1B-Instruct
-- Modelo base TTS: https://huggingface.co/gradium/phonon-31m-en
+- Chopstick v1 Large (modelo): https://huggingface.co/giddynaya/Chopstick-v1-Large
+- Chopstick v1 Large (codigo): https://github.com/GiddyNaya/chopstick-large
+- Demo en navegador (Space): https://huggingface.co/spaces/giddynaya/Chopstick-v1
+- Modelo base del LLM: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Instruct
+- Modelo base del TTS: https://huggingface.co/gradium/phonon-31m-en

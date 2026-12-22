@@ -2,113 +2,110 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX es una conversion comunitaria no oficial de `meta-models/Muse-Glimmer-1.5-30B-INT4` (commit `a40eef9`) al formato MLX affine 4-bit, realizada por el usuario Shiftedx para ejecucion en Apple Silicon. El modelo original es multimodal (image-text-to-text) y utiliza cuantizacion consciente de cuantizacion (QAD, quantization-aware distillation) de Meta, con pesos INT4 que esta conversion reempaqueta sin recuantizar, preservando los enteros originales bit a bit.
+Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX es una conversión no oficial a MLX del modelo Muse-Glimmer 1.5 30B de Meta, en su variante cuantizada INT4 con QAD (quantization-aware distillation) y torre de visión en BF16. La publica el usuario Shiftedx en Hugging Face y está pensada para ejecutarse en Apple Silicon mediante los motores Splash, oMLX y mlx-vlm. El modelo es multimodal (image-text-to-text) y combina un backbone de texto de 30B parámetros cuantizado a 4 bits con un encoder visual sin cuantizar.
 
-El repo ocupa 16,5 GB e incluye tanto el tower de texto como el de vision, con embeddings y normas en BF16. Se distribuye bajo licencia Apache 2.0 con una politica de uso adicional (Muse Glimmer Usage Policy) y esta pensado para inferencia local en Macs con chip Apple Silicon mediante oMLX, mlx-vlm o mlx-lm.
+La conversión es relevante porque preserva los códigos enteros de la cuantización original de Meta (sin recuantizar) y los reempaqueta como afín 4-bit g128 de MLX, con escalas en bf16, manteniendo una divergencia KL media de 0,074 frente al modelo BF16 de referencia. El resultado ocupa 18,6 GB en disco y alcanza unos 95 tok/s de media en un M4 Max de 64 GB con decodificación especulativa (DFlash2), lo que lo convierte en una opción práctica para inferencia local multimodal de alta calidad en portátiles y estaciones de trabajo Apple.
 
-Su relevancia radica en que ofrece una via practica de ejecutar un modelo de 30B parametros en 4 bits con vision y contexto largo (hasta 131K segun las pruebas del autor) en hardware de consumo Apple, con soporte de decodificacion especulativa (DFlash) que casi duplica el throughput en tareas de codigo y JSON.
+El repositorio tiene 38,1 GB de tamaño total (incluyendo el historial y artefactos auxiliares) y se distribuye bajo licencia Apache 2.0, sujeta además a la política de uso de Muse Glimmer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Muse-Glimmer 1.5, multimodal texto+vision) |
+| Arquitectura | Transformer multimodal (backbone de texto + torre de vision); detalles internos no disponibles |
 | Parametros totales | 30B (segun nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | hasta 131K (verificado en el gate de contexto 15/15 del autor) |
-| Tipos de cuantizacion | INT4 affine (g128 en lineales del LM, g32 en vision q/k/proj/fc1), INT8 affine g32 en vision v_proj/fc2, BF16 en embeddings y normas |
-| Idiomas soportados | no disponible (el autor reporta evaluacion en dominio "multilingual") |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT4 (QAD de Meta, reempaquetado a MLX affine 4-bit g128); torre de vision en BF16 |
+| Idiomas soportados | no disponible (se menciona dominio "multilingual" en las metricas KL) |
 | Licencia | Apache 2.0 + Muse Glimmer Usage Policy |
-| Formato de pesos | safetensors (MLX), libreria `mlx` |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-La model card de esta conversion no detalla la arquitectura interna del modelo base. Lo que si documenta es el proceso de cuantizacion: los lineales del LM (418 tensores) provienen de `fractional_q4` con grupo 256 y formula `(q+offset)·scale`, reempaquetados a affine 4-bit con grupo 128 repitiendo scale y `offset·scale` x2. En el tower de vision, q/k/proj/fc1 vienen de `int4_affine` g32 con `weight_min` como bias, y v_proj/fc2 de `int8_symmetric` g32 convertidos a affine 8-bit g32 con `q+128` y bias `-128·scale`. Embeddings, normas y el resto se mantienen en BF16.
+No se dispone de detalles sobre la arquitectura interna del modelo base (tipo de atención, número de capas, configuración de la torre de visión) más allá de que es un modelo multimodal de tipo image-text-to-text. La conversión de Shiftedx parte del checkpoint INT4 oficial de Meta (`meta-models/Muse-Glimmer-1.5-30B-INT4`, commit `a40eef9`) y lo reempaqueta a formato MLX affine 4-bit con grupo de 128, manteniendo los códigos enteros bit-idénticos y las escalas en bf16, sin recuantización. La torre de visión se toma sin cuantizar (BF16) del modelo `meta-models/Muse-Glimmer-1.5-30B` (commit `4bc2b40`), requisito de Splash.
 
-Los pesos enteros son bit-identicos a los de Meta. Con escalas almacenadas en fp16, el 74% de los pesos dequantizados son bit-exactos frente a Meta en bf16, con diferencia absoluta maxima de 0,00195; con escalas fp32 se alcanza el 100% a costa de mayor tamano. El script `glimmer_int4_to_mlx.py` reproduce la conversion desde los dos repos de Meta. No se dispone de informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset ni si hubo RLHF o DPO.
+La fidelidad de la conversión se documenta con métricas KL de vocabulario completo sobre 2 × 2048 tokens retenidos por dominio: KL media de 0,074 frente al BF16 de Meta (0,023 en código, 0,054 en prosa, 0,114 en agéntico, 0,104 en multilingüe). Los tensores de texto son byte-idénticos a la build anterior; el cambio de torre de visión no afecta al comportamiento textual. Se incluyen scripts reproducibles (`glimmer_int4_to_mlx.py`, `vision_bf16.py`, `patch_mlxvlm_glimmer15.py`) y sumas de verificación SHA256.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Comprension de imagen y texto (pipeline `image-text-to-text`), con tower de vision cuantizado incluido.
-- Generacion de codigo y salida estructurada JSON (evaluado en el gate del autor).
-- Tool calling / function calling: 6/6 en el gate de herramientas del autor.
-- Razonamiento agentico multi-paso: 2/2 en el gate agentico.
-- Control de esfuerzo de razonamiento mediante el parametro `reasoning_effort` con valores low, medium, high y xhigh (por defecto xhigh).
-- Capacidades multilingues parciales (dominio "multilingual" evaluado, sin lista de idiomas publicada).
-- Decodificacion especulativa con el drafter `Muse-Glimmer-1.5-30B-assistant` (DFlash2).
+- Generación de texto conversacional multi-turno.
+- Comprensión de imágenes y texto (pipeline image-text-to-text).
+- Razonamiento con control de esfuerzo (`reasoning_effort`: low, medium, high, xhigh).
+- Generación de código y JSON estructurado (el dominio JSON alcanza 142 tok/s en Splash).
+- Flujos agénticos de múltiples pasos (el benchmark "agentic" evalúa este uso).
+- Capacidades multilingües (se reporta dominio multilingüe en las métricas KL).
+- Decodificación especulativa mediante drafter DFlash2 (modelo asistente separado).
+- Compatible con motores Splash ≥ 1.9.0, oMLX ≥ 0.8.7 y mlx-vlm/mlx-lm.
 
 ## Casos de uso
 
-- Asistente de codigo local en Mac: el modelo genera codigo con KL de 0,023 frente a BF16 y 95,0% de top-1 en el dominio code, con throughput de 63,4 tokens/s usando DFlash2 en M4 Max 64 GB. Adecuado para autocompletado y generacion en IDE sin salida a la nube.
-- Generacion de JSON estructurado en pipelines: alcanza 88,8 tokens/s en salida JSON con drafter, lo que lo hace viable para extraccion de campos y respuestas de API en aplicaciones locales.
-- Analisis de imagenes y documentos: el tower de vision permite tareas image-text-to-text (descripcion, VQA, extraccion de texto de capturas) con 4/4 en el gate de vision del autor. Requiere aplicar el parche `patch_mlxvlm_glimmer15.py` en mlx-vlm para imagenes no cuadradas.
-- Agentes con tool calling: 6/6 en herramientas y 2/2 en tareas agenticas permiten construir flujos multi-paso que invocan funciones externas, con contexto de hasta 131K tokens para mantener el historial de herramientas.
-- Atencion al cliente o chat multi-turno: el contexto largo (131K) y el modo conversacional permiten mantener sesiones extensas con historial completo en local, sin coste por token.
-- Razonamiento con esfuerzo configurable: el parametro `reasoning_effort` permite ajustar latencia frente a calidad, usando low para respuestas rapidas y xhigh para problemas complejos de matematicas o logica.
-- Prototipado e investigacion en Apple Silicon: al cargarse directamente en mlx-vlm y mlx-lm, sirve para experimentar con modelos multimodales de 30B en hardware de consumo sin GPU dedicada.
+- Asistente multimodal local en Mac: el modelo procesa imágenes y texto en un M4 Max de 64 GB a ~95 tok/s, adecuado para prototipos y uso personal sin depender de la nube.
+- Atención al cliente automatizada: conversaciones multi-turno con imágenes adjuntas (capturas, documentos) usando Splash u oMLX como servidor local.
+- Generación de código en producción: soporta salida JSON estructurada y decodificación especulativa que acelera la generación de código (95 tok/s en código con Splash), integrable en pipelines locales de CI/CD.
+- Agentes autónomos de largo horizonte: el modo `reasoning_effort` alto o xhigh está pensado para tareas agénticas largas, aunque consume hasta 5× más tokens.
+- Procesamiento de documentos con imágenes: extracción de información de capturas o páginas escaneadas gracias a la torre de visión BF16 sin cuantizar.
+- Evaluación e investigación de cuantización: el repositorio incluye métricas KL y scripts reproducibles, útil para estudiar el impacto de la cuantización INT4 en modelos multimodales.
+- Despliegue en portátiles Apple Silicon: con 18,6 GB de pesos cabe en equipos de 32 GB o más, permitiendo inferencia offline.
 
 ## Benchmarks y rendimiento
 
-Fidelidad frente a Meta BF16 (KL de vocabulario completo, 2 x 2048 tokens retenidos por dominio):
+| Prueba | Resultado |
+|---|---|
+| Shiftedx Bench (Splash) | 124/134 |
+| Shiftedx Bench (oMLX, ajustes tuneados) | 125/134 |
+| KL media vs BF16 de Meta | 0,074 |
+| KL código / top-1 | 0,023 / 95,0% |
+| KL prosa / top-1 | 0,054 / 91,4% |
+| KL agéntico / top-1 | 0,114 / 92,6% |
+| KL multilingüe / top-1 | 0,104 / 87,5% |
 
-| Dominio | Esta conversion (QAD) KL / top-1 | RTN 4-bit g64 desde BF16 (18 GB) KL / top-1 |
-|---|---:|---:|
-| code | 0,023 / 95,0% | 0,027 / 94,7% |
-| prose | 0,054 / 91,4% | 0,059 / 90,6% |
-| agentic | 0,114 / 92,6% | 0,104 / 93,7% |
-| multilingual | 0,104 / 87,5% | 0,082 / 88,2% |
-| all | 0,074 | 0,068 |
+Rendimiento por motor (M4 Max 64 GB, 1 petición, greedy, tok/s):
 
-Gate de calidad del autor (Shiftedx Bench 0.5.1, oMLX + DFlash): 35/37 — tools 6/6, agentic 2/2, vision 4/4, quality 8/10, context 15/15 (hasta 131K). La build RTN obtiene 34/37 (context 14/15).
+| Motor | Código | Prosa | Agente | JSON | Media | Prefill | Primer token (prompt agéntico de 10,7K tokens) |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Splash 1.9.0 + DFlash2 | 95 | 57 | 87 | 142 | ~95 | 532 | 21,5 s |
+| oMLX 0.8.7 + DFlash2 block 8 | 67 | 59 | 59 | 79 | 66 | 251 | 43,3 s |
+| Sin drafter | 30 | 30 | 30 | 30 | 30 | no disponible | no disponible |
 
-Velocidad en M4 Max 64 GB, oMLX 0.8.7, 1 peticion, greedy (tokens/s):
-
-| Configuracion | code | prose | agent | JSON |
-|---|---:|---:|---:|---:|
-| sin draft | 29,6 | 29,6 | 29,6 | 29,6 |
-| + DFlash2 drafter | 63,4 | 40,1 | 55,5 | 88,8 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Con muestreo tuneado (temperatura 1,0), Splash alcanza 67 tok/s en un flujo y 106 tok/s combinados en 4 flujos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- Memoria pico estimada por el autor: aproximadamente 15,5 GB para el modelo, mas el drafter y la KV cache. El repo pesa 16,5 GB en disco.
-- Hardware objetivo: Apple Silicon. Las mediciones se realizaron en un M4 Max con 64 GB de memoria unificada; no se proporcionan datos para otros chips.
-- No hay informacion sobre ejecucion en GPUs NVIDIA (A100, H100, RTX 4090) porque el formato es MLX, especifico de Apple Silicon.
-- Opciones de despliegue: oMLX >= 0.8.7 (con `model_settings.json` para habilitar DFlash), mlx-vlm y mlx-lm (identificador `muse_glimmer`).
-- Throughput medido: 29,6 tokens/s sin drafter y entre 40,1 y 88,8 tokens/s con DFlash2 segun dominio.
-- Latencia: no disponible.
+- VRAM/RAM estimada: 18,6 GB de pesos en disco; en Apple Silicon se comparte memoria unificada, por lo que se recomienda un equipo con al menos 32 GB de RAM unificada.
+- GPU recomendadas: Apple Silicon (M4 Max 64 GB es la plataforma medida). No hay soporte documentado para GPU NVIDIA en esta conversión MLX.
+- Cabe en consumer: sí, en Mac con 32 GB o más de memoria unificada.
+- Opciones de despliegue: Splash ≥ 1.9.0 (`splash serve --model ... --reasoning-effort low`), oMLX ≥ 0.8.7, mlx-vlm / mlx-lm (requiere `patch_mlxvlm_glimmer15.py` para imágenes no cuadradas).
+- Latencia y throughput: ~95 tok/s media y 532 tok/s de prefill en M4 Max 64 GB con Splash + DFlash2; primer token en 21,5 s para un prompt agéntico de 10,7K tokens.
+- Drafter recomendado: `meta-models/Muse-Glimmer-1.5-30B-assistant` (4-bit preferible a 8-bit y BF16; block size 8 mejor que 6 o 16).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Licencia | Formato | Plataforma |
 |---|---|---|---|---|---|
-| Este modelo (Muse-Glimmer 1.5 30B QAD INT4 MLX) | 30B (sin verificar) | hasta 131K | INT4/INT8 affine + BF16 | Apache 2.0 + Usage Policy | Apple Silicon (MLX) |
-| Muse-Glimmer-1.5-30B-INT4 (Meta) | 30B | no disponible | QAD INT4 original | Apache 2.0 + Usage Policy | no disponible |
-| Muse-Glimmer-30B-MXFP4-Vision-MLX (Shiftedx) | 30B | no disponible | MXFP4 | Apache 2.0 + Usage Policy | Apple Silicon (MLX) |
-| Muse-Glimmer-30B-MXFP8-Vision-MLX (Shiftedx) | 30B | no disponible | MXFP8 | Apache 2.0 + Usage Policy | Apple Silicon (MLX) |
+| Este (Muse-Glimmer 1.5 30B QAD INT4 MLX) | 30B | no disponible | Apache 2.0 + política de uso | MLX safetensors INT4 | Apple Silicon |
+| Shiftedx Muse-Glimmer 30B MXFP4 Vision MLX | 30B | no disponible | Apache 2.0 | MLX MXFP4 | Apple Silicon |
+| Shiftedx Muse-Glimmer 30B MXFP8 Vision MLX | 30B | no disponible | Apache 2.0 | MLX MXFP8 | Apple Silicon |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | 30B | no disponible | Apache 2.0 | INT4 (original) | Multiplataforma |
 
-No se dispone de datos de benchmarks comparativos frente a modelos de otras familias (Llama, Qwen, Mistral) en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos frente a modelos de otros fabricantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversion no oficial: no esta afiliada a Meta; el soporte y las garantias dependen de la comunidad.
-- Requiere un parche en mlx-vlm (`patch_mlxvlm_glimmer15.py`) para corregir el muestreo de la tabla de posiciones en imagenes no cuadradas, hasta que se integre el PR #52262 de transformers.
-- El recuento de parametros de 30B no esta verificado por Hugging Face; no debe inferirse VRAM a partir de el.
-- La fidelidad frente a BF16 empeora ligeramente en los dominios agentic (KL 0,114 frente a 0,104 de RTN) y multilingual (0,104 frente a 0,082), donde la build RTN es algo mejor.
-- Riesgo de alucinacion no cuantificado: no se han publicado evaluaciones de factualidad.
-- Lista de idiomas no disponible; el rendimiento multilingue es el dominio con peor top-1 (87,5%).
-- Licencia Apache 2.0 con Muse Glimmer Usage Policy adicional: revisar restricciones de uso antes de despliegue comercial.
-- El modelo esta vinculado a Apple Silicon (MLX); no es portable directamente a CUDA sin conversion adicional.
-- La decodificacion especulativa requiere descargar el drafter `Muse-Glimmer-1.5-30B-assistant` en BF16, que aumenta la memoria pico.
+- Conversión no oficial: no está afiliada a Meta; el usuario debe verificar la integridad con `SHA256SUMS`.
+- Licencia dual: Apache 2.0 más la Muse Glimmer Usage Policy, que puede imponer restricciones adicionales al uso comercial.
+- Solo Apple Silicon: el formato MLX no se ejecuta en GPU NVIDIA ni en CPU x86 sin conversión adicional.
+- Requiere Splash ≥ 1.9.0 para aprovechar la torre de visión BF16; en mlx-vlm las imágenes no cuadradas fallan sin aplicar el parche `patch_mlxvlm_glimmer15.py`.
+- El modo `reasoning_effort` alto o xhigh multiplica por hasta 5 el consumo de tokens con ganancias de calidad marginales (41-42/50 con low frente a 40/50 con xhigh).
+- Riesgo de alucinación no cuantificado en la información disponible; el dominio agéntico tiene la mayor divergencia KL (0,114).
+- Idiomas soportados no documentados explícitamente; la métrica multilingüe muestra la mayor pérdida de fidelidad tras el código y el agéntico.
+- Longitud de contexto no disponible; el prompt de prueba de 10,7K tokens sugiere soporte de al menos esa longitud.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Shiftedx/Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX
-- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
-- Modelo BF16 de referencia: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Drafter para decodificacion especulativa: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Hugging Face: https://huggingface.co/Shiftedx/Muse-Glimmer-1.5-30B-QAD-INT4-Vision-MLX
+- Modelo base INT4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Modelo base BF16: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Drafter asistente: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
 - Build MXFP4: https://huggingface.co/Shiftedx/Muse-Glimmer-30B-MXFP4-Vision-MLX
 - Build MXFP8: https://huggingface.co/Shiftedx/Muse-Glimmer-30B-MXFP8-Vision-MLX
-- PR de transformers mencionado (#52262): no disponible (URL no proporcionada en la informacion)

@@ -2,51 +2,50 @@
 
 ## Resumen
 
-DJZ Liminal Space es un checkpoint fine-tuned de Stable Diffusion 2.1-768, desarrollado por Drift Johnson (djz) y publicado en 2023, especializado en la generacion de imagenes de espacios liminales: entornos arquitectonicos vacios, transitorios y descontextualizados con una estetica inquietante caracteristica. El modelo parte de `stabilityai/stable-diffusion-2-1` y se distribuye principalmente como archivo `.safetensors` en fp16, con cuantizaciones GGUF adicionales generadas para su uso con `stable-diffusion.cpp`.
+DJZ Liminal Space es un checkpoint de Stable Diffusion 2.1-768 afinado por Drift Johnson (djz) para generar imagenes de espacios liminales, publicado originalmente el 22 de marzo de 2023. Se trata de un modelo de difusion texto-a-imagen de 1.303.597.228 parametros (segun metadatos del Hub) construido sobre `stabilityai/stable-diffusion-2-1`, con resolucion nativa de 768x768 y prediccion v (v-prediction). Su palabra de activacion es `liminalspace`.
 
-Se trata de un modelo de difusion texto-a-imagen de aproximadamente 1.300 millones de parametros, con resolucion nativa de 768x768 y prediccion v-prediction. Su proposito principal no es tanto el uso aislado como servir de base para merges con otros modelos y para apilar multiples LoRAs encima, lo que lo convierte en una pieza intermedia dentro de un ecosistema de estilizacion. La palabra clave de activacion es `liminalspace`.
+El modelo esta disenado explicitamente para fusionarse con otros checkpoints y para apilar multiples LoRA encima, lo que lo convierte en una pieza base para composiciones de estilo mas que en un generador finalista. La relevancia practica de esta ficha radica en que el repositorio incluye cuantizaciones GGUF generadas con stable-diffusion.cpp, lo que permite ejecutar el modelo en hardware con VRAM limitada, algo poco habitual en checkpoints SD 2.1-768.
 
-La relevancia actual del modelo es limitada en terminos de estado del arte, dado que SD 2.1 ha sido superado por arquitecturas posteriores (SDXL, FLUX, modelos de difusion de nueva generacion). No obstante, sigue siendo util para pipelines que ya trabajan con SD 2.1-768, para experimentos de merging y para despliegues ligeros con cuantizacion GGUF en entornos con recursos restringidos.
+El repo ocupa 11,8 GB e incluye tanto el peso original en fp16 `.safetensors` como cinco variantes GGUF (Q8_0 a Q4_0), con tamanos entre 2,04 GB y 1,74 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Difusion latente (UNet + encoder de texto CLIP), base Stable Diffusion 2.1-768 |
-| Parametros totales | 1.303.597.228 |
+| Arquitectura | Difusion latente (Stable Diffusion 2.1-768, U-Net + VAE + codificador de texto CLIP), v-prediction |
+| Parametros totales | 1.303.597.228 (metadatos del Hub) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (no aplica a modelos de difusion; la ventana la determina el prompt de texto, tipicamente 77 tokens en CLIP) |
-| Tipos de cuantizacion | GGUF: Q8_0, Q5_1, Q5_0, Q4_1, Q4_0; ademas fp16 en safetensors |
-| Idiomas soportados | No disponible (el prompt de texto se procesa con CLIP, principalmente en ingles) |
+| Longitud de contexto | No disponible (el prompt se tokeniza con el codificador de texto de SD 2.1; no se declara longitud maxima) |
+| Tipos de cuantizacion | Q8_0, Q5_1, Q5_0, Q4_1, Q4_0 (GGUF); fp16 en `.safetensors` |
+| Idiomas soportados | No disponible |
 | Licencia | CreativeML Open RAIL++-M (openrail++) |
-| Formato de pesos | safetensors (fp16) y GGUF |
+| Formato de pesos | `.safetensors` (fp16) y `.gguf` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune de Stable Diffusion 2.1-768, un modelo de difusion latente compuesto por un UNet, un encoder de texto CLIP y un decoder VAE. Opera con prediccion v-prediction a una resolucion nativa de 768x768, lo que lo diferencia de las variantes SD 2.1 de 512 pixeles. El checkpoint se entreno sobre la base de SD 2.1-768 para especializarlo en la estetica de espacios liminales, mediante la palabra clave `liminalspace` como activador de estilo.
+El modelo es un fine-tune del checkpoint Stable Diffusion 2.1-768 de Stability AI, que emplea un U-Net de difusion latente con prediccion v y un VAE para codificar y decodificar imagenes en el espacio latente. La resolucion nativa es 768x768, y el condicionamiento textual se realiza mediante el codificador de texto de SD 2.1. No se dispone de informacion sobre el numero de pasos de entrenamiento, el dataset utilizado, la composicion del mismo ni sobre si se aplicaron tecnicas de refinamiento como RLHF o DPO (no aplicables de forma estandar a modelos de difusion).
 
-No se dispone de informacion detallada sobre el numero de tokens o imagenes de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como DreamBooth, LoRA o fine-tuning completo. La model card indica explicitamente que el modelo esta disenado para ser fusionado con otros checkpoints y para recibir multiples LoRAs apiladas, lo que sugiere que su entrenamiento busco preservar compatibilidad con el ecosistema SD 2.1 en lugar de maximizar el rendimiento aislado. Las cuantizaciones GGUF se generaron con `stable-diffusion.cpp`, manteniendo los tensores de mayor tamano cuantizados y el resto en fp16.
+La innovacion tecnica destacable del repositorio no esta en el entrenamiento sino en la distribucion: se ofrecen cuantizaciones GGUF producidas con stable-diffusion.cpp en las que los tensores de mayor tamano se cuantizan y el resto permanece en fp16. Segun la model card, Q8_0 es la variante mas cercana al original y Q4_0 la mas pequena. El modelo esta pensado para fusionarse con otros checkpoints y para apilar LoRA, lo que sugiere un entrenamiento orientado a preservar capacidad de composicion de estilo.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con resolucion nativa de 768x768.
-- Especializacion estetica en espacios liminales: arquitecturas vacias, pasillos, habitaciones descontextualizadas, entornos transitorios.
-- Activacion de estilo mediante la palabra clave `liminalspace`.
-- Compatibilidad con merges de checkpoints (model merging) y con apilamiento de LoRAs.
-- Soporte de prediccion v-prediction, propia de SD 2.1-768.
-- Ejecucion en entornos ligeros mediante cuantizacion GGUF con `stable-diffusion.cpp`.
-- No dispone de tool calling, razonamiento multi-paso ni capacidades de agente, al ser un modelo de difusion puro.
-- Capacidades multilingues: no disponibles; el encoder CLIP de SD 2.1 esta orientado principalmente al ingles.
+- Generacion de imagenes texto-a-imagen a 768x768 con prediccion v.
+- Especializacion en la estetica de espacios liminales mediante la palabra de activacion `liminalspace`.
+- Base apta para fusion de checkpoints (model merging) con otros modelos SD 2.1-768.
+- Compatible con apilado de multiples LoRA y LyCORIS sobre el checkpoint.
+- Ejecucion en cuantizaciones GGUF de 4 y 5 bits mediante stable-diffusion.cpp.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso ni capacidades multimodales de entrada (solo texto como condicionamiento).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Generacion de fondos para videojuegos y experiencias interactivas: el modelo produce entornos vacios y transitorios (pasillos, salas de espera, aparcamientos) que encajan con escenarios de terror psicologico, walking simulators o niveles de exploracion, gracias a su entrenamiento especifico en la estetica liminal.
-- Creacion de arte conceptual y moodboards: ilustradores y disenadores pueden generar rapidamente referencias visuales de espacios liminales para proyectos de cine, series o publicidad, usando `liminalspace` como activador de estilo.
-- Base para merges personalizados: al estar pensado para fusionarse con otros checkpoints, sirve como componente de estilo en pipelines de model merging para producir modelos derivados con mezcla de esteticas.
-- Composicion con LoRAs: su diseno para admitir multiples LoRAs apiladas permite anadir personajes, iluminacion o estilos secundarios sobre la base liminal sin perder la estetica principal.
-- Despliegue en hardware modesto: las cuantizaciones GGUF (desde Q4_0 de 1,74 GB hasta Q8_0 de 2,04 GB) permiten ejecutar el modelo con `stable-diffusion.cpp` en equipos con poca VRAM o incluso en CPU, para pruebas y prototipado.
-- Generacion de imagenes para contenido editorial o redes sociales: la estetica liminal tiene demanda en nichos de contenido de terror, nostalgia y estetica retro, y el modelo permite producir lotes de imagenes coherentes con un estilo consistente.
-- Investigacion sobre merging y cuantizacion: el modelo es un caso practico para estudiar el efecto de merges y de cuantizaciones GGUF en la calidad de salida de checkpoints SD 2.1-768.
+- Generacion de fondos para videojuegos y experiencias interactivas: el modelo produce interiores y exteriores vacios con la estetica de espacio liminal, adecuados como escenarios de terror psicologico o narrativa ambiental, gracias a la palabra de activacion `liminalspace`.
+- Composicion de estilos por fusion de checkpoints: al estar disenado para merging, se puede combinar con otros checkpoints SD 2.1-768 para trasladar la estetica liminal a un modelo base con mejor calidad fotografica general.
+- Apilado de LoRA para direccion artistica: la model card indica que soporta apilar muchas LoRA encima, lo que permite combinar el estilo liminal con LoRA de personajes, iluminacion o composicion en un pipeline de produccion de arte conceptual.
+- Despliegue en equipos con VRAM limitada: las cuantizaciones GGUF Q4_0 (1,74 GB) y Q5_0 (1,82 GB) permiten ejecutar el modelo con stable-diffusion.cpp en GPUs de gama media o en CPU, algo inviable con el peso fp16 completo.
+- Generacion de imagenes de archivo para proyectos de worldbuilding: escenarios de pasillos, habitaciones y aparcamientos vacios como material de referencia para diseno de niveles o ilustracion editorial.
+- Prototipado rapido de conceptos visuales: con la variante Q8_0 (2,04 GB), cercana al original, se pueden iterar prompts en local antes de pasar a un checkpoint de mayor calidad para el render final.
+- Integracion en pipelines de generacion por lotes: el formato GGUF y stable-diffusion.cpp permiten scripting de generacion masiva de imagenes de estilo liminal para datasets sinteticos o catalogos de fondos.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4-6 GB en fp16 para el checkpoint completo a 768x768; entre 2 y 3 GB con cuantizaciones GGUF Q4_0 a Q8_0 (los archivos pesan entre 1,74 y 2,04 GB).
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM para fp16 (RTX 2060, RTX 3060, RTX 4060); para cuantizaciones GGUF basta con 4 GB o menos (GTX 1650, RTX 3050). En entornos de servidor, A100, H100 o L40S ofrecen throughput elevado, aunque el modelo es pequeno y no requiere estas GPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU consumer moderna, y tambien en CPU mediante `stable-diffusion.cpp` con GGUF.
-- Opciones de despliegue: `stable-diffusion.cpp` (formato GGUF, recomendado por el autor), Automatic1111 / Forge, ComfyUI, Diffusers (Hugging Face) para el checkpoint safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada. Como referencia por tamano de fichero, el peso fp16 completo ronda los 2,6 GB en disco (1.303.597.228 parametros en fp16), y las cuantizaciones GGUF ocupan entre 1,74 GB (Q4_0) y 2,04 GB (Q8_0). A esto hay que sumar la memoria del VAE, del codificador de texto y de los tensores de activacion durante la difusion, no cuantificada en la model card.
+- GPU recomendadas: no disponible. El repositorio no declara GPU objetivo.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs con al menos 4-6 GB de VRAM usando las variantes GGUF Q4_0 o Q5_0, aunque el dato exacto no esta publicado. No se confirma compatibilidad con modelos concretos como RTX 4090, RTX 3060 o similares.
+- Opciones de despliegue: stable-diffusion.cpp (soporte nativo de los GGUF del repo, segun la model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo de difusion de imagen.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Resolucion nativa | Contexto de prompt | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / resolucion | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DJZ Liminal Space | ~1.300 M | 768x768 | CLIP, 77 tokens | OpenRAIL++ | Hugging Face (safetensors + GGUF) |
-| Stable Diffusion 2.1-768 (base) | ~1.300 M | 768x768 | CLIP, 77 tokens | OpenRAIL++ | Hugging Face |
-| Stable Diffusion 1.5 | ~860 M | 512x512 | CLIP, 77 tokens | CreativeML OpenRAIL-M | Hugging Face |
-| SDXL 1.0 | ~3.500 M | 1024x1024 | CLIP + OpenCLIP, 77 tokens | CreativeML OpenRAIL++-M | Hugging Face |
+| DJZ Liminal Space | 1.303.597.228 | 768x768 nativo | Sin benchmarks publicados | CreativeML Open RAIL++-M | Hugging Face, con GGUF |
+| Stable Diffusion 2.1-768 (base) | No disponible en la informacion | 768x768 | Sin datos en esta ficha | CreativeML Open RAIL++-M | Hugging Face |
+| djz Pegasus Zenkai | No disponible | SD 2.1-768 | Sin datos en esta ficha | No disponible | Hugging Face (mismo autor) |
+| djz Chimera Zenkai | No disponible | SD 2.1-768 | Sin datos en esta ficha | No disponible | Hugging Face (mismo autor) |
 
-El modelo comparte arquitectura y licencia con SD 2.1-768, del que deriva, y se diferencia por su especializacion estetica y por la disponibilidad de cuantizaciones GGUF. Frente a SD 1.5 ofrece mayor resolucion nativa y v-prediction; frente a SDXL es mas ligero y facil de ejecutar, pero con menor calidad general y menor resolucion.
+Los dos checkpoints del mismo autor (Pegasus Zenkai y Chimera Zenkai) son las alternativas mas cercanas en cuanto a base y metodologia, aunque orientadas a estilos Zenkai en lugar de espacios liminales. No se dispone de datos de rendimiento comparativo entre ellos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: al derivar de SD 2.1, hereda los sesgos del dataset de entrenamiento original (representacion de personas, culturas y entornos). No se documentan sesgos especificos del fine-tune.
-- Riesgo de alucinacion: como todo modelo de difusion, puede generar artefactos, geometrias incoherentes o detalles imposibles, especialmente en arquitecturas complejas y a resoluciones distintas de 768x768.
-- Limitaciones de contexto o idioma: el prompt de texto se procesa con CLIP, orientado al ingles y limitado a 77 tokens; los prompts en castellano pueden funcionar peor.
-- Restricciones de licencia: CreativeML Open RAIL++-M permite uso comercial con restricciones de uso responsable; es necesario revisar las clausulas de uso prohibido antes de desplegar en produccion.
-- Caveats para produccion: el modelo esta pensado para merging y apilamiento de LoRAs, no como checkpoint final; su rendimiento aislado puede ser inferior al de modelos mas recientes. Las cuantizaciones GGUF introducen perdida de calidad respecto al fp16, mas notable en Q4_0. No se han publicado benchmarks que respalden su calidad objetiva.
-- Fecha de creacion: el checkpoint original es de marzo de 2023; el repositorio en Hugging Face muestra fechas de creacion y actualizacion en diciembre de 2026, lo que sugiere una re-subida o reorganizacion del repositorio.
+- Sesgos conocidos: no disponibles en la informacion proporcionada. Al derivar de SD 2.1, hereda los sesgos del dataset de entrenamiento original, no documentados en esta ficha.
+- Riesgo de alucinacion: aplicable en el sentido de artefactos visuales y estructuras incoherentes propios de los modelos de difusion; no se documenta una evaluacion especifica.
+- Limitaciones de contexto o idioma: no se declara longitud maxima de prompt ni idiomas soportados. El condicionamiento textual depende del codificador de SD 2.1.
+- Restricciones de licencia: CreativeML Open RAIL++-M impone restricciones de uso derivadas de la licencia RAIL (uso responsable y prohibicion de ciertos casos de uso). Es necesario revisar el texto completo de la licencia antes de uso comercial.
+- Caveat de produccion: el modelo esta disenado para fusion y apilado de LoRA, no como generador finalista; la calidad final dependera del checkpoint base con el que se fusione y de las LoRA aplicadas.
+- Las cuantizaciones GGUF estan pensadas para stable-diffusion.cpp; su uso en otros runtimes no esta garantizado por la model card.
+- No se dispone de informacion sobre el dataset de entrenamiento ni sobre evaluaciones cuantitativas, lo que dificulta estimar su calidad frente a otros checkpoints SD 2.1-768.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mushroomfleet/djz-liminalspace
+- Repositorio Hugging Face: https://huggingface.co/mushroomfleet/djz-liminalspace
 - Modelo base: https://huggingface.co/stabilityai/stable-diffusion-2-1
 - Johnson Diffusion Zenkai Collection: https://huggingface.co/mushroomfleet/Johnson-Diffusion-Zenkai-Collection
 - djz Pegasus Zenkai: https://huggingface.co/mushroomfleet/djz-Pegasus-Zenkai
@@ -90,4 +90,4 @@ El modelo comparte arquitectura y licencia con SD 2.1-768, del que deriva, y se 
 - RealJuggsXL: https://huggingface.co/mushroomfleet/RealJuggsXL
 - SD 2.1-768 LCM 4-step LoRA: https://huggingface.co/mushroomfleet/sd21-768-LCM-4-step
 - Danger Zoo negative embeddings: https://huggingface.co/mushroomfleet/djz-Danger-Zoo-Embeddings
-- DJZ 4X Landscapes: https://huggingface.co/mushroomfleet/djz-4x-landscapes-ESRGAN-upscaler
+- DJZ 4X Landscapes (Real-ESRGAN): https://huggingface.co/mushroomfleet/djz-4x-landscapes-ESRGAN-upscaler

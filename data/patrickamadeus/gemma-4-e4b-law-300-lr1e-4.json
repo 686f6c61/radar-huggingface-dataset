@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "patrickamadeus/gemma-4-E4B-law-300-lr1e-4",
+  "slug": "patrickamadeus-gemma-4-e4b-law-300-lr1e-4",
+  "author": "patrickamadeus",
+  "url": "https://huggingface.co/patrickamadeus/gemma-4-E4B-law-300-lr1e-4",
+  "created_at": "2026-12-22T17:18:50.000Z",
+  "updated_at": "2026-12-22T17:24:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "en",
+    "id"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "legal",
+    "research-trial",
+    "en",
+    "id",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:adapter:google/gemma-4-E4B-it",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2792056160,
+  "storage_human": "2.8 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

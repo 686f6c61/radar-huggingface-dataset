@@ -2,112 +2,121 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-oQ4e-MLX es una cuantizacion de precision mixta en formato MLX del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario Avifenesh. El modelo original es un modelo de imagen-texto a texto (pipeline `image-text-to-text`) de 30.000 millones de parametros, y esta version lo comprime a 4 bits con grupos de 128 para el grueso de las capas, elevando a 5 y 6 bits 103 modulos sensibles (98 a 5 bits y 5 a 6 bits, ambos con grupo 64). El resultado ocupa 16,55 GiB en disco y esta pensado para ejecutarse en un Mac de 48 GB de memoria unificada.
+Muse-Glimmer-1.5-30B-oQ4e-MLX es una cuantizacion de 4 bits en precision mixta del modelo multimodal Muse-Glimmer-1.5-30B de Meta, publicada por el usuario Avifenesh para el framework MLX de Apple. El modelo original es un image-text-to-text de 30.000 millones de parametros con torre de vision, y esta version lo comprime a 16,55 GiB en disco manteniendo la torre de vision cuantizada de Meta sin modificaciones.
 
-La relevancia de esta publicacion radica en su metodo de calibracion: el cuantizador oQ4e de oMLX produce una divergencia KL respecto al BF16 de 0,0343, frente a 0,0559 de la cuantizacion INT4 entrenada por Meta, con un 94,09 % de coincidencia en el token superior frente al 92,30 % de la version de Meta. Ademas, la torre de vision se toma directamente de la version INT4 de Meta, con codigos identicos byte a byte. El modelo conserva la licencia Apache 2.0 del original y la politica de uso de Meta.
+La relevancia de esta ficha radica en que el autor publica mediciones reproducibles frente al BF16: una divergencia KL de 0,0343 y un 94,09% de coincidencia en el token top-1, frente a 0,0559 y 92,30% del INT4 oficial de Meta al mismo tamano. Es, por tanto, una alternativa de cuantizacion calibrada orientada a ejecucion local en Macs con memoria unificada, con soporte de decodificacion especulativa mediante un drafter DFlash-2 y cache KV de 8 bits.
 
-Al tratarse de una cuantizacion derivada, no incorpora entrenamiento nuevo: hereda las capacidades del modelo base (lenguaje, codigo, 8 idiomas, llamadas a herramientas y vision) y anade una capa de optimizacion de despliegue en Apple Silicon mediante MLX, con soporte de decodificacion especulativa mediante un drafter DFlash-2 y cache KV de 8 bits para contextos de hasta casi un millon de tokens.
+El contexto maximo no se declara de forma explicita en la model card, aunque las mediciones incluyen sesiones de 988K tokens, lo que indica una ventana de al menos 1M de tokens en la practica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (modelo de lenguaje + torre de vision); arquitectura interna del base no detallada en la informacion disponible |
-| Parametros totales | 30B (segun el nombre del modelo base; recuento no verificado) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | Hasta 988.218 tokens medidos con cache KV de 8 bits (limite maximo del base no disponible) |
-| Tipos de cuantizacion | 4 bits con grupo 128 en la base; 98 modulos a 5 bits y 5 modulos a 6 bits con grupo 64 (precision mixta calibrada oQ4e); torre de vision INT4 de Meta |
-| Idiomas soportados | 8 idiomas evaluados en la calibracion (lista concreta no disponible) |
-| Licencia | Apache 2.0 (con politica de uso de Meta, `USAGE_POLICY.md`) |
-| Formato de pesos | MLX safetensors (16,55 GiB en disco; repo de 17,8 GB) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con torre de vision; detalles internos del backbone no disponibles |
+| Parametros totales | ~30B (segun el nombre del modelo base; recuento no verificado) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no declarada; se han medido sesiones de hasta 988K tokens |
+| Tipos de cuantizacion | 4 bits en precision mixta (oQ4e): base 4 bits con grupo 128, 98 modulos sensibles a 5 bits y 5 modulos a 6 bits con grupo 64; torre de vision INT4 de Meta |
+| Idiomas soportados | no disponible (la evaluacion cubre 8 idiomas sin especificarlos) |
+| Licencia | Apache 2.0 (licencia y politica de uso de Meta, sin cambios) |
+| Formato de pesos | MLX safetensors (libreria `mlx`), 16,55 GiB en disco |
+| Modelo base | meta-models/Muse-Glimmer-1.5-30B (revision 4bc2b405) |
+| Revision de la torre de vision | meta-models/Muse-Glimmer-1.5-30B-INT4 (revision a40eef96) |
 
 ## Arquitectura y entrenamiento
 
-Esta publicacion no entrena un modelo nuevo, sino que cuantiza el release BF16 de Muse-Glimmer-1.5-30B (revision `4bc2b405`) mediante el cuantizador de precision mixta calibrada oQ4e de oMLX. La estrategia asigna 4 bits con grupo 128 a la mayoria de las capas y sube a 5 o 6 bits (grupo 64) a 103 modulos identificados como sensibles durante la calibracion, cuyo informe se incluye como `oq_imatrix_report.json`. La torre de vision se injerta desde la version INT4 oficial de Meta (revision `a40eef96`) con codigos identicos byte a byte, usando las herramientas `myron quant import-glimmer` y `myron quant graft-glimmer-vision` del repositorio myron, con hashes de verificacion en `myron-graft.json`.
+El modelo base es un transformer multimodal de Meta que procesa entrada de imagen y texto y genera texto conversacional. Esta publicacion no entrena el modelo: cuantiza los pesos BF16 del language model con el cuantizador calibrado de precision mixta oQ4e de oMLX, que aplica 4 bits con grupo 128 como base y eleva a 5 y 6 bits (grupo 64) los 103 modulos identificados como sensibles. La torre de vision se injerta desde la release INT4 oficial de Meta mediante `myron quant graft-glimmer-vision`, con codigos byte a byte identicos a los de Meta.
 
-La evaluacion de calidad se realizo sobre 32.704 posiciones retenidas que cubren prosa, codigo, 8 idiomas y llamadas a herramientas, comparando frente al BF16. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base, la composicion de su dataset ni si se aplicaron tecnicas de RLHF o DPO. La innovacion tecnica destacable de esta version es la combinacion de cuantizacion calibrada por capas con decodificacion especulativa mediante el drafter DFlash-2, que eleva el rendimiento de decodificacion hasta 40,5 tokens por segundo en un M5 Pro.
+La calibracion se documenta en `oq_imatrix_report.json` y el injerto de vision en `myron-graft.json`, con hashes de ficheros. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO. La innovacion tecnica destacable es la propia cuantizacion calibrada: el autor reporta una KL a BF16 de 0,0343 frente a 0,0559 del INT4 entrenado de Meta, con perplexity de 4,082 frente a 4,137, medido sobre 32.704 posiciones retenidas de prosa, codigo, 8 idiomas y tool calls.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 988.218 tokens medidos).
-- Comprension de imagenes: lectura de texto en imagenes, interpretacion de posiciones, colores y manejo de imagenes anchas y altas (verificado en tarjetas de diseno).
-- Generacion de codigo, segun la evaluacion de calidad sobre posiciones de codigo.
-- Llamadas a herramientas (tool calls), incluidas en el conjunto de evaluacion de calibracion.
-- Capacidades multilingues en 8 idiomas (lista concreta no disponible).
-- Decodificacion especulativa con drafter DFlash-2 para acelerar la inferencia.
-- Cache KV cuantizada a 8 bits (affine8) para contextos largos.
-- Cache de prefijos con persistencia en SSD entre turnos y reinicios del servidor.
-- No se ha verificado la entrada de video.
+- Generacion de texto conversacional multi-turno con ventanas de contexto muy largas (medidas hasta 988K tokens).
+- Entrada de imagen: la model card indica verificacion sobre tarjetas de layout, lectura de texto, posiciones, colores e imagenes anchas y altas.
+- Tool calling y function calling, incluidos en el conjunto de evaluacion de calidad.
+- Razonamiento multi-paso y uso como agente conversacional.
+- Capacidades multilingues: la evaluacion cubre 8 idiomas, aunque no se listan.
+- Decodificacion especulativa mediante el drafter DFlash-2 (`Avifenesh/Muse-Glimmer-1.5-30B-INT4-assistant-MLX-g128`).
+- Cache KV cuantizada a 8 bits (formato affine8) con cache SSD persistente de sesiones.
+- No verificado: entrada de video.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo permite introducir prompts de casi un millon de tokens con cache KV de 8 bits (29 GB de pico de memoria medidos), adecuado para procesar libros, informes o expedientes completos con figuras en una sola pasada.
-- Asistentes conversacionales de largo alcance en Mac: con cache de prefijos persistente (262 s en frio para 91.345 tokens, 2,4 s en el siguiente turno y 1,7 s tras reiniciar el servidor), el coste de lectura inicial se amortiza en conversaciones multi-turno.
-- Procesamiento de tarjetas de diseno y maquetas: la torre de vision se ha verificado en lectura de texto, posiciones y colores, lo que lo hace util para extraer contenido estructurado de capturas de interfaz o material grafico.
-- Generacion y revision de codigo asistida: la calibracion cubre posiciones de codigo y llamadas a herramientas, por lo que puede integrarse en flujos de autocompletado o agentes de programacion locales.
-- Agentes con llamadas a herramientas en local: el soporte de tool calls evaluado en la calibracion permite construir agentes que consulten APIs o ejecuten acciones dentro de un entorno privado en Apple Silicon.
-- Despliegue de bajo coste en estaciones de trabajo Mac: con 20 GB cargados con el drafter y 6,4 GB por millon de tokens de contexto, cabe en un Mac de 48 GB, evitando el alquiler de GPU en la nube para cargas moderadas.
-- Traduccion y atencion multilingue: los 8 idiomas evaluados en la calibracion permiten tareas de traduccion y atencion al cliente en esos idiomas, aunque la lista exacta no esta publicada.
+- Asistente local en Mac con 48-64 GB de memoria unificada: el modelo carga en unos 20 GB con el drafter y permite conversaciones privadas sin salida a la nube, con hasta 41,6 tok/s en una sesion.
+- Analisis de documentos extensos: con 8-bit KV (6,4 GB por millon de tokens) y cache SSD, un prompt de 988K tokens se procesa una vez (2 h 04 min en frio) y los turnos siguientes responden en 7,4 s.
+- Lectura y extraccion de informacion de imagenes: la torre de vision permite procesar capturas, diagramas y tarjetas de layout para extraer texto, posiciones y colores.
+- Agentes con tool calling: el modelo esta evaluado en tool calls y puede integrarse en flujos de funcion calling para automatizacion de tareas.
+- Generacion y revision de codigo en local: el conjunto de evaluacion incluye codigo, y la cuantizacion preserva el 94,09% de coincidencia top-1 con BF16.
+- Servidor multiusuario en una sola maquina: tres sesiones simultaneas alcanzan hasta 32,9 tok/s cada una en prompts cortos y 17-18 tok/s de mediana con un documento de 64K tokens.
+- Procesamiento por lotes de prompts largos con cache persistente: sesiones almacenadas en disco que sobreviven a reinicios del servidor (10,8 s de recuperacion con carga de modelo incluida).
 
 ## Benchmarks y rendimiento
 
-Calidad medida sobre 32.704 posiciones retenidas (prosa, codigo, 8 idiomas, tool calls) frente al BF16, en un M5 Pro de 64 GB con oMLX 0.8.7 (PR #6641) y MLX 0.32.5:
+Calidad frente al BF16 sobre 32.704 posiciones retenidas (prosa, codigo, 8 idiomas, tool calls):
 
-| Modelo | KL a BF16 | Mismo token superior | Perplejidad |
+| Modelo | KL a BF16 | Mismo token top-1 | Perplexity |
 |---|---|---|---|
-| BF16 | 0 | 100 % | 3,999 |
-| Meta INT4 tal como se entreno | 0,0559 | 92,30 % | 4,137 |
-| Este repo (oQ4e) | 0,0343 | 94,09 % | 4,082 |
+| BF16 | 0 | 100% | 3,999 |
+| Meta INT4 tal como se entreno | 0,0559 | 92,30% | 4,137 |
+| Este repo (oQ4e) | 0,0343 | 94,09% | 4,082 |
 
-Rendimiento medido:
+Rendimiento medido en M5 Pro, 64 GB, oMLX 0.8.7 con los cambios abiertos #6641 y #6651, MLX 0.32.5:
 
-| Metrica | Valor |
+| Escenario | Resultado |
 |---|---|
-| Decodificacion con drafter DFlash-2 (8 tareas mixtas) | Hasta 40,5 tok/s |
-| Decodificacion con INT4 de grupo 128 antes del fix #6641 | 22,6 tok/s |
-| Decodificacion con INT4 de grupo 128 tras el fix #6641 | 45,1 tok/s |
-| Prompt de 988.218 tokens, cache KV 8 bits | Pico de memoria 29 GB; prefill en frio 131 tok/s (2 h 05 min); decodificacion 9,9 tok/s |
-| Prompt de 91.345 tokens | 262 s en frio; 2,4 s en el siguiente turno; 1,7 s tras reiniciar el servidor |
+| Una sesion, con drafter DFlash-2 y KV 8 bits | hasta 41,6 tok/s |
+| Una sesion, solo con #6641, KV nativo | 40,5 tok/s |
+| Una sesion, solo con #6641, KV 8 bits | 27,5 tok/s |
+| Tres sesiones simultaneas, prompts cortos | hasta 32,9 tok/s cada una (mediana 28) |
+| Tres sesiones simultaneas, documento de 64K | hasta 20,3 tok/s (mediana 17-18) |
+| oMLX 0.8.7 sin los cambios (tres sesiones) | ~13 y ~12 tok/s |
+| Prefill en frio de 988K tokens, KV 8 bits | hasta 133 tok/s, 2 h 04 min, 29 GB de memoria |
+| Decode a 988K de profundidad | hasta 15,2 tok/s con #6651, 11,4 sin |
+| Tres sesiones de 988K simultaneas | 45 GB de pico, hasta 7,2 tok/s cada una |
+| Fix #6641 sobre import INT4 grupo 128 | de 22,6 a 45,1 tok/s |
 
 No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 16,55 GiB en disco; aproximadamente 20 GB cargados con el drafter; 6,4 GB adicionales por millon de tokens de contexto con cache KV de 8 bits.
-- GPU recomendadas: Apple Silicon con memoria unificada; el autor lo dimensiona para un Mac de 48 GB y las mediciones se hicieron en un M5 Pro de 64 GB.
-- Cabe en GPU de consumo: si, en Mac de 48 GB o superiores; no aplica a GPU NVIDIA/AMD porque el formato es MLX.
-- Opciones de despliegue: oMLX 0.8.7 con el PR #6641 (requerido para el rendimiento correcto con pesos de grupo 128), MLX 0.32.5; el drafter DFlash-2 se configura como modelo borrador con la cuantizacion en carga desactivada.
-- Latencia y throughput: hasta 40,5 tok/s de decodificacion con drafter; 131 tok/s de prefill en frio a casi un millon de tokens y 9,9 tok/s de decodificacion a esa profundidad.
-- Ajustes necesarios: para sesiones largas o multiples sesiones simultaneas en un Mac de 48 GB hay que elevar el limite de memoria de la GPU (`iogpu.wired_limit_mb`); configurar la cache KV en affine8 a 8 bits y dar al servidor un directorio de cache en SSD. Muestreo recomendado: temperatura 1,0, top_p 0,95, top_k 64.
+- VRAM/memoria unificada: unos 20 GB cargados con el drafter; pesos y KV de tres sesiones de 988K suman 39 GB; pico de 45 GB con los cambios de oMLX y 60 GB sin ellos.
+- Cache KV: 6,4 GB por millon de tokens en 8 bits; la cache SSD de una sesion de 988K ocupa 46 GB en disco.
+- GPU recomendadas: el autor solo ha medido en Apple Silicon (M5 Pro, 64 GB). No hay datos para A100, H100 ni RTX 4090.
+- Encaje en 48 GB: no verificado directamente; el autor estima dos sesiones de 1M tokens o tres de unos 750K, con el limite de memoria GPU elevado (`iogpu.wired_limit_mb`).
+- Despliegue: exclusivamente MLX (libreria `mlx`, oMLX 0.8.7 o superior). No hay pesos GGUF ni soporte de vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: ver tabla de benchmarks; requiere los cambios #6641, #6651 y el cambio de cache corta para alcanzar las cifras maximas. Hay un motor precompilado en el release `glimmer15-recipe-2` (macOS 15+, Python 3.12).
+- Ajustes de ejecucion: drafter DFlash-2 como draft model, cuantizacion de draft en carga desactivada, KV affine8 a 8 bits, skip-last desactivado, directorio de cache SSD, temperatura 1.0, top_p 0.95, top_k 64.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KL a BF16 / mismo token) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad vs BF16 | Licencia | Formato |
 |---|---|---|---|---|---|
-| Este repo (oQ4e MLX) | 30B (cuantizado mixto 4/5/6 bits) | Hasta 988.218 tokens medidos | 0,0343 / 94,09 % | Apache 2.0 | Hugging Face, formato MLX |
-| Meta Muse-Glimmer-1.5-30B-INT4 | 30B (INT4) | no disponible | 0,0559 / 92,30 % | Apache 2.0 | Hugging Face, formato INT4 |
-| Muse-Glimmer-1.5-30B BF16 | 30B | no disponible | 0 / 100 % (referencia) | Apache 2.0 | Hugging Face, BF16 |
+| Este repo (oQ4e-MLX) | ~30B | no declarado (medido hasta 988K) | KL 0,0343, top-1 94,09% | Apache 2.0 | MLX safetensors, 16,55 GiB |
+| meta-models/Muse-Glimmer-1.5-30B-INT4 | ~30B | no disponible | KL 0,0559, top-1 92,30% | Apache 2.0 | safetensors INT4 |
+| meta-models/Muse-Glimmer-1.5-30B (BF16) | ~30B | no disponible | referencia (KL 0, PPL 3,999) | Apache 2.0 | safetensors BF16 |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion derivada: la calidad queda por debajo del BF16 (perplejidad 4,082 frente a 3,999, y 94,09 % de coincidencia en el token superior), aunque mejora a la INT4 de Meta.
-- No se ha verificado la identidad codiciosa (greedy identity) con el drafter en esta compilacion; si se mantiene en la importacion INT4.
-- No se ha probado la entrada de video.
-- No se han probado tres sesiones simultaneas a contexto completo; una sola sesion medida ronda los 40 GB, por lo que un Mac de 48 GB necesita elevar el limite de memoria de la GPU y no se ha ejecutado en ese hardware.
-- Requiere oMLX con el PR #6641: sin ese parche, el rendimiento con pesos de grupo 128 cae de 45,1 a 22,6 tok/s.
-- El prefill en frio de prompts de casi un millon de tokens tarda 2 h 05 min; solo es viable con cache de prefijos persistente.
-- La licencia Apache 2.0 viene acompanada de la politica de uso de Meta (`USAGE_POLICY.md`), que debe revisarse antes de uso comercial.
-- La lista exacta de los 8 idiomas soportados no esta publicada.
-- El recuento de parametros de 30B procede del nombre del modelo base y no esta verificado.
-- Riesgo de alucinacion y sesgos: no hay informacion especifica en la documentacion disponible; son los heredados del modelo base de Meta.
+- La cuantizacion introduce deriva frente a BF16: 94,09% de coincidencia top-1, es decir, aproximadamente un 6% de posiciones donde el token mas probable difiere.
+- La decodificacion especulativa con el drafter sigue al greedy sin drafter hasta el primer empate entre los dos tokens mas probables; en tres prompts, dos divergen en un empate a menos de dos pasos BF16 de los logits.
+- Las cifras de rendimiento dependen de cambios no fusionados en oMLX (#6641, #6651, cache corta); con oMLX 0.8.7 estandar el rendimiento cae a unos 13 y 12 tok/s en tres sesiones.
+- No se ha probado en un Mac de 48 GB; las estimaciones de encaje son del autor y no verificadas.
+- La entrada de video no esta verificada.
+- El chat template inserta la fecha actual al inicio de cada prompt, lo que invalida sesiones almacenadas al cambiar de dia; hay que pasar `current_date` como cadena vacia para evitarlo.
+- No se declaran los idiomas soportados ni sesgos conocidos.
+- La licencia Apache 2.0 y la politica de uso son las de Meta, sin cambios; deben revisarse `LICENSE` y `USAGE_POLICY.md` antes de uso comercial.
+- El recuento de parametros de 30B no esta verificado por el autor del repo.
+- El modelo solo es ejecutable en el ecosistema MLX/Apple Silicon; no hay ruta de despliegue en GPU NVIDIA.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Avifenesh/Muse-Glimmer-1.5-30B-oQ4e-MLX
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Version INT4 de Meta (torre de vision): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
+- Release INT4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-INT4
 - Drafter DFlash-2: https://huggingface.co/Avifenesh/Muse-Glimmer-1.5-30B-INT4-assistant-MLX-g128
-- Pull request de oMLX: https://github.com/jundot/omlx/pull/6641
-- Repositorio myron: https://github.com/avifenesh/myron
+- Motor precompilado (recipe 2): https://github.com/avifenesh/omlx/releases/tag/glimmer15-recipe-2
+- PR oMLX #6641: https://github.com/jundot/omlx/pull/6641
+- PR oMLX #6651: https://github.com/jundot/omlx/pull/6651
+- Herramienta myron: https://github.com/avifenesh/myron

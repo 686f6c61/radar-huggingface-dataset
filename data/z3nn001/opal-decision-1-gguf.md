@@ -2,117 +2,111 @@
 
 ## Resumen
 
-Opal-decision-1 es un modelo de decisión multimodal de pequeno tamano (aproximadamente 271 millones de parametros segun los metadatos del Hub, aunque la model card cita unos 440 M) orientado a responder preguntas de opcion multiple sobre video e imagenes. Desarrollado por zen-ai (Z3NN001), no genera texto libre: recibe una pregunta junto con una lista cerrada de respuestas candidatas y devuelve cual de ellas encaja mejor, acompanada de una distribucion de probabilidad por opcion.
+Opal-decision-1 es un modelo de decisión multimodal de pequeño tamaño (aproximadamente 271 millones de parámetros según los metadatos del Hub, aunque la model card cita unos 440 M) desarrollado por Z3NN001 (zen-ai). Su función no es generar texto libre, sino elegir entre un conjunto de opciones que el usuario proporciona —una respuesta, un nivel en una escala o "ninguna de estas"— a partir de una imagen o un vídeo, devolviendo además una probabilidad por opción. Está pensado para tareas de clasificación y visual question answering sobre vídeo e imagen.
 
-El modelo esta construido sobre una base de embeddinggemma y se distribuye en formato GGUF para llama.cpp (versiones bf16 y Q8_0), ademas de variantes PyTorch bf16 y MLX bf16. Su propuesta es sustituir a un VLM grande en tareas de clasificacion, etiquetado y enrutamiento de video, con latencias de alrededor de medio segundo por pregunta en GPU (Mac mini M4) y sin salida del dispositivo.
+La relevancia actual del modelo radica en su enfoque: en lugar de un VLM generativo que puede divagar, ofrece una salida restringida al conjunto de opciones, con confianza calibrada y latencia baja (unos 0,5 s por pregunta en GPU en un Mac mini M4). Se distribuye en varios formatos (PyTorch bf16, MLX bf16 y GGUF para llama.cpp) y está orientado a ejecución local y privada, sin API ni conexión a internet.
 
-Es relevante porque cubre un nicho practico: dar "ojos" a agentes y pipelines que necesitan decisiones estructuradas y con umbral de confianza sobre clips de video, sin coste de generacion autoregresiva ni riesgo de divagacion textual. La licencia es Apache 2.0 y soporta preguntas en ingles y espanol, con comprension de frances, italiano y aleman.
+Esta ficha corresponde a la variante GGUF (bf16 y Q8_0), pensada para llama.cpp en Windows, Linux y macOS, con o sin GPU. Incluye un script de Python (`opal_decision_gguf.py`) y un fichero `head.safetensors` que forman parte del modelo; abrir los GGUF en otra aplicación no produce decisiones.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (base embeddinggemma, modelo de decision multimodal; no se detalla el tipo exacto) |
-| Parametros totales | 271.002.648 (metadatos Hub); la model card indica "about 440 M" |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | bf16 y Q8_0 (GGUF); bf16 en PyTorch y MLX |
-| Idiomas soportados | en, es, fr, it, de |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp), safetensors bf16 (PyTorch y MLX), mas `head.safetensors` y `mmproj` asociados |
+| Arquitectura | No disponible (modelo multimodal de decisión; la model card menciona el tag `embeddinggemma` y un componente de cabecera `head.safetensors`) |
+| Parametros totales | 271.002.648 según metadatos del Hub (la model card indica "about 440 M parameters") |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | bf16 y Q8_0 (GGUF); existen variantes bf16 en PyTorch y MLX |
+| Idiomas soportados | Inglés y español (producción de respuestas); comprensión de preguntas también en francés, italiano y alemán |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (`Opal-decision-1-bf16.gguf`, `Opal-decision-1-Q8_0.gguf`), proyector multimodal `mmproj-*.gguf` y `head.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que Opal-decision-1 se apoya en embeddinggemma y se comporta como un modelo de decision multimodal: procesa video e imagenes junto con una pregunta y un conjunto de opciones, y produce una distribucion de probabilidad sobre esas opciones en lugar de texto generado. El repositorio GGUF incluye pesos del modelo, un proyector multimodal (`mmproj`) y un fichero `head.safetensors` que la model card senala como parte imprescindible del modelo: abrir los GGUF aislados en otra aplicacion no produce decisiones.
+No se dispone de detalles publicados sobre la arquitectura interna más allá de lo que indican los metadatos: un modelo multimodal con un componente de proyección (`mmproj`) y una cabecera (`head.safetensors`) que convierte representaciones en probabilidades sobre las opciones dadas. El tag `embeddinggemma` sugiere el uso de un backbone de tipo embedding de la familia Gemma como base para las representaciones visuales/textuales, pero la model card no lo confirma explícitamente ni describe capas, atención o mecanismo de fusión multimodal.
 
-No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF/DPO) ni innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. Tampoco se detalla la arquitectura interna del codificador visual ni como se agregan temporalmente los fotogramas del video.
+Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card sí indica que los clips de test se mantuvieron separados de los datos de entrenamiento (ningún clip aparece en ambos conjuntos), lo que sugiere una evaluación con partición estricta. No se mencionan innovaciones técnicas como decodificación especulativa o atención lineal.
 
 ## Capacidades
 
-- Decision por opcion multiple: elige entre las respuestas candidatas que proporciona el usuario (que ocurre, donde, con que, quien, de que color, que viene despues).
-- Puntuacion ordinal: evalua de menos a mas en escalas definidas por el usuario (peligro, esfuerzo, velocidad, etc.).
-- Multiples preguntas simultaneas sobre el mismo clip, con respuestas independientes y probabilidades por pregunta.
-- Deteccion de "ninguna de estas": si se anade esa opcion, el modelo puede indicar que la respuesta correcta no esta en la lista.
-- Lectura de texto en pantalla: titulos, subtitulos, carteles y fechas, eligiendo entre opciones parecidas.
-- Localizacion temporal en videos largos: repetir la misma pregunta a lo largo del video para detectar el momento en que cambia la respuesta.
-- Confianza calibrada: devuelve una probabilidad por opcion, apta para aplicar umbrales.
-- Multilingue: responde en ingles y espanol y comprende preguntas en frances, italiano y aleman.
-- Ejecucion local y privada: sin internet ni API; los videos no salen del equipo.
-- No es un generador de texto libre; no soporta tool calling ni razonamiento multi-paso en el sentido de un LLM conversacional.
+- Elección entre opciones definidas por el usuario: qué ocurre, dónde, con qué objeto, quién, de qué color, qué viene después.
+- Puntuación en escalas ordenadas (peligro, esfuerzo, velocidad u otras definidas por el usuario).
+- Respuesta a varias preguntas sobre el mismo clip en una sola llamada.
+- Detección de "ninguna de estas" cuando la respuesta correcta no está entre las opciones.
+- Lectura de texto en pantalla: títulos, subtítulos, carteles y fechas, eligiendo entre opciones dadas.
+- Localización temporal en vídeos largos: repetir la misma pregunta a lo largo del vídeo para detectar dónde cambia la respuesta.
+- Confianza calibrada: una probabilidad (porcentaje) por cada opción.
+- Multilingüe: responde en inglés y español; comprende preguntas en francés, italiano y alemán.
+- Ejecución local y privada, sin API ni conexión a internet.
+- No genera texto libre, por lo que no hay riesgo de divagación en la salida.
 
 ## Casos de uso
 
-- Etiquetado y clasificacion de archivos de video o fotos: definir preguntas propias ("que escena es", "que objeto aparece") con opciones cerradas y procesar lotes sin entrenamiento adicional, usando la probabilidad devuelta para ordenar o filtrar resultados.
-- Enrutamiento y filtrado en pipelines de medios: decidir si un clip va a una categoria u otra con un umbral de confianza, por ejemplo para separar contenido deportivo de contenido de cocina en un sistema de ingesta.
-- Localizacion de momentos en grabaciones largas: aplicar la misma pregunta a lo largo de una clase, una retransmision o una partida para encontrar el instante en que la respuesta cambia (la model card muestra un ejemplo sobre un video de 15 minutos).
-- Verificacion de texto en pantalla: comprobar si un cartel, titulo o subtitulo coincide con una lista de candidatos, util en control de calidad de subtitulado o moderacion.
-- Vision para agentes y aplicaciones: un agente formula una pregunta con opciones y Opal devuelve una decision con probabilidad, lo que simplifica la integracion frente a un VLM generativo que puede divagar.
-- Evaluacion de riesgo o esfuerzo en clips: usar el modo de puntuacion ordinal para clasificar peligro, intensidad o velocidad en cinco niveles, con la ventaja de que el 99 % y el 98 % de las respuestas quedan a una sola categoria de la referencia en esfuerzo y velocidad respectivamente.
-- Analisis de accesibilidad o contenido audiovisual: responder preguntas sobre personas, objetos y tipo de plano en clips cortos con latencia baja (aproximadamente 0,5 s por pregunta en GPU en un Mac mini M4).
+- Clasificación y etiquetado automático de vídeos o fotos: el modelo permite etiquetar un archivo con preguntas propias (por ejemplo, "¿dónde ocurre?" con opciones "cocina", "parque", "tienda") sin reentrenar, usando la probabilidad devuelta para fijar umbrales de confianza.
+- Enrutado y filtrado de contenido: en un pipeline de ingestión de vídeo, se puede decidir a qué categoría va cada clip o si debe descartarse, aprovechando la salida probabilística para aplicar un umbral y derivar los casos ambiguos a revisión humana.
+- Localización de momentos en grabaciones largas: repetir una pregunta a lo largo de un vídeo de 15 minutos (caso mostrado en la model card) permite saltar al instante en que cambia la respuesta, útil en clases grabadas, partidos o reuniones.
+- Verificación de texto en pantalla: comprobar si un cartel, título o subtítulo coincide con una lista de valores esperados, por ejemplo para control de calidad de emisiones o extracción de fechas y rótulos.
+- Percepción para agentes y aplicaciones: un agente puede formular preguntas cerradas sobre una imagen o vídeo y recibir una opción con su confianza, lo que simplifica la integración frente a un VLM generativo que requiere parsear texto libre.
+- Evaluación de riesgo o esfuerzo en vídeo: con escalas de cinco niveles (por ejemplo, "sin riesgo" a "riesgo muy alto"), el modelo puntúa clips para triaje preliminar en entornos de seguridad o análisis deportivo, con la cautela de que la concordancia con un modelo mayor baja al 74 % en esfuerzo y al 65 % en velocidad.
+- Asistencia multimodal sin conexión: al ejecutarse en local con llama.cpp, encaja en escenarios con requisitos de privacidad donde los vídeos no pueden salir de la máquina.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre videos no vistos:
+Resultados publicados en la model card (clips de test separados del entrenamiento):
 
 | Prueba | Resultado |
 |---|---|
-| Preguntas en espanol sobre 24 videos aleatorios, 4 opciones | 75 de 80 |
-| Texto en pantalla con opciones parecidas (un video) | 19 de 19 |
-| Las mismas 15 preguntas en italiano, frances y aleman | 15, 14 y 14 de 15 |
-| Nombrar la accion, 10 opciones, ingles | 86 % |
-| Nombrar la accion, 10 opciones, espanol | 88 % |
+| Preguntas en español sobre 24 vídeos aleatorios, 4 opciones cada una | 75 de 80 |
+| Texto en pantalla con opciones parecidas (un vídeo) | 19 de 19 |
+| Las mismas 15 preguntas en italiano, francés y alemán | 15, 14 y 14 de 15 |
+| Nombrar la acción, 10 opciones, inglés | 86 % |
+| Nombrar la acción, 10 opciones, español | 88 % |
 
-Acuerdo con un modelo de vision mucho mayor sobre unos 590 clips no vistos (mitad en ingles, mitad en espanol):
+Concordancia con un modelo de visión mucho mayor en unos 590 clips de test, en inglés y español:
 
-| Pregunta | Acuerdo |
+| Pregunta | Concordancia |
 |---|---|
-| Donde esta? | 96 % |
-| Que objeto aparece? | 91 % |
-| Cuantas personas? | 86 % |
+| ¿Dónde está? | 96 % |
+| ¿Qué objeto aparece? | 91 % |
+| ¿Cuántas personas? | 86 % |
 | Cualquier pregunta sobre el clip | 85 % |
-| Como de cerca es el plano? | 85 % |
-| Cuanto esfuerzo? (5 niveles) | 74 %, y 99 % dentro de un nivel |
-| Como de rapido? (5 niveles) | 65 %, y 98 % dentro de un nivel |
+| ¿Qué tan cercano es el plano? | 85 % |
+| ¿Cuánto esfuerzo? (5 niveles) | 74 %, y 99 % a un nivel de distancia |
+| ¿Qué velocidad? (5 niveles) | 65 %, y 98 % a un nivel de distancia |
 
 Fidelidad de las cuantizaciones GGUF frente al original: bf16 coincide en 166 de 166 respuestas; Q8_0 en 164 de 166.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; los tamanos de fichero indican aproximadamente 926 MB para bf16 (GGUF + mmproj) y 536 MB para Q8_0 (GGUF + mmproj), mas el fichero `head.safetensors`.
-- GPU recomendadas: no se especifican modelos concretos; la model card cita ejecucion en GPU NVIDIA, Apple MPS y CPU para la variante PyTorch, y GPU de Apple (Mac) para MLX.
-- Cabe en GPU de consumo: si, por el tamano de pesos (menos de 1 GB en bf16); la model card no detalla modelos concretos de GPU de consumo.
-- Opciones de despliegue: llama.cpp 0.8.0 o superior con `llama-server` en el PATH (Windows, Linux y macOS), script `opal_decision_gguf.py` incluido en el repo; variantes PyTorch bf16 y MLX bf16.
-- Latencia y throughput: aproximadamente 0,5 s por pregunta en GPU y unos 3 s en CPU sola, medidos en un Mac mini M4. No se publica throughput agregado.
-- Nota de compatibilidad: la model card indica que solo se ha probado en macOS; Windows y Linux estan soportados en teoria pero sin pruebas declaradas.
+- VRAM estimada: no disponible de forma explícita; por tamaño de fichero, bf16 ocupa 926 MB (pesos más proyector) y Q8_0 536 MB, por lo que cabe holgadamente en cualquier GPU con 2 GB o más.
+- GPU recomendadas: no se especifican modelos concretos; la model card cita pruebas en un Mac mini M4 (unos 0,5 s por pregunta en GPU) y ejecución en CPU (unos 3 s por pregunta).
+- Compatibilidad con GPU de consumo: sí, por el tamaño reducido de los pesos; la model card solo confirma pruebas en macOS, y pide feedback para Windows y Linux.
+- Opciones de despliegue: llama.cpp 0.8.0 o superior con `llama-server` en el PATH; el script `opal_decision_gguf.py` arranca y detiene el servidor. Existen además variantes PyTorch bf16 (NVIDIA GPU, Apple MPS o CPU) y MLX bf16 (GPU de Apple).
+- Latencia y throughput: aproximadamente 0,5 s por pregunta en GPU y 3 s en CPU en un Mac mini M4; no hay datos de throughput para otras plataformas.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas directas con modelos equivalentes en la informacion disponible. Como referencia estructural:
+No se han publicado comparativas directas con otros modelos en la información disponible. Como referencia estructural, el modelo se sitúa en la categoría de clasificadores multimodales pequeños (271 M de parámetros según el Hub) con salida restringida a opciones, frente a VLMs generativos de mayor tamaño; sin embargo, no hay datos de benchmarks comparativos con alternativas concretas.
 
-| Modelo | Parametros | Contexto | Tipo de salida | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Opal-decision-1 | 271 M (metadatos) / ~440 M (model card) | no disponible | Opcion multiple con probabilidades | apache-2.0 | GGUF, PyTorch bf16, MLX bf16 |
-| VLM generativos de proposito general | no disponible en esta ficha | no disponible | Texto libre | variable | variable |
-
-La comparacion cuantitativa con alternativas concretas queda como no disponible.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Opal-decision-1-GGUF | 271 M (Hub) / ~440 M (model card) | No disponible | Apache 2.0 | GGUF, PyTorch bf16, MLX bf16 |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No genera texto libre: solo elige o puntua entre las opciones proporcionadas; no sirve para preguntas abiertas ni para descripciones.
-- Las opciones deben ser cerradas y bien formuladas; la calidad de la respuesta depende de como se escriban las candidatas.
-- El acuerdo con un modelo de vision mayor baja al 65 % en la escala de velocidad (5 niveles) y al 74 % en esfuerzo, aunque casi todas las respuestas quedan a un nivel de distancia.
-- Los resultados publicados son limitados en volumen (24 videos en la prueba en espanol, un video para texto en pantalla, unos 590 clips para el acuerdo con el modelo grande); no hay evaluacion en benchmarks estandar como MMLU o HumanEval.
-- Idiomas: responde en ingles y espanol y comprende preguntas en frances, italiano y aleman; no hay datos sobre otros idiomas.
-- No se detalla la longitud de contexto ni como se muestrea el video, por lo que el comportamiento en clips muy largos o con muchos fotogramas no esta documentado.
-- Los GGUF aislados no funcionan en otras aplicaciones: requieren el script y `head.safetensors`; desplegarlo fuera del flujo previsto puede dar resultados incorrectos.
-- Solo probado en macOS segun el autor; en Windows y Linux el soporte es declarativo.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinacion: mitigado por el formato de opcion multiple, pero el modelo puede elegir una opcion incorrecta con alta confianza; conviene usar umbrales sobre la probabilidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribucion y las condiciones de la base embeddinggemma.
+- No genera texto libre: solo puede responder con las opciones proporcionadas; si la respuesta correcta no está en la lista, debe incluirse "ninguna de estas" para que el modelo pueda indicarlo.
+- La concordancia con un modelo de visión mayor cae en escalas finas: 74 % en esfuerzo y 65 % en velocidad con cinco niveles, aunque el 98-99 % queda a un nivel de distancia.
+- Idiomas: responde en inglés y español; en francés, italiano y alemán solo se ha evaluado la comprensión de preguntas (15, 14 y 14 de 15 aciertos en la prueba publicada), no la generación.
+- Los ficheros GGUF por sí solos no producen decisiones: requieren el script `opal_decision_gguf.py` y `head.safetensors`.
+- Solo se ha probado en macOS según la model card; el soporte en Windows y Linux con llama.cpp está declarado pero no verificado por el autor.
+- Riesgo de alucinación: no aplica en el sentido habitual (no genera texto), pero sí existe riesgo de elegir una opción incorrecta con confianza alta; se recomienda usar la probabilidad devuelta para fijar umbrales.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las obligaciones de atribución.
+- No se documentan sesgos conocidos ni composición del dataset de entrenamiento, lo que dificulta evaluar sesgos de género, raza o cultura.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/Z3NN001/Opal-decision-1-GGUF
-- Modelo base PyTorch bf16: https://huggingface.co/Z3NN001/Opal-decision-1-bf16
+- Hugging Face (GGUF): https://huggingface.co/Z3NN001/Opal-decision-1-GGUF
+- Modelo base (PyTorch bf16): https://huggingface.co/Z3NN001/Opal-decision-1-bf16
 - Variante MLX bf16: https://huggingface.co/Z3NN001/Opal-decision-1-MLX-bf16
 - llama.cpp: https://github.com/ggml-org/llama.cpp

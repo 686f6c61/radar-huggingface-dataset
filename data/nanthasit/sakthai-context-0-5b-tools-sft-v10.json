@@ -1,0 +1,63 @@
+{
+  "schema": 2,
+  "id": "Nanthasit/sakthai-context-0.5b-tools-sft-v10",
+  "slug": "nanthasit-sakthai-context-0-5b-tools-sft-v10",
+  "author": "Nanthasit",
+  "url": "https://huggingface.co/Nanthasit/sakthai-context-0.5b-tools-sft-v10",
+  "created_at": "2026-12-21T21:41:52.000Z",
+  "updated_at": "2026-12-22T12:57:00.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "base_model:adapter:Qwen/Qwen2.5-0.5B-Instruct",
+    "trl",
+    "sft",
+    "lora",
+    "transformers",
+    "qwen2.5",
+    "sakthai",
+    "tool-calling",
+    "text-generation",
+    "conversational",
+    "en",
+    "dataset:Nanthasit/sakthai-cycle-suite-v1",
+    "base_model:Qwen/Qwen2.5-0.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 46658996,
+  "storage_human": "47 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "LinkedIn Resume Generator: Free AI Resume Draft for Any Job",
+      "url": "https://tlinky.com/tools/linkedin/resume-generator/",
+      "snippet": "The LinkedIn Resume Generator turns the work history you paste in and a job post you want into a first-draft resume. Add your role, …Read more"
+    }
+  ]
+}

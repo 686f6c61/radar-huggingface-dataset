@@ -2,58 +2,63 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 30B Basalt RTX40 es un empaquetado en un unico fichero del modelo Muse Glimmer 1.5 30B de Meta, ya cuantizado en NVFP4, preparado para el motor de inferencia Basalt sobre GPU NVIDIA Blackwell (sm_120). No es un modelo nuevo: el autor, FahadAlAlawi, repackea byte a byte los pesos publicados por Meta en `meta-models/Muse-Glimmer-1.5-30B-NVFP4` junto con el tokenizador, el formato de chat, la torre de vision y el drafter DFlash 2 de la misma release, verificando los 2.931 tensores contra los ficheros originales.
+Muse Glimmer 1.5 Basalt-RTX40 es un paquete de inferencia del modelo denso Muse Glimmer 1.5 30B de Meta, preparado por FahadAlAlawi para el runtime Basalt-RTX40, una build de inferencia compatible con las GPU NVIDIA GeForce RTX 40-Series (arquitectura Ada). El paquete repacka la publicacion NVFP4 de Meta en un unico fichero autocontenido de 19,3 GB (17,98 GiB) que incluye pesos, tokenizador, formato de chat, torre de vision y el drafter DFlash 2 para decodificacion especulativa.
 
-El modelo subyacente es un transformer denso de 30.000 millones de parametros y 52 capas, con capacidad de vision (imagenes y video), uso de herramientas y decodificacion especulativa mediante DFlash 2. Su relevancia practica es que reduce el despliegue a un unico fichero de 19,3 GB (17,98 GiB) con API compatible con OpenAI y Anthropic, lo que simplifica la puesta en marcha en estaciones locales con GPU Blackwell.
+El modelo subyacente es un transformer denso de 30.000 millones de parametros con capacidades de texto, imagen, video y uso de herramientas. Su relevancia radica en que permite ejecutar un modelo de 30B en GPU de consumo de la generacion Ada mediante cuantizacion NVFP4, un formato de 4 bits nativo de las RTX 40, sin re-redondear los pesos originales de Meta.
 
-El repo tiene 0 descargas y 0 likes en el momento de la consulta, y no incluye model card detallada con datos de entrenamiento ni benchmarks propios; la unica evaluacion publicada es una comparativa de calidad frente al modelo BF16 de referencia.
+El paquete se sirve a traves de APIs compatibles con OpenAI y Anthropic, lo que facilita su integracion en aplicaciones existentes. La licencia es Apache-2.0, con la politica de uso adicional de Meta (USAGE_POLICY.md).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso, 52 capas, con torre de vision y drafter DFlash 2 |
-| Parametros totales | 30.000 millones (30B) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer denso con torre de vision y drafter DFlash 2 |
+| Parametros totales | 30B (modelo base Muse-Glimmer-1.5-30B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (texto, atencion, embeddings, cabeza de salida, drafter); MXFP8 y NVFP4 en torre de vision; BF16 en adaptador y proyeccion de vision y en convoluciones, embedding y cabeza del drafter |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (sujeta ademas a la Usage Policy de Muse Glimmer 1.5 de Meta) |
-| Formato de pesos | Fichero unico `.basalt` de 19,3 GB (17,98 GiB); SHA-256 `81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e` |
+| Tipos de cuantizacion | NVFP4 (texto y vision), MXFP8 (parte de la torre de vision), BF16 (adaptador y proyeccion de vision, convoluciones, embedding y head del drafter) |
+| Idiomas soportados | No disponibles |
+| Licencia | Apache-2.0 (con USAGE_POLICY.md de Meta) |
+| Formato de pesos | `.basalt` (fichero unico autocontenido de 19,3 GB / 17,98 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 52 capas y 30B de parametros, con torre de vision integrada que procesa imagenes y video. El empaquetado conserva exactamente los bits de la cuantizacion NVFP4 de Meta, incluidas sus escalas estaticas de entrada, y anade el drafter DFlash 2 en NVFP4 (convoluciones, embedding y cabeza en BF16) para decodificacion especulativa. La torre de vision usa MXFP8 en la atencion y el segundo MLP y NVFP4 en el primer MLP; el adaptador y la proyeccion de vision permanecen en BF16 tal como se publicaron.
+Muse Glimmer 1.5 30B es un transformer denso de 30B parametros. El paquete Basalt-RTX40 no reentrena ni modifica los pesos: repacka byte a byte la publicacion NVFP4 de Meta (`meta-models/Muse-Glimmer-1.5-30B-NVFP4`, revision `10be8b0abc62ea899ac715f7d9ad29517b203604`) y su drafter (`meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant`, revision `29586efd3008f8df8f0c6fd573ec283e3cd85e43`). El conversor verifica los 2.931 tensores contra los ficheros originales de Meta.
 
-No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones de atencion mas alla de la decodificacion especulativa con el drafter DFlash 2.
+La cuantizacion es la de Meta: MLP de texto, proyecciones de atencion, output head y token embedding en NVFP4 con escalas de entrada estaticas de Meta; la torre de vision usa MXFP8 en atencion y segundo MLP, NVFP4 en el primer MLP, y BF16 en adaptador y proyeccion. El drafter DFlash 2 va en NVFP4, con convoluciones, embedding y head en BF16. La decodificacion especulativa mediante DFlash 2 es la innovacion tecnica destacable del paquete. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en modo conversacional.
-- Comprension de imagenes y video mediante la torre de vision integrada.
-- Soporte de uso de herramientas (tools) y function calling.
-- Razonamiento multi-paso y flujos de agente (soportado por el motor Basalt con API compatible con OpenAI y Anthropic).
-- Capacidades multilingues (presentes en la suite de calidad, aunque sin listado de idiomas).
-- Decodificacion especulativa con el drafter DFlash 2 incluido en el mismo fichero.
-- Compatibilidad con KV cache en int8 (`--kv int8`) en el motor Basalt.
+- Generacion de texto y razonamiento, con modo de pensamiento mediante etiquetas think (segun la model card del modelo base).
+- Procesamiento de imagen y video mediante torre de vision integrada.
+- Uso de herramientas (tool calling / function calling).
+- Capacidades multilingues (la evaluacion de calidad incluye una categoria Multilingual).
+- Decodificacion especulativa con el drafter DFlash 2 incluido en el paquete.
+- Servido mediante APIs compatibles con OpenAI y Anthropic a traves de Basalt-RTX40.
+- Contexto largo (la evaluacion de calidad incluye una categoria Long context, aunque la longitud exacta no esta disponible).
 
 ## Casos de uso
 
-- Despliegue local en estaciones Blackwell: un unico fichero de 19,3 GB cargado por Basalt 0.10.0 o superior expone una API compatible con OpenAI y Anthropic, lo que permite sustituir llamadas a la nube por inferencia local sin reescribir clientes.
-- Asistentes multimodales con imagen y video: la torre de vision en MXFP8/NVFP4 permite analizar capturas, documentos escaneados o fotogramas de video dentro de la misma conversacion.
-- Automatizacion con herramientas: el soporte de tools y el buen comportamiento en la categoria "Tools" (KLD 0.0106, top-1 97,62% frente a BF16) lo hacen adecuado para agentes que invocan APIs y ejecutan acciones encadenadas.
-- Generacion de codigo asistida: la categoria "Code" obtiene KLD 0.0267 y top-1 96,15% frente al BF16, por lo que es viable en asistentes de programacion y revision de codigo.
-- Razonamiento de varios pasos: la categoria "Reasoning" alcanza KLD 0.0116 y top-1 97,57%, adecuada para tareas de planificacion y resolucion de problemas con trazas largas.
-- Atencion al cliente multilingue: la categoria "Multilingual" mantiene KLD 0.0607 y top-1 91,98%, suficiente para conversaciones multi-turno en varios idiomas.
-- Procesamiento de contexto largo: la categoria "Long context" obtiene KLD 0.0456 y top-1 94,38%, util para resumen y analisis de documentos extensos (longitud exacta de contexto no disponible).
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con soporte de tool calling para consultar sistemas internos, servido con APIs compatibles con OpenAI que simplifican la integracion con el stack existente.
+- Analisis de documentos con imagenes: la torre de vision permite extraer informacion de capturas, escaneos o diagramas y combinarla con texto en una misma conversacion.
+- Generacion de codigo asistida: la categoria Code obtiene un 96,15% de acuerdo top-1 frente a BF16, lo que lo hace adecuado para autocompletado y revision en entornos de desarrollo locales.
+- Agentes con razonamiento multi-paso: el modo de pensamiento (etiquetas think) y el tool calling permiten cadenas de razonamiento con llamadas a funciones; la categoria Tools alcanza un 97,62% de acuerdo top-1.
+- Procesamiento de video para analisis de contenido: la torre de vision soporta video, util para resumen y etiquetado de clips en pipelines locales.
+- Despliegue local en estaciones de trabajo con RTX 40: al requerir mas de 16 GB de VRAM, encaja en GPU como la RTX 4090 para prototipado e inferencia en local sin depender de la nube.
+- Evaluacion de calidad y regresion: el paquete incluye metricas de KLD y acuerdo top-1 frente a BF16, util para validar despliegues cuantizados en produccion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La unica evaluacion publicada es la comparativa de calidad del empaquetado NVFP4 frente al modelo BF16 de Meta sobre Basalt quality suite v2 (417 conversaciones generadas por el propio modelo BF16, 322.164 tokens de asistente puntuados, con `--kv int8`):
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo proporciona metricas de calidad de la cuantizacion frente al modelo BF16 (`meta-models/Muse-Glimmer-1.5-30B`), sobre 417 conversaciones generadas por BF16 y 322.164 tokens de asistente puntuados, con KV cache INT8:
 
-| Categoria | KLD | Top-1 agreement |
+| Metrica | Resultado |
+|---|---:|
+| KLD | 0,0493 ± 0,0012 |
+| Acuerdo top-1 | 93,09% |
+| Ratio PPL | 1,0707 |
+
+| Categoria | KLD | Acuerdo top-1 |
 |---|---:|---:|
-| Todas | 0,0493 ± 0,0012 | 93,09% |
 | Chat | 0,0587 | 91,74% |
 | Code | 0,0267 | 96,15% |
 | Long context | 0,0456 | 94,38% |
@@ -61,42 +66,36 @@ No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, e
 | Reasoning | 0,0116 | 97,57% |
 | Tools | 0,0106 | 97,62% |
 
-El ratio de perplejidad global frente a BF16 es 1,0707. El autor atribuye la distancia al redondeo NVFP4 propio de Meta, ya que el fichero conserva sus bits sin recuantizar.
+La diferencia frente a BF16 refleja la cuantizacion NVFP4 original de Meta; el fichero conserva los pesos cuantizados sin cambios.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero de pesos ocupa 19,3 GB (17,98 GiB); hay que sumar la KV cache (en int8 segun la evaluacion publicada) y los buffers del drafter DFlash 2. No se publica una cifra cerrada de VRAM total.
-- GPU recomendadas: NVIDIA Blackwell con compute capability sm_120 (serie RTX 40 en la nomenclatura del repo y del motor Basalt). No hay soporte documentado para A100, H100 ni otras arquitecturas.
-- Cabe en GPU consumer: si, en GPU Blackwell de gama alta con al menos ~24 GB de VRAM, aunque el margen depende de la longitud de contexto y del KV cache.
-- Opciones de despliegue: Basalt 0.10.0 o superior (unico motor soportado para el formato `.basalt`), con API compatible con OpenAI y Anthropic. No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
+- VRAM: mas de 16 GB para cargar el modelo (modelo denso de 30B en NVFP4, fichero de 19,3 GB / 17,98 GiB). El offloading a RAM del sistema ayuda con la gestion de memoria en tiempo de ejecucion, pero no elimina el requisito de memoria GPU para una carga completa en GPU.
+- GPU recomendadas: NVIDIA GeForce RTX 40-Series (arquitectura Ada), que soporta NVFP4 de forma nativa. No se han publicado recomendaciones para A100, H100 u otras GPU.
+- GPU de consumo: si cabe en RTX 40-Series con mas de 16 GB de VRAM (por ejemplo, RTX 4090); no cabe en modelos de 16 GB o menos.
+- Despliegue: runtime Basalt-RTX40 (`basalt serve Muse-Glimmer-1.5-30B-NVFP4.basalt --vision dynamic`), con APIs compatibles con OpenAI y Anthropic. No se indica soporte para vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Muse Glimmer 1.5 30B Basalt RTX40 (este) | 30B denso | No disponible | NVFP4 + MXFP8 en vision | Apache-2.0 + Usage Policy | Fichero unico `.basalt`, solo Basalt |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4 | 30B denso | No disponible | NVFP4 | Apache-2.0 + Usage Policy | Pesos de Meta, formato original |
-| meta-models/Muse-Glimmer-1.5-30B (BF16) | 30B denso | No disponible | BF16 | Apache-2.0 + Usage Policy | Pesos de Meta en BF16 |
-| meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant | Drafter | No aplica | NVFP4 + BF16 | Apache-2.0 | Drafter DFlash 2 de Meta |
-
-Las tres primeras filas son el mismo modelo en distintos formatos; la comparativa relevante es de empaquetado y motor, no de capacidades. No se dispone de comparacion con modelos de otros fabricantes.
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Dependencia exclusiva de GPU NVIDIA Blackwell (sm_120) y del motor Basalt 0.10.0 o superior; no es portable a otros backends ni a generaciones anteriores de GPU.
-- La licencia Apache-2.0 de Meta va acompanada de la Muse Glimmer 1.5 Usage Policy (`USAGE_POLICY.md` en el checkpoint de Meta), que anade restricciones de uso mas alla de Apache-2.0; hay que revisarla antes de uso comercial.
-- La cuantizacion NVFP4 introduce una degradacion medible frente a BF16 (KLD global 0,0493; ratio de perplejidad 1,0707), mas acusada en chat y multilingue (KLD 0,0587 y 0,0607) que en razonamiento y tools.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto; estos datos deben verificarse en la documentacion de Meta antes de produccion.
-- Repo sin descargas ni likes en el momento de la consulta y sin model card propia mas alla del README del empaquetado; el mantenimiento y soporte dependen de un autor individual.
-- El drafter DFlash 2 va incluido en el fichero, pero su uso requiere el soporte correspondiente en Basalt; no se documenta su comportamiento fuera de ese motor.
+- Modelo denso de 30B: requiere mas de 16 GB de VRAM para una carga completa en GPU; no es un MoE y no se beneficia de parametros activos reducidos.
+- La calidad frente a BF16 esta degradada por la cuantizacion NVFP4 de Meta: KLD de 0,0493 y acuerdo top-1 del 93,09% en la evaluacion publicada; las categorias Chat y Multilingual son las de mayor KLD (0,0587 y 0,0607).
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion en la informacion disponible.
+- Sesgos conocidos: no disponibles.
+- Longitud de contexto e idiomas soportados: no disponibles; la evaluacion incluye categoria Long context y Multilingual, pero sin especificar limites.
+- Licencia Apache-2.0, pero el uso esta sujeto ademas a la politica de uso de Meta (USAGE_POLICY.md en el checkpoint de Meta); conviene revisarla antes de uso comercial.
+- La disponibilidad de funciones individuales (vision, drafter) depende de la build de Basalt-RTX40 y de su configuracion de runtime.
+- El paquete es un repack de terceros: cualquier cambio en los ficheros originales de Meta requeriria regenerar el `.basalt`; el SHA-256 publicado es `81e22de281e86879333edc91f5a0b1c9e0bbd98c58f9a6da013921260cab385e`.
 
 ## Enlaces
 
-- Repo de Hugging Face: https://huggingface.co/FahadAlAlawi/Muse-Glimmer-1.5-Basalt-RTX40
-- Modelo base NVFP4: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
+- Paquete en Hugging Face: https://huggingface.co/FahadAlAlawi/Muse-Glimmer-1.5-Basalt-RTX40
+- Repositorio Basalt-RTX40: https://github.com/FahadAlAlawi/basalt-RTX40
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
+- Publicacion NVFP4 de Meta: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4
 - Drafter DFlash 2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-NVFP4-assistant
-- Modelo BF16 de referencia: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Motor Basalt: https://github.com/jesdga95/basalt
-- Web de Basalt: https://basaltllm.com
-- Dataset de evaluacion: https://huggingface.co/datasets/jesdga/basalt-quality-v2
+- Dataset de evaluacion de calidad: https://huggingface.co/datasets/jesdga/basalt-quality-v2

@@ -2,101 +2,98 @@
 
 ## Resumen
 
-SiliSphere-2.0 (también denominado HoloSphere-V6 15M) es un modelo de lenguaje byte-level de 15 millones de parámetros desarrollado por el autor ahrazzle dentro de la línea HoloSphere, con código asociado en el repositorio Moissanite-Labs/holosphere. Se trata de un transformer recurrente entrenado desde cero sobre 39,32 millones de tokens de un corpus de código abierto estrictamente disjunto a nivel de documento, y su propuesta central es demostrar que un modelo recurrente puede operar sin caché KV y sin tablas de embedding en memoria HBM: la inyección de bytes se realiza con 260 vectores ortogonales analíticos sobre la esfera y la cabeza de salida usa un Monarch-3 en memoria compartida de bloque.
+SiliSphere-2.0 (identificador `ahrazzle/SiliSphere-2.0`, nombre interno Holosphere-v6-Quaternion-Cayley-SECDED-mlabs) es un modelo de lenguaje a nivel de byte, entrenado desde cero por el autor ahrazzle dentro de la línea HoloSphere de Moissanite Labs. Con 1.630.750 parámetros según los metadatos del Hub (la model card declara 15M con `D=512, H=16, L=6, d_ff=800`, cifra que no coincide con los metadatos), su objetivo no es la generación de texto práctica, sino demostrar que un transformer recurrente puede funcionar sin caché de clave/valor y sin tablas de embedding en memoria de GPU.
 
-La arquitectura combina geometría SO(4) de dos lados (rotación izquierda por mapa de Cayley y rotor derecho de Clifford-Hopf), entrenamiento con cuantización consciente desde el paso 0 sobre retícula A_16 con rotación de Hadamard Sloane, un límite de estabilidad MesaNet para el estado recurrente y enrutamiento residual entre capas 2-DCA con k=2. El modelo se publica explícitamente como checkpoint de investigación con verificación parcial: cuatro de los cinco grupos de verificación preregistrados pasan, pero el recibo registra estado de fallo porque la velocidad en lote único (2634,02 tok/s frente a un objetivo de 3500 tok/s) y el pico de VRAM en entrenamiento (4,080 GiB frente a 3,50 GiB) no alcanzaron sus metas.
+El modelo aplica geometría esférica de dos lados `SO(4)` (rotaciones `p_L` por mapa de Cayley y `p_R` por construcción Clifford-Hopf), cuantización consciente del entrenamiento desde el paso 0 con retículos `A_16` y rotación Hadamard, un límite de estabilidad MesaNet para la actualización de estado, enrutamiento entre capas `2-DCA k=2` y protección ECC SECDED. Se entrenó sobre 39,32M de tokens de un corpus documentalmente disjunto y alcanza 2,5345 bits por byte (perplejidad 5,794) en datos reservados.
 
-Es relevante ahora como artefacto reproducible de investigación sobre arquitecturas esféricas y recurrentes, y por incluir kernels CUDA propios para sm_86, corrección de errores SECDED y verificación en dispositivo. El propio autor advierte de que no está pensado para generación de texto práctica: a este tamaño produce secuencias cortas de bytes y su uso realista es la reproducción de experimentos y la evaluación de la arquitectura.
+Su relevancia actual es de investigación: explora arquitecturas recurrentes con memoria constante, kernels CUDA propios para `sm_86` y verificación formal de integridad. El checkpoint se publica como "partial-gate": el recibo de verificación marca `status=FAIL` porque dos objetivos preregistrados (throughput a lote 1 y VRAM pico de entrenamiento) no se cumplieron.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer recurrente byte-level con geometría SO(4) de dos lados (Cayley + Clifford-Hopf), estado rápido MesaNet y enrutamiento residual 2-DCA k=2 |
-| Parametros totales | 15M (D=512, H=16, L=6, d_ff=800); 1.630.750 según metadatos del Hub |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como límite declarado; evaluado con T=8192 y tail=1024 |
-| Tipos de cuantizacion | QAT desde el paso 0 con retícula A_16 [16, 11, 4] y rotación Had.16.3 * D * H_16 en 54 capas; no se documentan formatos de cuantización de despliegue (GGUF, AWQ, etc.) |
-| Idiomas soportados | No disponible (modelo byte-level, sin lista de idiomas declarada) |
+| Arquitectura | Transformer recurrente a nivel de byte con geometria esferica `SO(4)` de dos lados, enrutamiento `2-DCA k=2` y limite de estabilidad MesaNet |
+| Parametros totales | 1.630.750 segun metadatos del Hub; la model card declara 15M (`D=512, H=16, L=6, d_ff=800`) |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | No disponible; los benchmarks se evaluan con `T=8192` y `tail=1024` |
+| Tipos de cuantizacion | Cuantizacion consciente del entrenamiento con reticulos `A_16` `[16, 11, 4]` y rotacion `Had.16.3 * D * H_16` en 54 capas |
+| Idiomas soportados | No disponible (modelo a nivel de byte, sin lista de idiomas) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers, con custom_code) |
+| Formato de pesos | safetensors, con codigo personalizado (`custom_code`) para transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer recurrente de 6 capas con dimensión 512, 16 cabezas y dimensión de feed-forward 800, operando a nivel de byte. Cada capa aplica dos rotaciones SO(4) alrededor de la consulta q: una rotación izquierda p_L calculada mediante un mapa de Cayley exacto (Cayley-SU(2)) y una rotación derecha p_R construida con un rotor de Clifford-Hopf (Monarch-2 -> T^2 -> S^3). La actualización rápida del estado en FP32 está acotada por la fórmula de estabilidad MesaNet gamma <= 0,9975(1 - 0,0025 eta^2), que limita el crecimiento del estado sin restringir los pesos. El enrutamiento residual 2-DCA con k=2 pasa señales entre capas por pares e impone un suelo que impide al router saltarse el cómputo.
+El modelo es un transformer recurrente a nivel de byte. Cada capa aplica una rotacion izquierda `p_L` alrededor de la consulta `q` mediante un mapa de Cayley exacto `SU(2)` y una rotacion derecha `p_R` mediante una construccion Clifford-Hopf (`Monarch-2 -> T^2 -> S^3`). La entrada de bytes son 260 vectores ortogonales analiticos sobre la esfera (`H_2 x (H_256 x bent4)`), de modo que no existe matriz de embedding aprendida en HBM; la cabeza de salida usa un `Monarch-3` en memoria compartida de CTA. La actualizacion rapida de estado se acota con la formula `gamma <= 0.9975(1 - 0.0025 eta^2)` de MesaNet, y las senales residuales se enrutan entre capas en pares con un suelo que impide que el router evite el calculo.
 
-El entrenamiento cubre 39,32 millones de tokens de un corpus de código abierto con solapamiento documental nulo (doc_overlap = 0). La cuantización consciente se activa desde el primer paso: 54 capas A_16 [16, 11, 4] con rotación de Hadamard Sloane, protegiendo la retícula con Hamming(72,64) SECDED de 64 bits (con rollback DED para errores multibit impares) y verificación IRIS con Murmur3-fmix32 en dispositivo. La entrada de bytes usa 260 vectores ortogonales analíticos (H_2 x (H_256 x bent4)) en lugar de una matriz de embedding aprendida, y la cabeza de salida es un Monarch-3 en memoria compartida de bloque. No se documenta en la información disponible el uso de RLHF o DPO.
+El entrenamiento se realizo desde cero sobre 39,32M de tokens de un corpus open source estrictamente disjunto a nivel de documento (`doc_overlap = 0`). La cuantizacion `A_16` con rotacion Hadamard se activa desde el primer paso (Step-0 QAT), de forma que el modelo aprende con el error de redondeo presente. Se anaden 54 capas `A_16` `[16, 11, 4]` de Hamming extendido con 0 errores de sindrome en 936.960 bloques, protegidas por SECDED `Hamming(72,64)` de 64 bits con rollback DED para multi-bit impar (`syn7 > 71`) y verificacion IRIS en dispositivo con `Murmur3-fmix32`. Los kernels CUDA son propios para `sm_86` y la decodificacion especulativa no se menciona.
 
 ## Capacidades
 
-- Generación de texto a nivel de byte: produce secuencias cortas de bytes; el autor indica explícitamente que no es apto para generación de texto práctica.
-- Modelado de lenguaje y evaluación de perplejidad: alcanza 2,5345 bits por byte (perplejidad 5,794) en datos reservados con T=8192 y tail=1024.
-- Inferencia recurrente sin caché KV (0 B) y sin tablas de embedding en HBM (0 B), con un arena estática de inferencia de 28,98 MiB.
-- Ejecución con kernels CUDA propios para sm_86 y ruta alternativa en Python incluida en el paquete.
-- Corrección de errores SECDED y verificación de integridad en dispositivo (IRIS, Murmur3-fmix32).
-- Capacidades multilingües: no disponibles; no se declara lista de idiomas.
-- Tool calling, function calling, modo de razonamiento o agentes multi-paso: no disponibles en la información proporcionada.
-- Visión o audio: no disponibles.
+- Generacion de texto a nivel de byte: produce secuencias cortas de bytes; la propia model card indica que no es apta para generacion de texto practica.
+- Modelo de lenguaje autorregresivo con estado recurrente y 0 B de cache KV.
+- Inferencia sin tablas de embedding ni unembedding en memoria de GPU (0 B en HBM).
+- Ejecucion en GPU NVIDIA `sm_86` mediante kernels CUDA personalizados y arena estatica de inferencia de 28,98 MiB.
+- Ruta alternativa en Python incluida en el repositorio.
+- Verificacion de integridad en dispositivo (SECDED e IRIS) y modo de verificacion con fallo cerrado.
+- No se documentan soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Reproducción de investigación en arquitecturas esféricas recurrentes: el modelo sirve para replicar el entrenamiento y la evaluación de la línea HoloSphere, comparando BPB frente a SiliSphere V5 con el mismo protocolo (T=8192, tail=1024) y bootstrap emparejado.
-- Desarrollo y validación de kernels CUDA para sm_86: los kernels incluidos y el arena estática de 28,98 MiB permiten probar rutas de inferencia sin caché KV en GPUs Ampere consumer, verificando paridad CPU/GPU y ausencia de spill en SASS.
-- Estudio de cuantización consciente desde el paso 0: las 54 capas A_16 con rotación Hadamard y el esquema SECDED permiten medir el impacto de la rotación y de la corrección de errores en la calidad final.
-- Evaluación de mecanismos de estabilidad en estado recurrente: el límite MesaNet y el enrutamiento 2-DCA k=2 son candidatos a estudio comparativo frente a transformers estándar en tareas de modelado de bytes.
-- Banco de pruebas de inyección analítica de tokens: los 260 vectores ortogonales sobre la esfera permiten experimentar con representaciones de entrada sin matriz de embedding aprendida.
-- Validación de pipelines de verificación con fallo cerrado: el script run_silisphere2_inference.py --verify y el recibo verification_receipt.json sirven como ejemplo de control de calidad reproducible con gates preregistrados.
-- Prototipado educativo de modelos byte-level pequeños: con 15M de parámetros y 28,98 MiB de memoria de inferencia, es viable ejecutarlo en portátiles con GPU sm_86 para demostraciones de arquitectura.
+- Investigacion en arquitecturas recurrentes sin cache KV: el modelo sirve como banco de pruebas reproducible para medir si un estado recurrente acotado por MesaNet mantiene calidad frente a un transformer con atencion completa, gracias a su recibo de verificacion y a las metricas de BPB publicadas.
+- Reproduccion de kernels CUDA para `sm_86`: los 54 kernels `A_16` con rotacion Hadamard y la cabeza `Monarch-3` permiten validar tecnicas de cuantizacion QAT y de memoria compartida en GPUs consumer de arquitectura Ampere.
+- Estudio de geometria `SO(4)` en redes neuronales: las rotaciones `p_L` (Cayley) y `p_R` (Clifford-Hopf) ofrecen un caso concreto para comparar parametrizaciones de pesos sobre variedades.
+- Validacion de esquemas ECC en pesos de red: la combinacion de Hamming extendido `[16, 11, 4]` con SECDED `Hamming(72,64)` y verificacion IRIS es un ejemplo practico para evaluar tolerancia a errores en inferencia.
+- Docencia y divulgacion sobre modelos a nivel de byte: con 260 tokens de vocabulario y sin matriz de embedding, el modelo ilustra de forma compacta el flujo completo de un LM desde la tokenizacion hasta la generacion.
+- Pruebas de infraestructura de despliegue con `transformers` y `custom_code`: el checkpoint permite verificar la carga de codigo remoto, la paridad CPU/GPU y los flujos de verificacion con `--allow-partial-gates`.
 
 ## Benchmarks y rendimiento
 
-| Metrica | SiliSphere-2.0 | SiliSphere V5 | Objetivo preregistrado |
-|---|---|---|---|
-| BPB en datos reservados (T=8192, tail=1024) | 2,5345 | 2,7350 | Mejora de 0,2006 BPB (p = 0,0000) |
-| Perplejidad | 5,794 | No disponible | No disponible |
-| Throughput B=1, wb=1 | 2634,02 tok/s | No disponible | 3500,0 tok/s (no alcanzado) |
-| Throughput B=16 | 20235,54 tok/s | No disponible | >= 16500 tok/s (alcanzado) |
-| Aceleración B=16 | >= 4,50x | No disponible | >= 4,50x (alcanzado) |
-| Pico de VRAM en entrenamiento (B=4, T=8192) | 4,080 GiB | No disponible | 3,50 GiB (no alcanzado) |
-| VRAM de inferencia | 28,98 MiB | No disponible | <= 512 MiB (alcanzado) |
-| Errores de síndrome ECC | 0 en 936.960 bloques | No disponible | 0 (alcanzado) |
-| Error Woodbury | <= 2,50% | No disponible | <= 2,50% (alcanzado) |
+| Metrica | SiliSphere-2.0 (V6) | Holosphere-v5-A16-BlockH4-SECDED-mlabs |
+|---|---|---|
+| Bits por byte (held-out, `T=8192`, `tail=1024`) | 2,5345 | 2,7350 |
+| Perplejidad | 5,794 | No disponible |
+| Mejora frente a V5 | -0,2006 BPB (bootstrap pareado `p = 0.0000`) | Referencia |
+| Throughput `B=1, wb=1` | 2634,02 tok/s (objetivo 3500,0) | No disponible |
+| Throughput `B=16` | 20235,54 tok/s (objetivo >= 16500) | No disponible |
+| VRAM pico de entrenamiento (`B=4, T=8192`) | 4,080 GiB (objetivo 3,50 GiB) | No disponible |
+| VRAM de inferencia | 28,98 MiB (objetivo <= 512 MiB) | No disponible |
+| Errores de sindrome ECC | 0 en 936.960 bloques | No disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El recibo de verificacion registra `status=FAIL` y `overall_pass=false`: cuatro de los cinco grupos preregistrados pasan y falla el grupo de throughput y VRAM pico de entrenamiento.
 
 ## Requisitos de hardware
 
-- VRAM de inferencia: 28,98 MiB de arena estática, sin caché KV ni tablas de embedding en HBM.
-- GPU requerida: NVIDIA con capacidad de cómputo sm_86 para los kernels CUDA propios; el autor midió sobre una RTX 3080 Laptop. Existe una ruta en Python incluida en el paquete.
-- VRAM de entrenamiento observada: 4,080 GiB de pico con B=4 y T=8192 sobre RTX 3080 Laptop.
-- Cabe en GPU consumer: sí, en GPUs sm_86 como la RTX 3080 Laptop; no se documentan requisitos para otras arquitecturas.
-- Opciones de despliegue: ruta Python incluida y kernels CUDA propios; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 2634,02 tok/s con B=1 y 20235,54 tok/s con B=16 en RTX 3080 Laptop.
+- GPU NVIDIA de arquitectura `sm_86` (Ampere); las mediciones se hicieron en una RTX 3080 Laptop.
+- VRAM de inferencia: 28,98 MiB de arena estatica, con 0 B de cache KV y 0 B de tablas de embedding.
+- VRAM pico de entrenamiento medida: 4,080 GiB con `B=4, T=8192`.
+- Cabe en GPUs consumer Ampere (RTX 3060, 3070, 3080, 3090) y, en principio, en cualquier `sm_86`; no se documenta compatibilidad con otras arquitecturas.
+- Despliegue mediante la libreria `transformers` con `custom_code` y la ruta Python incluida; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Throughput medido: 2634,02 tok/s a `B=1` y 20235,54 tok/s a `B=16`; la latencia no se reporta.
+- La verificacion `*_inference.py --verify` falla por defecto y exige `--allow-partial-gates` para aceptar el estado parcial.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Calidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliSphere-2.0 | 15M | No disponible (evaluado a T=8192) | 2,5345 BPB / PPL 5,794 | Apache 2.0 | Hugging Face y GitHub |
-| SiliSphere V5 | No disponible | No disponible | 2,7350 BPB | No disponible | Línea HoloSphere |
-| Otros modelos byte-level de ~15M | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SiliSphere-2.0 | 1.630.750 (metadatos Hub); 15M declarados | No disponible (evaluado a `T=8192`) | 2,5345 BPB / PPL 5,794 | Apache 2.0 | Hugging Face, 301 descargas |
+| Holosphere-v5-A16-BlockH4-SECDED-mlabs | No disponible | No disponible | 2,7350 BPB | No disponible | Misma linea HoloSphere |
+| Modelos de lenguaje a nivel de byte de ~15M | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos suficientes en la información proporcionada para comparar con alternativas de la misma categoría más allá de la generación anterior de la propia línea.
+No se dispone de datos suficientes para comparar con alternativas de otras familias; la unica referencia cuantitativa es la generacion anterior de la propia linea HoloSphere.
 
 ## Limitaciones y advertencias
 
-- Checkpoint de investigación con verificación parcial: el recibo registra status=FAIL y overall_pass=false; el script de verificación falla por defecto salvo que se pase --allow-partial-gates.
-- Dos gates preregistrados no alcanzados: throughput B=1 de 2634,02 tok/s frente a 3500 tok/s y pico de VRAM de entrenamiento de 4,080 GiB frente a 3,50 GiB.
-- Calidad limitada: el autor indica que a 15M de parámetros el modelo escribe secuencias cortas de bytes y no es adecuado para generación de texto práctica.
-- Dependencia de hardware: los kernels propios requieren GPU NVIDIA sm_86; el rendimiento en otras arquitecturas no está documentado.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no evaluado en la información disponible; el entrenamiento con 39,32M de tokens es muy limitado.
-- Idiomas: no se declara soporte multilingüe ni lista de idiomas.
-- Licencia: Apache 2.0, con enlace a la licencia del repositorio Moissanite-Labs/holosphere; no se documentan restricciones adicionales para uso comercial.
-- Tamaño del repositorio en el Hub: 0,0 GB según metadatos, lo que puede indicar pesos no empaquetados o un repositorio incompleto; conviene verificarlo antes de su descarga.
+- Tamano reducido: con 1,63M-15M de parametros y 39,32M de tokens de entrenamiento, la generacion de texto practica es muy limitada; la model card lo desaconseja explicitamente para ese uso.
+- Discrepancia de parametros: los metadatos del Hub indican 1.630.750 parametros y la model card declara 15M; conviene verificar los pesos antes de usarlos.
+- Checkpoint de verificacion parcial: el recibo marca `status=FAIL` porque el throughput a lote 1 (2634,02 frente a 3500,0 tok/s) y la VRAM pico de entrenamiento (4,080 frente a 3,50 GiB) no alcanzaron los objetivos.
+- Dependencia de hardware: requiere GPU `sm_86`; no se documenta funcionamiento en otras arquitecturas.
+- Riesgo de alucinacion y sesgos: no se documentan evaluaciones de sesgo ni de robustez; con tan pocos datos de entrenamiento y salida a nivel de byte, la coherencia semantica es baja.
+- Idiomas: no se declara soporte multilingue; el modelo opera sobre 260 tokens de byte y simbolos especiales.
+- Licencia Apache 2.0 con enlace a la licencia del repositorio Moissanite-Labs/holosphere; el uso comercial esta permitido por la licencia, pero el estado de investigacion parcial limita su idoneidad en produccion.
+- El contenido de la model card procede del autor y no ha sido verificado de forma independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahrazzle/SiliSphere-2.0
+- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliSphere-2.0
 - Repositorio de arquitectura y kernels: https://github.com/Moissanite-Labs/holosphere
 - Licencia: https://github.com/Moissanite-Labs/holosphere/blob/main/LICENSE

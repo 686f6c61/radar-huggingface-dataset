@@ -5,7 +5,7 @@
   "author": "vividh111",
   "url": "https://huggingface.co/vividh111/Indus-1.1B-GGUF",
   "created_at": "2026-11-14T11:27:58.000Z",
-  "updated_at": "2026-11-14T13:47:42.000Z",
+  "updated_at": "2026-12-22T09:22:10.000Z",
   "license": "project-indus-license-agreement",
   "license_family": "unknown",
   "pipeline_tag": "text-generation",
@@ -28,7 +28,7 @@
     "conversational"
   ],
   "likes": 1,
-  "downloads_30d": 537,
+  "downloads_30d": 535,
   "trending_score": 0,
   "parameters": 1176133632,
   "parameters_human": "1.18B",

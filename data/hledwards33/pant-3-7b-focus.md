@@ -2,104 +2,98 @@
 
 ## Resumen
 
-Pant-3.7B-FOCUS es un modelo de lenguaje abierto de 3.653.938.176 parámetros orientado al galés (cymraeg), desarrollado por hledwards33 a partir de Qwen/Qwen3.5-4B mediante sustitución de vocabulario, inicialización de embeddings con el método FOCUS y preentrenamiento continuado con todos los parámetros. El objetivo declarado es disponer de un modelo ligero ejecutable localmente en teléfonos móviles que sirva como motor principal para herramientas de aprendizaje de galés, como Google CR Language Teacher.
+Pant-3.7B-FOCUS es un modelo de lenguaje abierto de 3,65 mil millones de parámetros especializado en galés (cymraeg), desarrollado por hledwards33 como continuación de la familia Pant. Se construye a partir de Qwen/Qwen3.5-4B mediante una sustitución completa del vocabulario (de 248K tokens multilingües a un tokenizador BPE galés de 32K), inicialización de embeddings FOCUS, preentrenamiento continuado con todos los parámetros y un pipeline posterior de SFT y DPO regularizados con rsLoRA.
 
-El proyecto parte del modelo base Qwen3.5-4B (excluyendo los pesos de visión) y lo adapta al galés con un tokenizador BPE de 32.768 entradas entrenado sobre 150 millones de palabras galesas libres de traducción automática, lo que reduce la fertilidad de tokens en galés un 41,44 % (de 2,365 a 1,385 tokens por palabra) y elimina unos 552 millones de parámetros de embeddings. El modelo se distribuye bajo licencia Apache 2.0, con pesos en safetensors y GGUF, y soporta los idiomas galés e inglés.
+El objetivo es crear un LLM "nativo" en galés en lugar de un modelo multilingüe adaptado, reduciendo la fertilidad de tokens en galés un 41,44% (de 2,365 a 1,385 tokens por palabra). En el benchmark CymraegBench v0.1 obtiene 66,27 de puntuación global, frente a 52,52 de Qwen3.5-4B y 57,84 de Pant-4B, con un BLEU de traducción de 63,35.
 
-Su relevancia radica en que combina un tamaño reducido (3,65B parámetros, apto para cuantización y despliegue en dispositivo) con un pipeline de entrenamiento cuidadosamente documentado y una evaluación en el benchmark galés CymraegBench v0.1, donde declara 66,32 puntos globales frente a 52,52 del Qwen3.5-4B original.
+Es relevante ahora porque demuestra que la sustitución de vocabulario con inicialización semántica (FOCUS) permite obtener mejoras sustanciales en lenguas de bajos recursos con un coste de cómputo muy reducido (aproximadamente 77 libras en GPUs H200, H100, L40S y L4).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (derivada de Qwen3.5-4B, sin pesos de visión) |
+| Arquitectura | Transformer decoder-only (derivada de Qwen3.5-4B, 32 capas) |
 | Parametros totales | 3.653.938.176 (3,65B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | BF16, GGUF Q8_0, GGUF Q4_K_M (variantes publicadas); otros formatos no disponibles |
-| Idiomas soportados | Galés (cy) e inglés (en) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (incluido en el repositorio); LiteRT-LM |
+| Idiomas soportados | cy (galés), en (inglés) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF, litert-lm |
+| Formato de pesos | safetensors, GGUF, LiteRT-LM |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer decoder heredado de Qwen3.5-4B, con 32 capas de decoder (3,57B parámetros) y una matriz de embeddings/output atada de 32.768 filas en el modelo final. El pipeline de entrenamiento consta de tres fases:
+El modelo parte de Qwen/Qwen3.5-4B (excluyendo los pesos de visión) y aplica una arquitectura transformer decoder-only de 32 capas. La innovación principal es la sustitución del vocabulario: se entrenó un tokenizador BPE byte-level de 32K tokens sobre 150 millones de palabras en galés, conservando el normalizador, pre-tokenizador, alfabeto de bytes, plantilla de chat y tokens de control de Qwen. Esto eliminó unos 552 millones de parámetros de embedding (de 4,21B a 3,65B).
 
-1. **Sustitución del tokenizador y transferencia de embeddings FOCUS.** Se reemplaza el vocabulario multilingüe original de 248.320 filas por un tokenizador BPE byte-level de 32.768 entradas entrenado sobre 150M palabras galesas sin traducción automática, preservando el normalizador, pre-tokenizador, alfabeto de 256 bytes, plantilla de chat y los 33 tokens de control atómicos de Qwen. Se entrenan vectores fastText CBOW de 100 dimensiones sobre 1,39B tokens BPE nativos y se inicializan las 32.768 filas de embeddings con FOCUS (Dobler y de Melo, 2023): copia exacta para 12.209 filas compartidas y de control, combinaciones ponderadas con sparsemax de anclas compartidas para 20.547 tokens galeses nuevos y descomposición determinista en bytes para los 12 tokens raros restantes, sin filas aleatorias.
-
-2. **Alineación de embeddings y preentrenamiento continuado de una etapa con todos los parámetros.** Primero se congelan las 32 capas del decoder y se entrenan solo las 32.768 filas atadas de embedding/output sobre 139,3M tokens galeses (1.063 pasos de optimizador), reduciendo el BPB de validación en galés limpio un 54,5 % (de 2,177 a 0,990). Después se descongelan los 3,65B parámetros de texto y se ejecuta una pasada única de preentrenamiento continuado sobre 1,18B tokens de texto galés curado (web, Wikipedia, transcripciones, corpus bilingües del sector público y prosa educativa filtrada), intercalando un 5 % de conversaciones de instrucciones en galés para preservar el seguimiento de instrucciones y el formato de chat.
-
-3. **SFT regularizado con rsLoRA y DPO solo sobre atención.** Se aplica el pipeline de SFT con rsLoRA y DPO con regularización KL (kl_coef=0,05) establecido para Pant-4B, con paquetes tokenizados a 32K sin solapamiento, incluyendo un especialista de galés práctico de 4.000 ejemplos (verb_echo, register, place_names y translation).
-
-Todo el entrenamiento y la evaluación se ejecutaron en GPU NVIDIA H200, H100, L40S y L4 a través de Modal, con un coste de cómputo declarado de aproximadamente 98 USD (77 GBP). Todos los conjuntos de entrenamiento fueron cribados frente a los 33.657 ítems públicos de CymraegBench mediante SHA-256 normalizado y ventanas deslizantes de 13-gramas, con cero coincidencias.
+La inicialización de los 32.768 embeddings se realizó con FOCUS (Fast Overlapping Token Combinations Using Sparsemax): copias exactas para 12.209 tokens compartidos o de control, combinaciones ponderadas por sparsemax de anclas compartidas para 20.547 tokens nuevos en galés, y descomposición en bytes para los 12 tokens restantes. El entrenamiento consta de tres fases: alineación de embeddings con las 32 capas congeladas sobre 139,3 millones de tokens en galés; preentrenamiento continuado con todos los parámetros sobre 1.180 millones de tokens de texto galés curado intercalado con un 5% de conversaciones de instrucciones; y SFT y DPO regularizados con KL mediante rsLoRA (r=32, lr=3e-5, beta=0,20, nll_coef=0,10) sobre 1.650 pares de preferencia, aplicando DPO solo a las proyecciones de atención (q/k/v/o) con los 32 bloques MLP congelados. Todos los conjuntos de entrenamiento se filtraron contra los 33.657 elementos públicos de CymraegBench para garantizar cero solapamiento.
 
 ## Capacidades
 
-- Generación de texto en galés e inglés, con especial énfasis en galés práctico y razonamiento en galés.
-- Traducción entre galés e inglés (pipeline declarado: translation).
-- Razonamiento multilingüe y resolución de tareas prácticas en galés (el benchmark reporta puntuaciones separadas de Rhesymu y Cymraeg Ymarferol).
-- Seguimiento de instrucciones y formato de chat preservados mediante el 5 % de conversaciones intercaladas y el SFT posterior.
-- Modo de pensamiento desactivable (la evaluación se realizó con enable_thinking=False; la model card menciona etiquetas think entre los tokens de control preservados).
-- Compatibilidad con endpoints conversacionales del Hub (tag endpoints_compatible).
-- Capacidad de ejecución local en dispositivo mediante litert-lm y GGUF.
-- No se documentan capacidades de visión (los pesos de visión se excluyeron explícitamente), tool calling, agentes ni audio.
+- Generación de texto en galés e inglés con calidad nativa en galés.
+- Traducción bidireccional galés-inglés (BLEU de 63,35 en CymraegBench).
+- Razonamiento en galés (puntuación de 63,87 en la categoría Rhesymu).
+- Galés práctico y de uso cotidiano (68,67 en Cymraeg Ymarferol).
+- Conversación multi-turno con plantilla de chat compatible con Qwen.
+- Seguimiento de instrucciones preservado mediante el 5% de datos conversacionales en el preentrenamiento continuado.
+- Capacidad de razonamiento explícito controlable mediante etiquetas think (desactivada en la evaluación, enable_thinking=False).
+- Procesamiento de intenciones en galés (el dataset techiaith/macsen_intent_parsing forma parte del entrenamiento).
+- No se documentan capacidades de visión (los pesos de visión de Qwen3.5-4B se excluyeron).
 
 ## Casos de uso
 
-- **Aprendizaje de galés en móvil:** el modelo está diseñado como motor principal para herramientas tipo Google CR Language Teacher; con 3,65B parámetros y variantes GGUF Q4_K_M/Q8_0 puede ejecutarse en dispositivos con litert-lm o llama.cpp, ofreciendo conversación y práctica en galés sin conexión.
-- **Traducción galés-inglés en producción:** el pipeline declarado es translation y el modelo obtiene 63,57 BLEU en CymraegBench; puede integrarse en servicios de traducción de documentos administrativos o educativos entre ambos idiomas.
-- **Atención ciudadana bilingüe en Gales:** con soporte de galés e inglés y entrenamiento sobre corpus del sector público (legislación gov.uk, terminología BydTermCymru), es adecuado para asistentes que respondan consultas en galés sobre servicios públicos.
-- **Generación de contenido educativo en galés:** el preentrenamiento incluye prosa educativa filtrada y corpus de Wikipedia; puede usarse para redactar materiales didácticos, resúmenes o explicaciones en galés.
-- **Procesamiento de transcripciones:** entrenado con el banco de transcripciones de Bangor (techiaith/banc-trawsgrifiadau-bangor), puede limpiar, resumir o reescribir transcripciones orales en galés.
-- **Normalización y terminología:** los datos de BydTermCymru y Cardiff University (memorias de traducción) lo hacen útil para aplicar terminología oficial galesa en textos técnicos o legales.
-- **Evaluación comparativa de modelos galeses:** sirve como referencia reproducible en CymraegBench v0.1 para investigadores que desarrollen modelos para lenguas de bajos recursos.
+- Traducción automática galés-inglés en producción: el modelo alcanza un BLEU de 63,35 en CymraegBench y reduce la fertilidad de tokens un 41,44%, lo que abarata el coste por palabra traducida frente a modelos multilingües genéricos.
+- Atención al cliente en galés: puede gestionar conversaciones multi-turno con plantilla de chat compatible con Qwen, útil para administraciones públicas y servicios galeses que requieren atención en lengua propia.
+- Generación de contenido editorial en galés: la baja fertilidad de tokens (1,385 tokens/palabra) permite generar artículos, resúmenes y documentación con menos tokens de contexto consumidos y mayor coherencia ortográfica.
+- Procesamiento de documentación legal y administrativa galesa: el entrenamiento incluye legislation-gov-uk_en-cy y bancos terminológicos (bydtermcymru, cardiff-university), lo que lo hace adecuado para resumir y traducir textos normativos.
+- Análisis de intenciones y parsing en galés: el dataset macsen_intent_parsing en el entrenamiento permite construir asistentes de voz o chatbots con detección de intención en galés.
+- Despliegue en dispositivos y edge: los formatos GGUF y LiteRT-LM incluidos permiten ejecutar el modelo en hardware de consumo y dispositivos móviles, útil para aplicaciones educativas o de accesibilidad lingüística sin conexión.
+- Investigación sobre lenguas de bajos recursos: el pipeline de sustitución de vocabulario con FOCUS y el coste de cómputo documentado (~77 libras) sirven como referencia reproducible para adaptar modelos multilingües a otras lenguas minorizadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en CymraegBench v0.1 (2.053 casos emparejados en 26 suites, --max-cases 100 --seed 1, temperature=0, enable_thinking=False), sin solapamiento con los datos de entrenamiento:
+Resultados declarados por el autor en CymraegBench v0.1 (2.053 casos emparejados en 26 suites, --max-cases 100 --seed 1 --workers 4, temperature=0, enable_thinking=False), sin solapamiento con los datos de entrenamiento:
 
-| Modelo / Formato | Params | Overall | Razonamiento (Rhesymu) | Galés práctico (Ymarferol) | BLEU traducción | Rechazos | Inválidos |
+| Modelo | Parametros | Overall | Razonamiento (Rhesymu) | Galés practico (Ymarferol) | BLEU traduccion | Rechazos | Invalidos |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Pant-3.7B-FOCUS (BF16, vLLM) | 3,65B | 66,32 | 63,98 | 68,67 | 63,57 | 0,00 % | 0,00 % (0) |
-| Pant-3.7B-FOCUS-Q8_0.gguf (llama.cpp) | 3,65B | 65,88 | 63,53 | 68,22 | 63,70 | 0,00 % | 0,00 % (0) |
-| Pant-3.7B-FOCUS-Q4_K_M.gguf (llama.cpp) | 3,65B | 63,78 | 61,66 | 65,89 | 62,25 | 0,00 % | 0,00 % (0) |
+| Pant-3.7B-FOCUS | 3,65B | 66,27 | 63,87 | 68,67 | 63,35 | 0,00% | 0,00% (0) |
+| Pant-4B | 4,21B | 57,84 | 54,01 | 61,67 | 46,93 | 0,00% | 0,05% (1) |
+| Qwen/Qwen3.5-4B | 4,21B | 52,52 | 49,14 | 55,89 | 29,81 | 0,00% | 0,10% (2) |
 
-Comparación declarada por el autor: +13,80 puntos sobre Qwen/Qwen3.5-4B original (52,52) y +8,48 puntos sobre hledwards33/Pant-4B (57,84). No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Mejoras declaradas: +13,75 puntos sobre Qwen3.5-4B y +8,43 puntos sobre Pant-4B en la puntuación global. Los resultados están marcados como no verificados en el model-index.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia:** no disponible de forma explícita en la documentación; por tamaño (3,65B parámetros), en BF16 se requieren aproximadamente 7,3 GB de pesos más overhead de KV cache, y en GGUF Q4_K_M aproximadamente 2,2-2,5 GB de pesos.
-- **GPU recomendadas:** el autor entrenó y evaluó en NVIDIA H200, H100, L40S y L4 (vía Modal); la evaluación BF16 se realizó con vLLM.
-- **Consumer GPU:** por tamaño, cabe en GPU de consumo con 8 GB o más en cuantización Q4_K_M o Q8_0; no se documentan pruebas específicas en RTX 4090 u otras tarjetas de consumo.
-- **Opciones de despliegue:** vLLM (evaluación BF16), llama.cpp (variantes GGUF Q8_0 y Q4_K_M), litert-lm (tag de librería y objetivo de ejecución en smartphones).
-- **Latencia y throughput:** no disponibles.
+- VRAM estimada para inferencia: aproximadamente 7,3 GB en FP16 (3,65B × 2 bytes); alrededor de 4 GB en cuantización de 8 bits y 2-2,5 GB en cuantizaciones de 4 bits (GGUF Q4).
+- GPU recomendadas para entrenamiento o inferencia a gran escala: NVIDIA H200, H100, L40S y L4 (el autor usó estas GPUs vía Modal para todo el entrenamiento y evaluación).
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (RTX 3060 Ti, RTX 4060 Ti, RTX 4070, RTX 4090) usando GGUF cuantizado; en FP16 requiere al menos 8-10 GB.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF incluido en el repositorio), LiteRT-LM (biblioteca declarada), vLLM y TGI (compatibles con safetensors y arquitectura Qwen). El repositorio está marcado como endpoints_compatible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params | Contexto | Rendimiento CymraegBench (Overall) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Pant-3.7B-FOCUS | 3,65B | No disponible | 66,32 | Apache 2.0 | Hugging Face (safetensors, GGUF, litert-lm) |
-| Qwen/Qwen3.5-4B (base) | ~4,21B texto (original) | No disponible | 52,52 | Apache 2.0 (heredada del base) | Hugging Face |
-| hledwards33/Pant-4B | No disponible | No disponible | 57,84 | Apache 2.0 (según repositorio del autor) | Hugging Face |
+| Modelo | Parametros | Contexto | Overall CymraegBench | BLEU traduccion | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---|---|
+| Pant-3.7B-FOCUS | 3,65B | no disponible | 66,27 | 63,35 | Apache 2.0 | Hugging Face (safetensors, GGUF, LiteRT-LM) |
+| Pant-4B | 4,21B | no disponible | 57,84 | 46,93 | no disponible | Hugging Face |
+| Qwen/Qwen3.5-4B | 4,21B | no disponible | 52,52 | 29,81 | no disponible | Hugging Face |
 
-Los tres modelos comparten linaje (Pant-4B y Pant-3.7B-FOCUS derivan de Qwen3.5-4B) y la misma metodología de evaluación, lo que permite la comparación directa en CymraegBench. No se dispone de datos de otros modelos galeses comparables en la información proporcionada.
+Pant-3.7B-FOCUS es el modelo con menor número de parámetros de los tres y el mejor rendimiento en todas las métricas declaradas, con un BLEU de traducción 33,54 puntos superior al de Qwen3.5-4B.
 
 ## Limitaciones y advertencias
 
-- **Idiomas limitados:** solo galés e inglés; el rendimiento en otros idiomas no está documentado y el vocabulario reducido a 32.768 entradas galesas puede degradar el multilingüismo del modelo base.
-- **Riesgo de alucinación:** no se han publicado evaluaciones de veracidad factual fuera de CymraegBench; como cualquier LLM, puede generar contenido incorrecto, especialmente en dominios especializados.
-- **Longitud de contexto:** no disponible; no se confirma si se preserva la ventana de contexto original de Qwen3.5-4B tras la sustitución de vocabulario.
-- **Evaluación no verificada:** los resultados de CymraegBench figuran con verified: false en el model-index; proceden del autor y no de una evaluación independiente.
-- **Benchmark único:** toda la evidencia de rendimiento se limita a CymraegBench v0.1 (100 casos por suite con seed fija); no hay resultados en benchmarks estándar como MMLU o HumanEval.
-- **Sin capacidades multimodales:** los pesos de visión se excluyeron explícitamente del modelo base.
-- **Licencia:** Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los datasets de entrenamiento (algunos con sufijo OGL, como llyw-cymru-cy-ogl y llyw-cymru-en-cy-ogl) si se redistribuye el modelo en productos derivados.
-- **Madurez del proyecto:** el repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un modelo recién publicado sin validación de la comunidad.
-- **Coste de entrenamiento declarado:** ~98 USD en Modal; el alcance del preentrenamiento continuado (1,18B tokens) es modesto frente al entrenamiento original del modelo base.
+- Sesgos conocidos: no se documentan sesgos específicos; el entrenamiento incluye google/civil_comments, lo que puede introducir sesgos de ese corpus.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual fuera de CymraegBench; el modelo puede generar contenido plausible pero incorrecto, especialmente fuera de dominio galés.
+- Limitaciones de contexto: la longitud de contexto no está documentada en la información disponible; no se debe asumir la ventana de Qwen3.5-4B sin verificación.
+- Limitaciones de idioma: el vocabulario se redujo a 32K tokens centrado en galés e inglés; el rendimiento en otros idiomas (incluido el español) será previsiblemente degradado respecto al modelo base.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución, con atribución y conservación del aviso de licencia.
+- Caveats para producción: los resultados de benchmarks están marcados como no verificados (verified: false); la evaluación se realizó con enable_thinking=False y temperature=0, por lo que el rendimiento en modo thinking o con temperatura alta no está medido.
+- El modelo excluye los pesos de visión de Qwen3.5-4B, por lo que no procesa imágenes.
+- Solo se han publicado 747 descargas y 1 like en el Hub, con fecha de creación en diciembre de 2026; el ecosistema de usuarios y pruebas independientes es reducido.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hledwards33/Pant-3.7B-FOCUS
+- Hugging Face: https://huggingface.co/hledwards33/Pant-3.7B-FOCUS
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Modelo relacionado (Pant-4B): https://huggingface.co/hledwards33/Pant-4B
+- Pant-4B: https://huggingface.co/hledwards33/Pant-4B
+- Articulo de blog sobre code-switching en Pant-4B: https://hledwards33.github.io/attention-is-all-ewe-need/articles/ai-code-switching/
 - Benchmark CymraegBench: https://huggingface.co/datasets/BangorAI/cymraeg-bench
-- Método FOCUS (Dobler y de Melo, 2023): referencia citada en la model card, sin enlace directo disponible

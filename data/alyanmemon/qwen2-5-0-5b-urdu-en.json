@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "alyanmemon/qwen2.5-0.5b-urdu-en",
+  "slug": "alyanmemon-qwen2-5-0-5b-urdu-en",
+  "author": "alyanmemon",
+  "url": "https://huggingface.co/alyanmemon/qwen2.5-0.5b-urdu-en",
+  "created_at": "2026-12-21T16:59:00.000Z",
+  "updated_at": "2026-12-22T09:52:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "ur",
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "qwen2",
+    "urdu",
+    "bilingual",
+    "continual-pretraining",
+    "supervised-finetuning",
+    "ur",
+    "en",
+    "base_model:Qwen/Qwen2.5-0.5B",
+    "base_model:finetune:Qwen/Qwen2.5-0.5B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 502749952,
+  "parameters_human": "502.7M",
+  "storage_bytes": 2023394124,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-0.5B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

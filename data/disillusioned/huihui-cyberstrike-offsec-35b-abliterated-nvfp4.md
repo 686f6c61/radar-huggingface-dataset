@@ -2,104 +2,103 @@
 
 ## Resumen
 
-Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4 es una cuantizacion en 4 bits (NVFP4) del modelo huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated, un fine-tune de tipo mixture-of-experts (MoE) derivado de Qwen3.6-35B-A3B y orientado a seguridad ofensiva y pentesting. Lo publica el usuario disillusioned en Hugging Face, reutilizando el trabajo de cuantizacion de llm-compressor y compressed-tensors, y mantiene la licencia Apache 2.0 del modelo original.
+Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4 es una cuantización en NVFP4 (4 bits) del modelo huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated, un fine-tune de tipo mixture-of-experts (MoE) basado en Qwen3.6-35B-A3B y orientado a seguridad ofensiva y pentesting. La cuantización la publica el usuario disillusioned, no huihui-ai, y se ha generado con llm-compressor 0.15.0 y compressed-tensors 0.20.1.
 
-El modelo base parte de una variante "abliterated" (eliminacion de rechazos mediante la tecnica de abliteration, sin TransformerLens) aplicada sobre oyildirim/CyberStrike-OffSec-35B. La cuantizacion NVFP4 reduce los pesos a FP4 (E2M1) con escalas FP8-E4M3 en grupos de 16, lo que permite ejecutar un modelo de casi 36.000 millones de parametros totales en GPUs de consumo como la RTX 5090 (32 GB) con alrededor de 20,9 GiB de pesos.
+El interés principal de esta versión es que reduce el peso del modelo a unos 20,9 GiB, lo que permite servirlo en una GPU de consumo como la RTX 5090 (32 GB) manteniendo una ventana de contexto de 131.072 tokens y un rendimiento medido de 176 tok/s en decodificación. El modelo base es una variante "abliterated" (sin mecanismos de rechazo) del fine-tune CyberStrike-OffSec-35B de oyildirim, pensado para tareas de ciberseguridad ofensiva, tool calling y razonamiento multi-paso.
 
-Es relevante ahora porque demuestra que un MoE grande con atencion hibrida (full attention y linear attention Gated DeltaNet) y torre de vision puede servirse en vLLM sobre hardware consumer con cuantizacion de 4 bits, decodificacion especulativa mediante la cabeza MTP y ventanas de contexto de hasta 131.072 tokens. La ficha se centra en la version NVFP4; los datos de arquitectura y entrenamiento provienen del modelo base y deben contrastarse con su model card.
+Nota importante: la primera subida del repositorio (revisión 35a7322, del 18 de noviembre de 2026) era defectuosa; las capas 13-39 tenían expertos con escalas a cero y pesos vacíos, lo que producía salida incoherente. La versión corregida se volvió a subir el 27 de noviembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido (Qwen3.5-MoE / Qwen3.6-35B-A3B) con capas de full attention y linear attention (Gated DeltaNet), torre de vision y cabeza MTP |
-| Parametros totales | 35.951.822.704 (35,95 B) |
-| Parametros activos | no disponible (el modelo base es A3B, pero la model card no detalla el numero exacto de parametros activos) |
-| Longitud de contexto | 131.072 tokens (configurado y probado en vLLM) |
-| Tipos de cuantizacion | NVFP4 (FP4 E2M1 con escalas FP8-E4M3 en grupos de 16) para expertos y capas de full attention; BF16 para linear attention, routers, gates, embeddings, lm_head, torre de vision y cabeza MTP |
-| Idiomas soportados | no disponible |
+| Arquitectura | Qwen3.6-35B-A3B MoE híbrida (capas de atención completa + capas de atención lineal Gated DeltaNet), con torre de visión y cabeza MTP |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | No disponible (MoE, tamaño activo no declarado en la información) |
+| Longitud de contexto | 131.072 tokens (probado en vLLM con `--max-model-len 131072`) |
+| Tipos de cuantizacion | NVFP4 (FP4 E2M1 en grupos de 16 con escalas FP8-E4M3); capas de atención lineal, routers, gates, embeddings, `lm_head`, torre de visión y cabeza MTP en BF16 |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compressed-tensors), compatible con vLLM y transformers |
+| Formato de pesos | safetensors (compressed-tensors); repo de 25,1 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es un MoE de Qwen3.6-35B-A3B: 40 capas que combinan capas de atencion completa con capas de linear attention basadas en Gated DeltaNet, 256 expertos por capa mas un experto compartido, torre de vision (por lo que el pipeline declarado es image-text-to-text) y una cabeza MTP (multi-token prediction) reutilizable para decodificacion especulativa. El modelo base fue sometido a abliteration para eliminar rechazos, y despues a un fine-tune orientado a seguridad ofensiva (CyberStrike-OffSec).
+El modelo es una cuantización NVFP4 de un fine-tune MoE de Qwen3.6-35B-A3B con 40 capas. Se cuantizan los 256 expertos y el experto compartido de cada capa, además de las 10 capas de atención completa. Permanecen en BF16 las capas de atención lineal (Gated DeltaNet), los routers y gates de expertos, los embeddings, `lm_head`, la torre de visión y la cabeza MTP. La calibración usó 256 muestras de hasta 4.096 tokens, la mitad procedentes de oyildirim/cyberstrike-sft-120k y la mitad de mlabonne/open-perfectblend, calibrando cada experto sobre todos los tokens.
 
-La cuantizacion NVFP4 se realizo con llm-compressor 0.15.0 y compressed-tensors 0.20.1. Se cuantizaron los 256 expertos y el experto compartido de cada capa, ademas de las 10 capas de full attention; se mantuvieron en BF16 las capas de linear attention, los routers y gates, embeddings, lm_head, la torre de vision y la cabeza MTP. La calibracion uso 256 muestras de hasta 4.096 tokens, mitad de oyildirim/cyberstrike-sft-120k y mitad de mlabonne/open-perfectblend, calibrando cada experto con todos los tokens. La model card advierte que la primera subida (revision 35a7322, del 18 de noviembre de 2026) estaba defectuosa (expertos con escalas a cero en las capas 13-39) y fue re-subida el 27 de noviembre de 2026. No se detallan en la informacion disponible el numero de tokens de entrenamiento del modelo base ni el proceso de RLHF/DPO.
+El modelo base huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated se generó mediante abliteration sobre oyildirim/CyberStrike-OffSec-35B, una técnica que elimina direcciones de rechazo del modelo sin usar TransformerLens (implementación de prueba de concepto del repositorio remove-refusals-with-transformers). La cabeza MTP procede de Qwen/Qwen3.6-35B-A3B y se usa para decodificación especulativa; si no se necesita, puede eliminarse del índice de safetensors.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno, con modo de razonamiento separado (reasoning split) compatible con el parser qwen3 de vLLM.
-- Capacidades multimodales de entrada imagen-texto (torre de vision incluida en el modelo, aunque la cuantizacion NVFP4 probada en RTX 5090 es solo texto).
-- Tool calling / function calling nativo, con soporte de `--enable-auto-tool-choice` y parser `qwen3_xml` en vLLM, incluyendo seguimiento de resultados de herramientas.
-- Capacidades orientadas a seguridad ofensiva y pentesting por el fine-tune CyberStrike-OffSec (el modelo es "uncensored" y "abliterated").
-- Recuperacion de informacion en contextos muy largos: 4/4 codigos ocultos en un prompt de 120.000 tokens.
-- Decodificacion especulativa mediante la cabeza MTP (hasta 559 tok/s en B300 con un token especulativo).
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de texto y razonamiento conversacional multi-turno, con separación de razonamiento (parser `qwen3` en vLLM).
+- Tool calling y function calling nativos (parser `qwen3_xml`, con `--enable-auto-tool-choice`).
+- Capacidades de visión: el modelo es image-text-to-text (pipeline de la model card) y la torre de visión se mantiene en BF16.
+- Razonamiento multi-paso y uso en agentes, con seguimiento de resultados de herramientas.
+- Recuperación de información en contexto largo: 4/4 códigos recordados en un prompt de 120.000 tokens.
+- Capacidades específicas de seguridad ofensiva y pentesting por su ajuste (CyberStrike-OffSec).
+- Decodificación especulativa mediante la cabeza MTP (559 tok/s frente a 393 tok/s en el mismo test).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Pentesting asistido y reconocimiento: el modelo, entrenado sobre CyberStrike-OffSec, puede generar comandos, scripts y planes de evaluacion de seguridad en entornos autorizados, aprovechando su contexto de 131.072 tokens para analizar informes y salidas de herramientas.
-- Analisis de codigo y configuraciones en busca de vulnerabilidades: con tool calling y parser qwen3_xml puede integrarse en pipelines que invocan linters, escaneres o APIs y encadenar resultados multi-paso.
-- Asistente de operaciones SOC: procesar logs y alertas extensas (hasta 120k tokens) y resumir indicadores, manteniendo el razonamiento separado del output final.
-- Agentes autonomos de investigacion: la combinacion de tool calling, contexto largo y decodificacion especulativa MTP permite bucles de razonamiento multi-paso con latencia reducida en GPUs como la B300 o la RTX 5090.
-- Despliegue en estacion de trabajo con GPU consumer: con 20,9 GiB de pesos en NVFP4 cabe en una RTX 5090 (32 GB) usando `--language-model-only`, lo que habilita prototipos locales de modelos de 36B sin infraestructura de datacenter.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para revision automatica, generacion de parches y explicacion de fallos, con throughput medido de 393 tok/s en B300.
-- Evaluacion de robustez y red teaming de LLM: al ser una variante abliterated, sirve para estudiar comportamientos sin rechazos y medir riesgos de seguridad en despliegues propios.
+- Pentesting asistido y análisis de vulnerabilidades: el modelo está ajustado para seguridad ofensiva y puede razonar sobre hallazgos, proponer vectores de ataque y redactar informes técnicos, con tool calling para invocar scripts y herramientas de reconocimiento.
+- Automatización de agentes de seguridad en SOC: con ventana de 131.072 tokens puede ingerir logs extensos y correlacionar eventos en un único prompt, manteniendo el razonamiento multi-paso.
+- Generación y revisión de código de explotación o PoC en entornos de laboratorio controlados, aprovechando el tool calling para ejecutar y validar scripts.
+- Análisis de documentos técnicos largos (informes de auditoría, RFC, código fuente) con recuperación fiable en prompts de 120k tokens, como demuestra la prueba 4/4 de recuperación.
+- Investigación en alineación y seguridad de IA: la variante abliterated permite estudiar el comportamiento de modelos sin mecanismos de rechazo en condiciones controladas.
+- Despliegue en estación de trabajo con GPU de consumo: con 20,9 GiB de pesos cabe en una RTX 5090 y permite servir un asistente de seguridad local sin depender de la nube.
+- Evaluación de cuantización NVFP4: sirve como referencia para medir el impacto de FP4 en modelos MoE con atención híbrida y decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo aporta metricas de serving medidas por el autor:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Los únicos datos de rendimiento son mediciones de inferencia del autor:
 
-| Metrica | Hardware | Valor |
+| Metrica | Valor | Entorno |
 |---|---|---|
-| Decode (single stream) | NVIDIA B300, vLLM 0.34.0 | 393 tok/s |
-| Decode con MTP especulativo (1 token) | NVIDIA B300 | 559 tok/s |
-| Prefill (prompt de 11k tokens) | NVIDIA B300 | 92.676 tok/s |
-| Recuperacion en contexto largo | NVIDIA B300, 131.072 max-model-len | 4/4 codigos en prompt de 120k tokens |
-| Decode | RTX 5090 (32 GB), texto solo | 176 tok/s |
-| Prefill (11k tokens) | RTX 5090 | 14.340 tok/s |
-| KV cache disponible | RTX 5090, 20,9 GiB de pesos | 214.812 tokens |
+| Decodificación (un flujo) | 393 tok/s | vLLM 0.34.0, NVIDIA B300 |
+| Decodificación con MTP (1 token especulativo) | 559 tok/s | vLLM 0.34.0, NVIDIA B300 |
+| Prefill | 92.676 tok/s | Prompt de 11k tokens, B300 |
+| Decodificación | 176 tok/s | RTX 5090 (32 GB), `--language-model-only` |
+| Prefill | 14.340 tok/s | RTX 5090, prompt de 11k tokens |
+| Recuperación en contexto | 4/4 códigos en 120k tokens | B300 y RTX 5090 |
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20,9 GiB de pesos en NVFP4 (medido en RTX 5090); el repo ocupa 25,1 GB.
-- GPU recomendadas: NVIDIA B300 (probado con vLLM 0.34.0 a 131.072 tokens de contexto) y RTX 5090 de 32 GB (probado en modo solo texto).
-- GPU consumer: si cabe en RTX 5090 (32 GB) con `--language-model-only --max-model-len 131072 --gpu-memory-utilization 0.82 --max-num-seqs 2`; no se documenta compatibilidad con GPUs de menos VRAM.
-- Despliegue: vLLM es la opcion probada y recomendada (soporte NVFP4 via compressed-tensors); no se documenta soporte de llama.cpp, Ollama o TGI para esta cuantizacion NVFP4.
-- Latencia y throughput: 393 tok/s de decode y 92.676 tok/s de prefill en B300; 176 tok/s de decode y 14.340 tok/s de prefill en RTX 5090; 559 tok/s con decodificacion especulativa MTP en B300.
-- La cabeza MTP requiere `--speculative-config.method mtp --speculative-config.num_speculative_tokens 1`; en llama.cpp el archivo MTP puede eliminarse del index si no se usa.
+- VRAM de inferencia: 20,9 GiB de pesos en NVFP4; en RTX 5090 con `--gpu-memory-utilization 0.82` y `--max-num-seqs 2` se retienen 214.812 tokens de caché KV.
+- GPU recomendadas: NVIDIA B300 (probado, con soporte NVFP4 nativo), RTX 5090 (probado, solo texto con `--language-model-only`). Se requiere hardware con soporte NVFP4 (Blackwell o superior); no se ha probado en A100, H100 ni RTX 4090 en la información disponible.
+- Cabe en GPU de consumo: sí, en RTX 5090 (32 GB) en modo solo texto. En GPUs con menos VRAM no hay datos.
+- Opciones de despliegue: vLLM 0.34.0 (probado, con `--kv-cache-dtype fp8`); llama.cpp se menciona solo en relación con la cabeza MTP del modelo base, no hay prueba de esta cuantización en llama.cpp.
+- Latencia y throughput: 176 tok/s de decodificación y 14.340 tok/s de prefill en RTX 5090; 393 tok/s (559 con MTP) y 92.676 tok/s de prefill en B300.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4 | 35,95 B (MoE) | 131.072 | NVFP4 4-bit | Apache 2.0 | Version cuantizada y lista para vLLM; metricas de serving publicadas |
-| huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated | no disponible | no disponible | BF16 (original) | Apache 2.0 | Modelo base sin cuantizar; requiere mas VRAM |
-| oyildirim/CyberStrike-OffSec-35B | no disponible | no disponible | BF16 | no disponible | Fine-tune de seguridad ofensiva previo a la abliteration |
-| Qwen/Qwen3.6-35B-A3B | no disponible | no disponible | BF16 | no disponible | Modelo original del que deriva la arquitectura y la cabeza MTP |
+| Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4 (este) | 35B MoE | 131.072 | NVFP4 (4-bit) | Apache 2.0 | Hugging Face, 222 descargas |
+| huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated (base) | 35B MoE | No disponible | BF16 | Apache 2.0 | Hugging Face |
+| oyildirim/CyberStrike-OffSec-35B | 35B MoE | No disponible | No disponible | No disponible | Hugging Face |
+| Qwen/Qwen3.6-35B-A3B | 35B MoE | No disponible | No disponible | No disponible | Hugging Face |
 
-Los datos de parametros, contexto y licencia de los modelos comparables no estan disponibles en la informacion proporcionada; solo se confirma la relacion de derivacion.
+No se dispone de datos de benchmarks comparativos entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo "abliterated" y "uncensored": se han eliminado los rechazos, por lo que puede generar contenido ofensivo o peligroso; su uso debe limitarse a entornos controlados y autorizados.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; la model card no reporta benchmarks que permitan cuantificarlo.
-- La primera revision del repositorio (35a7322) estaba defectuosa y producia texto incoherente; es imprescindible descargar la version posterior al 27 de noviembre de 2026.
-- La cuantizacion NVFP4 solo se ha probado en vLLM; no hay evidencia de funcionamiento en llama.cpp, Ollama o TGI, y el modo multimodal no se ha validado en la prueba con RTX 5090 (solo texto).
-- Idiomas soportados no documentados; el comportamiento multilingue no esta garantizado.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo base y el fine-tune de origen deben verificarse por separado; la model card no detalla restricciones adicionales.
-- El contexto de 131.072 tokens requiere configuracion explicita y suficiente KV cache; en GPUs de 32 GB limita el numero de secuencias concurrentes (`--max-num-seqs 2`).
-- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni proceso de alineacion del modelo base.
+- Modelo abliterated: los mecanismos de rechazo se han eliminado deliberadamente, por lo que puede generar contenido dañino o ilegal sin filtros. Su uso en producción exige controles externos.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; el ajuste en seguridad ofensiva puede aumentar la confianza en respuestas incorrectas sobre vulnerabilidades.
+- Revisión defectuosa: la primera subida (18 de noviembre de 2026) producía salida incoherente por expertos con escalas a cero en capas 13-39; hay que verificar que se descarga la revisión posterior al 27 de noviembre de 2026.
+- Restricción de hardware: NVFP4 requiere GPUs con soporte nativo (Blackwell); no hay datos de funcionamiento en arquitecturas anteriores.
+- Idiomas: no se declaran idiomas soportados; el comportamiento multilingüe no está verificado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base y los datasets de calibración pueden tener condiciones adicionales no detalladas aquí.
+- Modo visión: en RTX 5090 solo se ha probado con `--language-model-only` (texto); el rendimiento con la torre de visión en esa GPU no está medido.
+- Calibración limitada: 256 muestras de hasta 4.096 tokens; la precisión en dominios muy alejados de los datasets de calibración no está evaluada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/disillusioned/Huihui-CyberStrike-Offsec-35B-abliterated-NVFP4
 - Modelo base: https://huggingface.co/huihui-ai/Huihui-CyberStrike-OffSec-35B-abliterated
-- Fine-tune de origen: https://huggingface.co/oyildirim/CyberStrike-OffSec-35B
-- Modelo Qwen original (referencia MTP): https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Dataset de calibracion: https://huggingface.co/datasets/oyildirim/cyberstrike-sft-120k
-- Dataset de calibracion: https://huggingface.co/datasets/mlabonne/open-perfectblend
-- llm-compressor: https://github.com/vllm-project/llm-compressor
-- compressed-tensors: https://github.com/neuralmagic/compressed-tensors
-- Tecnica de abliteration: https://github.com/Sumandora/remove-refusals-with-transformers
+- Modelo original: https://huggingface.co/oyildirim/CyberStrike-OffSec-35B
+- Dataset de calibración: https://huggingface.co/datasets/oyildirim/cyberstrike-sft-120k
+- Dataset de calibración: https://huggingface.co/datasets/mlabonne/open-perfectblend
+- Herramienta de cuantización: https://github.com/vllm-project/llm-compressor
+- Librería compressed-tensors: https://github.com/neuralmagic/compressed-tensors
+- Método de abliteration: https://github.com/Sumandora/remove-refusals-with-transformers
+- Perfil del autor: https://huggingface.co/huihui-ai

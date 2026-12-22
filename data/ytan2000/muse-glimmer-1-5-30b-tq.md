@@ -2,117 +2,107 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-TQ es una coleccion de cuantizaciones GGUF del modelo multimodal Muse-Glimmer-1.5-30B, publicado por el usuario YTan2000 sobre los pesos base de meta-models. El paquete combina cuantizaciones de texto en formato TurboQuant (TQT v2), un proyector de vision de 50 capas en BF16 y borradores de decodificacion especulativa DFlash2, todo orientado al runtime tqLLM 3.5.0 o superior. El modelo base es un modelo de imagen-texto a texto de 30.000 millones de parametros con soporte de contexto largo.
+Muse-Glimmer-1.5-30B-TQ es una coleccion de cuantizaciones GGUF del modelo multimodal Muse-Glimmer-1.5-30B, publicada por el usuario YTan2000 bajo el esquema TurboQuant (TQT v2). El paquete incluye cuatro variantes de cuantizacion del modelo de texto (TQ_XS, TQ_S, TQ_M y TQ_L), un proyector de vision de 50 capas en BF16 y dos drafters especulativos DFlash2 (Q8_0 y Q4_0) para acelerar la decodificacion. El modelo base lo desarrolla meta-models y esta orientado a tareas image-text-to-text en ingles.
 
-La relevancia de esta ficha es practica: permite ejecutar un modelo multimodal de 30B en GPU de consumo de 12 a 24 GB gracias a cuantizaciones de entre 3,39 y 4,34 bits por peso, con decodificacion especulativa para reducir latencia. La licencia es Apache-2.0, sujeta a los terminos del modelo base.
-
-Advertencia importante: los pesos se subieron antes del lanzamiento de tqLLM 3.5.0 y el autor indica que las tablas de benchmarks, velocidades y documentacion de release estan pendientes de confirmacion.
+La relevancia de esta publicacion radica en la eficiencia: con la variante TQ_L (15,12 GB, 4,34 bits por peso) se obtiene un KLD medio de 0,03788 frente a la referencia BF16 y un 95,20% de coincidencia top-1, lo que permite ejecutar un modelo de 30.000 millones de parametros en una unica GPU de 24 GB con contexto de 64K en KV de 8 bits, o de hasta 1.048.576 tokens con KV de 4 bits. El repo ocupa 59,8 GB en total y requiere tqLLM 3.5.0 o superior.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + proyector de vision ViT de 50 capas); detalles internos no disponibles |
-| Parametros totales | 30B (modelo base); metadatos del Hub indican 2.772.159.744 parametros en pesos |
+| Arquitectura | Transformer multimodal (modelo de texto + proyector de vision de 50 capas ViT) |
+| Parametros totales | 2.772.159.744 (segun metadatos del Hub); el nombre del modelo indica 30B |
 | Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens en el ejemplo de arranque (`--context 65536`) |
-| Tipos de cuantizacion | TQT4 (~4,34 bpw), TQT3-Mix (~3,60 bpw), TQT3-3090 (~3,44 bpw), TQT3 (~3,39 bpw); proyector vision BF16; borradores Q8_0 y Q4_0 |
-| Idiomas soportados | Ingles (`en`) |
+| Longitud de contexto | Hasta 1.048.576 tokens con KV en q4_0; 65.536 con KV q8_0 en 24 GB |
+| Tipos de cuantizacion | TQT v2: TQ_XS (3,39 bpw), TQ_S (3,44 bpw), TQ_M (3,60 bpw), TQ_L (4,34 bpw); Q8_0 y Q4_0 para el drafter; BF16 para el mmproj |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0, sujeta a los terminos del modelo base |
-| Formato de pesos | GGUF (libreria `gguf`) |
-
-Ficheros incluidos:
-
-| Fichero | Rol | Tamano (GB) | Notas |
-|---|---|---:|---|
-| `Muse-Glimmer-1.5-30B-TQT4.gguf` | Modelo de texto (~4,34 bpw) | 15,12 | Recomendado para GPU de 24 GB y para DFlash2 |
-| `Muse-Glimmer-1.5-30B-TQT3-Mix.gguf` | Modelo de texto (~3,60 bpw) | 12,52 | Mezcla equilibrada TQT3/TQT4 |
-| `Muse-Glimmer-1.5-30B-TQT3-3090.gguf` | Modelo de texto (~3,44 bpw) | 11,97 | Cabe en presupuesto de pesos de 12 GB |
-| `Muse-Glimmer-1.5-30B-TQT3.gguf` | Modelo de texto (~3,39 bpw) | 11,80 | Cuantizacion TQT3 mas pequena |
-| `Muse-Glimmer-1.5-30B-mmproj-BF16.gguf` | ViT de 50 capas + proyector | 3,85 | Codificador de vision (`--mmproj`) |
-| `Muse-Glimmer-1.5-30B-assistant-Q8_0.gguf` | Borrador DFlash2 (Q8_0) | 2,95 | Borrador especulativo recomendado (`-md`) |
-| `Muse-Glimmer-1.5-30B-assistant-Q4_0.gguf` | Borrador DFlash2 (Q4_0) | 1,56 | Borrador especulativo compacto (`-md`) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base mas alla de que es un modelo multimodal de tipo image-text-to-text con un codificador de vision ViT de 50 capas y proyector asociado. El paquete TQ no modifica la arquitectura: solo aplica cuantizacion de pesos en formato TurboQuant TQT v2 y anade componentes auxiliares.
+El modelo base es un transformer multimodal que combina un modelo de lenguaje con un proyector de vision de 50 capas (ViT + projector) exportado en `Muse-Glimmer-1.5-30B-mmproj-BF16.gguf` (3,85 GB, cos_sim 0.999542 frente a la referencia). Las cuantizaciones TQT v2 aplican un esquema de cuantizacion de texto propietario de TurboQuant con cuatro niveles de calidad y bits por peso crecientes. El paquete incorpora ademas dos drafters DFlash2 con `block_size=16` para decodificacion especulativa: uno en Q8_0 (2,95 GB, recomendado) y otro en Q4_0 (1,56 GB, compacto).
 
-Los componentes tecnicos destacables de esta distribucion son tres. Primero, la cuantizacion TQT v2, que permite comprimir el modelo de texto de 30B a ficheros de entre 11,80 y 15,12 GB segun el nivel de bits por peso. Segundo, el proyector multimodal `--mmproj` en BF16, que habilita la entrada de imagenes. Tercero, los borradores DFlash2 con `block_size=16` para decodificacion especulativa, que se cargan con la opcion `-md` y permiten al runtime proponer tokens candidatos para acelerar la generacion. No se han publicado datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card se centra en las cuantizaciones y no en el entrenamiento del modelo base. La innovacion tecnica destacable es la verificacion especulativa con DFlash2, que produce salida greedy identica byte a byte en codigo C++ corto mientras acelera la decodificacion hasta 5,71x en RTX 3090 y 6,79x en DGX Spark GB10.
 
 ## Capacidades
 
-- Generacion de texto en ingles con ventana de contexto de 65.536 tokens.
-- Comprension de imagenes y texto (pipeline image-text-to-text) mediante el proyector de vision ViT de 50 capas.
-- Razonamiento de contexto largo, segun la etiqueta `long-context` del repositorio.
-- Decodificacion especulativa mediante borradores DFlash2 (`block_size=16`), orientada a reducir la latencia de generacion.
-- Soporte de cuantizacion de cache KV (`-ctk q8_0 -ctv q8_0` en el ejemplo de arranque).
-- No hay informacion disponible sobre tool calling, function calling, modo de razonamiento explicito ni capacidades de audio.
+- Generacion de texto y razonamiento en ingles, con evaluaciones en GSM8K y GPQA Diamond.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision de 50 capas.
+- Contexto largo: hasta 1.048.576 tokens con KV en 4 bits, verificado con una prueba de passkey de 248.347 tokens.
+- Decodificacion especulativa con DFlash2 (`-md`) para acelerar la generacion.
+- Modo de razonamiento y generacion de codigo (evaluado en tareas de codigo C++).
+- No se menciona soporte de tool calling, function calling ni agentes multi-paso en la informacion disponible.
+- Capacidades multilingues limitadas al ingles.
 
 ## Casos de uso
 
-- Analisis de documentos con imagenes: el modelo puede recibir capturas, diagramas o paginas escaneadas junto con texto y responder preguntas sobre ellos, aprovechando el proyector de vision y el contexto de 65.536 tokens para documentos extensos.
-- Asistentes de soporte tecnico con historial largo: la ventana de contexto permite mantener conversaciones multi-turno con mucho historial acumulado sin truncar, y la decodificacion especulativa reduce la latencia percibida.
-- Procesamiento de informes visuales en lote: con el fichero TQT3-3090 (11,97 GB) se puede desplegar en una GPU de 12 GB para clasificar o resumir imagenes y texto en pipelines internos.
-- Generacion asistida sobre capturas de pantalla: el modelo puede describir interfaces, extraer texto de imagenes y responder preguntas sobre el contenido visual en herramientas de documentacion o QA.
-- Despliegue en estaciones de trabajo con GPU de 24 GB: el fichero TQT4 (15,12 GB) mas el proyector BF16 (3,85 GB) y un borrador Q4_0 (1,56 GB) suman unos 20,5 GB de pesos, lo que permite ejecutar el modelo completo con vision y especulacion en una sola tarjeta.
-- Evaluacion de cuantizaciones: el paquete ofrece cuatro niveles TQT y dos borradores, lo que permite comparar calidad y velocidad en un mismo entorno tqLLM antes de fijar una configuracion de produccion.
-- Investigacion sobre decodificacion especulativa: los borradores DFlash2 con `block_size=16` permiten medir el impacto de la especulacion en throughput y aceptacion de tokens sobre un modelo multimodal de 30B.
+- Atencion al cliente multimodal: el modelo puede procesar capturas de pantalla o imagenes junto con texto en conversaciones de hasta 64K tokens en una GPU de 24 GB, gracias al proyector de vision y al KV en 8 bits.
+- Analisis de documentos largos con imagenes: con contexto de 1.048.576 tokens en KV de 4 bits, es adecuado para revisar informes extensos que incluyan figuras o diagramas.
+- Generacion de codigo en produccion: la decodificacion especulativa DFlash2 acelera la generacion de codigo hasta 5,71x en RTX 3090 manteniendo salida greedy identica, lo que lo hace viable en pipelines de CI/CD.
+- Razonamiento matematico y cientifico: los resultados de 196/200 en GSM8K-200 y 90,91% en GPQA Diamond lo respaldan para tareas de resolucion de problemas con verificacion.
+- Despliegue en hardware de gama consumer: la variante TQ_L cabe en una RTX 3090 de 24 GB con 19,8 GB de pico de memoria, permitiendo inferencia local de un modelo de 30B.
+- Procesamiento por lotes en DGX Spark GB10: con 128 GB de memoria unificada y contexto de 1M en q8_0, es adecuado para cargas de trabajo de contexto largo con throughput de 105 tok/s en decodificacion.
+- Evaluacion de cuantizaciones en investigacion: las cuatro variantes TQT v2 con metricas KLD y top-1 publicadas sirven para estudiar el compromiso entre tamano y calidad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las tablas verificadas de calidad, KV de contexto largo (`bf16` / `q8_0` / `q4_0`), multi-GPU y throughput en NVIDIA CUDA y Apple Silicon Metal/MLX estan pendientes de confirmacion con el lanzamiento de tqLLM 3.5.0.
+| Metrica | TQ_L | TQ_M | TQ_S | TQ_XS |
+|---|---:|---:|---:|---:|
+| Tamano (GB) | 15,12 | 12,52 | 11,97 | 11,80 |
+| Bits por peso | 4,34 | 3,60 | 3,44 | 3,39 |
+| KLD medio vs BF16 | 0,03788 | 0,07286 | 0,10399 | 0,10554 |
+| Top-1 vs BF16 (%) | 95,20 | 92,18 | 89,94 | 89,85 |
+| GSM8K-200 | 196/200 | 196/200 | 196/200 | 196/200 |
+| GPQA Diamond | 180/198 (90,91%) | - | - | - |
+
+Rendimiento verificado con tqLLM 3.5.0, greedy y `--np 1`:
+
+| Hardware | Configuracion | Contexto y KV | Decode codigo (tok/s) | Decode razonamiento (tok/s) | Prefill (tok/s) | Memoria pico |
+|---|---|---|---:|---:|---:|---:|
+| 1x RTX 3090 (24 GB) | TQ_L + DFlash2 Q8_0 | 32.768 (bf16) | 273,88 (47,98 sin drafter) | 202,85 | 2.535,9 | 19.865 MiB |
+| 1x RTX 3090 (24 GB) | TQ_L + DFlash2 Q8_0 | 65.536 (q8_0) | 271,15 | - | 2.494,3 | 19.893 MiB |
+| 1x RTX 3090 (24 GB) | TQ_L + DFlash2 Q8_0 | 131.072 (q4_0) | 270,73 | - | 2.204,7 | 19.915 MiB |
+| 1x RTX 3090 (24 GB) | TQ_S..TQ_L + DFlash2 Q8_0 + mmproj | 8.192 (bf16) | 112,22 - 155,85 | - | 2.436,9 - 2.482,9 | 18.194 - 20.594 MiB |
+| 1x RTX 3090 (24 GB) | TQ_S sin drafter, passkey de 248.347 tokens | 1.048.576 (q4_0) | 18,62 (tras 248K) | - | 980,97 | 18.313 MiB |
+| 2x RTX 3090 (48 GB) | TQ_L + DFlash2 Q8_0 (auto-split) | 262.144 (q8_0) | 288,89 | - | 2.302,2 | 23.659 MiB |
+| 2x RTX 3090 (48 GB) | Q8_0 (29,61 GB) + DFlash2 Q8_0 | 131.072 (q8_0) | 152,59 | 119,9 | 1.718,7 | 36.609 MiB |
+| DGX Spark GB10 (128 GB) | TQ_L + DFlash2 Q8_0 | 1.048.576 (q8_0) | 105,47 | 81,60 | 1.056,8 | 35.290 MiB |
+| Tesla V100 (16 GB) | TQ_XS + DFlash2 Q4_0 | hasta 147.456 (294.912 plano) | 28,04 | - | 810,72 | 16.097 MiB |
+| Apple M5 Pro (48 GiB) | MLX Q4-g64 + head Q8-g64 | 8.192 (bf16) | 15,28 | - | 349,3 - 458,4 | 12,70 GiB RSS |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos de texto): entre 11,80 GB (TQT3) y 15,12 GB (TQT4).
-- Con vision: anadir 3,85 GB del proyector BF16.
-- Con decodificacion especulativa: anadir 1,56 GB (borrador Q4_0) o 2,95 GB (borrador Q8_0).
-- Configuracion completa recomendada (TQT4 + mmproj + borrador Q8_0): unos 21,9 GB de pesos, mas cache KV.
-- GPU de 12 GB: viable con TQT3-3090 o TQT3 en modo solo texto; con vision y borrador el presupuesto se supera.
-- GPU de 24 GB: configuracion recomendada por el autor para TQT4 con calidad y DFlash2.
-- GPU de datacenter (A100, H100): soportadas segun el autor, aunque las tablas de rendimiento multi-GPU estan pendientes de confirmacion.
-- Apple Silicon: el autor menciona soporte Metal/MLX, sin cifras publicadas.
-- Opciones de despliegue: tqLLM 3.5.0 o superior mediante `tqserve`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor remite a la auditoria de tqLLM 3.5.0.
-
-Ejemplo de arranque documentado:
-
-```bash
-tqserve \
-  --model Muse-Glimmer-1.5-30B-TQT4.gguf \
-  -md Muse-Glimmer-1.5-30B-assistant-Q8_0.gguf \
-  --mmproj Muse-Glimmer-1.5-30B-mmproj-BF16.gguf \
-  --context 65536 -ctk q8_0 -ctv q8_0 \
-  --host 0.0.0.0 --port 8080
-```
+- VRAM estimada: 11,80-15,12 GB para las variantes TQT v2 de texto, mas 3,85 GB si se usa el proyector de vision y 2,95 GB (Q8_0) o 1,56 GB (Q4_0) para el drafter DFlash2.
+- GPU recomendadas: RTX 3090 (24 GB) para TQ_L con contexto de 64K-131K; 2x RTX 3090 para 262K; DGX Spark GB10 (128 GB) para 1M con KV q8_0; Tesla V100 (16 GB) con TQ_XS y drafter Q4_0.
+- Cabe en GPU consumer de 24 GB (RTX 3090) con pico de 19,9 GB; tambien en Apple M5 Pro de 48 GiB mediante MLX (12,70 GiB RSS).
+- Opciones de despliegue: tqLLM 3.5.0 o superior (binario `tqserve`, wheel Python o imagen Docker `ytan2000/tqllm:latest`). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato TQT.
+- Latencia y throughput: decodificacion de hasta 273,88 tok/s en RTX 3090 con DFlash2 Q8_0 (47,98 tok/s sin drafter), prefill de 2.535,9 tok/s; en DGX Spark GB10, 105,47 tok/s de decode y 1.056,8 tok/s de prefill.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de las cuantizaciones, por lo que no es posible una comparativa cuantitativa. A nivel de formato y despliegue, la comparativa estructural es la siguiente:
-
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-TQ (TQT4) | 30B | 65.536 | GGUF TQT | Apache-2.0 | Multimodal, requiere tqLLM 3.5.0+ |
-| Muse-Glimmer-1.5-30B (base) | 30B | no disponible | safetensors (presumible) | Apache-2.0 | Modelo original de meta-models |
-| Muse-Glimmer-1.5-30B-assistant | no disponible | no disponible | no disponible | Apache-2.0 | Borrador DFlash2 para especulacion |
+| Muse-Glimmer-1.5-30B-TQ (este) | ~30B (2,77B en metadatos) | hasta 1.048.576 | Apache-2.0 | GGUF TQT v2 | Cuantizacion turboquant con DFlash2 |
+| Muse-Glimmer-1.5-30B (base) | ~30B | no disponible | Apache-2.0 | safetensors/BF16 | Referencia BF16 del que deriva |
+| Muse-Glimmer-1.5-30B Q8_0 (en el mismo repo) | ~30B | 131.072 | Apache-2.0 | GGUF Q8_0 (29,61 GB) | Mayor tamano, 152,59 tok/s en 2x RTX 3090 |
 
-No se identifican en la informacion proporcionada modelos alternativos comparables de otros autores.
+No se dispone de datos de benchmarks de modelos externos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los pesos se publicaron antes del lanzamiento de tqLLM 3.5.0; el autor advierte de que benchmarks, velocidades y documentacion de release estan pendientes de confirmacion. No se recomienda su uso en produccion sin validacion propia.
-- Solo soporta ingles (`en`); no hay informacion sobre otros idiomas.
-- Requiere el runtime tqLLM 3.5.0 o superior; no se documenta compatibilidad con llama.cpp, Ollama, vLLM ni otros motores GGUF.
-- El modelo base es de meta-models y la licencia Apache-2.0 esta sujeta a los terminos y politica de uso de ese modelo base; conviene revisar dichos terminos antes de uso comercial.
-- No hay datos publicados sobre sesgos, tasa de alucinacion ni comportamiento en contexto largo mas alla de la etiqueta `long-context`.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin historial de validacion por la comunidad.
-- El tamano del repo (59,8 GB) incluye todos los ficheros; descargar solo los necesarios para la configuracion elegida.
-- La cuantizacion TQT3 a ~3,39 bpw implica una perdida de calidad frente a TQT4 no cuantificada en la informacion disponible.
-- La decodificacion especulativa anade VRAM y requiere cargar un borrador adicional; su beneficio real de velocidad no esta medido en la documentacion disponible.
+- Solo soporta ingles; no se declaran capacidades multilingues.
+- No se documentan sesgos conocidos ni tasas de alucinacion en la model card.
+- Requiere tqLLM 3.5.0 o superior; no es compatible con motores GGUF estandar como llama.cpp u Ollama segun la informacion disponible.
+- La licencia Apache-2.0 esta sujeta a los terminos y politica de uso de los modelos base `meta-models/Muse-Glimmer-1.5-30B` y `meta-models/Muse-Glimmer-1.5-30B-assistant`, que deben revisarse antes de uso comercial.
+- El contexto de 1.048.576 tokens solo es viable con KV en q4_0 y con throughput reducido (18,62 tok/s tras 248K tokens en RTX 3090).
+- Los metadatos del Hub indican 2.772.159.744 parametros, en discrepancia con el nombre del modelo (30B); debe verificarse antes de planificar el despliegue.
+- El uso del proyector de vision reduce el throughput de decodificacion (112-156 tok/s frente a 273 tok/s solo texto) y aumenta el pico de memoria hasta 20,6 GB.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/YTan2000/Muse-Glimmer-1.5-30B-TQ
+- Hugging Face: https://huggingface.co/YTan2000/Muse-Glimmer-1.5-30B-TQ
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Modelo asistente (borrador): https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Runtime tqLLM: https://github.com/turbo-tan/tqllm
+- Modelo base assistant: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Repositorio tqLLM: https://github.com/turbo-tan/tqllm
+- Instalador tqLLM: https://tqllm.com/install.sh

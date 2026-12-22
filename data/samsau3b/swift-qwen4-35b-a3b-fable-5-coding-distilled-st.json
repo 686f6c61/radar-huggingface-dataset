@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "samsau3b/Swift-Qwen4-35B-A3B-Fable-5-Coding-Distilled-ST",
+  "slug": "samsau3b-swift-qwen4-35b-a3b-fable-5-coding-distilled-st",
+  "author": "samsau3b",
+  "url": "https://huggingface.co/samsau3b/Swift-Qwen4-35B-A3B-Fable-5-Coding-Distilled-ST",
+  "created_at": "2026-12-22T14:31:42.000Z",
+  "updated_at": "2026-12-22T16:53:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen4_moe",
+    "image-text-to-text",
+    "text-generation-inference",
+    "unsloth",
+    "conversational",
+    "en",
+    "base_model:ukisai/Swift-Qwen4-35B-A3B",
+    "base_model:finetune:ukisai/Swift-Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 56823261843,
+  "parameters_human": "56.82B",
+  "storage_bytes": 113666711261,
+  "storage_human": "113.7 GB",
+  "context_length": null,
+  "base_model": "ukisai/Swift-Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

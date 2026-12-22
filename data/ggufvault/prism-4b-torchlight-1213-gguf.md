@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Prism-4B-Torchlight-1213-GGUF es la version cuantizada en formato GGUF del modelo Prism-4B-Torchlight-1213, publicada por el usuario ggufvault. Se trata de una conversion con llama.cpp del modelo base de saurabh4269, que a su vez deriva del linaje Qwen/Qwen3-4B-Instruct-2507. El modelo cuenta con 4.022.468.096 parametros (4,02B) y una arquitectura Qwen3ForCausalLM con una ventana de contexto maxima de 262.144 tokens.
+Prism-4B-Torchlight-1213-GGUF es la version cuantizada en formato GGUF del modelo Prism-4B-Torchlight-1213, publicada por el usuario ggufvault. El modelo original fue desarrollado por saurabh4269 y deriva de la linea de Qwen3-4B-Instruct-2507, por lo que hereda la arquitectura Qwen3ForCausalLM con 4.022.468.096 parametros (aproximadamente 4,02 mil millones).
 
-El modelo esta disenado para generacion de texto conversacional, extraccion de informacion en JSON y soporte de tool calling, con una plantilla de chat ChatML embebida en el GGUF lista para usar con `--jinja`. Su relevancia practica radica en que ofrece un modelo de 4B con contexto muy largo (256K) y cuantizaciones K-quant estaticas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) que permiten despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI, manteniendo la licencia Apache 2.0 del modelo original.
+La relevancia de esta ficha radica en que ofrece el modelo en cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) generadas con llama.cpp, lo que permite ejecutarlo en local mediante Ollama, llama.cpp, LM Studio, Jan u Open WebUI. El contexto maximo declarado es de 262.144 tokens, y la licencia Apache 2.0 facilita su uso comercial.
 
-La publicacion acumula 2435 descargas y un tamano de repositorio de 20,2 GB, lo que refleja el conjunto de archivos GGUF en distintas precisiones.
+El modelo esta orientado a generacion de texto conversacional, extraccion de informacion en JSON y llamadas a herramientas, con una plantilla de chat ChatML y un prompt de sistema especializado en extraccion estructurada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
-| Parametros totales | 4.022.468.096 (4,02B) |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros totales | 4.022.468.096 (~4,02B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-quants estaticas); IQ4_NL, IQ4_XS, IQ3_M disponibles en repositorio separado i1-GGUF |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); IQ4_NL, IQ4_XS, IQ3_M disponibles en repo separado i1-GGUF |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizado con llama.cpp) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 20,2 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es Qwen3ForCausalLM, un transformer decoder-only de 4,02B parametros derivado del linaje Qwen3-4B-Instruct-2507. La ventana de contexto maxima es de 262.144 tokens. El modelo base fue ajustado por saurabh4269 y posteriormente cuantizado por ggufvault mediante conversion estatica K-Quant con llama.cpp.
+El modelo emplea la arquitectura Qwen3ForCausalLM, un transformer decoder-only de 4,02B parametros con ventana de contexto de 262.144 tokens. La plantilla de chat es ChatML (heredada de saurabh4269/Prism-4B-Torchlight-1213, con 33.920 caracteres y compatible con `--jinja`). Los tokens de parada son `<|im_end|>` y `<|im_start|>`.
 
-La calibracion de las cuantizaciones se realizo con el corpus `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. El objetivo declarado es una mezcla estratificada multidominio que combina chat multiturno, function/tool calling, chain-of-thought matematico y fragmentos de codigo. Los parametros de calibracion fueron `--chunks 40` y `--chunk 512`, aproximadamente 20.480 tokens de calibracion. La plantilla de chat ChatML (33.920 caracteres) se copio del modelo base y esta embebida en el campo `tokenizer.chat_template` del GGUF, lista para `--jinja`.
+La cuantizacion se realizo mediante conversion estatica K-Quant con llama.cpp. El corpus de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid, que combina chat, herramientas, codigo y cadena de pensamiento), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`. Los parametros de calibracion fueron `--chunks 40` y `--chunk 512` (aproximadamente 20.480 tokens). No se dispone de informacion sobre el numero total de tokens de entrenamiento ni sobre si el modelo original recibio RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional multiturno con plantilla ChatML.
-- Extraccion de informacion estructurada en JSON, con instrucciones de esquema compacto y normalizacion de fechas a YYYY-MM-DD segun la plantilla embebida.
-- Soporte de tool calling / function calling mediante bloques `<tool_call>` con argumentos JSON.
-- Razonamiento multi-paso y chain-of-thought (la calibracion incluye GSM8K).
-- Generacion de codigo (la calibracion incluye Python code instructions).
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos.
-- Compatibilidad con endpoints y runtimes: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (segun tags).
-- Capacidades multilingues: no disponible (no se declaran idiomas).
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Extraccion de informacion estructurada en JSON, con un prompt de sistema por defecto que exige un unico objeto JSON compacto, claves en orden de esquema, normalizacion de fechas a YYYY-MM-DD y uso de `null` para valores ausentes.
+- Soporte de tool calling / function calling mediante el formato `<tool_call>{"name": "...", "arguments": {...}}</tool_call>`.
+- Razonamiento de cadena de pensamiento (el corpus de calibracion incluye GSM8K y se menciona CoT).
+- Generacion de codigo (la calibracion incluye instrucciones de codigo Python).
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Extraccion de informacion estructurada en JSON: el modelo puede procesar documentos y devolver un unico valor JSON compacto con esquema exacto, normalizando fechas y numeros, gracias a la instruccion de sistema embebida en la plantilla ChatML.
-- Atencion al cliente automatizada: gestion de conversaciones multiturno con contexto largo (hasta 262K tokens) para mantener historial de cliente y politicas de la empresa en una sola ventana.
-- Procesamiento de documentos extensos: analisis de contratos, facturas o informes largos aprovechando la ventana de 262.144 tokens sin necesidad de chunking agresivo.
-- Agentes con tool calling: integracion en pipelines donde el modelo invoca funciones mediante bloques `<tool_call>` con argumentos JSON, util para asistentes que consultan APIs o bases de datos.
-- Generacion de codigo asistida: el modelo ha sido calibrado con instrucciones de codigo Python, por lo que puede usarse en autocompletado o generacion de scripts dentro de IDEs locales.
-- Despliegue local en estaciones de trabajo: al ofrecer cuantizaciones Q4_K_M y Q5_K_M, puede ejecutarse en GPU de consumo mediante Ollama o LM Studio para prototipado y pruebas sin dependencia de la nube.
-- Razonamiento matematico de apoyo: la inclusion de GSM8K en la calibracion sugiere uso en resolucion de problemas aritmeticos paso a paso, aunque no se publican metricas.
+- Extraccion de datos de facturas y documentos: el prompt de sistema por defecto del modelo esta disenado para devolver un unico objeto JSON con esquema fijo, normalizando fechas e importes; encaja en pipelines de extraccion de informacion donde se necesita salida determinista (`temperature=0.0`).
+- Atencion al cliente automatizada: el modelo soporta conversaciones multi-turno con ChatML y una ventana de 262.144 tokens, lo que permite mantener historiales largos de cliente sin truncar.
+- Agentes con llamadas a herramientas: el formato `<tool_call>` permite integrar el modelo en flujos donde debe invocar funciones externas (consultas a bases de datos, APIs) y encadenar varios pasos.
+- Asistente de codigo en local: al incluir instrucciones de codigo Python en la calibracion y soportar ChatML con `--jinja`, puede desplegarse en LM Studio u Ollama para autocompletado y explicacion de codigo sin salida a la nube.
+- Generacion de respuestas JSON en servicios backend: con `temperature=0.0` y `top_p=1.0` por defecto, el modelo es adecuado para tareas de clasificacion o etiquetado donde se requiere formato estricto.
+- Razonamiento matematico asistido: la inclusion de GSM8K en la calibracion sugiere capacidad para resolver problemas aritmeticos paso a paso, util en tutoria o validacion de calculos.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_M y Q5_K_M permiten ejecutar un modelo de 4B en GPU de consumo, habilitando prototipado local de aplicaciones de IA.
 
 ## Benchmarks y rendimiento
 
@@ -54,36 +53,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (4,02B parametros): aproximadamente 8,5 GB en Q8_0, 6,5 GB en Q6_K, 5,5 GB en Q5_K_M y 4,5 GB en Q4_K_M, sin contar overhead de contexto KV cache.
-- El contexto de 262.144 tokens incrementa significativamente el consumo de memoria KV; para contextos muy largos se recomienda GPU con 24 GB o mas.
-- GPU recomendadas: A100, H100 o L40S para contexto completo y produccion; RTX 4090 (24 GB) para contexto largo; RTX 3090/4080 (16-24 GB) para contexto medio.
-- Cabe en GPU de consumo: si, en RTX 3060 12 GB o superiores con cuantizaciones Q4_K_M o Q5_K_M y contextos moderados.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (segun tags del repositorio).
+- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, un modelo de 4,02B en Q4_K_M ocupa aproximadamente 2,5-3 GB de pesos, en Q5_K_M alrededor de 3 GB, en Q6_K cerca de 3,5 GB y en Q8_0 en torno a 4,5 GB, mas el coste de la cache KV segun la longitud de contexto.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas para cuantizaciones Q4_K_M y Q5_K_M; Q8_0 requiere mas margen.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI y vLLM (mencionado en los tags).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Prism-4B-Torchlight-1213-GGUF | 4,02B | 262.144 | Apache 2.0 | GGUF (Q8_0, Q6_K, Q5_K_M, Q4_K_M) | Cuantizacion de Qwen3-4B-Instruct-2507 via Prism |
-| Qwen/Qwen3-4B-Instruct-2507 | 4B | 262.144 (segun linaje) | Apache 2.0 | safetensors | Modelo upstream original |
-| saurabh4269/Prism-4B-Torchlight-1213 | 4,02B | 262.144 | Apache 2.0 | safetensors | Modelo base antes de cuantizar |
-| ggufvault/Prism-4B-Torchlight-1213-i1-GGUF | 4,02B | 262.144 | Apache 2.0 | GGUF (iQuants: IQ4_NL, IQ4_XS, IQ3_M) | Variante con iMatrix iQuants |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Prism-4B-Torchlight-1213-GGUF | 4,02B | 262.144 | apache-2.0 | GGUF en Hub |
+| Qwen/Qwen3-4B-Instruct-2507 (linea upstream) | ~4B | no disponible en esta ficha | no disponible en esta ficha | Hub |
+| saurabh4269/Prism-4B-Torchlight-1213 (base sin cuantizar) | 4,02B | 262.144 | apache-2.0 | Hub |
+
+No se dispone de datos de rendimiento comparativo ni de otros modelos alternativos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; el modelo hereda los sesgos del linaje Qwen3-4B-Instruct-2507, no documentados en la informacion proporcionada.
-- Riesgo de alucinacion: presente como en cualquier modelo de 4B; la plantilla embebida fuerza salida JSON compacta en tareas de extraccion, pero no elimina errores factuales.
-- Limitaciones de contexto o idioma: no se declaran idiomas soportados; el contexto maximo de 262.144 tokens puede degradar la calidad en posiciones muy lejanas y aumentar el consumo de memoria KV.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; revisar obligaciones de la licencia upstream Qwen3.
-- Caveats para produccion: las cuantizaciones K-quant introducen perdida de precision frente al modelo en safetensors; la calibracion se hizo con aproximadamente 20.480 tokens, por lo que dominios muy alejados del corpus de calibracion pueden sufrir mayor degradacion. Los archivos iQuant (IQ4_NL, IQ4_XS, IQ3_M) estan en un repositorio separado y no en este.
-- La plantilla Jinja2 embebida incluye logica compleja de extraccion de facturas y montos; conviene validar su comportamiento en el caso de uso concreto antes de desplegar.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no se han publicado evaluaciones; como modelo de 4B, el riesgo de alucinacion en tareas factuales es relevante y debe mitigarse con verificacion.
+- Limitaciones de contexto o idioma: el contexto maximo es de 262.144 tokens, pero no se especifican idiomas soportados; el prompt de sistema por defecto esta en ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar las obligaciones de atribucion del modelo base y de la linea Qwen3.
+- Caveats para produccion: la plantilla Jinja2 embebida es muy extensa (33.920 caracteres) e incluye logica de extraccion de facturas; puede comportarse de forma inesperada si se usa con prompts genericos. El modelo base es una cuantizacion, por lo que puede haber perdida de precision respecto al original. Los parametros de muestreo por defecto (`temperature=0.0`) favorecen respuestas deterministas pero reducen la diversidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-GGUF
+- Repositorio GGUF: https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-GGUF
 - Modelo base: https://huggingface.co/saurabh4269/Prism-4B-Torchlight-1213
-- Linaje upstream: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Variante iQuant: https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-i1-GGUF
+- Linea upstream: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Repositorio i1-GGUF (iQuants): https://huggingface.co/ggufvault/Prism-4B-Torchlight-1213-i1-GGUF
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

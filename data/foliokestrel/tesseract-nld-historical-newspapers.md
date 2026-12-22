@@ -2,109 +2,100 @@
 
 ## Resumen
 
-Tesseract-nld-historical-newspapers es un modelo de reconocimiento óptico de caracteres (OCR) especializado en prensa histórica neerlandesa, publicado por el usuario foliokestrel en Hugging Face. No se trata de un modelo neuronal de pesos en el sentido habitual, sino de un fichero de idioma `traineddata` para el motor Tesseract 5 (y compatible con Tesseract 4.1.1), identificado internamente con el código `folio_nld_news`. Su propósito es reducir los errores de transcripción que el modelo neerlandés estándar de Tesseract comete sobre digitalizaciones de periódicos antiguos, con tipografías, manchas y maquetación propias de los siglos XIX y XX.
+`tesseract-nld-historical-newspapers` es un modelo de reconocimiento óptico de caracteres (OCR) para Tesseract 5 especializado en prensa histórica neerlandesa. Lo publica el usuario `foliokestrel` en Hugging Face bajo licencia Apache 2.0, con un archivo de idioma principal (`folio_nld_news.traineddata`) de 8,9 MB que se ejecuta íntegramente en CPU. El repositorio completo ocupa 0,4 GB e incluye perfiles alternativos, configuraciones de salida (txt, pdf, hocr, tsv), fuentes PDF y cuadernos de ejemplo.
 
-El modelo se distribuye como un binario de 8,90 MB que se ejecuta íntegramente en CPU, sin necesidad de GPU. El repositorio incluye además perfiles alternativos (expanded, integer, expanded-integer) y utilidades de descarga, configuración de salida y evaluación. Está entrenado sobre el conjunto de datos foliokestrel/kb-impact-dutch-newspaper-ocr-lines, derivado de la hemeroteca de la Koninklijke Bibliotheek (KB) neerlandesa.
+El problema que resuelve es la degradación de la precisión de Tesseract sobre tipografías de periódicos antiguos, con tipos de plomo, columnas densas y papel envejecido. Sobre 103 párrafos de tres cabeceras excluidas del entrenamiento, el modelo reduce las diferencias de caracteres frente a la transcripción de archivo de 5.311 a 2.869 en comparación con el `tessdata_best` neerlandés estándar, es decir, una reducción de aproximadamente el 46 %. Existe además un perfil específico para el *Oprechte Haerlemsche courant* de 1675 que baja el error de caracteres medio del 18,05 % al 15,65 % en 14 números retenidos.
 
-Su relevancia actual radica en que demuestra que un ajuste específico de bajo coste sobre Tesseract puede recortar a la mitad las diferencias de caracteres frente al modelo estándar en pasajes de periódicos no vistos durante el entrenamiento, lo que lo hace útil para proyectos de digitalización masiva que necesitan texto buscable fiable sin recurrir a modelos neuronales pesados.
+Su relevancia actual radica en que permite digitalizar y hacer buscables colecciones de prensa histórica en neerlandés sin GPU y con herramientas de código abierto ampliamente desplegadas (Tesseract, OCRmyPDF, pytesseract), integrándose en flujos de archivo y biblioteca digital.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | LSTM de Tesseract (motor OCR clásico, no transformer) |
-| Parámetros totales | no disponible (fichero de idioma de 8,90 MB) |
-| Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada por imagen o línea; sin ventana de tokens) |
-| Tipos de cuantización | no disponible; se ofrecen variantes de modelo: original (8,90 MB), integer (6,07 MB), expanded y expanded-integer |
-| Idiomas soportados | neerlandés (nl) |
+| Arquitectura | OCR basado en Tesseract 5 (red LSTM de Tesseract, archivo `.traineddata`); no es un transformer |
+| Parámetros totales | No disponible (el archivo de idioma principal pesa 8,90 MB; el perfil entero 6,07 MB) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (procesa imágenes de línea, párrafo o página completa) |
+| Tipos de cuantización | No aplica; variantes de modelo: original (8,90 MB), entero (6,07 MB), expandido, expandido-entero y perfil Haarlem 1675 |
+| Idiomas soportados | Neerlandés (`nl`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.traineddata` (formato nativo de Tesseract) |
+| Formato de pesos | `.traineddata` de Tesseract; configuraciones txt, pdf, hocr y tsv; fuente PDF `pdf.ttf`; manifiesto `config.json` con digests SHA-256 |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fichero de idioma para Tesseract, cuyo reconocedor se basa en redes LSTM sobre características de imagen, no en un transformer. Se ha entrenado específicamente sobre líneas OCR de periódicos históricos neerlandeses procedentes del dataset foliokestrel/kb-impact-dutch-newspaper-ocr-lines, con títulos de catálogo normalizados distintos para los conjuntos de entrenamiento, validación y confirmación (cuatro títulos en validación y tres en confirmación), de modo que la evaluación se realiza sobre publicaciones no vistas.
+El modelo es un archivo de idioma de Tesseract 5, no una red neuronal de gran escala. Tesseract emplea reconocimiento de líneas basado en LSTM junto con un motor de segmentación de página y de análisis de disposición; el `.traineddata` aporta los pesos del reconocedor y los datos de caracteres y diccionario para el idioma. El repositorio ofrece varios perfiles del mismo modelo con compromisos distintos entre tamaño, velocidad y precisión: el original de 8,90 MB, el entero de 6,07 MB (1,24× más rápido en un hilo de CPU), el expandido (menor número de errores) y el perfil específico para el *Oprechte Haerlemsche courant* de 1675.
 
-La model card detalla tres paneles de evaluación (líneas sueltas, párrafos con líneas fijas y párrafos nativos) y compara el modelo adaptado frente al `tessdata_best` neerlandés estándar. Además del fichero principal, el repositorio ofrece perfiles alternativos: el modelo expanded reduce aún más los errores (2.500 diferencias de caracteres frente a 2.869 en 103 pasajes recortados), y el modelo integer, de 6,07 MB, es 1,24 veces más rápido en un hilo de CPU a costa de un ligero aumento de errores en escaneos completos (4.789 frente a 4.649). No se documentan fases de RLHF ni DPO, al no tratarse de un modelo generativo.
+Los datos de entrenamiento y ajuste provienen de dos conjuntos publicados por el mismo autor: `foliokestrel/haarlem-1675-newspaper-ocr` y `foliokestrel/kb-impact-dutch-newspaper-ocr-lines`. La evaluación se realizó sobre 103 párrafos de tres cabeceras retenidas y sobre 14 números del periódico de Haarlem de 1675. No se detalla en la información disponible el número total de tokens, líneas o páginas de entrenamiento, ni si hubo etapas de ajuste fino con datos sintéticos o aumentados. La innovación práctica es la especialización por perfil y la inclusión de un flujo completo de verificación (manifiesto con SHA-256, script de descarga que resuelve una revisión única del Hub, y herramientas para revisar rectángulos de palabra frente a transcripciones corregidas de Delpher).
 
 ## Capacidades
 
-- Reconocimiento de texto impreso en neerlandés sobre imágenes de periódicos históricos.
-- Lectura de líneas sueltas (`--psm 7`), párrafos recortados (`--psm 6`) y páginas completas con detección automática de maquetación (`--psm 3`).
-- Generación de salidas en texto plano, PDF buscable, hOCR y TSV.
-- Integración con OCRmyPDF para añadir capa de texto buscable a PDF escaneados existentes.
-- Ejecución en CPU sin GPU, con un fichero de 8,90 MB (o 6,07 MB en la variante integer).
-- Herramientas auxiliares incluidas: script de descarga con verificación SHA-256, manifiesto de modelo y utilidad offline para revisar rectángulos de palabras en páginas de Delpher.
-- No soporta tool calling, agentes, razonamiento multi-paso ni modalidades de audio o vídeo.
+- Reconocimiento de texto impreso en neerlandés sobre escaneos de prensa histórica, con modos de segmentación configurables (`--psm 7` para línea, `--psm 6` para párrafo recortado, `--psm 3` para página completa con disposición automática).
+- Generación de salidas en texto plano, PDF buscable, hOCR y TSV con coordenadas de palabra.
+- Extracción de coordenadas de palabra y localización de términos en la página original, con ejemplos en Python (pytesseract) y R.
+- Integración con OCRmyPDF para añadir capa de texto buscable a PDF escaneados preservando la imagen original.
+- Perfil especializado para el *Oprechte Haerlemsche courant* de 1675 orientado a líneas recortadas.
+- Ejecución en CPU sin GPU, con tiempos medidos en un hilo.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá de imagen a texto.
 
 ## Casos de uso
 
-- Digitalización masiva de hemerotecas: aplicar el modelo sobre lotes de escaneos de periódicos neerlandeses para producir texto buscable con una tasa de error aproximadamente la mitad que el modelo estándar, reduciendo la necesidad de corrección manual.
-- Creación de PDF buscables en archivos: usar OCRmyPDF junto con el fichero `folio_nld_news` para añadir una capa de texto a PDF históricos preservando la imagen original.
-- Investigación histórica y humanidades digitales: extraer texto de páginas concretas para análisis de contenido, búsqueda de términos y minería de datos sobre prensa antigua.
-- Verificación de transcripciones de Delpher: emplear la herramienta de revisión incluida para localizar rectángulos de palabras que discrepan con la transcripción corregida del archivo y priorizar la revisión manual.
-- Indexación y motores de búsqueda internos: generar hOCR y TSV para alimentar índices de búsqueda con coordenadas de palabras sobre la página.
-- Procesamiento por lotes en servidores sin GPU: al ejecutarse en CPU con un binario pequeño, puede desplegarse en contenedores ligeros o máquinas modestas para pipelines de digitalización continuos.
-- Extracción de líneas para reentrenamiento: usar las salidas para construir o ampliar conjuntos de datos de líneas OCR de prensa neerlandesa.
+- Digitalización de hemerotecas: procesar lotes de escaneos de periódicos neerlandeses con Tesseract y generar PDF buscables con capa de texto, aprovechando que el modelo corre en CPU y reduce las diferencias de caracteres frente al modelo estándar.
+- Búsqueda de fechas, precios y cifras en volúmenes OCR existentes: el flujo documentado permite localizar un número (por ejemplo, el año `1827`) y resaltarlo sobre la imagen original, útil para verificación de datos históricos.
+- Integración en pipelines de archivo con OCRmyPDF: añadir texto buscable a PDF ya escaneados sin perder la imagen, manteniendo la trazabilidad del original.
+- Revisión de calidad de transcripciones corregidas: la herramienta offline de revisión compara los rectángulos de palabra del archivo (ALTO de Delpher) con la transcripción de línea y genera una cola de revisión con tiras de imagen marcadas.
+- Extracción de coordenadas para investigación: exportar un data frame de rectángulos de palabra en coordenadas de página completa desde R o Python, para análisis de disposición, extracción de entidades o alineación con otras fuentes.
+- Procesamiento de prensa del siglo XVII: usar el perfil Haarlem 1675 sobre recortes de línea del *Oprechte Haerlemsche courant* para reducir el error de caracteres medio del 18,05 % al 15,65 %.
+- Digitalización en entornos sin GPU: bibliotecas y archivos con infraestructura limitada pueden ejecutar el modelo en CPU con el archivo de 6,07 MB si prima la velocidad (1,24× más rápido) sobre la precisión.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona diferencias de caracteres (inserciones, eliminaciones y sustituciones) frente a la transcripción de referencia del archivo; menor es mejor.
+| Evaluación | Referencia | Resultado |
+|---|---|---|
+| Diferencias de caracteres en 103 párrafos (modo párrafo de Tesseract) | `tessdata_best` neerlandés estándar: 5.311 | Modelo original: 2.869 |
+| Diferencias de caracteres en 103 párrafos recortados | Modelo original: 2.869 | Modelo expandido: 2.500 |
+| Diferencias de caracteres en 103 párrafos leídos desde página completa | Modelo original: 4.649 | Modelo expandido: 4.322 |
+| Errores de caracteres en párrafos desde página completa (modelo entero) | Modelo original: 4.649 | Modelo entero: 4.789 |
+| Error de caracteres medio en 14 números del *Oprechte Haerlemsche courant* de 1675 | Modelo neerlandés expandido: 18,05 % | Perfil Haarlem 1675: 15,65 % |
+| Velocidad en un hilo de CPU (escaneos cronometrados) | Modelo original de 8,90 MB: 1,00× | Modelo entero de 6,07 MB: 1,24× |
 
-| Panel e entrada | Elementos | Neerlandés estándar | Neerlandés adaptado |
-|---|---:|---:|---:|
-| Validación · líneas sueltas | 550 | 1.714 (13,0 %) | 1.024 (7,7 %) |
-| Validación · párrafos con líneas fijas | 73 | 3.473 (13,2 %) | 1.653 (6,3 %) |
-| Validación · párrafos nativos | 73 | 1.435 (5,4 %) | 800 (3,0 %) |
-| Confirmación · líneas sueltas | 200 | 1.727 (28,7 %) | 679 (11,3 %) |
-| Confirmación · párrafos con líneas fijas | 103 | 9.277 (24,5 %) | 4.368 (11,5 %) |
-| Confirmación · párrafos nativos | 103 | 5.311 (14,0 %) | 2.869 (7,6 %) |
-
-En los 103 párrafos nativos de confirmación, 102 mejoraron, 1 empató y 0 empeoraron. Sobre escaneos completos, los 103 pasajes marcados arrojaron 6.867 diferencias con el modelo estándar y 4.649 con el adaptado. El modelo expanded logró 2.500 diferencias frente a 2.869 en los pasajes recortados.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible, al no tratarse de un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- Inferencia exclusivamente en CPU; no requiere VRAM.
-- Tamaño en disco: 8,90 MB el fichero original y 6,07 MB la variante integer.
-- Cualquier CPU moderna es suficiente; el modelo integer corre 1,24 veces más rápido que el original en un solo hilo.
-- No necesita GPU (A100, H100, RTX 4090 u otras no son necesarias ni aplicables).
-- Despliegue mediante el binario `tesseract` (versiones 4.1.1 y 5.5.1 probadas), con `--tessdata-dir` apuntando al directorio del modelo.
-- Integración con OCRmyPDF para PDF escaneados.
-- Latencia y throughput: no se publican cifras absolutas de tiempo por página; solo la comparación relativa de velocidad entre variantes.
+- VRAM: no aplica; el modelo se ejecuta en CPU.
+- GPU recomendadas: no aplica; no requiere GPU.
+- Cabe en cualquier equipo: el archivo principal pesa 8,90 MB y el entero 6,07 MB; el repositorio completo ocupa 0,4 GB.
+- Despliegue: Tesseract 4.1.1 y 5.5.1 (los cuatro formatos de salida fueron probados en ambas versiones), OCRmyPDF, pytesseract (Python 3.10+ con biblioteca estándar para el script de descarga) y R para el ejemplo de localización de palabras.
+- Latencia y throughput: el modelo entero corre 1,24× más rápido que el original en un hilo de CPU; no se publican tiempos absolutos por página en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamaño | Idiomas | Licencia | Notas |
+| Modelo | Tipo | Tamaño | Idioma | Licencia | Precisión relativa |
 |---|---|---|---|---|---|
-| foliokestrel/tesseract-nld-historical-newspapers | Fichero de idioma Tesseract | 8,90 MB (6,07 MB integer) | nl | Apache 2.0 | Ajustado a prensa histórica neerlandesa |
-| tessdata_best (neerlandés estándar) | Fichero de idioma Tesseract | no disponible | nl | Apache 2.0 | Referencia base; mayor tasa de error en prensa histórica según la model card |
-| Modelos OCR neuronales (p. ej. TrOCR, Donut) | Transformer visión-texto | cientos de millones de parámetros | multilingüe según variante | variable | Requieren GPU o CPU potente; no comparados en la información disponible |
+| `tesseract-nld-historical-newspapers` (original) | Archivo de idioma Tesseract 5 | 8,90 MB | Neerlandés | Apache 2.0 | 2.869 diferencias de caracteres en 103 párrafos |
+| `tessdata_best` neerlandés estándar | Archivo de idioma Tesseract | No disponible | Neerlandés | Apache 2.0 | 5.311 diferencias de caracteres en la misma evaluación |
+| Perfil expandido del mismo repositorio | Archivo de idioma Tesseract 5 | No disponible | Neerlandés | Apache 2.0 | 2.500 diferencias en párrafos recortados; 4.322 en página completa |
+| Perfil entero del mismo repositorio | Archivo de idioma Tesseract 5 | 6,07 MB | Neerlandés | Apache 2.0 | 4.789 errores en página completa; 1,24× más rápido |
 
-No se dispone de comparaciones directas con modelos neuronales de OCR en la información proporcionada.
+No se dispone de datos comparativos con otros motores OCR (Kraken, Transkribus, TrOCR) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta neerlandés; no está pensado para otros idiomas.
-- La evaluación cubre el reconocimiento dentro de regiones marcadas; el orden de lectura en escaneos completos con varias columnas debe revisarse manualmente.
-- No se documenta el comportamiento con escritura manuscrita ni con texto moderno.
-- Riesgo de errores en tipografías muy degradadas, manchas o maquetaciones complejas; la model card recomienda comprobar el orden de lectura en páginas completas.
-- En dos páginas de Haarlem, el OCR de página completa con el modelo expanded no encontró como palabras completas los siete términos de prueba que el ALTO corregido de la KB sí localizaba; conviene comprobar si el archivo ya ofrece texto corregido antes de re-OCR.
-- Licencia Apache 2.0 permite uso comercial, pero debe conservarse el aviso de licencia y atribución.
-- Al ser un fichero de idioma y no un modelo generativo, no ofrece razonamiento, tool calling ni generación libre de texto.
+- Solo cubre neerlandés; no hay soporte multilingüe.
+- La precisión depende del perfil elegido: el original, el entero, el expandido y el de Haarlem 1675 tienen compromisos distintos y no son intercambiables sin reevaluar.
+- El orden de lectura en páginas de varias columnas requiere comprobación manual con `--psm 3`.
+- Los resultados de precisión se midieron sobre 103 párrafos de tres cabeceras y 14 números de 1675; la generalización a otras publicaciones, épocas o calidades de escaneo no está documentada.
+- En dos páginas de Haarlem, el ALTO corregido de la KB encontró las siete palabras de prueba (una partida por salto de línea), mientras que el OCR de página completa con el modelo expandido no encontró ninguna como palabra completa; conviene comprobar si el archivo ya ofrece texto corregido antes de re-OCR.
+- Riesgo de alucinación de caracteres en tipografías degradadas, manchas o papel envejecido; el propio autor recomienda revisar la salida.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones de los conjuntos de datos de entrenamiento (`haarlem-1675-newspaper-ocr`, `kb-impact-dutch-newspaper-ocr-lines`) no se detallan en la información disponible y deben verificarse por separado.
+- El script de descarga resuelve una única revisión del Hub y verifica digests SHA-256; conviene fijar la revisión en producción para reproducibilidad.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/foliokestrel/tesseract-nld-historical-newspapers
-- Dataset de entrenamiento: https://huggingface.co/datasets/foliokestrel/kb-impact-dutch-newspaper-ocr-lines
-- Resultados de evaluación: evaluation/summary.json (en el repositorio)
-- Perfil expanded: profiles/expanded/README.md (en el repositorio)
-- Perfil integer: profiles/integer/README.md (en el repositorio)
-- Perfil expanded-integer: profiles/expanded-integer/README.md (en el repositorio)
-- Script de descarga: download_model.py (en el repositorio)
-- Manifiesto del modelo: config.json (en el repositorio)
-- Compatibilidad entre versiones de Tesseract: compatibility/README.md (en el repositorio)
-- Ejemplo con OCRmyPDF: examples/ocrmypdf/README.md (en el repositorio)
-- Ejemplo Delpher: examples/delpher/README.md (en el repositorio)
-- Revisión de rectángulos de palabras: examples/delpher/review/README.md (en el repositorio)
-- Ejemplo de PDF: example/paragraph.pdf (en el repositorio)
-- Referencia de archivo y coordenadas: example/source.json (en el repositorio)
+- Lector en navegador: https://foliokestrel-folio-find.static.hf.space/newspapers-nl/searchable-pdf/index.html
+- Herramienta de índice nativo: https://foliokestrel-folio-find.static.hf.space/tools/native-index.html
+- Cuaderno de ejemplo con pytesseract: https://huggingface.co/foliokestrel/tesseract-nld-historical-newspapers/resolve/main/examples/pytesseract/word-boxes.ipynb?download=true
+- Conjunto de datos Haarlem 1675: https://huggingface.co/datasets/foliokestrel/haarlem-1675-newspaper-ocr
+- Conjunto de datos KB IMPACT: https://huggingface.co/datasets/foliokestrel/kb-impact-dutch-newspaper-ocr-lines
+- Rutas internas del repositorio citadas en la model card: `evaluation/summary.json`, `profiles/haarlem-1675/README.md`, `profiles/expanded/README.md`, `profiles/integer/README.md`, `profiles/expanded-integer/README.md`, `browser/README.md`, `volume/search/README.md`, `examples/r/README.md`, `examples/ocrmypdf/README.md`, `examples/delpher/README.md`, `examples/delpher/review/README.md`, `compatibility/README.md`, `download_model.py`, `config.json`, `example/paragraph.pdf`, `example/source.json`

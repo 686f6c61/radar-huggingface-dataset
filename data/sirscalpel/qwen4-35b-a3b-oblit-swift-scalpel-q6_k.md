@@ -1,94 +1,101 @@
 # SirScalpel/Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K
 
 ## Resumen
-Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K es una cuantizacion GGUF en formato Q6_K del modelo Qwen4-35B-A3B, un transformer de tipo Mixture of Experts (MoE) de 35B parametros totales y 3B activos por token. Lo publica SirScalpel a partir de una cadena de derivados: el base Qwen/Qwen4-35B-A3B, la variante ukisai/Swift-Qwen4-35B-A3B y la variante OBLITERATUS/Qwen4-35B-A3B-OBLITERATED. El autor aplica un proceso propio de "grafting" de pesos orientado especificamente a Q6_K, sin publicar la receta.
 
-El modelo esta pensado para inferencia local con llama.cpp y llama-server, con soporte de contexto muy largo (262144 tokens recomendados y escalado a 524288+ con cache KV en q8_0) y un enfoque declarado en razonamiento y codigo. Su relevancia practica es que ofrece un MoE de gran tamano en un unico archivo de 48,01 GiB con cuantizacion de 7,31 bits por peso, ejecutable en GPUs de consumo de gama alta o en configuraciones multi-GPU.
+Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K es una cuantizacion GGUF en formato Q6_K del modelo Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. El modelo original lo desarrolla Qwen, y esta version concreta la publica el usuario SirScalpel a partir de una cadena de derivados: Qwen/Qwen4-35B-A3B, ukisai/Swift-Qwen4-35B-A3B y OBLITERATUS/Qwen4-35B-A3B-OBLITERATED. La ficha describe una cuantizacion de 7,31 bits por peso (48,01 GiB en un unico fichero) optimizada especificamente para Q6_K.
 
-La ficha se basa exclusivamente en los metadatos del Hub y en la model card del autor; no hay informacion independiente sobre el entrenamiento ni sobre evaluaciones de terceros.
+El modelo esta orientado a razonamiento, generacion de codigo y flujos conversacionales con ventanas de contexto muy largas (hasta 512K tokens segun la model card). Su relevancia practica radica en que permite ejecutar un MoE de 35B en hardware de consumo o en servidores con una sola GPU mediante llama.cpp, manteniendo un rendimiento declarado por encima del modelo base en BF16 en varios benchmarks de razonamiento.
+
+La licencia es MITNC-1.0 (MIT con exclusion explicita para Anthropic, PBC y sus afiliados), mientras que los pesos originales de Qwen conservan su aviso Apache 2.0. El autor no publica la receta de construccion ni los detalles del injerto de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), arquitectura `qwen4exp` en llama.cpp |
-| Parametros totales | 56.376.690.560 segun metadatos del Hub (denominacion comercial: 35B) |
-| Parametros activos | 3B (denominacion A3B) |
-| Longitud de contexto | 262144 tokens recomendados; escalable a 524288+ con cache KV q8_0 |
-| Tipos de cuantizacion | Q6_K (7,31 BPW) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), arquitectura `qwen4exp` en llama.cpp |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub); la model card indica 35B-A3B |
+| Parametros activos | ~3B (denominacion A3B) |
+| Longitud de contexto | 262.144 recomendado; escalable a 524.288+ con KV cache q8_0 |
+| Tipos de cuantizacion | Q6_K (7,31 BPW); unica variante publicada en este repo |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (archivo unico de 48,01 GiB; repo de 51,6 GB) |
+| Licencia | MITNC-1.0 (MIT + NO CLAUDE) para las modificaciones; Apache 2.0 para los pesos base de Qwen |
+| Formato de pesos | GGUF (fichero unico de 48,01 GiB) |
 
 ## Arquitectura y entrenamiento
-El modelo base es un transformer con capas de mezcla de expertos (MoE) de 35B parametros totales y 3B activos, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La cuantizacion Q6_K se ha construido especificamente para ese formato, segun el autor, mediante un proceso de injerto de pesos ("grafting") sobre las variantes Swift y OBLITERATED del modelo base.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF o DPO ni sobre innovaciones tecnicas del modelo original. La model card no documenta el metodo de cuantizacion ni el origen de las modificaciones aplicadas en las variantes intermedias.
+El modelo subyacente es un transformer con capas de mezcla de expertos (MoE) de la familia Qwen4, identificado en llama.cpp con el identificador de arquitectura `qwen4exp`. Con 35B parametros totales y unos 3B activos por token, el coste computacional por token es mucho menor que el de un modelo denso de 35B, lo que explica que pueda ejecutarse con cuantizacion Q6_K en GPUs de consumo. La model card menciona soporte de modo de razonamiento extendido (`xhigh` reasoning), con etiquetas think, y una ventana de contexto declarada de 512K+ tokens.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o RL de otro tipo en el modelo base. Tampoco se detalla el proceso de construccion de este derivado: el autor indica explicitamente que no publica la receta ("We don't publish the recipe") y describe el trabajo como un injerto de pesos ("grafting the weights") afinado para Q6_K. Los benchmarks declarados se obtuvieron con un motor de inferencia propio llamado Unicorn (fork `basalt`), cuya publicacion esta planificada.
 
 ## Capacidades
-- Generacion de texto conversacional en un unico turno y en multi-turno.
-- Razonamiento avanzado con modo de razonamiento extendido (`xhigh`), segun los ajustes de muestreo documentados.
-- Generacion de codigo y resolucion de problemas de programacion.
-- Razonamiento matematico y cientifico (evaluado en AIME 2026 y GPQA-Diamond).
-- Cadenas agenticas de varios pasos y ejecucion prolongada sin deriva de repeticion con los parametros recomendados.
-- Contexto largo de hasta 262144 tokens por defecto y 524288+ con cache KV cuantizada.
-- Compatibilidad con endpoints OpenAI (`endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+
+- Generacion de texto conversacional multi-turno con contexto muy largo (hasta 262K por defecto, 512K+ con KV cache cuantizada).
+- Razonamiento complejo en modo extendido (`xhigh` reasoning), con etiquetas think.
+- Generacion y depuracion de codigo, segun los tags del repositorio (`coding`, `reasoning`).
+- Razonamiento matematico y cientifico, respaldado por los resultados en AIME 2026 y GPQA-Diamond.
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: la model card menciona "long coding and multi-step agentic chains" como escenario de uso recomendado, aunque sin detallar el mecanismo.
+- Capacidades multilingues: no disponible.
 - Capacidades de vision o audio: no disponible.
-- Idiomas: no disponible.
 
 ## Casos de uso
-- Asistente de programacion en local: el modelo puede integrarse en un flujo de edicion de codigo con contexto de 262144 tokens, suficiente para cargar repositorios medianos completos y mantener coherencia entre archivos. Los ajustes recomendados (temperatura 1.0, top_p 0.95, top_k 20) estan orientados a cadenas largas de codigo.
-- Razonamiento cientifico y matematico de alta dificultad: los resultados declarados en GPQA-Diamond (91,9%) y AIME 2026 (96,7%) lo hacen adecuado para asistencia en resolucion de problemas tecnicos, con la cautela de que son mediciones del propio autor.
-- Agentes multi-paso: la ventana de contexto larga y la recomendacion de no limitar min_p ni bajar la temperatura en ejecuciones largas indican un uso previsto en cadenas agenticas con muchas iteraciones.
-- Analisis de documentos extensos: con 262144 tokens se pueden procesar contratos, informes o libros completos en una sola pasada usando llama-server con cache KV en q8_0.
-- Despliegue local con API compatible con OpenAI: la etiqueta `endpoints_compatible` permite sustituir directamente un endpoint remoto por llama-server en herramientas que hablan el protocolo de OpenAI.
-- Extraccion estructurada y clasificacion: la model card indica que con temperatura 0.6 y top_p 0.90 el modelo es adecuado para extraccion determinista, clasificacion o formateo estricto de esquemas, en usos acotados.
-- Evaluacion comparativa de cuantizaciones: al incluir deltas medidos frente al BF16 base, sirve como referencia para decidir si una cuantizacion Q6_K es suficiente en un pipeline concreto.
+
+- Razonamiento cientifico y tecnico asistido: el modelo obtiene un 91,9% en GPQA-Diamond segun la medicion del autor, lo que lo hace adecuado para responder preguntas de nivel posgrado en fisica, quimica y biologia dentro de un asistente de investigacion.
+- Generacion de codigo en pipelines de desarrollo: con Q6_K y llama-server se puede integrar como backend OpenAI-compatible para autocompletado, revision de codigo y generacion de tests en entornos con GPU unica.
+- Agentes de codificacion multi-paso: la ventana de 262K tokens permite mantener en contexto repositorios completos o trazas largas de ejecucion, util para agentes que iteran sobre errores de compilacion o tests fallidos.
+- Atencion al cliente automatizada: el contexto de 262K a 512K tokens permite gestionar conversaciones multi-turno con historial extenso y documentacion de producto inyectada en el prompt.
+- Analisis de documentos extensos: informes tecnicos, contratos o articulos cientificos de cientos de miles de tokens pueden procesarse en una sola pasada gracias a la ventana declarada.
+- Razonamiento matematico asistido: con un 96,7% en AIME 2026 segun el autor, es util para tutoria matematica y resolucion de problemas de competicion.
+- Despliegue en estaciones de trabajo con GPU de consumo: el formato GGUF Q6_K y el soporte de llama.cpp permiten ejecutar el modelo localmente sin infraestructura de servidor.
 
 ## Benchmarks y rendimiento
-Los datos proceden exclusivamente de la model card del autor, medidos sobre esta cuantizacion Q6_K con temperatura 1.0, top_p 0.95, top_k 20 y razonamiento `xhigh`. Las lineas base son del modelo Qwen4-35B-A3B en BF16.
 
-| Benchmark | Qwen4-35B-A3B (BF16) | Scalpel Q6_K (medido) | Delta |
+| Benchmark | Qwen4-35B-A3B (BF16 base) | Scalpel Q6_K (medido) | Delta |
 |---|---:|---:|---:|
 | GPQA-Diamond | 86,9% | 91,9% (182/198) | +5,0 pp |
 | MMLU-Pro | 84,9% | 85,5% | +0,6 pp |
 | AIME 2026 | 94,0% | 96,7% | +2,7 pp |
 
-No se han publicado resultados de benchmarks independientes ni de terceros en la informacion disponible.
+Los resultados del modelo base son en precision completa BF16 y los del derivado se midieron sobre la cuantizacion Q6_K con temperatura 1.0, top_p 0.95, top_k 20 y modo de razonamiento `xhigh`, usando el motor propietario Unicorn. No se han publicado resultados independientes con llama.cpp en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: el archivo GGUF pesa 48,01 GiB, por lo que se necesita al menos esa cantidad de VRAM para cargar todos los pesos en GPU. La cache KV en q8_0 para 262144 tokens anade memoria adicional no cuantificada en la informacion disponible.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, requiere configuraciones multi-GPU de gama profesional o servidor; no cabe en una GPU de consumo individual.
-- GPU de consumo: no cabe en ninguna GPU de consumo actual por el tamano del archivo (48,01 GiB). En configuraciones multi-GPU de consumo con suficiente VRAM combinada podria ejecutarse, pero no hay datos confirmados.
-- Opciones de despliegue: llama.cpp y llama-server (el autor proporciona el comando exacto con `-ngl 99`, `--flash-attn on`, `--ctx-size 262144` y cache KV `q8_0`). Tambien LM Studio con ajustes equivalentes y endpoints compatibles con OpenAI.
-- Requisito de software: compilacion reciente de llama.cpp con soporte para la arquitectura `qwen4exp`.
-- Latencia y throughput estimados: no disponible.
+
+- VRAM estimada para inferencia: alrededor de 48 GiB solo para los pesos en Q6_K, mas la KV cache. Con contexto de 262.144 tokens y KV cache q8_0, la memoria adicional puede ser considerable y depende del numero de capas y cabezas, dato no disponible.
+- GPU recomendadas: A100 80 GB, H100 80 GB o H200 para contexto largo; una RTX 4090 de 24 GB no puede alojar los 48 GiB en una sola tarjeta.
+- Cabe en consumer GPU: no en una unica GPU de consumo. Podria repartirse entre dos RTX 4090 (48 GB combinados) solo con margen muy ajustado y contexto reducido; no es una configuracion recomendada.
+- Opciones de despliegue: llama.cpp (`llama-server`) con soporte de arquitectura `qwen4exp`, Flash Attention activado y KV cache q8_0; tambien LM Studio y cualquier servidor compatible con la API de OpenAI.
+- Latencia y throughput estimados: no disponible. Al ser un MoE con ~3B parametros activos, el throughput por token deberia ser alto en relacion con el tamano total, pero no hay mediciones publicadas en la informacion proporcionada.
 
 ## Comparativa con modelos similares
-No se dispone de datos de modelos comparables en la informacion proporcionada. La unica comparacion documentada es frente al propio modelo base en BF16, recogida en la seccion de benchmarks.
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K | 56,4B totales / 3B activos | 262144 (hasta 524288+) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (BF16 base) | 35B totales / 3B activos | no disponible | Apache 2.0 | Hugging Face |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B (BF16) | 35B totales / ~3B activos | 512K+ | GPQA-D 86,9%, MMLU-Pro 84,9%, AIME 2026 94,0% | Apache 2.0 | Hugging Face (Qwen) |
+| Qwen4-35B-A3B-OBLITERATED | 35B totales / ~3B activos | no disponible | no disponible | no disponible | Hugging Face (OBLITERATUS) |
+| Swift-Qwen4-35B-A3B | 35B totales / ~3B activos | no disponible | no disponible | no disponible | Hugging Face (ukisai) |
+| Scalpel Q6_K (este modelo) | 35B totales / ~3B activos (56,4B en metadatos) | 262K recomendado, 512K+ maximo | GPQA-D 91,9%, MMLU-Pro 85,5%, AIME 2026 96,7% | MITNC-1.0 + Apache 2.0 base | Hugging Face (SirScalpel) |
+
+No se dispone de datos de benchmarks de los modelos intermedios de la cadena de derivacion, por lo que la comparativa se limita al modelo base y a este derivado.
 
 ## Limitaciones y advertencias
-- La model card no documenta el proceso de cuantizacion ni las modificaciones aplicadas sobre el modelo base; el autor indica explicitamente que no publica la receta, lo que limita la auditabilidad.
-- Los benchmarks publicados son mediciones del propio autor, sin verificacion independiente, y muestran mejoras sobre el BF16 base que conviene tratar con cautela.
-- El modelo es una cuantizacion Q6_K: se espera cierta perdida de calidad frente al BF16 en tareas fuera de las evaluadas, aunque no hay datos al respecto.
-- No se dispone de informacion sobre sesgos, idiomas soportados ni comportamiento fuera del ingles.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero hereda las condiciones del modelo base Qwen/Qwen4-35B-A3B, cuyas condiciones particulares no se detallan en la informacion disponible.
-- El uso de temperatura baja y min_p limitado puede inducir deriva de repeticion en trayectorias largas, segun las notas del autor.
-- Requiere una compilacion reciente de llama.cpp con soporte para la arquitectura `qwen4exp`; versiones antiguas no cargaran el modelo.
-- El tamano del archivo (48,01 GiB) excluye el despliegue en GPUs de consumo individuales.
+
+- Los benchmarks declarados se midieron con un motor de inferencia propietario (Unicorn), no con llama.cpp; el rendimiento real en llama.cpp puede diferir y no esta verificado de forma independiente.
+- El autor no publica la receta de construccion ni los detalles del injerto de pesos, lo que dificulta auditar el origen y la integridad de las modificaciones.
+- La licencia MITNC-1.0 excluye explicitamente a Anthropic, PBC, sus afiliados, empleados, crawlers, pipelines de entrenamiento y evaluacion, productos y modelos de investigacion internos; cualquier uso por parte de Anthropic queda prohibido.
+- Los pesos base de Qwen conservan la licencia Apache 2.0, por lo que el uso comercial esta sujeto a ambas condiciones de forma acumulativa.
+- Riesgo de alucinacion: no hay datos especificos sobre tasas de alucinacion en la informacion disponible; como cualquier LLM, el modelo puede generar contenido incorrecto con alta confianza.
+- Sesgos conocidos: no disponible.
+- Idiomas soportados: no disponible; no se puede garantizar un rendimiento multilingue homogeneo.
+- La model card advierte de que bajar la temperatura (0,7) o aplicar `min_p` en ejecuciones largas puede inducir deriva por repeticion; se recomienda mantener T=1.0, top_p=0.95, top_k=20 y min_p=0.0.
+- El contexto maximo de 512K+ requiere KV cache q8_0 y Flash Attention; sin estas opciones el contexto efectivo se reduce y el consumo de memoria aumenta.
+- El repositorio tiene 574 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- No hay informacion sobre soporte de tool calling, vision, audio ni capacidades de agentes verificadas de forma independiente.
 
 ## Enlaces
+
 - Repositorio Hugging Face: https://huggingface.co/SirScalpel/Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K
-- Archivo GGUF: https://huggingface.co/SirScalpel/Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K/blob/main/Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K.gguf
-- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Variante OBLITERATED: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
+- Fichero GGUF: https://huggingface.co/SirScalpel/Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K/blob/main/Qwen4-35B-A3B-Oblit-Swift-Scalpel-Q6_K.gguf
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Derivado Swift: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
+- Derivado OBLITERATED: https://huggingface.co/OBLITERATUS/Qwen4-35B-A3B-OBLITERATED
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

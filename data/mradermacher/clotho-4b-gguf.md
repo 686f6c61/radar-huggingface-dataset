@@ -2,48 +2,51 @@
 
 ## Resumen
 
-Clotho-4B es un modelo multimodal de 4.326.350.848 parametros (aproximadamente 4,33 mil millones) orientado a la comprension narrativa de novelas, manga, anime y contenido de video en streaming. El modelo original lo desarrolla ImLinze y esta ficha corresponde a la version cuantizada en GGUF publicada por mradermacher, que facilita su ejecucion en hardware de consumo mediante llama.cpp y otras herramientas compatibles con el formato GGUF. La arquitectura exacta (transformer denso o MoE, tipo de encoder visual, etc.) no esta detallada en la informacion disponible; los metadatos indican un modelo multimodal con soporte para siete idiomas (chino, ingles, japones, frances, aleman, espanol y ruso) y licencia Apache 2.0.
+Clotho-4B es un modelo multimodal de 4.326 millones de parametros desarrollado por ModaLeap, orientado a la comprension narrativa de contenido audiovisual: novelas, manga, anime y flujos de video y audio. Esta ficha corresponde a la version cuantizada en GGUF publicada por mradermacher, que facilita su ejecucion en hardware de consumo y en Apple Silicon mediante MLX.
 
-La relevancia de esta publicacion radica en que ofrece cuantizaciones estaticas desde Q2_K (2,1 GB) hasta f16 (8,8 GB), ademas de suplementos multimodales mmproj en Q8_0 y f16, lo que permite desplegar un modelo multimodal de 4B en GPUs consumer e incluso en Apple Silicon mediante MLX. Los tags de la model card mencionan tecnicas como decodificacion especulativa y GRPO (optimizacion de politica con recompensas grupales), lo que sugiere un entrenamiento con refuerzo, aunque no se aportan detalles cuantitativos sobre el dataset ni sobre el proceso de entrenamiento.
+El modelo destaca por combinar capacidades de vision y audio con un enfoque especifico en narrativa, lo que lo diferencia de los modelos multimodales genericos. Su entrenamiento incluye tecnicas de GRPO (Group Relative Policy Optimization) y decodificacion especulativa, y soporta siete idiomas: chino, ingles, japones, frances, aleman, espanol y ruso.
+
+La relevancia actual de esta publicacion radica en que ofrece cuantizaciones GGUF listas para usar (desde Q2_K de 2,1 GB hasta f16 de 8,8 GB), lo que permite desplegar un modelo multimodal de 4B en GPUs de consumo y portatiles con Apple Silicon, algo poco habitual en modelos con capacidades de audio y video simultaneas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Multimodal (detalles de la arquitectura no disponibles) |
-| Parametros totales | 4.326.350.848 (aproximadamente 4,33B) |
+| Arquitectura | Multimodal transformer (detalles especificos no disponibles) |
+| Parametros totales | 4.326.350.848 |
 | Parametros activos | No disponible (no se indica que sea MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
 | Idiomas soportados | zh, en, ja, fr, de, es, ru |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato Hugging Face |
+| Formato de pesos | GGUF (safetensors en el modelo base) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base ImLinze/Clotho-4B: no se especifica si es un transformer denso, un modelo híbrido con encoder visual, ni el tipo de mecanismo de atencion. Los tags de la model card indican que es un modelo multimodal con capacidades de comprension narrativa y que se ha entrenado con GRPO (Group Relative Policy Optimization), una tecnica de aprendizaje por refuerzo que suele emplearse para alinear el modelo con preferencias o recompensas definidas. Tambien aparece la etiqueta de decodificacion especulativa, lo que sugiere que el modelo o su ecosistema de inferencia soporta tecnicas de aceleracion mediante modelos borrador.
+La informacion disponible no detalla la arquitectura interna con precision: se trata de un modelo multimodal de aproximadamente 4.300 millones de parametros, disenado para procesar simultaneamente texto, imagen y audio. Los tags de la model card indican el uso de tecnicas de GRPO para el ajuste de preferencias y de decodificacion especulativa para acelerar la inferencia. Tambien se menciona soporte para MLX y Apple Silicon, lo que sugiere compatibilidad con el ecosistema de inferencia de Apple.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO adicionales. El modelo base tiene un total de 4.326.350.848 parametros, lo que lo situa en la categoria de modelos pequenos de 4B, adecuados para despliegue en hardware limitado. La cuantizacion publicada por mradermacher es estatica (quantize_version: 2, output_tensor_quantised: 1), sin cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF o DPO adicionales. La especializacion en comprension narrativa (novela, manga, anime) sugiere un dataset centrado en contenido narrativo multimodal, pero esta afirmacion no puede confirmarse con la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y comprension narrativa en siete idiomas (chino, ingles, japones, frances, aleman, espanol y ruso).
-- Capacidades multimodales: los archivos mmproj indican soporte de entrada visual, coherente con los tags de manga, anime y video-streaming.
-- Comprension de contenido narrativo: novelas, manga, anime y flujos de video, segun los tags del modelo.
-- Modo conversacional (tag conversational).
-- Entrenamiento con GRPO, lo que sugiere alineacion mediante recompensas.
-- Soporte de decodificacion especulativa en el ecosistema de inferencia.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes multi-paso, modo thinking, audio ni matematicas avanzadas.
+- Comprension narrativa de novelas, manga y anime.
+- Procesamiento multimodal: texto, imagen y audio (audio-visual streaming).
+- Generacion de texto conversacional en siete idiomas.
+- Capacidades de razonamiento multimodal orientadas a contenido narrativo.
+- Soporte de decodificacion especulativa para acelerar la generacion.
+- Compatibilidad con el ecosistema transformers y GGUF.
+- Soporte de MLX para Apple Silicon.
+- No se menciona explicitamente soporte de tool calling ni de agentes multi-paso.
 
 ## Casos de uso
 
-- Analisis de manga y anime: el modelo puede procesar imagenes de paginas de manga o fotogramas de anime y generar descripciones narrativas, resumenes de capitulos o explicaciones de escenas, gracias a su naturaleza multimodal y a su entrenamiento orientado a comprension narrativa.
-- Resumen de novelas y textos largos: con soporte para chino, ingles, japones y otros idiomas, puede generar resumenes de capitulos, extraer personajes y tramas, o responder preguntas sobre el argumento en un flujo conversacional.
-- Asistencia en plataformas de streaming: integrado en un pipeline de video, puede generar descripciones automaticas de escenas, subtitulos descriptivos o metadatos para catalogacion de contenido audiovisual.
-- Chat conversacional multilingue: al soportar siete idiomas y modo conversacional, es adecuado para atencion al usuario en comunidades de fans de manga, anime y novelas, con respuestas contextualizadas sobre obras concretas.
-- Prototipado en Apple Silicon: las cuantizaciones GGUF y el tag mlx permiten ejecutar el modelo en Macs con chip Apple Silicon para experimentacion local con entrada multimodal sin necesidad de GPU dedicada.
-- Evaluacion de modelos multimodales en investigacion: al ser un modelo de 4B con licencia Apache 2.0 y cuantizaciones desde 2,1 GB, sirve como baseline ligero para experimentos de comprension narrativa multimodal en entornos con recursos limitados.
-- Generacion de fichas y catalogos de obras: el modelo puede generar descripciones estructuradas de obras (sinopsis, genero, personajes) a partir de texto o imagenes, util para bases de datos editoriales o de streaming.
+- Analisis de manga y anime: el modelo puede describir escenas, identificar personajes y resumir tramas a partir de imagenes o fotogramas, gracias a su entrenamiento especifico en contenido narrativo japones.
+- Procesamiento de novelas ligeras: extraccion de resumenes, personajes y relaciones a partir de texto en japones o chino, aprovechando el soporte multilingue.
+- Accesibilidad audiovisual: generacion de descripciones de video y audio para personas con discapacidad visual, usando las capacidades audio-visuales del modelo.
+- Moderacion de contenido narrativo: deteccion de contenido inapropiado en manga, anime o novelas mediante comprension multimodal.
+- Traduccion asistida de contenido narrativo: traduccion de manga o novelas entre los siete idiomas soportados con contexto visual.
+- Investigacion en narrativa computacional: analisis de estructuras narrativas en corpus audiovisuales para estudios academicos.
+- Despliegue en portatiles Apple Silicon: ejecucion local mediante MLX y cuantizaciones Q4_K_M (2,9 GB) para prototipos de comprension narrativa sin conexion.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin contar overhead de contexto ni KV cache): aproximadamente 2,1 GB en Q2_K, 2,7 GB en Q4_K_S/IQ4_XS, 2,9 GB en Q4_K_M, 3,7 GB en Q6_K, 4,7 GB en Q8_0 y 8,8 GB en f16. A estos valores hay que sumar el suplemento multimodal mmproj (0,5 GB en Q8_0 o 0,8 GB en f16) cuando se usa entrada visual.
-- GPU recomendadas: cualquier GPU consumer con al menos 6-8 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M o Q5_K_M con margen para el contexto; GPUs como RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores son adecuadas. En entornos de servidor, A100 o H100 no son necesarias para un modelo de este tamano, aunque permiten mayor throughput.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 6 GB o mas de VRAM usando cuantizaciones Q4 o inferiores. Las cuantizaciones Q2_K y Q3_K pueden caber en GPUs de 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el tag mlx indica soporte para Apple Silicon mediante MLX. El modelo base puede ejecutarse con transformers.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: aproximadamente 3-4 GB con Q4_K_M (2,9 GB de pesos + overhead), 5-6 GB con Q8_0 (4,7 GB), 9-10 GB con f16 (8,8 GB).
+- El fichero mmproj (0,5-0,8 GB) anade requisitos para las capacidades multimodales.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M; RTX 4090 o A100 para f16 con margen amplio.
+- Cabe en GPUs de consumo: si, en RTX 3060, RTX 4060, RTX 4070 y superiores con cuantizaciones Q4_K_M o Q5_K_M.
+- Apple Silicon: soporte MLX indicado en los tags, adecuado para Mac con 8 GB o mas de memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el modelo base usa transformers.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable. Como referencia estructural, Clotho-4B compite en la categoria de modelos multimodales de aproximadamente 4B parametros con licencia Apache 2.0 y cuantizaciones GGUF, pero no se han encontrado en la informacion disponible datos de rendimiento de alternativas concretas para comparar parametros, contexto o resultados.
+| Modelo | Parametros | Contexto | Multimodal | Licencia |
+|---|---|---|---|---|
+| Clotho-4B (GGUF) | 4,3B | No disponible | Si (texto, imagen, audio) | Apache 2.0 |
+| Qwen2-VL-2B | 2B | 32K | Si (texto, imagen) | Apache 2.0 |
+| Llama 3.2 Vision 11B | 11B | 128K | Si (texto, imagen) | Llama 3.2 Community |
+| Phi-3.5 Vision | 4,2B | 128K | Si (texto, imagen) | MIT |
+
+Clotho-4B se diferencia por incluir audio ademas de imagen y por su especializacion en narrativa (manga, anime, novela), frente a los modelos comparables que son multimodales genericos sin audio. La comparacion de rendimiento no es posible sin benchmarks publicados.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos conocidos del modelo; al entrenarse presumiblemente con datos de novelas, manga y anime, es probable que herede sesgos culturales y de representacion de esas fuentes, pero no esta documentado.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible; como todo modelo generativo de 4B, puede producir contenido plausible pero incorrecto, especialmente en tareas de comprension narrativa compleja.
-- Longitud de contexto no documentada: se desconoce la ventana maxima, lo que limita la planificacion de casos de uso con textos o videos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, el modelo base y los datos de entrenamiento podrian tener condiciones adicionales no reflejadas en la informacion disponible.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; la propia model card recomienda Q4_K_S y Q4_K_M como opciones rapidas y equilibradas, y Q6_K o Q8_0 para mayor calidad.
-- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion, lo que puede afectar la calidad de las cuantizaciones de baja precision.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de su rendimiento en produccion.
-- No se documentan capacidades de tool calling ni de agentes, por lo que no deberia asumirse su uso en pipelines agenticos sin validacion previa.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a modelos similares es desconocido.
+- La longitud de contexto no esta documentada, lo que dificulta planificar casos de uso con textos o videos largos.
+- El sesgo especifico hacia contenido narrativo asiatico (manga, anime) puede reducir su rendimiento en otros dominios.
+- Riesgo de alucinacion en descripciones de imagenes o audio no verificadas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base (ModaLeap/Clotho-4B) por si anade restricciones.
+- Las cuantizaciones Q2_K y Q3_K presentan calidad reducida segun la propia model card; para produccion se recomienda Q4_K_M o superior.
+- El soporte de audio requiere cargar el fichero mmproj correspondiente; sin el, las capacidades multimodales no estan disponibles.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso en pipelines agenticos.
 
 ## Enlaces
 
-- Hugging Face (cuantizaciones GGUF): https://huggingface.co/mradermacher/Clotho-4B-GGUF
-- Modelo base: https://huggingface.co/ImLinze/Clotho-4B
-- Pagina de descargas del autor: https://hf.tst.eu/model#Clotho-4B-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/Clotho-4B-GGUF
+- Modelo base: https://huggingface.co/ModaLeap/Clotho-4B
+- Cuantizaciones imatrix: https://huggingface.co/mradermacher/Clotho-4B-i1-GGUF
+- Pagina de descargas: https://hf.tst.eu/model#Clotho-4B-GGUF
+- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

@@ -2,101 +2,105 @@
 
 ## Resumen
 
-DudZ-DreamShaper-8 es un repositorio publicado por el usuario jamescaden que contiene una recompresión del modelo de difusión DreamShaper 8 de Lykon, un Stable Diffusion 1.5 especializado en generación de imágenes a partir de texto (text-to-image). No es un modelo nuevo ni un fine-tuning: es el mismo checkpoint original repackado en un formato propietario denominado `.dzphoto`, con una variante "exact" sin pérdida (todos los bytes idénticos al original) y una variante "small" con los pesos redondeados que reduce el tamaño a costa de pequeños cambios en los detalles de las imágenes.
+DudZ DreamShaper 8 es un paquete de distribucion y compresion del modelo de difusion text-to-image DreamShaper 8 de Lykon, que a su vez se basa en Stable Diffusion 1.5. Lo publica el usuario jamescaden bajo la libreria propia `dudz-photo` y ofrece cuatro variantes descargables: un archivo comprimido "Small" de 725 MB para generacion en navegador con WebGPU o inferencia CUDA comprimida, un archivo "Exact" de 1.749,6 MB que preserva todos los pesos, y dos GGUF (Q8_0 de 1.801,7 MB y F16 de 2.132,6 MB) para aplicaciones compatibles con stable-diffusion.cpp.
 
-El interés de este repositorio no reside en la calidad del modelo subyacente, que es la conocida DreamShaper 8, sino en la propuesta de compresión: el archivo "exact" reduce un 15,2 % el tamaño de los pesos en precisión media (1.749,6 MB frente a 2.064,1 MB) y el archivo "small" lo reduce un 64,9 % (725,0 MB). Sin embargo, el formato `.dzphoto` solo lo puede abrir el motor DudZ, que no se distribuye en este repositorio, por lo que Diffusers, ComfyUI, Draw Things y otras aplicaciones habituales no pueden cargar estos archivos.
+El modelo resuelve el problema del tamano de despliegue de los modelos de difusion: en lugar de requerir el checkpoint original de SD 1.5 (~2 GB en fp16), propone una representacion comprimida que reduce la huella a 725 MB manteniendo la generacion en local, sin cuenta ni tokenizer externo. Es relevante porque apunta a inferencia on-device (navegador, GPU de consumo, movil en desarrollo) con un formato autocontenido propio.
 
-El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, el tamaño total es de 2,5 GB y la licencia es CreativeML OpenRAIL-M, heredada del modelo base. La información disponible sobre entrenamiento, arquitectura interna del formato o benchmarks propios es limitada, por lo que varias filas de la ficha se marcan como no disponibles.
+Los metadatos del Hub indican 1.066.235.307 parametros de pesos completos, un tamano de repositorio de 10,3 GB y 2.114 descargas. La licencia es CreativeML OpenRAIL-M y el idioma declarado es ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Stable Diffusion 1.5 (UNet + VAE, difusión latente); pesos repackados en formato `.dzphoto` |
-| Parametros totales | No disponible en la informacion proporcionada (el checkpoint original en precision media ocupa 2.064,1 MB) |
-| Parametros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | No aplica (modelo text-to-image; ventana de prompt no especificada) |
-| Tipos de cuantizacion | Dos variantes: `exact` (sin perdida, byte a byte identico al original) y `small` (pesos redondeados). El autor compara ademas con paletas de 8, 6 y 4 bits de su propia implementacion k-means, pero no se distribuyen en este repo |
-| Idiomas soportados | Ingles (`en`) |
+| Arquitectura | Difusion latente basada en Stable Diffusion 1.5 (UNet + VAE + text encoder CLIP) |
+| Parametros totales | 1.066.235.307 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No aplica (modelo text-to-image; no disponible longitud de prompt maxima) |
+| Tipos de cuantizacion | GGUF Q8_0, GGUF F16, formato propietario `.dzphoto` (Small comprimido y Exact) |
+| Idiomas soportados | Ingles (prompts) |
 | Licencia | CreativeML OpenRAIL-M |
-| Formato de pesos | `.dzphoto` (propietario, requiere el motor DudZ, no incluido) |
+| Formato de pesos | GGUF (Q8_0, F16) y `.dzphoto` (formato propio de DudZ) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es DreamShaper 8 de Lykon, basado en Stable Diffusion 1.5, una arquitectura de difusión latente con un UNet para el proceso de denoising y un VAE para codificar y decodificar entre espacio de píxeles y espacio latente. El repositorio de jamescaden no aporta información sobre el dataset de entrenamiento original, el número de tokens, pasos de difusión de entrenamiento ni si hubo ajuste por preferencias; esos datos corresponden al modelo base de Lykon y no se detallan en la model card proporcionada.
+El modelo subyacente es DreamShaper 8 de Lykon, un fine-tuning de Stable Diffusion 1.5 con arquitectura de difusion latente: un UNet que predice ruido en el espacio latente, un VAE que codifica y decodifica imagenes, y un text encoder CLIP para condicionamiento por prompt. DudZ no reentrena el modelo; empaqueta y comprime los pesos de DreamShaper 8 en cuatro formatos.
 
-La única innovación técnica propia del repositorio es el formato de compresión `.dzphoto`. Según la model card, el archivo `DreamShaper8-exact.dzphoto` (1.749,6 MB) es un 15,2 % más pequeño que los 2.064,1 MB de pesos en precisión media necesarios para generar imágenes, y al descomprimirlo todos los bytes coinciden con el checkpoint original (verificado: 2.064.143.286 bytes idénticos). El archivo `DreamShaper8-small.dzphoto` (725,0 MB) es un 64,9 % más pequeño, pero redondea los pesos, lo que altera detalles finos de las imágenes. Ambos archivos se expanden al mismo tamaño en memoria, de modo que la variante small ahorra almacenamiento y tiempo de descarga, no memoria RAM o VRAM. El VAE encoder (lector de imágenes) del checkpoint original se ha omitido en ambos archivos.
+La innovacion tecnica del paquete es la compresion propietaria DudZ: el archivo Small (725 MB) almacena los pesos en una representacion comprimida que el lector expande en tiempo de ejecucion. Segun las mediciones del autor en una RTX 5090, la generacion directa comprimida reduce las asignaciones activas pico de PyTorch de 2,450 GB a 1,246 GB frente al control Small expandido, a costa de aumentar el tiempo mediano en caliente de 0,502 s a 0,554 s por imagen. El codificador de compresion DudZ no es publico; solo se distribuye el lector (DudZ Photo Reader 1.0, con codigo fuente, DLL de Windows x64 y scripts de compilacion). Los archivos `.dzphoto` son autocontenidos para text-to-image y no requieren checkpoint base, tokenizer ni cuenta.
 
 ## Capacidades
 
-- Generación de imágenes a partir de texto (text-to-image) en inglés, con resolución óptima alrededor de 512 × 512 píxeles.
-- Generación de imágenes con prompts descriptivos y negative prompts, al ser un modelo de difusión latente estándar de la familia Stable Diffusion 1.5.
-- Reproducción exacta del comportamiento del modelo original cuando se usa la variante `exact`, ya que los pesos son byte a byte idénticos.
-- Aproximación al modelo original con la variante `small`, con una similitud SSIM mediana de 0,776 frente al original en precisión media (medida sobre 24 prompts no usados en el ajuste, 512 × 512, 20 pasos, guidance 7, misma semilla de ruido, RTX 5090).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales de entrada (solo texto como entrada, imagen como salida).
-- No dispone de filtro de contenido integrado.
-- No se ha probado en teléfonos móviles; no hay cifras de velocidad, memoria ni batería en iPhone.
+- Generacion de imagenes text-to-image a partir de prompts en ingles.
+- Inferencia local en navegador mediante WebGPU (demo en Hugging Face Space), renderizando a 256x256 o 320x320 con 12 o 20 pasos.
+- Inferencia CUDA comprimida en escritorio con DudZ Photo Reader (solo probado en RTX 5090).
+- Compatibilidad con stable-diffusion.cpp mediante los GGUF Q8_0 y F16 (probado en Windows con Vulkan y sampler DPM++ 2M Karras).
+- Formato autocontenido: no necesita checkpoint base, tokenizer ni cuenta durante la generacion.
+- Comparacion visual de escenas en el Space sin descargar pesos (deslizador original / Q8_0 / Small).
+- No dispone de tool calling, agentes, razonamiento multi-paso, vision ni audio; es exclusivamente un modelo de generacion de imagen.
 
 ## Casos de uso
 
-- Generación de ilustraciones y concept art en pipelines de diseño: el modelo puede producir imágenes a partir de descripciones en inglés con la calidad de DreamShaper 8, y la variante `exact` garantiza resultados idénticos al checkpoint original siempre que se use el motor DudZ.
-- Archivado y distribución de checkpoints con ahorro de almacenamiento: la variante `exact` reduce un 15,2 % el tamaño sin pérdida, útil para almacenar o transferir copias del modelo en entornos controlados que dispongan del motor DudZ.
-- Descarga en entornos con ancho de banda limitado: la variante `small` (725,0 MB) reduce un 64,9 % el tamaño de descarga, adecuada cuando se acepta una ligera degradación en detalles finos de las imágenes generadas.
-- Evaluación comparativa de esquemas de compresión: el repositorio incluye una comparación con paletas de 8, 6 y 4 bits (SSIM mediana de 0,754, 0,529 y 0,352 respectivamente frente a 0,776 de DudZ Small), útil para investigadores que estudien cuantización de modelos de difusión.
-- Prototipado de aplicaciones de generación de imágenes en inglés: al estar basado en Stable Diffusion 1.5, el modelo sirve para prototipos de prompts y pipelines de difusión, siempre que la aplicación pueda integrar el motor DudZ.
-- Docencia y experimentación con formatos de pesos: el repositorio documenta con checksums SHA-256 y verificaciones byte a byte, lo que lo hace útil como caso de estudio de verificación de integridad en compresión sin pérdida.
+- Generacion de imagenes en navegador sin instalacion: el Space permite escribir un prompt y generar en WebGPU en escritorio, con los pesos procesados en el dispositivo del usuario y sin enviar el prompt a un servidor.
+- Prototipado rapido de conceptos visuales: con 725 MB de descarga y generacion en GPU de consumo, es adecuado para iterar prompts y semillas en local antes de pasar a un modelo mayor.
+- Integracion en pipelines de stable-diffusion.cpp: el GGUF Q8_0 (1.801,7 MB) se carga en aplicaciones compatibles y permite generar imagenes por linea de comandos o en scripts con el sampler DPM++ 2M Karras.
+- Despliegue en entornos con VRAM limitada: la variante Small reduce las asignaciones activas pico a 1,246 GB en RTX 5090, lo que facilita ejecutar generacion en GPU de gama media o en equipos con poca memoria.
+- Aplicaciones de escritorio con Python: DudZ Photo Reader permite usar los archivos `.dzphoto` desde Python con NumPy, Pillow y PyTorch con CUDA, integrandose en herramientas locales de generacion de imagenes.
+- Evaluacion de compresion con fines de investigacion: el repositorio incluye prompts, semillas y ejemplos comparativos (original, Q8_0 y Small) para medir la perdida de fidelidad introducida por la compresion.
+- Base para futuros despliegues moviles: aunque el autor indica que las pruebas en telefono estan pendientes y no hay app instalable, el formato Small y las etiquetas mobile/on-device apuntan a ese escenario.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona una comparación de similitud SSIM frente al modelo original en precisión media, medida sobre 24 prompts no usados en el ajuste, a 512 × 512, 20 pasos, guidance 7, con la misma semilla de ruido inicial en una RTX 5090:
+No se han publicado resultados de benchmarks estandar (FID, CLIP score, MMLU, HumanEval, etc.) en la informacion disponible. El autor solo aporta mediciones de rendimiento en una RTX 5090:
 
-| Version | Tamano | Similitud SSIM mediana | DudZ Small mas cercano en |
-|---|---:|---:|---:|
-| Original en precision media | 2.064 MB | 0,995 | |
-| DudZ Small | 725 MB | 0,776 | |
-| Paletas de 8 bits | 1.033 MB | 0,754 | 17 de 24, sin diferencia clara |
-| Paletas de 6 bits | 775 MB | 0,529 | 24 de 24 |
-| Paletas de 4 bits | 517 MB | 0,352 | 24 de 24 |
+| Metrica (RTX 5090) | Small expandido (control) | Direct comprimido |
+|---|---|---|
+| Asignaciones activas pico de PyTorch | 2,450 GB | 1,246 GB |
+| Tiempo mediano en caliente por imagen | 0,502 s | 0,554 s |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, FID, CLIP score, etc.) en la información disponible. Las paletas comparadas son una implementación propia de k-means con una paleta por matriz; las herramientas de Apple no se ejecutaron y podrían obtener mejores resultados. La versión de 4 bits (517 MB) es más pequeña que DudZ Small.
+El autor advierte que hay que reservar VRAM adicional para el driver, CUDA y otras asignaciones. La comparacion cualitativa de ejemplos (original, Q8_0 y Small con el mismo prompt y ruido inicial en ComfyUI) muestra que Small es lossy: la escena del atardecer se mantiene cercana al original, mientras que la del puerto cambia mas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Ambos archivos `.dzphoto` se expanden al mismo tamaño en memoria (los 2.064,1 MB de pesos en precisión media del modelo original), por lo que la variante small no reduce el consumo de memoria.
-- GPU recomendadas: la model card menciona una RTX 5090 para las mediciones de SSIM; no se detallan otras GPU recomendadas.
-- Compatibilidad con GPU de consumo: no se especifica en la información disponible; el modelo subyacente es Stable Diffusion 1.5, pero no hay datos de VRAM mínima en la model card.
-- Opciones de despliegue: requiere el motor DudZ, que no está incluido en el repositorio. Diffusers, ComfyUI, Draw Things y otras aplicaciones no pueden abrir archivos `.dzphoto`. El motor DudZ se comparó con el modelo original en ComfyUI sobre un PC con Windows, con cada parte coincidiendo dentro del 0,06 %.
-- Latencia y throughput: no disponibles. No hay cifras de velocidad en la información proporcionada, y no se ha probado en teléfonos móviles.
+- VRAM estimada: el autor reporta 1,246 GB de asignaciones activas pico con el modo comprimido directo en RTX 5090, mas VRAM adicional para driver y CUDA. Para el GGUF F16 (2.132,6 MB) y el Exact (1.749,6 MB) se requiere al menos el tamano del archivo en memoria, mas overhead.
+- GPU recomendadas: RTX 5090 es la unica GPU probada para CUDA por el autor. Para stable-diffusion.cpp se probo en Windows con Vulkan (GPU no especificada). No hay datos de A100, H100 ni RTX 4090.
+- GPU de consumo: si cabe en GPU de consumo; la variante Small (725 MB) esta disenada para ello, aunque solo se valido en RTX 5090. En navegador requiere WebGPU en escritorio.
+- Opciones de despliegue: DudZ Photo Reader (Python + PyTorch CUDA, con DLL nativa de Windows x64 y script de compilacion para Linux), stable-diffusion.cpp (GGUF Q8_0 y F16), y demo WebGPU en Hugging Face Space. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de difusion).
+- Latencia y throughput: 0,554 s por imagen en caliente con el modo comprimido directo en RTX 5090; 0,502 s con el control expandido. En navegador se renderiza a 256x256 o 320x320 con 12 o 20 pasos, sin datos de latencia publicados.
+- Movil: pruebas pendientes; no hay app instalable en esta release.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DudZ-DreamShaper-8 (este repo) | No disponible (2.064,1 MB en precision media) | No aplica | SSIM 0,776 (small) frente al original | CreativeML OpenRAIL-M | Solo formato `.dzphoto`, requiere motor DudZ |
-| Lykon/dreamshaper-8 (modelo base) | No disponible en la informacion | No aplica | Referencia (SSIM 1,0 frente a si mismo) | CreativeML OpenRAIL-M | Disponible en Hugging Face en formato estandar |
-| Stable Diffusion 1.5 | No disponible en la informacion | No aplica | Base de DreamShaper 8 | CreativeML OpenRAIL-M | Disponible en Hugging Face en formato estandar |
+| DudZ DreamShaper 8 (Small) | 1.066.235.307 | No aplica | Sin benchmarks; 0,554 s/img en RTX 5090 (comprimido) | CreativeML OpenRAIL-M | Hugging Face, 725 MB |
+| DreamShaper 8 (Lykon) | ~1.066 M (SD 1.5) | No aplica | Sin datos en esta ficha | CreativeML OpenRAIL-M | Hugging Face, checkpoint completo |
+| Stable Diffusion 1.5 | ~860 M (UNet) + VAE + CLIP | No aplica | Referencia de la categoria | CreativeML OpenRAIL-M | Amplia disponibilidad |
+| DudZ DreamShaper 8 (GGUF Q8_0) | 1.066.235.307 | No aplica | Sin benchmarks; compatible con stable-diffusion.cpp | CreativeML OpenRAIL-M | Hugging Face, 1.801,7 MB |
 
-No se dispone de datos de parámetros ni de benchmarks numéricos de los modelos comparables en la información proporcionada, por lo que la comparativa se limita a licencia, disponibilidad y formato.
+La ventaja diferencial de DudZ frente al checkpoint original es el tamano (725 MB frente a ~2 GB en fp16) y el formato autocontenido; la contrapartida es la perdida de fidelidad de la variante Small y la dependencia de un lector propietario para los `.dzphoto`.
 
 ## Limitaciones y advertencias
 
-- El formato `.dzphoto` es propietario y requiere el motor DudZ, que no se distribuye en este repositorio; Diffusers, ComfyUI, Draw Things y otras aplicaciones no pueden abrir estos archivos.
-- La variante `small` redondea los pesos y altera detalles finos de las imágenes generadas (SSIM mediana de 0,776 frente al original).
-- Ambos archivos se expanden al mismo tamaño en memoria, por lo que la compresión no reduce el consumo de VRAM ni de RAM.
-- Stable Diffusion 1.5 funciona mejor alrededor de 512 × 512; las manos, las caras pequeñas y el texto escrito suelen salir mal, también en el modelo original.
-- No hay filtro de contenido integrado.
-- El modelo solo admite prompts en inglés (`en`).
-- La licencia CreativeML OpenRAIL-M impone restricciones de uso: las restricciones del párrafo 5 y del Anexo A se aplican al usuario y a cualquiera a quien se transfieran los archivos.
-- Lykon no ha revisado ni respaldado esta versión; los cambios realizados por DudZ consisten en el repackado de los pesos y la omisión del VAE encoder, sin entrenamiento ni merging.
-- No se ha probado en teléfonos móviles; no hay cifras de velocidad, memoria ni batería en iPhone.
-- El repositorio tiene 0 descargas y 0 likes, sin evidencia de uso en producción.
-- El modelo base no incluye información sobre sesgos conocidos en la documentación proporcionada.
+- La variante Small es lossy: el propio autor reconoce que algunas escenas cambian mas que otras respecto al original.
+- Los archivos `.dzphoto` usan un formato propietario y solo se abren con DudZ Photo Reader; un cargador GGUF no puede leerlos. El codificador de compresion no es publico.
+- Solo se probo CUDA en una RTX 5090; no hay validacion en otras GPU NVIDIA ni en AMD.
+- Las pruebas en telefono estan pendientes y no existe app instalable para movil en esta release.
+- La generacion en navegador requiere WebGPU y solo funciona en escritorio; la resolucion se limita a 256x256 o 320x320 con 12 o 20 pasos, inferior a los 512x512 de la comparacion de escritorio.
+- El modelo solo acepta prompts en ingles.
+- Licencia CreativeML OpenRAIL-M: permite uso comercial con restricciones de uso (prohibiciones de uso danino y obligacion de compartir la licencia en derivados); conviene revisar los terminos antes de produccion.
+- Riesgo de sesgos y alucinacion visual propio de los modelos de difusion de la familia SD 1.5; no hay evaluaciones de sesgo publicadas en esta ficha.
+- El repositorio ocupa 10,3 GB en total, aunque cada descarga individual sea menor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/jamescaden/DudZ-DreamShaper-8
-- Modelo base DreamShaper 8 de Lykon: https://huggingface.co/Lykon/dreamshaper-8
-- Licencia CreativeML OpenRAIL-M: https://huggingface.co/jamescaden/DudZ-DreamShaper-8/blob/main/LICENSE.txt
-- Checksums SHA-256 de los archivos (incluidos en la model card):
-  - `053b88cc69dde58225502bfbc5c7656481ba0306eafba6d0b7b011e2048e1d72  DreamShaper8-exact.dzphoto`
-  - `7af0fc83f911be0c8fb1c38e574c4ff8ef1bb0f7919497d19deb452ca80bbe97  DreamShaper8-small.dzphoto`
+- Modelo en Hugging Face: https://huggingface.co/jamescaden/DudZ-DreamShaper-8
+- Demo en navegador (Space): https://huggingface.co/spaces/jamescaden/DudZ-DreamShaper-8
+- Modelo base: https://huggingface.co/Lykon/dreamshaper-8
+- GGUF Q8_0: https://huggingface.co/jamescaden/DudZ-DreamShaper-8/resolve/main/DudZ-DreamShaper-8-Q8_0.gguf?download=true
+- GGUF F16: https://huggingface.co/jamescaden/DudZ-DreamShaper-8/resolve/main/DudZ-DreamShaper-8-F16.gguf?download=true
+- Small (.dzphoto): https://huggingface.co/jamescaden/DudZ-DreamShaper-8/resolve/main/DreamShaper8-small.dzphoto?download=true
+- Exact (.dzphoto): https://huggingface.co/jamescaden/DudZ-DreamShaper-8/resolve/main/DreamShaper8-exact.dzphoto?download=true
+- DudZ Photo Reader 1.0: https://huggingface.co/jamescaden/DudZ-DreamShaper-8/resolve/main/DudZ-Photo-Reader-1.0.zip?download=true
+- Hashes SHA-256: https://huggingface.co/jamescaden/DudZ-DreamShaper-8/blob/main/SHA256SUMS.txt
+- Ejemplos comparativos (prompts y semillas): https://huggingface.co/jamescaden/DudZ-DreamShaper-8/blob/main/examples/examples.json
+- Kestrel One 0.3.0 (incluye DreamShaper Small): https://huggingface.co/jamescaden/DudZ-Kestrel-One-0.3.0
+- PyTorch con CUDA: https://pytorch.org/get-started/locally/

@@ -2,102 +2,89 @@
 
 ## Resumen
 
-X-Tree-WebArena-7B-GGUF es la version cuantizada en formato GGUF del modelo sitao/X-Tree-WebArena-7B, un modelo de lenguaje de 7.615.616.512 parametros (~7,6B) especializado en tareas de agente web y entrenado con tecnicas de aprendizaje por refuerzo (GRPO y offline RL) sobre el conjunto de datos X-Tree y el entorno WebArena. La cuantizacion la ha realizado mradermacher, un autor conocido por publicar versiones GGUF de modelos open source para su uso en herramientas como llama.cpp u Ollama.
+X-Tree-WebArena-7B-GGUF es la version cuantizada en formato GGUF del modelo sitao/X-Tree-WebArena-7B, un modelo de lenguaje de 7.615.616.512 parametros (~7,6 mil millones) especializado en tareas de agente web, desarrollado por el usuario sitao y cuantizado por mradermacher. El modelo esta entrenado con tecnicas de aprendizaje por refuerzo (GRPO y offline RL) sobre el dataset sitao/X-Tree para operar en entornos WebArena, un benchmark de navegacion web automatizada.
 
-El modelo original esta disenado para actuar como agente en entornos web: navegar, interpretar paginas, ejecutar acciones y resolver tareas multi-paso dentro de WebArena, un benchmark de agentes web. Su relevancia radica en que ofrece una alternativa de 7B parametros, con licencia Apache 2.0, orientada especificamente a automatizacion de navegacion web y agentes interactivos, un nicho donde la mayoria de modelos generalistas rinden peor sin ajuste especifico.
-
-La ficha se centra en la version GGUF distribuida por mradermacher, que incluye cuantizaciones desde Q2_K (3,1 GB) hasta f16 (15,3 GB), lo que permite desplegar el modelo en hardware de consumo. El modelo base es de sitao y esta disponible por separado en Hugging Face.
+Este repositorio proporciona cuantizaciones estaticas en GGUF del modelo base, lo que permite ejecutarlo en hardware de consumo mediante llama.cpp y herramientas compatibles. Es relevante porque facilita el despliegue local de un agente web especializado sin necesidad de GPUs de datacenter, con opciones desde 3,1 GB (Q2_K) hasta 15,3 GB (f16). La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base transformer de 7B, detalles no publicados en la informacion disponible) |
+| Arquitectura | Transformer (no se detalla variante especifica; no disponible) |
 | Parametros totales | 7.615.616.512 (~7,6B) |
-| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q3_K_S, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (a partir del modelo base en formato transformers/safetensors) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base sitao/X-Tree-WebArena-7B mas alla de que es un modelo de 7,6B parametros compatible con la libreria transformers. Las etiquetas del repositorio indican que se trata de un modelo entrenado con aprendizaje por refuerzo, concretamente GRPO (Group Relative Policy Optimization) y offline RL, sobre el dataset sitao/X-Tree y en el contexto del benchmark WebArena. El pipeline declarado en el Hub es "reinforcement-learning".
+El modelo base sitao/X-Tree-WebArena-7B es un transformer de ~7,6B de parametros afinado mediante tecnicas de reinforcement learning: GRPO (Group Relative Policy Optimization) y offline RL, segun las etiquetas del repositorio. El pipeline declarado en Hugging Face es "reinforcement-learning", y el dataset de entrenamiento es sitao/X-Tree. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases adicionales de SFT o DPO.
 
-El objetivo del entrenamiento es convertir un modelo base de 7B en un agente web capaz de ejecutar tareas en entornos WebArena. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de SFT, DPO o RLHF adicionales. Tampoco se documentan innovaciones tecnicas concretas (decodificacion especulativa, atencion lineal, etc.) en la informacion proporcionada.
-
-La version GGUF de mradermacher es una cuantizacion estatica del modelo base (quantize_version 2, output_tensor_quantised 1, convert_type hf). El autor indica que las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de publicar la model card.
+La especializacion del modelo es el rol de agente web en el entorno WebArena, lo que implica capacidad para interpretar observaciones del entorno (paginas web, DOM) y emitir acciones. No se detallan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal en la informacion disponible.
 
 ## Capacidades
 
 - Generacion de texto en ingles orientada a tareas de agente.
-- Ejecucion de tareas de navegacion web en el entorno WebArena (según el entrenamiento declarado con GRPO y offline RL).
-- Razonamiento multi-paso para completar objetivos dentro de entornos web simulados.
-- Capacidad de agente interactivo: interpretar observaciones del entorno y emitir acciones.
-- Soporte de conversacion multi-turno (tag "conversational" en el Hub).
+- Interaccion con entornos web simulados (WebArena): interpretacion de observaciones y emision de acciones.
+- Razonamiento multi-paso para completar tareas de navegacion web.
+- Entrenamiento con RL (GRPO y offline RL) para optimizar politicas de actuacion en entornos web.
+- Capacidad conversacional (tag "conversational").
 - Compatibilidad con endpoints (tag "endpoints_compatible").
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo de razonamiento explicito en la informacion disponible.
-- Capacidades multilingues: solo ingles segun el campo language.
+- No se documentan capacidades de vision, audio, tool calling generico ni modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de tareas web repetitivas: el modelo puede actuar como agente que navega, rellena formularios y extrae informacion en entornos WebArena, aprovechando su entrenamiento especifico con GRPO sobre ese benchmark.
-- Evaluacion de agentes web en investigacion: util como baseline de 7B para comparar tecnicas de RL (GRPO, offline RL) en tareas de navegacion web dentro de WebArena.
-- Prototipado de asistentes de navegacion en local: al estar disponible en GGUF, se puede ejecutar con llama.cpp u Ollama en una estacion de trabajo para probar flujos de agente web sin depender de APIs externas.
-- Integracion en pipelines de evaluacion automatica: el modelo puede generar trayectorias de accion sobre entornos web simulados para medir tasas de exito en tareas de WebArena.
-- Fine-tuning posterior en dominios web especificos: al ser Apache 2.0 y estar disponible en transformers, sirve como punto de partida para ajustar un agente a un sitio o flujo concreto.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q4_K_S (4,6 GB) o Q3_K_M (3,9 GB) permiten ejecutar el modelo en GPUs de consumo para tareas de agente web de baja latencia.
-- Investigacion sobre offline RL en agentes: el modelo documenta el uso de offline RL y GRPO, por lo que puede servir como referencia reproducible en experimentos de RL para agentes.
+- Automatizacion de tareas web en entornos controlados: el modelo puede actuar como agente en instancias de WebArena para tareas como busqueda de productos, gestion de formularios o navegacion multi-paso, aprovechando su entrenamiento especifico con RL sobre ese entorno.
+- Evaluacion de politicas de agentes web: util como baseline cuantizado para comparar estrategias de RL en investigacion sobre agentes web, ejecutandose localmente en GPUs de consumo.
+- Prototipado de asistentes de navegacion: integrable en pipelines que requieran un agente ligero (~4-5 GB en Q4_K_M) para tareas de interaccion web en ingles.
+- Investigacion en offline RL aplicado a agentes: el modelo sirve como punto de partida para experimentos de fine-tuning con GRPO sobre nuevos entornos o datasets.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K (3,1 GB) y Q3_K_S (3,6 GB) permiten ejecutar el modelo en equipos con 6-8 GB de VRAM o incluso CPU, para pruebas de concepto de agentes web.
+- Generacion de trayectorias sinteticas: el modelo puede generar secuencias de acciones sobre entornos web simulados para aumentar datasets de entrenamiento de otros agentes.
+- Integracion en pipelines de evaluacion automatizada: mediante llama.cpp o servidores compatibles con GGUF, se puede desplegar como servicio para evaluar tareas web de forma reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de la version GGUF no incluye metricas de WebArena, MMLU, HumanEval ni de ningun otro benchmark, ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin overhead de contexto):
-  - Q2_K (3,1 GB): ~4 GB de VRAM.
-  - Q3_K_M (3,9 GB): ~5 GB de VRAM.
-  - Q4_K_S (4,6 GB): ~6 GB de VRAM.
-  - Q6_K (6,4 GB): ~8 GB de VRAM.
-  - Q8_0 (8,2 GB): ~10 GB de VRAM.
-  - f16 (15,3 GB): ~16 GB de VRAM.
-- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_S/Q6_K; RTX 4090 o A100/H100 para f16 y para mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas con 8-12 GB para cuantizaciones Q4_K_S o Q6_K; Q2_K y Q3_K_M caben en GPUs de 6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base (transformers) puede servirse con vLLM o TGI si se usa el formato original.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~3,1 GB; Q3_K_S ~3,6 GB; Q4_K_S ~4,6 GB; Q4_K_M ~4,8 GB; Q5_K_M ~5,5 GB; Q6_K ~6,4 GB; Q8_0 ~8,2 GB; f16 ~15,3 GB (mas overhead de contexto KV).
+- GPU recomendadas: para Q4_K_M, GPUs consumer como RTX 3060 12 GB, RTX 4060 Ti 16 GB o RTX 4090; para f16, A100/H100 o GPUs con 24 GB o mas.
+- Cabe en consumer GPU: si, en cuantizaciones Q2_K a Q6_K en GPUs de 8-12 GB; Q8_0 requiere ~10-12 GB; f16 requiere ~16-24 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF y endpoints compatibles (tag "endpoints_compatible").
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo en la informacion proporcionada, por lo que no es posible una comparativa cuantitativa fiable. A modo orientativo, se comparan caracteristicas estructurales con alternativas de la misma categoria (modelos de ~7B para agentes web o agentes generales):
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| X-Tree-WebArena-7B-GGUF (este) | ~7,6B | no disponible | Apache 2.0 | GGUF | Entrenado con GRPO/offline RL sobre WebArena |
-| sitao/X-Tree-WebArena-7B (base) | ~7,6B | no disponible | Apache 2.0 | transformers/safetensors | Version original sin cuantizar |
-| Otros agentes web de ~7B | no disponible | no disponible | variable | variable | No se dispone de datos comparativos en la informacion |
+| X-Tree-WebArena-7B-GGUF | ~7,6B | No disponible | Agente web (WebArena) | Apache 2.0 | GGUF en HF |
+| sitao/X-Tree-WebArena-7B | ~7,6B | No disponible | Agente web (WebArena) | Apache 2.0 | Pesos transformers en HF |
+| Alternativas generalistas de 7B para agentes web | No disponible | No disponible | Generalista | Variable | No disponible |
 
-No se han encontrado en la informacion proporcionada modelos comparables con metricas publicadas que permitan una comparativa de rendimiento.
+No se dispone de datos de rendimiento comparativo ni de modelos directamente comparables documentados en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al estar entrenado solo en ingles y sobre WebArena, puede presentar sesgos hacia los dominios y tareas de ese benchmark.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como modelo de 7B entrenado con RL para agentes, puede generar acciones invalidas o interpretaciones erroneas del estado del entorno.
-- Limitaciones de contexto o idioma: solo ingles; la longitud de contexto no esta documentada, lo que impide planificar tareas que requieran ventanas largas.
-- Restricciones de licencia: Apache 2.0, permite uso comercial con atribucion y sin restricciones copyleft; no obstante, el modelo base y el dataset X-Tree deben verificarse por separado.
-- Caveats para produccion: la model card de la version GGUF no documenta el proceso de cuantizacion mas alla de los metadatos (quantize_version 2, output_tensor_quantised 1); no hay cuantizaciones imatrix/ponderadas disponibles segun el autor; el rendimiento del agente tras cuantizacion agresiva (Q2_K, Q3_K_M) puede degradarse de forma notable en tareas de decision multi-paso.
-- El modelo esta disenado para el entorno WebArena; su transferencia a sitios web reales no esta validada en la informacion disponible.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validacion comunitaria publicada.
+- El modelo solo soporta ingles; no hay soporte multilingue documentado.
+- La longitud de contexto no esta especificada, lo que dificulta planificar tareas con historiales largos de navegacion.
+- Es un modelo especializado en WebArena; su rendimiento fuera de ese entorno o en tareas generales no esta documentado y puede degradarse.
+- Riesgo de alucinacion en la generacion de acciones o interpretacion de paginas no vistas durante el entrenamiento.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar la calidad de las decisiones del agente; se recomienda Q4_K_M o superior para uso real.
+- No se documentan sesgos conocidos, pero al entrenarse solo en ingles y en un entorno web especifico, puede presentar sesgos hacia los patrones de WebArena.
+- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones del dataset sitao/X-Tree y del entorno WebArena para usos derivados.
+- No se dispone de informacion sobre tool calling generico ni capacidades de vision; no asumir estas funciones.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/X-Tree-WebArena-7B-GGUF
 - Modelo base: https://huggingface.co/sitao/X-Tree-WebArena-7B
 - Dataset: https://huggingface.co/datasets/sitao/X-Tree
-- Pagina de overview del autor para este modelo: https://hf.tst.eu/model#X-Tree-WebArena-7B-GGUF
-- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
-- Grafica de comparacion de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Empresa del autor de la cuantizacion: https://www.nethype.de/
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#X-Tree-WebArena-7B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

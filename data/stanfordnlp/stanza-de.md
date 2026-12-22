@@ -2,56 +2,48 @@
 
 ## Resumen
 
-Stanza-de es el paquete de modelos de procesamiento del lenguaje natural para aleman del proyecto Stanza, desarrollado por el Stanford NLP Group. No se trata de un unico modelo generativo, sino de una coleccion de modelos especializados que cubren la cadena completa de analisis linguistico: tokenizacion, segmentacion de frases, analisis morfologico (POS y rasgos), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas (NER). El repositorio se publica a traves de la libreria Stanza y se etiqueta en Hugging Face como `token-classification`.
+Stanza-de es el paquete de modelos de análisis lingüístico de Stanza para el idioma alemán, desarrollado por el Stanford NLP Group. No es un modelo generativo único, sino un conjunto de modelos de etiquetado de tokens (token classification) que cubren el pipeline completo de procesamiento del lenguaje natural: tokenización, análisis morfológico, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades nombradas (NER). El paquete se distribuye como repositorio de la librería Stanza con licencia Apache 2.0 y está especializado exclusivamente en alemán.
 
-Su relevancia radica en que ofrece un pipeline linguistico completo y listo para produccion para el aleman, con pesos entrenados sobre treebanks de referencia (entre ellos el German UD, dependiendo de la version del paquete) y con una licencia permisiva Apache 2.0 que facilita su integracion en productos comerciales. El repositorio, de aproximadamente 36,7 GB, agrupa todos los modelos y recursos auxiliares del idioma, incluyendo el diccionario de lematizacion.
-
-La version documentada en esta ficha es la 1.16.0 (tag `v1.16.0`), con actualizacion del repositorio en diciembre de 2026. Esta ficha describe el paquete tal como se distribuye desde Hugging Face y la libreria Stanza.
+Su relevancia radica en que ofrece un pipeline de análisis sintáctico y morfológico de referencia para alemán, mantenido y versionado (v1.16.0), que puede ejecutarse de forma local sin necesidad de GPU de gran tamaño. El repositorio ocupa 40,1 GB, lo que refleja la inclusión de múltiples modelos y recursos auxiliares (incluido un diccionario de lematización derivado de Wiktionary alemán).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales (BiLSTM/transformer segun componente) para tokenizacion, POS, lemas, dependencias y NER |
-| Parametros totales | no disponible (repositorio agregado de multiples modelos; 36,7 GB en total) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa documentos por frases; sin ventana fija documentada) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | aleman (de) |
-| Licencia | Apache 2.0 (el diccionario de lemas incorpora entradas de Wiktionary bajo CC BY-SA 4.0) |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
-| Version | 1.16.0 |
-| Libreria | stanza |
-| Pipeline HF | token-classification |
+| Arquitectura | No disponible (conjunto de modelos de token classification basados en redes neuronales; la model card no detalla la arquitectura interna) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Alemán (de) |
+| Licencia | Apache 2.0 (con componentes derivados de Wiktionary alemán bajo CC BY-SA 4.0) |
+| Formato de pesos | Pesos de la librería Stanza (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que encadena varios modelos neuronales especializados. Para el aleman, el paquete incluye un tokenizador y segmentador de frases, un etiquetador morfologico (UPOS, rasgos y lemas), un parser de dependencias y un reconocimiento de entidades. Historicamente Stanza emplea redes BiLSTM con embeddings contextuales, aunque las versiones recientes incorporan componentes basados en transformers. No se detalla en la informacion disponible la composicion exacta de cada componente para esta version.
+La model card no proporciona detalles sobre la arquitectura interna, el número de parámetros ni los datos de entrenamiento de los modelos que componen el paquete. Stanza se describe como una colección de herramientas de análisis lingüístico que abarca desde texto crudo hasta análisis sintáctico y reconocimiento de entidades, con modelos "state-of-the-art" para los idiomas soportados. El paquete está etiquetado como `token-classification` y se distribuye a través de la librería Stanza.
 
-El entrenamiento se realiza sobre treebanks anotados, tipicamente del Universal Dependencies para el aleman, ademas de corpus especificos para NER y para la lematizacion. El diccionario del lematizador aleman incorpora entradas derivadas de Wiktionary en aleman, con modificaciones documentadas en la pagina de modelos combinados de Stanza. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni sobre el uso de RLHF o DPO, ya que no son procedimientos habituales en este tipo de modelos de etiquetado.
-
-La innovacion principal del paquete es la integracion de toda la cadena de analisis en una unica API coherente, con modelos optimizados para CPU y GPU, y con la posibilidad de procesar texto en bruto directamente. La version 1.16.0 corresponde a una actualizacion de mantenimiento del repositorio.
+Como dato relevante de entrenamiento y recursos, el lematizador alemán incorpora entradas derivadas del Wiktionary alemán, licenciadas bajo CC BY-SA 4.0, con las modificaciones documentadas en la web de Stanza. La versión del modelo es la 1.16.0 (tag v1.16.0).
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de frases en aleman.
-- Etiquetado morfologico: categorias gramaticales (UPOS), rasgos morfologicos y lematizacion.
-- Analisis sintactico de dependencias (parseo de constituyentes y dependencias segun el modelo incluido).
-- Reconocimiento de entidades nombradas (personas, organizaciones, lugares, etc.).
-- Procesamiento de texto en bruto sin necesidad de preprocesado manual.
-- Soporte multilingue limitado al aleman en este paquete.
-- No incluye generacion de texto, razonamiento, codigo ni capacidades multimodales.
-- No soporta tool calling ni razonamiento multi-paso; es un modelo de etiquetado y analisis.
+- Tokenización de texto en alemán.
+- Análisis morfológico y etiquetado de partes de la oración (POS tagging).
+- Lematización, con diccionario auxiliar derivado de Wiktionary alemán.
+- Análisis de dependencias sintácticas.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto crudo a análisis lingüístico completo dentro del pipeline de Stanza.
+- Soporte exclusivo para alemán; no se indican capacidades multilingües en este paquete.
+- No se documentan capacidades de generación de texto, tool calling, agentes, visión ni audio.
 
 ## Casos de uso
 
-- Preprocesado linguistico para pipelines de NLP: usar el paquete para tokenizar, lematizar y etiquetar POS antes de alimentar modelos de clasificacion o busqueda, aprovechando que cubre toda la cadena en una sola API.
-- Extraccion de entidades en documentos alemanes: aplicar el componente NER para identificar personas, organizaciones y lugares en contratos, noticias o informes, con etiquetas listas para indexar.
-- Analisis sintactico para sistemas de extraccion de relaciones: el parseo de dependencias permite construir arboles que alimentan reglas o modelos de extraccion de relaciones en dominios como legal o financiero.
-- Normalizacion y lematizacion para motores de busqueda en aleman: reducir variantes morfologicas a lemas mejora la recuperacion en indices Elasticsearch o Solr.
-- Enriquecimiento de corpus para investigacion linguistica: anotar grandes volumenes de texto aleman con POS, lemas y dependencias para estudios de linguistica de corpus.
-- Moderacion y analisis de contenido en plataformas: identificar entidades y estructura gramatical en comentarios o resenas en aleman para clasificacion posterior.
-- Construccion de datasets de entrenamiento: generar anotaciones automaticas que sirvan como punto de partida para etiquetado manual o para destilacion en modelos mas pequenos.
+- Análisis sintáctico de corpus en alemán: el pipeline permite obtener árboles de dependencias y etiquetas POS para investigaciones lingüísticas o construcción de corpus anotados.
+- Extracción de entidades nombradas en documentos alemanes: útil para indexar nombres de personas, organizaciones y lugares en bases documentales.
+- Normalización y lematización para motores de búsqueda: reducir formas flexivas del alemán a su lema mejora la recuperación de información.
+- Preprocesamiento para pipelines de NLP downstream: tokenización y POS tagging como paso previo a clasificación de texto o análisis de sentimiento en alemán.
+- Anotación automática de datos para entrenamiento: generar etiquetas morfosintácticas preliminares que luego se revisan manualmente.
+- Análisis de textos legales o administrativos en alemán: segmentación y análisis gramatical para tareas de extracción estructurada.
 
 ## Benchmarks y rendimiento
 
@@ -59,39 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El paquete completo ocupa unos 36,7 GB en disco, aunque en la practica solo se descargan los componentes necesarios para el idioma y la tarea.
-- Inferencia en CPU viable para lotes moderados; Stanza esta optimizado para ejecucion en CPU.
-- GPU opcional: acelera el procesamiento por lotes en tarjetas consumer como RTX 3060 o superiores; no requiere VRAM elevada porque los modelos individuales son de tamano moderado.
-- Despliegue mediante la libreria Stanza (Python) y su API de pipeline; no esta pensado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
-- Throughput y latencia no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio (40,1 GB) incluye múltiples componentes y recursos, no solo pesos de inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; los modelos de token classification de Stanza suelen ejecutarse en CPU, pero no se confirma en la información disponible.
+- Opciones de despliegue: librería Stanza (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Stanza-de | Aleman | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face y libreria Stanza |
-| spaCy (modelos de aleman) | Aleman | Tokenizacion, POS, lemas, dependencias, NER | MIT (modelos) | pip y GitHub |
-| Trankit | Multilingue (incluye aleman) | Pipeline completo UD | MIT | GitHub |
-| UDPipe | Multilingue | Tokenizacion, POS, lemas, dependencias | Modelos con licencias variables | GitHub y web |
+| Stanza-de (este modelo) | Alemán | Pipeline lingüístico completo (tokenización, POS, lematización, dependencias, NER) | Apache 2.0 (+ CC BY-SA 4.0 en componentes Wiktionary) | Hugging Face / librería Stanza |
+| Modelos spaCy para alemán | Alemán | Pipeline lingüístico (tokenización, POS, dependencias, NER) | MIT / según modelo | Librería spaCy |
+| Modelos de NER alemanes en Hugging Face (p. ej. basados en XLM-R) | Alemán | NER | Variable según modelo | Hugging Face |
 
-No se dispone de datos comparativos de rendimiento entre estas herramientas en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Solo cubre el aleman; no es un modelo multilingue ni generativo.
-- El rendimiento depende del dominio: los treebanks de entrenamiento suelen ser de texto periodistico o literario, por lo que el rendimiento puede degradarse en jerga tecnica o texto informal.
-- Riesgo de errores en la lematizacion de palabras compuestas o neologismos no presentes en el diccionario.
-- El diccionario de lemas incorpora contenido de Wiktionary bajo CC BY-SA 4.0; si se redistribuyen esos datos hay que respetar la atribucion y el share-alike de esa parte.
-- La licencia Apache 2.0 del resto del paquete permite uso comercial, pero conviene revisar la combinacion con la parte CC BY-SA.
-- No apto para generacion de texto, resumen, traduccion ni tareas que requieran comprension semantica profunda.
-- El repositorio es grande (36,7 GB); conviene descargar solo los componentes necesarios para evitar costes de almacenamiento.
+- El paquete está especializado únicamente en alemán; no cubre otros idiomas.
+- No se documentan sesgos conocidos ni tasas de alucinación, pero al tratarse de modelos de etiquetado, los errores se manifiestan como etiquetas incorrectas, no como texto generado.
+- La licencia Apache 2.0 permite uso comercial, pero los componentes del lematizador derivados de Wiktionary alemán están bajo CC BY-SA 4.0, lo que impone obligaciones de atribución y compartición bajo la misma licencia para esas entradas.
+- El tamaño del repositorio (40,1 GB) puede ser elevado para entornos con almacenamiento limitado.
+- No se especifican requisitos de hardware ni latencias, por lo que el dimensionamiento en producción debe validarse empíricamente.
+- La model card no detalla la arquitectura ni los datos de entrenamiento, lo que limita la evaluación técnica en profundidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-de
 - Web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Modelos combinados (diccionario aleman): https://stanfordnlp.github.io/stanza/combined_models.html#german-wiktionary
-- Entradas de lemas de Wiktionary convertidas: https://github.com/stanfordnlp/handparsed-treebank/tree/master/german-lemmas-wiki
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Descripción de modelos combinados y Wiktionary alemán: https://stanfordnlp.github.io/stanza/combined_models.html#german-wiktionary
+- Entradas convertidas de lemas alemanes: https://github.com/stanfordnlp/handparsed-treebank/tree/master/german-lemmas-wiki
+- Wiktionary alemán: https://de.wiktionary.org/
 - Licencia CC BY-SA 4.0: https://creativecommons.org/licenses/by-sa/4.0/
-- Wiktionary en aleman: https://de.wiktionary.org/

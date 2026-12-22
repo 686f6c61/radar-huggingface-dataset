@@ -1,92 +1,97 @@
 # Luminia-productions/AETHOS-Cerberus-4B-Oracle-v3.3-GGUF
 
 ## Resumen
+AETHOS Cerberus-4B Oracle v3.3 (GGUF) es un modelo de generacion de texto de 4.205.751.296 parametros desarrollado por Luminia Privacy Labs (Luminia-productions) y publicado en Hugging Face bajo licencia Apache 2.0. Se presenta como el "organo subconsciente" de una arquitectura propietaria denominada AETHOS Bicameral Brain-Mimicry, pensada para ejecutarse como sidecar siempre activo junto a un modelo estratega de mayor tamano (por ejemplo, Shogun-20B-Apex v2.0 o Cerberus-35B Shogun v3.3) en GPUs de 6 GB de VRAM.
 
-AETHOS Cerberus-4B Oracle v3.3 es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,2B) distribuido en formato GGUF cuantizado a Q8_0 por Luminia Privacy Labs, un laboratorio centrado en privacidad y ciberseguridad. El modelo está diseñado como un componente auxiliar ("sidecar") de la arquitectura propietaria AETHOS Bicameral Brain-Mimicry, donde actúa como un "órgano neuroendocrino y de curiosidad epistémica" que monitoriza trazas de herramientas de un modelo principal y emite señales compactas para detectar lagunas de conocimiento, romper bucles de razonamiento repetitivos y guiar hacia un análisis de causa raíz más profundo.
+Su propuesta de valor se centra en el ambito de la ciberseguridad y el enrutamiento de herramientas: escanea trazas multi-paso, detecta puntos ciegos, comprime logs extensos en handoffs estructurados y emite senales de "curiosidad epistemica" para romper bucles de razonamiento. La distribucion analizada es un unico archivo GGUF en cuantizacion Q8_0 de 4,48 GB, con soporte declarado para ingles, neerlandes y frances.
 
-El modelo se presenta como un componente de baja latencia pensado para ejecutarse localmente junto a modelos estrategas de mayor tamaño (como Shogun-20B-Apex o Cerberus-35B), con un enfoque declarado en ciberseguridad, triaje JSON estricto y enrutamiento rápido. Su relevancia actual radica en la propuesta de separar el razonamiento estratégico de la monitorización epistémica en arquitecturas multiagente, aunque la información pública disponible sobre el modelo es muy limitada y no se han publicado resultados de benchmarks independientes.
+El modelo se publica como Research Preview experimental: la propia model card advierte de que los pesos abiertos son builds de evaluacion local, mientras que los modelos flagship de produccion (AETHOS Forge-27B y el stack PALAMEDES completo) no se liberan publicamente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (no se detalla la variante concreta); pesos con "Null-Space Orthogonal Cortex-Oracle" según el autor |
-| Parámetros totales | 4.205.751.296 (≈4,2B) |
-| Parámetros activos | No disponible (no se describe como MoE) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de `llama-server` usa `-c 16384` |
-| Tipos de cuantización | Q8_0 (distribución principal); no se indica disponibilidad de otras cuantizaciones |
-| Idiomas soportados | Inglés (en), neerlandés (nl), francés (fr) |
+| Arquitectura | No disponible (la model card no detalla la arquitectura interna; se describe como parte de la arquitectura propietaria AETHOS Bicameral Brain-Mimicry) |
+| Parametros totales | 4.205.751.296 |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible como spec oficial; el ejemplo de lanzamiento usa `-c 16384` |
+| Tipos de cuantizacion | Q8_0 (unico archivo publicado en este repo, 0% Q4) |
+| Idiomas soportados | Ingles (en), neerlandes (nl), frances (fr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Formato de pesos | GGUF (archivo `aethos-cerberus-4b-v331-neuro-oracle-Q8_0.gguf`, 4,48 GB) |
 
 ## Arquitectura y entrenamiento
+La informacion disponible no especifica la arquitectura interna del modelo (transformer, MoE, hibrida u otra), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card lo describe funcionalmente como un "organo subconsciente" dentro de una arquitectura propietaria de "mimetismo cerebral bicameral" denominada AETHOS, disenada para operar en paralelo a un modelo estratega de mayor escala.
 
-La model card describe un entrenamiento en precisión 16-bit BF16 con pesos denominados "Null-Space Orthogonal Cortex-Oracle", con métricas declaradas de `erank/r = 0.78` y `orth_leak < 5e-8`, junto con una calibración estricta de triaje JSON y enrutamiento rápido sub-segundo. No se especifica la arquitectura base del transformer (número de capas, dimensiones de atención, tipo de atención) ni el número de tokens de entrenamiento, la composición del dataset o si se aplicaron técnicas de RLHF o DPO.
-
-La innovación técnica destacada por el autor es su papel dentro de la pila AETHOS: el modelo emite señales estructuradas como `[PALAMEDES_CURIOSITY_IMPULSE]`, `[EPISTEMIC-GAP]` y señales de homeostasis, diseñadas para operar como pulsos compactos que no inflan el contexto del modelo principal. No hay documentación pública sobre la metodología de evaluación ni sobre cómo se calibraron estas señales.
+Las innovaciones tecnicas destacadas por el autor son de caracter funcional mas que arquitectonico: homeostasis neuro-endocrina simulada, impulsos de curiosidad epistemica que emiten etiquetas como `[PALAMEDES_CURIOSITY_IMPULSE]` y `[EPISTEMIC-GAP]`, compresion sin perdida de logs extensos en handoffs ancorados por hash, higiene frente a inyeccion de prompts y enrutamiento canonico de herramientas. El autor afirma que los checkpoints se han construido en "linaje de precision completa (0% Q4)", aunque no aporta detalles del proceso de entrenamiento.
 
 ## Capacidades
-
-- Generación de texto conversacional en inglés, neerlandés y francés.
-- Monitorización de trazas multi-paso de herramientas y emisión de señales de curiosidad epistémica y lagunas de conocimiento.
-- Detección de casos límite no explorados (archivos, endpoints) en flujos de análisis.
-- Ruptura de bucles de razonamiento repetitivos mediante señales de homeostasis.
-- Triaje JSON estricto y enrutamiento rápido (sub-segundo según el autor).
-- Integración como componente auxiliar de modelos estrategas de mayor tamaño en arquitecturas multiagente.
-- Enfoque declarado en ciberseguridad.
-- Soporte de tool calling: no se detalla explícitamente en la información disponible.
-- Capacidades de visión, audio o modo de razonamiento extendido: no disponibles.
+- Generacion de texto conversacional en ingles, neerlandes y frances.
+- Enrutamiento de herramientas (tool routing): mapea peticiones ambiguas multi-herramienta a esquemas canonicos.
+- Analisis de trazas multi-paso de agentes para detectar puntos ciegos, archivos o endpoints no explorados e hipotesis estancadas.
+- Emision de senales estructuradas de curiosidad epistemica y pivote lateral para evitar bucles de razonamiento de horizonte largo.
+- Compresion de salidas de compilador, trazas de CI y volcados de depuracion multi-archivo en handoffs estructurados con anclaje por hash.
+- Higiene frente a inyeccion de prompts en logs y diffs no confiables.
+- Generacion de resumenes de triaje de nivel ejecutivo.
+- Razonamiento criptografico y matematico (segun evaluaciones propias del autor).
+- Verificacion con solvers Z3/SMT y algebra lineal cuantica (segun evaluaciones propias del autor).
+- Cumplimiento estricto de esquemas JSON de seguridad (segun evaluaciones propias del autor).
+- No se menciona soporte de vision, audio ni modo de razonamiento explicito con etiquetas think.
 
 ## Casos de uso
-
-- Triaje de alertas de seguridad: el modelo puede recibir trazas de herramientas de análisis y emitir señales JSON compactas que prioricen endpoints o archivos sospechosos, aprovechando su calibración declarada en triaje JSON estricto.
-- Monitor auxiliar en pipelines de agentes: ejecutándose en paralelo a un modelo estratega (por ejemplo, Shogun-20B-Apex), detecta lagunas epistémicas y sugiere rutas de investigación adicionales sin consumir contexto del modelo principal.
-- Detección de bucles en razonamiento multi-paso: sus señales de homeostasis permiten interrumpir ciclos repetitivos en agentes que analizan logs o código, un problema común en tareas de depuración largas.
-- Asistente local de privacidad en equipos de borde: con 4,48 GB en Q8_0 y ejecución en GPU de 6 GB (RTX 3060 Laptop según el autor), es adecuado para entornos donde los datos no pueden salir del dispositivo.
-- Enrutamiento rápido de consultas: su latencia sub-segundo declarada lo hace apto para clasificar o dirigir peticiones hacia modelos mayores en una arquitectura bicameral.
-- Análisis de causa raíz asistido: combinado con un modelo estratega, puede señalar hipótesis no consideradas durante investigaciones de incidentes, actuando como una segunda opinión estructurada.
-- Soporte multilingüe en entornos europeos: cubre inglés, neerlandés y francés, útil para equipos de seguridad en Bélgica, Países Bajos o Francia.
+- Sidecar subconsciente en pipelines agenticos: ejecutado con `llama-server` en paralelo a un modelo estratega de 20B-35B, el modelo escanea las trazas del agente principal y emite senales de curiosidad o brechas epistemicas cuando detecta bucles o hipotesis estancadas, aprovechando su baja huella de 4,48 GB en Q8_0 para no competir por VRAM.
+- Auditoria de seguridad de codigo y configuraciones: el modelo puede procesar diffs, logs de autenticacion y trazas de API para resumir hallazgos y mapear peticiones a esquemas JSON estrictos, ambito donde el autor reporta 100% de acierto de esquema en su evaluacion interna.
+- Compresion de salidas de compilacion y CI: integrado en un pipeline de CI/CD, condensa volcados extensos de compilador y trazas de tests en handoffs estructurados que el modelo estratega consume sin inflar el contexto.
+- Triaje de alertas SOC: clasifica y resume alertas de seguridad en formato ejecutivo, filtrando payloads de inyeccion de prompts incrustados en logs no confiables antes de pasarlos a un modelo de mayor capacidad.
+- Enrutamiento de herramientas en asistentes conversacionales: en un asistente con decenas de herramientas registradas, desambigua peticiones del usuario y las traduce a llamadas canonicas, reduciendo errores de seleccion de herramienta.
+- Evaluacion local en entornos con privacidad estricta: al caber en GPUs de 6 GB y publicarse bajo Apache 2.0, permite desplegar un componente de analisis en estaciones de trabajo o portatiles sin enviar datos a APIs externas.
+- Generacion de resumenes de depuracion multi-archivo: durante sesiones de depuracion largas, el modelo mantiene un handoff comprimido y ancorado por hash de los archivos y hallazgos relevantes, facilitando el traspaso entre sesiones o entre agentes.
 
 ## Benchmarks y rendimiento
+Los unicos datos disponibles son evaluaciones internas del autor, ejecutadas con `temp=0.0` y `pass@1` sobre un conjunto deterministico de 40 tareas held-out. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
-No se han publicado resultados de benchmarks en la información disponible.
+| Tarea (evaluacion propia del autor) | Resultado |
+|---|---|
+| Precision de esquema JSON de seguridad estricto | 100% (3/3) |
+| Matematicas criptograficas | 80% (4/5) |
+| Verificacion con solver Z3/SMT | 67% (2/3) |
+| Algebra lineal cuantica | 60% (6/10) |
+| Salidas vacias o con fuga en 40 tareas deterministas | 0 |
 
 ## Requisitos de hardware
-
-- VRAM estimada: aproximadamente 4,48 GB para la cuantización Q8_0 distribuida.
-- GPU recomendadas: el autor indica que cabe en cualquier GPU de 6 GB, con un ejemplo de más de 100 tok/s en una RTX 3060 Laptop GPU.
-- Compatibilidad con GPU de consumo: sí, en tarjetas de 6 GB o superiores (RTX 3060, RTX 4060, etc.).
-- Opciones de despliegue: `llama-server` (llama.cpp) con los parámetros `-ngl 99 -c 16384 -np 1 -ctk q8_0 -ctv q8_0 -fa on --jinja`; también es compatible con endpoints según los tags del Hub. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: más de 100 tok/s declarados en RTX 3060 Laptop GPU con Q8_0; latencia de enrutamiento sub-segundo según el autor. No hay mediciones independientes.
+- VRAM estimada: 4,48 GB para el archivo Q8_0 completo; el autor indica que cabe en cualquier GPU de 6 GB.
+- GPU recomendadas por el autor: RTX 3060 Laptop GPU de 6 GB, con rendimiento declarado de mas de 100 tokens/s.
+- Compatibilidad con GPU de consumo: si, en GPUs de 6 GB o superiores con `-ngl 99`.
+- Opciones de despliegue: `llama-server` (comando de ejemplo en la model card con `-ngl 99 -c 16384 -np 1 -ctk q8_0 -ctv q8_0 -fa on --jinja`); al ser GGUF, es compatible con llama.cpp y derivados como Ollama, aunque el autor solo documenta `llama-server`. La etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints tipo API.
+- Latencia y throughput: mas de 100 tokens/s declarados en RTX 3060 Laptop GPU de 6 GB; no se aportan mediciones de latencia.
+- SHA-256 del archivo: `a26675a6f549a989515f3cfcf617a9b16a5c1f1f3bf34c90d835500feeb90362`.
 
 ## Comparativa con modelos similares
+No se dispone de datos de benchmarks comparativos frente a modelos de la misma categoria en la informacion proporcionada. El autor menciona como modelos de su propia familia, no como alternativas directas, a AETHOS Shogun-20B-Apex v2.0 (MoE de 144 expertos, contexto nativo de 1M, 16,05 GiB en Q6_K) y AETHOS Cerberus-35B Shogun v3.3 (MoE de 256 expertos), ambos disenados como estrategas principales y no como sidecar de 4B. No hay comparativa disponible con modelos de 4B de otros fabricantes.
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. Como referencia estructural, se puede comparar con otros modelos de ~4B en GGUF:
-
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rol | Licencia |
 |---|---|---|---|---|
-| AETHOS Cerberus-4B Oracle v3.3 | ≈4,2B | No disponible | Apache 2.0 | GGUF en Hugging Face |
-| Alternativas de ~4B (p. ej., familias Qwen, Llama, Phi) | ≈3-4B | No disponible en esta ficha | Variable | GGUF en Hugging Face |
-
-La comparativa de rendimiento no está disponible porque el modelo no publica resultados de benchmarks.
+| AETHOS Cerberus-4B Oracle v3.3 (GGUF) | 4,2B | No disponible (ejemplo con 16K) | Sidecar subconsciente y enrutador | Apache 2.0 |
+| AETHOS Shogun-20B-Apex v2.0 | 20B (MoE, 144 expertos) | 1M nativo (segun autor) | Estratega autonomo de herramientas | No disponible en la informacion |
+| AETHOS Cerberus-35B Shogun v3.3 | 35B (MoE, 256 expertos) | 1M (segun autor) | Macro-estratega de seguridad y sistemas | No disponible en la informacion |
 
 ## Limitaciones y advertencias
-
-- No se han publicado benchmarks independientes; las afirmaciones de rendimiento (más de 100 tok/s, enrutamiento sub-segundo) provienen únicamente del autor.
-- El modelo está diseñado como componente auxiliar de una arquitectura propietaria (AETHOS); su uso aislado como modelo de propósito general no está documentado.
-- Cobertura lingüística limitada a inglés, neerlandés y francés; no hay soporte declarado de español.
-- No se especifica la longitud de contexto máxima real; el ejemplo de configuración usa 16.384 tokens, pero no se confirma como límite oficial.
-- Riesgo de alucinación no evaluado públicamente; las señales estructuradas que emite podrían ser incorrectas sin validación externa.
-- Sesgos conocidos: no disponibles.
-- Licencia Apache 2.0 permite uso comercial, pero la arquitectura y las señales propietarias asociadas pueden tener restricciones adicionales no documentadas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por la comunidad.
-- La fecha de creación (2026-12-19) y la escasa documentación sugieren un modelo reciente y poco probado en producción.
+- Build de Research Preview experimental: el propio autor advierte de que los pesos abiertos son para evaluacion local, computacion cientifica y ingenieria de seguridad autorizada, no para produccion sin validacion.
+- Los benchmarks reportados son internos, sobre 40 tareas deterministas y con `temp=0.0`; no hay evaluaciones independientes ni benchmarks estandar publicados.
+- Cobertura linguistica limitada a ingles, neerlandes y frances; no se declara soporte de espanol.
+- Longitud de contexto no especificada oficialmente; el ejemplo de despliegue usa 16384 tokens, por lo que no debe asumirse una ventana mayor sin verificacion.
+- Riesgo de alucinacion no cuantificado; las tareas de seguridad y criptografia requieren verificacion humana o con herramientas externas (el propio autor reporta solo 67% en verificacion Z3/SMT y 60% en algebra lineal cuantica).
+- La licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye como preview y el ecosistema asociado (SDK, harness, servicios) tiene condiciones propias que deben revisarse.
+- La model card incluye contenido promocional y referencias a servicios comerciales del autor; las afirmaciones de rendimiento no estan verificadas de forma independiente.
+- El modelo esta disenado para operar junto a un estratega mayor; su uso en solitario puede no ofrecer el comportamiento esperado en tareas complejas de razonamiento de horizonte largo.
+- No se documentan sesgos conocidos en la informacion disponible.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-4B-Oracle-v3.3-GGUF
-- Modelo insignia relacionado: https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF
-- Modelo relacionado: https://huggingface.co/Luminia-productions/AETHOS-Cerberus-35B-Shogun-v3.3-GGUF
-- SDK de Python: https://github.com/luminiaproductions-ai/luminia-sdk-python
-- Arnés de evaluación: https://github.com/luminiaproductions-ai/aethos-eval-harness
-- Sitio del autor: https://luminiaproductions.com
+- Modelo relacionado (estratega 20B): https://huggingface.co/Luminia-productions/AETHOS-Shogun-20B-Apex-GGUF
+- Modelo relacionado (estratega 35B): https://huggingface.co/Luminia-productions/AETHOS-Cerberus-35B-Shogun-v3.3-GGUF
+- SDK Python: https://github.com/luminiaproductions-ai/luminia-sdk-python
+- Harness de evaluacion: https://github.com/luminiaproductions-ai/aethos-eval-harness
+- Web del autor: https://luminiaproductions.com
+- Plataforma: https://platform.luminiaproductions.com
+- Contacto: https://luminiaproductions.com/contact/

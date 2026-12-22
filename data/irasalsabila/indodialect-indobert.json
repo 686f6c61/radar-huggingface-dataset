@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "irasalsabila/indodialect-indobert",
+  "slug": "irasalsabila-indodialect-indobert",
+  "author": "irasalsabila",
+  "url": "https://huggingface.co/irasalsabila/indodialect-indobert",
+  "created_at": "2026-12-21T14:12:26.000Z",
+  "updated_at": "2026-12-21T14:12:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "bert",
+    "text-classification",
+    "indonesian",
+    "dialect-identification",
+    "indodialect",
+    "id",
+    "license:apache-2.0",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 124450572,
+  "parameters_human": "124.5M",
+  "storage_bytes": 497825832,
+  "storage_human": "498 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

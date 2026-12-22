@@ -2,53 +2,48 @@
 
 ## Resumen
 
-Anti-Scam 1.5B es un ajuste fino (LoRA) del modelo Qwen2.5-1.5B-Instruct de Alibaba, desarrollado por el usuario aa-adnane y publicado en Hugging Face en formato GGUF Q8_0. Su proposito es actuar como asistente local para usuarios no tecnicos que necesitan evaluar si un mensaje, correo o SMS es sospechoso, devolviendo siempre una respuesta estructurada en tres lineas: veredicto, explicacion y accion recomendada.
+anti-scam-qwen2.5-1.5b-gguf es un modelo de generacion de texto de 1.5B parametros publicado por el usuario aa-adnane, obtenido mediante un ajuste fino con LoRA (Unsloth) sobre Qwen2.5-1.5B-Instruct y distribuido en formato GGUF Q8_0. Su proposito concreto es clasificar mensajes, correos y textos sospechosos (phishing, estafas en marketplaces, avisos falsos de paqueterias) en ingles sencillo para usuarios no tecnicos.
 
-El modelo parte de la arquitectura transformer densa de Qwen2.5-1.5B-Instruct, con 1.500 millones de parametros y una ventana de contexto de 32.768 tokens (heredada del modelo base). Al estar cuantizado en Q8_0 y empaquetado para Ollama, su tamano en disco es de aproximadamente 1,65 GB, lo que permite ejecutarlo en portatiles y equipos de sobremesa sin GPU dedicada.
+El modelo responde siempre con una estructura fija de tres lineas (Verdict, Why, Action) y cuatro categorias cerradas: LIKELY SCAM, SUSPICIOUS — VERIFY FIRST, LOOKS LEGITIMATE y UNCLEAR / NOT A MESSAGE. Esta disenado para ejecutarse localmente con Ollama sin necesidad de Modelfile ni prompt de sistema, lo que reduce la friccion de despliegue en entornos de escritorio.
 
-Su relevancia radica en que demuestra un flujo de trabajo completo de ajuste ligero con Unsloth y despliegue local via Ollama para una tarea de seguridad cotidiana. No obstante, se trata de una prueba de concepto v1 entrenada con solo 40 ejemplos, por lo que su robustez en produccion es limitada.
+Su relevancia actual es limitada pero ilustrativa: demuestra el patron de especializar un modelo pequeno (1.5B) con un dataset minimo (212 ejemplos) y empaquetarlo en GGUF para inferencia local. Es un proof-of-concept, no un sistema de seguridad en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (modelo base) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-1.5B-Instruct) |
-| Tipos de cuantizacion | Q8_0 (GGUF) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-1.5B-Instruct) con adaptador LoRA fusionado |
+| Parametros totales | 1.5B (heredados del modelo base) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q8_0 (GGUF, ~1.53 GB) |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (repo de 4.9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura transformer densa de Qwen2.5-1.5B-Instruct, con 1.500 millones de parametros y atencion estandar. Sobre esta base se aplico un ajuste fino con LoRA de rango 16 y lora_alpha 16 mediante la libreria Unsloth, entrenando unicamente los tokens de respuesta (response tokens only). El dataset de entrenamiento consta de 40 ejemplos curados que cubren estafas, mensajes ambiguos y alertas legitimas (codigos 2FA, recordatorios, actualizaciones de entrega).
+El modelo parte de unsloth/Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parametros. Sobre el se aplico un ajuste fino con LoRA usando Unsloth, con 3 epocas y una tasa de aprendizaje de 2e-4. El dataset, denominado anti_scam_en_v3_1.jsonl, contiene 212 ejemplos que cubren estafas, fraude en marketplaces, mensajes sospechosos, alertas legitimas y entradas que no son mensajes. La mayoria de ejemplos no incluyen prompt de sistema, lo que explica que el modelo funcione sin SYSTEM prompt.
 
-La innovacion principal no es arquitectonica sino de producto: el autor define un formato de salida estricto de tres lineas (Verdict, Why, Action) que se impone mediante un system prompt incluido en el Modelfile. El modelo cuantizado se exporta a GGUF Q8_0 (aproximadamente 1,65 GB) para su ejecucion con Ollama. No se reporta uso de RLHF ni DPO.
+La innovacion practica es el formato de salida estricto de tres lineas y la incorporacion de un "marketplace scam patch" orientado a detectar fraudes de pago por adelantado con Interac e-Transfer y recogida por terceros. El resultado se cuantizo a GGUF Q8_0 (~1.53 GB) para su uso directo con Ollama.
 
 ## Capacidades
 
-- Clasificacion de mensajes sospechosos en tres niveles: LIKELY SCAM (High risk), SUSPICIOUS — VERIFY FIRST (Medium risk) y LOOKS LEGITIMATE (Low risk).
-- Generacion de texto conversacional en ingles con un formato de salida fijo de tres lineas.
-- Explicacion en lenguaje llano de por que un mensaje es sospechoso.
-- Recomendacion de una accion practica inmediata.
-- Deteccion de patrones comunes de phishing: enlaces sospechosos, solicitudes de pequenas tarifas, urgencia temporal, dominios falsos.
-- Reconocimiento de alertas legitimas como codigos 2FA, recordatorios y avisos de entrega.
-- Soporte de tool calling y function calling: no disponible.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun la model card.
-- Modo thinking, vision o audio: no disponible.
+- Generacion de texto en ingles con formato de salida fijo de tres lineas (Verdict, Why, Action).
+- Clasificacion de mensajes en cuatro categorias cerradas de riesgo.
+- Deteccion de phishing, estafas de paqueteria y fraude en marketplaces (incluido el patron de pago adelantado por Interac e-Transfer).
+- Explicacion en lenguaje llano y recomendacion de accion inmediata para usuarios no tecnicos.
+- Funcionamiento sin prompt de sistema ni Modelfile al invocarse con Ollama.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking.
 
 ## Casos de uso
 
-- Filtrado de correos de phishing para usuarios no tecnicos: el modelo recibe el cuerpo del correo y devuelve un veredicto con una explicacion en lenguaje llano y una accion recomendada, pensado para integrarse en un cliente de correo o un bot domestico.
-- Analisis de SMS sospechosos en el movil: al ejecutarse en local via Ollama, el usuario puede pegar un SMS recibido y obtener una evaluacion sin enviar el contenido a servicios en la nube.
-- Asistente de soporte en hogares y pequenas oficinas: un script local que envia mensajes recibidos al modelo y muestra el veredicto antes de que el usuario interactue con un enlace o pago.
-- Educacion y concienciacion en ciberseguridad: el formato fijo de tres lineas facilita mostrar ejemplos reales en talleres, con explicaciones breves y acciones claras.
-- Prototipado de filtros antiphishing en pipelines propios: al ser GGUF Q8_0 y estar bajo licencia Apache 2.0, puede incrustarse en scripts de Python que llamen a Ollama y clasifiquen lotes de mensajes.
-- Verificacion previa de alertas de entrega o pagos: el modelo distingue entre alertas legitimas (codigos 2FA, avisos de entrega) y solicitudes de pago fraudulentas, util para validar mensajes antes de actuar.
-- Demo educativa de ajuste fino con Unsloth: el repositorio sirve como plantilla reproducible para crear asistentes especializados de bajo coste sobre modelos Qwen2.5 pequenos.
+- Filtrado de mensajes sospechosos en escritorio: un usuario pega un SMS o correo en Ollama y obtiene un veredicto y una accion concreta en tres lineas, sin configuracion adicional.
+- Prototipo de asistente antiphishing para usuarios no tecnicos: el formato fijo Veredicto/Razon/Accion facilita integrarlo en una interfaz sencilla o en un bot de mensajeria.
+- Deteccion de fraude en marketplaces: el ajuste especifico cubre el patron de comprador que pide pago adelantado por e-Transfer y envio por terceros, util en herramientas de ayuda a vendedores particulares.
+- Clasificacion previa en un pipeline de moderacion: al devolver una categoria cerrada, puede usarse como primer filtro antes de un modelo mayor o de revision humana.
+- Material educativo y demos: sirve para ilustrar como un modelo de 1.5B ajustado con 212 ejemplos y LoRA puede resolver una tarea acotada en local.
+- Pruebas de inferencia local con Ollama: su tamano (~1.53 GB en Q8_0) permite desplegarlo en portatiles y equipos sin GPU dedicada para experimentacion.
 
 ## Benchmarks y rendimiento
 
@@ -56,38 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,7-2 GB en Q8_0, segun el tamano del fichero GGUF (1,65 GB) y el overhead de contexto.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM.
-- Opciones de despliegue: Ollama (metodo documentado por el autor con Modelfile), llama.cpp y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1.5-2 GB con la cuantizacion Q8_0 (~1.53 GB de pesos); el resto depende de la longitud de contexto y del backend.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer con 2 GB o mas de VRAM es suficiente.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1650, RTX 3060, RTX 4090, etc.) y tambien en CPU.
+- Opciones de despliegue: Ollama (soporte directo via hf.co/aa-adnane/anti-scam-qwen2.5-1.5b-gguf:Q8_0), llama.cpp y cualquier runtime compatible con GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Anti-Scam 1.5B (este) | 1.500 M | 32.768 tokens | Clasificacion antiphishing en ingles | Apache 2.0 | GGUF Q8_0 en Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1.500 M | 32.768 tokens | Asistente generalista | Apache 2.0 | Multiples formatos (safetensors, GGUF) |
-| Llama 3.2 1B Instruct | 1.230 M | 128.000 tokens | Asistente generalista | Llama 3.2 Community | Multiples formatos |
-| Gemma 2 2B Instruct | 2.600 M | 8.192 tokens | Asistente generalista | Gemma Terms | Multiples formatos |
+| anti-scam-qwen2.5-1.5b-gguf | 1.5B | no disponible | Clasificacion antistafa en ingles | apache-2.0 | Hugging Face (GGUF) |
+| Qwen2.5-1.5B-Instruct (base) | 1.5B | no disponible | Asistente general | apache-2.0 | Hugging Face |
+| Modelos de moderacion genericos | no disponible | no disponible | Clasificacion de contenido | variable | variable |
 
-Los modelos comparables son asistentes generalistas; Anti-Scam 1.5B es un ajuste especializado sobre Qwen2.5-1.5B-Instruct con un formato de salida fijo y un dominio muy acotado. No se dispone de benchmarks comparativos publicados.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- Entrenado con solo 40 ejemplos: es una prueba de concepto v1 y su generalizacion a patrones de estafa no vistos es limitada.
-- Requiere el Modelfile con el system prompt: si se ejecuta el GGUF directamente sin configurar el prompt de sistema, el modelo revierte al comportamiento del modelo base.
-- Solo soporta ingles: los mensajes en castellano u otros idiomas pueden producir respuestas incorrectas o incoherentes.
-- Riesgo de alucinacion: puede clasificar como legitimos mensajes fraudulentos o viceversa, especialmente en casos ambiguos.
-- No sustituye la verificacion por canales oficiales: el propio autor advierte de que se deben comprobar los mensajes financieros o personales importantes por vias oficiales.
-- Sin datos de evaluacion: no hay benchmarks publicados que cuantifiquen su precision o tasa de falsos positivos.
-- Licencia Apache 2.0 en el modelo ajustado, pero sujeta a las condiciones del modelo base Qwen2.5-1.5B-Instruct.
-- Uso comercial: la licencia Apache 2.0 lo permite, pero la ausencia de evaluacion y el tamano minimo del dataset desaconsejan su uso en produccion sin validacion adicional.
+- Es un proof-of-concept de 1.5B: el propio autor recomienda verificar siempre los mensajes financieros o personales importantes por canales oficiales.
+- Entrenado con solo 212 ejemplos, por lo que la cobertura de patrones de estafa es limitada y puede fallar ante variantes no vistas.
+- Solo soporta ingles; mensajes en otros idiomas no estan cubiertos.
+- Riesgo de alucinacion y de clasificaciones erroneas (falsos positivos y falsos negativos) al tratarse de un modelo pequeno.
+- El formato de salida de tres lineas es rigido; entradas fuera de dominio se redirigen a la categoria UNCLEAR / NOT A MESSAGE.
+- No debe usarse como unico mecanismo de seguridad en produccion.
+- Licencia apache-2.0: permite uso comercial, pero no se documentan garantias ni soporte del autor.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/aa-adnane/anti-scam-qwen2.5-1.5b-gguf
+- Hugging Face: https://huggingface.co/aa-adnane/anti-scam-qwen2.5-1.5b-gguf
 - Modelo base: https://huggingface.co/unsloth/Qwen2.5-1.5B-Instruct
-- Repositorio de Unsloth: https://github.com/unslothai/unsloth
-- Ollama: https://ollama.com
-- llama.cpp: https://github.com/ggerganov/llama.cpp

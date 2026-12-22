@@ -2,105 +2,113 @@
 
 ## Resumen
 
-ChessCommNet-Qwen3-8B-FT es un ajuste fino (QLoRA) de Qwen3-8B desarrollado por el usuario tirab, especializado en comentario ajedrecístico y comprensión semántica de posiciones de ajedrez. Forma parte de la arquitectura neuro-simbólica Chess CommNet, en la que Stockfish 19 y la librería `shakmaty` generan hechos verificados (líneas de motor, evaluaciones, capturas, jaques, seguridad del rey) en una estructura denominada `PositionFactSheet`, y el modelo produce comentarios anclados a esos hechos en modo sin etiquetas think.
+ChessCommNet-Qwen3-8B-FT (v3) es un ajuste fino de Qwen3-8B desarrollado por tirab, orientado a comentario y entrenamiento de ajedrez ejecutado de forma 100 % local en Apple Silicon. El sistema combina el modelo de lenguaje con hechos de posición generados por Stockfish 19 y la librería shakmaty (PositionFactSheet), de modo que el modelo no razona sobre el tablero de memoria, sino que redacta comentario anclado a datos verificados por motor. El ajuste se realizó con MLX QLoRA sobre mlx-community/Qwen3-8B-4bit y se distribuye como GGUF Q4_K_M de 4,7 GiB y como adaptador LoRA en safetensors.
 
-El modelo se entrenó con QLoRA sobre `mlx-community/Qwen3-8B-4bit` en un Apple Silicon M4 con 16 GB de memoria unificada, con un adaptador de rango 16 y 43,6 millones de parámetros entrenables (0,533% del total). Su relevancia radica en que mejora la precisión semántica cruda en ChessQA del 40,0% al 50,0% (+10 puntos porcentuales) respecto al Qwen3-8B base, y se distribuye como GGUF cuantizado Q4_K_M de 4,7 GiB listo para llama.cpp y Apple Silicon.
+La relevancia del proyecto está en su enfoque neuro-simbólico: separa la evaluación táctica (motor) de la generación de lenguaje (LLM) y añade una verificación determinista denominada ACT-Eval (Atomic Claim Tool-Augmented Evaluation) que comprueba cada afirmación atómica del comentario contra el fact sheet. Con ello el autor reporta una tasa de cero alucinaciones del 100 % tras el guardián en el conjunto de puzles de Lichess, y una exactitud del 75,0 % (90/120) en el benchmark estratificado ChessQA en modo 4-View, frente al 40,0 % del modelo sin decodificación asistida.
 
-La ficha se publica con licencia Apache-2.0, heredada del modelo base, y está orientada a un único idioma: inglés.
+El modelo está pensado para ejecutarse en un Apple M4 con 16 GB de RAM, con una latencia media de comentario de 3,88 s y reutilización de prefijo de KV-cache superior al 44 %. La licencia es Apache 2.0 y el idioma soportado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (`Qwen3ForCausalLM`) |
-| Parametros totales | 8B (modelo base Qwen3-8B; recuento sin verificar) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (el entrenamiento usó `max_seq_length: 1280`) |
-| Tipos de cuantizacion | Q4_K_M (4,9049 BPW) en GGUF; adaptador LoRA en safetensors; base de entrenamiento en 4 bits MLX |
-| Idiomas soportados | inglés (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (fichero fusionado y cuantizado) y safetensors (adaptador MLX LoRA) |
+| Arquitectura | Transformer decoder-only (Qwen3-8B) ajustado con LoRA; pipeline neuro-simbólico con Stockfish 19 y shakmaty |
+| Parametros totales | 8B (modelo base Qwen3-8B); adaptador LoRA con rank 16 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la información proporcionada (el entrenamiento usó max_seq_length=1536) |
+| Tipos de cuantizacion | GGUF Q4_K_M (4,7 GiB) y Q6_K (6,3 GiB); base entrenada desde una versión 4-bit |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp/Metal) y safetensors (adaptador LoRA MLX: adapters.safetensors + adapter_config.json) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino mediante QLoRA del transformer decoder-only Qwen3-8B. El adaptador cubre todas las capas del transformer (`num_layers: -1`) con rango 16, escala 32,0 y dropout 0,05, lo que supone 43,647M de parámetros entrenables (0,533% del total). El entrenamiento se realizó con `mlx-lm` sobre `mlx-community/Qwen3-8B-4bit`, con tasa de aprendizaje 3e-5 (Adam), `batch_size: 1`, acumulación de gradiente de 4 pasos, checkpointing de gradiente, longitud máxima de secuencia 1280, máscara de prompt activada y 350 iteraciones. La curva de pérdida de validación descendió de 5,035 en la iteración 1 a 1,125 en la 250 y repuntó a 1,257 en la 350 (pérdida de entrenamiento final: 1,307).
+El modelo parte de Qwen3-8B, un transformer decoder-only, y se ajusta mediante MLX QLoRA con rango 16, escala 32,0, programación de learning rate coseno de 4e-5 a 4e-6 y longitud máxima de secuencia de 1536 tokens. El checkpoint seleccionado es la iteración 400, con val_loss de 1,026. La particularidad del sistema es que el LLM no recibe el tablero en crudo: recibe un PositionFactSheet generado de forma determinista por Stockfish 19 y shakmaty, que actúa como fuente de verdad para el comentario.
 
-El conjunto de datos de entrenamiento (`sft_v2`) se construyó con fuga cero respecto a los splits de evaluación: de 1.933 filas candidatas se descartaron 8 con más de 1.220 tokens, quedando 1.731 de entrenamiento y 194 de validación (1.925 en total), sin plantillas sintéticas y con solapamiento de FEN verificado como nulo frente a los splits de benchmark [0..30). La mezcla incluye 1.000 anotaciones de PGN humanas verificadas con Stockfish y ACT-Eval (procedentes de `Waterhorse/chess_data`), 300 ejemplos de repetición de instrucciones generales (`HuggingFaceH4/ultrachat_200k`) y 244 ejemplos equilibrados y disjuntos de `wieeii/ChessQA-Benchmark` (el desglose completo de la mezcla no está disponible en la información proporcionada). No se menciona el uso de RLHF ni DPO.
-
-La innovación técnica principal no está en el modelo en sí, sino en el sistema que lo rodea: el verificador determinista ACT-Eval comprueba cada comentario generado en busca de jugadas ilegales alucinadas, menciones incorrectas de pieza o casilla y contradicciones sobre la seguridad del rey, antes de mostrarlo o de activar el mecanismo Fact-Locked Polish.
+El conjunto de entrenamiento consta de 3.501 filas sin fuga de datos (0 solapamiento de FEN con las 120 posiciones de evaluación de ChessQA y con Lichess-30). Se compone de 1.820 filas semánticas de ChessQA ancladas a Stockfish, repartidas en los cuatro niveles de distractores (easy_random, keyword, piece_stage, embedding) en formatos de opción múltiple y pointwise sí/no, más 1.681 filas de comentarios humanos de GM en PGN, ejemplos de pulido con hechos bloqueados, preguntas y respuestas contrafactuales y filas de replay de chat general. Los datasets citados son wieeii/ChessQA-Benchmark, Lichess/chess-puzzles y Waterhorse/chess_data. La verificación posterior se realiza con ACT-Eval, que descompone el comentario en afirmaciones atómicas y las contrasta contra el fact sheet.
 
 ## Capacidades
 
-- Generación de comentario ajedrecístico en prosa de estilo humano, aprendido de anotaciones PGN verificadas.
-- Respuesta a preguntas semánticas sobre posiciones de ajedrez (ChessQA) ancladas a hechos deterministas del motor.
-- Comprensión posicional y táctica asistida por el `PositionFactSheet` generado con Stockfish 19 y `shakmaty`.
-- Modo sin etiquetas think (`/no_think`) para respuestas directas sin razonamiento extenso.
-- Integración con un verificador determinista (ACT-Eval) que filtra alucinaciones de jugadas, piezas y casillas.
-- Capacidad de "Fact-Locked Polish" para reparar comentarios que no superan la verificación.
-- No se documentan capacidades de tool calling, function calling, uso de agentes, visión, audio ni multilingüismo más allá del inglés.
+- Generación de comentario de ajedrez en inglés anclado a hechos de posición verificados por motor.
+- Evaluación semántica de posiciones en formato de opción múltiple y pointwise sí/no (4-View).
+- Comentario en directo sobre puzles reales de Lichess con detección de motivos tácticos multi-jugada.
+- Verificación determinista de afirmaciones atómicas mediante ACT-Eval, con tasa de cero alucinaciones tras el guardián.
+- Integración con Stockfish 19 y shakmaty como herramientas externas de verdad.
+- Ejecución local en Apple Silicon mediante MLX y llama.cpp con Metal, con reutilización de prefijo de KV-cache Q8_0.
+- No se documentan capacidades de visión, audio, tool calling genérico ni agentes multi-paso fuera del flujo de ajedrez descrito.
 
 ## Casos de uso
 
-- Comentario automatizado de partidas en directo o en diferido: el modelo genera prosa descriptiva de cada jugada anclada a las líneas y evaluaciones de Stockfish 19, y ACT-Eval valida cada comentario antes de publicarlo, lo que permite emitir texto sin alucinaciones tácticas en retransmisiones o plataformas de análisis.
-- Análisis post-partida para jugadores de club: dado un PGN anotado, el modelo produce explicaciones posicionales de los momentos críticos, apoyándose en el `PositionFactSheet` para citar capturas, jaques y motivos tácticos correctos.
-- Generación de material didáctico de ajedrez: creación de explicaciones de puzles de Lichess con recuperación de motivos tácticos (el modelo alcanza un 78,6% de recall de motivos en el benchmark), útil para libros de ejercicios o cursos interactivos.
-- Preguntas y respuestas sobre posiciones (ChessQA): integrado en una interfaz conversacional donde el usuario pega un FEN y pregunta por la mejor continuación o por la seguridad del rey; el pipeline neuro-simbólico aporta los hechos y el modelo redacta la respuesta.
-- Asistente de entrenamiento con verificación estricta: en escenarios donde una jugada ilegal o una pieza mal citada es inaceptable, el verificador ACT-Eval con Fact-Locked Polish garantiza una tasa de cero alucinaciones en la salida final (100% en el benchmark de puzles de Lichess).
-- Despliegue local en Apple Silicon: con el GGUF Q4_K_M de 4,7 GiB y llama.cpp, el modelo cabe en un Mac con 16 GB de memoria unificada, lo que permite ejecutar el asistente de comentario completamente en local sin depender de la nube.
-- Evaluación comparativa de motores o de jugadores: el modelo puede resumir en lenguaje natural las diferencias entre líneas de motor o entre jugadas candidatas, siempre que los datos de evaluación se inyecten en el prompt como hechos verificados.
+- Comentario de partidas en directo para plataformas de ajedrez: el modelo redacta comentario jugada a jugada a partir del fact sheet de Stockfish, con latencia media de 3,88 s en M4 y cero alucinaciones tras el guardián, lo que permite emitir texto fiable sin revisión humana.
+- Entrenamiento y corrección de jugadores: el sistema explica motivos tácticos multi-jugada (recall del 100 % en 14/14 en el conjunto de puzles) y responde preguntas contrafactuales sobre variantes, útil para generar explicaciones didácticas.
+- Generación de material de estudio para clubes y academias: a partir de puzles de Lichess, el modelo produce explicaciones en inglés verificadas contra el motor, evitando afirmaciones falsas sobre el tablero.
+- Evaluación automática de posiciones: el modo 4-View con Q4_K_M alcanza el 75,0 % en ChessQA estratificado, por lo que puede usarse como clasificador semántico de posiciones en pipelines de anotación.
+- Despliegue en portátil sin conexión: con 4,7 GiB en Q4_K_M cabe en un Apple M4 de 16 GB y funciona íntegramente en local, adecuado para entornos sin acceso a la nube o con requisitos de privacidad.
+- Análisis de partidas PGN en lote: el modelo se entrenó con comentarios de GM en PGN y ejemplos de pulido con hechos bloqueados, por lo que puede enriquecer ficheros PGN con comentario consistente en un proceso offline.
+- Integración en herramientas de ajedrez existentes: al exponerse como GGUF para llama.cpp y como adaptador LoRA MLX, puede insertarse en visores o bots que ya dispongan de Stockfish como backend de evaluación.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre un split fijo de n = 30 no visto, con 0 solapamiento de FEN con los conjuntos de entrenamiento y validación, usando Stockfish 19:
+Stratified wieeii/ChessQA-Benchmark Semantic (n = 120, 30 por nivel):
 
-| Modelo | ChessQA Semantic (Raw) | ChessQA Semantic (Grounded) | ChessQA Short Tactics (Raw LLM) | ChessQA Short Tactics (Engine Grounded) | Lichess Puzzles Zero-Hallucination | Lichess 1st-Pass Verified | Lichess Motif Recall | Latencia media |
-|---|---|---|---|---|---|---|---|---|
-| Qwen3-4B (Base) | 26,7% (8/30) | 50,0% (15/30) | 0,0% (0/30) | 100,0% (30/30) | 100,0% (30/30) | 93,3% (28/30) | 78,6% (11/14) | 2.436 ms |
-| ChessCommNet-Qwen3-4B-FT | 20,0% (6/30) | 50,0% (15/30) | 0,0% (0/30) | 100,0% (30/30) | 100,0% (30/30) | 100,0% (30/30) | 78,6% (11/14) | 2.926 ms |
-| Qwen3-8B (Base) | 40,0% (12/30) | 70,0% (21/30) | 0,0% (0/30) | 100,0% (30/30) | 100,0% (30/30) | 86,7% (26/30) | 78,6% (11/14) | 4.110 ms |
-| ChessCommNet-Qwen3-8B-FT | 50,0% (15/30) | 63,3% (19/30) | 0,0% (0/30) | 100,0% (30/30) | 100,0% (30/30) | 66,7% (20/30) | 78,6% (11/14) | 6.814 ms |
+| Modelo y metodo | easy_random (30) | keyword (30) | piece_stage (30) | embedding (30) | Overall (n = 120) |
+|---|---|---|---|---|---|
+| Raw 8B-FT-v3 (0-decode, sin motor) | 36,7 % (11/30) | 50,0 % (15/30) | 43,3 % (13/30) | 30,0 % (9/30) | 40,0 % (48/120) |
+| 8B-FT v2 (2-Pass Adaptive) | 76,7 % (23/30) | 50,0 % (15/30) | 56,7 % (17/30) | 53,3 % (16/30) | 59,2 % (71/120) |
+| 8B-FT v2 (3-View Pointwise) | 76,7 % (23/30) | 66,7 % (20/30) | 66,7 % (20/30) | 60,0 % (18/30) | 67,5 % (81/120) |
+| 8B-FT-v3 Q6_K (6,3 GiB, 4-View) | 80,0 % (24/30) | 83,3 % (25/30) | 73,3 % (22/30) | 60,0 % (18/30) | 74,2 % (89/120) |
+| 8B-FT-v3 Q4_K_M (4,7 GiB, 4-View) | 80,0 % (24/30) | 76,7 % (23/30) | 76,7 % (23/30) | 66,7 % (20/30) | 75,0 % (90/120) |
 
-Notas del autor sobre la evaluación: el modelo de 8B se evaluó con el verificador ACT-Eval v2, más estricto, lo que produjo 7 elementos reparados y 3 con fallback (66,7% de acierto en primera pasada, pero 100,0% final sin alucinaciones). También se detectó un bug de notación de número de jugada de las negras (`65.` frente a `65...`) en la cabecera del prompt, corregido posteriormente en la aplicación de escritorio. El autor recomienda el 8B-FT para la mayor puntuación semántica cruda en ChessQA (50,0%, +10,0 pp sobre el 8B base) y prosa más rica, y el 4B-FT para menor latencia (2,9 s de media en Apple M4) y 100,0% de acierto verificado en primera pasada.
+El recall top-2 sobre n = 120 es del 91,7 % (110/120) y del 96,7 % en easy_random. Q4_K_M iguala o supera ligeramente a Q6_K siendo un 25 % más pequeño.
+
+Comentario en directo sobre Lichess/chess-puzzles (n = 30):
+
+| Metrica | 8B-FT v2 | 8B-FT-v3 |
+|---|---|---|
+| 1st-Pass ACT-Eval Verified | 76,7 % (23/30) | 90,0 % (27/30) |
+| Zero-Hallucination Rate (post-guard) | 100,0 % | 100,0 % |
+| Multi-Ply Tactical Motif Recall | 100,0 % (14/14) | 100,0 % (14/14) |
+| Mean Latency (Apple M4 Metal) | 4.217 ms | 3.880 ms |
+
+No se han publicado resultados de benchmarks generalistas (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el GGUF Q4_K_M ocupa 4,7 GiB en disco; en la práctica requiere algo más de memoria para el contexto y las estructuras de ejecución, pero el autor lo ejecuta en un Apple M4 con 16 GB de memoria unificada.
-- GPU recomendadas: no se especifican GPU discretas en la información proporcionada; el entrenamiento y las pruebas se hicieron en Apple Silicon M4 (16 GB). Por tamaño, un modelo de 8B en Q4_K_M es viable en GPU consumer con 8 GB o más de VRAM, aunque esto no está confirmado por el autor.
-- Cabe en GPU consumer: sí, previsiblemente en tarjetas con 8 GB o más de VRAM en cuantización Q4_K_M; no hay confirmación explícita del autor.
-- Opciones de despliegue: llama.cpp (el repo incluye GGUF), MLX para Apple Silicon (el adaptador LoRA y la configuración de entrenamiento usan `mlx-lm`), y cualquier runtime compatible con GGUF. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput estimados: latencia media de 6.814 ms en el benchmark de puzles de Lichess sobre Apple M4; no se proporciona throughput en tokens por segundo.
+- VRAM/RAM estimada: 4,7 GiB para Q4_K_M y 6,3 GiB para Q6_K, según el autor.
+- Hardware de referencia: Apple M4 con 16 GB de RAM y Metal; es el entorno en el que se midieron los benchmarks.
+- GPU recomendadas: no se documentan GPU NVIDIA en la información proporcionada; el despliegue se describe para Apple Silicon con Metal.
+- Cabe en GPU de consumo: sí en Apple Silicon de 16 GB; no hay datos sobre GPUs de consumo NVIDIA.
+- Opciones de despliegue: llama.cpp con Metal (formato GGUF), MLX con el adaptador LoRA (adapters.safetensors). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 3.880 ms de latencia media de comentario en M4 Metal, con reutilización de prefijo de KV-cache Q8_0 superior al 44 %. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ChessQA Semantic (Raw) | Lichess 1st-Pass Verified | Latencia media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| ChessCommNet-Qwen3-8B-FT | 8B | no disponible | 50,0% | 66,7% | 6.814 ms | Apache-2.0 | GGUF + adaptador MLX |
-| ChessCommNet-Qwen3-4B-FT | 4B | no disponible | 20,0% | 100,0% | 2.926 ms | Apache-2.0 | GGUF + adaptador MLX |
-| Qwen3-8B (base) | 8B | no disponible | 40,0% | 86,7% | 4.110 ms | Apache-2.0 | Hugging Face |
-| Qwen3-4B (base) | 4B | no disponible | 26,7% | 93,3% | 2.436 ms | Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Rendimiento en la tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| ChessCommNet-Qwen3-8B-FT v3 | 8B (+ LoRA rank 16) | No disponible (entrenamiento a 1536) | 75,0 % ChessQA (n = 120); 90,0 % ACT-Eval en Lichess-30 | Apache 2.0 | Hugging Face, GGUF y LoRA |
+| ChessCommNet-Qwen3-4B-FT | 4B | No disponible | No disponible en la información proporcionada | No disponible | Hugging Face (tirab/chess-commnet-qwen3-4b-ft) |
+| Qwen3-8B (base) | 8B | No disponible | No disponible en la información proporcionada | Apache 2.0 | Hugging Face (Qwen/Qwen3-8B) |
+| 8B-FT v2 (versión anterior) | 8B | No disponible | 59,2 % (2-Pass Adaptive) y 67,5 % (3-View) en ChessQA; 76,7 % ACT-Eval en Lichess-30 | Apache 2.0 | Versión previa del mismo autor |
 
-La comparativa se limita a los modelos evaluados por el autor en el mismo split; no se dispone de datos de otros modelos especializados en comentario ajedrecístico.
+No se dispone de datos de otros modelos de comentario de ajedrez comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado y evaluado únicamente en inglés; no hay soporte multilingüe documentado.
-- En modo crudo (sin grounding del motor), la precisión semántica en ChessQA es del 50,0%, lo que implica que la mitad de las respuestas crudas son incorrectas; el uso en producción depende del pipeline neuro-simbólico (Stockfish + `PositionFactSheet` + ACT-Eval) para garantizar corrección.
-- La tasa de acierto en primera pasada del verificador ACT-Eval v2 es del 66,7%, inferior a la del Qwen3-8B base (86,7%) y a la del 4B-FT (100,0%); se requiere el mecanismo de reparación o Fact-Locked Polish para alcanzar el 100% final sin alucinaciones.
-- La latencia media (6.814 ms) es la más alta de la comparativa, aproximadamente 2,3 veces la del 4B-FT; no es adecuado para aplicaciones con requisitos de tiempo real estrictos.
-- El entrenamiento se realizó en Apple Silicon M4 con 16 GB; no hay datos de rendimiento en GPU discretas ni de throughput.
-- Riesgo de alucinación en jugadas, piezas y casillas si el modelo se usa sin el verificador ACT-Eval; el propio autor lo señala como el problema principal que el pipeline mitiga.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo hereda los sesgos y limitaciones del Qwen3-8B base, no documentados en la información proporcionada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el mismo día (16 de diciembre de 2026), por lo que no hay validación independiente de la comunidad.
-- El alcance del recuento de parámetros está sin verificar; el tamaño de 8B procede del nombre del modelo base y no de una inspección de pesos.
+- El modelo solo soporta inglés; no hay evidencia de rendimiento en castellano ni en otros idiomas.
+- Su rendimiento depende de la disponibilidad de Stockfish 19 y shakmaty: sin el fact sheet, la exactitud cae al 40,0 % en ChessQA (Raw 8B-FT-v3, 0-decode).
+- La tasa de cero alucinaciones del 100 % se reporta tras aplicar el guardián ACT-Eval; no se garantiza sin la verificación posterior.
+- La longitud de contexto no está documentada; el entrenamiento usó 1536 tokens, por lo que no hay evidencia de comportamiento en ventanas más largas.
+- El ajuste se realizó sobre una base cuantizada a 4 bits (mlx-community/Qwen3-8B-4bit), lo que introduce la pérdida propia de esa cuantización.
+- Los benchmarks son de dominio específico (ChessQA y puzles de Lichess) y con tamaños muestrales pequeños (n = 120 y n = 30); no hay evaluación en tareas generales de lenguaje.
+- No se documentan sesgos conocidos ni restricciones adicionales de uso comercial más allá de la licencia Apache 2.0.
+- El despliegue documentado se limita a Apple Silicon; no hay datos de rendimiento en GPU NVIDIA ni de integración con servidores de inferencia como vLLM o TGI.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tirab/chess-commnet-qwen3-8b-ft
-- Modelo hermano (4B): https://huggingface.co/tirab/chess-commnet-qwen3-4b-ft
-- Familia de modelos Chess CommNet: https://huggingface.co/tirab?search_models=chess-commnet
+- Modelo en Hugging Face: https://huggingface.co/tirab/chess-commnet-qwen3-8b-ft
 - Modelo base: https://huggingface.co/Qwen/Qwen3-8B
-- Base cuantizada para entrenamiento: https://huggingface.co/mlx-community/Qwen3-8B-4bit
-- Dataset Waterhorse/chess_data: https://huggingface.co/datasets/Waterhorse/chess_data
-- Dataset wieeii/ChessQA-Benchmark: https://huggingface.co/datasets/wieeii/ChessQA-Benchmark
+- Base cuantizada usada para el ajuste: https://huggingface.co/mlx-community/Qwen3-8B-4bit
+- Modelo companion 4B: https://huggingface.co/tirab/chess-commnet-qwen3-4b-ft
+- Dataset ChessQA-Benchmark: https://huggingface.co/datasets/wieeii/ChessQA-Benchmark
 - Dataset Lichess/chess-puzzles: https://huggingface.co/datasets/Lichess/chess-puzzles
-- Dataset HuggingFaceH4/ultrachat_200k: https://huggingface.co/datasets/HuggingFaceH4/ultrachat_200k
+- Dataset Waterhorse/chess_data: https://huggingface.co/datasets/Waterhorse/chess_data

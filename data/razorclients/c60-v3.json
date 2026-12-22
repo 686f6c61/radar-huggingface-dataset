@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "Razorclients/C60-V3",
+  "slug": "razorclients-c60-v3",
+  "author": "Razorclients",
+  "url": "https://huggingface.co/Razorclients/C60-V3",
+  "created_at": "2026-12-21T21:32:29.000Z",
+  "updated_at": "2026-12-21T21:40:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": "pytorch",
+  "languages": [],
+  "tags": [
+    "pytorch",
+    "safetensors",
+    "c60v3",
+    "time-series",
+    "time-series-forecasting",
+    "forecasting",
+    "probabilistic-forecasting",
+    "zero-shot",
+    "foundation-model",
+    "dataset:abel-lab/Simons-Pretrain",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": 59422947,
+  "parameters_human": "59.4M",
+  "storage_bytes": 1901635936,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "GIFT-Eval (97 tasks, test split)",
+      "metric": "CRPS, geometric mean relative to Seasonal Naive",
+      "value": 0.478
+    },
+    {
+      "task": null,
+      "dataset": "GIFT-Eval (97 tasks, test split)",
+      "metric": "MASE, geometric mean relative to Seasonal Naive",
+      "value": 0.7028
+    },
+    {
+      "task": null,
+      "dataset": "fev-bench (100 tasks)",
+      "metric": "SQL, geometric mean relative to Seasonal Naive",
+      "value": 0.5579
+    }
+  ],
+  "sources": []
+}

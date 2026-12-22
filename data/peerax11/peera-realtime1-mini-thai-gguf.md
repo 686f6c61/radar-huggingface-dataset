@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Peera Realtime1-Mini Thai es una cuantización en GGUF del modelo multimodal de audio `fishaudio/realtime1-mini-thinker`, publicada por el usuario `peerax11`. El modelo es de tipo audio-nativo: recibe audio crudo (fichero o micrófono) mediante un codificador de audio y responde en texto, comprendiendo tanto el contenido lingüístico como rasgos paralingüísticos (hablante, emoción, risa). Está orientado a conversación en tiempo real en tailandés e inglés.
+Peera Realtime1-Mini Thai GGUF es una cuantizacion en formato GGUF del modelo multimodal `fishaudio/realtime1-mini-thinker`, publicada por el usuario peerax11. El modelo original tiene 33.759.621.760 parametros y un tamano de repositorio de 67,4 GB; esta version lo reduce a 11,85 GiB (un 82,4 % menos), con el objetivo de ejecutarlo en GPU de consumo de 12 a 16 GB mediante llama.cpp.
 
-La versión cuantizada reduce el peso original de 67,4 GB a 11,85 GB (un 82,4 % menos), lo que permite ejecutarla en GPU de consumo con 12-16 GB de VRAM mediante `llama.cpp`. Se distribuye como un GGUF principal de 11,19 GiB más un proyector de audio (`mmproj`) de 671 MB.
+Se trata de un modelo de comprension de audio y texto (pipeline `audio-text-to-text`) orientado a conversacion en tiempo real, con soporte de tailandes e ingles. Incorpora un proyector de audio (`mmproj`) que permite procesar audio crudo directamente, lo que le da capacidad de transcripcion, analisis de emociones, separacion de hablantes y respuesta conversacional de baja latencia.
 
-Su relevancia radica en que habilita inferencia local de un modelo de comprensión de audio de gran tamaño (33,76 mil millones de parámetros en los metadatos del Hub) con latencias declaradas de 0,6-1,3 segundos y velocidades de 123-126 tokens/s en una RTX de 16 GB, algo poco habitual en modelos audio-texto de esta escala.
+Su relevancia actual radica en que demuestra que un modelo multimodal de 33.700 millones de parametros puede ejecutarse en hardware domestico con cuantizacion agresiva, manteniendo velocidades de generacion de 112 a 125 tokens por segundo en una GPU NVIDIA de 16 GB. La licencia es la Fish Audio Community License 1.1, que debe revisarse antes de cualquier uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el model card menciona el tipo `qwen35moe` en el runtime; no se detalla la arquitectura del modelo base) |
-| Parametros totales | 33.759.621.760 (metadatos del Hub) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible de forma explícita (el ejemplo de `llama-server` usa `-c 4096`) |
-| Tipos de cuantizacion | GGUF (cuantización única de 11,19 GiB; no se especifica el tipo exacto, p. ej. Q4_K_M) |
-| Idiomas soportados | Tailandés (`th`), inglés (`en`) |
-| Licencia | `fish-audio-community-license-1.1` (etiquetada como `other`) |
-| Formato de pesos | GGUF (`peera_realtime1_mini_thai_12gb.gguf` + `mmproj-peera_realtime1_mini_thai_12gb.gguf`) |
+| Arquitectura | no disponible |
+| Parametros totales | 33.759.621.760 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF (cuantizacion de 11,19 GiB para el modelo principal); nivel de cuantizacion exacto no disponible |
+| Idiomas soportados | Tailandes (th), ingles (en) |
+| Licencia | fish-audio-community-license-1.1 |
+| Formato de pesos | GGUF (modelo principal y proyector `mmproj` en GGUF) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base `fishaudio/realtime1-mini-thinker`. El model card describe el sistema como "Audio-Native Omni AI": un codificador de audio (proyector `mmproj`) que ingiere audio crudo y lo proyecta al modelo de lenguaje, que a continuación razona y genera texto. La etiqueta de runtime `qwen35moe` en `llama.cpp` sugiere una arquitectura de mezcla de expertos (MoE) de la familia Qwen, pero el model card no lo confirma explícitamente.
+La informacion disponible no detalla la arquitectura interna del modelo base `fishaudio/realtime1-mini-thinker`. Se trata de un modelo multimodal de tipo audio-texto a texto, con un codificador de audio separado que se distribuye como archivo `mmproj` (`mmproj-peera_realtime1_mini_thai_12gb.gguf`, 671 MB). El modelo principal cuantizado ocupa 11,19 GiB y el total del paquete son 11,85 GiB, frente a los 67,4 GiB del modelo original.
 
-Tampoco se detallan los datos de entrenamiento: número de tokens, composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Sí se indica que el modelo soporta un modo de razonamiento con etiquetas think, controlable mediante `--reasoning-budget` en `llama.cpp` (valor 0 para modo rápido en tiempo real). La cuantización fue realizada por el autor de la ficha (`peerax11`) a partir del modelo oficial de Fish Audio, sin que se documente el procedimiento de cuantización empleado.
+No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona un modo de razonamiento alternativo ("think", con etiquetas think) que puede activarse o desactivarse en caliente sin reiniciar el motor de inferencia, lo que sugiere un entrenamiento orientado a razonamiento por pasos. Tampoco se documentan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Comprensión de audio nativa: ingiere ficheros de audio o audio de micrófono y responde en texto, sin transcripción intermedia obligatoria.
-- Reconocimiento y comprensión de habla en tailandés e inglés, incluido cambio de idioma dentro de una misma grabación.
-- Diarización de hablantes: el model card afirma que separa voces de múltiples hablantes en una conversación.
-- Comprensión paralingüística: detección de emoción, tono y risa según los ejemplos del model card.
-- Resumen y extracción de información de audio (transcripción, resumen en una frase, extracción de datos como frecuencias o nombres de tecnología).
-- Razonamiento y respuesta en tailandés con lógica multi-paso (según el ejemplo de preguntas y respuestas).
-- Modo de razonamiento profundo (etiquetas think) y modo rápido con presupuesto de razonamiento cero.
-- API compatible con OpenAI en `llama-server`, incluyendo entrada `input_audio` en base64.
-- No se documenta soporte de tool calling, function calling, visión ni audio de salida (TTS).
+- Comprension de audio nativa: procesa audio crudo a traves del proyector `mmproj` sin transcripcion intermedia.
+- Transcripcion de voz en tailandes e ingles, incluido audio mixto con terminos tecnicos y cifras.
+- Separacion de hablantes en conversaciones de dos o mas personas.
+- Deteccion de emociones, tono y elementos paralinguisticos como risas.
+- Resumen de contenido de archivos de audio (`.mp3`, `.wav`, `.m4a`, `.flac`, `.ogg`, `.mp4`).
+- Traduccion tailandes-ingles bidireccional.
+- Conversacion multi-turno en tiempo real con latencias de respuesta de 0,6 a 1,3 segundos.
+- Modo de razonamiento ("think", con etiquetas think) conmutables en caliente entre respuesta rapida y razonamiento profundo.
+- Soporte de MCP con 9 herramientas en la aplicacion de estudio que lo acompana.
+- Generacion de texto y razonamiento en tailandes e ingles.
 
 ## Casos de uso
 
-- Transcripción y resumen de reuniones en tailandés: el modelo puede recibir una grabación de audio y devolver transcripción más resumen, separando hablantes y capturando el tono de la conversación, gracias a su comprensión audio-nativa y a la diarización declarada.
-- Atención al cliente por voz en local: con el modo rápido (`--reasoning-budget 0`) y latencias declaradas de 0,6-1,3 s, es viable integrarlo en un flujo de micrófono a texto para respuestas inmediatas sin salir del entorno local.
-- Análisis de llamadas para control de calidad: extracción de emoción, risa y cambios de hablante en grabaciones para detectar incidencias en atención telefónica, aprovechando la comprensión paralingüística.
-- Subtitulado y traducción de contenido audiovisual tailandés-inglés: el modelo maneja ambos idiomas y cambios de idioma dentro de una misma grabación, útil para material bilingüe.
-- Asistente de accesibilidad para personas con discapacidad auditiva: transcripción en tiempo real de conversaciones presenciales mediante micrófono, con resumen de lo dicho.
-- Prototipado de agentes de voz locales: combinado con un modelo TTS (el model card propone emparejarlo con `peerax11/peera-drama3-thai-gguf`), forma un bucle completo de escucha y respuesta sin servicios en la nube.
-- Extracción de datos estructurados de notas de voz: el ejemplo del model card muestra extracción de nombres de tecnología y frecuencias de una grabación, aplicable a inventariado o registro de campo.
+- Atencion al cliente automatizada en tailandes: el modelo puede gestionar conversaciones de voz multi-turno con baja latencia (0,6 a 1,3 s), lo que permite respuestas naturales en tiempo real sin transcripcion intermedia. El soporte de dos idiomas cubre clientes locales y extranjeros.
+- Analisis de llamadas y reuniones: procesa grabaciones de audio para generar resumenes, transcripciones detalladas y analisis de emociones. La separacion de hablantes permite atribuir intervenciones en conversaciones de dos personas.
+- Subtitulado y traduccion de contenido audiovisual: transcribe audio en tailandes o ingles y traduce al otro idioma, util para creadores de contenido que publican en ambos mercados.
+- Asistentes de voz locales sin conexion: al ejecutarse con llama.cpp en una GPU de 16 GB, permite desplegar un asistente de voz completamente local sin enviar audio a servicios en la nube, relevante para entornos con requisitos de privacidad.
+- Analisis de contenido en centros de contacto: la deteccion de emociones y tono permite clasificar llamadas por satisfaccion del cliente o detectar situaciones de riesgo en tiempo real.
+- Prototipado de aplicaciones de voz en investigacion: la disponibilidad de pesos GGUF y un servidor web de estudio con MCP facilita experimentar con tecnicas de comprension de audio sin infraestructura de gran escala.
+- Accesibilidad: transcripcion y resumen de audio en tiempo real para personas con dificultades auditivas, con soporte para dos idiomas y deteccion de emociones.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos disponibles son pruebas cualitativas del autor en `llama.cpp` CUDA sobre una GPU NVIDIA de 16 GB en modo rápido (`--reasoning-budget 0`):
+La model card incluye pruebas verificadas en llama.cpp con CUDA sobre una GPU NVIDIA de 16 GB en modo de respuesta rapida:
 
-| Prueba | Velocidad | Tiempo de respuesta | Resultado declarado |
-|---|---:|---:|---|
-| Clip en tailandés de 16 s: transcripción y resumen | 125,7 tok/s | 1,28 s | Transcripción correcta con signos tailandeses; resumen en una frase |
-| Clip tailandés-inglés con cifras (`AI · Studio · 44.1 kHz`) | 125,1 tok/s | 0,60 s | Extracción completa de nombres y frecuencias |
-| Diálogo de dos hablantes con emoción y risa | 123,0 tok/s | 1,32 s | Separación de hablantes correcta; detección de emoción y risa |
-| Preguntas y respuestas de razonamiento en tailandés | 123,1 tok/s | 0,94 s | Respuestas coherentes sin mezcla de idiomas |
+| Prueba | Velocidad / tiempo de respuesta | Resultado |
+|---|---|---|
+| Resumen de clip en tailandes de 17 s (`.mp3`) en Audio Lab | 120,2-125,7 tok/s (1,27 s) | Resumen y puntos clave correctos |
+| Audio mixto tailandes-ingles con cifras (`AI · Studio · 44.1 kHz`) | 125,1 tok/s (0,60 s) | Captura de nombres tecnicos, frecuencia y caracteristicas |
+| Conversacion de dos personas (hombre-mujer) con emociones y risas | 123,0 tok/s (1,32 s) | Separacion correcta de hablantes, deteccion de emocion y risa |
+| Chat de razonamiento en tailandes (modo rapido y modo profundo) | 112-123 tok/s (0,96-1,78 s) | Tailandes natural y razonamiento paso a paso |
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 13,2 GB con todos los niveles en GPU (`-ngl 99`), según el model card.
-- GPU recomendadas: NVIDIA RTX serie 20/30/40/50 con 16 GB o más para velocidad completa; RTX de 12 GB con descarga parcial (`-ngl 32`); GPU de 8 GB o backend Vulkan para AMD/Intel con `-ngl 20`.
-- RAM del sistema: 16 GB mínimo, 32 GB recomendado en configuraciones con descarga parcial o CPU.
-- Modo CPU puro: posible con `-ngl 0` y 16 GB de RAM mínimo, aunque considerablemente más lento.
-- Opciones de despliegue: `llama.cpp` (versión `b13361+`, con soporte de `qwen35moe` y `fish_rt_a`) mediante `llama-server`; también existe un lanzador para Windows basado en Node.js 18+ que descarga `llama-server` y los pesos automáticamente.
-- Latencia y throughput: 123-126 tokens/s y 0,6-1,3 s de respuesta en RTX de 16 GB en modo rápido, según las pruebas del autor.
+- VRAM estimada: aproximadamente 13,2 GB en configuracion completa en GPU (`-ngl 99`), incluyendo el modelo principal de 11,19 GiB y el proyector de 671 MB.
+- GPU recomendadas: NVIDIA RTX serie 20/30/40/50 con 16 GB o 24 GB o mas para velocidad completa (120-125 tok/s).
+- GPU de 12 GB: funciona con descarga parcial a RAM (`-ngl 32`), con 32 GB de RAM del sistema recomendados (minimo 16 GB).
+- GPU de 8 GB, AMD o Intel: funciona con `-ngl 20` o backend Vulkan, con 16-32 GB de RAM del sistema.
+- Modo solo CPU: funciona con `-ngl 0` y minimo 16 GB de RAM (32 GB recomendados), pero notablemente mas lento que en GPU.
+- Si cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores; en 8 GB con descarga parcial.
+- Opciones de despliegue: llama.cpp (version b13361 o superior, con backend CUDA o Vulkan), y la aplicacion web Peera Realtime1-Mini Studio (React + Node.js 18+, con 9 herramientas MCP).
+- Latencia y throughput estimados: 112-125 tok/s en GPU de 16 GB; latencias de primera respuesta de 0,60 a 1,78 segundos segun tarea.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre modelos comparables de la misma categoría (audio-texto en tiempo real con soporte de tailandés) en la documentación proporcionada. La única referencia del model card es el modelo original sin cuantizar `fishaudio/realtime1-mini-thinker`, del que este GGUF deriva:
-
-| Modelo | Parametros | Tamano en disco | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Peera Realtime1-Mini Thai (GGUF) | 33,76 mil millones (metadatos) | 11,85 GB | No disponible | fish-audio-community-license-1.1 | Hugging Face, `llama.cpp` |
-| fishaudio/realtime1-mini-thinker (original) | No disponible | 67,4 GB | No disponible | No disponible | Modelo oficial de Fish Audio |
+| Peera Realtime1-Mini Thai GGUF (este) | 33.759.621.760 | no disponible | th, en | fish-audio-community-license-1.1 | GGUF |
+| fishaudio/realtime1-mini-thinker (base) | 33.759.621.760 | no disponible | no disponible | fish-audio-community-license-1.1 | no disponible |
+| peerax11/peera-drama3-thai-gguf | no disponible | no disponible | th | no disponible | GGUF |
+
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia `fish-audio-community-license-1.1`: es una licencia comunitaria con condiciones específicas; no se detallan en la información disponible las restricciones para uso comercial, por lo que debe revisarse el fichero LICENSE antes de desplegar en producción.
-- Idiomas limitados a tailandés e inglés; no hay evidencia de rendimiento en castellano.
-- La cuantización a 11,19 GiB puede degradar la precisión respecto al modelo original de 67,4 GB; no se documenta la metodología de cuantización ni evaluaciones comparativas con el modelo sin cuantizar.
-- Todos los benchmarks son autoinformados por el autor, sin reproducibilidad independiente ni conjuntos de evaluación estandarizados.
-- Riesgo de alucinación no evaluado; como modelo generativo de audio, puede producir transcripciones o resúmenes plausibles pero incorrectos en audio con ruido o acentos no representados.
-- El model card menciona un modo de razonamiento con etiquetas think; en modo rápido se desactiva con `--reasoning-budget 0`, lo que puede reducir la calidad en tareas complejas.
-- Requiere una versión reciente de `llama.cpp` (`b13361+`) con soporte específico de `qwen35moe` y `fish_rt_a`; versiones anteriores no cargarán el modelo.
-- El lanzador de un clic solo está documentado para Windows x64 con Node.js 18+.
-- No se documenta soporte de tool calling ni de salida de audio; para un asistente de voz completo hace falta un modelo TTS adicional.
+- La licencia Fish Audio Community License 1.1 es "other", no una licencia permisiva estandar; es obligatorio revisar sus terminos antes de cualquier uso comercial o redistribucion.
+- El modelo solo soporta tailandes e ingles; no hay soporte documentado para castellano ni otros idiomas.
+- No se documenta la longitud de contexto, lo que impide planificar tareas que requieran ventanas largas.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones de robustez en dominios especificos.
+- El modelo base no documenta detalles de entrenamiento (tokens, dataset, RLHF), lo que limita la evaluacion de su origen y comportamiento.
+- La ejecucion en GPU de 12 GB requiere descarga parcial a RAM y 32 GB de RAM del sistema recomendados; el rendimiento cae respecto a la configuracion completa en GPU.
+- En GPU de 16 GB con otro modelo como `peera-drama3-thai-gguf`, la model card recomienda alternar entre modelos para evitar conflictos de VRAM.
+- El modo solo CPU es funcional pero mucho mas lento que la ejecucion en GPU.
+- El modelo cuantizado a 11,19 GiB puede presentar perdida de precision respecto al original de 67,4 GiB; no se documenta la cuantizacion exacta utilizada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/peerax11/peera-realtime1-mini-thai-gguf
 - Modelo base: https://huggingface.co/fishaudio/realtime1-mini-thinker
-- Modelo TTS complementario: https://huggingface.co/peerax11/peera-drama3-thai-gguf
-- Lanzador Windows: https://huggingface.co/peerax11/peera-realtime1-mini-thai-gguf/resolve/main/Peera-Realtime1-Mini-Launcher.zip?download=true
-- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp
+- Modelo relacionado: https://huggingface.co/peerax11/peera-drama3-thai-gguf
+- Aplicacion de estudio: https://huggingface.co/peerax11/peera-realtime1-mini-thai-gguf/resolve/main/Peera-Realtime1-Mini-Studio.zip?download=true
+- llama.cpp: https://github.com/ggml-org/llama.cpp

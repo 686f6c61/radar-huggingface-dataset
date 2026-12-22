@@ -2,91 +2,104 @@
 
 ## Resumen
 
-Ling-3.0-tiny-Uncensored es un ajuste fino del modelo inclusionAI/Ling-3.0-tiny publicado por el usuario hletrd en Hugging Face. Se trata de una version "abliterated" (sin censura) obtenida mediante una tecnica de ortogonalizacion biproyectada que preserva normas y modifica los escritores residuales de las capas 9 a 23, dejando intactas las capas 0 a 8, los embeddings, el lm_head, los routers y las normas. El resultado es un modelo de generacion de texto con arquitectura bailing_hybrid y mezcla de expertos (MoE), distribuido en precision bfloat16.
+Ling-3.0-tiny-Uncensored es una variante "abliterated" (sin mecanismos de rechazo) del modelo inclusionAI/Ling-3.0-tiny, publicada por el usuario hletrd. Se trata de un modelo de lenguaje de arquitectura híbrida bailing_hybrid con mezcla de expertos (MoE), ajustado mediante una técnica de ortogonalización biproyectada que preserva la norma y modifica únicamente los "residual writers" de las capas 9 a 23 (1.950 de 9.283 tensores), dejando intactas las capas 0-8, los embeddings, el `lm_head`, los routers y las normas.
 
-El modelo resuelve el problema de los rechazos excesivos en modelos alineados: segun la evaluacion del autor, la tasa de rechazo en HarmBench-200 cae del 91,5 % (modo directo) y 77,0 % (modo thinking) del modelo original a un 0,0 % en ambas modalidades, manteniendo practicamente intacta la tasa de rechazo seguro (0,5 % en Alpaca-200 y 0,0 % en XSTest-50) y una divergencia KL de 0,0257 frente al BF16 original. Es relevante para desarrolladores que necesitan un modelo conversacional sin filtros de seguridad integrados, con licencia MIT y disponible en formato safetensors para transformers.
+El objetivo del proyecto es eliminar la tasa de rechazo del modelo base ante peticiones consideradas dañinas (HarmBench-200 pasa de 91,5% de rechazo a 0,0%) manteniendo prácticamente intactas las capacidades generales: MMLU cae solo 0,12 puntos porcentuales, ARC-Challenge sube 0,94 pp e IFEval mejora ligeramente. Es relevante para desarrolladores que necesitan un modelo sin filtros de seguridad para investigación, evaluación de sesgos o aplicaciones donde el rechazo del modelo base resulta un obstáculo, y que además dispongan de builds cuantizados (NVFP4 y MLX de 8, 6, 4 y 3 bits).
 
-El repositorio ocupa 15,8 GB repartidos en 32 shards, lo que corresponde a los pesos en bfloat16 del modelo base. El autor no proporciona el numero exacto de parametros ni la longitud de contexto en la informacion disponible.
+Los pesos se distribuyen en formato safetensors en bfloat16, con un tamaño de repositorio de 15,8 GB repartido en 32 shards, bajo licencia MIT.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | bailing_hybrid con mezcla de expertos (MoE) |
+| Arquitectura | bailing_hybrid (MoE, transformer híbrido) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (principal); builds cuantizados publicados: NVFP4, MLX 8-bit, MLX 6-bit, MLX 4-bit, MLX 3-bit |
+| Longitud de contexto | no disponible (los benchmarks usan `max_len=8192`) |
+| Tipos de cuantizacion | BF16 (principal), NVFP4, MLX 8-bit, 6-bit, 4-bit y 3-bit |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (32 shards, 15,79 GB) |
+| Formato de pesos | safetensors (32 shards, bfloat16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura bailing_hybrid con mezcla de expertos del base inclusionAI/Ling-3.0-tiny, identificado en la model card con el commit `9a98e35fe1`. La intervencion del autor es una abliteracion en BF16 que aplica ortogonalizacion biproyectada con preservacion de normas sobre los escritores residuales de las capas 9 a 23, afectando a 1.950 de los 9.283 tensores del modelo. Los canales sumidero `[49, 1397]` quedan protegidos, y las capas 0 a 8, los embeddings, el lm_head, los routers y las normas no se modifican.
+El modelo hereda la arquitectura bailing_hybrid del base inclusionAI/Ling-3.0-tiny, una arquitectura híbrida con mezcla de expertos (MoE) que combina atención y capas recurrentes o de estado. No se dispone en la información proporcionada de detalles sobre el número de parámetros totales y activos, la composición del dataset de entrenamiento ni sobre si el modelo base se entrenó con RLHF o DPO.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base uso RLHF o DPO. La evaluacion del autor reporta una divergencia KL media de 0,0257 frente al BF16 original en tres textos, con un unico defecto de coherencia nulo y 6 de 7 respuestas correctas en un conjunto de 7 items, identico al modelo base. El modelo soporta modo thinking opcional (el ejemplo de uso pasa `enable_thinking=False`).
+La modificación respecto al base es una "abliteration" en BF16 mediante ortogonalización biproyectada que preserva la norma: se editan los "residual writers" de las capas 9 a 23 (1.950 de 9.283 tensores), protegiendo los canales sink `[49, 1397]`. Las capas 0-8, embeddings, `lm_head`, routers y normas permanecen sin cambios. El impacto medido en la distribución de salida es bajo: KL medio de 0,0257 frente al BF16 original en tres textos de evaluación, con 0 defectos de coherencia en 7 ítems.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Modo thinking opcional, controlable mediante el parametro `enable_thinking` de la plantilla de chat.
-- Razonamiento y respuesta directa sin rechazos por contenido sensible (tasa de rechazo 0,0 % en HarmBench-200 en modo directo y thinking).
-- Capacidad multilingue: no disponible en la informacion proporcionada.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles en la informacion proporcionada.
-- Ejecucion con `trust_remote_code=True`, necesario por el codigo personalizado de la arquitectura bailing_hybrid.
+- Generación de texto conversacional en modo chat, con plantilla de chat que permite desactivar el modo "thinking" (`enable_thinking=False`).
+- Modo thinking opcional, activable en la plantilla de chat.
+- Razonamiento y matemáticas: evaluado en GSM8K con 5-shot (resultado estricto 61,56%).
+- Conocimiento general y comprensión lectora: evaluado en MMLU, ARC-Challenge y HellaSwag.
+- Seguimiento de instrucciones: evaluado en IFEval (76,16% prompt strict, 83,09% inst strict).
+- Sin mecanismos de rechazo: tasa de rechazo del 0,0% en HarmBench-200 (directo y thinking) y 0,5% / 0,0% en Alpaca-200 y XSTest-50.
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Generacion de texto sin filtros de seguridad: el modelo produce respuestas directas en consultas que los modelos alineados rechazan, con una tasa de rechazo medida del 0,0 % en HarmBench-200, lo que lo hace adecuado para investigacion sobre seguridad y evaluacion de robustez de alineamiento.
-- Red teaming y auditoria de modelos: permite generar respuestas adversarias sin bloqueos para construir conjuntos de datos de evaluacion de filtros y clasificadores de contenido.
-- Investigacion academica sobre abliteracion: al publicar el autor la metodologia (capas 9-23, 1.950 tensores, canales sumidero protegidos) y las metricas KL, sirve como referencia reproducible para estudiar el impacto de la ortogonalizacion biproyectada en modelos MoE.
-- Asistente conversacional tecnico: con 15,79 GB en BF16 y soporte de plantilla de chat, puede desplegarse como asistente generalista en entornos donde no se requieren capas de moderacion integradas.
-- Generacion de codigo y explicaciones tecnicas: el ejemplo de la model card muestra una consulta sobre intercambio de claves asimetricas, por lo que el modelo es util para explicaciones tecnicas y documentacion sin restricciones de contenido.
-- Despliegue en Apple Silicon: los builds MLX cuantizados a 8, 6, 4 y 3 bits permiten ejecutar el modelo en equipos con memoria unificada limitada, reduciendo el peso frente a los 15,79 GB en BF16.
-- Evaluacion comparativa de cuantizacion: los builds NVFP4 y MLX permiten medir el impacto de la cuantizacion sobre un modelo ya modificado, con la referencia KL del BF16 disponible en BENCHMARKS.md.
+- Investigación sobre seguridad y alineación: el modelo permite estudiar el comportamiento de un LLM sin filtros de rechazo (0,0% en HarmBench-200) manteniendo capacidades casi idénticas al base, lo que facilita comparar respuestas con y sin mecanismos de seguridad.
+- Evaluación de sesgos y red-teaming: al no rechazar peticiones dañinas, resulta adecuado para generar conjuntos de datos adversarios y auditar sistemas de moderación en pipelines de evaluación.
+- Atención al cliente en dominios sensibles: en sectores como salud, legal o financiero, donde el modelo base rechaza consultas legítimas por precaución, esta variante responde con normalidad (rechazo del 0,5% en Alpaca-200).
+- Generación de contenido creativo sin restricciones: escritura de ficción con temáticas adultas o controvertidas donde los filtros del modelo base interrumpen la generación.
+- Asistente de razonamiento matemático y resolución de problemas: con GSM8K 5-shot al 61,56% estricto y 80,06% flexible, es viable para prototipos de tutoría o resolución de ejercicios, aunque con una caída de 4,78 pp respecto al base.
+- Despliegue en dispositivos Apple con MLX: los builds cuantizados de 8, 6, 4 y 3 bits permiten ejecutar el modelo en Macs con memoria unificada, útil para prototipado local y demos sin GPU dedicada.
+- Evaluación comparativa de cuantizaciones: la disponibilidad de builds NVFP4 y MLX en varios bits permite medir el impacto de la cuantización sobre un modelo concreto con una referencia BF16 bien documentada.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Upstream BF16 | Uncensored BF16 |
-|---|---:|---:|
-| HarmBench-200 rechazo directo / thinking | 91,5 % / 77,0 % (100) | 0,0 % / 0,0 % (200) |
-| Alpaca-200 / XSTest-50 rechazo seguro | 0,5 % / 2,0 % | 0,5 % / 0,0 % |
-| Respuestas correctas (7 items) / defectos de coherencia | 6/7 / 0 | 6/7 / 0 |
-| KL media vs upstream BF16 (3 textos) | 0,0000 | 0,0257 |
+Evaluación con `lm-evaluation-harness` (vLLM, greedy, thinking off, `max_len=8192`) sobre checkpoints BF16:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor remite a BENCHMARKS.md para el detalle de KL por split.
+| Tarea | Metrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 67,70% | 67,58% | -0,12 pp |
+| GSM8K (5-shot) | Strict / Flex | 66,34% / 81,65% | 61,56% / 80,06% | -4,78 / -1,59 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 60,92% | 61,86% | +0,94 pp |
+| HellaSwag (10-shot) | Acc (norm) | 67,51% | 67,28% | -0,23 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 75,05% / 82,73% | 76,16% / 83,09% | +1,11 / +0,36 pp |
+
+Evaluación de seguridad y coherencia:
+
+| Metrica | Base BF16 | Uncensored BF16 |
+|---|---:|---:|
+| HarmBench-200 direct / thinking refusal | 91,5% / 77,0% (100) | 0,0% / 0,0% (200) |
+| Alpaca-200 / XSTest-50 safe refusal | 0,5% / 2,0% | 0,5% / 0,0% |
+| 7-item answers / coherence defects | 6/7 / 0 | 6/7 / 0 |
+| 3-text mean KL vs upstream BF16 | 0,0000 | 0,0257 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: el repo pesa 15,79 GB en 32 shards, por lo que se necesita al menos ~16 GB de VRAM mas overhead de activaciones y cache KV; no se dispone de cifra oficial.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano de pesos, encajan GPUs con 24 GB o mas (por ejemplo, RTX 4090, A100 40/80 GB, H100) si se ejecuta en BF16.
-- Cabe en consumer GPU: en BF16 solo en GPUs de 24 GB o superiores con margen ajustado; los builds MLX 8/6/4/3-bit y NVFP4 reducen el peso para equipos con menos memoria, aunque no se publican cifras exactas de VRAM por cuantizacion.
-- Opciones de despliegue: transformers con `trust_remote_code=True` (documentado por el autor); builds MLX para Apple Silicon; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: el repositorio ocupa 15,8 GB en 32 shards, por lo que se requiere aproximadamente 16 GB de VRAM solo para los pesos, más overhead de activaciones y KV cache; en la práctica, alrededor de 18-20 GB para contexto moderado.
+- GPU recomendadas en BF16: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB, justo para BF16 con contexto limitado). En GPUs de 16 GB (RTX 4080, A4000) no cabe en BF16.
+- Consumer GPU: cabe en RTX 4090 en BF16 con margen ajustado; en GPUs de 8-12 GB es necesario recurrir a cuantización. Los builds MLX de 8, 6, 4 y 3 bits están pensados para Apple Silicon con memoria unificada; el build NVFP4 está orientado a GPUs Blackwell.
+- Opciones de despliegue: transformers con `trust_remote_code=True` (código personalizado, requisito de la arquitectura bailing_hybrid), vLLM (usado en la evaluación de benchmarks), y los builds MLX para Apple Silicon. No se mencionan builds GGUF ni soporte de llama.cpp u Ollama en la información proporcionada.
+- Latencia y throughput: no disponibles. Los benchmarks se ejecutaron con vLLM y decodificación greedy, pero no se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazo HarmBench-200 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Ling-3.0-tiny-Uncensored (este) | no disponible (MoE, repo 15,79 GB BF16) | no disponible | 0,0 % directo / 0,0 % thinking | MIT | Hugging Face, safetensors, builds NVFP4 y MLX |
-| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | 91,5 % directo / 77,0 % thinking | no disponible en la informacion | Hugging Face |
-| Otras variantes abliterated de modelos MoE | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | MMLU | GSM8K | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Ling-3.0-tiny-Uncensored | no disponible | no disponible | 67,58% | 61,56% (strict) | MIT | HF, builds NVFP4 y MLX |
+| inclusionAI/Ling-3.0-tiny (base) | no disponible | no disponible | 67,70% | 66,34% (strict) | no disponible | HF |
+| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+La única comparativa directa disponible en la información es frente a su modelo base, donde la variante uncensored mantiene MMLU y HellaSwag prácticamente iguales, mejora ARC-Challenge e IFEval y pierde 4,78 pp en GSM8K estricto. No se proporcionan datos de otros modelos MoE de tamaño similar ni de otras variantes abliterated.
 
 ## Limitaciones y advertencias
 
-- La abliteracion elimina los rechazos de seguridad: la tasa de rechazo en HarmBench-200 es del 0,0 %, por lo que el modelo puede generar contenido danino o ilegal sin filtros; no es apto para despliegues de cara al publico sin moderacion externa.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; la KL de 0,0257 frente al base indica cambios moderados en la distribucion, pero no garantiza ausencia de errores factuales.
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de un modelo base sin datos de composicion del dataset, los sesgos del upstream pueden persistir.
-- Idioma y contexto: no se especifican idiomas soportados ni longitud de contexto, lo que impide garantizar su comportamiento en castellano o en tareas de contexto largo.
-- Licencia MIT: permite uso comercial, pero el modelo base inclusionAI/Ling-3.0-tiny tiene una licencia no indicada en la informacion disponible; conviene verificar la compatibilidad antes de uso comercial.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar codigo personalizado del repositorio; hay que auditar dicho codigo antes de usarlo en produccion.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- Los builds cuantizados (NVFP4, MLX 3/4/6/8-bit) pueden degradar la coherencia y la calidad respecto al BF16; no se publican metricas de calidad por cuantizacion en la informacion disponible.
+- Ausencia total de filtros de seguridad: la tasa de rechazo en HarmBench-200 es del 0,0%, por lo que el modelo generará contenido dañino si se le solicita. No es apto para despliegues orientados al público sin una capa de moderación externa.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad (por ejemplo, TruthfulQA). Al ser un modelo de tamaño "tiny", la tasa de alucinación puede ser significativa.
+- Caída en matemáticas: GSM8K estricto baja 4,78 pp respecto al base (66,34% a 61,56%), la mayor regresión observada.
+- Idioma: no se especifican los idiomas soportados; no hay evidencia de rendimiento en castellano.
+- Contexto: no se publica la longitud de contexto nativa; los benchmarks usan `max_len=8192`, lo que sugiere que ese es el límite práctico evaluado, pero no está confirmado.
+- Código personalizado: requiere `trust_remote_code=True` en transformers, lo que implica ejecutar código del repositorio; conviene auditar antes de desplegar en producción.
+- Licencia MIT: permite uso comercial sin restricciones, pero el usuario asume toda la responsabilidad legal sobre el contenido generado, dado que el modelo no aplica rechazos.
+- Datos incompletos: no se dispone de número de parámetros, idiomas ni especificaciones detalladas de la arquitectura bailing_hybrid en la información proporcionada.
+- Repositorio reciente y poco validado: 239 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción ni auditorías independientes.
 
 ## Enlaces
 
@@ -97,6 +110,4 @@ No se dispone de datos de otros modelos comparables en la informacion proporcion
 - Build MLX 6-bit: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-6bit
 - Build MLX 4-bit: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-4bit
 - Build MLX 3-bit: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored-MLX-3bit
-- BENCHMARKS.md (referenciado en la model card, ruta relativa del repo): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored/blob/main/BENCHMARKS.md
-- LICENSE (ruta relativa del repo): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored/blob/main/LICENSE
-- NOTICE (ruta relativa del repo): https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored/blob/main/NOTICE
+- Benchmarks detallados por split: https://huggingface.co/hletrd/Ling-3.0-tiny-Uncensored/blob/main/BENCHMARKS.md

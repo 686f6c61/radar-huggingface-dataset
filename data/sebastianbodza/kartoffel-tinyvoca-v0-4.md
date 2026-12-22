@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Kartoffel-TinyVoca-v0.4 es un sistema de síntesis de voz (text-to-speech) en alemán desarrollado por SebastianBodza, diseñado para funcionar íntegramente en CPU. Su arquitectura combina un codificador de texto Conformer-RoPE-SwiGLU de 6 capas, un predictor de duración ConvNeXt-v2, un predictor de prosodia expresiva de 3 capas y un decodificador acústico de 5 capas, todo ello con condicionamiento de estilo de hablante mediante AdaLN-Zero. La generación de mel-espectrogramas emplea un flujo rectificado residual de 2 pasos y un vocoder NSF-iSTFTNet.
+Kartoffel-TinyVoca-v0.4 es un modelo de síntesis de voz (text-to-speech) en alemán desarrollado por SebastianBodza, presentado como la versión "Mega-Drillinge" dentro de la familia Kartoffel-TinyVoca. Con 13.055.394 parámetros totales según los metadatos del Hub y un tamaño de repositorio de 0,2 GB, el modelo está orientado a la generación de habla expresiva en alemán con una huella de recursos muy reducida, lo que permite inferencia incluso en CPU.
 
-El modelo cuenta con 31,52 millones de parámetros (60,1 MB en fp16) y ofrece 73 voces alemanas limpias. Su relevancia actual radica en que demuestra que un TTS de calidad competitiva puede ejecutarse a 10,6× tiempo real en un solo hilo de CPU, sin dependencia de la nube ni de GPU. Está entrenado sobre 880 horas de audio alemán (558 000 enunciados) y se distribuye bajo licencia CC-BY-4.0.
+La model card del repositorio describe la línea v0.4 como un teacher Conformer-RoPE de 31,52M parámetros con flow de 2 pasos, aunque los metadatos del Hub para este repositorio concreto indican 13.055.394 parámetros; esta discrepancia debe tenerse en cuenta al evaluar el modelo. La versión posterior v0.6 (documentada en la misma model card) añade control de emociones con 8 categorías y escalado continuo de intensidad, sobre 73 voces en alemán.
+
+El modelo resulta relevante porque demuestra que es posible obtener TTS expresivo en alemán con modelos de apenas decenas de megabytes, ejecutables en tiempo real en un solo hilo de CPU, lo que lo hace atractivo para despliegues en dispositivos con recursos limitados, aplicaciones embebidas y prototipado rápido sin GPU.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Conformer-RoPE-SwiGLU + ConvNeXt-v2 + flujo rectificado de 2 pasos + vocoder NSF-iSTFTNet |
-| Parametros totales | 31,52 M |
+| Arquitectura | Conformer-RoPE con flow matching (MeanFlow en versiones posteriores); la model card describe v0.4 como Conformer-RoPE + flow de 2 pasos |
+| Parametros totales | 13.055.394 (metadatos del Hub); la model card indica 31,52M para la version v0.4 "Mega-Drillinge" |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | fp16; exportación ONNX disponible |
-| Idiomas soportados | alemán (de) |
+| Tipos de cuantizacion | fp16 (24,9 MB en v0.6); ONNX disponible como tag; no se detallan otras cuantizaciones |
+| Idiomas soportados | aleman (de) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors, ONNX |
+| Formato de pesos | safetensors, PyTorch, ONNX |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un pipeline TTS completo compuesto por: un codificador de texto Conformer-RoPE-SwiGLU de 6 capas; un predictor de duración ConvNeXt-v2; un predictor de prosodia expresiva Conformer-RoPE de 3 capas; un decodificador acústico Conformer-RoPE de 5 capas; un generador de mel mediante flujo rectificado residual de 2 pasos (ConvNeXt-v2 con GRN y AdaLN-Zero); y un vocoder NSF-iSTFTNet antimetálico. Todas las capas incorporan condicionamiento de estilo de hablante AdaLN-Zero.
+La arquitectura se basa en un backbone Conformer con codificación posicional rotatoria (RoPE) combinado con un modelo de flow matching para la generación de audio. En la versión v0.4 documentada en la model card se describe como un teacher de 31,52M parámetros con flow de 2 pasos, que sirvió de base para destilar las versiones posteriores de 1 paso (MeanFlow). La familia emplea AdaLN-Zero para la condicionamiento de estilo, con deltas aditivos desacoplados que separan la identidad del hablante (voice embedding) de la emoción.
 
-El entrenamiento se realizó en dos fases sobre 880 horas de audio alemán (558 000 enunciados, 73 voces limpias tras eliminar la voz defectuosa f04), con una mezcla de 90 % `expanded_all` y 10 % `modern_tech_74v`. La fase 1 consistió en 65 000 pasos DDP (bs=48) de preentrenamiento desde cero; la fase 2, en 20 000 pasos DDP (bs=16) de ajuste fino conjunto extremo a extremo del flujo de 2 pasos y el vocoder, con pérdidas perceptuales WavLM, de timbre de hablante, MS-Mel de BigVGAN-v2, MPD/STFT-D, fase antienvolvente y DiffRO anclado. El hardware fueron 2× NVIDIA RTX 3090 con PyTorch DDP. El autor indica que el diseño y entrenamiento fueron realizados de forma autónoma por Gemini Neon.
+Según la model card, el entrenamiento de las versiones con emociones (v0.6) utilizó 3.002 clips expresivos reales en alemán alineados en 2 pasadas, procedentes de `laion/tts-realspeech-sft-en-de` (subconjunto `emolia`), más 880 horas de replay de estudio. El condicionamiento de emoción se formula como `style(sp, emo, α) = style_mlp(voices(sp)) + α · (emotion_mlp(emo) − emotion_mlp(neutral))`, lo que permite transferir modulación emocional de tono y ritmo independiente del hablante sobre las 73 voces de estudio. No se detallan en la información disponible el número total de tokens de audio ni si se empleó RLHF o DPO.
 
 ## Capacidades
 
-- Síntesis de voz en alemán con 73 voces limpias (masculinas, femeninas y estilos como narrador, presentador de noticias o narrador cálido).
-- Generación de audio a partir de texto con G2P alemán incluido (dizione, licencia Apache-2.0).
-- Condicionamiento de estilo de hablante por voz seleccionable.
-- Control de pasos de flujo (por defecto 2 pasos) para equilibrar calidad y velocidad.
-- Inferencia en CPU a 10,6× tiempo real en un solo hilo (RTF = 0,0944).
-- Exportación ONNX para despliegue en entornos sin PyTorch.
-- No dispone de tool calling, agentes, visión ni audio de entrada; es exclusivamente TTS.
+- Síntesis de voz (text-to-speech) en alemán con voces de estudio (73 voces en la versión v0.6).
+- Generación de habla expresiva con control de emociones en v0.6: neutral, happy, excited, sad, angry, fearful, surprised y disgusted.
+- Escalado continuo de intensidad emocional mediante el parámetro `emotion_scale` (0,0 = neutral estricto, 1,5 = hiperexpresivo) en v0.6.
+- Inferencia en un solo paso (1-step MeanFlow) en las versiones v0.5 y v0.6, con 13,9× tiempo real en un hilo de CPU.
+- Ejecución en CPU sin GPU, con tamaño de modelo de ~25 MB en fp16.
+- Exportación a ONNX además de PyTorch/safetensors.
+- No se documentan capacidades de tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso (es un modelo TTS puro).
 
 ## Casos de uso
 
-- Lectura de noticias y artículos en alemán: el modelo sintetiza texto largo con voces de estilo presentador (por ejemplo, `s01`) a velocidad superior al tiempo real en CPU, adecuado para boletines automatizados.
-- Audiolibros y narración: las voces `m07` (narrador) y `f29` (narradora cálida) permiten generar capítulos completos sin GPU ni servicios en la nube.
-- Asistentes de voz locales en dispositivos: al ejecutarse en CPU con 60 MB de pesos, puede integrarse en aplicaciones de escritorio o móviles sin conexión.
-- Accesibilidad y lectura de pantalla: conversión de texto a voz para usuarios con discapacidad visual en sistemas operativos o aplicaciones en alemán.
-- Generación de contenido para pódcast y vídeo: producción de locuciones con múltiples voces y estilos sin coste de API.
-- Sistemas de atención al cliente con voz sintética: respuestas habladas en alemán en entornos con recursos limitados, donde la latencia y el coste de GPU son críticos.
-- Prototipado e investigación en TTS: el modelo sirve como base reproducible (código y pesos abiertos) para experimentar con flujo rectificado y vocoders antimetálicos.
+- Asistentes de voz embebidos en dispositivos con recursos limitados: el modelo cabe en ~25 MB en fp16 y corre a 13,9× tiempo real en un hilo de CPU, lo que permite integrarlo en Raspberry Pi, routers o dispositivos IoT sin GPU para leer respuestas en alemán.
+- Audiolibros y narración automatizada: con 73 voces de estudio y control de emociones (en v0.6) se pueden generar narraciones en alemán con distintas voces y matices expresivos sin infraestructura de GPU.
+- Sistemas de atención al cliente telefónica en alemán: la baja latencia en CPU y el tamaño reducido permiten desplegar TTS en servidores modestos o en el borde para respuestas habladas en tiempo real.
+- Generación de avisos y anuncios dinámicos: para anuncios de transporte, megafonía o notificaciones personalizadas donde se necesita sintetizar texto variable en alemán con rapidez y sin coste de GPU.
+- Prototipado de interfaces conversacionales: investigadores y desarrolladores pueden iterar en local con un modelo de 0,2 GB de repositorio, sin depender de APIs externas ni GPUs.
+- Accesibilidad y lectura de contenido: conversión de texto a voz para personas con discapacidad visual o para leer artículos y noticias en alemán, con la opción de modular la emoción según el contexto.
+- Evaluación y benchmarking de TTS en alemán: el modelo sirve como referencia ligera para comparar calidad (UTMOS, WER) frente a modelos más grandes en pipelines de investigación.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre una suite de retención de 48 frases en alemán:
+La model card proporciona una tabla de benchmark de 6 ejes sobre un conjunto hold-out de 48 frases en alemán, evaluado con Whisper `large-v3-turbo`. Los datos corresponden a la familia Kartoffel-TinyVoca; la fila de v0.4 es la del teacher:
 
-| Modelo | Arquitectura | Tamano | Low UTMOS ↑ | Fem UTMOS ↑ | Tech UTMOS ↑ | Low metal ↓ | Low Spk Sim ↑ | CPU 1 hilo |
-|---|---|---:|---:|---:|---:|---:|---:|---:|
-| Baseline TinyVoca | 4,6M Cepstral | 17,5 MB | 3,602 | 4,059 | — | 4,91 | — | 55,5× RT |
-| Kartoffel-TinyVoca-v0.1 | 6,8M + NSF-iSTFT | 26,0 MB | 4,198 | 4,243 | — | 2,46 | — | 15,7× RT |
-| Kartoffel-TinyVoca-v0.3 | 6,8M + WavLM+DiffRO | 26,0 MB | 4,391 | 4,422 | 4,397 | 2,46 | 0,7556 | 15,7× RT |
-| Kartoffel-TinyVoca-v0.4 | 31,5M Conformer-RoPE + flujo 2 pasos | 60,1 MB | 4,333 | 4,429 | 4,361 | 1,50 | 0,7601 | 10,6× RT |
+| Modelo | Parametros | Tamano | Avg UTMOS ↑ | Avg WER ↓ | Tech WER ↓ | Avg Spk Sim ↑ | F0 Range (st) ↑ | Low `metal` ↓ | 1-Thread CPU |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| Kartoffel-TinyVoca-v0.1 | 6,80M | 26,0 MB | 4,197 | 6,00% | 9,29% | 0,7432 | 11,59 | 2,56 | 15,7× RT |
+| Kartoffel-TinyVoca-v0.2 | 6,80M | 26,0 MB | 4,207 | 5,50% | 8,20% | 0,7569 | 12,39 | 1,95 | 15,7× RT |
+| Kartoffel-TinyVoca-v0.3 | 6,80M | 26,0 MB | 4,403 | 5,75% | 8,20% | 0,7536 | 12,58 | 2,44 | 15,7× RT |
+| Kartoffel-TinyVoca-v0.4 (Teacher) | 31,52M | 60,2 MB | 4,369 | 6,25% | 9,29% | 0,7480 | 14,32 | 1,70 | 10,6× RT |
+| Kartoffel-TinyVoca-v0.5 (1-Step) | 12,96M | 24,7 MB | 4,388 | 6,00% | 8,74% | 0,7474 | 13,32 | 2,60 | 12,8× RT |
+| Kartoffel-TinyVoca-v0.6 (8 Emotions) | 13,06M | 24,9 MB | 4,394 | 5,25% | 8,74% | 0,7486 | 13,11 | 1,83 | 13,9× RT |
+
+Según estos datos, v0.4 obtiene el mayor rango de F0 (14,32 semitonos) y el menor valor de artefacto `metal` (1,70) de la familia, a costa de un WER algo superior (6,25%) y menor velocidad (10,6× RT). No se han publicado resultados de benchmarks frente a modelos externos a la familia Kartoffel-TinyVoca en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; 60,1 MB de pesos en fp16 más buffers de inferencia (inferior a 1 GB de RAM en CPU).
-- GPU recomendadas: no necesarias; el modelo está optimizado para CPU. Cualquier GPU con PyTorch o ONNX Runtime puede ejecutarlo.
-- Cabe en cualquier GPU de consumo y en CPU de un solo hilo.
-- Opciones de despliegue: PyTorch (código incluido en el repositorio), ONNX Runtime, integración en aplicaciones locales mediante `snapshot_download`.
-- Latencia y throughput: 10,6× tiempo real en un hilo de CPU (RTF = 0,0944); el baseline alcanza 55,5× RT pero con menor calidad.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo está diseñado para ejecutarse en CPU. En fp16 ocupa ~25-60 MB de pesos según la versión (v0.4 teacher: 60,2 MB; v0.6: 24,9 MB), por lo que la VRAM necesaria en GPU sería mínima (inferior a 1 GB).
+- GPU recomendadas: no se especifican; el modelo está optimizado para CPU y no requiere GPU. Cualquier GPU consumer (RTX 4090, RTX 3060, etc.) sería sobrada.
+- Cabe en GPU consumer: sí, en cualquier GPU consumer e incluso en CPU sin GPU.
+- Opciones de despliegue: PyTorch (librería principal), ONNX (tag disponible), safetensors. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (son motores de LLM, no aplicables a TTS).
+- Latencia y throughput estimados: 10,6× tiempo real en un hilo de CPU para v0.4 (teacher); 13,9× tiempo real en un hilo de CPU para v0.6; 12,8× para v0.5.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (UTMOS aprox.) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Kartoffel-TinyVoca-v0.4 | 31,5 M | no disponible | 4,33–4,43 | CC-BY-4.0 | Hugging Face, CPU/ONNX |
-| Kartoffel-TinyVoca-v0.3 | 6,8 M | no disponible | 4,39–4,42 | CC-BY-4.0 | Hugging Face |
-| Baseline TinyVoca | 4,6 M | no disponible | 3,60–4,06 | no disponible | Referencia interna del autor |
-| Otros TTS alemanes open source (p. ej. Piper, Coqui) | no disponible en la información | no disponible | no disponible | variable | no disponible |
+No se dispone de comparativas con modelos TTS externos en la información proporcionada. La única comparativa disponible es interna a la familia Kartoffel-TinyVoca (ver tabla de benchmarks). Como referencia de la misma categoría (TTS ligero en alemán), no se han encontrado datos de parámetros, contexto, rendimiento ni licencia de alternativas en la información disponible.
 
-No se dispone de datos comparativos con modelos externos en la información proporcionada; la comparativa se limita a las variantes del propio autor.
+| Modelo | Parametros | Tamano | Licencia | Disponibilidad |
+|---|---:|---:|---|---|
+| Kartoffel-TinyVoca-v0.4 | 13,06M (Hub) / 31,52M (model card) | 60,2 MB (teacher) | CC-BY-4.0 | Hugging Face |
+| Kartoffel-TinyVoca-v0.6 | 13,06M | 24,9 MB | CC-BY-4.0 | Hugging Face |
+| Alternativas externas | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta alemán; no hay capacidades multilingües.
-- Es un modelo TTS puro: no genera texto, razonamiento, código ni visión.
-- Riesgo de artefactos metálicos y de calidad inferior en voces graves, aunque el autor reporta mejoras (metal = 1,50 dB).
-- La voz `f04` fue eliminada por defecto de calidad; no está disponible.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario citar al autor.
-- El modelo fue entrenado con 73 voces y 880 horas; la generalización a voces o estilos fuera de ese conjunto no está garantizada.
-- No se han publicado datos sobre sesgos, alucinaciones (en TTS, pronunciación errónea) ni evaluación con hablantes nativos fuera del conjunto de entrenamiento.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta; es un proyecto reciente y poco validado por la comunidad.
+- Solo soporta alemán (`de`); no hay capacidades multilingües documentadas.
+- La discrepancia entre los parámetros del Hub (13.055.394) y los de la model card para v0.4 (31,52M) debe verificarse antes de usar el modelo en producción; podría deberse a que el repositorio contiene varias versiones en ramas.
+- La model card describe principalmente la versión v0.6; la información específica de v0.4 es parcial (se menciona como teacher en la tabla de versiones).
+- Riesgo de alucinación y artefactos de audio: el benchmark reporta valores de `low metal` de 1,70-2,60, lo que indica presencia de artefactos metálicos en mayor o menor medida; conviene evaluar la calidad subjetiva en el caso de uso concreto.
+- El WER de 6,25% en v0.4 implica que una parte de las síntesis puede no ser inteligible perfectamente; para aplicaciones críticas se recomienda validación adicional.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario cumplir con los términos de atribución y no se permite añadir restricciones adicionales.
+- El modelo está entrenado con datos de `laion/tts-realspeech-sft-en-de` y 880 h de estudio; no se detallan sesgos de hablante, acento o género más allá de las 73 voces de estudio.
+- No se documentan mecanismos de seguridad, filtrado de contenido ni limitaciones de longitud de texto de entrada.
+- No hay información sobre latencia en GPU ni sobre despliegue en servidores de producción a gran escala.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-v0.4
+- Repositorio Hugging Face: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-v0.4
+- Repositorio de la familia Small (v0.6, v0.5, v0.4): https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Small
+- Repositorio de la línea Nano (v0.1-v0.3): https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Nano
 - Demo en Hugging Face Spaces: https://huggingface.co/spaces/SebastianBodza/Kartoffel-TinyVoca
-- Licencia CC-BY-4.0: https://creativecommons.org/licenses/by/4.0/
-- Ejemplos de audio: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-v0.4/resolve/main/examples/m10_male_deep.wav (y demás archivos en `examples/`)
+- Rama v0.5: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Small/tree/v0.5
+- Rama v0.4: https://huggingface.co/SebastianBodza/Kartoffel-TinyVoca-Small/tree/v0.4
+- Dataset de entrenamiento: https://huggingface.co/datasets/laion/tts-realspeech-sft-en-de

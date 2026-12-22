@@ -2,89 +2,89 @@
 
 ## Resumen
 
-Stanza-fi es el paquete de modelos lingüísticos de Stanza para el finés (fi), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de más de 70 idiomas que cubre todo el pipeline, desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los modelos entrenados para finés, empaquetados para su uso con la librería `stanza` de Python.
+Stanza-fi es el paquete de modelos de procesamiento lingüístico para finés (fi) del proyecto Stanza, desarrollado por el Stanford NLP Group. No es un modelo generativo, sino un conjunto de modelos de análisis lingüístico (tokenización, lematización, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades nombradas) entrenados con arquitecturas neuronales basadas en transformers y publicados bajo licencia Apache 2.0.
 
-El modelo no es un modelo generativo de lenguaje, sino un conjunto de modelos de etiquetado (token classification) y análisis estructural: segmentación de frases y palabras, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades. Está pensado para investigadores y desarrolladores que necesitan procesar texto finlandés con precisión lingüística, no para generar texto.
+El repositorio, con un tamaño de 15,2 GB, contiene los pesos de todos los componentes del pipeline de análisis para finés en la versión 1.16.0 del proyecto. La relevancia de este paquete radica en que ofrece un pipeline completo y mantenido para una lengua de morfología rica como el finés, con una interfaz unificada a través de la librería Stanza y modelos preentrenados listos para usar en producción o investigación.
 
-La versión empaquetada es la 1.16.0 (tag `v1.16.0`), publicada bajo licencia Apache 2.0. El repositorio ocupa 13,0 GB, lo que refleja que incluye varios modelos (tokenización, POS, dependencias, NER, lematización) y sus pesos en distintos formatos. Es relevante para pipelines de PLN en finés, un idioma con morfología aglutinante compleja donde los modelos multilingües genéricos suelen rendir peor que los especializados.
+La información disponible no detalla la arquitectura exacta de cada componente ni el número de parámetros, por lo que los apartados correspondientes se marcan como no disponibles cuando procede.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales recurrentes (BiLSTM) con embeddings contextuales, pipeline de PLN de Stanza |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oración) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | finés (fi) |
+| Arquitectura | No disponible (pipeline neuronal de Stanza; componentes basados en transformers y redes neuronales para etiquetado y parsing) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Finés (fi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos PyTorch empaquetados para la librería `stanza` (no safetensors ni GGUF) |
+| Formato de pesos | Pesos propietarios de Stanza (cargados mediante la librería `stanza`); no se indica GGUF ni safetensors en la información disponible |
 
 ## Arquitectura y entrenamiento
 
-Stanza utiliza un pipeline de modelos neuronales encadenados: tokenización y segmentación de frases, etiquetado POS y rasgos morfológicos, lematización y análisis de dependencias, además de un modelo de reconocimiento de entidades nombradas. La arquitectura se basa en redes BiLSTM con embeddings de palabras contextualizados, siguiendo el diseño descrito en el paper de Stanza (Qi et al., 2020). Cada componente se entrena de forma separada sobre corpus anotados del idioma correspondiente.
+Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades. El paquete `stanza-fi` agrupa los modelos específicos para finés: tokenizador, lematizador, etiquetador de partes de la oración y rasgos morfológicos, parser de dependencias y reconocedor de entidades nombradas. Los componentes se basan en arquitecturas neuronales (redes recurrentes y transformers según el componente) entrenadas sobre corpus anotados de finés.
 
-Para el finés, los modelos se entrenan sobre treebanks y corpus anotados disponibles para ese idioma (típicamente Universal Dependencies y corpus de NER). No se dispone en la información proporcionada del número exacto de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o ajuste fino con preferencias, algo que en cualquier caso no aplica a este tipo de modelos de etiquetado. La innovación principal de Stanza es la integración de todo el pipeline en una única librería con API uniforme y la disponibilidad de modelos preentrenados para decenas de idiomas.
+No se dispone en la información proporcionada de datos sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO (lo cual es esperable, dado que no es un modelo generativo). El repositorio se actualiza automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la versión actual corresponde a la 1.16.0 del proyecto Stanza.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en finés.
-- Etiquetado morfosintáctico (POS) y rasgos morfológicos (caso, número, persona, etc.).
-- Lematización de formas flexionadas, relevante en una lengua aglutinante como el finés.
-- Análisis de dependencias sintácticas (árboles de dependencias Universal Dependencies).
+- Tokenización de texto en finés.
+- Lematización (forma canónica de las palabras).
+- Etiquetado de partes de la oración (POS tagging) y rasgos morfológicos.
+- Análisis de dependencias sintácticas (dependency parsing).
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes de texto mediante la API de `stanza`.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-step.
-- Capacidad multilingüe limitada al finés en este repositorio (Stanza cubre otros idiomas en repositorios separados).
+- Segmentación de oraciones.
+- Procesamiento de texto en finés con morfología rica (casos, sufijos, etc.).
+- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
+- No se indica soporte de tool calling, agentes ni razonamiento multi-paso.
+- Capacidad multilingüe limitada al finés en este paquete concreto (Stanza como proyecto cubre muchos idiomas mediante paquetes separados).
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus finlandeses: investigadores pueden aplicar el pipeline completo (tokenización, POS, dependencias) sobre corpus académicos para estudios morfosintácticos y sintácticos.
-- Preprocesamiento para búsqueda y recuperación de información: la lematización y el etiquetado POS permiten normalizar consultas y documentos en finés antes de indexarlos en un motor de búsqueda.
-- Extracción de entidades en documentos: el modelo NER identifica nombres de personas, organizaciones y lugares en textos finlandeses para tareas de enriquecimiento de datos.
-- Construcción de treebanks y anotación asistida: sirve como anotador automático previo a la revisión humana en proyectos de anotación lingüística.
-- Análisis de opiniones y minería de texto: el etiquetado morfológico y sintáctico facilita la extracción de sujetos, objetos y modificadores en reseñas o redes sociales en finés.
-- Educación y herramientas lingüísticas: aplicaciones de aprendizaje de finés que muestran análisis gramatical (casos, dependencias) de frases introducidas por el usuario.
-- Normalización de texto para TTS/ASR: la lematización y el análisis morfológico ayudan a resolver ambigüedades en pipelines de voz para finés.
+- Análisis morfosintáctico de corpus en finés: extracción de lemas, categorías gramaticales y rasgos morfológicos para estudios lingüísticos o construcción de índices léxicos.
+- Preprocesamiento para pipelines de NLP: tokenización y segmentación de oraciones como paso previo a modelos de clasificación o extracción de información en finés.
+- Reconocimiento de entidades nombradas en documentos finlandeses: identificación de personas, organizaciones y lugares en noticias, contratos o informes.
+- Análisis de dependencias para extracción de relaciones: uso del parser para identificar sujetos, objetos y modificadores en textos técnicos o legales.
+- Indexación y búsqueda semántica en finés: lematización para normalizar consultas y documentos antes de indexar en motores de búsqueda.
+- Construcción de datasets anotados: uso del pipeline para preanotar corpus que luego se revisan manualmente en proyectos de anotación lingüística.
+- Análisis de opiniones o reseñas en finés: extracción de entidades y estructura sintáctica para alimentar modelos de clasificación de sentimiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio de 13,0 GB incluye todos los componentes del pipeline. En ejecución, los modelos BiLSTM son ligeros y suelen caber en GPU de consumo, aunque el tamaño exacto por componente no se detalla.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM es suficiente para el pipeline en la mayoría de configuraciones; también funciona en CPU.
-- Cabe en GPU de consumo (RTX 3060, RTX 4090, etc.) y en CPU para volúmenes moderados.
-- Opciones de despliegue: librería `stanza` de Python (PyTorch); no está pensado para vLLM, llama.cpp, Ollama ni TGI, que son para modelos generativos.
-- Latencia y throughput: no disponibles en la información proporcionada; dependen del hardware y del volumen de texto.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 15,2 GB, lo que incluye todos los componentes del pipeline; la memoria necesaria en inferencia depende del componente cargado y del lote.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; no se especifican modelos concretos.
+- Cabe en GPU de consumo: no se indica; el pipeline puede ejecutarse en CPU, aunque el rendimiento en GPU no está cuantificado en la información disponible.
+- Opciones de despliegue: librería `stanza` (Python); no se indican integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-fi | Finés | Pipeline PLN completo (POS, dependencias, NER, lematización) | Apache 2.0 | Hugging Face, librería stanza |
-| TurkuNLP (modelos finlandeses) | Finés | POS, dependencias, NER | Varía según modelo | Hugging Face |
-| spaCy (modelos para finés) | Finés | Tokenización, POS, dependencias, NER | MIT (librería) | Disponible vía spaCy |
-| Modelos multilingües (p. ej. XLM-R) | Multilingüe | Clasificación, NER, embeddings | Varía | Hugging Face |
+| Stanza-fi | Pipeline de análisis lingüístico (tokenización, POS, parsing, NER) | Finés | Apache 2.0 | Hugging Face / GitHub de Stanza |
+| TurkuNLP (modelos de finés) | Modelos lingüísticos y de análisis para finés | Finés | Varía según modelo | Hugging Face / TurkuNLP |
+| spaCy (modelos para finés) | Pipeline de NLP (POS, NER, parsing) | Finés (según disponibilidad) | MIT (librería) / licencias de modelos | spaCy / GitHub |
 
-La comparación cuantitativa de rendimiento entre estos modelos no está disponible en la información proporcionada.
+La comparación detallada de parámetros, contexto y rendimiento no está disponible en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en finés: no procesa otros idiomas y no debe usarse para texto en otras lenguas.
-- No es un modelo generativo: no produce texto, no responde preguntas ni mantiene conversaciones.
-- El rendimiento en dominios muy específicos (jerga, texto histórico, redes sociales) puede degradarse respecto al dominio de entrenamiento.
-- Posibles sesgos heredados de los corpus de anotación utilizados (sesgo de dominio, de género o de registro).
-- Riesgo de errores de anotación en textos ambiguos o con ortografía no estándar; se recomienda validación en producción.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus subyacentes si se redistribuyen los pesos.
-- El repositorio es grande (13,0 GB) por incluir múltiples componentes y formatos; hay que prever espacio en disco y tiempo de descarga.
-- Los datos de rendimiento y de arquitectura detallada no están publicados en la model card; para detalles técnicos hay que consultar el paper y el repositorio de Stanza.
+- Es un pipeline de análisis lingüístico, no un modelo generativo: no debe esperarse generación de texto ni razonamiento.
+- El paquete está limitado al finés; no cubre otros idiomas.
+- No se dispone de información sobre sesgos, tasas de alucinación (no aplica en sentido generativo) ni métricas de error por componente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los corpus de entrenamiento subyacentes, que no se detallan en la información disponible.
+- El repositorio tiene 15,2 GB, lo que puede suponer un coste de almacenamiento y descarga considerable en entornos con recursos limitados.
+- La información disponible no especifica la longitud máxima de texto procesable ni el comportamiento con textos muy largos.
+- El modelo se actualiza automáticamente; conviene fijar la versión (v1.16.0) para reproducibilidad en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-fi
-- Web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

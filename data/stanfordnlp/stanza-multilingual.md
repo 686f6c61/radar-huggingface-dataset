@@ -2,88 +2,84 @@
 
 ## Resumen
 
-Stanza es un conjunto de herramientas de procesamiento del lenguaje natural desarrollado por el grupo Stanford NLP para el análisis lingüístico de múltiples idiomas. Este repositorio, `stanfordnlp/stanza-multilingual`, es un paquete agregado que expone los modelos de Stanza para el pipeline multilingüe, cubriendo tareas como segmentación de frases, tokenización, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades nombradas. La librería se apoya en modelos de redes neuronales entrenados por idioma y orquestados por una interfaz común.
+Stanza multilingual es un punto de entrada de la librería Stanza, un conjunto de herramientas de procesamiento del lenguaje natural desarrollado por el Stanford NLP Group. El repositorio actúa como referencia para los modelos multilingües de análisis lingüístico de Stanza, que cubren desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas (NER) en decenas de idiomas.
 
-El modelo se publica bajo licencia Apache 2.0 y se integra en la librería `stanza` (versión 1.16.0 en esta etiqueta). No se trata de un modelo generativo ni de un LLM, sino de una colección de modelos de clasificación de tokens y análisis sintáctico orientados a la anotación lingüística. Es relevante para pipelines de NLP clásico que necesitan análisis morfosintáctico fiable y multilingüe sin depender de APIs externas.
+A diferencia de un modelo generativo, este repositorio se etiqueta como `token-classification` y se distribuye a través de la librería `stanza`, no como pesos de un transformer en formato safetensors o GGUF. Su relevancia radica en que permite construir pipelines de análisis lingüístico multilingüe con modelos preentrenados mantenidos activamente por Stanford NLP, con licencia Apache 2.0 y actualizaciones periódicas (versión 1.16.0 en el momento de la última actualización del repositorio).
 
-La información disponible en la model card es escasa: no se detallan arquitecturas concretas por tarea, tamaños de parámetros ni composición de los datasets de entrenamiento. Esta ficha refleja únicamente lo que puede verificarse a partir de los metadatos y la documentación pública del proyecto.
+El tamaño del repositorio es de 0.0 GB, lo que indica que no contiene pesos de modelo descargables directamente desde Hugging Face, sino la configuración y metadatos para que la librería Stanza localice y descargue los modelos correspondientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelos neuronales por tarea (tokenización, POS, dependencias, NER) orquestados por la librería Stanza; arquitectura concreta no disponible en la model card |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Multilingüe (conjunto de modelos por idioma) |
+| Arquitectura | no disponible (repositorio de configuración para la librería Stanza; los modelos subyacentes son redes neuronales de análisis lingüístico) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | multilingüe (multilingual) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (gestionado por la librería `stanza`) |
+| Formato de pesos | no disponible (el repositorio tiene 0.0 GB; la librería Stanza gestiona la descarga de los modelos) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que agrupa modelos neuronales independientes por idioma y por tarea: segmentación de frases, tokenización, lematización, etiquetado de partes de la oración (POS), análisis de dependencias y reconocimiento de entidades nombradas. La librería carga dinámicamente el modelo correspondiente al idioma solicitado y encadena las anotaciones en un pipeline. La model card no especifica la arquitectura interna de cada componente (típicamente redes BiLSTM o transformers en versiones recientes), ni el número de tokens de entrenamiento, ni si se aplicaron técnicas de RLHF o ajuste fino supervisado más allá del entrenamiento estándar de cada tarea.
+La información disponible no detalla la arquitectura concreta de los modelos subyacentes. Stanza es una colección de herramientas de análisis lingüístico que, según la model card, cubre desde el texto bruto hasta el análisis sintáctico y el reconocimiento de entidades. Los modelos se distribuyen y gestionan mediante la librería Stanza, y este repositorio de Hugging Face se genera automáticamente con el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
-El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, y la versión publicada corresponde a la etiqueta v1.16.0 de Stanza. No se documentan innovaciones técnicas específicas en esta model card más allá de la propia orquestación multilingüe del pipeline.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas en la información proporcionada.
 
 ## Capacidades
 
-- Segmentación de frases y tokenización multilingüe.
-- Lematización y etiquetado morfológico (POS tagging).
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto en bruto a anotaciones lingüísticas estructuradas.
-- Soporte multilingüe mediante selección de modelo por idioma.
-- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
-- No dispone de tool calling ni capacidades de agente.
-- No dispone de modo de razonamiento (thinking).
+- Procesamiento del lenguaje natural multilingüe mediante la librería Stanza.
+- Tokenización y segmentación de texto en múltiples idiomas.
+- Análisis sintáctico (dependencias) según la descripción de Stanza.
+- Reconocimiento de entidades nombradas (NER), dado el pipeline `token-classification`.
+- Etiquetado gramatical (POS tagging) como parte del conjunto de herramientas de Stanza.
+- Integración con la librería `stanza` para pipelines de análisis lingüístico.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni agentes.
 
 ## Casos de uso
 
-- Anotación lingüística de corpus: el pipeline permite procesar grandes volúmenes de texto y obtener tokenización, POS y dependencias para análisis posteriores, aprovechando la cobertura multilingüe.
-- Extracción de entidades en documentos: el componente NER permite identificar personas, organizaciones y lugares en textos de distintos idiomas, útil en pipelines de indexación o búsqueda.
-- Preprocesamiento para otros modelos de NLP: la tokenización y lematización de Stanza sirven como paso previo a modelos de clasificación o recuperación de información.
-- Análisis sintáctico para investigación lingüística: el análisis de dependencias permite estudiar estructuras gramaticales en corpus multilingües.
-- Enriquecimiento de metadatos en bases documentales: la combinación de POS y NER facilita la creación de índices semánticos y facetados.
-- Construcción de sistemas de extracción de información: el pipeline encadenado permite derivar relaciones y entidades a partir de texto en bruto sin depender de servicios externos.
-- Localización y control de calidad lingüístico: la lematización y el etiquetado POS ayudan a validar terminología en procesos de traducción o revisión.
+- Extracción de entidades nombradas en corpus multilingües: el repositorio permite configurar el pipeline de `token-classification` de Stanza para identificar personas, organizaciones y lugares en textos de varios idiomas, aprovechando los modelos multilingües mantenidos por Stanford NLP.
+- Análisis sintáctico de documentos en múltiples idiomas: útil para proyectos de investigación lingüística o de procesamiento de corpus que necesitan árboles de dependencias sin entrenar modelos propios.
+- Preprocesamiento para pipelines de NLP: tokenización y etiquetado gramatical como paso previo a tareas downstream como clasificación de texto o búsqueda semántica.
+- Normalización y anonimización de datos: la detección de entidades nombradas permite localizar y enmascarar información sensible en textos multilingües antes de almacenarlos o compartirlos.
+- Investigación académica en lingüística computacional: Stanza es una referencia establecida para estudios comparativos entre idiomas gracias a su cobertura multilingüe y su licencia permisiva.
+- Construcción de índices y motores de búsqueda con análisis lingüístico: el etiquetado de tokens y el análisis sintáctico mejoran la precisión de consultas en sistemas de recuperación de información multilingüe.
+- Análisis de opiniones y reseñas en varios idiomas: la combinación de tokenización, POS tagging y NER permite extraer aspectos y entidades mencionadas en reseñas de productos o servicios.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al tratarse de modelos de clasificación de tokens, la huella suele ser reducida, pero no se especifica en la model card.
+- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos; los requisitos dependen de los modelos concretos que descargue la librería Stanza).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería `stanza` (Python) es el mecanismo oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- Opciones de despliegue: la librería `stanza` de Python es el mecanismo principal de uso; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-multilingual | Pipeline NLP multilingüe | Multilingüe | Apache 2.0 | No disponible | Hugging Face, librería `stanza` |
-| spaCy (modelos multilingües) | Pipeline NLP | Multilingüe | MIT | No aplica | Librería `spacy` |
-| UDPipe | Pipeline NLP | Multilingüe | Modelos con licencias variables | No aplica | Librería `ufal.udpipe` |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Stanza multilingual | Pipeline de análisis lingüístico (token-classification) | Multilingüe | Apache 2.0 | Hugging Face y librería Stanza |
+| spaCy multilingual | Pipeline de NLP (tokenización, NER, POS) | Multilingüe | MIT (código) / modelos con licencias variables | Librería spaCy |
+| UDPipe | Pipeline de análisis morfosintáctico | Multilingüe | MPL 2.0 / modelos con licencias variables | Repositorios UD |
 
-La comparación se limita a la categoría funcional (análisis lingüístico), ya que no se dispone de datos de rendimiento comparables en la información proporcionada.
+La comparación se limita a herramientas de la misma categoría (análisis lingüístico multilingüe); no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo generativo: no puede emplearse para chat, razonamiento, código ni tareas de generación de texto.
-- La cobertura y calidad varían por idioma; no se documenta el conjunto exacto de idiomas soportados ni su nivel de rendimiento.
-- Riesgo de errores en tokenización y NER en dominios especializados o texto ruidoso, inherente a los modelos estadísticos.
-- No se documentan sesgos específicos, pero los modelos entrenados con corpus pueden reflejar sesgos de los datos de origen.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los modelos individuales por idioma que la librería descarga en tiempo de ejecución.
-- La model card no detalla requisitos de hardware ni límites de longitud de entrada; el comportamiento con documentos muy largos dependerá de la implementación del pipeline.
-- Repositorio de tamaño 0.0 GB: los pesos reales se descargan desde la librería, no están incluidos en este paquete.
+- El repositorio tiene un tamaño de 0.0 GB y no contiene pesos de modelo; su uso requiere la librería Stanza y la descarga de los modelos correspondientes.
+- No se dispone de información sobre sesgos, tasas de alucinación ni cobertura exacta por idioma en la información proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los modelos concretos que descargue la librería Stanza, ya que pueden variar según el idioma.
+- Al tratarse de un repositorio de configuración generado automáticamente, la documentación técnica detallada (arquitectura, entrenamiento, benchmarks) no está incluida en la model card.
+- No es un modelo generativo: no debe emplearse para tareas de generación de texto, razonamiento o conversación.
 
 ## Enlaces
 
-- [Hugging Face: stanfordnlp/stanza-multilingual](https://huggingface.co/stanfordnlp/stanza-multilingual)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
-- [Repositorio huggingface-models](https://github.com/stanfordnlp/huggingface-models)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-multilingual
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

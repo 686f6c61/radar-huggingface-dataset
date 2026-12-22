@@ -2,52 +2,55 @@
 
 ## Resumen
 
-BLACKBOX-Guard-Inkling-26B es un modelo de lenguaje de 26.070.385.152 parámetros (aproximadamente 26B) desarrollado por blackboxai-org y especializado en ciberseguridad, seguridad de agentes, guardrails, auditoría de trayectorias y detección de prompt injection. La versión aquí descrita es una cuantización GGUF estática realizada por mradermacher a partir del modelo base original en formato Hugging Face.
+BLACKBOX-Guard-Inkling-26B es un modelo de lenguaje de 26.070.385.152 parámetros (aproximadamente 26,07 mil millones) desarrollado por Blackbox AI y orientado a tareas de ciberseguridad, seguridad de agentes, guardrails y auditoría de trayectorias. Su propósito principal es actuar como capa de protección y análisis en sistemas basados en agentes, detectando inyecciones de prompt, comportamientos anómalos y trayectorias sospechosas. La model card lo etiqueta como un modelo de arquitectura "looped MoE", aunque no se detallan más especificaciones de la arquitectura en la información disponible.
 
-El modelo emplea una arquitectura de tipo "looped MoE" (mixture of experts con capas recurrentes o en bucle), según las etiquetas de la model card. Está etiquetado como conversacional ("conversational") y orientado a tareas de moderación y protección de sistemas basados en agentes. Su relevancia radica en cubrir un nicho específico: la auditoría y el filtrado de interacciones en despliegues de agentes LLM, donde la detección de inyecciones de prompt y el análisis de trayectorias de ejecución son críticos.
+La ficha que nos ocupa corresponde a la versión cuantizada en formato GGUF publicada por mradermacher, que facilita su despliegue en entornos locales y con recursos limitados mediante llama.cpp y herramientas compatibles. El modelo base está publicado bajo licencia Apache 2.0 y soporta únicamente el idioma inglés según los metadatos del Hub. Su relevancia actual radica en la creciente necesidad de mecanismos de guardrail especializados para agentes autónomos, un área donde los modelos generalistas suelen mostrar carencias.
 
-La información disponible es limitada: la model card de esta cuantización es una plantilla estándar de mradermacher que no incluye detalles sobre entrenamiento, benchmarks ni contexto. La licencia es Apache 2.0 y el idioma declarado es inglés.
+La versión GGUF incluye múltiples niveles de cuantización (desde Q2_K hasta Q8_0, además de IQ4_XS) y suplementos multimodales mmproj, lo que permite ajustar el equilibrio entre calidad y requisitos de memoria según el hardware disponible.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Looped MoE (mixture of experts con bucle), según tags; detalles no disponibles |
-| Parámetros totales | 26.070.385.152 |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, x-f16 (según metadatos de la cuantización); mmproj-Q8_0 y mmproj-f16 para multimodal |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantización estática); modelo base en formato Hugging Face/transformers |
+| Arquitectura | Looped MoE (según etiquetas de la model card; detalles adicionales no disponibles) |
+| Parámetros totales | 26.070.385.152 (~26,07 B) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (GGUF); mmproj en Q8_0 y f16 |
+| Idiomas soportados | Inglés (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors vía transformers |
+| Tamaño del repositorio | 190,5 GB |
+| Modelo base | blackboxai-org/BLACKBOX-Guard-Inkling-26B |
+| Cuantizador | mradermacher |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se describe en las etiquetas como "looped-moe", un diseño de mezcla de expertos con mecanismo de bucle. No se dispone de información sobre el número de expertos, la dimensión del modelo, el número de capas ni los parámetros activos por token. Tampoco se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO u otras.
+La model card etiqueta el modelo como "looped MoE" (mezcla de expertos con bucle), lo que sugiere una arquitectura de mezcla de expertos con mecanismos de iteración o reutilización de capas. Sin embargo, no se proporcionan detalles sobre el número de expertos, la configuración de capas, el mecanismo de enrutamiento ni el número de parámetros activos por token. Tampoco se especifica la longitud de contexto nativa del modelo.
 
-La model card de la cuantización no incluye información sobre innovaciones técnicas específicas más allá de las etiquetas temáticas (ciberseguridad, seguridad de agentes, guardrail, auditoría de trayectorias, prompt injection). No hay detalles sobre decodificación especulativa, atención lineal ni otras optimizaciones.
+No hay información disponible sobre el volumen de datos de entrenamiento, la composición del dataset, el uso de técnicas de alineación como RLHF o DPO, ni sobre innovaciones técnicas concretas más allá de las etiquetas de la model card (guardrail, auditoría de trayectorias, detección de inyección de prompt). La versión publicada por mradermacher es una cuantización estática del modelo base de Blackbox AI, generada con herramientas de conversión a GGUF, e incluye suplementos multimodales mmproj que sugieren capacidad de procesamiento de visión, aunque este extremo no se detalla en la documentación.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Funciones de guardrail: filtrado y moderación de interacciones en sistemas de agentes.
-- Detección de prompt injection.
-- Auditoría de trayectorias de ejecución de agentes (trajectory auditing).
-- Aplicaciones de ciberseguridad y seguridad de agentes, según los tags.
-- Soporte multimodal: la cuantización incluye ficheros mmproj (mmproj-Q8_0 y mmproj-f16), lo que indica capacidad de procesar entradas multimodales, aunque no se detalla qué modalidades.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: orientado a seguridad de agentes, pero sin detalles de capacidades de razonamiento.
-- Capacidades multilingües: solo inglés declarado.
+- Análisis de seguridad y guardrails: el modelo está especializado en funciones de protección, según las etiquetas "guardrail" y "cybersecurity".
+- Auditoría de trayectorias de agentes: etiqueta "trajectory-auditing", orientada a supervisar secuencias de acciones de agentes autónomos.
+- Detección de inyección de prompt: etiqueta "prompt-injection", para identificar intentos de manipulación de instrucciones.
+- Seguridad de agentes: etiqueta "agent-safety", enfocada a la supervisión de comportamiento de agentes.
+- Capacidad multimodal: los archivos mmproj incluidos en la cuantización indican soporte de entrada visual, aunque no se detalla el alcance.
+- Generación de texto conversacional: el pipeline se etiqueta como "conversational".
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento extendido (thinking mode): no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos.
 
 ## Casos de uso
 
-- Filtrado de prompt injection en producción: el modelo puede actuar como capa de guardrail que inspecciona las entradas de usuario antes de que lleguen al LLM principal, bloqueando intentos de inyección de prompt. Es adecuado por su especialización declarada en prompt-injection y guardrail.
-- Auditoría de trayectorias de agentes: en sistemas multi-agente, el modelo puede analizar la secuencia de acciones y decisiones de un agente para detectar comportamientos anómalos o no autorizados, aprovechando su orientación a trajectory-auditing.
-- Moderación de contenido en plataformas conversacionales: como guardrail conversacional en inglés, puede clasificar y filtrar mensajes en chats o foros, integrado en un pipeline de moderación.
-- Protección de agentes autónomos en entornos empresariales: validación de llamadas a herramientas y decisiones de agentes antes de ejecutar acciones sensibles, reduciendo riesgos de manipulación.
-- Análisis de seguridad en pipelines de CI/CD para agentes: revisión de interacciones y prompts en tests de seguridad de sistemas LLM, verificando que los agentes no sean vulnerables a inyecciones.
-- Investigación en seguridad de LLM: como modelo de referencia para estudiar técnicas de detección de prompt injection y auditoría de trayectorias, dado su enfoque específico y licencia Apache 2.0.
-- Despliegue local en entornos con requisitos de privacidad: al estar disponible en GGUF, puede ejecutarse en infraestructura propia sin enviar datos a servicios externos, útil para auditoría de seguridad con datos sensibles.
+- Guardrail en pipelines de agentes LLM: el modelo puede colocarse como capa de validación entre el agente y las herramientas externas para detectar instrucciones maliciosas o intentos de inyección de prompt antes de ejecutar acciones. Su especialización en "agent-safety" lo hace adecuado para este rol.
+- Auditoría de trayectorias en sistemas multi-agente: permite revisar secuencias de pasos ejecutados por agentes autónomos y señalar patrones anómalos o desviaciones respecto a políticas definidas, gracias a su orientación a "trajectory-auditing".
+- Monitorización de seguridad en aplicaciones conversacionales: integrado como filtro en asistentes virtuales para identificar intentos de manipulación de instrucciones del sistema (prompt injection) y bloquear respuestas no seguras.
+- Evaluación de seguridad en entornos de desarrollo: usar el modelo en pipelines de CI/CD para analizar prompts y respuestas generadas por otros modelos y detectar vulnerabilidades antes de desplegar.
+- Análisis de registros de interacción: procesar logs de conversaciones y clasificar episodios sospechosos, aprovechando su capacitación en ciberseguridad.
+- Despliegue local con cuantización Q4_K_M: en entornos con GPU de consumo (por ejemplo, RTX 4090 con 24 GB de VRAM) es posible ejecutar la versión Q4_K_M de 17,6 GB mediante llama.cpp u Ollama, lo que facilita prototipos de guardrail sin depender de la nube.
+- Filtrado multimodal de contenido: gracias a los suplementos mmproj, puede emplearse para revisar capturas de pantalla o imágenes adjuntas en flujos de agentes que procesan entradas visuales, aunque el alcance exacto no está documentado.
 
 ## Benchmarks y rendimiento
 
@@ -55,35 +58,52 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia por tamaño de ficheros GGUF: Q4_K_S ocupa 16,2 GB; Q2_K y Q3_K son menores; Q8_0 y x-f16 son mayores (el repo completo ocupa 27,9 GB). La VRAM necesaria será aproximadamente el tamaño del fichero más el overhead de contexto y KV cache.
-- GPU recomendadas: no disponible. Por tamaño, un modelo de 26B en Q4_K_S (16,2 GB) requiere al menos una GPU con 24 GB de VRAM (por ejemplo, RTX 3090/4090) para caber con contexto moderado; en cuantizaciones menores (Q2_K, Q3_K) podría caber en GPUs de 12-16 GB.
-- Cabe en consumer GPU: previsiblemente sí en cuantizaciones bajas (Q2_K, Q3_K_S) en GPUs de 12-16 GB; en Q4_K_S requiere 24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- VRAM estimada para inferencia según cuantización (tamaño del archivo):
+  - Q2_K: ~11,0 GB
+  - Q3_K_S: ~12,7 GB
+  - Q3_K_M: ~13,8 GB
+  - Q3_K_L: ~14,3 GB
+  - IQ4_XS: ~14,9 GB
+  - Q4_K_S: ~16,2 GB
+  - Q4_K_M: ~17,6 GB (recomendado por el cuantizador como "fast, recommended")
+  - Q5_K_S: ~18,7 GB
+  - Q5_K_M: ~20,0 GB
+  - Q6_K: ~23,6 GB
+  - Q8_0: ~27,9 GB
+  - Suplementos mmproj: 0,4 GB (Q8_0) y 0,7 GB (f16)
+- GPU recomendadas: no se especifican en la información disponible. Por tamaño, las cuantizaciones Q4_K_M y Q5_K_M encajan en GPUs de consumo de gama alta (RTX 4090 de 24 GB) y en GPUs profesionales como A100 (40/80 GB) o H100 (80 GB) para las cuantizaciones superiores.
+- Cabe en GPU de consumo: sí, en GPUs con al menos 18-24 GB de VRAM para cuantizaciones Q4/Q5; las cuantizaciones Q8_0 (~28 GB) requieren GPUs profesionales o configuraciones multi-GPU.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y servidores compatibles con GGUF; el modelo base admite transformers. No se mencionan vLLM ni TGI en la información disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con modelos de la misma categoría (guardrails de seguridad para agentes LLM). Los datos de parámetros, contexto y rendimiento de alternativas no están disponibles en la información proporcionada.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparativa se limita a aspectos estructurales:
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| BLACKBOX-Guard-Inkling-26B (GGUF) | 26,07B | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas de guardrail/seguridad de agentes | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| BLACKBOX-Guard-Inkling-26B (GGUF) | ~26,07 B | No disponible | Apache 2.0 | GGUF | Especializado en guardrails y seguridad de agentes |
+| Modelos guardrail generalistas (p. ej. Llama Guard) | No disponible en esta ficha | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada |
+| Modelos MoE abiertos de tamaño similar | No disponible en esta ficha | No disponible | No disponible | No disponible | No se dispone de datos verificados en la información proporcionada |
+
+No disponible información comparativa adicional.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; al estar entrenado solo en inglés, el rendimiento en otros idiomas no está garantizado.
-- Riesgo de alucinación: no cuantificado; como modelo de guardrail, una clasificación errónea podría dejar pasar contenido malicioso o bloquear contenido legítimo.
-- Limitaciones de contexto o idioma: solo inglés declarado; longitud de contexto no disponible, lo que impide evaluar su idoneidad para trayectorias largas de agentes.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft; revisar obligaciones de la licencia (incluir aviso de copyright y licencia).
-- Caveats para producción: la cuantización GGUF estática puede degradar la calidad respecto al modelo base en formato Hugging Face; no hay benchmarks publicados que validen el rendimiento tras la cuantización. La model card no documenta el proceso de entrenamiento ni evaluaciones de seguridad, por lo que se recomienda validación propia antes de desplegar en producción.
-- El modelo es una cuantización de terceros (mradermacher), no la versión oficial de blackboxai-org; para máxima fidelidad, usar el modelo base.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado únicamente en inglés, su comportamiento en otros idiomas no está garantizado.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad ni tasas de alucinación; en tareas de guardrail, los falsos negativos y falsos positivos son un riesgo relevante y no cuantificado.
+- Limitaciones de contexto e idioma: solo inglés; la longitud de contexto no está especificada, lo que dificulta planificar su uso en trayectorias largas de agentes.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; el modelo se distribuye "tal cual".
+- Caveats para producción: la cuantización GGUF introduce pérdida de calidad respecto al modelo base, especialmente en Q2_K y Q3; el cuantizador recomienda Q4_K_M o superiores para producción. Los archivos mmproj sugieren multimodalidad, pero no hay documentación sobre su funcionamiento ni evaluación. No hay benchmarks publicados que respalden el rendimiento en tareas de seguridad, por lo que conviene validar el modelo en el dominio concreto antes de desplegarlo.
+- El repositorio ocupa 190,5 GB, lo que implica un coste de almacenamiento considerable si se descargan todas las cuantizaciones.
 
 ## Enlaces
 
-- Hugging Face (cuantización GGUF): https://huggingface.co/mradermacher/BLACKBOX-Guard-Inkling-26B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/BLACKBOX-Guard-Inkling-26B-GGUF
 - Modelo base: https://huggingface.co/blackboxai-org/BLACKBOX-Guard-Inkling-26B
-- Página de resumen de cuantizaciones: https://hf.tst.eu/model#BLACKBOX-Guard-Inkling-26B-GGUF
-- FAQ de solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
-- README de referencia para uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/BLACKBOX-Guard-Inkling-26B-i1-GGUF
+- Página de resumen del modelo (cuantizador): https://hf.tst.eu/model#BLACKBOX-Guard-Inkling-26B-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantización: https://huggingface.co/mradermacher/model_requests
+- Web del cuantizador: https://www.nethype.de/

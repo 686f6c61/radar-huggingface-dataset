@@ -2,91 +2,90 @@
 
 ## Resumen
 
-LFM3-VL-2B-Uncensored-i1-GGUF es una distribucion de cuantizaciones GGUF del modelo GCSA-AiLab/LFM3-VL-2B-Uncensored, publicada por el usuario mradermacher. Se trata de un modelo de vision-lenguaje (VL) de aproximadamente 2 000 millones de parametros, etiquetado como "edge" y orientado a despliegue en dispositivos con recursos limitados. La familia LFM3 corresponde a la tercera generacion de modelos Liquid Foundation Models, aunque la model card no aporta detalles sobre la arquitectura interna mas alla de la etiqueta `lfm3_vl`.
+LFM3-VL-2B-Uncensored-i1-GGUF es una cuantización en formato GGUF del modelo multimodal LFM3-VL-2B-Uncensored-Archive, publicado por mradermacher a partir del trabajo de GCSA-AiLab. Se trata de un modelo de visión-lenguaje (VL) de aproximadamente 1.728 millones de parámetros (etiquetado como 2B), derivado de la familia LFM3 de Liquid AI y sometido a un proceso de "abliteration" (eliminación de capas de rechazo) para reducir las negativas del modelo ante determinadas peticiones.
 
-El modelo base ha sido modificado mediante la tecnica de "abliteration" (etiqueta `abliterix`), un procedimiento que elimina la direccion de rechazo del espacio de activaciones para reducir las negativas del modelo, de ahi el sufijo "Uncensored". Las cuantizaciones publicadas son de tipo i1 (imatrix), generadas a partir de un fichero imatrix propio, lo que en teoria preserva mejor la calidad en tamanos reducidos que las cuantizaciones estaticas equivalentes.
+La relevancia de esta ficha radica en que ofrece una versión cuantizada con imatrix (método i1) pensada para despliegue en el borde (edge) y en hardware de consumo, con 27 variantes de cuantización que van desde 0,6 GB (IQ1_S) hasta 1,5 GB (Q6_K). El modelo soporta inglés y chino, y está orientado a tareas conversacionales con entrada de imagen.
 
-La relevancia de esta ficha es doble: por un lado documenta una opcion de despliegue local de un VLM de 2B en formato GGUF; por otro, advierte de que el repositorio contiene unicamente el fichero imatrix (0,1 GB) y no los pesos cuantizados completos en el momento de la consulta, lo que condiciona su uso practico.
+Es importante advertir que el modelo base está marcado con la licencia `lfm1.0` (licencia "other" en el Hub) y que la versión "Uncensored" implica la retirada de salvaguardas de contenido, lo que condiciona su uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiqueta `lfm3_vl`; familia Liquid Foundation Models) |
-| Parametros totales | 899 013 (dato de safetensors del modelo base, aparentemente incompleto o mal reportado); el nombre indica 2B |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo de visión-lenguaje, familia LFM3; tag `lfm3_vl`) |
+| Parámetros totales | 1.728.801.600 (~1,73 B) |
+| Parámetros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1/imatrix: Q2_K, Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ1_S, IQ1_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL (small), Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
+| Tipos de cuantización | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; además archivo imatrix |
 | Idiomas soportados | en, zh |
-| Licencia | lfm1.0 (licencia propia de Liquid AI; el campo `license: other` apunta a LICENSE) |
-| Formato de pesos | GGUF (cuantizaciones i1/imatrix); fichero imatrix incluido; mmproj en el repositorio estatico |
+| Licencia | lfm1.0 (etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (cuantizado con imatrix, conversión desde Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. La etiqueta `lfm3_vl` sugiere un modelo de la familia Liquid Foundation Models de tercera generacion con capacidad de vision, y la etiqueta `edge` indica que esta disenado para inferencia en dispositivos de borde. El sufijo "VL" confirma la presencia de un componente de vision, aunque no se especifica el tipo de encoder visual ni el mecanismo de proyeccion.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la documentación proporcionada. Los metadatos indican que pertenece a la familia `lfm3_vl` (Liquid Foundation Model 3, variante visión-lenguaje) y que el modelo base es `GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive`. El pipeline declarado es `transformers` y la librería de despliegue es GGUF.
 
-El modelo base ha sido sometido a abliteration (etiqueta `abliterix`), una tecnica de post-entrenamiento que identifica y elimina la direccion de activacion asociada al rechazo de peticiones. No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo fases de RLHF o DPO. Las cuantizaciones son de tipo i1, generadas con un fichero imatrix propio del autor, lo que constituye la unica innovacion tecnica documentada en esta distribucion.
+Respecto al entrenamiento, la información disponible no detalla el número de tokens, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. El sufijo "Uncensored" y el tag `abliteration` indican que el modelo base fue modificado mediante abliteration, una técnica que identifica y suprime direcciones en el espacio de activaciones asociadas al rechazo de peticiones, reduciendo la tendencia del modelo a negarse a responder. La cuantización i1 (imatrix) de mradermacher emplea una matriz de importancia calculada sobre el modelo para optimizar la asignación de bits por tensor, lo que mejora la calidad frente a cuantizaciones estáticas del mismo tamaño.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en ingles y chino.
-- Comprension de imagenes (modelo vision-lenguaje): la model card indica explicitamente "This is a vision model".
-- Capacidades de razonamiento y codigo: no documentadas en la informacion disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas a en y zh segun los metadatos.
-- Modo "uncensored": el abliteration reduce las negativas del modelo, lo que puede aumentar la adherencia a peticiones que el modelo original rechazaria.
-- Despliegue en edge: el tamano de 2B y las cuantizaciones de baja precision (hasta IQ1_S) permiten ejecucion en hardware modesto.
+- Generación de texto conversacional en inglés y chino.
+- Comprensión de imágenes (modelo de visión-lenguaje); los archivos `mmproj` necesarios para el proyector multimodal se encuentran en el repositorio estático del autor.
+- Razonamiento y respuesta a preguntas de carácter general.
+- Capacidad de "abliteration": el modelo no aplica las capas de rechazo típicas, respondiendo a peticiones que un modelo alineado estándar rechazaría.
+- Soporte de conversación multi-turno (tag `conversational`).
+- Compatibilidad con endpoints (`endpoints_compatible`).
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento extendido (thinking) en la información disponible.
 
 ## Casos de uso
 
-- Procesamiento de imagenes en dispositivos de borde: con cuantizaciones Q4_K_M o IQ4_XS, el modelo puede ejecutarse en mini-PC o moviles de gama alta para tareas de descripcion de imagenes y respuesta a preguntas visuales, sin conexion a la nube.
-- Asistente visual offline para accesibilidad: descripcion de escenas o lectura de documentos capturados con camara, aprovechando el soporte bilingue en/zh y el bajo requisito de VRAM.
-- Moderacion y generacion de contenido sin filtros: el abliteration permite usar el modelo en entornos de investigacion sobre sesgos o en aplicaciones creativas donde los rechazos del modelo base resultan limitantes.
-- Clasificacion y extraccion de informacion de imagenes en pipelines locales: integrable via llama.cpp u Ollama para tareas de OCR asistido o etiquetado de imagenes en lotes.
-- Prototipado rapido de aplicaciones VLM: las cuantizaciones IQ2/IQ3 permiten probar el modelo en GPUs consumer de 4-6 GB antes de escalar a la version completa.
-- Investigacion sobre alineacion y seguridad: comparar el comportamiento del modelo abliterated frente al original para estudiar la robustez de los mecanismos de rechazo.
+- **Asistente visual en el borde (edge):** el modelo cabe en 1,2 GB en cuantización Q4_K_M, lo que permite ejecutar análisis de imágenes en dispositivos con poca memoria (Raspberry Pi, mini-PC, portátiles sin GPU dedicada) mediante llama.cpp u Ollama.
+- **Descripción y etiquetado automático de imágenes:** con entrada multimodal en inglés o chino, puede generar descripciones y metadatos para catálogos de imágenes en pipelines de procesamiento por lotes.
+- **Chat conversacional multilingüe (en/zh):** adecuado para atención al cliente o asistentes en entornos donde se requiera alternar entre inglés y chino con contexto visual.
+- **Investigación sobre alineación y seguridad:** al ser una versión "Uncensored", sirve como objeto de estudio para evaluar el efecto de la abliteration en la calidad y los sesgos del modelo, comparándolo con la versión alineada.
+- **Prototipado rápido de aplicaciones VL:** gracias a la disponibilidad de 27 cuantizaciones, permite ajustar el compromiso calidad/memoria en función del hardware de desarrollo.
+- **Generación de contenido creativo sin restricciones de filtro:** para casos donde el filtrado estándar del modelo base resulta demasiado restrictivo (con las advertencias legales y éticas correspondientes).
+- **Evaluación comparativa de cuantizaciones:** el archivo imatrix y la escala de cuantizaciones permiten medir el impacto de la compresión en la perplejidad y en tareas visuales.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 2B, aproximada segun cuantizacion): IQ1_S ~0,5-0,7 GB; IQ2_XXS ~0,8-1,0 GB; Q3_K_M ~1,2-1,5 GB; Q4_K_M ~1,5-2,0 GB; Q5_K_M ~1,8-2,3 GB; Q6_K ~2,2-2,8 GB. Anadir overhead de contexto y del proyector visual (mmproj).
-- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones Q4 o inferiores; RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090 o A100/H100 para margen amplio y contexto largo.
-- Cabe en GPU consumer: si, en practicamente todas las GPU modernas con 4 GB o mas, e incluso en CPU con cuantizaciones IQ2/IQ3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. El modelo base es compatible con transformers, pero las cuantizaciones publicadas son GGUF.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- **VRAM estimada para inferencia:** entre ~0,6 GB (IQ1_S) y ~1,5 GB (Q6_K) solo para los pesos; con el proyector multimodal (`mmproj`) y la caché KV, el consumo real será algo mayor (típicamente 1,5-2,5 GB en configuraciones de contexto moderado).
+- **GPU recomendadas:** cualquier GPU con ≥4 GB de VRAM (GTX 1650, RTX 3050, RTX 4060) es suficiente; también funciona en CPU.
+- **Cabe en GPU de consumo:** sí, en prácticamente cualquier GPU consumer moderna e incluso en iGPU con memoria compartida.
+- **Opciones de despliegue:** llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo OpenAI. Para el proyector multimodal se requieren los archivos `mmproj` del repositorio estático.
+- **Latencia y throughput estimados:** no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Vision | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| LFM3-VL-2B-Uncensored (i1-GGUF) | ~2B | no disponible | si | lfm1.0 | GGUF (i1), imatrix incluido; pesos completos no listados |
-| Qwen2-VL-2B | ~2B | no disponible en esta ficha | si | Apache 2.0 (segun modelo original) | safetensors, GGUF de terceros |
-| SmolVLM-2B | ~2B | no disponible en esta ficha | si | Apache 2.0 (segun modelo original) | safetensors, GGUF de terceros |
+| LFM3-VL-2B-Uncensored-i1-GGUF (este) | ~1,73 B | no disponible | lfm1.0 | GGUF (i1/imatrix) | VL, en/zh, abliterated |
+| LFM3-VL-2B-Uncensored-Archive (base) | ~1,73 B | no disponible | lfm1.0 | safetensors/HF | Modelo base sin cuantizar |
+| LFM3-VL-2B-Uncensored-GGUF (estático) | ~1,73 B | no disponible | lfm1.0 | GGUF (estático) | Cuantizaciones sin imatrix; incluye mmproj |
 
-Nota: los datos de los modelos comparables no provienen de la informacion proporcionada y deben verificarse en sus respectivas model cards; se incluyen solo como referencia de categoria.
+No se dispone de datos de rendimiento ni de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio contiene unicamente el fichero imatrix (0,1 GB) en el momento de la consulta; las cuantizaciones completas no aparecen listadas, lo que impide su uso directo.
-- El modelo base ha sido sometido a abliteration, lo que elimina o reduce los mecanismos de rechazo: puede generar contenido inapropiado, danino o ilegal sin filtros. No es apto para produccion sin moderacion adicional.
-- Sesgos conocidos: no documentados; al derivar de un modelo entrenado principalmente en en y zh, es probable que presente sesgos culturales y linguisticos de esos idiomas.
-- Riesgo de alucinacion: no cuantificado; los modelos de 2B suelen tener mayor tasa de alucinacion que modelos de mayor tamano.
-- Limitaciones de contexto e idioma: solo en y zh; no se especifica la longitud de contexto, lo que impide garantizar conversaciones largas.
-- Restricciones de licencia: la licencia lfm1.0 es propia de Liquid AI y puede imponer condiciones al uso comercial; debe revisarse el fichero LICENSE antes de desplegar.
-- El dato de parametros totales en safetensors (899 013) es inconsistente con el nombre del modelo (2B) y probablemente este mal reportado; conviene verificar el modelo base.
-- El campo "Pipeline" no esta disponible, por lo que no se puede confirmar la tarea exacta registrada en el Hub.
+- **Modelo "Uncensored":** la abliteration elimina las capas de rechazo, por lo que el modelo puede generar contenido dañino, ilegal o sensible sin filtros. No es apto para producción orientada al público sin moderación adicional.
+- **Riesgo de alucinación:** al ser un modelo de ~1,7 B, la tasa de alucinación es previsiblemente alta en tareas de conocimiento factual y razonamiento complejo.
+- **Idiomas limitados:** solo inglés y chino; no hay soporte documentado de español.
+- **Contexto no documentado:** se desconoce la longitud máxima de contexto, lo que dificulta planificar casos de uso con entradas largas.
+- **Licencia `lfm1.0`:** es una licencia "other" con posibles restricciones para uso comercial; debe revisarse el archivo LICENSE antes de desplegar en producción.
+- **Cuantizaciones de baja calidad:** las variantes IQ1_S, IQ1_M, IQ2_XXS y Q2_K_S están marcadas por el autor como de calidad muy baja ("for the desperate", "very low quality"); no se recomiendan para uso serio.
+- **Proyector multimodal separado:** los archivos `mmproj` no están en este repositorio, sino en el repositorio estático; sin ellos el modelo no procesa imágenes.
+- **Fecha de creación futura en metadatos:** el Hub indica creación 2026-11-09, dato a verificar por posible error de metadatos.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/LFM3-VL-2B-Uncensored-i1-GGUF
-- Modelo base: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/LFM3-VL-2B-Uncensored-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#LFM3-VL-2B-Uncensored-i1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Repositorio estático (cuantizaciones estáticas y mmproj): https://huggingface.co/mradermacher/LFM3-VL-2B-Uncensored-GGUF
+- Modelo base: https://huggingface.co/GCSA-AiLab/LFM3-VL-2B-Uncensored-Archive
+- Página de resumen del modelo: https://hf.tst.eu/model#LFM3-VL-2B-Uncensored-i1-GGUF
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- README de referencia para GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

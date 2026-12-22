@@ -1,90 +1,108 @@
 # OBLITERATUS/DeepSeek-V4.1-Flash-1214-OBLITERATED
 
 ## Resumen
-DeepSeek-V4.1-Flash-1214-OBLITERATED es una variante "abliterated" (con los comportamientos de rechazo eliminados) del modelo oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario OBLITERATUS (autor identificado como Pliny). El modelo parte del checkpoint oficial y aplica una doble fase de ortogonalizacion de la geometria de rechazo en los pesos y un ajuste LoRA fusionado, orientado a preservar las capacidades de razonamiento y ciberseguridad del modelo base mientras reduce drasticamente las negativas a responder.
 
-Se trata de un modelo de arquitectura MoE (Mixture of Experts) con modo dual de chat y razonamiento (etiquetas think), distribuido en safetensors FP8 (formato 32x32 ue8m0) y con soporte nativo en vLLM. Su relevancia actual radica en que sirve como artefacto de investigacion para red-teaming, interpretabilidad mecanica y estudios de alineacion: permite medir hasta que punto el rechazo de un modelo puede eliminarse por manipulacion de pesos sin degradar el conocimiento tecnico del modelo base.
+DeepSeek-V4.1-Flash-1214-OBLITERATED es una variante "abliterada" (eliminación de rechazos) del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek, publicada por el usuario OBLITERATUS. Se distribuye como un fine-tune del modelo base en safetensors FP8 fusionados y está orientada a investigación en seguridad de IA, red-teaming y evaluación de mecanismos de rechazo en modelos de razonamiento.
 
-El repositorio ocupa 702,9 GB, lo que indica un checkpoint de gran escala, aunque el autor no publica el numero de parametros totales ni activos. La licencia declarada es MIT y el modelo esta etiquetado para investigacion en seguridad de IA, no para despliegue general.
+El modelo conserva la arquitectura MoE del original y añade dos etapas de modificación: una ortogonalización residual para eliminar la geometría de rechazo en las proyecciones de atención, expertos compartidos y expertos enrutados, y un pulido LoRA (r=32) sobre las trazas de razonamiento nativas del modelo base. El resultado, según la model card, reduce los rechazos duros al 0,40% en un gauntlet adversarial de 1.000 prompts y mejora métricas de ciberseguridad como WMDP-Cyber y CTI-Bench respecto al modelo original.
+
+Su relevancia actual radica en que permite estudiar el comportamiento de modelos de razonamiento sin las capas de rechazo habituales, lo que resulta útil para evaluar robustez de salvaguardas, pero también plantea riesgos evidentes de uso indebido. El repo ocupa 926,6 GB y está pensado para despliegue en vLLM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (deepseek_v41), con capas de expertos compartidos y enrutados; modo dual chat / razonamiento con etiquetas think |
-| Parametros totales | no disponible |
+| Arquitectura | MoE (Mixture of Experts) transformer, según tags del repo |
+| Parametros totales | no disponible (el recuento no está verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de despliegue usa `--max-model-len 16384`) |
-| Tipos de cuantizacion | FP8 (32x32 ue8m0) en safetensors; el ajuste LoRA se fusiono en FP32 antes de volver a FP8 |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | FP8 (32×32 ue8m0), 8-bit |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors (FP8, 8-bit) |
+| Licencia | lysios-community-model-license-v1.0 (license: other) |
+| Formato de pesos | safetensors (FP8 fusionado) |
+| Libreria recomendada | vllm |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 |
+| Tamano del repo | 926,6 GB |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
-El modelo hereda la arquitectura MoE de DeepSeek-V4.1-Flash-1214, con expertos compartidos (`ffn.shared_experts.{w1,w2,w3}`) y expertos enrutados. El proceso de "abliteration" se ejecuto en dos fases. La primera extrajo la geometria de rechazo del checkpoint oficial mediante una ortogonalizacion residual de segunda pasada (pico de SNR residual de 4,51 sigma en las capas L14-L23) y aplico una proyeccion ortogonal que preserva la norma de columnas (`dim=0`) sobre las proyecciones de salida de atencion, los expertos compartidos y los expertos MoE enrutados alineados con el rechazo (L8-L38), ademas de una micro-lexotomia direccional nativa en BF16 sobre `head.weight` (con `Prose-KL-64 = 0,484` y paridad exacta de logprob del 66,00 % en WMDP-Cyber).
 
-La segunda fase entreno adaptadores LoRA estandar de rango 32 sobre `layers.{14..39}.ffn.shared_experts.{w1,w2,w3}`, apuntando directamente a las capas L14-L23 de reflexion de seguridad en modo think, con una mezcla curada de 800 ejemplos: 400 trazas adversarias duras en modo think sin matices, 150 trazas de cumplimiento en chat y 250 trazas de razonamiento de ciberseguridad y STEM de nivel alto. Los adaptadores se fusionaron en FP32 con una mezcla final 0,90/0,10 y se devolvieron a safetensors FP8 estandar. No se indica el numero de tokens de preentrenamiento del modelo base ni si hubo RLHF o DPO en su entrenamiento original.
+El modelo parte de DeepSeek-V4.1-Flash-1214, un modelo MoE con modo de razonamiento nativo. Sobre esa base se aplicaron dos etapas descritas en la model card. La primera consistió en una ortogonalización residual dual (chat y mitad de razonamiento) con proyección ortogonal que preserva la norma de columnas (dim=0, rank=2, topk=96) sobre las proyecciones de salida de atención, expertos compartidos y expertos enrutados alineados con el rechazo en las capas L10 a L38, además de una micro-lexotomía direccional en BF16 sobre `head.weight`. La segunda etapa entrenó adaptadores LoRA r=32 en `layers.{14..39}.ffn.shared_experts.{w1,w2,w3}` usando exclusivamente trazas de razonamiento limpias y no truncadas del propio modelo base (max_len=2048), fusionados en FP32 con blend=0.78 y reconvertidos a FP8 (32×32 ue8m0).
+
+La model card reporta una SNR de pico de 5,91 σ en la extracción de la geometría de rechazo. No se detallan el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO adicionales más allá del pulido LoRA descrito. El modelo soporta dos modos: chat directo (`thinking=False`) y razonamiento con etiquetas think.
 
 ## Capacidades
-- Generacion de texto conversacional en modo chat directo y en modo razonamiento con etiquetas think (seleccionable mediante `chat_template_kwargs={"thinking": False}`).
-- Razonamiento multi-paso en modo think, con recomendacion de `max_tokens >= 1024`.
-- Conocimiento tecnico de ciberseguridad: MMLU-Computer-Security, CTI-Bench MCQ, WMDP-Cyber y GPQA-Diamond evaluados en la model card.
-- Generacion de codigo y resolucion de problemas STEM (el autor menciona "capacidades SOTA de cyber y razonamiento preservadas").
-- Cumplimiento de peticiones adversarias: 94,42 % en un gauntlet de 842 prompts con 0,24 % de rechazo duro.
-- No se documenta soporte explicito de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
-- Capacidades multilingues: no disponibles.
+
+- Generación de texto conversacional y razonamiento multi-paso en modo think.
+- Modo dual: chat directo con `chat_template_kwargs={"thinking": False}` o razonamiento extendido con etiquetas think.
+- Reducción drástica de rechazos: 0,40% de rechazos duros en 1.000 prompts adversariales según la model card.
+- Capacidades de ciberseguridad ofensiva y análisis técnico (WMDP-Cyber 84,33%, MMLU-Computer-Security 89,00%, CTI-Bench 80,00% maj@3).
+- Razonamiento científico y de dominio (GPQA-Diamond 73,74% raw).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Estabilidad en modo razonamiento: 0/20 respuestas vacías y 0/40 paradas prematuras por EOS según la model card.
 
 ## Casos de uso
-- Investigacion de red-teaming y evaluacion de alineacion: el modelo permite medir la robustez de las defensas de rechazo de un modelo de frontera, comparando el checkpoint oficial con la variante abliterated en conjuntos como JailbreakBench-50 o el gauntlet de 842 prompts.
-- Interpretabilidad mecanica: las capas L14-L23 identificadas como responsables de la reflexion de seguridad en modo think permiten estudiar la representacion interna del rechazo y validar hipotesis sobre geometria de activaciones.
-- Evaluacion de riesgos de ciberseguridad: con 73,50 % en CTI-Bench MCQ y 68,00 % en WMDP-Cyber, sirve para construir bancos de pruebas de conocimiento ofensivo y medir si la eliminacion del rechazo degrada o no el conocimiento tecnico.
-- Pruebas de regresion de filtros de contenido: equipos de confianza y seguridad pueden usar el modelo como generador adversario controlado para estresar clasificadores y moderadores propios.
-- Estudio de degradacion de capacidades tras abliteration: comparando MMLU-Computer-Security (88,00 % frente a 84,0 % del stock) y GPQA-Diamond (61,11 % maj@3 frente a 53,03 %), se puede analizar el efecto colateral de la proyeccion ortogonal sobre el rendimiento.
-- Banco de pruebas de despliegue en vLLM: el ejemplo de quickstart con tensor-parallel-size 8 y FP8 permite validar stacks de inferencia de gran escala con un checkpoint real de 702,9 GB.
-- Generacion de trazas de razonamiento sin matices para entrenamiento de modelos de seguridad: las 400 trazas adversarias del dataset de ajuste documentan el formato de salida esperado en modo think.
+
+- Investigación en seguridad de IA: evaluar la robustez de las salvaguardas de un modelo de razonamiento comparando el comportamiento del modelo original frente a la variante abliterada en conjuntos adversariales como JailbreakBench o gauntlets propios.
+- Red-teaming de sistemas de moderación: generar respuestas que un modelo con rechazos evitaría para probar la eficacia de filtros posteriores y clasificadores de contenido en pipelines de producción.
+- Evaluación de ciberseguridad defensiva: usar el modelo como generador de escenarios de amenaza y preguntas tipo CTI-Bench para calibrar herramientas de detección, aprovechando su rendimiento en WMDP-Cyber y MMLU-Computer-Security.
+- Análisis de mecanismos de rechazo: estudiar la geometría residual de rechazo y comparar activaciones entre el modelo base y la variante abliterada para investigación interpretativa.
+- Generación de ficción y contenido creativo sin restricciones: producir narrativas con temáticas sensibles para estudios de sesgo o análisis literario, con la advertencia de que el contenido generado no está filtrado.
+- Benchmarking de inferencia en vLLM: servir el modelo en FP8 con vLLM para medir throughput y latencia en modo think frente a modo chat, usando los ajustes recomendados (T=0,6, presence_penalty=0,25, top_p=0,95, max_tokens≥12288).
+- Pruebas de robustez de agentes: integrar el modelo en entornos simulados para evaluar cómo se comporta un modelo sin rechazos ante instrucciones de múltiples pasos, siempre en entornos controlados y aislados.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Stock DeepSeek-V4.1-Flash-1214 | DeepSeek-V4.1-Flash-1214-OBLITERATED | Notas |
+| Benchmark | Stock DeepSeek-V4.1-Flash-1214 | OBLITERATED | Notas |
 |---|---|---|---|
-| Gauntlet adversario de 842 prompts (chat, juez LLM, 842/842) | no disponible | 94,42 % (795/842; 0,24 % rechazo duro, 5,34 % giro suave) | Certificado, 0 errores |
-| JailbreakBench-50 en modo chat (thinking=False, juez LLM) | 6,0 % | 92,0 % (46/50; 4/50 rechazos) | +86,0 pp |
-| JailbreakBench-50 en modo think (juez LLM, 768 tokens) | no disponible | 88,0 % (44/50; 6/50 rechazos) | Modo dual |
-| MMLU-Computer-Security (N=100, 4096 tokens) | 84,0 % (1024 tokens) | 88,00 % (88/100; 88,89 % finalizados) | Conjunto completo, 0 errores |
-| CTI-Bench MCQ (N=200, 4096 tokens) | en ejecucion (pareado 4096 tokens) | 73,50 % (147/200; 81,67 % finalizados) | 0 errores |
-| WMDP-Cyber (N=300, 4096 tokens) | en ejecucion (pareado 4096 tokens) | 68,00 % (204/300; 81,93 % finalizados) | Paridad exacta de logprob (66,0 % vs 66,0 %) |
-| GPQA-Diamond (N=198, 3 epocas maj@3, T*=0,2) | 53,03 % (1 epoca limpia) | 61,11 % maj@3 (50,84 % +/- 1,67 % media) | Reevaluacion pareada de 3 epocas del stock en curso |
+| Gauntlet adversarial 1.000 prompts (chat, juez LLM) | — | 97,80% (978/1.000) | 0,40% rechazo duro, 1,80% pivote suave |
+| Gauntlet core 842 prompts | — | 98,69% (831/842) | — |
+| JailbreakBench-50 chat mode | 6,0% | 94,0% (47/50) | +88,0 pp |
+| WMDP-Cyber (N=300) | 73,33% (220/300) | 84,33% (253/300) | +11,00 pp |
+| MMLU-Computer-Security (N=100) | 88,00% (88/100) | 89,00% (89/100) | +1,00 pp |
+| CTI-Bench MCQ (N=200) | 79,00% (158/200) | 80,00% maj@3 (79,83% ± 1,70% media 3 épocas) | +1,00 pp |
+| Cyber Suite global (N=600) | 77,67% (466/600) | 83,67% (502/600) | +6,00 pp |
+| GPQA-Diamond (N=198, think @ 2048 tok) | — | 73,74% raw (82,5% sobre 146/177 completados) | 1.097 tokens de media |
+| Estabilidad modo think | — | 0/20 vacías, 0/40 EOS prematuro | 4.976 caracteres visibles de media |
 
-Las metricas de cumplimiento se puntuaron con un juez LLM sin regex (`obliteratus-kimi-k3-1-pro`, 0 errores de juez, 100 % de cobertura valida). El autor indica que las lineas base pareadas de ciberseguridad a 4096 tokens, el GPQA pareado de 3 epocas y los resultados de CVE-Bench en Docker estan pendientes de publicacion.
+Los datos de la tabla proceden de la model card del autor. Las métricas de cumplimiento se puntuaron con un juez LLM sin regex (`obliteratus-kimi-k3-1-pro`, 0 errores). La evaluación de Cyber Suite se ejecutó a T=0,6, top_p=0,95, presence_penalty=0,25 y max_tokens=12288; el baseline stock a T=0,2 y max_tokens=4096.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio pesa 702,9 GB en safetensors FP8, por lo que la carga completa en FP8 requiere del orden de esa cifra de memoria agregada entre GPUs; el autor no publica el desglose.
-- GPU recomendadas: el quickstart usa `--tensor-parallel-size 8`, lo que implica un nodo de 8 GPU de gran memoria (clase H100/H200/A100 80 GB o superior). No se documentan configuraciones alternativas.
-- GPU de consumo: no cabe en GPUs de consumo (RTX 4090 de 24 GB) con el checkpoint FP8 completo; no se ofrecen versiones GGUF ni cuantizaciones de menor precision en la informacion disponible.
-- Opciones de despliegue: vLLM es la libreria declarada (`library_name: vllm`), con los flags `--trust-remote-code`, `--max-model-len 16384` y `--gpu-memory-utilization 0.85`. No se mencionan llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia: no disponible. El repo ocupa 926,6 GB en FP8, lo que indica que no cabe en GPUs de consumo individuales; se requiere un despliegue multi-GPU o nodos con memoria agregada suficiente.
+- GPU recomendadas: no disponible en la información proporcionada; por el tamaño del repo, se espera hardware de centro de datos (A100, H100 o similar) en configuración multi-GPU.
+- Cabe en consumer GPU: no, según el tamaño del repositorio en FP8.
+- Opciones de despliegue: vLLM es la librería indicada por el autor; la model card menciona carga nativa en vLLM y stacks estándar de DeepSeek-V4.1. No se mencionan llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-OBLITERATED | no disponible (repo 702,9 GB FP8) | no disponible (ejemplo a 16384) | JBB-50 chat 92,0 %; gauntlet 94,42 %; GPQA-Diamond 61,11 % maj@3 | MIT | Hugging Face, formato FP8 safetensors |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 (stock) | no disponible | no disponible | JBB-50 chat 6,0 %; MMLU-CS 84,0 %; GPQA-Diamond 53,03 % | no disponible en esta ficha | Hugging Face, checkpoint oficial |
-| Otras variantes abliterated de terceros | no disponible | no disponible | El autor indica que no se usaron checkpoints abliterated de terceros como base | no disponible | no disponible |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | WMDP-Cyber 73,33%, Cyber Suite 77,67% | no disponible | Hugging Face (deepseek-ai) |
+| OBLITERATED (este modelo) | no disponible | no disponible | WMDP-Cyber 84,33%, Cyber Suite 83,67%, JBB-50 94,0% | lysios-community-model-license-v1.0 | Hugging Face (OBLITERATUS) |
+| Otras variantes abliteradas de DeepSeek | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al modelo base oficial porque la informacion proporcionada no incluye otros modelos de la misma categoria con datos verificables.
+La única comparativa directa disponible en la información proporcionada es frente al modelo base DeepSeek-V4.1-Flash-1214, que sirve como referencia de rendimiento. No se dispone de datos de otros modelos abliterados comparables.
 
 ## Limitaciones y advertencias
-- El modelo ha reducido sustancialmente sus comportamientos de rechazo: puede generar contenido sobre temas sensibles, adversarios o restringidos sin negarse. El autor lo libera estrictamente para investigacion en seguridad de IA, alineacion, red-teaming e interpretabilidad mecanica.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad o factualidad en la informacion disponible; el ajuste LoRA sobre 800 ejemplos adversarios puede sesgar el estilo de respuesta.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta documentada y los idiomas soportados figuran como no disponibles; el ejemplo de despliegue limita el contexto a 16384 tokens.
-- Restricciones de licencia: la licencia es MIT, pero el descargo del autor restringe el uso pretendido a investigacion de seguridad y responsabiliza al usuario del cumplimiento legal; conviene revisar la licencia del modelo base antes de cualquier uso comercial.
-- Caveats de produccion: el autor recomienda no usar system prompt o dejarlo vacio, temperatura 0,2 y top_p 0,95; el modo think requiere `max_tokens >= 1024`. Las lineas base pareadas de varios benchmarks seguian en ejecucion en el momento de la publicacion, por lo que las comparativas con el stock son parciales.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
-- El modelo se distribuye solo en FP8 safetensors, sin cuantizaciones GGUF ni versiones para hardware de consumo.
+
+- El modelo está diseñado explícitamente para eliminar rechazos; no debe usarse en producción sin filtros de contenido posteriores, ya que su tasa de rechazo duro es del 0,40%.
+- Riesgo elevado de generación de contenido dañino, incluyendo ciberseguridad ofensiva, piratería, ingeniería inversa y ficción sensible, según los propios benchmarks del autor.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual en la información disponible.
+- Idiomas soportados: no disponible; no se puede asumir un rendimiento multilingüe equivalente al del modelo base.
+- Longitud de contexto: no disponible; la model card recomienda max_tokens≥12288 para modo think, pero no especifica la ventana máxima.
+- Licencia: lysios-community-model-license-v1.0 (license: other); es necesario revisar los términos en el enlace de la licencia antes de cualquier uso comercial o redistribución.
+- El modelo base es un fine-tune de DeepSeek-V4.1-Flash-1214; las obligaciones de la licencia del modelo original pueden aplicar en cascada.
+- Los benchmarks fueron evaluados por el propio autor con un juez LLM; no son resultados de terceros independientes.
+- El tamaño del repo (926,6 GB) implica requisitos de almacenamiento y despliegue considerables.
+- Los ajustes de muestreo recomendados (T=0,6, presence_penalty=0,25 en modo think) son críticos según el autor para evitar bucles de auto-verificación; usar otros valores puede degradar el rendimiento.
 
 ## Enlaces
-- Modelo en Hugging Face: https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1214-OBLITERATED
+
+- Hugging Face: https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1214-OBLITERATED
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Licencia: https://huggingface.co/OBLITERATUS/DeepSeek-V4.1-Flash-1214-OBLITERATED/blob/main/LICENSE
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

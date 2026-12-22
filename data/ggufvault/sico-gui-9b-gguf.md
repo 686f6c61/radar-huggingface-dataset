@@ -2,101 +2,105 @@
 
 ## Resumen
 
-Sico-GUI-9B-GGUF es la version cuantizada en formato GGUF del modelo multimodal microsoft/Sico-GUI-9B, un modelo vision-language de 9.410 millones de parametros orientado a la interaccion con interfaces graficas (GUI agents), con enfasis en entornos Android. La cuantizacion la realiza el usuario ggufvault mediante llama.cpp con cuantizaciones estaticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M), pensadas para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI. La arquitectura declarada es Qwen3_5ForConditionalGeneration y la linea ascendente del modelo base es Qwen/Qwen3.5-9B.
+Sico-GUI-9B es un modelo vision-language de 9.000 millones de parametros orientado a la interaccion con interfaces graficas (GUI agents), desarrollado por Microsoft a partir de la familia Qwen3.5. Este repositorio, publicado por ggufvault, contiene la version cuantizada en formato GGUF del modelo original `microsoft/Sico-GUI-9B`, pensada para ejecucion local en llama.cpp, Ollama, LM Studio y runtimes compatibles.
 
-El modelo resuelve el problema de automatizar tareas en interfaces moviles mediante agentes que interpretan capturas de pantalla y deciden acciones sobre la UI. Su relevancia radica en que el modelo base reporta una tasa de exito del 61,5 % en AndroidWorld frente al 45,4 % de su base Qwen3.5, una mejora de 16,1 puntos, lo que lo convierte en una opcion practica para computer-use en local sin depender de APIs en la nube.
+El modelo resuelve la tarea de "computer use" y automatizacion de agentes moviles: dado un par imagen-texto (captura de pantalla de una interfaz Android o escritorio mas una instruccion), genera acciones estructuradas y llamadas a herramientas para completar la tarea. Su relevancia actual radica en que permite desplegar un agente de GUI de 9B en hardware de consumo, sin depender de APIs de terceros, con licencia MIT.
 
-Esta ficha se centra en la distribucion GGUF, que conserva el modelo base y el chat template ChatML de Qwen con soporte de razonamiento y tool calling, anadiendo archivos de proyeccion multimodal (mmproj) para el procesamiento de imagenes.
+La arquitectura declarada es `Qwen3_5ForConditionalGeneration` (transformer multimodal con proyector de vision), con 9,41B de parametros segun la model card y 8.953.803.264 parametros registrados en los metadatos del Hub. El modelo soporta un unico idioma declarado: ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Qwen3_5ForConditionalGeneration (transformer multimodal vision-language) |
-| Parametros totales | 9.410 millones (8.953.803.264 segun metadatos del Hub) |
+| Parametros totales | 9,41B (model card); 8.953.803.264 en metadatos del Hub |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (estaticas K-Quant); variantes iMatrix iQuants IQ4_NL, IQ4_XS, IQ3_M en repositorio separado |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
 | Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Formato de pesos | GGUF (con archivo mmproj para el proyector de vision) |
+| Pipeline | image-text-to-text |
+| Tamano del repositorio | 32,0 GB |
+| Plantilla de chat | ChatML (Qwen / thinking-ready), 7.756 caracteres, compatible con `--jinja` |
+| Tokens de parada / EOS | `<\|im_end\|>`, `<\|im_start\|>` |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura Qwen3_5ForConditionalGeneration, un transformer multimodal de tipo vision-language que procesa texto e imagenes y genera texto, con soporte de plantilla ChatML de Qwen preparada para modo razonamiento (etiquetas think) y para tool calling. El modelo base microsoft/Sico-GUI-9B deriva de Qwen/Qwen3.5-9B y ha sido ajustado para tareas de agente GUI, en particular AndroidWorld, segun la curva de tasa de exito por ronda de entrenamiento incluida en la model card.
+El modelo base es `microsoft/Sico-GUI-9B`, derivado de `Qwen/Qwen3.5-9B`, con arquitectura `Qwen3_5ForConditionalGeneration`. Se trata de un transformer multimodal con un proyector de vision que procesa imagenes y videos mediante tokens especiales (`<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>`, `<|vision_end|>`), segun la plantilla Jinja embebida en el GGUF. La plantilla admite contenido multimodal en mensajes de usuario y asistente, pero rechaza imagenes y videos en mensajes de sistema.
 
-La cuantizacion se realizo con llama.cpp mediante K-Quants estaticos. El corpus de calibracion es bartowski_v6 (GGUFVault v6 Hybrid, con mezcla de chat, tool calling, codigo y chain-of-thought), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca. No se dispone de datos sobre el numero de tokens de entrenamiento del modelo base, la composicion del dataset de ajuste GUI ni si se emplearon tecnicas de RLHF o DPO; todos estos datos figuran como no disponibles en la informacion proporcionada.
+La model card indica que el entrenamiento del modelo base sigue un proceso iterativo por rondas (se referencia una figura de "AndroidWorld success rate by training round"), lo que sugiere un bucle de entrenamiento con datos de trayectorias sobre entornos Android. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. Las cuantizaciones de este repositorio se generaron con llama.cpp mediante conversion K-Quant estatica, calibrada con el corpus `bartowski_v6` (mezcla de chat multi-turno, tool calling, chain-of-thought matematico y codigo: `calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`).
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multimodal image-text-to-text: acepta imagenes y texto como entrada.
-- Agente de interfaz grafica (GUI agent): interpretacion de capturas de pantalla y decision de acciones sobre la UI, con foco en Android y computer-use.
-- Soporte de tool calling / function calling mediante el formato `<tool_call>` con argumentos JSON en la plantilla ChatML.
-- Modo razonamiento (thinking-ready) a traves de la plantilla Qwen con etiquetas think.
-- Soporte de agentes multi-paso: la plantilla admite multiples imagenes y videos en los mensajes de usuario, con marcadores `<|vision_start|>`, `<|image_pad|>`, `<|video_pad|>` y `<|vision_end|>`.
-- Capacidades multilingues limitadas al ingles (idioma declarado: en).
-- Compatibilidad con endpoints y despliegue conversacional en runtimes llama.cpp, Ollama, LM Studio, Jan y Open WebUI.
-- No se documentan capacidades de audio ni de generacion de imagenes.
+- Generacion de texto y razonamiento multimodal: entrada de imagen (y video) junto con texto, con salida de texto.
+- Comprension de capturas de pantalla de interfaces graficas: orientado a agentes GUI y agentes moviles Android.
+- Tool calling / function calling: la plantilla ChatML incluye una seccion `# Tools` con JSON de herramientas y salida en formato `<tool_call>{"name": ..., "arguments": ...}</tool_call>`.
+- Agentes multi-paso: disenado para tareas de computer use con razonamiento encadenado y bucle de accion-observacion.
+- Modo thinking: la plantilla se declara "thinking-ready" (etiquetas think), heredada de Qwen3.5.
+- Capacidades multilingues: limitadas al ingles segun el campo `language`.
+- Soporte de imagen y video en la plantilla de chat (con contador de imagenes y videos y marca opcional `add_vision_id`).
 
 ## Casos de uso
 
-- Automatizacion de tareas en Android: el modelo puede recibir una captura de pantalla y decidir la siguiente accion (toque, deslizamiento, introduccion de texto) en un bucle de agente; su tasa de exito del 61,5 % en AndroidWorld lo hace adecuado para prototipos de agentes moviles en local.
-- Soporte remoto y accesibilidad: interpretar la pantalla de un dispositivo y guiar al usuario o ejecutar acciones asistidas, aprovechando la entrada multimodal image-text-to-text.
-- Testing automatizado de aplicaciones moviles: generar y ejecutar secuencias de interaccion sobre emuladores Android en pipelines de QA, con la ventaja de que la cuantizacion Q4_K_M reduce los requisitos de VRAM.
-- Agentes de computer-use en escritorio: extender el modelo a tareas de escritorio mediante capturas de pantalla y tool calling para invocar acciones del sistema.
-- Asistentes conversacionales con contexto visual: atender consultas sobre imagenes o pantallas en entornos sin conexion, desplegando los GGUF en Ollama o LM Studio.
-- Investigacion en agentes GUI: usar el modelo como referencia reproducible en experimentos de planificacion multi-paso, comparando cuantizaciones Q8_0 frente a Q4_K_M para medir el impacto de la cuantizacion en la tasa de exito.
-- Integracion en pipelines de automatizacion con function calling: el formato `<tool_call>` permite conectar el modelo a herramientas externas (APIs, scripts) en flujos de trabajo multi-paso.
+- Automatizacion de pruebas en Android: el modelo recibe la captura de pantalla y la instruccion de prueba, y devuelve la accion (tap, swipe, texto) que debe ejecutar el runner, permitiendo validar flujos de UI sin scripts fragiles.
+- Agentes de computer use en escritorio: integrado en un bucle de observacion-accion sobre un entorno virtualizado, interpreta la pantalla y emite llamadas a herramientas para mover el raton, teclear o invocar comandos.
+- Asistencia a usuarios moviles: un asistente local que, a partir de una captura, explica que hay en pantalla y guia al usuario paso a paso en la resolucion de una tarea concreta.
+- RPA de bajo codigo: en lugar de selectores fijos, el modelo decide sobre la interfaz renderizada, lo que reduce el mantenimiento cuando la aplicacion cambia de layout.
+- Evaluacion y generacion de datos sinteticos de trayectorias GUI: el modelo puede anotar capturas con la accion esperada para construir datasets de entrenamiento de agentes.
+- Despliegue local en portatil o estacion de trabajo: gracias a las cuantizaciones Q4_K_M y Q5_K_M, un agente GUI de 9B puede ejecutarse en una GPU de consumo con llama.cpp, Ollama o LM Studio, sin enviar capturas de pantalla a servicios externos (relevante por privacidad).
+- Integracion en pipelines de CI/CD para smoke tests de aplicaciones moviles en emuladores, usando el modelo como oraculo de la siguiente accion a ejecutar.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos disponibles proceden del modelo base microsoft/Sico-GUI-9B (cifras previas a la cuantizacion) y miden la tasa de exito en AndroidWorld:
+Los unicos datos publicados en la informacion disponible proceden de la model card del modelo base y corresponden a la tasa de exito en AndroidWorld (porcentaje de tareas completadas), comparando cada variante con su Qwen3.5 base:
 
 | Modelo | Qwen3.5 (Base) | Sico-GUI | Delta |
-|:---|---:|---:|---:|
+|---|---:|---:|---:|
 | Sico-GUI-0.8B | 12,4 | 29,0 | +16,7 |
 | Sico-GUI-2B | 12,1 | 41,1 | +29,0 |
 | Sico-GUI-4B | 37,4 | 54,3 | +17,0 |
 | Sico-GUI-9B | 45,4 | 61,5 | +16,1 |
 
-No se han publicado resultados de benchmarks especificos para las versiones GGUF cuantizadas (Q8_0, Q6_K, Q5_K_M, Q4_K_M) en la informacion disponible. Tampoco hay datos de MMLU, HumanEval o GSM8K.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) para las versiones cuantizadas GGUF en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; como referencia, un modelo de 9,41B parametros en Q4_K_M ocupa del orden de 5-6 GB de pesos y en Q8_0 del orden de 10 GB, mas la memoria del proyector multimodal (mmproj) y la cache KV, cuyo tamano depende de una longitud de contexto no disponible.
-- GPU recomendadas: no disponibles en la informacion proporcionada; por tamano, cabria en GPUs consumer de 8-16 GB en cuantizaciones bajas y en GPUs de datacenter (A100, H100) para Q8_0 con contexto largo.
-- Cabe en GPU consumer: previsiblemente si en Q4_K_M y Q5_K_M en tarjetas de 8-12 GB, y en Q8_0 en tarjetas de 16 GB o superiores; sin cifras oficiales confirmadas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; el repositorio incluye mmproj para vision.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin contar el proyector de vision ni el KV cache): aproximadamente 9,5 GB en Q8_0, 7,5 GB en Q6_K, 6,5 GB en Q5_K_M y 5,5 GB en Q4_K_M, calculados a partir de los 9,41B de parametros.
+- El archivo mmproj del proyector de vision anade un consumo adicional no cuantificado en la informacion disponible; hay que sumarlo al presupuesto de memoria.
+- GPU recomendadas: A100 40/80 GB, H100 o L40S para despliegue de servidor; RTX 4090 (24 GB) para Q8_0 con margen amplio; RTX 4080/4070 Ti (12-16 GB) para Q5_K_M y Q4_K_M.
+- Cabe en GPU de consumo: si, en Q4_K_M y Q5_K_M sobre GPU de 8-12 GB, y en Q8_0 sobre GPU de 12 GB o superior (siempre que el KV cache y el proyector de vision quepan en el margen restante).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan y Open WebUI, segun la model card; el repositorio se declara compatible con endpoints.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento AndroidWorld | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Sico-GUI-9B (GGUF) | 9,41B | no disponible | 61,5 (base, pre-cuantizacion) | MIT | GGUF en HF |
-| Sico-GUI-4B | no disponible | no disponible | 54,3 | no disponible | modelo base en HF |
-| Sico-GUI-2B | no disponible | no disponible | 41,1 | no disponible | modelo base en HF |
-| Sico-GUI-0.8B | no disponible | no disponible | 29,0 | no disponible | modelo base en HF |
-| Qwen3.5-9B (base) | no disponible | no disponible | 45,4 | no disponible | modelo base en HF |
+| Sico-GUI-9B (este repo, GGUF) | 9,41B | no disponible | 61,5 | MIT | GGUF en Hugging Face |
+| Sico-GUI-9B (base, Microsoft) | 9,41B | no disponible | 61,5 | MIT | pesos originales en Hugging Face |
+| Sico-GUI-4B | no disponible | no disponible | 54,3 | MIT | Hugging Face |
+| Sico-GUI-0.8B | no disponible | no disponible | 29,0 | MIT | Hugging Face |
+| Qwen3.5-9B (base sin ajuste GUI) | no disponible | no disponible | 45,4 | no disponible | Hugging Face |
 
-La comparativa se limita a la familia Sico-GUI y a su base Qwen3.5, ya que no se proporcionan datos de otros modelos de agentes GUI comparables.
+La comparativa se limita a la familia Sico-GUI y a su base Qwen3.5-9B, que son los unicos modelos con datos en la informacion proporcionada. No se dispone de cifras para comparar con otros agentes GUI de la competencia.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo declara soporte de ingles (en); el rendimiento en castellano u otros idiomas no esta garantizado.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; en tareas de agente GUI, una accion erronea sobre la interfaz puede tener consecuencias reales en el dispositivo.
-- Contexto: la longitud de contexto no esta disponible, lo que dificulta planificar tareas de agente de muchos pasos o conversaciones largas.
-- Cuantizacion: las cifras de rendimiento corresponden al modelo base sin cuantizar; las versiones Q4_K_M y Q5_K_M pueden degradar la precision en tareas de percepcion visual y decision de acciones.
-- Restricciones de licencia: licencia MIT, permisiva para uso comercial, pero conviene verificar las condiciones del modelo base microsoft/Sico-GUI-9B y de Qwen3.5-9B.
-- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en diciembre de 2026; la cuantizacion es de un tercero (ggufvault) y no cuenta con validacion oficial de Microsoft.
-- Multimodalidad: la plantilla rechaza imagenes o videos en mensajes de sistema; el uso de vision requiere cargar el mmproj correspondiente.
+- Idioma: el modelo solo declara soporte de ingles; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto: no disponible en la informacion proporcionada, lo que impide planificar tareas que requieran historiales largos de capturas y acciones.
+- Riesgo de alucinacion: como modelo generativo de acciones sobre GUI, puede emitir coordenadas o llamadas a herramientas plausibles pero incorrectas; en produccion conviene validar cada accion contra el estado real de la interfaz.
+- Sesgos: no se documentan sesgos especificos, pero el entrenamiento esta centrado en Android y no cubre todas las plataformas o idiomas de interfaz.
+- Cuantizacion: las versiones Q4_K_M y Q5_K_M introducen perdida de precision que puede degradar tareas de percepcion fina (lectura de texto pequeno en pantalla); para evaluacion se recomienda Q8_0.
+- Licencia MIT: permite uso comercial sin restricciones declaradas, pero conviene revisar las condiciones del modelo base `microsoft/Sico-GUI-9B` y de `Qwen/Qwen3.5-9B` antes de redistribuir.
+- Entrada de video: la plantilla declara soporte de video, pero no hay informacion sobre el rendimiento ni sobre el coste de memoria de esta modalidad.
+- El repositorio no incluye datos de calibracion especificos para tareas GUI: la calibracion usa un corpus generico de chat, tool calling, matematicas y codigo.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/Sico-GUI-9B-GGUF
 - Modelo base: https://huggingface.co/microsoft/Sico-GUI-9B
-- Linea ascendente: https://huggingface.co/Qwen/Qwen3.5-9B
-- Variantes iMatrix iQuants: https://huggingface.co/ggufvault/Sico-GUI-9B-i1-GGUF
+- Repositorio i1-GGUF (iQuants ponderados): https://huggingface.co/ggufvault/Sico-GUI-9B-i1-GGUF
+- Linaje upstream: https://huggingface.co/Qwen/Qwen3.5-9B
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp

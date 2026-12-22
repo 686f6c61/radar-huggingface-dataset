@@ -2,84 +2,100 @@
 
 ## Resumen
 
-Qwen3-4B-aries-rb es un artefacto de despliegue publicado por Mobilint, no un modelo entrenado desde cero. Se trata del modelo Qwen/Qwen3-4B compilado y optimizado para la NPU (unidad de procesamiento neuronal) propietaria de Mobilint, empaquetado dentro de su stack de aceleración. El repositorio lo distribuye con la etiqueta `mobilint-qwen3`, requiere `custom_code` para cargarse y declara la relación `quantized` respecto al modelo base, lo que indica que los pesos han sido transformados para ejecutarse en el hardware objetivo.
+Qwen3-4B-aries-rb es una versión compilada y cuantizada del modelo Qwen3-4B de Qwen, preparada por Mobilint para ejecutarse sobre su acelerador NPU aries-rb. No es un modelo nuevo: es un artefacto de despliegue que empaqueta el checkpoint upstream (commit `1cfa9a7208912126459214e8b04321603b3df60c`) en un formato propietario (`.mxq`) junto con los ficheros de runtime necesarios para cargarlo con las librerías `transformers-mblt` y `vllm-mblt`.
 
-El interés de esta ficha es acotado: no aporta un modelo nuevo con capacidades distintas, sino una vía de ejecución del Qwen3-4B original sobre aceleradores Mobilint. La model card es explícita al señalar que el modelo está pensado para usarse dentro de ese entorno y no como un checkpoint de propósito general en GPU convencional. Con 1.344 descargas y fecha de actualización de diciembre de 2026, el artefacto se mantiene activo dentro del ecosistema del fabricante.
+El interés de esta ficha radica en que documenta un caso de compilación hardware-específica con cuantización mixta por proyección (4 y 8 bits en pesos, 8 y 16 bits en activaciones) y una evaluación de retención frente al modelo en coma flotante. La ventana de contexto operativa en el dispositivo es de 1024 tokens de secuencia con una caché máxima de 16384 tokens, lo que condiciona fuertemente los casos de uso reales.
 
-Conviene subrayar una discrepancia relevante: el recuento de parámetros de los safetensors publicados es de 388.956.160, muy inferior a los aproximadamente 4.000 millones que cabría esperar de un Qwen3-4B. Esto es coherente con un empaquetado cuantizado y compilado, pero implica que los pesos no son directamente interoperables con el checkpoint original sin las herramientas de Mobilint.
+El modelo base Qwen3-4B es un transformer denso de la familia Qwen3, orientado a generación de texto, razonamiento y código, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso heredado de Qwen3-4B (detalles de la compilacion para NPU no disponibles) |
-| Parametros totales | 388.956.160 segun safetensors del repo (modelo base Qwen3-4B de ~4.000 millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen3-4B soporta contexto largo, pero el empaquetado no lo documenta) |
-| Tipos de cuantizacion | no disponible; el repo se declara `quantized` respecto al base, sin especificar esquema |
-| Idiomas soportados | no disponibles |
-| Licencia | Apache 2.0 (heredada de Qwen3-4B) |
-| Formato de pesos | safetensors con `custom_code` (tag `mobilint-qwen3`), 20,2 GB de repo |
+| Arquitectura | Transformer denso (Qwen3), compilado para NPU aries-rb |
+| Parametros totales | 388.956.160 (metadatos del Hub); el modelo base Qwen3-4B se anuncia como 4B |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 1024 tokens de secuencia (`maxSequenceLength`); caché máxima 16384 tokens (`maxCacheLength`); longitudes de caché de prefill: 4096, 8192 y 12288 |
+| Tipos de cuantizacion | Cuantización mixta por proyección: pesos de 4 bits en ffn.down, ffn.gate, ffn.up, head, key, output y query; pesos de 8 bits en router y value. Activaciones de 16 bits en ffn.*, output y value; de 8 bits en head, key, query y router. Sin override por capa |
+| Idiomas soportados | No disponible |
+| Licencia | Apache 2.0 (heredada del modelo upstream; el repositorio no concede derechos adicionales) |
+| Formato de pesos | `model.safetensors` (1.555.824.776 bytes) y `decoder.mxq` (2.319.571.352 bytes), más `HF_RUNTIME_MANIFEST.json`, tokenizer y `proxy_qwen3.py` |
+
+Otros parámetros del despliegue: tamaño de batch en runtime igual a 1; modos de núcleo `single`, `global4` y `global8` (todos compilados, `global8` por defecto); tamaño de chunk de prefill de 128, 256 y 512 tokens según el modo de núcleo; `maxCoreDataLength` de 256.
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3-4B, un transformer denso de la familia Qwen3 desarrollada por Alibaba Qwen. Mobilint no ha entrenado ni ajustado el modelo: la model card describe el repositorio como un modelo "compilado y optimizado para hardware NPU de Mobilint", empaquetado para su stack de aceleración. Por tanto, no hay información sobre datos de entrenamiento, número de tokens, composición del corpus ni fases de RLHF o DPO en esta ficha, más allá de lo que publique la documentación oficial de Qwen3.
+La arquitectura subyacente es la de Qwen3-4B, un transformer denso de decodificación autorregresiva. Mobilint no entrena el modelo: toma el checkpoint upstream y lo compila para su NPU aries-rb mediante un pipeline propio (variante `llm-s1024-c16k-cut3-all`, ejecución `20261219T055617Z-fa12aec9`). Durante la compilación se aplica cuantización post-entrenamiento con anchos de bit distintos según la proyección, calibrada con el dataset `mobilint/Qwen3-4B_CalibrationDataset` (commit `8b2f1a768d261702b41980ae71c97ef9feda13e1`).
 
-La innovación técnica aquí no reside en la arquitectura neuronal, sino en el pipeline de compilación: el checkpoint ha sido transformado para ejecutarse sobre la NPU de Mobilint, lo que justifica el uso de `custom_code` y la etiqueta `mobilint-qwen3`. El tamaño del repositorio (20,2 GB) frente al recuento de parámetros de los safetensors sugiere que el paquete incluye artefactos adicionales de compilación o múltiples variantes, no un único tensor plano.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO; esos datos corresponden a la model card de Qwen3-4B, no incluida en la información proporcionada. La innovación técnica destacable de este repositorio es la compilación multi-modo de núcleo (`single`, `global4`, `global8`) con salidas bit-exactas entre las celdas de despliegue y de batch, lo que permite reutilizar la misma métrica de precisión en ambos escenarios.
 
 ## Capacidades
 
-- Generación de texto conversacional, heredada de Qwen3-4B.
-- Razonamiento y matemáticas de nivel medio, limitado por el tamaño de 4B del modelo base.
-- Generación de código, con el rendimiento propio de Qwen3-4B.
-- Soporte multilingüe según el modelo base (la model card de este repo no detalla idiomas).
-- Posible soporte de tool calling y modo thinking heredados de Qwen3, aunque no se documentan en este empaquetado.
-- Ejecución optimizada exclusivamente en NPU de Mobilint; no se garantiza funcionamiento en GPU estándar.
+- Generación de texto conversacional en modo autorregresivo, con batch fijo de 1.
+- Razonamiento y matemáticas heredados del modelo base Qwen3-4B (no verificados de forma independiente en esta ficha).
+- Generación de código, sujeta a la ventana efectiva de 1024 tokens de secuencia.
+- Soporte de etiquetas think del modelo base (modo de razonamiento), siempre que el runtime las procese correctamente.
+- Capacidades multilingües: no disponible en la información proporcionada.
+- Tool calling y function calling: no documentado en esta model card; debe verificarse contra el modelo base.
+- Ejecución en agentes multi-paso: posible en teoría, pero limitada por la ventana de 1024 tokens de secuencia.
+- Capacidades de visión o audio: no disponibles (pipeline `text-generation`).
 
 ## Casos de uso
 
-- Despliegue en edge con acelerador Mobilint: el modelo está compilado para la NPU del fabricante, por lo que su uso natural es servir inferencia de Qwen3-4B en dispositivos con ese hardware, reduciendo consumo frente a GPU.
-- Asistentes conversacionales embebidos: al ser un 4B cuantizado y compilado, encaja en productos con restricciones térmicas y de potencia donde una GPU no es viable.
-- Procesamiento de texto en local dentro de appliances del fabricante: clasificación, resumen y extracción de información en entornos cerrados.
-- Prototipado de pipelines de IA en hardware Mobilint: permite validar flujos de generación de texto antes de escalar a modelos mayores del mismo stack.
-- Generación de código en estaciones de trabajo con NPU dedicada: útil para autocompletado y asistencia en IDE con latencia baja.
-- Evaluación comparativa del stack de compilación: sirve para medir la fidelidad del Qwen3-4B compilado frente al checkpoint original en tareas de razonamiento y generación.
+- Inferencia en borde sobre NPU aries-rb: el caso principal del repositorio. Se carga con `transformers-mblt==0.8.0` o `vllm-mblt==0.11.0` y se ejecuta con batch 1, aprovechando la cuantización mixta para reducir el ancho de banda de memoria.
+- Clasificación y extracción de información en documentos cortos: con 1024 tokens de secuencia, el modelo es adecuado para resumir, etiquetar o extraer campos de fragmentos breves en un dispositivo empotrado.
+- Asistentes conversacionales de turno corto: la caché de hasta 16384 tokens permite mantener historial entre turnos siempre que cada secuencia individual no exceda 1024 tokens, útil en diálogos de atención al cliente con respuestas breves.
+- Generación de código en entornos con restricciones de hardware: el modelo base Qwen3-4B tiene buen desempeño en código; en esta variante se puede usar para autocompletado o generación de funciones cortas en un dispositivo sin GPU dedicada.
+- Preprocesado y enrutado en pipelines de agentes: usar el modelo como clasificador de intención o generador de llamadas a herramientas antes de delegar en un modelo mayor en la nube, reduciendo coste y latencia de red.
+- Evaluación comparativa de cuantización: el repositorio publica retención frente al modelo float (95,35 % en MMLU), lo que lo convierte en una referencia útil para medir el impacto de la cuantización 4/8 bits en NPU.
+- Despliegue en modo batch para evaluación offline: la celda `llm-b16-s1024-c4k-cut3-global8` permite procesar lotes de 16 con contexto de 4096 tokens y salidas bit-exactas respecto a la celda de despliegue.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Protocolo | Conjunto | Muestras | Metrica | NPU | Float | Retencion |
+|---|---|---|---|---|---|---|---|
+| mmlu_validation | mmlu-validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Accuracy | 0.6558 | 0.6878 | 95,35 % |
+
+La evaluación se realizó sobre conjuntos completos, con el modelo en coma flotante puntuado sobre el mismo conjunto, protocolo y selección de muestras. La retención se define como NPU / float. No se han publicado más resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de Mobilint; el repositorio no está pensado para ejecución directa en GPU convencional.
-- VRAM estimada: no aplicable en el sentido habitual; el consumo depende de la NPU y del stack de Mobilint, no documentado.
-- GPU recomendadas: no disponibles; el modelo requiere `custom_code` y el runtime del fabricante.
-- Compatibilidad con GPU de consumo: no garantizada ni documentada.
-- Opciones de despliegue: stack de aceleración de Mobilint; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: NPU Mobilint aries-rb. No está pensado para GPU convencional; el fichero `decoder.mxq` es un artefacto propietario del compilador de Mobilint.
+- Tamaño en disco: repositorio de 22,5 GB en total; los pesos principales suman aproximadamente 3,88 GB (`model.safetensors` 1,56 GB y `decoder.mxq` 2,32 GB).
+- VRAM estimada: no disponible para GPU; en NPU depende de la configuración de memoria del dispositivo aries-rb, no especificada en la model card.
+- GPU recomendadas: no aplica. El modelo no está compilado para CUDA ni ROCm.
+- ¿Cabe en GPU de consumo? No en su formato actual. Para ejecutar Qwen3-4B en GPU de consumo habría que usar el checkpoint upstream en GGUF o safetensors con llama.cpp, vLLM o Ollama, no este repositorio.
+- Opciones de despliegue: `transformers-mblt==0.8.0` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`, o `vllm-mblt==0.11.0` con `LLM(model=..., trust_remote_code=True)`. Requiere `trust_remote_code=True` por el uso de `proxy_qwen3.py`.
+- Latencia y throughput: no disponibles. El batch en runtime es 1; el chunk de prefill varía entre 128 y 512 tokens según el modo de núcleo (`single`, `global4`, `global8`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen3-4B-aries-rb (Mobilint) | 388.956.160 en safetensors (base ~4B) | no disponible | Apache 2.0 | Hugging Face, requiere stack Mobilint |
-| Qwen/Qwen3-4B | ~4B | contexto largo segun Qwen3 | Apache 2.0 | Hugging Face, ejecutable en GPU/CPU |
-| Otros empaquetados cuantizados de Qwen3-4B | variable | depende del empaquetado | Apache 2.0 | Hugging Face, GGUF/AWQ/etc. |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| mobilint/Qwen3-4B-aries-rb | 388.956.160 (metadatos); base 4B | 1024 secuencia / 16384 caché | Apache 2.0 | Hugging Face, runtime Mobilint | Compilado para NPU aries-rb, cuantización mixta 4/8 bits |
+| Qwen/Qwen3-4B | 4B (aproximado, según nomenclatura) | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base en coma flotante; contexto y benchmarks no incluidos en la información proporcionada |
+| Otras variantes cuantizadas de Qwen3-4B (GGUF, AWQ, GPTQ) | 4B | Depende del runtime | Apache 2.0 (heredada) | Hugging Face, Ollama, llama.cpp | No se dispone de datos concretos en la información proporcionada |
 
-La diferencia clave frente a Qwen3-4B original es la portabilidad: el original se ejecuta en GPU y CPU con herramientas estándar, mientras que este artefacto está atado al hardware de Mobilint. Frente a cuantizaciones GGUF o AWQ, la comparación directa no es posible sin datos de rendimiento publicados.
+La comparación directa con alternativas de la misma categoría (modelos de 4B para despliegue en borde) no está soportada por datos en la información disponible; solo se conoce el modelo base upstream y la retención medida frente a él.
 
 ## Limitaciones y advertencias
 
-- No es un modelo nuevo: hereda sesgos, alucinaciones y limitaciones de Qwen3-4B.
-- La model card no documenta idiomas, contexto ni esquema de cuantización; hay que consultar la documentación de Mobilint.
-- El recuento de parámetros de los safetensors (388 millones) no coincide con el tamaño nominal del base, lo que refleja un empaquetado compilado y no un checkpoint estándar.
-- Requiere `custom_code` y el runtime de Mobilint; no se puede cargar con `transformers` estándar sin ese soporte.
-- Uso comercial permitido por Apache 2.0, pero la viabilidad práctica depende de disponer de hardware Mobilint.
-- No hay benchmarks publicados que permitan verificar la fidelidad respecto al Qwen3-4B original.
+- Ventana de secuencia efectiva de 1024 tokens: aunque la caché llega a 16384 tokens, cada secuencia individual no puede superar 1024 tokens, lo que limita tareas de contexto largo.
+- Batch fijo de 1 en runtime: no apto para servir a múltiples usuarios concurrentes en el mismo proceso; la celda de batch 16 es solo para evaluación offline.
+- Dependencia de código remoto: requiere `trust_remote_code=True` y el fichero `proxy_qwen3.py`, lo que implica revisar el código antes de ejecutarlo en producción.
+- Dependencia de hardware propietario: el formato `.mxq` y las librerías `transformers-mblt` / `vllm-mblt` atan el modelo a la NPU aries-rb; no es portable a GPU sin volver al checkpoint upstream.
+- Licencia: Apache 2.0 heredada del modelo base; el repositorio no concede derechos adicionales. Es apta para uso comercial, pero conviene verificar las condiciones del modelo upstream.
+- Riesgo de alucinación: no cuantificado en la información disponible; el modelo base Qwen3-4B es un modelo pequeño y puede alucinar en tareas factuales.
+- Sesgos conocidos: no documentados en la model card; deben evaluarse de forma independiente.
+- Idiomas soportados: no disponibles; no se puede asumir cobertura multilingüe sin verificación.
+- Retención del 95,35 % en MMLU frente al float: implica una pérdida de precisión de aproximadamente 3,2 puntos porcentuales en esa tarea, aceptable pero no despreciable en aplicaciones sensibles.
+- No se documentan capacidades de tool calling ni de agentes en esta variante; deben validarse antes de usarla en pipelines con llamadas a funciones.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mobilint/Qwen3-4B-aries-rb
+- Repositorio Hugging Face: https://huggingface.co/mobilint/Qwen3-4B-aries-rb
 - Modelo base: https://huggingface.co/Qwen/Qwen3-4B
-- Licencia del base: https://huggingface.co/Qwen/Qwen3-4B/blob/main/LICENSE
-- Web de Mobilint: https://mobilint.com
+- Checkpoint upstream: `Qwen/Qwen3-4B@1cfa9a7208912126459214e8b04321603b3df60c`
+- Dataset de calibración: https://huggingface.co/datasets/mobilint/Qwen3-4B_CalibrationDataset/tree/8b2f1a768d261702b41980ae71c97ef9feda13e1
+- Licencia upstream: https://huggingface.co/Qwen/Qwen3-4B
+- Librerías en PyPI: `transformers-mblt==0.8.0` y `vllm-mblt==0.11.0`

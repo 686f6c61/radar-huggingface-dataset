@@ -2,97 +2,109 @@
 
 ## Resumen
 
-SiliGemma-4-E2B-FormA es una versión comprimida y ligeramente adaptada de `google/gemma-4-E2B-it`, un modelo de instrucciones de la familia Gemma 4. Lo desarrolla Moissanite Labs / Foundation-0 (publicado bajo el usuario `ahrazzle` de Hugging Face) y se distribuye en un contenedor sin pérdida propio llamado `siliquant-hf-v1`, con cuantización de celosía `A_16 Block-H4` y adaptación mediante estrategias de evolución sin retropropagación.
+SiliGemma-4-E2B-FormA (publicado como Gemma-4-E2B-it-A16-BlockH4-ZeroBackpropES-mlabs) es una adaptacion comprimida y de solo texto del modelo instructivo google/gemma-4-E2B-it, desarrollada por ahrazzle / Moissanite Labs (Foundation-0). El checkpoint aplica cuantizacion de celosia A_16 con codigo Extended Hamming [16, 11, 4] y transformadas Block-Hadamard sobre las 276 capas lineales 2D activas del modelo, y anade una adaptacion ligera mediante estrategias de evolucion sin retropropagacion (zero-backprop ES). El objetivo es reducir el peso en disco y permitir la ejecucion en una unica GPU de consumo de 8 GiB manteniendo las tablas de embeddings por capa (PLE) en memoria de CPU.
 
-El objetivo es ejecutar el modelo en una única GPU de consumo de 8 GiB manteniendo la tabla de embeddings por capa (PLE) en memoria de CPU, de modo que no consume VRAM. Se han eliminado las torres de visión y audio, por lo que el modelo es solo de texto. El autor reporta un pico de 5.498 MiB reservados en una RTX 3080 Laptop y una mejora de WikiText-2 NLL de 5,116801 a 4,945025 respecto a la base congelada.
+La relevancia practica del modelo esta en su perfil de despliegue: con 1.876.819.968 pesos cuantizados y un checkpoint de 6,7 GB, el autor reporta ejecucion en una RTX 3080 Laptop con 5.498,0 MiB de VRAM reservada, gracias a mantener 4,375 GiB de embeddings por capa fijados en RAM de host (0 B de VRAM) y a un hub de KV compartido entre capas superiores. Las torres de vision y audio se omiten, de modo que el modelo es exclusivamente de texto.
 
-Es relevante para desarrolladores que quieran desplegar un modelo de la familia Gemma 4 con requisitos de memoria reducidos y licencia Apache 2.0 heredada, aceptando un conjunto de requisitos de carga específicos (prefijo BOS obligatorio, cargador propio, `transformers >= 5.0`).
+La ficha se basa en la model card y en los metadatos del Hub. No hay informacion publicada sobre composicion del dataset de entrenamiento ni sobre resultados de benchmarks estandar comparables (MMLU, HumanEval, GSM8K en formato oficial); los datos disponibles son metricas de NLL y Pass@1 sobre WikiText-2, Countdown y GSM8K out-of-distribution reportadas por el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4; detalles internos no disponibles) |
-| Parametros totales | 3.914.129.083 (metadatos del Hub); 1.876.819.968 pesos cuantizados en 276 lineales activos |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | `A_16 Block-H4` (Extended Hamming `[16, 11, 4]`, `g=128`, `k_bits=4`), 5,1296 bpw en lineales cuantizados; embeddings PLE en BF16 |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 (heredada de `google/gemma-4-E2B-it`) |
-| Formato de pesos | safetensors dentro del contenedor `siliquant-hf-v1`; carga vía `transformers` `from_pretrained` |
+| Arquitectura | Transformer decoder-only (familia Gemma 4, base google/gemma-4-E2B-it) con embeddings por capa (PLE), hub de KV compartido y cuantizacion de celosia A_16 Block-H4 |
+| Parametros totales | 3.914.129.083 (metadatos del Hub); 1.876.819.968 pesos cuantizados en las 276 lineales 2D activas |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Cuantizacion lineal A_16 Block-H4: vectores de 16 elementos en A_16 = 2Z^16 + C_[16,11,4], g=128, k_bits=4, R^2=5213, esfera L2 mas desbordamiento CSR disperso (qov_*); 5,1296 bpw en lineales cuantizadas |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 (heredada de google/gemma-4-E2B-it) |
+| Formato de pesos | safetensors (contenedor A16-HF-v1, H1_L10_27_Anchor, seed=1753); checkpoint de 6.707.744.322 B |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E2B-it` en su variante solo texto. Sobre esa base se aplican varias transformaciones: cuantización de los 276 lineales 2D activos con una celosía `A_16 Block-H4` basada en Extended Hamming (11 bits sistemáticos que reconstruyen 5 bits de paridad, `g=128`, `k_bits=4`, con desbordamiento disperso en CSR), poda de 60 tensores KV estructuralmente muertos (20 × `k_proj`, `v_proj`, `k_norm` en `L15..L34`, 18.880.512 parámetros), y un hub KV compartido en el que 20 capas superiores reutilizan los tensores de cinco capas centrales (`L10..L14`).
+El modelo parte de google/gemma-4-E2B-it y conserva su esqueleto transformer decoder-only, pero introduce varias modificaciones estructurales. Las 276 capas lineales 2D activas se cuantizan a la celosia A_16 = 2Z^16 + C_[16,11,4], con codigo Extended Hamming [16, 11, 4], transformadas Block-Hadamard con g=128 y k_bits=4, mas un mecanismo de desbordamiento CSR disperso para los residuos fuera de la esfera L2. Ademas, se podan 60 tensores KV estructuralmente muertos (20 x (k_proj, v_proj, k_norm), 18.880.512 parametros) en las capas L15..L34.
 
-La adaptación se realiza con estrategias de evolución sin retropropagación (`zero-backprop-es`, semilla 1753, configuración `H1_L10_27_Anchor`). El autor señala que las variantes más agresivas fueron falsadas en sus propias pruebas de aceptación y por eso se publica la variante conservadora. Otras optimizaciones: hoisting de prefijo en las 10 primeras capas congeladas (`L0..L9`, 28,57 % de las capas) con aceleración de 1,265x–1,266x y error máximo de logits de 0,0, y embeddings por capa (`embed_tokens_per_layer`, 262.144 × 8.960 en BF16, 4,375 GiB) fijados en RAM de CPU con streaming de 17.920 B por token a la GPU.
+La matriz embed_tokens_per_layer (262.144 x 8.960 en BF16, 4.375 GiB) se mantiene fijada en RAM de CPU y se transmite a la GPU a razon de 17.920 B por token, de modo que no consume VRAM. Las capas superiores L15..L34 comparten las claves y valores de cinco capas medias (L10..L14), formando un hub de KV de 20 consumidores. Las primeras 10 capas congeladas (L0..L9) se calculan una sola vez y se reutilizan (prefix hoisting), lo que produce una aceleracion de 1,265x a 1,266x con 0,0 de error maximo absoluto en logits. La adaptacion se realiza con estrategias de evolucion sin retropropagacion (zero-backprop ES); no se proporcionan datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset, y no se menciona RLHF ni DPO.
+
+Un detalle critico de funcionamiento es el anclaje explicito del token de inicio: el tokenizer debe anteponer el token bos_token_id = 2, o el modelo pierde contexto de forma severa (la NLL de WikiText-2 pasa de 4,648381 a 11,101388).
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento y matemáticas básicas: el autor reporta resultados en Countdown y GSM8K fuera de distribución.
-- Capacidad de seguir instrucciones heredada de la variante `-it` del modelo base.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas al inglés según la model card.
-- Sin visión ni audio: las torres correspondientes se han omitido.
-- Requiere prefijo BOS (`bos_token_id = 2`) obligatorio; sin él, el NLL de WikiText-2 empeora de 4,648381 a 11,101388.
+- Generacion de texto conversacional en ingles, con pipeline text-generation y soporte de plantilla de chat de la familia Gemma.
+- Razonamiento y resolucion de problemas de varios pasos: el autor reporta resultados en Countdown (11,72% Pass@1) y GSM8K out-of-distribution (43,75% Pass@1).
+- Generacion de codigo y matematicas: no hay evaluaciones especificas publicadas para este checkpoint.
+- Capacidades de vision y audio: no disponibles; las torres correspondientes se omiten y el modelo es solo de texto.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el comportamiento de chat se hereda del modelo base.
+- Capacidades multilingues: limitadas al ingles segun el campo language del Hub.
+- Modo thinking y etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia en GPU de consumo de 8 GiB: el modelo cabe en una RTX 3080 Laptop con 5.498 MiB reservados, manteniendo los embeddings PLE en RAM, lo que permite desplegar un modelo de la familia Gemma 4 en portátiles o equipos de gama media.
-- Generación de texto en inglés para asistentes conversacionales: el modelo conserva la naturaleza instruccional de `gemma-4-E2B-it` y puede usarse en diálogos multi-turno, siempre que se anteponga el token BOS en cada secuencia.
-- Evaluación de cuantización extrema: útil como referencia para investigadores que estudian cuantización de celosía, Extended Hamming y compresión de lineales en LLM, dado que el repositorio incluye métricas de NLL y pruebas de aceptación.
-- Prototipado con `transformers`: se carga con `from_pretrained` estándar mediante el contenedor `siliquant-hf-v1`, lo que facilita integrarlo en pipelines de Python existentes con `torch >= 2.3` y `transformers >= 5.0`.
-- Servicios de bajo presupuesto de memoria: al no consumir VRAM los embeddings PLE, libera espacio para lotes mayores o para el contexto en GPU en entornos con memoria limitada.
-- Razonamiento aritmético ligero: los resultados en Countdown (11,72 % Pass@1) y GSM8K (43,75 % Pass@1) permiten usarlo en tareas de cálculo simple o como componente de pipelines de evaluación.
+- Despliegue en portatil con GPU de 8 GiB: el checkpoint esta disenado para ejecutarse en una RTX 3080 Laptop con 5.498,0 MiB de VRAM reservada, manteniendo los embeddings por capa en RAM de host; es adecuado para prototipado local y demos sin acceso a GPU de datacenter.
+- Chat conversacional en ingles de baja latencia: el prefix hoisting de L0..L9 y el hub de KV compartido reducen el coste por token en peticiones con prefijos repetidos, lo que encaja en asistentes conversacionales con system prompt estable.
+- Razonamiento aritmetico y tareas tipo Countdown: el modelo obtiene 11,72% Pass@1 en Countdown, por lo que puede usarse en entornos educativos o de evaluacion de razonamiento donde se acepta una tasa de acierto moderada.
+- Evaluacion de tecnicas de cuantizacion: al publicar metricas de NLL antes y despues de la adaptacion (WikiText-2 de 5,116801 a 4,945025), sirve como referencia para investigadores que comparan cuantizacion de celosia y ES sin retropropagacion.
+- Generacion de texto en pipelines de transformers: se carga con from_pretrained en transformers >= 5.0 y torch >= 2.3, por lo que se integra en flujos existentes de Hugging Face sin motores propietarios.
+- Investigacion sobre eficiencia de memoria: el mecanismo de embeddings fijados en CPU (0 B de VRAM, 17.920 B/token) es un caso de estudio replicable para reducir huella de VRAM en modelos con tablas de embedding grandes.
+- Fine-tuning ligero o adaptacion con ES: el enfoque zero-backprop ES permite explorar ajustes sin memoria de gradientes, util en entornos con VRAM limitada.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | SiliGemma-4-E2B-FormA | Base congelada `A_16` |
+| Metrica | Valor | Referencia (base A_16 congelado) |
 |---|---|---|
 | WikiText-2 NLL | 4,945025 | 5,116801 |
 | Countdown NLL | 1,240732 | 1,397878 |
-| Countdown Pass@1 | 11,72 % | 10,94 % |
-| GSM8K (out-of-distribution) NLL | 1,681543 | no disponible |
-| GSM8K (out-of-distribution) Pass@1 | 43,75 % | no disponible |
-| WikiText-2 NLL con BOS (sin BOS) | 4,648381 (11,101388) | no disponible |
-| Countdown NLL con BOS (sin BOS) | 1,325589 (2,376752) | no disponible |
+| Countdown Pass@1 | 11,72% | 10,94% |
+| GSM8K out-of-distribution NLL | 1,681543 | No disponible |
+| GSM8K out-of-distribution Pass@1 | 43,75% | No disponible |
+| WT2_test[0] NLL con bos=2 | 4,648381 | 11,101388 (sin bos) |
+| Countdown_test[:16] NLL con bos=2 | 1,325589 | 2,376752 (sin bos) |
+| Aceleracion por prefix hoisting | 1,265x - 1,266x | No disponible |
+| Error maximo absoluto en logits (hoisting) | 0,0 | No disponible |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K en formato oficial) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 5.498 MiB reservados en una RTX 3080 Laptop durante la inferencia, con los embeddings PLE (4,375 GiB) en RAM de CPU y 0 B de VRAM para ellos.
-- GPU recomendadas: cualquier GPU con al menos 8 GiB de VRAM; el autor ha validado en RTX 3080 Laptop. No hay datos para A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en GPUs de 8 GiB o más.
-- Opciones de despliegue: `transformers` `from_pretrained` (Form A, pila estándar); existe una variante hermana `Form B` con kernels nativos `sm_86` para GPU bare-metal. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; el autor reporta una aceleración de 1,265x–1,266x en el sufijo gracias al hoisting de prefijo en `L0..L9`.
-- Requisitos de software: `torch >= 2.3` y `transformers >= 5.0`.
+- VRAM estimada: 5.498,0 MiB de pico reservado en el entorno de referencia (RTX 3080 Laptop), con 0 B de VRAM para los embeddings por capa, que residen en RAM de host.
+- Memoria de host adicional: 4.375 GiB para la tabla embed_tokens_per_layer en BF16.
+- GPU recomendadas: el autor valida en una RTX 3080 Laptop (sm_86); existe un hermano nativo CUDA para sm_86. No hay datos publicados para A100, H100 ni otras GPU de datacenter.
+- Cabe en GPU de consumo: si, en una GPU de 8 GiB con al menos 4,4 GiB de RAM libre en el sistema.
+- Opciones de despliegue: transformers >= 5.0 con torch >= 2.3 mediante from_pretrained y el cargador incluido (Form A); el tag endpoints_compatible indica compatibilidad con endpoints. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; solo se reporta una aceleracion relativa de 1,265x a 1,266x por prefix hoisting.
+- Requisitos de version: torch >= 2.3 y transformers >= 5.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SiliGemma-4-E2B-FormA | 3.914.129.083 (1.876.819.968 cuantizados) | no disponible | apache-2.0 | Solo texto, PLE en CPU, 5.498 MiB VRAM |
-| google/gemma-4-E2B-it | no disponible | no disponible | apache-2.0 | Modelo base original, sin cuantizar |
-| ahrazzle/SiliGemma-4-E2B-FormB-Native | no disponible | no disponible | apache-2.0 | Variante hermana con kernels nativos `sm_86` |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SiliGemma-4-E2B-FormA | 3.914.129.083 totales; 1.876.819.968 cuantizados | No disponible | WT2 NLL 4,945025; GSM8K OOD Pass@1 43,75% | Apache 2.0 | Hugging Face, transformers |
+| google/gemma-4-E2B-it (base) | No disponible | No disponible | Referencia del autor: WT2 NLL 5,116801; Countdown Pass@1 10,94% | Apache 2.0 | Hugging Face |
+| Gemma-4-E2B-it-A16-BlockH4-CUDA-sm86-Native-mlabs (Form B) | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face, kernels CUDA sm_86 |
+
+No se dispone de datos de benchmarks ni de contexto para comparar con otras familias de modelos del mismo tamano.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente `en` como idioma soportado.
-- Solo texto: las torres de visión y audio están omitidas; no admite entradas de imagen ni audio.
-- Requisito crítico de BOS: si no se antepone el token BOS (`bos_token_id = 2`), el modelo pierde contexto de forma severa (NLL de WikiText-2 pasa de 4,648381 a 11,101388).
-- Riesgo de alucinación: no se han publicado evaluaciones específicas de fidelidad factual; el modelo hereda los sesgos y riesgos de su base.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Licencia: Apache 2.0 heredada de `google/gemma-4-E2B-it`; conviene revisar el enlace de licencia del modelo base por si existen condiciones adicionales.
-- Variantes más agresivas de cuantización fueron falsadas en sus propias pruebas de aceptación, por lo que la variante publicada es la conservadora.
-- Dependencia de versiones recientes: requiere `transformers >= 5.0` y `torch >= 2.3`, lo que puede limitar su integración en entornos con versiones antiguas.
-- Formato propietario: el contenedor `siliquant-hf-v1` exige el cargador incluido; no es un safetensors estándar directamente consumible por otras herramientas.
+- Solo texto: las torres de vision y audio se omiten, por lo que no admite entradas de imagen ni audio pese a la etiqueta image-text-to-text del Hub.
+- Solo ingles: el campo language declara unicamente en; el rendimiento en otros idiomas no esta evaluado.
+- Anclaje obligatorio del token BOS: si no se antepone bos_token_id = 2, la NLL de WikiText-2 empeora de 4,648381 a 11,101388; cualquier integracion debe garantizar este comportamiento del tokenizer.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinacion.
+- Licencia: Apache 2.0 heredada de google/gemma-4-E2B-it; el uso comercial esta permitido segun esa licencia, pero conviene revisar los terminos del modelo base.
+- Dependencias de version estrictas: requiere transformers >= 5.0 y torch >= 2.3, lo que puede excluir entornos con versiones anteriores.
+- Cargador personalizado: el checkpoint usa un contenedor A16-HF-v1 con cargador incluido; no es un safetensors estandar y puede no funcionar en herramientas que no ejecuten el codigo del repositorio.
+- Variantes agresivas descartadas: el autor indica que las variantes mas agresivas de cuantizacion fueron falsadas en sus propias pruebas de aceptacion, por lo que se publica la variante conservadora.
+- Rendimiento modesto en razonamiento: 11,72% Pass@1 en Countdown y 43,75% Pass@1 en GSM8K OOD no son suficientes para tareas de razonamiento critico sin verificacion.
+- Sesgos: no se documentan analisis de sesgos ni evaluaciones de seguridad en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliGemma-4-E2B-FormA
 - Modelo base: https://huggingface.co/google/gemma-4-E2B-it
 - Licencia del modelo base: https://huggingface.co/google/gemma-4-E2B-it/blob/main/LICENSE
-- Variante hermana Form B: https://huggingface.co/ahrazzle/SiliGemma-4-E2B-FormB-Native
-- Colección SiliQuant: https://huggingface.co/collections/ahrazzle/siliquant-stratified-lattice-quantized-llms-6b060e6988afd65942cd7768
-- Repositorio GitHub: https://github.com/Moissanite-Labs/siligemma
+- Repositorio GitHub (motores Form A y Form B): https://github.com/Moissanite-Labs/gemma
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-standard-stack-6b060e6988afd65942cd7768
+- Hermano nativo CUDA sm_86 (Form B): https://huggingface.co/ahrazzle/Gemma-4-E2B-it-A16-BlockH4-CUDA-sm86-Native-mlabs
+- Perfil del autor: https://huggingface.co/ahrazzle

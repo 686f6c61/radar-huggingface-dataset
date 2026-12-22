@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "toccifrancesco/futo-keyboard-lm-it",
+  "slug": "toccifrancesco-futo-keyboard-lm-it",
+  "author": "toccifrancesco",
+  "url": "https://huggingface.co/toccifrancesco/futo-keyboard-lm-it",
+  "created_at": "2026-12-21T16:54:45.000Z",
+  "updated_at": "2026-12-21T16:58:09.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "it",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "futo-keyboard",
+    "keyboard",
+    "autocorrect",
+    "next-word-prediction",
+    "italian",
+    "text-generation",
+    "it",
+    "en",
+    "license:cc-by-sa-4.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 60,
+  "trending_score": 0,
+  "parameters": 53916160,
+  "parameters_human": "53.9M",
+  "storage_bytes": 58151360,
+  "storage_human": "58 MB",
+  "context_length": 2048,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

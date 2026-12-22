@@ -2,87 +2,104 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-Chiseled-GGUF` es un repositorio de cuantizaciones estáticas en formato GGUF del modelo `WarCollarIndustries/Qwen4-35B-A3B-Chiseled`, un modelo de tipo Mixture of Experts (MoE) con 35.000 millones de parámetros totales y 3.000 millones activos por token, según se deduce de la nomenclatura del identificador. El autor de las cuantizaciones es el usuario de Hugging Face `mradermacher`, conocido por publicar versiones GGUF de terceros para su uso con llama.cpp y derivados.
+Qwen4-35B-A3B-Chiseled-GGUF es la version cuantizada en formato GGUF del modelo WarCollarIndustries/Qwen4-35B-A3B-Chiseled, un modelo de lenguaje de tipo Mixture of Experts (MoE) de la familia Qwen4 con 35.000 millones de parametros nominales y aproximadamente 3.000 millones activos por token (de ahi la nomenclatura "A3B"). La cuantizacion la ha realizado mradermacher, un publicador habitual de versiones GGUF en el ecosistema Hugging Face, y ofrece un abanico de niveles de compresion desde Q2_K hasta Q8_0, ademas de ficheros mmproj para su uso multimodal.
 
-El propósito de este repositorio es ofrecer los pesos del modelo en múltiples niveles de cuantización (desde F16 hasta Q2_K), lo que permite ejecutar el modelo en hardware con distintas restricciones de memoria. No es un modelo original, sino una redistribución en formato GGUF del trabajo de `WarCollarIndustries`.
+El modelo base esta orientado a razonamiento eficiente en tokens, uso agentico, tareas de terminal y generacion de codigo, segun las etiquetas declaradas por el autor. Ademas, incorpora las etiquetas "abliterated" y "uncensored", lo que indica que ha sido sometido a un proceso de abliteracion para eliminar direcciones de rechazo en el espacio de activaciones. Esta disponible para su ejecucion local en entornos con llama.cpp, Ollama u otros motores compatibles con GGUF, lo que lo hace relevante para desarrolladores que quieren desplegar un MoE de gran tamano en hardware asequible sin depender de infraestructura en la nube.
 
-La información disponible es muy limitada: la model card solo enumera los tipos de cuantización generados y la fuente original. No se proporcionan detalles sobre arquitectura interna, datos de entrenamiento, licencia, idiomas ni resultados de benchmarks.
+La ficha se centra en la version GGUF publicada por mradermacher, aunque se referencian datos del modelo base cuando estan disponibles en los metadatos o en la model card.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), inferida de la nomenclatura "35B-A3B"; detalles internos no disponibles |
-| Parámetros totales | 35.000 millones (según nomenclatura; no verificado) |
-| Parámetros activos | 3.000 millones (según nomenclatura; no verificado) |
+| Arquitectura | Mixture of Experts (MoE) basada en transformer, segun las etiquetas qwen4_moe y moe |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B nominales |
+| Parametros activos | aproximadamente 3B (segun la nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en, zh (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizado); el modelo base usa safetensors, bf16 y fp8 |
+| Tamano del repositorio | 413,0 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
+| Modelo base | WarCollarIndustries/Qwen4-35B-A3B-Chiseled |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura se infiere como un transformer de tipo Mixture of Experts a partir del sufijo "A3B" del nombre, que en la convención habitual indica 3.000 millones de parámetros activos sobre un total de 35.000 millones. No se dispone de información sobre el número de expertos, el mecanismo de enrutamiento, la dimensión de las capas, la atención utilizada (estándar, GQA, MLA) ni la ventana de contexto nativa.
+El modelo sigue una arquitectura Mixture of Experts propia de la familia Qwen4, con un total de aproximadamente 56.376 millones de parametros en los pesos y alrededor de 3.000 millones activos por token, lo que reduce el coste computacional por inferencia respecto a un modelo denso del mismo tamano. La nomenclatura "35B-A3B" indica un modelo nominal de 35.000 millones con 3.000 millones activos, aunque los metadatos del Hub reportan 56,37 mil millones de parametros totales, una discrepancia que no se explica en la informacion disponible.
 
-Respecto al entrenamiento, la model card no aporta datos sobre volumen de tokens, composición del dataset, técnicas de alineación (RLHF, DPO) ni innovaciones técnicas. El repositorio únicamente documenta el proceso de cuantización: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`, lo que indica una conversión desde pesos en formato Hugging Face a GGUF mediante una herramienta compatible con llama.cpp.
+Las etiquetas del autor indican que el modelo ha recibido un post-entrenamiento orientado a eficiencia en tokens ("efficient-thinking", "token-efficient"), uso agentico ("agentic"), tareas de terminal ("terminal-bench") y generacion de codigo. Tambien figura como "abliterated" y "uncensored", lo que sugiere que se ha aplicado una tecnica de abliteracion para reducir los rechazos del modelo. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card de la version GGUF no aporta detalles adicionales sobre el entrenamiento.
 
 ## Capacidades
 
-No se dispone de información específica sobre las capacidades del modelo en la documentación proporcionada. Por la nomenclatura "Qwen4" se podría inferir que deriva de la familia Qwen, pero este dato no está confirmado en la información disponible.
-
-- Generación de texto: presumible, no confirmado
-- Razonamiento y matemáticas: no disponible
-- Generación de código: no disponible
-- Tool calling / function calling: no disponible
-- Soporte de agentes: no disponible
-- Capacidades multilingües: no disponible
-- Modo thinking, visión o audio: no disponible
+- Generacion de texto en ingles y chino.
+- Razonamiento eficiente en tokens, segun las etiquetas "efficient-thinking" y "token-efficient".
+- Generacion de codigo, con etiqueta explicita "coding".
+- Uso agentico y tareas de terminal, con etiqueta "terminal-bench".
+- Capacidades conversacionales, segun la etiqueta "conversational".
+- Generacion de SVG, segun la etiqueta "svg".
+- Soporte multimodal, evidenciado por la presencia de ficheros mmproj en el repositorio GGUF.
+- Comportamiento sin censura ("abliterated", "uncensored").
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-Dado que no se dispone de información sobre capacidades específicas, los casos de uso se plantean de forma genérica para un modelo MoE de 35B totales y 3B activos en formato GGUF:
-
-- Inferencia local en equipos con GPU de consumo: al tener solo 3.000 millones de parámetros activos, el modelo puede ofrecer un throughput relativamente alto en GPUs como la RTX 4090 o incluso en configuraciones con memoria limitada usando cuantizaciones Q4_K_M o Q3_K_M, siempre que los pesos totales quepan en VRAM o se descarguen a RAM/SSD.
-- Despliegue en servidores con CPU: las cuantizaciones Q4 y Q5 permiten ejecutar el modelo con llama.cpp en servidores sin GPU, sacrificando latencia a cambio de reducir costes de infraestructura.
-- Prototipado de aplicaciones de chat: el formato GGUF es compatible con Ollama, LM Studio y llama.cpp, lo que facilita la integración en entornos de desarrollo para pruebas de conversación multi-turno.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantización, útil para medir el impacto de la precisión en la calidad de salida frente al uso de memoria.
-- Investigación sobre modelos MoE: el modelo puede servir para estudiar el comportamiento de arquitecturas con activación dispersa en tareas de generación de texto.
-- Integración en pipelines offline: al ser un formato autocontenido, puede distribuirse en entornos aislados sin acceso a Hugging Face.
+- Asistente de programacion local: el modelo puede generar y revisar codigo en entornos de desarrollo integrados que consuman GGUF via llama.cpp u Ollama, aprovechando su etiqueta "coding" y su condicion de MoE para mantener latencia baja en hardware de consumo.
+- Automatizacion de tareas de terminal: las etiquetas "agentic" y "terminal-bench" indican que el modelo esta orientado a interpretar comandos y encadenar pasos en shells, lo que permite integrarlo en flujos de automatizacion de operaciones.
+- Generacion de graficos vectoriales: la etiqueta "svg" sugiere que puede producir codigo SVG directamente, util para pipelines de generacion de iconos o diagramas.
+- Razonamiento con presupuesto de tokens ajustado: las etiquetas "efficient-thinking" y "token-efficient" lo hacen adecuado para escenarios donde el coste por token es critico, como agentes que ejecutan muchas llamadas cortas.
+- Despliegue en local sin censura: la condicion "abliterated" y "uncensored" permite usarlo en entornos de investigacion donde se necesita explorar respuestas sin filtros, con las advertencias legales y eticas correspondientes.
+- Conversacion multilingue en ingles y chino: la model card declara soporte para ambos idiomas, lo que lo hace util en atencion al cliente o asistentes para mercados angloparlantes y sinofonos.
+- Procesamiento multimodal: la disponibilidad de ficheros mmproj permite incorporar entrada de imagenes en pipelines que combinen texto y vision, siempre que el modelo base lo soporte.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. Como referencia orientativa basada en el tamaño nominal de 35.000 millones de parámetros, una cuantización Q4_K_M ocuparía aproximadamente 18-20 GB, Q8_0 alrededor de 35 GB y F16 en torno a 70 GB. Estos cálculos son estimaciones y no están confirmados por el autor.
-- GPU recomendadas: no disponible. Por tamaño, un modelo de 35B en Q4 requeriría GPUs con 24 GB o más (RTX 4090, A6000, L40S) o configuraciones multi-GPU; en Q2_K podría caber en GPUs de 12-16 GB.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) con cuantizaciones Q4 o inferiores; no confirmado.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF como llama-cpp-python. vLLM y TGI no soportan GGUF de forma nativa en todas las versiones.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia segun cuantizacion (tamanos de fichero del repositorio):
+  - Q2_K: 25,7 GB
+  - Q3_K_S: 27,9 GB
+  - Q3_K_M: 29,6 GB
+  - Q3_K_L: 31,0 GB
+  - IQ4_XS: 31,8 GB
+  - Q4_K_S: 35,3 GB
+  - Q4_K_M: 36,7 GB
+  - Q5_K_S: 40,8 GB
+  - Q5_K_M: 41,6 GB
+  - Q6_K: 51,8 GB
+  - Q8_0: 60,4 GB
+  - mmproj Q8_0: 0,7 GB; mmproj f16: 1,0 GB
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de pesos, las cuantizaciones Q4_K_S y Q4_K_M (35,3-36,7 GB) requieren GPUs con al menos 40-48 GB de VRAM, como A100 40GB/80GB, H100 o dos RTX 4090 en configuracion multi-GPU. Las cuantizaciones Q2_K y Q3_K_S (25,7-27,9 GB) podrian caber en una RTX 3090/4090 de 24 GB solo con offload parcial a CPU.
+- Cabe en consumer GPU: si, en configuraciones multi-GPU o con offload parcial; una unica RTX 4090 de 24 GB no puede alojar el modelo completo en ninguna cuantizacion listada.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF. El modelo base declara compatibilidad con vLLM y transformers, pero la version GGUF esta pensada para motores GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo se presenta como una variante de la familia Qwen con arquitectura MoE, pero no se han proporcionado datos de rendimiento ni especificaciones verificadas que permitan compararlo con alternativas como Qwen2.5-MoE, Mixtral 8x7B o DeepSeek-MoE.
-
-| Modelo | Parámetros totales | Parámetros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Chiseled (GGUF) | 35B (según nomenclatura) | 3B (según nomenclatura) | no disponible | no disponible | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos suficientes para comparar este modelo con alternativas concretas de la misma categoria. Se indica "no disponible".
 
 ## Limitaciones y advertencias
 
-- La información disponible es mínima: no se documentan sesgos, riesgos de alucinación ni limitaciones de idioma.
-- La licencia no está especificada en el repositorio, lo que impide determinar si se permite uso comercial. Es imprescindible consultar la licencia del modelo original en `WarCollarIndustries/Qwen4-35B-A3B-Chiseled` antes de cualquier uso en producción.
-- El recuento de parámetros no está verificado por el autor; el tamaño real de los pesos puede diferir del sugerido por la nomenclatura.
-- Al tratarse de una cuantización de terceros, pueden existir diferencias de calidad respecto al modelo original en precisión completa.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) pueden degradar significativamente la calidad de generación, especialmente en tareas de razonamiento y código.
-- No se ha publicado información sobre la ventana de contexto efectiva, lo que limita el diseño de aplicaciones que dependan de contexto largo.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que sugiere que no ha sido ampliamente validado por la comunidad.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible verificar la licencia del modelo base antes de desplegarlo en produccion.
+- Modelo abliterated y uncensored: la eliminacion de direcciones de rechazo puede aumentar la probabilidad de generar contenido sensible, sesgado o inapropiado, y reduce las salvaguardas habituales.
+- Idiomas limitados a ingles y chino segun la model card; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo sin verificarla.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como en cualquier modelo de lenguaje, existe riesgo de generar informacion incorrecta.
+- Discrepancia entre el nombre (35B) y los metadatos del Hub (56,37 mil millones de parametros): conviene verificar la arquitectura real antes de dimensionar infraestructura.
+- La cuantizacion Q3_K_M esta marcada por el autor como "lower quality"; las cuantizaciones Q2_K y Q3_K_S tienen mayor perdida de calidad esperada.
+- El repositorio ocupa 413 GB, lo que implica un coste de almacenamiento y descarga considerable si se quieren todas las variantes.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Chiseled-GGUF
-- Modelo original: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
+- Versiones con cuantizacion ponderada/imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Chiseled-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Qwen4-35B-A3B-Chiseled-GGUF
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (ejemplo de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

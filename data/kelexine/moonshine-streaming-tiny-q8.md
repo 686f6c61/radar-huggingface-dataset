@@ -2,88 +2,100 @@
 
 ## Resumen
 
-`kelexine/moonshine-streaming-tiny-q8` es un empaquetado en formato GGUF v3 con cuantización Q8_0 del modelo `moonshine-ai/moonshine-streaming-tiny`, un sistema de reconocimiento automático del habla (ASR) en inglés orientado a streaming y a inferencia local en CPU. Lo publica el usuario kelexine como conversión pre-cuantizada del modelo original de Moonshine AI / Useful Sensors, con 44,05 millones de parámetros y un fichero de pesos de 83,61 MB frente a los 169 MB del safetensors F32 original.
+`kelexine/moonshine-streaming-tiny-q8` es un empaquetado en formato GGUF v3 con cuantización Q8_0 del modelo `moonshine-ai/moonshine-streaming-tiny`, un sistema de reconocimiento automático de voz (ASR) en inglés orientado a streaming y a inferencia en dispositivo. El modelo original lo desarrollan Moonshine AI / Useful Sensors y esta conversión la publica el usuario `kelexine` para su uso con `phonon-tts`, un toolkit de voz en Rust puro.
 
-El problema que resuelve es doble: por un lado, ofrecer transcripción de voz en tiempo real sin depender de la nube; por otro, reducir a la mitad el espacio en disco y el ancho de banda de memoria para ejecución en dispositivos con recursos limitados. La relevancia actual radica en que el ecosistema de ASR en abierto se está desplazando hacia modelos pequeños, cuantizados y ejecutables en CPU, y este repositorio facilita ese flujo para el runtime `phonon-tts` / `xn`.
+El modelo cuenta con 44.054.721 parámetros y una ventana de contexto de audio de tipo streaming (no se especifica en tokens). Su relevancia radica en que reduce el peso de los ficheros de 169 MB (F32 safetensors) a 83,61 MB (Q8_0 GGUF) manteniendo una tasa de error de palabra comparable (8,5 % en F32 frente a 7,6 % en Q8_0 sobre un clip de 101 s) y reduciendo el pico de memoria de 569 MB a 172 MB en CPU x86_64 Linux.
 
-Es importante señalar que no se trata de un modelo de lenguaje decoder-only: usa un layout de tensores específico (`moonshine_streaming`) y no es ejecutable con `llama-cli` ni con el resto del ecosistema llama.cpp estándar.
+Es una pieza especialmente útil para pipelines de voz locales, asistentes en tiempo real y despliegues en entornos sin GPU, donde el coste de memoria y el tamaño del binario son críticos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Moonshine streaming ASR (layout de tensores `moonshine_streaming`; no decoder-only LLM) |
+| Arquitectura | Moonshine Streaming (encoder/decoder para ASR en streaming, layout de tensores `moonshine_streaming`, no es un LLM decoder-only de `llama.cpp`) |
 | Parametros totales | 44.054.721 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q8_0 (block size 32); pesos 2D Linear cuantizados, resto en F32 |
-| Idiomas soportados | en (inglés) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio en streaming; no se indica ventana en tokens) |
+| Tipos de cuantizacion | Q8_0 (bloque de 32) sobre pesos 2D `Linear`; resto en F32 |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | MIT |
-| Formato de pesos | GGUF v3 (`model.q8.gguf`), 83,61 MB |
-
-Detalles adicionales de la cuantización: se cuantizan 97 de los 161 tensores (las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `fc1`, `fc2` y `proj_out` cuya dimensión de entrada es divisible por 32). Se mantienen en F32 `embed_tokens`, `pos_emb`, `embedder.linear` (forma `[320, 80]`), `conv1`, `conv2`, pesos y gammas de LayerNorm, sesgos y `comp.log_k` (promovido de `[]` a `[1]` por compatibilidad con GGUF v3).
+| Formato de pesos | GGUF v3 (`moonshine-streaming-tiny-Q8_0.gguf`) |
+| Tamano del fichero | 83,61 MB (frente a 169 MB en F32 safetensors) |
+| Tensores cuantizados | 97 de 161 |
+| Modelo base | `moonshine-ai/moonshine-streaming-tiny` |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un sistema de reconocimiento automático del habla diseñado para operar en modo streaming, con componentes convolucionales (`conv1`, `conv2`), embeddings posicionales (`pos_emb`) y bloques con atención multi-cabeza (`q_proj`, `k_proj`, `v_proj`, `o_proj`) más capas feed-forward (`fc1`, `fc2`) y una proyección de salida (`proj_out`). La presencia de `comp.log_k` sugiere algún mecanismo de compresión o decodificación específico del pipeline de Moonshine, aunque la model card no detalla su función.
+El modelo base es un sistema de reconocimiento automático de voz diseñado específicamente para transcripción en streaming. La conversión a GGUF v3 utiliza el layout de tensores `moonshine_streaming` y cuantiza a Q8_0 (bloque de 32) todos los pesos 2D `Linear` cuya dimensión de entrada es divisible por 32: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `fc1`, `fc2` y `proj_out`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. La model card del repositorio cuantizado no documenta innovaciones técnicas más allá de la propia cuantización Q8_0 y de la promoción de `comp.log_k` para compatibilidad con GGUF v3. Tampoco se indica si el modelo emplea decodificación especulativa, atención lineal u otras optimizaciones.
+Se mantienen en F32 por precisión y compatibilidad: `embed_tokens`, `pos_emb`, `embedder.linear` (`[320, 80]`), `conv1`, `conv2`, los pesos y gammas de LayerNorm, los sesgos y `comp.log_k` (promovido de `[]` a `[1]` para compatibilidad GGUF v3). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo original.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (speech-to-text) en inglés.
-- Transcripción en modo streaming, pensada para audio incremental y micrófono en vivo.
-- Procesamiento de ficheros de audio en formatos WAV, MP3, FLAC, OGG y M4A según la documentación de uso de `phonon-tts`.
-- Ejecución en CPU local mediante el runtime `xn` y la herramienta `phonon-tts`.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni capacidades multimodales más allá del audio de entrada.
-- No se documentan capacidades multilingües: el modelo está etiquetado únicamente para inglés.
+- Reconocimiento automático de voz (ASR) en inglés con salida de texto.
+- Transcripción en modo streaming, apta para audio en tiempo real.
+- Transcripción de ficheros de audio en formatos WAV, MP3, FLAC, OGG y M4A mediante `phonon-tts`.
+- Transcripción de micrófono en directo con VAD adaptativo de ruido de fondo (según la documentación de `phonon-tts`).
+- Ejecución en CPU sin GPU, con huella de memoria reducida (172 MB de pico medidos).
+- No soporta tool calling, agentes, visión, audio de salida ni razonamiento multi-paso: es un modelo exclusivamente ASR.
+- Capacidades multilingües: no; solo inglés.
 
 ## Casos de uso
 
-- Transcripción en vivo de reuniones y videollamadas: el modo streaming del modelo permite alimentar audio por fragmentos y obtener texto conforme se habla, sin necesidad de subir el audio a un servicio externo.
-- Subtitulado local de vídeo y podcasts: la herramienta `phonon-tts transcribe` acepta MP3, WAV, FLAC, OGG y M4A, de modo que se puede generar una transcripción por lotes en una máquina sin GPU.
-- Asistentes de voz en dispositivos embebidos: con 44 millones de parámetros y 83,61 MB en Q8_0, el modelo cabe en dispositivos con poca memoria y puede ejecutarse en CPU, lo que lo hace adecuado para Raspberry Pi o equipos similares.
-- Dictado por voz en aplicaciones de escritorio: el modo `--mic` de `phonon-tts` permite integrar dictado continuo en herramientas de productividad sin conexión.
-- Indexación y búsqueda de archivos de audio: transcribir grabaciones archivadas para hacerlas buscables por texto, aprovechando que el modelo no requiere GPU.
-- Pipelines de accesibilidad: generación de subtítulos automáticos para contenido en inglés en entornos con requisitos de privacidad, ya que todo el procesamiento ocurre localmente.
-- Prototipado de sistemas de atención al cliente con entrada de voz: útil como primer eslabón de un pipeline ASR + LLM, siempre que el idioma de entrada sea inglés.
+- Transcripción local de reuniones y notas de voz: el modelo procesa audio en streaming con 172 MB de pico de memoria, lo que permite ejecutarlo en portátiles y equipos sin GPU manteniendo la privacidad de las grabaciones.
+- Asistentes de voz en tiempo real: combinado con `phonon-tts` (que aporta TTS y bucle de voz full-duplex), el modelo actúa como front-end de reconocimiento para un asistente conversacional local con VAD adaptativo.
+- Subtitulado y transcripción de contenido multimedia: la conversión acepta WAV, MP3, FLAC, OGG y M4A, lo que facilita generar transcripciones de podcasts o vídeos en pipelines por lotes.
+- Integración en aplicaciones de escritorio o embebidas: el fichero GGUF de 83,61 MB cabe en binarios de aplicaciones locales y puede cargarse desde el runtime Rust `xn` sin dependencias de Python.
+- Servidor HTTP/WebSocket compatible con OpenAI: `phonon-tts` expone un servidor que puede recibir audio y devolver transcripciones, útil para prototipos de APIs de voz internas.
+- Evaluación y benchmarking de cuantización: el repositorio incluye métricas reproducibles (WER, memoria, tiempo de pared) que permiten comparar Q8_0 frente a F32 en hardware concreto.
+- Dictado por voz en herramientas de productividad: la transcripción en streaming con VAD permite insertar texto dictado en editores o terminales sin enviar audio a la nube.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+El autor publica métricas de paridad de cuantización medidas con `phonon-tts transcribe` sobre un clip de voz sintetizada de 101 s en Linux x86_64:
+
+| Metrica | Upstream F32 | Q8_0 GGUF |
+|---|---:|---:|
+| Word error vs texto fuente | 8,5 % | 7,6 % |
+| Pico de memoria | 569 MB | 172 MB |
+| Tiempo de pared | 6,73 s | 6,75 s |
+| Diferencia entre transcripciones Q8 y F32 | — | 1,2 % de palabras |
+
+No se han publicado resultados de benchmarks estándar (LibriSpeech WER, MMLU, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el fichero de pesos ocupa 83,61 MB en Q8_0; con overhead del runtime, el consumo de memoria debería situarse en el orden de unos pocos cientos de MB, aunque no se proporciona una cifra oficial.
-- GPU recomendadas: no disponible; el modelo está diseñado explícitamente para inferencia en CPU local.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con más de 1 GB de VRAM, aunque no es el escenario objetivo.
-- Opciones de despliegue: `phonon-tts` con el runtime `xn` (comandos `phonon-tts download stt`, `phonon-tts transcribe --stt-quant q8` y `phonon-tts transcribe --mic --stt-quant q8`). No es compatible con `llama-cli` ni con el ecosistema llama.cpp estándar.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada: el modelo está pensado para CPU; en GPU el peso es de 83,61 MB en Q8_0, por lo que cabría en cualquier GPU consumer con varios GB de VRAM.
+- GPU recomendadas: no se especifican; el caso de uso declarado es inferencia local en CPU.
+- Cabe en GPU consumer: sí, con margen amplio (el fichero ocupa 83,61 MB).
+- Opciones de despliegue: `phonon-tts` (CLI y servidor HTTP/WebSocket compatible con OpenAI) sobre el runtime Rust `xn`. No es compatible con `llama.cpp` / `llama-cli` porque el layout de tensores es `moonshine_streaming`, no un decoder-only de LLM.
+- Latencia y throughput: 6,75 s de tiempo de pared para 101 s de audio en CPU x86_64 Linux (aproximadamente 15× tiempo real), con 172 MB de pico de memoria.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| `kelexine/moonshine-streaming-tiny-q8` | 44,05 M | no disponible | en | MIT | GGUF v3 (Q8_0) | Cuantizado para CPU, runtime `phonon-tts` |
-| `moonshine-ai/moonshine-streaming-tiny` | 44,05 M | no disponible | en | MIT | Safetensors (F32) | Modelo base, 169 MB |
-| Whisper tiny (OpenAI) | ~39 M | 30 s de audio | multilingüe | MIT | Safetensors, GGUF | Ecosistema más amplio, no streaming nativo |
-| Whisper base (OpenAI) | ~74 M | 30 s de audio | multilingüe | MIT | Safetensors, GGUF | Mayor tamaño, soporte multilingüe |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| `kelexine/moonshine-streaming-tiny-q8` | 44,05 M | No disponible (streaming) | GGUF v3 Q8_0 | MIT | 83,61 MB, ASR inglés, CPU |
+| `moonshine-ai/moonshine-streaming-tiny` (upstream) | 44,05 M | No disponible (streaming) | Safetensors F32 | MIT | 169 MB, referencia F32 |
+| `gradium/phonon-4.5m-en-9voices` | 4,5 M | No disponible | No disponible | No disponible | TTS, no ASR; se combina con este modelo en `phonon-tts` |
 
-La comparativa con Whisper se ofrece como referencia de categoría (ASR pequeño en abierto); no se dispone de datos de rendimiento comparativos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos con otros modelos ASR (Whisper, wav2vec, etc.) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay evidencia de capacidades multilingües.
-- No es un modelo de lenguaje: no genera texto libre, no hace tool calling ni razonamiento; su única función es la transcripción.
-- El formato GGUF empleado usa el layout `moonshine_streaming`, incompatible con `llama.cpp` estándar; requiere `phonon-tts` o el runtime `xn`.
-- La cuantización Q8_0 introduce una pérdida de precisión respecto al F32 original, aunque en Q8_0 suele ser mínima; no se documentan métricas de degradación (WER u otras).
-- No se han publicado benchmarks ni evaluaciones de calidad en la información disponible, por lo que no se puede verificar su precisión frente a alternativas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que es una conversión reciente y poco validada por la comunidad.
-- Riesgo de alucinación en transcripción: como todo modelo ASR, puede producir texto plausible pero incorrecto en audio con ruido, acentos marcados o vocabulario técnico.
-- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base y del runtime `phonon-tts` por separado.
+- Solo soporta inglés; no hay capacidades multilingües.
+- Es un modelo ASR puro: no genera texto libre, no razona, no soporta tool calling ni agentes.
+- El formato GGUF emplea el layout `moonshine_streaming`, por lo que no puede cargarse con `llama.cpp` ni con herramientas estándar de LLM; requiere `phonon-tts` o el runtime `xn`.
+- La cuantización Q8_0 deja 64 de 161 tensores en F32 (embeddings, convoluciones, LayerNorm, sesgos), lo que limita el ahorro adicional de tamaño.
+- Riesgo de alucinación en transcripción: como todo ASR, puede producir palabras inexistentes en audio ruidoso o con acentos no representados en el entrenamiento; no se documentan sesgos específicos.
+- La licencia MIT permite uso comercial, pero conviene verificar las condiciones del modelo base `moonshine-ai/moonshine-streaming-tiny` (también MIT según la model card).
+- El repositorio tiene muy poca tracción (309 descargas, 1 like) y fue creado en diciembre de 2026; la madurez del ecosistema `phonon-tts` / `xn` es limitada.
+- No se documentan métricas de WER sobre datasets estándar, solo sobre un clip sintetizado de 101 s.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kelexine/moonshine-streaming-tiny-q8
 - Modelo base: https://huggingface.co/moonshine-ai/moonshine-streaming-tiny
-- Runtime `phonon-tts`: https://github.com/kelexine/phonon-tts
+- Toolkit `phonon-tts`: https://github.com/kelexine/phonon-tts
+- Runtime `xn`: https://crates.io/crates/xn
+- Modelo TTS complementario: https://huggingface.co/gradium/phonon-4.5m-en-9voices

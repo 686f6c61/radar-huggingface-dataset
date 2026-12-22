@@ -1,0 +1,359 @@
+{
+  "schema": 2,
+  "id": "much1na/ettin-32m-distil-nemotron",
+  "slug": "much1na-ettin-32m-distil-nemotron",
+  "author": "much1na",
+  "url": "https://huggingface.co/much1na/ettin-32m-distil-nemotron",
+  "created_at": "2026-12-21T10:34:28.000Z",
+  "updated_at": "2026-12-21T13:59:56.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "sentence-transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "sentence-transformers",
+    "safetensors",
+    "modernbert",
+    "sentence-similarity",
+    "feature-extraction",
+    "dense",
+    "generated_from_trainer",
+    "loss:EmbedDistillLoss",
+    "en",
+    "arxiv:1908.10084",
+    "arxiv:2301.12005",
+    "base_model:capemox/ettin-encoder-32m-pretrain-50m",
+    "base_model:finetune:capemox/ettin-encoder-32m-pretrain-50m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 42,
+  "trending_score": 0,
+  "parameters": 31883136,
+  "parameters_human": "31.9M",
+  "storage_bytes": 73808864,
+  "storage_human": "74 MB",
+  "context_length": null,
+  "base_model": "capemox/ettin-encoder-32m-pretrain-50m",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.4
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.46
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.58
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.84
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Precision@1",
+      "value": 0.4
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Precision@3",
+      "value": 0.18
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Precision@5",
+      "value": 0.14
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Precision@10",
+      "value": 0.12399999999999999
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Recall@1",
+      "value": 0.1973333333333333
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Recall@3",
+      "value": 0.239
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Recall@5",
+      "value": 0.3013333333333333
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Recall@10",
+      "value": 0.4779999999999999
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.3869131599407888
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Mrr@10",
+      "value": 0.4926349206349206
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoClimateFEVER",
+      "metric": "Cosine Map@100",
+      "value": 0.3052187254272703
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.74
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.86
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.86
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.96
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Precision@1",
+      "value": 0.74
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Precision@3",
+      "value": 0.5933333333333334
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Precision@5",
+      "value": 0.54
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Precision@10",
+      "value": 0.48800000000000004
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Recall@1",
+      "value": 0.09301216394391329
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Recall@3",
+      "value": 0.1617910965559676
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Recall@5",
+      "value": 0.2169205884909025
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Recall@10",
+      "value": 0.3447963558262254
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.6037620005399377
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Mrr@10",
+      "value": 0.812
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoDBPedia",
+      "metric": "Cosine Map@100",
+      "value": 0.48100226999519075
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.88
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.98
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Accuracy@5",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Accuracy@10",
+      "value": 1
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Precision@1",
+      "value": 0.88
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Precision@3",
+      "value": 0.3399999999999999
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Precision@5",
+      "value": 0.21599999999999994
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Precision@10",
+      "value": 0.10799999999999997
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Recall@1",
+      "value": 0.8166666666666668
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Recall@3",
+      "value": 0.9366666666666668
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Recall@5",
+      "value": 0.9733333333333333
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Recall@10",
+      "value": 0.9733333333333333
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Ndcg@10",
+      "value": 0.9183447523302644
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Mrr@10",
+      "value": 0.9283333333333332
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFEVER",
+      "metric": "Cosine Map@100",
+      "value": 0.8875882352941177
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFiQA2018",
+      "metric": "Cosine Accuracy@1",
+      "value": 0.46
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFiQA2018",
+      "metric": "Cosine Accuracy@3",
+      "value": 0.7
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFiQA2018",
+      "metric": "Cosine Accuracy@5",
+      "value": 0.74
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFiQA2018",
+      "metric": "Cosine Accuracy@10",
+      "value": 0.78
+    },
+    {
+      "task": "Information Retrieval",
+      "dataset": "NanoFiQA2018",
+      "metric": "Cosine Precision@1",
+      "value": 0.46
+    }
+  ],
+  "sources": []
+}

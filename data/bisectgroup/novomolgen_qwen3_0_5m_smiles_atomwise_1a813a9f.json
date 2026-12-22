@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "bisectgroup/NovoMolGen_qwen3_0_5m_smiles_atomwise_1a813a9f",
+  "slug": "bisectgroup-novomolgen_qwen3_0_5m_smiles_atomwise_1a813a9f",
+  "author": "bisectgroup",
+  "url": "https://huggingface.co/bisectgroup/NovoMolGen_qwen3_0_5m_smiles_atomwise_1a813a9f",
+  "created_at": "2026-12-22T03:35:10.000Z",
+  "updated_at": "2026-12-22T03:35:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3",
+    "text-generation",
+    "chemistry",
+    "molecular-generation",
+    "mup",
+    "novomolgen",
+    "license:apache-2.0",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 7,
+  "trending_score": 0,
+  "parameters": 473024,
+  "parameters_human": "473024",
+  "storage_bytes": 28555800,
+  "storage_human": "29 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "[2508.13408] A Large Scale Investigation of Scaling Limits in ...",
+      "url": "http://go/v1/AbycBrmlX3dDayqQcAHkAh3jdFCPPVkPP_qcmQfmgMpm6V6Eo8NjQ1SSJLhuOM73qZFtKnk37U6V8l65cRkCSRnoJ9gLq7JjXdyw6P0OkwxWicY4phOrqPxnMw7HHH3oH6hzyjMekJ1UF8e7jbzUZGSe4EeUvEQ_IGc7p1_lynrM93d0KH_n5bXQxqfxWkJ8G28L",
+      "snippet": "Our resulting suite of models, NovoMolGen, achieves state-of-the-art results, outperforming prior CLMs and specialized generative models…"
+    },
+    {
+      "title": "A Large Scale Investigation of Scaling Limits in Chemical Language ...",
+      "url": "http://go/v1/AbycBrmlX3dDayqQcAHkAh3jdFCPPVkPP_qcmQfmgQzb_KvLDU-vhVvpkbFMZRPS6Z4dBV_yUpsNZEy_xNAzAoL4hXe4KuKsJW8lPLqZdxq4qgEZ5OGDdfOYyJnYHnl9tI3qAq6CaBpDId9xksic4XPBKxrc5UphuV_KrzYv9Ia2APrf6WouQMPIZeGdww2zIPN8Cw",
+      "snippet": "We introduce NovoMolGen, a family of 42 CLMs pretrained from scratch across 0.5M–1B parameters, using Qwen3 (Yang et al., 2025) (decoder-only) backbone with next-token prediction and…"
+    }
+  ]
+}

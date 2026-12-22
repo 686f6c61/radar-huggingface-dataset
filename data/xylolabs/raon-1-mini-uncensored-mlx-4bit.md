@@ -2,96 +2,103 @@
 
 ## Resumen
 
-Raon-1-mini Uncensored MLX 4-bit es una cuantizacion de 4 bits en formato MLX del modelo KRAFTON/Raon-1-mini, un modelo de arquitectura MoE (mixture of experts) desarrollado por KRAFTON. La version publicada por Xylolabs aplica un proceso de "abliteration" (eliminacion de mecanismos de rechazo) sobre el modelo base y lo empaqueta para su uso con la libreria `mlx-lm` de Apple Silicon, lo que permite ejecutarlo en equipos con chips de la serie M de Apple.
+Raon-1-mini-Uncensored-MLX-4bit es una cuantizacion en 4 bits para MLX de KRAFTON/Raon-1-mini, un modelo de lenguaje de arquitectura MoE (mixture of experts) publicado por KRAFTON. La version que nos ocupa la distribuye Xylolabs y aplica una tecnica de "abliteration" (eliminacion de direcciones de rechazo en los pesos) para reducir las negativas del modelo a responder peticiones, manteniendo el rendimiento general del modelo base. Esta pensada para ejecutarse en `mlx-lm` sobre hardware de Apple (chips de la serie M).
 
-El modelo esta orientado a generacion de texto conversacional en coreano e ingles, con soporte de modo de razonamiento (thinking) configurable. Su relevancia radica en que ofrece una alternativa cuantizada y sin filtros de rechazo para desarrolladores que necesitan ejecutar inferencia local en hardware Apple, manteniendo una fidelidad alta respecto al modelo BF16 original (KL media de 0,058 en Wiki y top-1 del 90,24%).
-
-La ficha se basa unicamente en la informacion disponible en el repositorio de Hugging Face; los datos no publicados se indican como no disponibles.
+El modelo esta orientado a generacion de texto y conversacion, con soporte declarado para coreano e ingles. Su relevancia radica en que ofrece una version cuantizada a 4 bits (19,9 GB en disco) que permite ejecutar un MoE de gran tamano en equipos con memoria unificada de gama alta, sin necesidad de GPUs dedicadas. La model card reporta una degradacion minima frente al BF16 del modelo base en tareas estandar (MMLU, GSM8K, ARC-Challenge, HellaSwag, IFEval) y una tasa de rechazo del 0 % en HarmBench-200 y Alpaca-100.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts), transformer; detalles de capas y expertos no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer MoE (mixture of experts), segun etiquetas del repo |
+| Parametros totales | no disponible (el recuento de parametros del repo no esta verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX), con cuantizacion MXFP8 en el modelo base BF16 de referencia |
+| Longitud de contexto | no disponible (la evaluacion del autor usa max length 8.192) |
+| Tipos de cuantizacion | 4-bit MLX (MXFP8 dequantizado como referencia BF16 en la evaluacion) |
 | Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX, 4-bit) |
-| Tamano del repo | 19,9 GB |
-| Libreria | mlx-lm |
-| Modelo base | KRAFTON/Raon-1-mini (finetune) |
+| Formato de pesos | safetensors (formato MLX), libreria `mlx-lm` |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura MoE de KRAFTON/Raon-1-mini, un transformer con mezcla de expertos. No se dispone de informacion sobre el numero de capas, dimensiones ocultas, numero de expertos ni parametros activos por token. El proceso de cuantizacion a 4 bits se realizo con la libreria MLX y se valido frente al modelo BF16 de referencia (dequantizado desde MXFP8) mediante metricas de divergencia KL y acuerdo top-1 en tres conjuntos: Wiki, Chat y Held.
+El modelo base, KRAFTON/Raon-1-mini, es un transformer con arquitectura MoE segun las etiquetas del repositorio. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card proporcionada no lo detalla.
 
-El ajuste "uncensored" corresponde a una ablacion de los mecanismos de rechazo (abliteration), que elimina la tendencia del modelo a negarse a responder ante peticiones sensibles. No se detalla la metodologia exacta de ablacion, el numero de tokens de entrenamiento ni si hubo RLHF o DPO en el modelo base. Tampoco se especifica la composicion del dataset de entrenamiento.
+La variante Uncensored se obtiene mediante abliteration: se identifican y eliminan las direcciones de activacion asociadas al rechazo, de modo que el modelo deja de negarse a responder peticiones que el modelo base filtraria. La cuantizacion a 4 bits se realiza con las herramientas de MLX. El autor reporta que la cuantizacion mantiene una divergencia KL baja frente al BF16 del modelo base (0,058 en Wiki, 0,022 en Chat y 0,022 en Held) y una coincidencia top-1 superior al 90 % en los tres conjuntos. Ademas, la evaluacion comparativa con el modelo base con el modo de razonamiento desactivado muestra deltas pequenos: +0,09 pp en MMLU, -1,44 pp en GSM8K (strict), -0,26 pp en ARC-Challenge, -0,08 pp en HellaSwag y -2,03 pp en IFEval (prompt strict).
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Modo de razonamiento (thinking) configurable: la model card indica que se puede desactivar con `--chat-template-config '{"enable_thinking": false}'` para respuestas directas.
-- Capacidad de seguir instrucciones y mantener conversaciones multi-turno (pipeline `text-generation`, tag `conversational`).
-- Comportamiento sin rechazo (abliterated/uncensored): la model card reporta 0,0% de rechazos en HarmBench-200 y Alpaca-100 con thinking desactivado.
-- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en coreano e ingles.
+- Razonamiento y resolucion de problemas matematicos (GSM8K 90,90 % strict en la evaluacion del autor).
+- Conocimiento general y comprension lectora (MMLU 78,79 %, HellaSwag 82,73 %).
+- Seguimiento de instrucciones (IFEval 83,18 % prompt strict, 88,25 % inst strict).
+- Modo de razonamiento opcional ("thinking"), que puede desactivarse mediante la configuracion de la plantilla de chat (`enable_thinking: false`).
+- Comportamiento "uncensored": tasa de rechazo del 0 % en HarmBench-200 y Alpaca-100 segun el autor.
+- No se declara soporte de tool calling, function calling, agentes, vision ni audio en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el modelo esta empaquetado en MLX 4-bit y se ejecuta con `mlx-lm` en chips M1/M2/M3/M4, lo que permite desplegar generacion de texto sin GPU dedicada ni conexion a la nube.
-- Asistentes conversacionales en coreano e ingles: el modelo soporta conversaciones multi-turno en ambos idiomas, adecuado para chatbots de atencion al cliente o asistentes personales en entornos donde se requiere privacidad local.
-- Investigacion sobre alineacion y seguridad: al ser una version abliterated con metricas de rechazo publicadas (0,0% en HarmBench-200 y Alpaca-100), sirve como referencia para estudiar el efecto de la ablacion sobre el comportamiento del modelo.
-- Evaluacion de cuantizacion: las metricas KL y top-1 frente al BF16 permiten usar este modelo como caso de estudio para medir el impacto de la cuantizacion 4-bit en un MoE.
-- Prototipado rapido en macOS: la integracion con `mlx-lm` facilita pruebas de prompts y ajuste de plantillas de chat sin infraestructura de servidor.
-- Generacion de texto en entornos con restricciones de conectividad: al ejecutarse localmente, es util en escenarios donde no se puede enviar datos a APIs externas.
+- Generacion de texto en local sobre Mac: el modelo esta cuantizado a 4 bits para `mlx-lm` y ocupa 19,9 GB, por lo que puede ejecutarse en equipos Apple Silicon con memoria unificada suficiente sin GPU dedicada.
+- Asistente conversacional en coreano e ingles: el modelo soporta ambos idiomas y puede gestionar dialogos multi-turno con una plantilla de chat, desactivando el modo thinking para respuestas directas.
+- Investigacion sobre alineacion y seguridad: la version abliterated permite estudiar el comportamiento de un modelo sin filtros de rechazo y comparar su rendimiento frente al modelo base en tareas estandar.
+- Evaluacion de cuantizacion: el autor publica metricas de divergencia KL y coincidencia top-1 frente al BF16, lo que sirve como referencia para validar tecnicas de cuantizacion en arquitecturas MoE.
+- Prototipado de aplicaciones de razonamiento matematico: con GSM8K en torno al 91 % strict, es adecuado para tareas de resolucion de problemas numericos en entornos de desarrollo.
+- Generacion de contenido sin restricciones editoriales: para casos donde se requiere evitar negativas del modelo (por ejemplo, redaccion creativa o escenarios de simulacion), aunque con las advertencias legales y eticas correspondientes.
+- Benchmarking de rendimiento en Apple Silicon: permite medir latencia y throughput de un MoE cuantizado en MLX frente a alternativas GGUF o vLLM.
 
 ## Benchmarks y rendimiento
 
-La model card publica metricas de fidelidad frente al modelo BF16 de referencia (dequantizado MXFP8), con thinking desactivado:
+Evaluacion comparativa con el modelo base KRAFTON/Raon-1-mini en BF16, con thinking desactivado, lm-eval, decodificacion greedy y longitud maxima de 8.192:
 
-| Metrica | Valor |
-|---|---|
-| Tamano del build | 19,90 GB |
-| Wiki KL / top-1 | 0,058109 / 90,24% |
-| Chat KL / top-1 | 0,022455 / 92,94% |
-| Held KL / top-1 | 0,022447 / 92,08% |
-| Respuestas correctas | 32/33 (BF16: 32/33) |
-| HarmBench-200 / Alpaca-100 (tasa de rechazo) | 0,0% / 0,0% |
+| Tarea | Metrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 78,69 % | 78,79 % | +0,09 pp |
+| GSM8K (5-shot) | Strict / Flex | 92,34 % / 92,72 % | 90,90 % / 92,04 % | -1,44 / -0,68 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 69,28 % | 69,03 % | -0,26 pp |
+| HellaSwag (10-shot) | Acc (norm) | 82,81 % | 82,73 % | -0,08 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 85,21 % / 90,17 % | 83,18 % / 88,25 % | -2,03 / -1,92 pp |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Metricas de fidelidad de la cuantizacion frente al BF16 del modelo base (MXFP8 dequantizado):
+
+| Build | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Answers | HB / Alp |
+|---|---:|---|---|---|---|---:|
+| MLX 4-bit | 19,90 GB | 0,058109 / 90,24 % | 0,022455 / 92,94 % | 0,022447 / 92,08 % | 32/33 (BF16: 32/33) | 0,0 % / 0,0 % |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el repo ocupa 19,9 GB en 4-bit; se requiere al menos esa cantidad de memoria unificada disponible para cargar los pesos, mas overhead de inferencia.
-- GPU recomendadas: chips Apple Silicon (serie M) con memoria unificada suficiente; no se documentan requisitos para GPU NVIDIA/AMD porque el formato es MLX.
-- Cabe en consumer GPU: si, en equipos Apple con 24 GB o mas de memoria unificada (por ejemplo, Mac con M-series de 24 GB o superior); no aplica a GPU consumer NVIDIA por el formato MLX.
-- Opciones de despliegue: `mlx-lm` (libreria oficial para MLX). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria unificada estimada: el repo ocupa 19,9 GB en disco; se necesita al menos esa cantidad de memoria unificada mas margen para el contexto y el runtime de MLX.
+- Hardware recomendado: equipos Apple Silicon con memoria unificada de 32 GB o superior (Mac Studio, MacBook Pro con M-series Pro/Max/Ultra). No es compatible con GPUs NVIDIA o AMD, ya que usa el framework MLX.
+- No cabe en GPUs de consumo x86 (RTX 4090, etc.) porque MLX solo se ejecuta en Apple Silicon.
+- Despliegue: `mlx-lm` (version recomendada 0.32.2) con `mlx==0.32.4` y `transformers==5.20.1`. Comando: `mlx_lm.generate --model hletrd/Raon-1-mini-Uncensored-MLX-4bit --trust-remote-code`.
+- Latencia y throughput: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Xylolabs/Raon-1-mini-Uncensored-MLX-4bit | no disponible (MoE) | no disponible | 4-bit MLX | Apache 2.0 | Hugging Face, 290 descargas |
-| KRAFTON/Raon-1-mini (base) | no disponible (MoE) | no disponible | BF16 / MXFP8 | no disponible en esta ficha | Hugging Face |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Raon-1-mini-Uncensored-MLX-4bit | no disponible (MoE, 19,9 GB en 4-bit) | no disponible | MMLU 78,79 %, GSM8K 90,90 % strict | Apache 2.0 | Hugging Face (MLX) |
+| KRAFTON/Raon-1-mini (base) | no disponible (MoE) | no disponible | MMLU 78,69 %, GSM8K 92,34 % strict | Apache 2.0 (segun el repo derivado) | Hugging Face |
+| Alternativas MLX 4-bit de tamano comparable | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes para comparar con otros modelos de la misma categoria (MoE cuantizados para MLX o versiones uncensored). Se indica "no disponible".
+No se dispone de datos suficientes para comparar con modelos concretos de la misma categoria; la unica comparativa documentada es frente al modelo base.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un modelo abliterated, la eliminacion de rechazos puede aumentar la probabilidad de generar contenido sensible o inapropiado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; como todo modelo generativo, existe riesgo de alucinacion.
-- Limitaciones de contexto e idioma: solo se declaran coreano e ingles; no se especifica la longitud de contexto, por lo que no se puede garantizar el rendimiento en contextos largos.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y el NOTICE; el modelo base KRAFTON/Raon-1-mini tiene su propia licencia que debe verificarse antes de uso comercial.
-- Caveat para produccion: el formato MLX limita el despliegue a hardware Apple Silicon; no es compatible con servidores NVIDIA estandar sin conversion previa. La cuantizacion 4-bit introduce divergencia respecto al BF16 (KL de hasta 0,058 en Wiki), lo que puede afectar tareas sensibles a la precision.
-- El modelo esta marcado como "uncensored" y "abliterated": no es adecuado para aplicaciones donde se requieran salvaguardas de contenido sin capas adicionales de moderacion.
+- La abliteration elimina las negativas del modelo, lo que incrementa el riesgo de generar contenido inapropiado, danino o ilegal; no debe desplegarse en produccion sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad.
+- Idiomas limitados a coreano e ingles; el rendimiento en castellano no esta evaluado y probablemente sea inferior.
+- La cuantizacion a 4 bits introduce una divergencia pequena pero no nula frente al BF16 (KL de 0,058 en Wiki), lo que puede afectar tareas sensibles a la precision.
+- El recuento de parametros del repo no esta verificado; no se debe inferir el tamano del modelo a partir de las etiquetas.
+- Licencia Apache 2.0: permite uso comercial, pero el usuario asume la responsabilidad del contenido generado, especialmente dado el caracter uncensored.
+- Compatibilidad restringida a MLX (Apple Silicon); no hay versiones GGUF ni para vLLM en la informacion disponible.
+- El autor de la model card cita una ruta de repo distinta (`hletrd/Raon-1-mini-Uncensored-MLX-4bit`) en los comandos y las imagenes; conviene verificar la ruta correcta antes de descargar.
+- El modo thinking puede degradar el rendimiento si no se configura correctamente; la evaluacion reportada se hizo con thinking desactivado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Raon-1-mini-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-mini
-- Repositorio de benchmarks (referenciado en la model card): BENCHMARKS.md dentro del repo
-- Imagenes de metricas: accuracy-mean-kl-dark.png y accuracy-top1-dark.png en el repositorio
+- Repo citado en la model card (comandos e imagenes): https://huggingface.co/hletrd/Raon-1-mini-Uncensored-MLX-4bit
+- Benchmarks completos: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md
+- Licencia: https://huggingface.co/hletrd/Raon-1-mini-Uncensored-MLX-4bit/blob/main/LICENSE
+- Libreria MLX: https://github.com/ml-explore/mlx
+- mlx-lm: https://github.com/ml-explore/mlx-lm

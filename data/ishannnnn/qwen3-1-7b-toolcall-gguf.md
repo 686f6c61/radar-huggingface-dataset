@@ -2,90 +2,91 @@
 
 ## Resumen
 
-`ishannnnn/qwen3-1.7b-toolcall-gguf` es un paquete de ficheros GGUF de 4 bits que contiene un ajuste fino con QLoRA de `Qwen/Qwen3-1.7B` orientado a function calling y tool calling. Lo publica el usuario ishannnnn (autor del repositorio Toolcalling-Qlora-eval) como material de demostración para evaluar el ajuste frente al modelo base en el benchmark BFCL, y para conectar el modelo a un servidor MCP.
+`ishannnnn/qwen3-1.7b-toolcall-gguf` es un ajuste fino con QLoRA del modelo base Qwen/Qwen3-1.7B, orientado especificamente a function calling y tool calling, publicado en formato GGUF de 4 bits y 8 bits para su uso con llama.cpp. Lo desarrolla el usuario ishannnnn (Ishan Khurana) como artefacto de demostración de su proyecto Toolcalling-Qlora-eval, que mide el rendimiento del ajuste en el benchmark BFCL frente al modelo base. El repositorio incluye tanto el modelo final (v3) como la versión previa (v2) y el base sin modificar, todos cuantizados con la misma tubería, lo que permite comparaciones controladas.
 
-El repositorio incluye dos ficheros: el modelo ajustado (`qwen3-1.7b-tle-v2-Q4_K_M.gguf`), resultado de fusionar el LoRA en fp16 y cuantizar después, y el modelo base sin modificar (`qwen3-1.7b-base-Q4_K_M.gguf`) cuantizado del mismo modo para comparar. Ambos se convirtieron con `llama.cpp` en el commit `b13326`, y se acompañan de manifiestos JSON con hashes sha256.
+El modelo resuelve un problema concreto: dotar a un modelo de 1.7B parámetros de una capacidad fiable de invocación de herramientas siguiendo el formato de prompt de BFCL para Qwen (bloque `<tools>` en el turno de sistema y llamadas en bloques `<tool_call>`), con el razonamiento desactivado. Es relevante porque demuestra que un modelo pequeño cuantizado a 4 bits puede ejecutar tareas de tool calling en entornos con recursos limitados (por ejemplo, portátiles o GPUs de consumo), y porque el autor publica el recetario completo, las decisiones de diseño y las métricas de evaluación, lo que facilita reproducir y auditar el ajuste.
 
-Es relevante porque documenta de forma reproducible un caso de uso muy concreto: adaptar un modelo pequeño (Qwen3 de 1.7B) para emitir llamadas a herramientas en el formato de BFCL y para operar contra servidores MCP, algo que interesa a quien despliega agentes con recursos limitados en local.
+La ficha se basa en la información disponible en la model card y en los metadatos de Hugging Face; varios datos técnicos del modelo base (arquitectura exacta, longitud de contexto, idiomas) no aparecen en la información proporcionada y se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de `Qwen/Qwen3-1.7B`; la model card no detalla la arquitectura interna) |
-| Parametros totales | No disponible en la informacion proporcionada (el recuento de parametros del repo no esta verificado; el modelo base es Qwen3-1.7B) |
-| Parametros activos | No disponible (no es un modelo MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF 4 bits, variante `Q4_K_M` |
-| Idiomas soportados | No disponibles |
+| Arquitectura | no disponible (heredada de Qwen/Qwen3-1.7B; no se detalla en la model card) |
+| Parametros totales | 1.700 millones (según el nombre del modelo base Qwen3-1.7B; no verificado en la model card) |
+| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 (convertidos con llama.cpp b13326) |
+| Idiomas soportados | no disponibles |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (conversion con llama.cpp `b13326`) |
+| Formato de pesos | GGUF (safetensors no incluido en el repo; el LoRA se fusionó en fp16 antes de cuantizar) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-1.7B` (revision `70d244c` segun la model card) y se ajusta mediante QLoRA para function calling. El LoRA se fusiona en los pesos fp16 y el resultado se cuantiza a GGUF `Q4_K_M`. El repositorio publica tambien el modelo base cuantizado con el mismo procedimiento, lo que permite comparar el efecto del ajuste eliminando la variable de la cuantizacion.
+El modelo parte de Qwen/Qwen3-1.7B (revisión 70d244c) y se ajusta mediante QLoRA para function calling. El entrenamiento utilizó tres conjuntos de datos: Salesforce/xlam-function-calling-60k (CC-BY-4.0), Team-ACE/ToolACE (Apache-2.0) y, solo en la versión v3, prompts de OpenAssistant/oasst1 (Apache-2.0) respondidos por el propio modelo base. El prompt de entrenamiento y evaluación sigue el formato de function calling de BFCL para Qwen, con el razonamiento desactivado: las herramientas se colocan en un bloque `<tools>` dentro del turno de sistema y las llamadas se emiten como bloques `<tool_call>` con un JSON de nombre y argumentos; los resultados de las herramientas se devuelven en bloques `<tool_response>` en un turno de usuario.
 
-Los datos de entrenamiento citados son `Salesforce/xlam-function-calling-60k` (CC-BY-4.0) y `Team-ACE/ToolACE` (Apache-2.0). El repositorio asociado (Toolcalling-Qlora-eval) documenta la receta completa, los resultados en BFCL con intervalos de confianza y las decisiones de diseño. El prompt de entrenamiento y evaluacion es el de function calling de BFCL para Qwen, con el modo de pensamiento desactivado: las herramientas se colocan en un bloque `<tools>` dentro del turno de sistema, las llamadas se emiten como bloques `<tool_call>` con un JSON `{"name": ..., "arguments": ...}` y los resultados vuelven como bloques `<tool_response>` en un turno de usuario. El autor advierte que las cifras de benchmark publicadas provienen de los modelos fp16, no de los ficheros GGUF de 4 bits.
+El proceso de publicación consistió en fusionar el LoRA en fp16 y después cuantizar a GGUF con llama.cpp b13326. El repositorio incluye manifiestos `*.manifest.json` con el sha256, el commit de llama.cpp y la procedencia de cada archivo. La versión v3 incorpora prompts de oasst1 respondidos por el base para corregir el comportamiento de v2, que rechazaba preguntas simples cuando ninguna herramienta encajaba; el compromiso entre v2 y v3 se documenta en el README y en DECISIONS.md del repositorio del autor. Los números de benchmark reportados provienen de los modelos en fp16, no de los archivos GGUF de 4 bits.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en el marco de Qwen3, con el modo de pensamiento desactivado durante el ajuste y la evaluacion.
-- Function calling y tool calling en el formato de BFCL: emision de bloques `<tool_call>` con nombre y argumentos en JSON.
-- Consumo de resultados de herramientas mediante bloques `<tool_response>`.
-- Integracion con servidores MCP: la demo del autor muestra ambos ficheros conduciendo un servidor MCP.
-- Comportamiento de "sin llamada": cuando ninguna herramienta encaja, el modelo responde con un texto fijo del tipo "None of the available tools can do this. ...", aprendido de las respuestas fijas de los ejemplos sin llamada del conjunto de entrenamiento.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision, audio u otras modalidades: no disponibles.
+- Generación de texto conversacional en formato de chat (etiqueta `conversational` en los metadatos).
+- Function calling y tool calling con el esquema de prompt de BFCL para Qwen: bloque `<tools>` en el sistema, llamadas en `<tool_call>` y resultados en `<tool_response>`.
+- Integración con servidores MCP (Model Context Protocol), demostrada en el Space `toolcall-mcp-demo` con ejecuciones lado a lado de base y v3.
+- Razonamiento desactivado durante el entrenamiento y la evaluación (el formato de prompt asume thinking off).
+- Respuesta directa a preguntas simples cuando ninguna herramienta es adecuada (comportamiento específico de v3).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Visión, audio u otras modalidades: no disponibles.
 
 ## Casos de uso
 
-- Agentes locales con herramientas: el modelo emite llamadas en el formato `<tool_call>` que espera el cliente, de modo que puede conectarse a un servidor MCP o a un registro de funciones propio sin postprocesado complejo.
-- Automatizacion de flujos internos con modelos pequenos: al ser un Qwen3 de 1.7B cuantizado a 4 bits, cabe en equipos modestos y permite ejecutar tareas de enrutamiento de herramientas (elegir que API invocar y con que argumentos) en local.
-- Enrutador de peticiones en pipelines RAG: usar el modelo como primera etapa que decide que herramienta de busqueda o base de datos consultar, y delegar la generacion final a un modelo mayor.
-- Evaluacion comparativa de ajustes: el par de ficheros ajustado/base permite medir en BFCL el efecto del QLoRA con la cuantizacion controlada, util para equipos que validan recetas de fine-tuning.
-- Demostraciones y prototipos de MCP: la model card enlaza una demo grabada de ambos ficheros operando un servidor MCP, reutilizable como base para pruebas de integracion.
-- Despliegue con llama.cpp: el autor indica usar un endpoint de completado crudo (por ejemplo `llama-server` en `/v1/completions`) junto con la funcion `render_prompt` del repositorio, y el comando `tle mcp-ask` para consultar cualquier servidor MCP.
+- Agentes locales sobre MCP: el modelo puede conectarse a un servidor MCP mediante el comando `tle mcp-ask` del repositorio del autor y decidir qué herramienta invocar en cada turno, con la ventaja de que un modelo de 1.7B cuantizado a 4 bits cabe en equipos modestos.
+- Automatización de asistentes de escritorio con herramientas locales: al seguir un esquema explícito de `<tools>` y `<tool_call>`, se integra en clientes que ya hablan el formato de function calling de Qwen, como llama-server con el endpoint `/v1/completions` y la función `render_prompt` del repositorio.
+- Enrutado de peticiones en pipelines de datos: usar el modelo para clasificar una consulta de usuario y emitir una llamada a la API o función adecuada (búsqueda, cálculo, consulta a base de datos) antes de pasar el resultado a un modelo mayor.
+- Evaluación comparativa de ajustes QLoRA: el repositorio incluye el base y las versiones v2 y v3 cuantizados de forma idéntica, lo que permite reproducir la comparación en BFCL y medir la transferencia a tareas MCP.
+- Prototipado de asistentes con presupuesto de cómputo reducido: útil en entornos de desarrollo sin GPU dedicada, donde llama.cpp con Q4_K_M permite ejecutar el modelo en CPU.
+- Educación e investigación sobre tool calling: el recetario completo (datasets, formato de prompt, decisiones de diseño en DECISIONS.md) sirve como referencia para estudiar cómo un ajuste pequeño cambia el comportamiento de un modelo base en tareas de invocación de herramientas.
+- Chat conversacional general con capacidad de herramientas: la versión v3 responde preguntas simples directamente, por lo que puede usarse como asistente de chat que además invoca herramientas cuando hace falta.
 
 ## Benchmarks y rendimiento
 
-La model card indica que el proyecto asociado mide el modelo en BFCL frente al modelo base y publica resultados con intervalos de confianza, pero no incluye las cifras en la informacion proporcionada. Ademas, el autor especifica que las cifras reportadas corresponden a los modelos fp16 y no a estos ficheros GGUF de 4 bits.
-
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card indica que el proyecto evalúa el modelo en BFCL frente al modelo base y que los resultados, intervalos de confianza y el recetario completo están en el repositorio `Toolcalling-Qlora-eval`, pero no incluye las cifras. También señala que v2 obtiene una puntuación mayor en BFCL que v3, mientras que v3 obtiene mejor resultado en la prueba de transferencia a MCP del repositorio; no se proporcionan los valores concretos. Los números reportados por el autor provienen de los modelos en fp16, no de los archivos GGUF de 4 bits.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El tamano del repositorio es de 2.4 GB e incluye dos ficheros GGUF `Q4_K_M` mas los manifiestos, por lo que cada fichero individual es sustancialmente menor que ese total.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: llama.cpp (los ficheros se convirtieron con el commit `b13326`); la model card menciona `llama-server` con el endpoint `/v1/completions` y el comando `tle mcp-ask` del repositorio del autor para servidores MCP. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa no verificada, un modelo de 1.7B en Q4_K_M ocupa del orden de 1 a 1.5 GB de pesos, y en Q8_0 del orden de 2 GB, a lo que hay que sumar la caché KV según el contexto; estas cifras no proceden de la model card y deben validarse.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no confirmada en la información disponible; el formato GGUF y el uso de llama.cpp permiten ejecución en CPU y en GPU de consumo, pero la model card no detalla requisitos.
+- Opciones de despliegue: llama.cpp (los archivos se convirtieron con el commit b13326); el autor recomienda un endpoint de completado en bruto como `llama-server` `/v1/completions` junto con `render_prompt` del repositorio. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
+- Tamaño del repositorio: 5.3 GB, que incluye los archivos GGUF de v3, v2 y base más los manifiestos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ishannnnn/qwen3-1.7b-toolcall-gguf` (ajustado) | Qwen3-1.7B (no verificado) | No disponible | Function calling / MCP, GGUF Q4_K_M | Apache-2.0 | Hugging Face, 0 descargas, 0 likes |
-| `ishannnnn/qwen3-1.7b-toolcall-gguf` (base incluido) | Qwen3-1.7B (no verificado) | No disponible | Modelo base sin ajuste, misma cuantizacion | Apache-2.0 | Incluido en el mismo repo |
-| `Qwen/Qwen3-1.7B` | 1.7B (segun nombre del modelo) | No disponible | Modelo base generalista | Apache-2.0 | Hugging Face (revision `70d244c` citada) |
+| qwen3-1.7b-toolcall-gguf (v3) | 1.7B (según base) | no disponible | BFCL y transferencia MCP medidos en el repo del autor; cifras no publicadas en la model card | Apache-2.0 | GGUF Q4_K_M y Q8_0 en Hugging Face |
+| Qwen/Qwen3-1.7B (base) | 1.7B | no disponible | referencia de comparación en BFCL según el repo del autor; cifras no disponibles | Apache-2.0 | safetensors y GGUF de terceros |
+| qwen3-1.7b-toolcall-gguf (v2) | 1.7B (según base) | no disponible | mayor puntuación en BFCL que v3 según el autor; rechaza preguntas simples sin herramienta | Apache-2.0 | GGUF Q4_K_M en el mismo repo |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada; la comparacion se limita a la naturaleza de cada artefacto.
+No se dispone de datos suficientes en la información proporcionada para comparar con otros modelos de tool calling de tamaño similar (por ejemplo, otros ajustes de 1B a 3B); se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Comportamiento de rechazo aprendido: cuando ninguna herramienta encaja, el modelo responde con "None of the available tools can do this. ...", incluso ante preguntas simples que podria contestar. La demo lo sortea repitiendo la pregunta sin herramientas (DECISIONS.md 35 del repositorio).
-- Las cifras de benchmark publicadas por el autor corresponden a los modelos fp16, no a los GGUF de 4 bits, por lo que el rendimiento real de estos ficheros puede diferir.
-- El ajuste y la evaluacion se hicieron con el modo de pensamiento desactivado; no hay informacion sobre el comportamiento con pensamiento activado.
-- Requiere un endpoint de completado crudo y la funcion `render_prompt` del repositorio para respetar el formato de prompt; no se garantiza el funcionamiento con plantillas de chat estandar.
-- Idiomas soportados y sesgos conocidos: no disponibles en la informacion proporcionada.
-- Licencia Apache-2.0 en el modelo, pero los datos de entrenamiento tienen licencias propias (xLAM CC-BY-4.0 con atribucion a Salesforce; ToolACE Apache-2.0), que conviene revisar para uso comercial.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; es un artefacto de demostracion, no un modelo con validacion externa.
-- El recuento de parametros del repositorio no esta verificado; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- Alucinación de capacidades en v3: cuando una petición requiere una acción o datos en vivo que ninguna herramienta proporciona, el modelo a veces responde como si pudiera hacerlo en lugar de rechazarla. La model card cita como ejemplo que afirmó poder reproducir música y dio un precio de Bitcoin inventado (DECISIONS.md 45).
+- Comportamiento de rechazo en v2: responde "None of the available tools can do this. ..." a cualquier petición sin herramienta adecuada, incluso a preguntas simples que podría contestar, debido a las respuestas fijas usadas en los ejemplos sin llamada de sus datos de entrenamiento.
+- Dependencia del formato de prompt: el modelo fue entrenado y evaluado con el formato de BFCL para Qwen y con el razonamiento desactivado; usarlo con otro formato de prompt o con thinking activado puede degradar el rendimiento.
+- Los archivos publicados son cuantizaciones de 4 y 8 bits; los benchmarks reportados corresponden a fp16 y no garantizan el mismo rendimiento en GGUF.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Limitaciones de contexto e idioma: no disponibles en la información proporcionada.
+- Restricciones de licencia: el modelo es Apache-2.0, pero los datos de entrenamiento tienen licencias propias (xlam-function-calling-60k es CC-BY-4.0 de Salesforce; ToolACE y oasst1 son Apache-2.0); conviene revisar las obligaciones de atribución si se redistribuye.
+- El alcance del recuento de parámetros no está verificado en la información proporcionada; no debe inferirse el tamaño de los pesos ni la VRAM a partir de él.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ishannnnn/qwen3-1.7b-toolcall-gguf
+- Modelo en Hugging Face: https://huggingface.co/ishannnnn/qwen3-1.7b-toolcall-gguf
 - Modelo base: https://huggingface.co/Qwen/Qwen3-1.7B
-- Repositorio del proyecto (receta, resultados BFCL, DECISIONS.md): https://github.com/ishankhurana27/Toolcalling-Qlora-eval
-- Demo de ejecuciones lado a lado con servidor MCP: https://huggingface.co/spaces/ishannnnn/toolcall-mcp-demo
+- Repositorio del proyecto: https://github.com/ishankhurana27/Toolcalling-Qlora-eval
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/ishannnnn/toolcall-mcp-demo
 - Dataset Salesforce/xlam-function-calling-60k: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
 - Dataset Team-ACE/ToolACE: https://huggingface.co/datasets/Team-ACE/ToolACE
+- Dataset OpenAssistant/oasst1: https://huggingface.co/datasets/OpenAssistant/oasst1

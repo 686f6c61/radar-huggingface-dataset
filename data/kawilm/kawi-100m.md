@@ -2,9 +2,11 @@
 
 ## Resumen
 
-Kawi 100M (base) v0.5.0 es un modelo de lenguaje de 100,1 millones de parametros desarrollado por KawiLM, entrenado desde cero con arquitectura, tokenizer y pesos propios, sin derivar de otros modelos o APIs. Su objetivo es el software engineering, la programacion y la computer engineering, con soporte para instrucciones en indonesio e ingles y codigo en 13 lenguajes de programacion.
+Kawi 100M (base) v0.5.0 es un modelo de lenguaje decoder-only de 100,1 millones de parametros desarrollado por KawiLM y entrenado desde cero: arquitectura, tokenizer y pesos propios, sin derivar de otros modelos o APIs. Su objetivo es el software engineering, la programacion y la computer engineering, con cobertura de 13 lenguajes de programacion, texto tecnico, ingles e indonesio.
 
-El modelo emplea una arquitectura decoder-only al estilo Llama (RMSNorm, RoPE, SwiGLU y GQA) con 12 capas, dimension 768 y 12 cabezas de atencion (4 KV). Su ventana de contexto es de 1024 tokens y utiliza un tokenizer BPE byte-level de 32000 tokens con tokens especiales para fill-in-the-middle (FIM) e interpolacion entre archivos. Por su tamano reducido y licencia Apache 2.0, resulta interesante como modelo base para experimentacion, fine-tuning y despliegue en entornos con recursos muy limitados.
+Sigue la arquitectura Llama (RMSNorm, RoPE, SwiGLU, GQA) con 12 capas, dimension 768 y 12 cabezas de atencion (4 KV). La longitud de contexto es de 1024 tokens, y el tokenizer es un BPE byte-level de 32.000 tokens con tokens especiales para fill-in-the-middle y contexto entre ficheros. Es un modelo base, sin instruction tuning: solo completa texto y codigo.
+
+Su relevancia actual es acotada pero concreta: sirve como modelo pequeno, abierto (Apache 2.0) y reproducible para experimentar con entrenamiento propio, despliegue en CPU/ONNX y pipelines de autocompletado de codigo en entornos con recursos muy limitados. Los resultados de evaluacion publicados (HumanEval pass@1 de 0.0, MBPP pass@1 de 0.0039) indican que su utilidad practica en generacion de codigo funcional es todavia muy baja.
 
 ## Especificaciones tecnicas
 
@@ -12,93 +14,99 @@ El modelo emplea una arquitectura decoder-only al estilo Llama (RMSNorm, RoPE, S
 |---|---|
 | Arquitectura | Decoder-only estilo Llama (RMSNorm, RoPE, SwiGLU, GQA) |
 | Parametros totales | 100.092.672 (100,1 M) |
-| Parametros activos | No disponible (no es MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens |
-| Tipos de cuantizacion | GGUF (q8_0 mencionado en la model card); otras cuantizaciones no disponibles |
-| Idiomas soportados | Code, en, id |
+| Tipos de cuantizacion | int8 dynamic (ONNX quantized); fp32 en ONNX; safetensors en precision original |
+| Idiomas soportados | code (13 lenguajes de programacion), en, id |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (transformers), GGUF (llama.cpp) |
+| Formato de pesos | safetensors (formato HF Llama), ONNX (fp32 y int8 dynamic, opset 17 con KV-cache), best.pt |
+
+Datos adicionales de arquitectura: 12 capas, dimension 768, 12 cabezas de atencion con 4 cabezas KV (GQA). Tokenizer BPE byte-level de 32.000 tokens, entrenado sobre la mezcla de codigo, ingles e indonesio, con tokens para fill-in-the-middle y entre ficheros. Entrenado durante 10.000 pasos. Tamano del repositorio: 1,1 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer decoder-only de estilo Llama con 12 capas, dimension de modelo 768, 12 cabezas de atencion y 4 cabezas KV (GQA). Incorpora RMSNorm, RoPE y SwiGLU. El tokenizer es un BPE byte-level de 32000 tokens entrenado sobre una mezcla de codigo, ingles e indonesio, con tokens especiales para FIM e interpolacion entre archivos. Se entrenaron 10000 pasos sobre un corpus compuesto por: 18% starcoderdata-python-edu (skor >= 3), 20% StarCoderData (12 lenguajes), 7% StarCoderData (commits, issues, notebooks), 15% Stack Exchange tecnico y Stack Overflow (Common Pile), 25% FineWeb-Edu (SmolLM-Corpus) y 15% FineWeb-2 `ind_Latn` junto con Wikipedia `20231101.id`. El 50% de los documentos de codigo se entrenaron con formato fill-in-the-middle y los datos se decontaminaron frente a HumanEval, MBPP y MMLU de ingenieria mediante 13-gram. Los shards del corpus estan en `KawiLM/kawi-corpus`.
+Modelo transformer decoder-only de estilo Llama con RMSNorm, RoPE, SwiGLU y GQA, entrenado desde cero (arquitectura, tokenizer y pesos propios) durante 10.000 pasos. No se especifica el numero total de tokens de entrenamiento.
+
+La mezcla de datos de entrenamiento se compone de: starcoderdata-python-edu con puntuacion >= 3 (18%, CC-BY-4.0); StarCoderData de 12 lenguajes (20%, Terms of Use The Stack); StarCoderData de commits, issues y notebooks (7%); Stack Exchange de sitios tecnicos y Stack Overflow desde Common Pile (15%, CC BY-SA); FineWeb-Edu de SmolLM-Corpus (25%, ODC-By 1.0); y FineWeb-2 `ind_Latn` mas Wikipedia `20231101.id` (15%, ODC-By 1.0 / CC BY-SA 4.0). El 50% de los documentos de codigo se entrenaron con formato fill-in-the-middle. Los datos se descontaminaron frente a HumanEval, MBPP y MMLU de ambito tecnico mediante coincidencia de 13-gramas.
+
+No se menciona el uso de RLHF, DPO ni instruction tuning; el modelo es explicitamente base.
 
 ## Capacidades
 
 - Generacion de texto y continuacion de codigo en 13 lenguajes de programacion.
-- Relleno de codigo (fill-in-the-middle) gracias a tokens FIM dedicados.
-- Interpolacion entre archivos (tokens entre archivos).
-- Comprension de instrucciones basicas en indonesio e ingles (modelo base, no ajustado a instrucciones).
-- Razonamiento tecnico limitado y respuesta a preguntas de ingenieria (MMLU de ingenieria con acc_norm de 0,2618, ligeramente por encima del azar de 0,25).
-- No dispone de soporte documentado de tool calling, function calling, agentes o modo thinking.
-- No dispone de capacidades de vision ni audio.
+- Fill-in-the-middle (FIM) para autocompletado de codigo en el interior de funciones y ficheros.
+- Contexto entre ficheros mediante tokens especificos del tokenizer.
+- Cobertura de texto tecnico de software engineering y computer engineering.
+- Multilingue limitado: ingles e indonesio, ademas de codigo.
+- No soporta tool calling ni function calling (no se menciona en la model card).
+- No soporta agentes ni razonamiento multi-paso (modelo base sin instruction tuning).
+- No dispone de modo thinking, vision ni audio.
 
 ## Casos de uso
 
-- Autocompletado de codigo en editores: el modelo puede usarse para continuar funciones y fragmentos en 13 lenguajes, aprovechando los tokens FIM para rellenar huecos en el codigo existente.
-- Fine-tuning como modelo base para dominios tecnicos: por su tamano de 100 M y licencia Apache 2.0, sirve como punto de partida para ajustar tareas especificas de programacion o documentacion tecnica en indonesio.
-- Generacion de documentacion y comentarios: puede completar docstrings y comentarios tecnicos en ingles e indonesio a partir de firmas de funciones.
-- Prototipado y experimentacion educativa: util para estudiar el entrenamiento desde cero, el diseno de tokenizers con tokens FIM y la evaluacion de modelos pequenos en tareas de codigo.
-- Despliegue en entornos con recursos minimos: con cuantizacion GGUF q8_0 puede ejecutarse en CPU o GPUs de gama baja para tareas de autocompletado offline.
-- Analisis de codigo asistido en pipelines internos: como generador de candidatos en tareas de continuacion o relleno de plantillas de codigo, siempre con revision humana posterior.
+- Autocompletado de codigo en el editor: el modelo puede completar fragmentos de codigo y rellenar huecos dentro de funciones gracias al entrenamiento con formato fill-in-the-middle en el 50% de los documentos de codigo.
+- Prototipado de pipelines de entrenamiento propios: al ser un modelo entrenado desde cero con arquitectura y tokenizer documentados, sirve como referencia reproducible para experimentar con recetas de preentrenamiento de ~100 M de parametros.
+- Despliegue en entornos sin GPU: la exportacion ONNX int8 dynamic con KV-cache permite ejecutar inferencia en CPU para tareas de continuacion de texto de baja exigencia.
+- Clasificacion o etiquetado ligero mediante puntuaciones de perplejidad: sus metricas bpb por dominio (code 0.5976, git 0.757, py 0.624, en 1.1286, id 1.0198, tech 1.0155) permiten usarlo como modelo de referencia para detectar texto fuera de dominio.
+- Investigacion sobre tokenizers multilingues de codigo: el tokenizer BPE de 32.000 tokens entrenado sobre codigo, ingles e indonesio puede evaluarse de forma aislada en tareas de segmentacion.
+- Base para fine-tuning posterior: al estar bajo Apache 2.0 y en formato safetensors compatible con transformers, puede adaptarse con SFT o LoRA a tareas concretas de completado de codigo en dominios especificos.
+- Educacion y demos: modelo pequeno y de descarga rapida (1,1 GB de repositorio) adecuado para demostrar conceptos de inferencia autoregresiva, GQA o exportacion ONNX.
 
 ## Benchmarks y rendimiento
 
 | Metrica | Valor |
 |---|---|
-| val loss | 2,3367 |
-| val ppl | 10,35 |
-| val bpb | 0,8909 |
+| val loss | 2.3367 |
+| val ppl | 10.35 |
+| val bpb | 0.8909 |
 | val tokens | 2.001.920 |
-| humaneval pass@1 | 0,0 |
-| mbpp pass@1 | 0,0039 |
-| mmlu-eng acc_norm | 0,2618 |
-| bpb code | 0,5976 |
-| bpb en | 1,1286 |
-| bpb git | 0,757 |
-| bpb id | 1,0198 |
-| bpb py | 0,624 |
-| bpb tech | 1,0155 |
+| HumanEval pass@1 | 0.0 |
+| MBPP pass@1 | 0.0039 |
+| MMLU-eng acc_norm | 0.2618 |
+| bpb code | 0.5976 |
+| bpb en | 1.1286 |
+| bpb git | 0.757 |
+| bpb id | 1.0198 |
+| bpb py | 0.624 |
+| bpb tech | 1.0155 |
 
-Los valores de bpb se calcularon sobre el split de validacion del corpus propio (total y por fuente); cuanto menor, mejor. pass@1 corresponde al porcentaje de problemas de HumanEval/MBPP que superan los tests unitarios en modo greedy. acc_norm es la precision en preguntas de opcion multiple de MMLU de ingenieria (el azar es 0,25). No se han publicado comparativas con otros modelos en la informacion disponible.
+Notas de la model card: bpb (bits-per-byte) se calcula sobre el split de validacion del corpus propio, total y por fuente; menor es mejor. pass@1 es el porcentaje de problemas de HumanEval/MBPP que superan los tests unitarios en modo greedy. acc_norm es la precision en preguntas de opcion multiple de MMLU de ambito tecnico (el azar es 0,25). No se proporcionan comparaciones con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4 GB en FP32 (100 M parametros) y alrededor de 0,1-0,2 GB con cuantizacion GGUF q8_0 o inferior; el peso en disco del repo es de 0,4 GB.
-- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090) es mas que suficiente; tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con al menos 1 GB de VRAM, e incluso en CPU.
-- Opciones de despliegue: transformers, llama.cpp (GGUF), text-generation-inference (etiqueta presente en el Hub) y endpoints compatibles.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: en fp32, aproximadamente 0,4 GB solo de pesos (100 M de parametros); en int8 dynamic ONNX, en torno a 0,1 GB. La memoria real depende del KV-cache, que con contexto de 1024 tokens y 4 cabezas KV es muy reducido.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el modelo cabe holgadamente en tarjetas con 4 GB o menos de VRAM, e incluso en CPU.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU (RTX 3060, RTX 4090, etc.) y tambien en CPU.
+- Opciones de despliegue: transformers (formato safetensors, compatible con text-generation-inference y endpoints compatibles segun los tags del Hub), ONNX Runtime (fp32 e int8 dynamic con opset 17 y KV-cache). No se indica soporte explicito de llama.cpp, Ollama ni vLLM en la informacion disponible.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Kawi 100M (base) v0.5.0 | 100,1 M | 1024 | Apache 2.0 | Hugging Face (KawiLM/kawi-100m) |
-| SmolLM-135M | 135 M | 2048 | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-0.5B | 0,5 B | 32768 | Apache 2.0 | Hugging Face |
-| StarCoder2-3B | 3 B | 16384 | BigCode OpenRAIL-M | Hugging Face |
-
-Los datos de los modelos comparables se incluyen como referencia general de categoria; no se dispone de comparativas publicadas en la informacion proporcionada para Kawi 100M frente a ellos.
+No se han publicado comparativas con otros modelos en la informacion disponible. Como referencia estructural, el modelo pertenece a la categoria de modelos decoder-only de ~100 M de parametros con contexto corto (1024 tokens); no se dispone de datos de rendimiento de alternativas en la informacion proporcionada para realizar una comparacion rigurosa.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno entrenado con computo gratuito: frecuentes errores factuales y riesgo de repeticion.
-- Es un modelo base: solo continua codigo o texto, no sigue instrucciones de forma fiable.
-- Ventana de contexto muy limitada (1024 tokens), insuficiente para archivos o conversaciones largas.
-- Rendimiento en generacion de codigo muy bajo (HumanEval pass@1 = 0,0; MBPP pass@1 = 0,0039); no es adecuado para tareas de programacion sin fine-tuning.
-- No debe usarse para decisiones importantes ni en produccion sin validacion humana.
-- Riesgo de sesgos derivados de los corpus de codigo y texto de origen (Stack Exchange, Wikipedia, FineWeb), no evaluados en la model card.
-- Licencia Apache 2.0 permite uso comercial, pero los terminos de las fuentes de datos (Terms of Use The Stack, CC BY-SA, ODC-By) deben revisarse para usos derivados.
+- Modelo pequeno entrenado con computo gratuito, segun la propia model card: comete errores de hechos con frecuencia y puede repetirse.
+- Es un modelo base sin instruction tuning: solo continua codigo o texto, no sigue instrucciones.
+- Rendimiento muy bajo en generacion de codigo funcional: HumanEval pass@1 de 0.0 y MBPP pass@1 de 0.0039.
+- MMLU-eng acc_norm de 0.2618, practicamente en el nivel del azar (0,25) para opcion multiple.
+- Contexto limitado a 1024 tokens, insuficiente para ficheros o conversaciones largas.
+- Cobertura linguistica restringida a ingles, indonesio y codigo; no hay soporte documentado de espanol.
+- Sin soporte de tool calling, agentes ni modos de razonamiento.
+- La model card advierte explicitamente de no usarlo para decisiones importantes.
+- Licencia Apache 2.0: permite uso comercial, pero los datos de entrenamiento incluyen fuentes con condiciones propias (Terms of Use The Stack, CC BY-SA), lo que conviene revisar antes de un uso comercial en produccion.
+- Existe una variante instruct experimental (kawi-100m-instruct v1.0.0) cuyo estado y calidad no se detallan en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/KawiLM/kawi-100m
-- Repositorio GitHub: https://github.com/aryasep-a/Kawi
-- Corpus: `KawiLM/kawi-corpus` (referenciado en la model card)
+- Modelo en Hugging Face: https://huggingface.co/KawiLM/kawi-100m
+- Variante instruct: https://huggingface.co/KawiLM/kawi-100m-instruct
+- Corpus de entrenamiento: https://huggingface.co/datasets/KawiLM/kawi-corpus
+- Tokenizer: https://huggingface.co/KawiLM/kawi-tokenizer
+- Codigo: https://github.com/aryasep-a/Kawi
 - Dataset starcoderdata-python-edu: https://huggingface.co/datasets/jon-tow/starcoderdata-python-edu
 - Dataset StarCoderData: https://huggingface.co/datasets/bigcode/starcoderdata
-- Dataset Stack Exchange filtrado (Common Pile): https://huggingface.co/datasets/common-pile/stackexchange_filtered
+- Dataset Stack Exchange filtrado: https://huggingface.co/datasets/common-pile/stackexchange_filtered
 - Dataset SmolLM-Corpus: https://huggingface.co/datasets/HuggingFaceTB/smollm-corpus
 - Dataset FineWeb-2: https://huggingface.co/datasets/HuggingFaceFW/fineweb-2
 - Dataset Wikipedia: https://huggingface.co/datasets/wikimedia/wikipedia

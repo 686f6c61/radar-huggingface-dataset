@@ -2,96 +2,100 @@
 
 ## Resumen
 
-OSMIA/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF es un reempaquetado en formato GGUF de un modelo de lenguaje de 4.326.350.848 parametros (~4,3B) construido sobre la base Qwen3.5, destilado a partir de DeepSeek-V4-Pro y sometido a un proceso de "abliteration" o decensurado (etiquetado como heretic/uncensored). El autor del reempaquetado es OSMIA, que a su vez redistribuye las cuantizaciones estaticas generadas por mradermacher a partir del modelo original xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic.
+OSMIA/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF es un repositorio de cuantizaciones GGUF (formato para llama.cpp y derivados) de un modelo de lenguaje de 4.326.350.848 parametros (~4,3B) publicado por el usuario OSMIA, que a su vez es un re-upload de las cuantizaciones estaticas generadas por mradermacher a partir del modelo base `xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic`. El nombre compuesto sugiere una destilacion de un supuesto "DeepSeek-V4-Pro" sobre una arquitectura de la familia Qwen 3.5, con ajuste fino supervisado (SFT) y un proceso de "abliteration" o "decensoring" que elimina los mecanismos de rechazo del modelo original.
 
-El modelo esta orientado a generacion de texto conversacional con capacidades de razonamiento, matematicas y STEM, y se distribuye en una amplia gama de cuantizaciones GGUF (desde Q2_K de 2,1 GB hasta f16 de 8,8 GB) que permiten su despliegue en hardware de consumo. Incluye ficheros mmproj (Q8_0 y f16), lo que indica soporte multimodal en el modelo base.
+El modelo se distribuye bajo licencia Apache 2.0, cubre seis idiomas (ingles, chino, coreano, japones, espanol y ruso) y esta etiquetado para tareas de razonamiento, matematicas, STEM, generacion de texto conversacional y soporte multimodal (el repositorio incluye ficheros `mmproj` para proyeccion multimodal). Su relevancia practica reside en que ofrece un modelo de ~4B en formato GGUF con cuantizaciones desde Q2_K (2,1 GB) hasta f16 (8,8 GB), lo que permite ejecutarlo en GPU de consumo y en CPU, con la particularidad de estar explicitamente "descensurado".
 
-Su relevancia radica en ofrecer una variante sin filtros de seguridad y con cuantizaciones listas para llama.cpp/Ollama, lo que facilita la experimentacion local con modelos de razonamiento de 4B en seis idiomas (en, zh, ko, ja, es, ru) bajo licencia Apache 2.0.
+Es importante senalar que la informacion disponible proviene casi exclusivamente de los metadatos del Hub y de la model card del cuantizador (mradermacher); no hay ficha tecnica del autor original, ni paper, ni resultados de benchmarks publicados en el repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (base Qwen3.5, destilado de DeepSeek-V4-Pro); detalles internos no disponibles |
+| Arquitectura | Transformer (familia Qwen 3.5, segun tags `qwen3_5`; detalles de capas, atencion y configuracion no disponibles) |
 | Parametros totales | 4.326.350.848 (~4,3B) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
+| Parametros activos | No aplica (no hay indicios de arquitectura MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; mmproj en Q8_0 y f16 |
-| Idiomas soportados | en, zh, ko, ja, es, ru |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en transformers no se incluye en este repo |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 para multimodal; existen variantes i1 (imatrix) en otro repositorio de mradermacher |
+| Idiomas soportados | Ingles (en), chino (zh), coreano (ko), japones (ja), espanol (es), ruso (ru) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base se distribuye en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo deriva de una base Qwen3.5 (etiqueta `qwen3_5`) y que ha sido destilado a partir de DeepSeek-V4-Pro, con etapas de SFT y entrenamiento orientado a razonamiento, matematicas y STEM segun las etiquetas de la model card (`reasoning`, `distillation`, `sft`, `mtp`, `math`, `stem`). La etiqueta `mtp` sugiere el uso de multi-token prediction durante el entrenamiento, aunque no se aportan detalles tecnicos sobre su implementacion.
+La arquitectura concreta no esta documentada en la informacion disponible. Los tags del repositorio indican `qwen3_5`, `reasoning`, `distillation`, `deepseek`, `sft` y `mtp`, lo que sugiere un transformer de la familia Qwen 3.5 de ~4,3B de parametros, destilado a partir de un modelo mayor denominado "DeepSeek-V4-Pro" y posteriormente sometido a ajuste fino supervisado (SFT). El tag `mtp` apunta a multi-token prediction, una tecnica de decodificacion especulativa integrada en el entrenamiento, aunque no se detalla su implementacion ni si esta activa en las cuantizaciones GGUF.
 
-El proceso de "heretic"/"abliterated" implica la modificacion de las direcciones de rechazo en los pesos para eliminar los mecanismos de negativa del modelo, produciendo una variante decensurada. No se especifican en la informacion proporcionada el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detalla la arquitectura interna mas alla de la referencia a Qwen3.5 y a la presencia de ficheros mmproj que apuntan a un componente multimodal (vision).
+El proceso de "heretic"/"uncensored"/"abliterated" implica, segun la nomenclatura habitual en la comunidad, la modificacion de los pesos para suprimir direcciones de activacion asociadas al rechazo de peticiones, eliminando las capas de seguridad del modelo base. No se especifica el metodo exacto (abliteration por proyeccion ortogonal, fine-tuning sin datos de rechazo, etc.), ni el numero de tokens de entrenamiento, ni la composicion del dataset, ni si hubo RLHF o DPO. Tampoco hay informacion sobre innovaciones tecnicas adicionales mas alla de las implicitas en los tags.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en seis idiomas (ingles, chino, coreano, japones, espanol y ruso).
-- Razonamiento y modo de pensamiento (etiquetas think), segun las etiquetas `reasoning` del modelo.
-- Matematicas y tareas STEM, reforzadas por el entrenamiento de destilacion desde DeepSeek-V4-Pro.
-- Capacidades multimodales (vision) inferidas de la presencia de ficheros mmproj en el repo, aunque no se detallan en la model card.
-- Generacion de codigo y asistencia tecnica, coherente con el perfil STEM del modelo.
-- Comportamiento sin filtros de seguridad (variante uncensored/abliterated).
-- Compatibilidad con text-generation-inference y endpoints compatibles segun las etiquetas del Hub.
-- No se documenta explicitamente soporte de tool calling ni de agentes multi-paso en la informacion disponible.
+- Generacion de texto conversacional multi-turno en seis idiomas (en, zh, ko, ja, es, ru).
+- Razonamiento y modo "thinking": el tag `reasoning` y la nomenclatura Qwen 3.5 sugieren soporte de etiquetas think para cadenas de razonamiento, aunque no se documenta su comportamiento en las cuantizaciones.
+- Matematicas y STEM: tags `math` y `stem` indican entrenamiento orientado a tareas cuantitativas y cientificas.
+- Destilacion de razonamiento: el tag `distillation` sugiere que el modelo fue entrenado para imitar trazas de razonamiento de un modelo mayor.
+- Capacidades multimodales: la presencia de ficheros `mmproj-Q8_0.gguf` y `mmproj-f16.gguf` indica soporte de entrada de imagenes (vision) mediante el proyector multimodal de llama.cpp; no se detalla que tareas de vision cubre.
+- Comportamiento "uncensored"/"abliterated": el modelo ha sido modificado para reducir rechazos, lo que amplia el rango de respuestas pero elimina las salvaguardas del modelo original.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado explicitamente; el tag `reasoning` y `mtp` son indicios indirectos.
+- Capacidades de audio: no disponibles.
 
 ## Casos de uso
 
-- Asistente conversacional local sin restricciones tematicas: el modelo puede desplegarse en un portatil con GPU consumer usando Q4_K_M (2,9 GB) para mantener conversaciones multi-turno sin dependencia de la nube, aprovechando su naturaleza decensurada para dominios donde los filtros estandar resultan limitantes.
-- Tutoria de matematicas y STEM en espanol: gracias a su entrenamiento orientado a math/stem y su soporte de espanol, puede resolver problemas paso a paso con modo de razonamiento, util en plataformas educativas que requieren ejecucion local por privacidad.
-- Generacion de codigo en entornos aislados: su tamano de 4,3B y las cuantizaciones Q4/Q5 permiten integrarlo en IDE locales o pipelines de CI/CD sin conexion externa, con latencia baja en GPUs de gama media.
-- Procesamiento multilingue de documentos: con soporte para en, zh, ko, ja, es y ru, puede usarse para resumir o traducir contenido en estas seis lenguas en un unico modelo, simplificando despliegues multilingues.
-- Experimentacion en investigacion de seguridad y alineacion: al ser una variante abliterated, sirve como caso de estudio para analizar como la eliminacion de direcciones de rechazo afecta al comportamiento, util en laboratorios que estudian jailbreaks y robustez.
-- Prototipado de asistentes con vision: los ficheros mmproj permiten, en teoria, procesar imagenes junto a texto en llama.cpp, adecuado para demos de descripcion de imagenes o extraccion de informacion de capturas en local.
-- Chat de soporte tecnico en infraestructuras air-gapped: su licencia Apache 2.0 y formato GGUF facilitan el despliegue en entornos sin acceso a internet donde no se pueden usar APIs comerciales.
+- Asistente conversacional local en espanol: el modelo declara soporte de espanol y un tamano de ~4,3B que cabe en GPU de consumo; puede desplegarse con llama.cpp u Ollama para conversaciones multi-turno en entornos sin conexion o con requisitos de privacidad.
+- Generacion de codigo y scripting en estaciones de trabajo: con cuantizaciones Q4_K_M (2,9 GB) o Q5_K_M (3,3 GB) puede ejecutarse en una RTX 3060/4060 y usarse como asistente de programacion integrado en editores via API local compatible con OpenAI.
+- Analisis de documentos e imagenes en local: los ficheros mmproj permiten alimentar imagenes al modelo (por ejemplo, capturas de pantalla o diagramas) junto con texto, util para extraccion de informacion en flujos internos.
+- Investigacion sobre alineacion y seguridad: al ser una variante "abliterated", es un objeto de estudio util para comparar el comportamiento con y sin mecanismos de rechazo, midiendo tasas de cumplimiento de peticiones daninas o sesgadas.
+- Prototipado de pipelines de razonamiento en matematicas y STEM: los tags `math` y `stem` y el modo de razonamiento lo hacen adecuado para generar soluciones paso a paso en entornos educativos o de validacion de problemas, siempre con revision humana.
+- Despliegue en CPU o hardware limitado: la cuantizacion Q2_K (2,1 GB) permite ejecutar el modelo en portatiles sin GPU dedicada o en servidores pequenos, util para demos y pruebas de concepto.
+- Traduccion y generacion multilingue entre los seis idiomas soportados: puede usarse como motor de traduccion ligero en aplicaciones que manejen combinaciones en/zh/ko/ja/es/ru.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K ni evaluaciones comparativas, y la model card se limita a listar las cuantizaciones y enlaces de descarga.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): Q2_K ~2,1 GB; Q3_K_M ~2,4 GB; Q4_K_S/Q4_K_M ~2,7-2,9 GB; Q5_K_M ~3,3 GB; Q6_K ~3,7 GB; Q8_0 ~4,7 GB; f16 ~8,8 GB. Anadir aproximadamente 0,5-0,8 GB si se usa el componente mmproj multimodal.
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM para cuantizaciones Q4-Q5 (RTX 3060, RTX 4060, RTX 2070); 8-12 GB para Q6/Q8 (RTX 4070, RTX 3080); f16 requiere 12 GB o mas (RTX 4080, RTX 4090, A10). En GPUs de datacenter (A100, H100) el modelo queda sobredimensionado en memoria pero ofrece throughput alto.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 6 GB o mas en cuantizaciones Q4; tambien es viable en CPU con llama.cpp (Q4_K_M ocupa ~3 GB de RAM).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-inference (segun etiquetas), y servidores compatibles con GGUF como llama-cpp-python o KoboldCpp. No se menciona vLLM en la informacion disponible (vLLM requiere pesos en safetensors, no GGUF).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache): Q2_K ~2,1 GB; Q3_K_M ~2,4 GB; Q4_K_M ~2,9 GB; Q5_K_M ~3,3 GB; Q6_K ~3,7 GB; Q8_0 ~4,7 GB; f16 ~8,8 GB. El proyector multimodal anade 0,5-0,8 GB si se usa vision.
+- La KV cache depende de la longitud de contexto, que no esta documentada; con contextos largos la VRAM necesaria puede crecer de forma significativa.
+- GPU recomendadas: cualquier GPU con >=4 GB de VRAM para Q4_K_M (GTX 1650 4GB, RTX 3050, RTX 4060, etc.); >=6 GB para Q5_K_M/Q6_K (RTX 2060, RTX 3060); >=8 GB para Q8_0 (RTX 3070, RTX 4060 Ti, RTX 4070). En A100/H100 el modelo queda infrautilizado pero funciona sin problemas.
+- Cabe en GPU de consumo: si, en practicamente todas las GPU modernas con 4 GB o mas usando cuantizaciones Q4 o inferiores.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, kobold.cpp y cualquier runtime compatible con GGUF; el tag `text-generation-inference` sugiere compatibilidad con TGI para el modelo base en formato transformers. Los ficheros `mmproj` requieren llama.cpp con soporte multimodal (llava/clip).
+- Latencia y throughput estimados: no disponibles. No hay mediciones publicadas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| OSMIA/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF | ~4,3B | No disponible | Apache 2.0 | GGUF | Variante uncensored, 6 idiomas, multimodal (mmproj) |
-| Qwen2.5-3B-Instruct (referencia) | ~3,1B | 32K (segun documentacion publica de Qwen) | Apache 2.0 | safetensors/GGUF | Modelo base de la familia, con filtros de seguridad |
-| Llama-3.2-3B-Instruct (referencia) | ~3,2B | 128K (segun documentacion de Meta) | Llama 3.2 Community License | safetensors/GGUF | Multilingue limitado, con filtros |
-| Phi-3.5-mini-instruct (referencia) | ~3,8B | 128K (segun documentacion de Microsoft) | MIT | safetensors/GGUF | Fuerte en razonamiento, con filtros |
+No hay datos de benchmarks que permitan una comparativa de rendimiento fiable. A continuacion se comparan solo caracteristicas estructurales con alternativas de tamano similar (~4B) ampliamente conocidas; los datos de los modelos comparados son de conocimiento general y pueden variar segun la version.
 
-Nota: los datos de contexto y licencia de los modelos de referencia provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; se incluyen solo como orientacion comparativa. No se dispone de comparativas de rendimiento porque el modelo no publica benchmarks.
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| OSMIA/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF | ~4,3B | No disponible | Apache 2.0 | Si (Q2_K a f16, mmproj) | Variante abliterated, 6 idiomas, multimodal via mmproj |
+| Qwen2.5-3B / Qwen3-4B | ~3-4B | 32K-128K segun version | Apache 2.0 | Si | Modelos oficiales de Alibaba, sin modificacion de seguridad |
+| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community License | Si | Licencia con restricciones de uso comercial para >700M MAU |
+| Phi-3.5-mini / Phi-4-mini | 3,8B | 128K | MIT | Si | Enfoque en razonamiento y matematicas |
+
+La ventaja diferencial de este repositorio es la disponibilidad de cuantizaciones GGUF con proyector multimodal y la ausencia de filtros de rechazo; la desventaja es la falta de documentacion tecnica y de evaluaciones publicadas, frente a los modelos oficiales que si publican benchmarks y fichas detalladas.
 
 ## Limitaciones y advertencias
 
-- Al ser una variante "abliterated"/uncensored, el modelo puede generar contenido sensible, ofensivo o inseguro que los modelos alineados rechazarian; no es adecuado para aplicaciones de cara al publico sin capas adicionales de moderacion.
-- El proceso de abliteration suele degradar capacidades de instruccion y coherencia en comparacion con el modelo original; no hay benchmarks que cuantifiquen esta perdida.
-- Riesgo de alucinacion propio de modelos de 4B, agravado por la destilacion y la modificacion de pesos; no se debe confiar en sus salidas para datos facticos sin verificacion.
-- No se especifica la longitud de contexto soportada; en despliegues con llama.cpp habra que configurar manualmente el valor segun la arquitectura Qwen3.5 subyacente.
-- El soporte multilingue se limita a en, zh, ko, ja, es y ru; otros idiomas pueden degradarse.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento etico del modelo ni sobre posibles sesgos introducidos por el decensurado.
-- El repo ocupa 41,0 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
-- La model card es en gran parte una plantilla de mradermacher; no hay documentacion tecnica detallada del modelo base ni del proceso de abliteration.
-- Las etiquetas del Hub indican compatibilidad con text-generation-inference, pero al tratarse de GGUF el despliegue real con TGI no es directo; se recomienda llama.cpp u Ollama.
+- Ausencia total de benchmarks publicados: no hay evidencia cuantitativa de su rendimiento en MMLU, HumanEval, GSM8K ni tareas similares.
+- Modelo "abliterated"/"uncensored": se han eliminado o reducido los mecanismos de rechazo, por lo que puede generar contenido danino, ilegal o sesgado sin las salvaguardas habituales. No es apto para aplicaciones orientadas al publico sin una capa de moderacion externa.
+- Riesgo de alucinacion: como todo modelo de ~4B, la tasa de alucinacion es previsiblemente alta, especialmente en tareas de conocimiento factual y razonamiento largo; no hay mediciones que lo confirmen.
+- Longitud de contexto no documentada: no se puede planificar el uso en tareas de contexto largo sin verificar la configuracion real del modelo base.
+- Trazabilidad limitada: el modelo es un re-upload de un re-upload (OSMIA sobre mradermacher sobre xtools-at), sin ficha tecnica del autor original ni paper; el nombre "DeepSeek-V4-Pro" no corresponde a ningun modelo oficial publicado por DeepSeek, por lo que la procedencia real de los datos de destilacion es incierta.
+- Licencia Apache 2.0 declarada, pero la cadena de derivaciones (destilacion de un supuesto modelo propietario, abliteration) puede plantear dudas sobre la validez de la licencia en uso comercial; conviene revisar las condiciones del modelo base `xtools-at/...` antes de desplegar en produccion.
+- Idiomas: aunque declara seis idiomas, no hay evaluaciones de calidad por idioma; el espanol podria tener un rendimiento inferior al ingles.
+- Multimodalidad: el soporte de vision depende de los ficheros mmproj y de la version de llama.cpp; no se documenta que tareas de vision estan soportadas ni su calidad.
+- Sin garantias de mantenimiento: el repositorio fue creado y actualizado el mismo dia (18 de diciembre de 2026) y no hay indicios de soporte continuado.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/OSMIA/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
 - Modelo base: https://huggingface.co/xtools-at/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic
-- Repo original de cuantizaciones de mradermacher: https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
-- Cuantizaciones imatrix/weighted: https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-i1-GGUF
-- Pagina de descargas de mradermacher para este modelo: https://hf.tst.eu/model#DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
+- Repositorio original de cuantizaciones (mradermacher): https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
+- Cuantizaciones imatrix (i1): https://huggingface.co/mradermacher/DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-i1-GGUF
+- Vista de descargas de cuantizaciones: https://hf.tst.eu/model#DeepSeek-V4-Pro-Qwen3.5-4B-UNCENSORED-heretic-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
 - Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador: https://www.nethype.de/
+- Solicitudes de cuantizacion (mradermacher): https://huggingface.co/mradermacher/model_requests
+- Discord del uploader: https://discord.gg/hKrYsatX9X

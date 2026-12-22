@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "zeinawalid80/MARBERTv2-Arabic-Sentiment",
+  "slug": "zeinawalid80-marbertv2-arabic-sentiment",
+  "author": "zeinawalid80",
+  "url": "https://huggingface.co/zeinawalid80/MARBERTv2-Arabic-Sentiment",
+  "created_at": "2026-12-21T23:04:37.000Z",
+  "updated_at": "2026-12-21T23:21:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "bert",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": 162843651,
+  "parameters_human": "162.8M",
+  "storage_bytes": 651403477,
+  "storage_human": "651 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

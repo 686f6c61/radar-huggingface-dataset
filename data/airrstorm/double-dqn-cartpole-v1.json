@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "AirrStorm/double-dqn-CartPole-v1",
+  "slug": "airrstorm-double-dqn-cartpole-v1",
+  "author": "AirrStorm",
+  "url": "https://huggingface.co/AirrStorm/double-dqn-CartPole-v1",
+  "created_at": "2026-12-22T18:58:29.000Z",
+  "updated_at": "2026-12-22T19:00:12.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "reinforcement-learning",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "reinforcement-learning",
+    "dqn",
+    "double-dqn",
+    "cartpole",
+    "gymnasium",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1398594,
+  "storage_human": "1 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Reinforcement Learning",
+      "dataset": null,
+      "metric": null,
+      "value": 500
+    }
+  ],
+  "sources": []
+}

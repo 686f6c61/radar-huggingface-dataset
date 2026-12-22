@@ -2,104 +2,106 @@
 
 ## Resumen
 
-CulTURLU-Gemma4-E2B es un ajuste fino del modelo base google/gemma-4-E2B, desarrollado por el grupo ytu-ce-cosmos (autores H. Toprak Kesgin y M. Fatih Amasyali) en el marco del proyecto CulTURLU: Learning Turkish Culture, Keeping General Skills. Su objetivo es reforzar el conocimiento de la cultura turca manteniendo las capacidades generales del modelo original, con un tamano lo bastante reducido como para ejecutarse en hardware local.
+CulTURLU-Gemma4-E2B es un ajuste fino del modelo base google/gemma-4-E2B, desarrollado por el grupo ytu-ce-cosmos (Universidad Tecnica de Yildiz), orientado a reforzar el conocimiento de la cultura turca sin degradar las capacidades generales del modelo original. Forma parte del proyecto *CulTURLU: Learning Turkish Culture, Keeping General Skills*, y su principal aportacion es demostrar que un ajuste cuidadoso sobre un modelo pequeno permite mejorar de forma notable una tarea cultural especifica (CulTURLU-Bench pasa de 0,498 a 0,588) manteniendo un rendimiento razonable en benchmarks generales.
 
-El modelo parte del checkpoint pretrained de gemma-4-E2B y aplica una receta en varias fases: entrenamiento continuado y SFT con ponderacion cultural (CPT+SFT), GRPO durante 200 rondas, una fusion lineal con gemma-4-E2B-it (lambda = 0.05), destilacion on-policy desde gemma-4-E2B-it con recompensa basada en un verificador (20 rondas) y una fusion 50/50 con el paso anterior. Los datos provienen del corpus CulTURLU-Corpus, mezclado con datos generales en turco e ingles.
+El modelo tiene 5.104.297.539 parametros segun los metadatos del Hub y un tamano de repositorio de 10,2 GB, lo que lo situa en la categoria de modelos pequenos aptos para ejecucion en hardware local. Esta etiquetado con el pipeline `text-generation` y los tags `image-text-to-text`, `turkish`, `culture` y `gemma`, y declara soporte para turco (tr) e ingles (en), aunque los tags de idioma incluyen tambien arabe (ar) en los metadatos del Hub.
 
-Es relevante porque demuestra que es posible especializar un modelo pequeno en un dominio cultural concreto sin degradar de forma severa el rendimiento general: mejora CulTURLU-Bench de 0.498 (base) y 0.497 (it) a 0.588, mientras conserva cifras cercanas al modelo instructivo en GSM8K, ARC y HellaSwag. El repositorio ocupa 10.2 GB y los metadatos del Hub indican 5.104.297.539 parametros en los pesos.
+Su relevancia actual radica en que propone una receta reproducible de adaptacion cultural (CPT+SFT con ponderacion cultural, GRPO, fusion lineal con el modelo instruct y destilacion on-policy) sobre un modelo base pequeno, con datos verificados y un benchmark propio de 1.000 preguntas sobre cultura turca.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (familia Gemma 4); no se detalla la configuracion interna en la informacion disponible |
-| Parametros totales | 5.104.297.539 (segun metadatos del Hub) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el ejemplo de uso emplea bfloat16) |
-| Idiomas soportados | Turco (tr) e ingles (en) |
-| Licencia | other (la model card indica "TODO: Gemma 4 lisansini dogrula" y no incluye el texto de licencia) |
-| Formato de pesos | safetensors (libreria transformers) |
+| Arquitectura | Transformer (familia Gemma 4, modelo base google/gemma-4-E2B); detalles internos no disponibles |
+| Parametros totales | 5.104.297.539 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el uso mostrado emplea bfloat16) |
+| Idiomas soportados | Turco (tr), ingles (en); el tag de idiomas del Hub incluye tambien arabe (ar) |
+| Licencia | other (pendiente de confirmar la licencia de Gemma 4; la model card indica "TODO: Gemma 4 lisansini dogrula") |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 10,2 GB |
+| Libreria | transformers |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en la arquitectura Gemma 4 en su variante E2B (aproximadamente 5.100 millones de parametros segun los metadatos del Hub), aunque la model card no describe en detalle la configuracion de capas, atencion ni mecanismos internos. Se trata de un ajuste fino sobre el checkpoint pretrained google/gemma-4-E2B, no de un entrenamiento desde cero.
+La arquitectura subyacente es la del modelo base google/gemma-4-E2B, un transformer de la familia Gemma 4. La model card no detalla la arquitectura interna (numero de capas, dimensiones, atencion, etc.), por lo que esos datos no estan disponibles en la informacion proporcionada.
 
-La receta de entrenamiento combina varias etapas: CPT+SFT con ponderacion hacia contenido cultural, GRPO durante 200 rondas, una fusion lineal con el modelo instructivo gemma-4-E2B-it con lambda = 0.05, destilacion on-policy desde gemma-4-E2B-it sobre prompts de instruccion con una recompensa de verificador durante 20 rondas, y finalmente una fusion 50/50 con el paso previo. Los datos de entrenamiento son el CulTURLU-Corpus (datos de cultura turca verificados y anclados a fuentes), mezclados con datos generales en turco e ingles. La model card advierte que parte de los datos se genero automaticamente a partir de textos web y salidas de modelos Gemini.
+La receta de entrenamiento es el elemento mas destacable y esta documentada paso a paso: se parte del modelo base preentrenado gemma-4-E2B y se aplica CPT+SFT con ponderacion hacia datos culturales; a continuacion se ejecuta GRPO durante 200 rondas; despues se realiza una fusion lineal con gemma-4-E2B-it (lambda = 0,05); posteriormente se aplica destilacion on-policy desde gemma-4-E2B-it sobre prompts de instruccion con una recompensa basada en un verificador (20 rondas); y finalmente se hace una fusion 50/50 con el paso anterior. Los datos de entrenamiento provienen de CulTURLU-Corpus (datos de cultura turca contrastados con fuentes y verificados), mezclados con datos generales en ingles y turco.
 
 ## Capacidades
 
-- Generacion de texto conversacional en turco e ingles, con soporte de plantilla de chat (apply_chat_template) y formato de mensajes por roles.
-- Conocimiento reforzado de cultura turca: el modelo mejora de forma clara en CulTURLU-Bench (0.588 frente a 0.498 de la base y 0.497 del instructivo).
-- Razonamiento matematico basico: GSM8K en ingles 0.529 y GSM8K-TR 0.329, en linea con el modelo instructivo de referencia.
-- Comprension lectora y sentido comun: ARC-Challenge 0.543, ARC-TR 0.451, HellaSwag 0.701 y HellaSwag-TR 0.484.
-- Seguimiento de instrucciones: 47 de 60 items superados, por debajo del instructivo (57 de 60).
-- Capacidades multilingues limitadas a turco e ingles.
-- No se documenta en la informacion disponible soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito, aunque el tag del Hub incluye image-text-to-text.
+- Generacion de texto conversacional en turco e ingles, con plantilla de chat (`apply_chat_template`).
+- Conocimiento reforzado de cultura turca (CulTURLU-Bench: 0,588 frente a 0,498 del modelo base).
+- Razonamiento matematico basico: GSM8K 0,529 y GSM8K-TR 0,329 (5-shot).
+- Comprension lectora y sentido comun: ARC-Challenge 0,543, HellaSwag 0,701 (10-shot).
+- Capacidad de seguir instrucciones limitada: 47 de 60 items superados, por debajo del modelo instruct (57).
+- El tag `image-text-to-text` sugiere capacidades multimodales heredadas del modelo base, aunque la model card no las describe ni las evalua.
+- No se documenta soporte de tool calling, function calling ni uso como agente multi-paso.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
 
 ## Casos de uso
 
-- Asistente cultural turco en local: el modelo puede responder preguntas sobre historia, tradiciones, gastronomia o literatura turca en un equipo domestico gracias a su tamano de aproximadamente 5.100 millones de parametros, con un rendimiento especifico superior al del modelo base en preguntas culturales.
-- Chatbot educativo para estudiantes de turco: puede gestionar conversaciones multi-turno mediante la plantilla de chat, explicando conceptos culturales y respondiendo en turco o ingles segun el idioma del usuario.
-- Generacion aumentada por recuperacion (RAG) sobre corpus culturales: integrar el modelo como generador final en pipelines que recuperan fragmentos de enciclopedias o archivos turcos, aprovechando su conocimiento reforzado en el dominio.
-- Prototipado de aplicaciones conversacionales en turco: es adecuado para desarrolladores que quieran validar interfaces de chat o asistentes en turco sin depender de APIs externas, dado su formato safetensors compatible con transformers.
-- Evaluacion academica de ajuste fino cultural: sirve como referencia reproducible para investigaciones sobre especializacion cultural de modelos pequenos, con benchmarks publicados (CulTURLU-Bench, TurkishMMLU, MMLU-TR, GSM8K-TR) y corpus asociados.
-- Tareas de resolucion de problemas matematicos sencillos en turco o ingles: con resultados de 0.529 en GSM8K y 0.329 en GSM8K-TR, puede emplearse en asistentes de apoyo escolar para problemas aritmeticos de nivel basico, verificando siempre las respuestas.
-- Clasificacion o respuesta a preguntas de opcion multiple en turco: el modelo se evaluo con log-probabilidades de la letra de respuesta, por lo que puede usarse en tareas de QA de seleccion multiple sobre tematica cultural o general.
+- Asistente educativo sobre cultura turca: el modelo responde preguntas de historia, tradiciones, literatura o gastronomia turca con un conocimiento reforzado (0,588 en CulTURLU-Bench frente a 0,498 del base), adecuado para aplicaciones de aprendizaje cultural en turco.
+- Chatbot de atencion al publico en turco: puede gestionar conversaciones multi-turno mediante su plantilla de chat, aunque la longitud de contexto no esta documentada y conviene validar el limite real antes de desplegarlo.
+- Generacion de contenido editorial en turco: redaccion de textos divulgativos o culturales con mezcla de datos generales en ingles y turco, aprovechando que el ajuste preserva competencias generales.
+- Prototipado en hardware local: con 5,1 mil millones de parametros y pesos safetensors, es viable ejecutarlo en equipos de consumo mediante cuantizacion, lo que facilita pruebas rapidas sin infraestructura de servidor.
+- Investigacion en adaptacion cultural de LLM: sirve como referencia reproducible de la receta CPT+SFT, GRPO, fusion y destilacion on-policy para replicar el metodo en otros dominios o idiomas.
+- Evaluacion comparativa de modelos pequenos: util como linea base en estudios sobre compromisos entre especializacion cultural y rendimiento general (por ejemplo, la caida en TurkishMMLU de 0,449 a 0,413).
+- Resolucion de problemas matematicos sencillos en turco: con GSM8K-TR en 0,329, puede emplearse en tutoria basica de matematicas en turco, siempre con verificacion humana.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card comparan el modelo con el base y el instructivo de la misma familia:
+Resultados publicados en la model card (mismos scripts y conjuntos de prueba para todos los modelos; CulTURLU-Bench con plantilla de chat y log-probabilidades de la letra de respuesta, 5-shot con cinco ejemplos de desarrollo como turnos previos; el resto con lm-evaluation-harness y token de inicio de secuencia; ARC y HellaSwag con precision normalizada por longitud):
 
 | Benchmark | gemma-4-E2B (base) | gemma-4-E2B-it | CulTURLU-Gemma4-E2B |
-|---|---:|---:|---:|
-| CulTURLU-Bench (cultura turca, 1.000 preguntas, 5-shot) | 0.498 | 0.497 | **0.588** |
-| TurkishMMLU (5-shot) | 0.421 | **0.449** | 0.413 |
-| MMLU-TR (4-shot) | 0.455 | **0.458** | 0.419 |
+| --- | ---: | ---: | ---: |
+| CulTURLU-Bench (cultura turca, 1.000 preguntas, 5-shot) | 0,498 | 0,497 | **0,588** |
+| TurkishMMLU (5-shot) | 0,421 | **0,449** | 0,413 |
+| MMLU-TR (4-shot) | 0,455 | **0,458** | 0,419 |
 | Seguimiento de instrucciones (items superados / 60) | – | **57** | 47 |
-| GSM8K (5-shot) | 0.232 | **0.537** | 0.529 |
-| GSM8K-TR (5-shot) | 0.156 | **0.333** | 0.329 |
-| ARC-Challenge (25-shot) | **0.582** | 0.573 | 0.543 |
-| ARC-TR (25-shot) | 0.440 | **0.487** | 0.451 |
-| HellaSwag (10-shot) | **0.753** | 0.561 | 0.701 |
-| HellaSwag-TR (10-shot) | **0.517** | 0.415 | 0.484 |
-
-La evaluacion de cultura emplea la plantilla de chat y log-probabilidades de la letra de respuesta, con cinco ejemplos de un conjunto de desarrollo separado como turnos previos de conversacion. El resto de benchmarks usa lm-evaluation-harness con token de inicio de secuencia anadido; ARC y HellaSwag reportan exactitud normalizada por longitud.
+| GSM8K (5-shot) | 0,232 | **0,537** | 0,529 |
+| GSM8K-TR (5-shot) | 0,156 | **0,333** | 0,329 |
+| ARC-Challenge (25-shot) | **0,582** | 0,573 | 0,543 |
+| ARC-TR (25-shot) | 0,440 | **0,487** | 0,451 |
+| HellaSwag (10-shot) | **0,753** | 0,561 | 0,701 |
+| HellaSwag-TR (10-shot) | **0,517** | 0,415 | 0,484 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 5.104 millones de parametros, en bfloat16 se requieren aproximadamente 10-11 GB de VRAM solo para pesos, mas memoria para el contexto y las activaciones (no se publican cifras oficiales).
-- GPU recomendadas: no se especifican en la model card; por tamano, encajan GPUs con 16 GB o mas, como RTX 4080/4090, A10, L4 o A100/H100 para despliegues con mayor concurrencia.
-- GPU de consumo: el modelo cabe en GPUs consumer de gama alta (RTX 4090 con 24 GB) en bfloat16; en GPUs de 8-12 GB seria necesario cuantizar, aunque no se documentan formatos de cuantizacion en la informacion disponible.
-- Opciones de despliegue: la model card solo muestra uso con transformers (AutoModelForCausalLM, torch_dtype="bfloat16", device_map="auto"). No se mencionan vLLM, llama.cpp, Ollama ni TGI, y el repositorio no incluye pesos GGUF.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa por tamano (5,1 mil millones de parametros), en bfloat16 los pesos ocupan aproximadamente 10,2 GB, por lo que se necesitarian del orden de 12 GB o mas de VRAM contando cache de clave-valor y overhead; en cuantizacion de 8 bits rondaria los 5-6 GB y en 4 bits los 3-4 GB. Estas cifras son estimaciones por tamano, no datos publicados por el autor.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano, cabria en GPUs de consumo con 12-16 GB o mas (por ejemplo, RTX 3060 de 12 GB, RTX 4070 Ti, RTX 4090) en cuantizacion, y en GPUs de datacenter (A100, H100) sin cuantizar.
+- Cabe en GPU de consumo: previsiblemente si, en cuantizacion y con GPUs de 12 GB o superiores; no confirmado por el autor.
+- Opciones de despliegue: la model card muestra uso con `transformers` (`AutoTokenizer`, `AutoModelForCausalLM`, `torch_dtype="bfloat16"`, `device_map="auto"`). No se documentan instrucciones para vLLM, llama.cpp, Ollama ni TGI, aunque el tag `endpoints_compatible` del Hub sugiere compatibilidad con endpoints gestionados.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | CulTURLU-Bench | GSM8K | HellaSwag | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| CulTURLU-Gemma4-E2B | 5.104 M | No disponible | 0.588 | 0.529 | 0.701 | other (texto no incluido) | Hugging Face (ytu-ce-cosmos) |
-| gemma-4-E2B (base) | ~5.100 M (mismo checkpoint) | No disponible | 0.498 | 0.232 | 0.753 | Gemma (no verificada en la ficha) | Hugging Face (google) |
-| gemma-4-E2B-it | ~5.100 M (mismo checkpoint) | No disponible | 0.497 | 0.537 | 0.561 | Gemma (no verificada en la ficha) | Hugging Face (google) |
+| Modelo | Parametros | Contexto | Rendimiento cultural (CulTURLU-Bench) | Licencia | Disponibilidad |
+| --- | ---: | --- | ---: | --- | --- |
+| CulTURLU-Gemma4-E2B | 5,10 mil millones | no disponible | 0,588 | other (pendiente de confirmar) | Hugging Face (ytu-ce-cosmos) |
+| gemma-4-E2B (base) | no disponible | no disponible | 0,498 | licencia Gemma 4 | Hugging Face (google) |
+| gemma-4-E2B-it | no disponible | no disponible | 0,497 | licencia Gemma 4 | Hugging Face (google) |
 
-No se dispone de datos de otros modelos comparables de otros autores en la informacion proporcionada.
+Frente al modelo base y a la version instruct del mismo modelo, CulTURLU-Gemma4-E2B mejora la prueba cultural en 9 puntos porcentuales, a costa de ligeras perdidas en TurkishMMLU (0,413 frente a 0,449), MMLU-TR (0,419 frente a 0,458) y seguimiento de instrucciones (47 frente a 57 items). No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: la model card advierte explicitamente de que el modelo puede producir hechos incorrectos y recomienda verificar la informacion importante.
-- Datos de entrenamiento generados automaticamente a partir de textos web y respuestas de modelos Gemini, lo que puede introducir errores, informacion incorrecta y sesgos.
-- Evaluacion principalmente mediante pruebas de opcion multiple; el rendimiento en generacion abierta y conversacion real no esta medido en la informacion disponible.
-- Caida en seguimiento de instrucciones respecto al instructivo de referencia: 47 de 60 frente a 57 de 60.
-- Ligeros retrocesos en TurkishMMLU (0.413 frente a 0.449) y MMLU-TR (0.419 frente a 0.458) respecto a gemma-4-E2B-it.
-- Idiomas limitados a turco e ingles; no hay datos de rendimiento en castellano.
-- Licencia marcada como "other" con una nota TODO en la model card que indica que la licencia de Gemma 4 no ha sido verificada y que el texto de licencia no esta incluido; antes de uso comercial es imprescindible consultar los terminos de Gemma.
-- Longitud de contexto no documentada, lo que impide garantizar el comportamiento en conversaciones largas.
-- El tag del Hub incluye image-text-to-text, pero la model card no documenta capacidades de vision; debe tratarse con cautela.
+- Puede producir hechos incorrectos; la model card recomienda verificar la informacion importante.
+- La evaluacion se ha realizado principalmente con pruebas de opcion multiple, lo que no garantiza el comportamiento en generacion abierta.
+- Entrenado con datos generados automaticamente a partir de textos web y respuestas de modelos Gemini, por lo que puede contener errores, informacion incorrecta y sesgos.
+- El seguimiento de instrucciones es inferior al del modelo instruct (47 frente a 57 de 60), por lo que no es la mejor opcion para tareas estrictas de seguimiento de instrucciones.
+- La licencia figura como "other" y la propia model card marca como pendiente ("TODO") la verificacion de la licencia de Gemma 4; antes de un uso comercial es imprescindible confirmar los terminos aplicables.
+- La longitud de contexto no esta documentada; conviene medirla empiricamente antes de desplegar conversaciones largas.
+- El soporte multilingue se limita principalmente a turco e ingles; el tag de arabe no esta respaldado por evaluaciones en la model card.
+- El repositorio ocupa 10,2 GB, lo que exige espacio en disco y ancho de banda considerables para descarga y despliegue.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ytu-ce-cosmos/CulTURLU-Gemma4-E2B
 - Dataset CulTURLU-Corpus: https://huggingface.co/datasets/ytu-ce-cosmos/CulTURLU-Corpus
 - Dataset CulTURLU-Bench: https://huggingface.co/datasets/ytu-ce-cosmos/CulTURLU-Bench
-- Modelo base: google/gemma-4-E2B (referenciado en los metadatos del Hub; no se proporciona URL directa en la informacion disponible)
-- Cita: Kesgin, H. Toprak y Amasyali, M. Fatih (2026), "CulTURLU: Learning Turkish Culture, Keeping General Skills" (sin URL de publicacion en la informacion disponible)
+- Modelo base: https://huggingface.co/google/gemma-4-E2B
+- Articulo (arXiv): https://arxiv.org/abs/2612.25428
+- Imagen de portada: https://huggingface.co/ytu-ce-cosmos/CulTURLU-Gemma4-E2B/resolve/main/culturlu-cover-v1-1024.jpg

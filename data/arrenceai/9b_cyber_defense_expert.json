@@ -59,5 +59,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Windows 11 Forum",
+      "url": "https://www.elevenforum.com/",
+      "snippet": "Windows 11 Forum: Get expert help, tutorials, tips & troubleshooting for Windows 11. Active community support, guides & discussions."
+    }
+  ]
 }

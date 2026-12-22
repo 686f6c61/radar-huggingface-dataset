@@ -2,93 +2,91 @@
 
 ## Resumen
 
-Este repositorio contiene una versión compilada y optimizada de `kakaocorp/kanana-1.5-2.1b-instruct-2505`, el modelo instructivo de 2.1 mil millones de parámetros desarrollado por Kakao Corp, adaptada por Mobilint para su ejecución sobre aceleradores NPU propios. No se trata de un modelo nuevo entrenado desde cero, sino de un artefacto de despliegue: los pesos originales se han compilado con la pila de aceleración de Mobilint y se empaquetan con el identificador `aries-rb` y una configuración de lote fijo de 16 (`Batch16`).
+kanana-1.5-2.1b-instruct-2505-Batch16-aries-rb es una compilación del modelo kakaocorp/kanana-1.5-2.1b-instruct-2505 de Kakao, publicada por Mobilint para su acelerador NPU aries-rb. No es un modelo entrenado desde cero, sino un artefacto de despliegue: los pesos originales en precisión completa se han cuantizado y compilado para ejecutarse sobre hardware específico con un grafo fijado a batch 16 y secuencia máxima de 1024 tokens.
 
-El modelo base Kanana 1.5 es un transformer decoder-only denso orientado a generación de texto conversacional, con soporte nativo de coreano e inglés y una ventana de contexto diseñada para aplicaciones de asistente. Esta variante conserva la licencia Apache 2.0 del original y mantiene los mismos idiomas declarados (ko, en).
+El interés de esta ficha radica en que documenta un caso real de despliegue en NPU de un LLM conversacional de 2.100 millones de parámetros, con cuantización mixta (4 y 8 bits en pesos, 8 y 16 bits en activaciones) y una retención de precisión del 96,56 % en MMLU validation frente al modelo en coma flotante. Está orientado a entornos de inferencia con latencia controlada y alto rendimiento por vatio, no a uso general en GPU.
 
-La relevancia de esta ficha es acotada: el artefacto solo es funcional dentro del stack de Mobilint, por lo que su interés práctico reside en escenarios de inferencia sobre hardware NPU específico, no en un uso general con GPUs convencionales. El repositorio registra 220 descargas y ningún "like" en el momento de la consulta, lo que sugiere una adopción muy limitada fuera del ecosistema del fabricante.
+El modelo base soporta coreano e inglés, tiene licencia Apache 2.0 y se distribuye con los ficheros de runtime necesarios para transformers-mblt y vllm-mblt.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only denso (modelo base Kanana 1.5); artefacto compilado para NPU Mobilint |
-| Parametros totales | 229.840.128 según safetensors del repo; el modelo base se denomina 2.1b (no disponible el desglose exacto de parametros del base) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | No disponible; el repo se marca como `base_model:quantized` pero no se detalla el esquema numerico |
-| Idiomas soportados | Coreano (ko) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, con `custom_code` y arquitectura `mobilint-llama`; lote fijo de 16 |
-| Tamano del repositorio | 2.2 GB |
-| Libreria | transformers |
-| Pipeline | text-generation |
+| Arquitectura | transformer decoder-only (familia mobilint-llama, basada en kanana-1.5 de Kakao) |
+| Parametros totales | 229.840.128 (según metadatos del Hub) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens de caché (maxCacheLength); secuencia máxima de inferencia 1024 tokens |
+| Tipos de cuantizacion | mixta: pesos 4 bits (ffn.down, ffn.gate, ffn.up, head, key, output, query) y 8 bits (router, value); activaciones 8 y 16 bits |
+| Idiomas soportados | coreano (ko), inglés (en) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors) y decoder.mxq (formato compilado para NPU aries-rb) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de la familia Kanana 1.5 de Kakao Corp, orientado a instrucciones y conversacion. La model card de este repositorio no documenta la composicion del dataset de entrenamiento, el numero de tokens vistos, ni si se aplicaron fases de RLHF o DPO; esa informacion corresponderia a la model card del modelo base `kakaocorp/kanana-1.5-2.1b-instruct-2505`, que no se incluye en la informacion proporcionada.
+El modelo es una compilación del checkpoint kakaocorp/kanana-1.5-2.1b-instruct-2505 (commit 7df4bc35ccd610e451809d7106e1c3cf82bfd44c) para el NPU aries-rb de Mobilint. La arquitectura subyacente es un transformer decoder-only de la familia mobilint-llama, con capas que se ejecutan en modos de core mixtos y un esquema de inferencia denominado global8. La variante compilada se identifica como llm-b16-s1024-c4k-cut3-global8, con batch de runtime 16, maxSequenceLength de 1024, maxCacheLength de 4096, maxCoreDataLength de 256 y longitudes de caché de prefill de 1024, 2048 y 3072 tokens.
 
-La innovacion tecnica de este artefacto no esta en el entrenamiento sino en el despliegue: Mobilint ha compilado los pesos para su stack de aceleracion NPU, con una configuracion de lote estatico de 16 y un identificador de build `aries-rb`. Esto implica que el grafo se ha especializado para ese hardware y ese tamano de lote, lo que condiciona tanto el rendimiento como la forma de invocarlo. El campo `custom_code` en los tags indica que la carga requiere codigo propio del fabricante, no una clase estandar de transformers.
+No se dispone de información sobre el entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la documentación proporcionada. La cuantización se realizó con un dataset de calibración publicado por Mobilint (kanana-1.5-2.1b-instruct-2505_CalibrationDataset). El ancho de bits efectivo por proyección es: 4 bits de peso y 16 de activación en ffn.down, ffn.gate, ffn.up y output; 4 bits de peso y 8 de activación en head, key y query; 8 bits de peso y 8 de activación en router y value. No hay sobrescritura de ancho de bits por capa.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno en coreano e ingles.
-- Seguimiento de instrucciones, heredado del ajuste instructivo del modelo base Kanana 1.5.
-- Razonamiento basico y respuesta a preguntas en los dos idiomas declarados.
-- Generacion de codigo: no confirmada en la informacion disponible para esta variante.
-- Tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles; el pipeline es exclusivamente text-generation.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
-- Inferencia por lotes de tamano fijo 16 como capacidad operativa del artefacto compilado.
+- Generación de texto conversacional en coreano e inglés.
+- Razonamiento y respuesta a preguntas de conocimiento general (evaluado en MMLU validation).
+- Instrucciones conversacionales (variante instruct del modelo base).
+- Ejecución en NPU aries-rb con batch 16 y caché de hasta 4096 tokens.
+- Compatibilidad con transformers-mblt 0.8.0 y vllm-mblt 0.11.0.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Despliegue de un asistente conversacional en coreano sobre appliances con NPU Mobilint: el artefacto esta compilado para ese hardware, de modo que se integra directamente en la pila del fabricante sin conversion adicional.
-- Servicio de atencion al cliente en ingles y coreano con procesamiento por lotes: la configuracion `Batch16` encaja en un servidor que agrupa peticiones concurrentes y prioriza throughput sobre latencia individual.
-- Clasificacion y resumen de tickets de soporte en coreano: el ajuste instructivo del modelo base permite tareas de transformacion de texto con prompts cortos.
-- Generacion de respuestas en entornos con requisitos de soberania de datos: al ejecutarse en hardware NPU local, el modelo puede desplegarse on-premise sin depender de APIs externas.
-- Prototipado de interfaces conversacionales bilingues ko/en en productos de Kakao o integraciones con su ecosistema, aprovechando que el modelo base procede de Kakao Corp.
-- Evaluacion comparativa de rendimiento NPU frente a GPU: sirve como referencia para medir throughput y latencia del stack Mobilint con un modelo de 2.1B en lote 16.
-- Procesamiento por lotes de documentos en pipelines offline: la ventana de contexto no esta documentada, por lo que solo es adecuado para entradas de longitud moderada hasta confirmar el limite real.
+- Atención al cliente en coreano: el modelo puede gestionar conversaciones multi-turno con hasta 4096 tokens de caché, adecuado para despliegues en dispositivos edge con NPU aries-rb donde se prioriza eficiencia energética sobre precisión máxima.
+- Asistentes embebidos en dispositivos: con 2.100 millones de parámetros y cuantización de 4-8 bits, el modelo cabe en memoria de NPU y permite inferencia local sin conexión a la nube.
+- Clasificación y resumen de documentos cortos en inglés y coreano: la ventana de 1024 tokens de secuencia de inferencia limita su uso a documentos breves o fragmentados.
+- Procesamiento por lotes de hasta 16 peticiones simultáneas: el batch de runtime 16 permite servir varias consultas en paralelo en un único NPU, útil para servicios de chat de baja concurrencia.
+- Evaluación de pipelines de cuantización: este repositorio sirve como referencia para medir la retención de precisión (96,56 % en MMLU) de una cuantización mixta 4/8 bits frente al modelo en coma flotante.
+- Prototipado de inferencia en hardware NPU: permite a desarrolladores validar integraciones con transformers-mblt y vllm-mblt antes de pasar a producción.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Benchmark | Protocolo | Conjunto | Muestras | Metrica | NPU | Float | Retencion |
+|---|---|---|---|---|---|---|---|
+| mmlu_validation | mmlu-validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Accuracy | 0.5127 | 0.5310 | 96,56 % |
+
+No se han publicado resultados de benchmarks adicionales (HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica en el sentido convencional; el artefacto esta destinado a NPU Mobilint, no a GPU. El repositorio ocupa 2.2 GB en safetensors, lo que da una cota inferior del espacio de almacenamiento necesario.
-- GPU recomendadas: no disponibles; el modelo no esta pensado para ejecucion en GPU con esta compilacion.
-- Compatibilidad con GPU de consumo: no confirmada. La arquitectura `mobilint-llama` con `custom_code` sugiere que la carga en transformers estandar requeriria el codigo del fabricante y, previsiblemente, el hardware NPU asociado.
-- Opciones de despliegue: pila de aceleracion de Mobilint. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI en la informacion proporcionada.
-- Latencia y throughput: no disponibles. La configuracion de lote fijo 16 implica que el rendimiento por peticion dependera de la ocupacion del lote y del hardware NPU concreto.
+- Hardware objetivo: NPU Mobilint aries-rb (no GPU).
+- Tamaño del repositorio: 3,5 GB; el fichero compilado decoder.mxq ocupa 1.304.928.823 bytes y model.safetensors 919.360.648 bytes.
+- VRAM estimada para inferencia en GPU: no disponible (el artefacto está compilado para NPU; no se documenta ejecución en GPU).
+- GPU recomendadas: no aplica; el modelo está orientado a NPU aries-rb.
+- Opciones de despliegue: transformers-mblt 0.8.0 y vllm-mblt 0.11.0 con trust_remote_code=True.
+- Configuración de runtime: batch 16, maxSequenceLength 1024, maxCacheLength 4096, core_mode auto, prefill chunk size 256.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| mobilint/kanana-1.5-2.1b-instruct-2505-Batch16-aries-rb | 229.840.128 (safetensors); base 2.1b | No disponible | ko, en | Apache 2.0 | Solo stack NPU Mobilint |
-| kakaocorp/kanana-1.5-2.1b-instruct-2505 (base) | 2.1b | No disponible en esta ficha | ko, en | Apache 2.0 | Hugging Face, transformers estandar |
-| Modelos densos de ~2B de la familia Llama/Qwen | ~1.5-3B | 8k-32k tipicamente | Multiples | Licencias variables | Hugging Face, amplio soporte de runtimes |
-
-La comparativa directa con modelos de ~2B de otros fabricantes no puede completarse con datos de rendimiento porque no se han publicado benchmarks de esta variante en la informacion disponible. La diferencia practica mas relevante frente al modelo base es la portabilidad: el artefacto de Mobilint solo funciona en su NPU, mientras que el base se ejecuta en transformers convencional.
+| mobilint/kanana-1.5-2.1b-instruct-2505-Batch16-aries-rb | 229.840.128 | 4096 (caché) / 1024 (secuencia) | apache-2.0 | Hugging Face, compilado para NPU aries-rb | Cuantización mixta 4/8 bits, retención MMLU 96,56 % |
+| kakaocorp/kanana-1.5-2.1b-instruct-2505 | no disponible en la información | no disponible | apache-2.0 | Hugging Face | Modelo base en coma flotante, sin compilar |
+| Otros modelos de ~2B en NPU | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparables en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El artefacto esta atado al hardware y la pila de aceleracion de Mobilint; no es un sustituto directo del modelo base en entornos GPU.
-- El lote de inferencia es fijo en 16, lo que penaliza cargas de baja concurrencia y complica el despliegue interactivo de una sola peticion.
-- No se documenta la longitud de contexto, lo que impide planificar aplicaciones con entradas largas.
-- Solo cubre coreano e ingles; el rendimiento en castellano no esta garantizado ni evaluado.
-- Riesgo de alucinacion inherente a un modelo de 2.1B ajustado para instrucciones; no se han publicado evaluaciones de fidelidad.
-- No hay informacion sobre sesgos, datos de entrenamiento ni filtros de seguridad aplicados en el modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el codigo `custom_code` del fabricante puede tener sus propias condiciones de uso no reflejadas en la model card.
-- Ausencia de benchmarks publicados: no es posible comparar su calidad frente a alternativas sin evaluacion propia.
-- Adopcion muy baja (220 descargas, 0 likes): menor probabilidad de soporte comunitario ante problemas de integracion.
+- El artefacto está compilado específicamente para el NPU aries-rb; no es portable a GPU ni a otros aceleradores sin recompilación.
+- La secuencia máxima de inferencia es de 1024 tokens, aunque la caché admita hasta 4096; esto limita el contexto efectivo por petición.
+- El batch está fijado a 16 en el runtime; no se documenta configuración para batch menor o mayor.
+- La cuantización mixta 4/8 bits introduce una pérdida de precisión del 3,44 % en MMLU validation frente al modelo en coma flotante (0,5127 frente a 0,5310).
+- Solo se soportan coreano e inglés; no hay evidencia de capacidades multilingües adicionales.
+- No se documentan capacidades de tool calling, agentes, visión ni audio.
+- Riesgo de alucinación: no se han publicado evaluaciones específicas de factualidad o tasa de alucinación en la información disponible.
+- Sesgos conocidos: no disponibles en la documentación proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el repositorio no concede derechos adicionales más allá de los del modelo base.
+- Requiere trust_remote_code=True y paquetes específicos (transformers-mblt, vllm-mblt), lo que implica revisar el código remoto antes de desplegar en producción.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mobilint/kanana-1.5-2.1b-instruct-2505-Batch16-aries-rb
 - Modelo base: https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505
-- Sitio del fabricante: https://mobilint.com
-- Organizacion en GitHub: https://github.com/mobilint
+- Dataset de calibración: https://huggingface.co/datasets/mobilint/kanana-1.5-2.1b-instruct-2505_CalibrationDataset/tree/8428a99b9a180307f8fa8371d477647c9a0f1f5f
+- Licencia del modelo base: https://huggingface.co/kakaocorp/kanana-1.5-2.1b-instruct-2505

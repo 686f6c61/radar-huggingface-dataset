@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "U-IA/fi-1.1-12m-code",
+  "slug": "u-ia-fi-1-1-12m-code",
+  "author": "U-IA",
+  "url": "https://huggingface.co/U-IA/fi-1.1-12m-code",
+  "created_at": "2026-12-21T21:53:32.000Z",
+  "updated_at": "2026-12-21T21:53:45.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "other",
+  "languages": [
+    "pt",
+    "en"
+  ],
+  "tags": [
+    "other",
+    "safetensors",
+    "code",
+    "python",
+    "small-language-model",
+    "n-gram",
+    "u.ai",
+    "text-generation",
+    "pt",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16208974,
+  "parameters_human": "16.2M",
+  "storage_bytes": 64902128,
+  "storage_human": "65 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

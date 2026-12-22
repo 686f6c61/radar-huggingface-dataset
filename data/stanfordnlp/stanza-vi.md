@@ -2,88 +2,87 @@
 
 ## Resumen
 
-Stanza-vi es el paquete de modelos lingüísticos de Stanza para el vietnamita, desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, ofreciendo modelos de última generación para múltiples idiomas. Este repositorio concreto contiene los modelos entrenados para el procesamiento del vietnamita dentro del ecosistema Stanza, en su versión 1.16.0.
+Stanza para vietnamita (stanfordnlp/stanza-vi) es el paquete de modelos de procesamiento lingüístico de la Universidad de Stanford para el idioma vietnamita, distribuido a través de la librería Stanza y publicado en Hugging Face bajo el identificador stanfordnlp/stanza-vi. No es un modelo generativo, sino un conjunto de modelos de análisis lingüístico (tokenización, etiquetado morfosintáctico, análisis de dependencias y reconocimiento de entidades nombradas) entrenados específicamente para vietnamita.
 
-El modelo no es un modelo generativo de lenguaje, sino una pipeline de modelos de clasificación de tokens (token-classification) orientada a tareas de procesamiento del lenguaje natural clásico: segmentación de palabras, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas. Se distribuye bajo licencia Apache 2.0 y está pensado para integrarse en flujos de análisis lingüístico mediante la librería Stanza.
+El repositorio se etiqueta como token-classification y se actualiza de forma automática mediante el script hugging_stanza.py del repositorio stanfordnlp/huggingface-models. La versión documentada en la model card es la 1.16.0, etiquetada como v1.16.0 en el repositorio, con fecha de actualización de diciembre de 2026.
 
-Es relevante para investigadores y desarrolladores que necesiten procesar vietnamita con herramientas de código abierto, ligeras y mantenidas por un grupo académico de referencia. El tamaño del repositorio (24,4 GB) refleja que agrupa múltiples modelos y recursos, no un único conjunto de pesos.
+Su relevancia radica en que ofrece una cadena de análisis lingüístico completa y de código abierto (licencia Apache 2.0) para un idioma con recursos limitados como el vietnamita, integrándose directamente en el ecosistema Stanza para pipelines de NLP en producción e investigación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de clasificación de tokens (token-classification) dentro de Stanza; arquitectura interna concreta no disponible |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | vietnamita (vi) |
+| Arquitectura | No disponible (modelos de token classification y análisis lingüístico de la librería Stanza; arquitectura interna no especificada en la model card) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Vietnamita (vi) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio gestionado por la libreria stanza) |
+| Formato de pesos | No disponible (pesos gestionados por la librería Stanza; tamaño del repositorio: 27,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que combina tokenización, lematización, etiquetado POS, análisis de dependencias y reconocimiento de entidades mediante modelos neuronales entrenados por idioma. Para el vietnamita, el paquete incluye los modelos correspondientes a cada una de estas tareas, entrenados sobre corpus anotados del idioma. La model card no detalla la arquitectura interna exacta de cada componente (tipo de red, número de capas o dimensión de embeddings), por lo que estos datos no están disponibles.
+La model card no detalla la arquitectura interna ni los datos de entrenamiento. Stanza se describe como una colección de herramientas precisas y eficientes para el análisis lingüístico de múltiples idiomas, que cubre desde texto crudo hasta análisis sintáctico y reconocimiento de entidades. El pipeline declarado en Hugging Face es token-classification y la librería asociada es stanza.
 
-Tampoco se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. La versión documentada es la 1.16.0, etiquetada como v1.16.0 en el repositorio, y la tarjeta indica que el repositorio se genera automáticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`.
+El repositorio corresponde a la versión 1.16.0 del modelo, etiquetada como v1.16.0, y se genera automáticamente mediante el script hugging_stanza.py del repositorio stanfordnlp/huggingface-models. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni el uso de técnicas como RLHF o DPO.
 
 ## Capacidades
 
-- Tokenización y segmentación de texto en vietnamita.
-- Etiquetado morfosintáctico (POS tagging).
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER).
-- Lematización (dentro de las tareas habituales de Stanza; confirmar disponibilidad para vi en la documentación).
-- Procesamiento por lotes mediante la librería Stanza.
-- No incluye generación de texto, razonamiento, código ni capacidades multimodales.
-- No dispone de soporte de tool calling ni de agentes.
-- Capacidades multilingües limitadas al vietnamita en este repositorio.
+- Análisis lingüístico de texto en vietnamita: tokenización y segmentación.
+- Etiquetado morfosintáctico (POS tagging) y token classification.
+- Análisis sintáctico de dependencias (según la descripción general de Stanza).
+- Reconocimiento de entidades nombradas (NER), según la descripción general de Stanza.
+- Procesamiento de texto crudo a análisis lingüístico estructurado.
+- Integración con la librería Stanza y su ecosistema de pipelines.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al vietnamita en este repositorio.
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus vietnamitas: extracción de estructuras sintácticas y etiquetas POS para estudios lingüísticos o corpus annotation a gran escala.
-- Construcción de pipelines de NLP previos a tareas downstream: usar la segmentación y el POS tagging como paso previo a clasificación de texto, búsqueda o sistemas de extracción de información en vietnamita.
-- Reconocimiento de entidades nombradas en documentos: identificar personas, organizaciones y lugares en textos vietnamitas para enriquecer índices o bases de datos documentales.
-- Preprocesado para sistemas de recuperación de información: normalizar y analizar consultas y documentos en vietnamita antes de indexarlos.
-- Investigación académica en procesamiento del vietnamita: emplear modelos de referencia de Stanford NLP como línea base en experimentos comparativos.
-- Enriquecimiento de datos para anotación: generar automáticamente etiquetas POS y dependencias que luego revisan anotadores humanos, reduciendo el esfuerzo manual.
-- Análisis de opiniones y texto social: combinar el análisis sintáctico con reglas o clasificadores para extraer relaciones y entidades en reseñas o publicaciones.
+- Preprocesamiento de corpus en vietnamita: el modelo permite tokenizar y etiquetar texto vietnamita para construir datasets limpios y anotados destinados a entrenamiento de modelos posteriores.
+- Extracción de entidades nombradas en documentos: útil para identificar personas, organizaciones y lugares en textos vietnamitas, por ejemplo en pipelines de extracción de información.
+- Análisis sintáctico para investigación lingüística: permite obtener árboles de dependencias sobre corpus vietnamitas para estudios gramaticales o comparativos.
+- Indexación y búsqueda semántica en vietnamita: el etiquetado morfosintáctico y la segmentación facilitan la normalización de texto antes de indexarlo en motores de búsqueda.
+- Moderación y clasificación de contenido: el etiquetado de tokens puede alimentar reglas o clasificadores para detectar términos o patrones en textos vietnamitas.
+- Integración en pipelines de NLP en producción: al estar disponible vía la librería Stanza y con licencia Apache 2.0, puede desplegarse en servicios de análisis de texto sin restricciones comerciales.
+- Anotación asistida de datos: el modelo puede generar anotaciones preliminares que luego revisan anotadores humanos en proyectos de etiquetado lingüístico.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; al tratarse de modelos de clasificación de tokens, el consumo es muy inferior al de modelos generativos, pero no se especifican cifras.
-- GPU recomendadas: no disponible; los modelos de Stanza pueden ejecutarse en CPU y en GPU consumer, aunque no se detallan requisitos concretos.
-- Cabe en GPU consumer: previsiblemente sí, dado el tipo de tareas, aunque no hay datos oficiales en la información proporcionada.
-- Opciones de despliegue: librería Stanza (Python); integración mediante su API de pipelines.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio es de 27,9 GB, lo que incluye todos los artefactos del paquete, pero no se especifica el consumo en inferencia.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: librería Stanza (Python); no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-vi | vietnamita | Tokenización, POS, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
-| pyvi / underthesea (referencia) | vietnamita | Segmentación, POS, NER | no disponible en esta ficha | Repositorios propios |
-| spaCy (modelos vi) | vietnamita | Tokenización, POS, dependencias, NER | MIT (librería) | spaCy |
+| stanfordnlp/stanza-vi | Vietnamita | Token classification / análisis lingüístico | Apache 2.0 | Hugging Face (librería Stanza) |
+| Modelos alternativos de NLP para vietnamita | Vietnamita | Token classification / NER / POS | No disponible | No disponible en la información proporcionada |
+| Otros paquetes de Stanza por idioma | Distintos idiomas | Análisis lingüístico | Apache 2.0 | Hugging Face (librería Stanza) |
 
-La comparación cuantitativa de rendimiento entre estas alternativas no está disponible en la información proporcionada.
+No se dispone de datos comparativos de rendimiento ni de especificaciones detalladas de modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en vietnamita: no procesa otros idiomas.
-- No es un modelo generativo: no debe emplearse para tareas de generación, razonamiento o diálogo.
-- Riesgo de errores en textos ruidosos, dominios muy específicos o variantes dialectales no representadas en el corpus de entrenamiento.
-- La información sobre sesgos específicos no está disponible en la model card.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes si se redistribuyen derivados.
-- El repositorio es de gran tamaño (24,4 GB), lo que puede complicar su descarga y almacenamiento en entornos limitados.
-- La tarjeta se genera automáticamente; parte de los metadatos técnicos no se detallan.
+- Sesgos conocidos: no disponible en la model card.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos, pero no se documenta la precisión del modelo en la model card.
+- Limitaciones de contexto o idioma: el modelo está entrenado exclusivamente para vietnamita; no se especifica la longitud máxima de texto procesable.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin restricciones copyleft, pero conviene revisar los términos completos de la licencia.
+- Caveats para producción: el repositorio se actualiza automáticamente y la versión documentada es la 1.16.0; conviene fijar la versión en entornos de producción. No se documentan requisitos de hardware ni métricas de rendimiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-vi
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

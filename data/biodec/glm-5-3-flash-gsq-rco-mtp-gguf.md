@@ -2,96 +2,101 @@
 
 ## Resumen
 
-BioDec/GLM-5.3-Flash-GSQ-RCO-MTP-GGUF es una cuantización GGUF del modelo GLM-5.3-Flash, un modelo multimodal (imagen-texto a texto) de arquitectura MoE con 320.759.404.382 parámetros totales, publicado por el equipo de BioDec como una modificación del repositorio pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF. El objetivo del trabajo es hacer desplegable en una única GPU este modelo de gran tamaño, combinando la cuantización GSQ-RCO en formato IQ3_S con la capa MTP (multi-token prediction) cuantizada en Q4_K_M procedente de la versión de unsloth.
+GLM-5.3-Flash-GSQ-RCO-MTP-GGUF es una cuantización GGUF en formato IQ3_S de un modelo multimodal de la familia GLM-5.3-Flash, publicada por BioDec a partir del repositorio pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF. La modificación principal consiste en injertar la capa MTP (multi-token prediction) cuantizada en Q4_K_M procedente de unsloth/GLM-5.3-Flash-GGUF sobre la cuantización GSQ-RCO IQ3_S del modelo original, con el objetivo de habilitar decodificación especulativa y reducir el coste de generación en un único acelerador.
 
-La relevancia de esta ficha de modelo está en el método de cuantización: el laboratorio ISTA/DASLab desarrolló GSQ (cuantización escalar post-entrenamiento con relajación Gumbel-Softmax) y RCO (asignación optimizada de tipos de cuantización por tensor bajo un presupuesto de tamaño), logrando un GGUF no uniforme que reduce el tamaño del modelo a 142,8 GB manteniendo la calidad. Según los autores, el modelo corre en producción sobre una única GPU AMD Instinct MI210 con llama.cpp v0.7.0 y es aproximadamente un 15 % más rápido que la cuantización UD-Q4_K_XL de unsloth.
+La cuantización GSQ-RCO la desarrolla el Deep Algorithms and Systems Lab (ISTA/DASLab) del Institute of Science and Technology Austria: GSQ (Gumbel-Softmax Quantization) aprende conjuntamente las asignaciones de rejilla por coordenada y las escalas por grupo, mientras que RCO (Riemannian Constrained Optimization) reparte los tipos de cuantización entre tensores bajo un presupuesto de tamaño. El resultado es un GGUF no uniforme que, según el autor, se ejecuta en producción sobre una única GPU AMD Instinct MI210 con llama.cpp v0.7.0 y rinde aproximadamente un 15 % más rápido que la variante UD-Q4_K_XL de unsloth.
+
+El modelo está etiquetado como image-text-to-text, por lo que conserva capacidades multimodales, y se distribuye con licencia MIT. La información disponible no detalla el número de parámetros, la longitud de contexto nativa ni los idiomas soportados del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (GLM-5.3-Flash, familia glm5next), multimodal image-text-to-text |
-| Parametros totales | 320.759.404.382 (~320,76 B) |
+| Arquitectura | no disponible (modelo base de la familia GLM-5.3-Flash; la model card menciona etiquetas moe y glm5next, sin detallar la arquitectura) |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado y no debe inferirse) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 163.840 tokens (configuracion de produccion de los autores); valor nominal del modelo base: no disponible |
-| Tipos de cuantizacion | IQ3_S (GSQ-RCO) para el modelo principal; Q4_K_M para la capa MTP (nextn); KV cache q8_0 |
+| Longitud de contexto | no disponible en el modelo; la configuración de producción del autor usa ctx-size = 163840 |
+| Tipos de cuantizacion | IQ3_S (GSQ-RCO) para el cuerpo del modelo; capa MTP en Q4_K_M; caché KV en q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (endpoints compatibles con llama.cpp); tamano del repositorio: 142,8 GB |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base, GLM-5.3-Flash, es un modelo de arquitectura mixture-of-experts (MoE) con capacidades multimodales (pipeline image-text-to-text), perteneciente a la familia "glm5next". El numero de parametros activos por token y los detalles del entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) no estan disponibles en la informacion proporcionada. La version de BioDec incorpora ademas una capa MTP (multi-token prediction) que permite decodificacion especulativa tipo draft-mtp en llama.cpp.
+La model card no documenta la arquitectura interna del modelo base ni su proceso de entrenamiento: no se indica número de tokens, composición del dataset ni si hubo RLHF o DPO. Las etiquetas del repositorio apuntan a un modelo de mezcla de expertos (moe) de la generación glm5next, y la pipeline tag image-text-to-text confirma que acepta entradas de imagen y texto.
 
-La innovacion principal de esta version esta en la cuantizacion. GSQ (Gumbel-Softmax Quantization) realiza cuantizacion escalar post-entrenamiento aprendiendo conjuntamente las asignaciones por coordenada a la rejilla y las escalas por grupo mediante una relajacion Gumbel-Softmax, cerrando gran parte de la distancia entre cuantizacion escalar y vectorial en el rango de 2 a 3 bits sin salir de formatos escalares estandar como GGUF. RCO (Riemannian Constrained Optimization) asigna a cada uno de los N tensores uno de K tipos de cuantizacion bajo un presupuesto total de tamano, reformulando la restriccion como una variedad riemanniana suave en el espacio de logits, lo que permite optimizar por gradiente directamente sobre la perdida de tarea respetando el presupuesto exactamente. El resultado es un GGUF no uniforme (IQ3_S) al tamano solicitado, al que BioDec injerto la capa MTP cuantizada en Q4_K_M de unsloth/GLM-5.3-Flash-GGUF.
+La innovación técnica destacable de esta publicación es el pipeline de cuantización. GSQ es un método de cuantización escalar post-entrenamiento que aprende de forma conjunta las asignaciones de rejilla por coordenada y las escalas por grupo mediante una relajación de Gumbel-Softmax, cerrando buena parte de la brecha entre cuantización escalar y vectorial en 2 a 3 bits y manteniendo compatibilidad con formatos escalares estándar como GGUF. RCO asigna uno de K tipos de cuantización a cada uno de N tensores bajo un presupuesto total de tamaño, reformulando la restricción como una variedad riemanniana suave en el espacio de logits que permite optimizar directamente sobre la pérdida de la tarea con cumplimiento exacto del presupuesto. Sobre esa base, BioDec sustituye la capa MTP por la versión Q4_K_M de unsloth para habilitar draft-mtp en llama.cpp y acelerar la decodificación especulativa.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline conversational), con razonamiento y generacion de codigo heredados del modelo base GLM-5.3-Flash (detalles especificos no disponibles).
-- Comprension multimodal de imagen y texto (pipeline image-text-to-text).
-- Soporte de vision via mmproj en llama.cpp (la configuracion de los autores incluye la opcion mmproj-offload).
-- Decodificacion especulativa mediante capa MTP (spec-type = draft-mtp), con draft_n_max = 1 en produccion.
-- Ejecucion en contextos largos: los autores usan 163.840 tokens de contexto con KV cache cuantizada (q8_0) y kv-unified.
-- Uso en flujos agenticos: los autores reportan que la variante IQ3_S es estable en workflows agenticos (a diferencia de la IQ3_XXS, que tiende a entrar en bucles).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Generación de texto y conversación multi-turno (tag conversational).
+- Procesamiento de entradas de imagen junto con texto (pipeline image-text-to-text), lo que permite tareas de descripción, respuesta a preguntas visuales y diálogo multimodal.
+- Decodificación especulativa mediante capa MTP injertada (spec-type = draft-mtp en llama.cpp), con un máximo de drafts configurable.
+- Ejecución con llama.cpp, incluida la gestión de contexto largo (la configuración de producción del autor usa 163840 tokens de ventana).
+- Capacidades de agente y flujos multi-paso: el autor menciona explícitamente que la variante IQ3_XXS resultó inestable en flujos agénticos por tendencia a bucles, lo que implica que la IQ3_S sí se ha validado en ese escenario.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible.
+- Modo thinking, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Despliegue en una sola GPU de datacenter: el modelo cabe y corre en produccion sobre una AMD Instinct MI210 (64 GB de HBM), lo que lo hace adecuado para organizaciones que no pueden permitirse nodos multi-GPU.
-- Chatbot multimodal con contexto largo: con 163.840 tokens de contexto y soporte de imagen, es util para asistentes que analizan documentos extensos con figuras y capturas.
-- Sistemas agenticos de multiples pasos: los autores lo usan en produccion en workflows agenticos, y descartaron la cuantizacion IQ3_XXS precisamente por inestabilidad en ese escenario, lo que indica que IQ3_S es la variante recomendada para agentes.
-- Inferencia de alto throughput con presupuesto de VRAM ajustado: la combinacion GSQ-RCO + KV cache q8_0 ofrece ~15 % mas de velocidad que la alternativa Q4_K_XL de unsloth a calidad comparable.
-- Procesamiento por lotes de documentos (batch offline): con batch-size 4096 y ubatch-size 2048 en llama.cpp, adecuado para pipelines de ingesta y resumen de documentacion.
-- Experimentacion con decodificacion especulativa MTP: el repositorio incluye la capa nextn lista para draft-mtp, util para investigar aceptacion de drafts en modelos MoE grandes.
+- Despliegue multimodal en una sola GPU de gama profesional: el modelo está validado en producción sobre una AMD Instinct MI210 con llama.cpp, lo que lo hace adecuado para entornos con presupuesto de memoria ajustado (el repo ocupa 142.8 GB, pero la cuantización IQ3_S reducida es la que se ejecuta en esa GPU).
+- Atención al cliente con contexto largo: la configuración de referencia usa 163840 tokens de ventana con caché KV en q8_0 y kv-unified, suficiente para mantener historiales extensos de conversaciones multi-turno con adjuntos de imagen.
+- Asistentes de documentación técnica con imágenes: al aceptar entradas image-text, puede responder preguntas sobre capturas de pantalla, diagramas o documentos escaneados dentro de un pipeline conversacional.
+- Flujos agénticos en producción: el autor descarta IQ3_XXS por bucles en workflows agénticos y mantiene IQ3_S, lo que indica que esta cuantización es la elegida para agentes multi-paso desplegados con llama.cpp.
+- Aceleración de inferencia en entornos con decodificación especulativa: la capa MTP Q4_K_M injertada permite usar draft-mtp con spec-draft-n-max = 1 o 2; con versiones de llama.cpp superiores a 1.0.x, spec-draft-n-max = 2 aporta aproximadamente un 20 % de velocidad extra.
+- Evaluación rápida de modelos en investigación: la cuantización IQ3_S reduce el coste de servir un modelo de la familia GLM-5.3-Flash para pruebas comparativas de calidad frente a cuantizaciones de mayor precisión (Q4_K_M, UD-Q4_K_XL) en un único acelerador.
+- Servicio de chat con endpoints compatibles: el tag endpoints_compatible sugiere integración con APIs compatibles con servidores de inferencia estándar, útil para desplegar el modelo detrás de una capa de API tipo OpenAI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los autores si publican mediciones de velocidad de generacion (llama-benchy, AMD MI210, una GPU, draft_n_max=1), comparando BioDec GSQ-RCO IQ3_S frente a unsloth Q4_K_M:
+La model card no publica resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.). Los únicos datos de rendimiento son mediciones de velocidad con llama-benchy sobre una AMD MI210, comparando esta cuantización GSQ-RCO IQ3_S frente a Unsloth Q4_K_M con draft_n_max = 1:
 
-| ctx len | ctx_tg (t/s) | tg32 (t/s) |
-|---|---|---|
-| 16k | 19,17 / 17,24 = +11,2 % | 20,15 / 17,42 = +15,7 % |
-| 32k | 17,77 / 15,39 = +15,5 % | 16,95 / 14,85 = +14,2 % |
-| 64k | 14,66 / 13,57 = +8,0 % | 14,96 / 12,65 = +18,3 % |
+| Longitud de contexto | ctx_tg (t/s) GSQ-RCO / Unsloth | Mejora | tg32 (t/s) GSQ-RCO / Unsloth | Mejora |
+|---|---|---|---|---|
+| 16k | 19.17 / 17.24 | +11.2 % | 20.15 / 17.42 | +15.7 % |
+| 32k | 17.77 / 15.39 | +15.5 % | 16.95 / 14.85 | +14.2 % |
+| 64k | 14.66 / 13.57 | +8.0 % | 14.96 / 12.65 | +18.3 % |
 
-En global, los autores reportan que el modelo es aproximadamente un 15 % mas rapido que unsloth/GLM-5.3-Flash-GGUF:UD-Q4_K_XL en su configuracion.
+El autor reporta además que el modelo es aproximadamente un 15 % más rápido que unsloth/GLM-5.3-Flash-GGUF:UD-Q4_K_XL en su configuración, y que con versiones de llama.cpp superiores a 1.0.x el uso de spec-draft-n-max = 2 ofrece en torno a un 20 % de velocidad adicional sobre versiones anteriores.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repositorio pesa 142,8 GB; los autores lo ejecutan completo en una unica AMD Instinct MI210 (64 GB HBM2e), lo que implica offload de pesos a memoria del sistema (load-mode = none, split-mode = layer). En configuracion puramente GPU se estimarian ~150 GB o mas con contexto y cache.
-- GPU recomendadas: AMD Instinct MI210 (configuracion validada en produccion); por tamano, serian adecuadas tambien MI250X/MI300X o 2-3 GPU tipo A100/H100 80 GB en split-mode layer.
-- Consumer GPUs: no cabe en una unica GPU de consumo (una RTX 4090 con 24 GB es insuficiente incluso con offload agresivo); es viable en sistemas con gran RAM de sistema (192 GB o mas) usando offload parcial con llama.cpp, con penalizacion de velocidad.
-- Opciones de despliegue: llama.cpp (v0.7.0 o superior, es el runtime validado por los autores); Ollama y LM Studio pueden funcionar al ser GGUF, pero no hay confirmacion; vLLM y TGI no son aplicables directamente al formato GGUF.
-- Rendimiento conocido: 19,17 t/s de procesamiento de contexto y 20,15 t/s de generacion a 16k de contexto en MI210 (ver tabla de benchmarks); a 64k baja a ~14,7-15 t/s.
-- Configuracion recomendada por los autores: cache-type-k/v = q8_0, kv-unified = on, spec-type = draft-mtp con spec-draft-n-max = 1 (valores mayores de draft no aportaron mejora medible).
+- VRAM estimada para inferencia: no disponible con precisión; el tamaño del repo es de 142.8 GB, pero la cuantización IQ3_S ejecutada en producción cabe en una única AMD Instinct MI210 (64 GB de HBM2e), según el autor.
+- GPU recomendadas: AMD Instinct MI210 (validada por el autor). No se dispone de datos para A100, H100 ni otras GPU.
+- GPU de consumo: no disponible; no hay información que confirme que quepa en RTX 4090 u otras tarjetas consumer.
+- Opciones de despliegue: llama.cpp v0.7.0 (versiones superiores a 1.0.x mejoran el coste del drafting MTP). El tag endpoints_compatible indica compatibilidad con servidores de endpoints estándar, pero no se detallan vLLM, TGI ni Ollama.
+- Configuración de referencia del autor: split-mode = layer, ctx-size = 163840, parallel = 1, fit-target = 2048, cache-type-k = q8_0, cache-type-v = q8_0, kv-unified = on, batch-size = 4096, ubatch-size = 2048, spec-type = draft-mtp, spec-draft-n-max = 1, load-mode = none. Con spec-draft-n-max mayor que 1 no observó ventaja medible en su máquina, aunque la aceptación era buena; lo mismo ocurrió con modelos especulativos DFlash2.
+- Latencia y throughput: entre 14.66 y 19.17 t/s en ctx_tg y entre 14.96 y 20.15 t/s en tg32 según longitud de contexto (16k, 32k, 64k) en MI210 con draft_n_max = 1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Cuantizacion | Formato | Velocidad relativa (MI210) | Licencia |
+| Modelo | Cuantización | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BioDec/GLM-5.3-Flash-GSQ-RCO-MTP-GGUF | 320,76 B (MoE) | IQ3_S (GSQ-RCO) + MTP Q4_K_M | GGUF | referencia (+15 % vs unsloth UD-Q4_K_XL) | MIT |
-| unsloth/GLM-5.3-Flash-GGUF (UD-Q4_K_XL) | 320,76 B (MoE) | Q4_K_XL dinamica | GGUF | ~15 % mas lento | no disponible |
-| pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF | 320,76 B (MoE) | IQ3_S / IQ3_XXS (GSQ-RCO) | GGUF | similar (es el modelo base de esta version) | MIT |
-
-Notas: la variante IQ3_XXS de pfeifferj resulto inestable en workflows agenticos (tendencia a bucles), por lo que esta version de BioDec incluye solo IQ3_S. La diferencia clave frente a unsloth es el metodo de cuantizacion (GSQ-RCO frente a cuantizacion dinamica Q4) y el rendimiento, a cambio de un numero de bits medio inferior.
+| BioDec/GLM-5.3-Flash-GSQ-RCO-MTP-GGUF | IQ3_S (GSQ-RCO) + MTP Q4_K_M | 163840 en configuración de producción | +8.0 % a +18.3 % en tg frente a Unsloth Q4_K_M (MI210) | MIT | Hugging Face, 3138 descargas |
+| unsloth/GLM-5.3-Flash-GGUF (Q4_K_M) | Q4_K_M | no disponible | referencia de comparación | no disponible | Hugging Face |
+| unsloth/GLM-5.3-Flash-GGUF (UD-Q4_K_XL) | UD-Q4_K_XL | no disponible | aproximadamente 15 % más lento que esta variante según el autor | no disponible | Hugging Face |
+| pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF | GSQ-RCO IQ3_S (sin MTP injertada) | no disponible | modelo base de esta publicación | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- La variante IQ3_XXS del metodo GSQ-RCO mostro inestabilidad en flujos agenticos (bucles repetitivos); aunque esta version usa IQ3_S, conviene validar el comportamiento en agentes antes de pasar a produccion.
-- La cuantizacion a ~3 bits implica inevitablemente cierta perdida de calidad respecto al modelo base en BF16; no se han publicado evaluaciones cuantitativas de esa degradacion.
-- spec-draft-n_max > 1 no proporciono ventaja medible a los autores pese a buena tasa de aceptacion; no contar con aceleracion especulativa multi-token.
-- Numero de parametros activos, idiomas soportados, capacidades exactas de tool calling y detalles del entrenamiento del modelo base: no disponibles en la informacion proporcionada.
-- Sesgos y riesgo de alucinacion: heredados del modelo base GLM-5.3-Flash; no hay documentacion especifica en esta ficha.
-- Requiere hardware de datacenter o sistemas con mucha RAM para offload; no es un modelo para estaciones de trabajo de consumo tipicas.
-- Licencia MIT: sin restricciones para uso comercial, pero los terminos aplicables del modelo base GLM-5.3-Flash (si difieren de MIT) deben verificarse por el usuario; en la informacion disponible solo consta MIT para este repositorio.
+- La variante IQ3_XXS del mismo pipeline GSQ-RCO resultó inestable en flujos agénticos, con tendencia a entrar en bucles; el autor solo publica IQ3_S por este motivo. Cualquier cuantización más agresiva debe validarse antes de usarla en agentes.
+- La cuantización IQ3_S implica una precisión de 3 bits en el cuerpo del modelo; no hay benchmarks de calidad publicados que cuantifiquen la degradación frente a Q4_K_M o a los pesos originales.
+- No se documentan sesgos conocidos, riesgos de alucinación específicos ni idiomas soportados.
+- La licencia MIT del repositorio aplica a esta publicación; no se especifica si el modelo base pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF o el modelo original de GLM-5.3-Flash tienen condiciones adicionales que puedan afectar al uso comercial.
+- El recuento de parámetros del repositorio no está verificado y no debe usarse para estimar tamaño de pesos ni VRAM.
+- La configuración de producción está validada únicamente en una AMD Instinct MI210 con llama.cpp v0.7.0; el comportamiento en otras GPU o backends no está documentado.
+- La model card no proporciona la longitud de contexto nativa del modelo; los 163840 tokens corresponden a la configuración de llama.cpp del autor, no necesariamente al máximo entrenado.
+- El modelo se distribuye como GGUF, por lo que no es directamente ejecutable en frameworks que requieran safetensors u otros formatos sin conversión.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/BioDec/GLM-5.3-Flash-GSQ-RCO-MTP-GGUF
-- Modelo base (pfeifferj): https://huggingface.co/pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF
-- Capa MTP de origen (unsloth): https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Repositorio Hugging Face: https://huggingface.co/BioDec/GLM-5.3-Flash-GSQ-RCO-MTP-GGUF
+- Modelo base: https://huggingface.co/pfeifferj/GLM-5.3-Flash-GSQ-RCO-GGUF
+- Origen de la capa MTP: https://huggingface.co/unsloth/GLM-5.3-Flash-GGUF
+- Laboratorio de cuantización: https://huggingface.co/ISTA-DASLab
 - Paper GSQ: https://arxiv.org/abs/2604.18556
-- Codigo GSQ: https://github.com/IST-DASLab/GSQ
+- Código GSQ: https://github.com/IST-DASLab/GSQ
 - Paper RCO: https://arxiv.org/abs/2605.00649
-- Codigo RCO: https://github.com/IST-DASLab/RCO
-- ISTA/DASLab en Hugging Face: https://huggingface.co/ISTA-DASLab
+- Código RCO: https://github.com/IST-DASLab/RCO
+- Repositorio del autor: https://github.com/jesdga95/basalt

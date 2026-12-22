@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "shenchao-ai/lerobot_shenchao_model_1221",
+  "slug": "shenchao-ai-lerobot_shenchao_model_1221",
+  "author": "shenchao-ai",
+  "url": "https://huggingface.co/shenchao-ai/lerobot_shenchao_model_1221",
+  "created_at": "2026-12-21T08:46:37.000Z",
+  "updated_at": "2026-12-21T08:53:43.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 18,
+  "trending_score": 0,
+  "parameters": 51668614,
+  "parameters_human": "51.7M",
+  "storage_bytes": 206712896,
+  "storage_human": "207 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

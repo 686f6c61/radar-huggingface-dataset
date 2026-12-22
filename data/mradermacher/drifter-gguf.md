@@ -2,47 +2,46 @@
 
 ## Resumen
 
-`mradermacher/drifter-GGUF` es la version cuantizada en formato GGUF del modelo base `superbird-labs/drifter`, publicada por el usuario mradermacher. El modelo original cuenta con aproximadamente 772,8 millones de parametros y esta orientado a tareas conversacionales en ingles. Esta ficha se centra en la distribucion GGUF, que facilita la ejecucion en hardware de consumo mediante llama.cpp y derivados.
+`mradermacher/drifter-GGUF` es la coleccion de cuantizaciones en formato GGUF del modelo base `superbird-labs/drifter`, publicada por el usuario mradermacher. No se trata de un modelo entrenado desde cero, sino de una conversion y cuantizacion del checkpoint original en transformers a ficheros GGUF listos para su uso con llama.cpp y derivados (Ollama, LM Studio, entre otros). El modelo base cuenta con 772.845.888 parametros (aproximadamente 773 millones), lo que lo situa en la categoria de modelos pequenos orientados a inferencia en hardware modesto.
 
-La relevancia de esta publicacion radica en que ofrece un abanico amplio de cuantizaciones (desde Q2_K hasta f16, pasando por IQ4_XS y Q8_0) junto con ficheros `mmproj` para un componente multimodal, lo que permite desplegar el modelo en equipos con recursos muy limitados. Se trata de una contribucion de cuantizacion estatica, sin versiones ponderadas o imatrix disponibles en el momento de la publicacion.
-
-Dado que la model card del repositorio GGUF no detalla arquitectura, datos de entrenamiento ni licencia, buena parte de los apartados tecnicos se marcan como no disponibles.
+La relevancia de esta publicacion radica en que facilita el despliegue local del modelo en GPU de consumo y CPU mediante una bateria amplia de cuantizaciones (desde Q2_K hasta f16, incluyendo variantes IQ), ademas de ficheros `mmproj` que indican soporte multimodal en el modelo base. El repositorio ocupa 8,0 GB en total y acumula 1.586 descargas. La informacion disponible sobre el modelo base es limitada: no se detallan arquitectura interna, datos de entrenamiento ni benchmarks en la documentacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | no disponible |
-| Parametros totales | 772.845.888 |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Parametros totales | 772.845.888 (aproximadamente 773 M) |
+| Parametros activos | no disponible (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, IQ4_XS, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 |
-| Idiomas soportados | en |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | ingles (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (derivado de transformers) |
+| Formato de pesos | GGUF (cuantizaciones del checkpoint original en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no especifica la arquitectura del modelo base `superbird-labs/drifter`. Los metadatos del Hub indican que el modelo original esta en formato transformers y que la cuantizacion se ha realizado con `convert_type: hf` y `quantize_version: 2`, con `output_tensor_quantised: 1`. No se detallan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion sobre la arquitectura interna del modelo base `superbird-labs/drifter` en la documentacion proporcionada. Los metadatos del Hub indican que el checkpoint original se distribuye con la libreria `transformers`, que el pipeline es conversacional y que existe soporte multimodal evidenciado por la presencia de ficheros `mmproj` (multi-modal projector) en el repositorio de cuantizaciones. El numero de parametros (773 M) sugiere un transformer de escala pequena, pero no se confirma el tipo exacto de arquitectura ni si emplea tecnicas como atencion lineal, SSM o mezcla de expertos.
 
-La presencia de ficheros `mmproj` (multi-modal supplement) sugiere que el modelo base incorpora algun componente multimodal, aunque la model card no describe su naturaleza ni su funcionamiento. Tampoco se documentan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
+Tampoco se detallan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. La model card del repositorio de cuantizacion es una plantilla estandar de mradermacher centrada en el proceso de cuantizacion (version de cuantizacion 2, conversion desde formato HF con `output_tensor_quantised: 1`), sin informacion tecnica adicional sobre el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun los tags `conversational` y el campo `language: en`.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
-- Posible soporte multimodal, inferido de la existencia de ficheros `mmproj-Q8_0` y `mmproj-f16` en el repositorio, aunque no se detalla que modalidad cubre.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de pensamiento (etiquetas think).
-- Capacidades multilingues: solo ingles declarado.
+- Generacion de texto conversacional en ingles, segun el pipeline declarado (`conversational`) y la etiqueta `endpoints_compatible`.
+- Capacidad multimodal probable: el repositorio incluye ficheros `mmproj` (proyector multimodal) en cuantizaciones Q8_0 y f16, lo que indica que el modelo base puede procesar entradas visuales junto con texto. No se especifica el tipo exacto de modalidad (imagen, video, etc.).
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
+- No se documenta modo de razonamiento explicito ni etiquetas think.
+- Capacidades multilingues limitadas al ingles segun la etiqueta `language: en`.
+- No se documenta soporte de agentes ni de audio.
 
 ## Casos de uso
 
-- Prototipado local de chatbots en ingles: al ser un modelo de ~773 M de parametros con cuantizaciones desde 0,5 GB, permite levantar un asistente conversacional en un portatil sin GPU dedicada mediante llama.cpp u Ollama.
-- Evaluacion de modelos pequenos en pipelines de investigacion: util para comparar el impacto de distintas cuantizaciones (Q2_K frente a Q8_0) sobre la calidad de las respuestas en tareas conversacionales.
-- Integracion en aplicaciones de escritorio con recursos limitados: el tamano reducido de las cuantizaciones Q4_K_M (0,6 GB) facilita empaquetar el modelo dentro de herramientas de escritorio que requieran inferencia offline.
-- Pruebas de concepto con componente multimodal: los ficheros `mmproj` permiten experimentar con entrada multimodal en entornos donde no se dispone de GPU de gran capacidad, aunque la modalidad concreta no esta documentada.
-- Servicio de generacion de texto de baja latencia en CPU: con cuantizaciones Q4_K_S o Q4_K_M marcadas como "fast, recommended", el modelo es adecuado para tareas de generacion breve en entornos sin acelerador.
-- Base para fine-tuning o destilacion: al estar disponible en formato GGUF y derivar de un modelo transformers, puede servir como referencia para experimentos de ajuste en dominios concretos en ingles.
+- Inferencia local en equipos de consumo: con cuantizaciones Q4_K_M o Q5_K_M de aproximadamente 0,6-0,7 GB, el modelo puede ejecutarse en CPU o en GPU integradas y dedicadas de gama baja mediante llama.cpp u Ollama, lo que lo hace adecuado para prototipos y pruebas sin infraestructura en la nube.
+- Asistentes conversacionales ligeros en ingles: el pipeline conversacional y el tamano reducido permiten desplegar un chatbot basico en entornos con recursos limitados, como aplicaciones de escritorio o dispositivos edge.
+- Procesamiento multimodal en local: los ficheros `mmproj` habilitan el uso de entradas visuales en llama.cpp, util para tareas de descripcion de imagenes o preguntas sobre imagenes en entornos sin conexion.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion mas dos proyectores multimodales, lo que permite medir el impacto de la cuantizacion en calidad y velocidad sobre un mismo modelo base.
+- Integracion en pipelines de CI para pruebas de regresion: al ser un modelo pequeno y con endpoints compatibles, puede usarse como modelo de prueba en tests automatizados de aplicaciones de IA generativa.
+- Educacion e investigacion: su tamano (773 M) y la disponibilidad de cuantizaciones f16 y Q8_0 lo convierten en un sujeto manejable para estudiar el efecto de la cuantizacion en modelos conversacionales y multimodales.
 
 ## Benchmarks y rendimiento
 
@@ -50,39 +49,43 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 1,7 GB (f16) solo para los pesos; hay que sumar la memoria del contexto y, en su caso, el fichero `mmproj` (0,2-0,3 GB).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM puede ejecutar las cuantizaciones Q4_K_M o Q8_0; para f16 se recomienda al menos 3-4 GB. No se requieren A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna (GTX 1650, RTX 3060, RTX 4090, etc.) e incluso en CPU.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los tags `endpoints_compatible` sugieren compatibilidad con endpoints de inferencia.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 0,9 GB (Q8_0) para los pesos cuantizados; aproximadamente 1,7 GB para f16. A esto se suma el overhead de contexto KV cache, no cuantificado en la documentacion.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM puede ejecutar las cuantizaciones mas pequenas; RTX 3060, RTX 4060 o superiores ofrecen margen amplio. En gama profesional, A100 o H100 son innecesarias para este tamano.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU dedicada moderna (incluso integradas con memoria compartida) y en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con la API de llama.cpp. Para el checkpoint original en transformers, vLLM o TGI serian opciones, aunque no se documenta su soporte para este modelo concreto.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| mradermacher/drifter-GGUF | 772,8 M | no disponible | no disponible | GGUF | Cuantizaciones multiples, posible multimodal |
-| superbird-labs/drifter | 772,8 M | no disponible | no disponible | transformers | Modelo base original |
-| Alternativas de ~700 M-1 B en GGUF | no disponible | no disponible | no disponible | GGUF | No se dispone de datos comparativos en la informacion proporcionada |
+No se dispone de datos de rendimiento del modelo base ni de especificaciones detalladas (contexto, arquitectura, licencia) que permitan una comparativa rigurosa. A continuacion se ofrece una comparativa estructural basada unicamente en el tamano y la disponibilidad en GGUF:
 
-No se dispone de informacion suficiente para establecer una comparativa cuantitativa con modelos de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
+|---|---|---|---|---|
+| mradermacher/drifter-GGUF | 773 M | no disponible | no disponible | Si |
+| Qwen2.5-0.5B (cuantizado) | 494 M | 32.768 tokens | Apache 2.0 | Si |
+| Llama 3.2 1B (cuantizado) | 1.240 M | 128.000 tokens | Llama 3.2 Community | Si |
+| SmolLM2-1.7B (cuantizado) | 1.700 M | 8.192 tokens | Apache 2.0 | Si |
+
+La comparativa de rendimiento no esta disponible; los datos de contexto y licencia de los modelos alternativos son orientativos y no provienen de la informacion proporcionada en esta ficha.
 
 ## Limitaciones y advertencias
 
-- Solo se declara soporte de ingles; el rendimiento en castellano no esta garantizado ni documentado.
-- La licencia no esta especificada en la model card, por lo que no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base `superbird-labs/drifter` antes de usarlo en produccion.
-- No se han publicado benchmarks, por lo que no hay evidencia cuantitativa de calidad ni de riesgo de alucinacion.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality".
-- No hay cuantizaciones ponderadas o imatrix disponibles en el momento de la publicacion, lo que puede limitar la calidad respecto a versiones futuras.
-- La arquitectura, el contexto maximo y los datos de entrenamiento son desconocidos, lo que dificulta evaluar su idoneidad para tareas de razonamiento complejo o contextos largos.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido. Es imprescindible consultar la licencia del modelo base `superbird-labs/drifter` antes de cualquier despliegue en produccion.
+- Solo ingles: el modelo no esta entrenado ni evaluado para castellano u otros idiomas, segun la etiqueta `language: en`.
+- Riesgo de alulcinacion: al no haber benchmarks ni documentacion sobre el entrenamiento, no se puede evaluar la fiabilidad factual del modelo; en un modelo de 773 M el riesgo de alucinacion es estructuralmente alto.
+- Contexto desconocido: no se especifica la longitud de contexto, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Cuantizaciones de baja calidad: las variantes Q2_K y Q3_K pueden degradar notablemente la calidad; la propia model card recomienda Q4_K_S, Q4_K_M y Q8_0 como opciones equilibradas o de mayor calidad.
+- Sin garantias de soporte: el repositorio es una cuantizacion de terceros (mradermacher) y no cuenta con soporte oficial del autor del modelo base.
+- Ausencia de datos de entrenamiento: no se conocen la composicion del dataset ni posibles sesgos heredados, lo que dificulta evaluar riesgos de contenido.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/drifter-GGUF
 - Modelo base: https://huggingface.co/superbird-labs/drifter
-- Pagina de descargas del autor: https://hf.tst.eu/model#drifter-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Guia de uso de GGUF (referencia TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa del autor: https://www.nethype.de/
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/drifter-i1-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#drifter-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor de las cuantizaciones: https://www.nethype.de/

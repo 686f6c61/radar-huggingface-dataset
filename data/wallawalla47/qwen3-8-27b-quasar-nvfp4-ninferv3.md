@@ -2,107 +2,93 @@
 
 ## Resumen
 
-Qwen3.8-27B-Quasar-NVFP4-NInferV3 es un artefacto de inferencia en formato propietario `.ninfer` (NInfer V3) derivado del checkpoint cuantizado QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4, publicado por el usuario wallawalla47. No es un modelo entrenado desde cero, sino un empaquetado optimizado para los motores Infernix y NInfer que integra los pesos NVFP4 del modelo base de forma bit-exacta y añade dos componentes de decodificación especulativa: un modelo borrador DFlash2 y una cabeza de propuesta indexada de 131.072 filas.
+Qwen3.8-27B-Quasar-NVFP4-NInferV3 es un artefacto de inferencia en formato `.ninfer` (NInfer V3) derivado del checkpoint QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4, publicado por el usuario wallawalla47. Se trata de un empaquetado listo para ejecutar, sin paso de conversión en carga, pensado para los motores Infernix (recomendado) y NInfer sobre GPU NVIDIA RTX 50 (sm_120a, construido y ajustado en una RTX 5090).
 
-El modelo subyacente pertenece a la familia Qwen3.5/Qwen3.8 y emplea una arquitectura híbrida de 64 capas que combina Gated Delta-Net (atención lineal) con atención completa cada cuatro capas, dimensión oculta de 5120 y un vocabulario de 248.320 tokens. Incluye una torre de visión (qwen3_5_vision, profundidad 27) para entrada de imagen y vídeo, un módulo MTP (multi-token prediction) para decodificación especulativa y una ventana de contexto nativa de 262.144 tokens.
+El modelo subyacente es un backbone híbrido de la familia Qwen3.5 de 64 capas (atención lineal Gated Delta-Net combinada con atención completa cada cuarta capa), dimensión oculta 5120, vocabulario de 248.320 tokens y contexto nativo de 262.144 tokens. Incluye torre de visión (qwen3_5_vision, profundidad 27) para entrada de imagen y vídeo, y un componente MTP para decodificación especulativa. Los pesos cuantizados NVFP4 (W4A4) se importan bit a bit desde el checkpoint QAT, por lo que la calidad del modelo base se preserva por construcción.
 
-Su relevancia práctica es acotada pero clara: ofrece un despliegue listo para ejecutar sin paso de conversión en GPUs NVIDIA Blackwell (sm_120a, probado en RTX 5090), con pesos de aproximadamente 20 GB en VRAM y licencia Apache 2.0. Está pensado para desarrolladores que quieran servir un modelo multimodal de 27B con razonamiento, visión y contexto largo sobre hardware de consumo de gama alta.
+Su relevancia radica en combinar cuantización FP4 entrenada con QAT y dos mecanismos de decodificación especulativa adicionales (modelo borrador DFlash2 e índice de propuestas de 131.072 filas), lo que permite servir un modelo multimodal de 27B en aproximadamente 20 GB de VRAM de una GPU de consumo de gama alta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 64 capas con Gated Delta-Net (atención lineal) + atención completa cada 4 capas; torre de visión qwen3_5_vision (profundidad 27); módulo MTP |
+| Arquitectura | Híbrida transformer: 64 capas con Gated Delta-Net (atención lineal) y atención completa cada 4 capas; torre de visión qwen3_5_vision (profundidad 27); componente MTP; borrador DFlash2 de 5 capas con atención deslizante (ventana 2048) |
 | Parametros totales | 27B (según denominación del modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262.144 tokens nativos |
-| Tipos de cuantizacion | NVFP4 (W4A4), Q8 agrupado (q8_g32_fp16), Q4 agrupado (q4_g64_fp16), BF16, FP32, INT32 |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | `.ninfer` (NInfer V3, archivo único); origen en compressed-tensors `nvfp4-pack` |
-| Dimensión oculta | 5120 |
-| Vocabulario | 248.320 tokens |
-| Tamaño del repositorio | 21,6 GB |
-| Hardware objetivo | NVIDIA RTX 50-series (sm_120a), construido y ajustado en RTX 5090 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 262.144 tokens (nativo) |
+| Tipos de cuantizacion | NVFP4 (W4A4, 256 objetos), Q8 agrupado (q8_g32_fp16, 6 objetos), Q4 agrupado (q4_g64_fp16, 1 objeto), BF16 (646 objetos), FP32 (96 objetos), INT32 (tabla de índices) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.ninfer` (NInfer V3, archivo único), 21,6 GB en el repositorio |
 
 ## Arquitectura y entrenamiento
 
-La columna vertebral textual es una arquitectura híbrida de la familia Qwen3.5: 64 capas que alternan Gated Delta-Net (atención lineal con estado recurrente) con atención completa cada cuarta capa, dimensión oculta de 5120 y vocabulario de 248.320 entradas. Sobre esa base se añaden una torre de visión para entrada image-text-to-text, un módulo MTP (multi-token prediction) para decodificación especulativa y, en este artefacto concreto, un modelo borrador DFlash2 de 5 capas con atención deslizante (ventana 2048, selector de rango 256 con top-16) y una cabeza de propuesta indexada de 131.072 filas extraída de la cabeza de salida del modelo base.
+El backbone sigue la arquitectura de la familia Qwen3.5: 64 capas que alternan proyecciones de atención lineal Gated Delta-Net con capas de atención completa cada cuarta capa, dimensión oculta 5120 y vocabulario de 248.320 tokens. La torre de visión tiene profundidad 27 y procesa imagen y vídeo. El componente MTP (multi-token prediction) permite decodificación especulativa nativa, complementado por el borrador DFlash2 de 5 capas con atención deslizante de ventana 2048 y selector de rango 256 con top-16.
 
-El entrenamiento original corresponde al checkpoint QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4, que aplica quantization-aware training sobre pesos NVFP4. Este artefacto no reentrena: importa los 256 objetos NVFP4 del modelo base de forma bit-exacta (`import_encoded`), sin round-trip de recuantización, de modo que la calidad del modelo base se preserva por construcción. Las únicas modificaciones son la recuantización BF16 → Q8 de la capa MTP y del `lm_head` compartido (requisito del operador fusionado del motor, con n=1024) y el upcast de las proyecciones a/b de GDN de NVFP4 a BF16, necesario porque el layout NVFP4 v3 exige tiles de 128 filas y estas tensiones tienen 48 filas. No se detalla en la información disponible la composición del dataset de entrenamiento ni si hubo RLHF o DPO.
+El entrenamiento del modelo base incluye cuantización consciente del entrenamiento (QAT) en formato NVFP4 con empaquetado `nvfp4-pack` de compressed-tensors. En este artefacto, los 256 objetos NVFP4 se importan en su forma codificada original sin recuantización, de modo que los pesos FP4 entrenados y sus escalas de bloque se conservan bit a bit y se deconvierten en tiempo de ejecución contra las escalas almacenadas, con cuantización de activaciones dentro del kernel (W4A4). Las únicas recuantizaciones reales son el paso BF16 a Q8 de la capa MTP y del `lm_head` compartido (requisito del operador fusionado del motor) y la conversión de las proyecciones GDN a/b de NVFP4 a BF16, que es un upcast sin pérdida porque esas tensores de 48 filas no cumplen el diseño de teselas de 128 filas del layout NVFP4 v3. No se dispone de datos sobre el número de tokens de entrenamiento, composición del dataset ni métodos de alineación (RLHF/DPO).
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo "thinking" explícito según las etiquetas del modelo.
-- Procesamiento multimodal image-text-to-text: entrada de imágenes y vídeo mediante la torre de visión integrada.
-- Generación de código y matemáticas (capacidades inferidas de la familia Qwen3.5 y de las etiquetas `agentic` y `reasoning`).
-- Soporte de flujos agénticos y razonamiento multi-paso.
-- Contexto largo de hasta 262.144 tokens, adecuado para documentos extensos y repositorios de código.
-- Decodificación especulativa mediante tres mecanismos: MTP, borrador DFlash2 (`--spec dflash2`) y cabeza de propuesta indexada (`--lm-head-draft`).
-- Capacidades multilingües: no disponible en detalle.
-- Tool calling / function calling: no se documenta explícitamente en la información disponible.
+- Generación de texto y razonamiento multimodal (pipeline `image-text-to-text`).
+- Procesamiento de imagen y vídeo mediante la torre de visión integrada.
+- Modo de razonamiento con etiquetas think (según las etiquetas del repositorio: reasoning, thinking).
+- Contexto largo de hasta 262.144 tokens, apto para tareas agénticas.
+- Decodificación especulativa mediante MTP, borrador DFlash2 (`--spec dflash2`) y cabeza de propuestas indexada (`--lm-head-draft`).
+- Capacidad agéntica y de código (según etiquetas del repositorio: agentic).
+- Soporte multilingüe: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente de código en local sobre RTX 5090: el modelo puede ejecutarse con `infernix-serve` apuntando al archivo `.ninfer` sin conversión previa, sirviendo autocompletado y generación de parches con decodificación especulativa DFlash2 para reducir latencia por token.
-- Análisis de repositorios completos: con 262.144 tokens de contexto, permite cargar grandes volúmenes de código o documentación en una sola ventana y responder preguntas transversales sobre la base de código.
-- Procesamiento de documentos con imágenes: la torre de visión permite extraer información de capturas, diagramas o páginas escaneadas junto con el texto, útil en pipelines de digitalización y extracción estructurada.
-- Agentes autónomos multi-paso: las etiquetas `agentic` y el soporte MTP lo orientan a bucles de razonamiento encadenado; Infernix reporta un 90 % de tokens de prompt servidos desde caché de prefijo en una repetición de codificación agéntica, lo que abarata las conversaciones largas con historial repetido.
-- Servicio de chat con contexto largo en hardware de consumo: los ~20 GB de pesos en NVFP4 caben en una RTX 5090, permitiendo desplegar un modelo de 27B multimodal sin GPU de centro de datos.
-- Evaluación comparativa de motores de inferencia: al funcionar con Infernix, NInfer y ninfer-custom, sirve como banco de pruebas para medir velocidad de prefill (reportada 1,3-1,5× más rápida en Infernix) y tiempo hasta el primer token.
-- Prototipado de investigación en cuantización: el informe de conversión por tensor incluido permite estudiar el impacto de NVFP4 W4A4 frente a Q8 y BF16 en un modelo híbrido real.
+- Asistente de programación agéntico en local: el modelo puede ejecutarse en una RTX 5090 con ~20 GB de VRAM y, según el autor, en una reproducción de programación agéntica el motor Infernix sirvió el 90 % de los tokens de prompt desde su caché de prefijo y alcanzó el primer token en aproximadamente la mitad del tiempo medio de NInfer, lo que lo hace adecuado para bucles de edición de código con contexto largo.
+- Análisis de documentos extensos: con 262.144 tokens de contexto nativo, puede ingerir informes, expedientes o bases de código completas en una sola pasada sin fragmentación agresiva.
+- Atención al cliente multimodal: al aceptar imagen y texto, puede atender consultas que incluyan capturas, facturas o fotografías de producto dentro de conversaciones multi-turno largas.
+- Procesamiento de vídeo e imagen en pipelines de inspección: la torre de visión de profundidad 27 permite clasificar o describir contenido visual en flujos automatizados ejecutados en hardware local.
+- Generación aumentada por recuperación (RAG) de baja latencia: la caché de prefijo del motor Infernix, con un 90 % de acierto en tokens de prompt en el escenario medido por el autor, reduce el coste de reenviar contextos largos repetidos.
+- Servicio de inferencia en estación de trabajo: el artefacto de archivo único `.ninfer` elimina la conversión al cargar; basta con apuntar `infernix-serve` o `ninfer-serve` al archivo, lo que simplifica el despliegue en entornos de desarrollo con GPU RTX 50.
+- Decodificación especulativa para cargas interactivas: los caminos `--spec dflash2` y `--lm-head-draft` están pensados para reducir la latencia de generación en tareas de copia intensiva de tokens.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. Los únicos datos de rendimiento proporcionados son de motor, medidos sobre el artefacto oficial de 27B de NInfer:
-
-| Métrica | Resultado reportado |
-|---|---|
-| Tokens de prompt servidos desde caché de prefijo (replay agéntico de codificación) | 90 % |
-| Tiempo hasta el primer token (Infernix vs. NInfer) | Aproximadamente la mitad del promedio de NInfer |
-| Velocidad de prefill de prompts largos | 1,3-1,5× más rápida que NInfer |
-| VRAM ocupada por los pesos | ~20 GB |
+No se han publicado resultados de benchmarks en la información disponible. El autor sí reporta mediciones comparativas de motor (Infernix frente a NInfer sobre el artefacto oficial de 27B): 90 % de tokens de prompt servidos desde caché de prefijo en una reproducción de programación agéntica, primer token en aproximadamente la mitad del tiempo medio de NInfer y prefill de prompts largos entre 1,3 y 1,5 veces más rápido, con la misma calidad. No se proporcionan cifras de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 20 GB solo para pesos; el repositorio completo ocupa 21,6 GB, por lo que conviene prever 22-24 GB de VRAM para el archivo y estados de ejecución.
-- GPU objetivo: NVIDIA RTX 50-series con sm_120a (Blackwell). Construido y ajustado en RTX 5090.
-- No es compatible con GPUs anteriores a Blackwell para las rutas NVFP4, según la información disponible.
-- Cabe en GPU de consumo de gama alta: RTX 5090 (32 GB) es el caso de referencia. No se documenta funcionamiento en GPUs con menos VRAM.
-- Motores de despliegue: Infernix (recomendado, con ejecutables precompilados para Windows en su página de releases), NInfer y ninfer-custom.
-- No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI; el formato `.ninfer` es específico de estos motores.
-- Latencia y throughput: solo se reportan comparativas relativas entre motores (véase la sección anterior); no hay cifras absolutas de tokens por segundo.
+- VRAM estimada: aproximadamente 20 GB para los pesos; se requiere margen adicional para caché KV y activaciones.
+- GPU requerida: NVIDIA RTX 50 (arquitectura Blackwell, sm_120a), construido y ajustado en una RTX 5090. Los kernels NVFP4 W4A4 dependen de esa generación.
+- Cabe en GPU de consumo: sí, en RTX 5090 (y presumiblemente en otras RTX 50 con VRAM suficiente); no es compatible con generaciones anteriores por la falta de soporte NVFP4.
+- Opciones de despliegue: Infernix (recomendado, con ejecutables precompilados para Windows en su página de releases), NInfer y ninfer-custom. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no se publican cifras absolutas; solo las comparativas relativas de motor indicadas en la sección de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Formato / despliegue |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-Quasar-NVFP4-NInferV3 | 27B | 262.144 | Texto + visión | Apache 2.0 | `.ninfer`, solo Infernix/NInfer, GPU Blackwell |
-| QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4 (base) | 27B | 262.144 (heredado) | Texto + visión | Apache 2.0 (según base) | compressed-tensors `nvfp4-pack`; requiere conversión o motor compatible |
-| Artefacto oficial NInfer de 27B | 27B | no disponible | Texto | no disponible | `.ninfer`; sirve de referencia de rendimiento en la model card |
+| Qwen3.8-27B-Quasar-NVFP4-NInferV3 | 27B | 262.144 | NVFP4 W4A4 + Q8/Q4/BF16 mixto | Apache-2.0 | Hugging Face, formato `.ninfer` |
+| QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4 (modelo base) | 27B | No disponible | NVFP4 (compressed-tensors `nvfp4-pack`) | No disponible | Hugging Face |
+| Artefacto oficial NInfer de 27B | 27B | No disponible | NVFP4 | No disponible | Referenciado por el autor (id `3aec71e9…`) |
 
-No se dispone de datos de benchmarks que permitan comparar calidad entre estas variantes; la comparación se limita a formato, licencia y compatibilidad de motor.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Dependencia total del ecosistema Infernix/NInfer: el formato `.ninfer` no es portable a vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y crea riesgo de mantenimiento ligado a proyectos de un solo autor.
-- Compatibilidad de hardware restringida a GPUs NVIDIA Blackwell (sm_120a); no se documenta funcionamiento en Ampere, Ada ni en GPUs de otros fabricantes.
-- El modelo base es un checkpoint de terceros (QUASAR-QAT); la calidad final depende de ese entrenamiento, no verificable con benchmarks publicados en esta ficha.
-- Riesgo de alucinación inherente a los modelos de lenguaje de 27B; no se documentan evaluaciones de factualidad ni de sesgos.
-- Idiomas soportados no especificados: no hay garantía documentada de rendimiento en castellano ni en otras lenguas distintas del inglés o chino.
-- Tool calling y function calling no están documentados explícitamente; conviene validarlos antes de usarlos en producción.
-- Aunque la licencia es Apache 2.0, deben verificarse las condiciones del modelo base y de los componentes grafted (DFlash2 del artefacto oficial de NInfer) antes de un uso comercial.
-- Las cifras de rendimiento de la model card son mediciones del autor sobre su propio motor y su propio artefacto de referencia; no son comparaciones independientes.
-- El repositorio tiene 1 like y procede de un autor individual; no hay garantía de soporte, mantenimiento ni auditoría de seguridad.
+- Requiere GPU NVIDIA RTX 50 (sm_120a); no funciona en GPU anteriores ni en hardware no NVIDIA.
+- El formato `.ninfer` solo es consumible por Infernix, NInfer o ninfer-custom; no hay pesos en safetensors ni GGUF en este repositorio.
+- El artefacto es una conversión de terceros (wallawalla47) del checkpoint QUASAR-QAT; no es una publicación oficial de Qwen.
+- La capa MTP y el `lm_head` compartido se recuantizan a Q8 por requisito del operador del motor, lo que introduce una diferencia respecto al checkpoint base.
+- Las proyecciones GDN a/b se almacenan en BF16 en lugar de NVFP4 por restricciones del layout de teselas.
+- Idiomas soportados no documentados en el repositorio.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
+- Aunque la licencia declarada es Apache-2.0, conviene verificar las condiciones del modelo base QUASAR-QAT antes de uso comercial en producción.
+- El rendimiento reportado (caché de prefijo, tiempos de primer token) procede de mediciones del autor y no de una evaluación independiente.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-27B-Quasar-NVFP4-NInferV3
+- Repositorio en Hugging Face: https://huggingface.co/wallawalla47/Qwen3.8-27B-Quasar-NVFP4-NInferV3
 - Modelo base: https://huggingface.co/QUASAR-QAT/Qwen3.8-27B-QUASAR-NVFP4
-- Motor Infernix (recomendado): https://github.com/Wallawalla47/Infernix
-- Benchmarks de Infernix frente a NInfer: https://github.com/Wallawalla47/Infernix#qwen38-27b-infernix-vs-ninfer
+- Motor Infernix: https://github.com/Wallawalla47/Infernix
 - Motor NInfer: https://github.com/Neroued/ninfer
-- Fork ninfer-custom: https://github.com/Wallawalla47/ninfer-custom
-- Script de conversión: https://github.com/Wallawalla47/ninfer-custom/blob/master/tools/convert/quasar_nvfp4.py
-- Rama master de ninfer-custom: https://github.com/Wallawalla47/ninfer-custom/tree/master
-- Paper referenciado (arXiv:2608.13966): https://arxiv.org/abs/2608.13966
+- Fork ninfer-custom y script de conversión: https://github.com/Wallawalla47/ninfer-custom/blob/master/tools/convert/quasar_nvfp4.py
+- Benchmarks Infernix frente a NInfer: https://github.com/Wallawalla47/Infernix#qwen38-27b-infernix-vs-ninfer
+- Página de releases de Infernix: https://github.com/Wallawalla47/Infernix/releases
+- Paper referenciado en las etiquetas: arXiv:2608.13966

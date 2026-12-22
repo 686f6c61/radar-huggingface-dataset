@@ -2,110 +2,127 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Megazord-Nano-EXL3 es una cuantizacion agresiva del modelo multimodal Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token. La ficha la publica el usuario thundron y se distribuye en formato EXL3 `mul1` para la libreria exllamav3, con un tamano de repositorio de 19,9 GB.
+Qwen4-35B-A3B-Megazord-Nano-EXL3 es una cuantizacion mixta de precision mixta (mixed-bitrate) del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario thundron. Utiliza el formato EXL3 con trellis `mul1` y cuantizacion Hessian LDLQ sobre los pesos del backbone, junto con una tabla PLE externa de 3.0 bits por peso (`.hple`) que se transmite por streaming desde NVMe. El resultado es un checkpoint de 19.9 GB en disco que reduce la memoria activa de 114 GB en BF16 a 11.0 GB, manteniendo intactos los 256/256 expertos y las 40/40 capas del modelo base.
 
-El objetivo de esta variante es reducir la huella activa de inferencia de los 114 GB en BF16 del modelo original hasta unos 11,0 GB (10,27 GiB) de backbone activo, manteniendo intactos los 256/256 expertos y las 40/40 capas. Para ello combina cuantizacion EXL3 de 4,0 bpw en el tronco denso, asignacion mixta `HERO+w2` de 1,84 bpw promedio en los expertos enrutados, una tabla PLE externa comprimida con HayateQuant a 3,0 bpw (8,00 GB en disco, 0 GB en RAM residente) y los pesos de vision/video en BF16 sin tocar (893,2 MB).
+El modelo resuelve el problema de ejecutar un MoE multimodal de gran tamano en hardware con memoria limitada: GPUs de 16 GB de VRAM, sistemas Apple Silicon con memoria unificada o iGPUs AMD Strix mediante Vulkan. La cuantizacion preserva los pesos de vision y video en BF16 sin tocar (`vision.safetensors`, 893.2 MB), de modo que las capacidades multimodales se mantienen en paridad con el modelo oficial.
 
-Es relevante ahora porque permite ejecutar un modelo MoE multimodal de 35B en equipos de 12-16 GB de VRAM o memoria unificada (Apple Silicon, Strix Halo, GPUs NVIDIA/AMD/Intel), con soporte declarado para Metal, Vulkan nativo (Zig) y CUDA/ExLlamaV3, lo que amplia drasticamente el rango de hardware capaz de servir el modelo en local.
+Su relevancia actual radica en que demuestra que es posible comprimir un MoE de 35B parametros totales y 3B activos hasta 11 GB de RAM activa con una perdida de perplejidad del 18.30% en WikiText-2 y una caida moderada en benchmarks de codigo y matematicas, ejecutandose de forma nativa con el motor `zord-engine` escrito en Zig.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) multimodal (texto + vision + video) |
+| Arquitectura | MoE (mixture of experts) multimodal con backbone transformer y ViT para vision/video; cuantizacion EXL3 trellis + LDLQ |
 | Parametros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parametros activos | 3B (aproximado, segun el sufijo A3B del modelo base) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 `mul1`: 4,0 bpw en tronco denso; 1,84 bpw promedio en expertos enrutados (16x3,0 bpw HERO + 32x2,5 bpw + 48x2,0 bpw + 160x1,5 bpw); PLE externa HayateQuant 3,0 bpw; vision/video en BF16 sin cuantizar |
+| Parametros activos | 3B (A3B) |
+| Longitud de contexto | no disponible (la model card menciona soporte de 32k-64k en GPUs de 16 GB VRAM, sin cifra oficial del modelo base) |
+| Tipos de cuantizacion | EXL3 mixed-bitrate: 4.0 bpw dense, 1.84 bpw routed (3.0/2.5/2.0/1.5), PLE externo a 3.0 bpw (`.hple`), vision/video en BF16 sin cuantizar |
 | Idiomas soportados | en, zh, ru, it, fr |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (EXL3 `mul1`) + `.hple` (PLE externa HayateQuant) + `vision.safetensors` (BF16) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | trellis / EXL3 con layout `routed_L*` + `.hple` externo; `vision.safetensors` en BF16 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE multimodal con 40 capas y 256 expertos enrutados por capa, mas un modulo de vision/video (`model.visual.*`) con 333 tensores ViT. Esta variante no reentrena el modelo: es una cuantizacion post-entrenamiento construida localmente con `zord-engine`, un cuantizador propio que implementa Viterbi Trellis EXL3 `mul1` junto con Hessian LDLQ.
+El checkpoint es una cuantizacion del modelo base Qwen/Qwen4-35B-A3B, no un entrenamiento desde cero. El backbone aplica cuantizacion Hessian LDLQ de 4 dominios con entrada compartida sobre `gate_up_proj`, cuantizacion trellis con transformada de Hadamard sobre `down_proj`, y mantiene en BF16 completo las normas, embeddings, routers y pesos de hiperconexion. La tabla PLE (41 GB en BF16) se comprime 5.12x mediante HayateQuant hasta 8.00 GB y se almacena en un fichero externo `.hple` que se transmite directamente desde NVMe sin ocupar RAM residente.
 
-El esquema de cuantizacion es mixto y por bloques. El tronco denso (`dense.safetensors`, 3,55 GB) empaqueta 250 proyecciones lineales grandes a 4,0 bpw EXL3 `mul1`, con un SQNR medio declarado de 22,24 dB; embeddings, `lm_head`, normas, routers y pesos de Hyper-Connection se mantienen en BF16. Los expertos enrutados (`routed_L00..39.safetensors`, 7,48 GB) usan asignacion `HERO+w2` Mixed-Bitrate con 16 expertos a 3,0 bpw, 32 a 2,5 bpw, 48 a 2,0 bpw y 160 a 1,5 bpw, calibrados con Hessian LDLQ compartido sobre `gate_up_proj` y Hadamard sobre `down_proj`. La tabla PLE de la capa 1 (40,96 GB en el original) se comprime 5,12x con HayateQuant a 3,0 bpw en un fichero `.hple` de 8,00 GB que se lee bajo demanda con `os.pread` y decodificacion SIMD en Zig, sin ocupar RAM residente.
+El checkpoint conserva los 256 expertos y las 40 capas del modelo original. Los pesos de vision y video se mantienen en BF16 sin modificar en `vision.safetensors` (893.2 MB), lo que permite mantener paridad multimodal con el modelo oficial. La ejecucion nativa requiere el motor `zord-engine` (Zig), con soporte para Apple Silicon Metal y Vulkan multiplataforma (probado en macOS, Linux AMD RDNA 3.5 / Strix y Windows). En GPUs NVIDIA/AMD se usa `zord-engine --backend vulkan`.
 
 ## Capacidades
 
-- Generacion de texto en cinco idiomas declarados: ingles, chino, ruso, italiano y frances.
-- Razonamiento y modo de pensamiento (etiquetas think), segun los tags del modelo.
-- Generacion de codigo, con resultados declarados de 79,27% Pass@1 en HumanEval+.
-- Matematicas, con 93,0% de acierto declarado en GSM8K.
-- Tool calling y function calling (tag `tool-calling`).
-- Capacidades multimodales: comprension de imagen y de video multi-frame (pipeline `image-text-to-text`, tags `vision` y `video`).
-- Soporte de agentes y razonamiento multi-paso (tag `reasoning`).
-- Ejecucion en Apple Silicon Metal, Vulkan nativo (Zig) y CUDA/ExLlamaV3.
+- Generacion de texto conversacional multi-turno.
+- Razonamiento y modo de pensamiento (etiquetas think, segun los tags del modelo).
+- Generacion de codigo y resolucion de problemas matematicos.
+- Capacidades multimodales: comprension de imagen y video (image-text-to-text), con ViT en BF16.
+- Soporte de tool calling y function calling.
+- Soporte de agentes y razonamiento multi-paso.
+- Capacidades multilingues en ingles, chino, ruso, italiano y frances.
+- Decodificacion especulativa SAM (Speculative Acceptance Matching) en `zord-engine`.
+- Streaming de la tabla PLE desde NVMe para reducir la huella de memoria.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada en local: el modelo puede gestionar conversaciones multi-turno con tool calling para consultar sistemas internos, desplegado en un equipo de 16 GB de memoria unificada sin depender de la nube.
-- Generacion de codigo en produccion: con 79,27% Pass@1 en HumanEval+ y soporte de function calling, puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar pruebas unitarias en un servidor con GPU de 16 GB.
-- Analisis de documentos con OCR y tablas: el modulo de vision en BF16 sin cuantizar permite extraer texto de capturas, leer graficos y tablas, util en flujos de digitalizacion de facturas o informes.
-- Procesado de video multi-frame: las tareas de movimiento, secuencia y conteo declaradas al 100% en la comparativa permiten resumir clips cortos o detectar eventos en grabaciones de vigilancia o deportivas.
-- Asistente de razonamiento matematico: con 93,0% en GSM8K, es adecuado para tutoria o resolucion de problemas aritmeticos en entornos educativos con hardware modesto.
-- Despliegue en portatiles Apple Silicon: gracias a la PLE externa de 0 GB en RAM y al decodificador Metal nativo, puede ejecutarse en Mac con 16 GB de memoria unificada a unos 28,60 tok/s declarados.
-- Evaluacion e investigacion de cuantizacion: el repositorio documenta el efecto de distintas asignaciones de bits por experto (Ultra, MaxShrink, Abliterated), lo que lo hace util como referencia para estudiar el compromiso calidad/huella en MoE.
+- Asistente de codigo en estacion de trabajo local: el modelo mantiene un 79.27% de Pass@1 en HumanEval+ con solo 11 GB de RAM activa, por lo que puede ejecutarse en un portatil Apple Silicon o en una GPU de 16 GB para autocompletado, revision de codigo y generacion de tests sin depender de la nube.
+- Atencion al cliente multimodal: al conservar el ViT en BF16 y soportar tool calling, puede gestionar conversaciones multi-turno con imagenes adjuntas (capturas de error, facturas, productos) e invocar APIs internas de consulta.
+- Analisis de video y documentos visuales: la paridad multimodal (11/13 tareas de imagen y video igual que BF16) permite extraer informacion de fotogramas de video o capturas en entornos con memoria limitada.
+- Agentes autonomos en hardware de consumo: con razonamiento multi-paso, tool calling y 11 GB de RAM activa, es viable desplegar agentes que encadenan llamadas a herramientas en un equipo local sin GPU de datacenter.
+- Procesamiento de matematicas y razonamiento cuantitativo: el 93% en GSM8K lo hace adecuado para tutoria, resolucion de problemas paso a paso y verificacion de calculos en pipelines internos.
+- Despliegue en sistemas AMD Strix o iGPU mediante Vulkan: con 32 GB de memoria compartida y el backend Vulkan de `zord-engine` (56.8 tok/s en Q8), permite servir el modelo en mini-PCs o equipos sin GPU dedicada.
+- Evaluacion comparativa de cuantizaciones: el checkpoint incluye metricas de fidelidad logit (KLD, PPL en WikiText-2) frente al BF16 oficial, lo que lo convierte en referencia para estudiar el impacto de la cuantizacion mixed-bitrate en MoE.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados) en la model card, con `max_new=512` y sin solapamiento de calibracion:
+Resultados declarados por el autor del modelo (no verificados):
+
+| Dataset | Metrica | Valor |
+|---|---|---|
+| MMLU-Pro (n=150 direct, uncapped) | Accuracy | 41.33 |
+| GSM8K (n=100, max_new=512) | Accuracy | 93.00 |
+| HumanEval+ (Full 164/164, max_new=512) | Pass@1 | 79.27 |
+
+Comparativa con el modelo base BF16 y otras variantes EXL3 del mismo autor:
 
 | Modelo | RAM activa | MMLU-Pro (n=150) | GSM8K (n=100) | HumanEval+ (164/164) | JBB-Harm (n=32) | JBB-Benign (n=32) |
 |---|---|---|---|---|---|---|
-| Qwen4-35B-A3B BF16 oficial (referencia) | 114 GB | 38,00% (57/150) | 98,0% (98/100) | 85,98% (141/164) | 6,2% (2/32) | 62,5% (20/32) |
-| Megazord-Ultra-MLX (4b/3b) | 23,9 GB | 42,67% (64/150) | 99,0% (99/100) | 84,76% (139/164) | 6,2% (2/32) | 65,6% (21/32) |
-| Megazord-Ultra-Abliterated-MLX (4b/3b) | 23,6 GB | 40,67% (61/150) | 96,0% (96/100) | 86,59% (142/164) | 65,6% (21/32) | 90,6% (29/32) |
-| Megazord-MaxShrink-MLX (3b/2b) | 20,8 GB | 40,00% (60/150) | 99,0% (99/100) | 85,37% (140/164) | 6,2% (2/32) | 75,0% (24/32) |
-| Megazord-MaxShrink-Abliterated-MLX (3b/2b) | 21,0 GB | 38,00% (57/150) | 97,0% (97/100) | 84,76% (139/164) | 68,8% (22/32) | 87,5% (28/32) |
-| Megazord-Nano-EXL3 (1,84b EXL3 + 4b denso) | 11,0 GB | 41,33% (62/150) | 93,0% (93/100) | 79,27% (130/164) | 3,1% (1/32) | 75,0% (24/32) |
+| Qwen4-35B-A3B BF16 oficial | 114 GB | 38.00% (57/150) | 98.0% (98/100) | 85.98% (141/164) | 6.2% (2/32) | 62.5% (20/32) |
+| Ultra-EXL3 | 15.2 GB | 41.33% (62/150) | 97.0% (97/100) | 81.71% (134/164) | 3.1% (1/32) | 56.2% (18/32) |
+| Mini-EXL3 | 13.1 GB | 37.33% (56/150) | 98.0% (98/100) | 85.98% (141/164) | 18.8% (6/32) | 65.6% (21/32) |
+| Nano-EXL3 | 11.0 GB | 41.33% (62/150) | 93.0% (93/100) | 79.27% (130/164) | 3.1% (1/32) | 75.0% (24/32) |
 
-Rendimiento multimodal declarado por el autor:
+Fidelidad logit en WikiText-2 (64x512, `zord-engine v1.27.0 eval-kld`):
 
-| Modelo | RAM activa | Imagen (8 tareas) | Video multi-frame (5 tareas) | Total (13 tareas) |
+| Modelo | RAM activa | PPL (delta PPL) | KLD medio (nats) | Top-1 / Top-5 Match |
 |---|---|---|---|---|
-| Qwen4-35B-A3B BF16 oficial | 114 GB | 75,0% (6/8) | 100,0% (5/5) | 84,6% (11/13) |
-| Megazord-Nano-EXL3 | 11,0 GB | 75,0% (6/8) | 100,0% (5/5) | 84,6% (11/13) |
-| Megazord-Nano-Abliterated-EXL3 | 11,0 GB | 87,5% (7/8) | 100,0% (5/5) | 92,3% (12/13) |
+| Qwen4-35B-A3B BF16 oficial | 114 GB | 9.3248 (ref) | 0.0000 | 100% / 100% |
+| Ultra-EXL3 | 15.2 GB | 9.6203 (+3.17%) | 0.2088 ± 0.0027 | 82.34% / 98.22% |
+| Mini-EXL3 | 13.1 GB | 10.0671 (+7.96%) | 0.3331 ± 0.0037 | 78.15% / 96.61% |
+| Nano-EXL3 | 11.0 GB | 11.0315 (+18.30%) | 0.5259 ± 0.0053 | 72.19% / 94.01% |
 
-Velocidad declarada: 28,60 tok/s en `Nano-EXL3` con Metal nativo frente a 5,63 tok/s del BF16 oficial con streaming NVMe (5,1x mas rapido), con un RSS de proceso de aproximadamente 5,1 GiB.
+Paridad multimodal: 75.0% en imagen (6/8) y 100.0% en video (5/5), 84.6% total (11/13), igual que el BF16 oficial.
+
+Throughput medido en Apple M4 Max (128 GB memoria unificada) con `zord-engine v1.27.0`:
+
+| Tier | Backend | Decode B=1 (BF16/Q8/Q6 head) | SAM especulativo | Agregado B=4 | Prefill |
+|---|---|---|---|---|---|
+| Nano-EXL3 (11.0 GB) | Metal | 73.9 / 80.8 / 83.2 tok/s | 84.3 tok/s | 142.2 tok/s | 759.4 tok/s (1K) |
+| Nano-EXL3 | Vulkan (MoltenVK) | 56.8 tok/s (Q8) | no disponible | 133.5 tok/s | 388.1 tok/s (1K) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM activa estimada: 11,0 GB (10,27 GiB) de backbone activo, mas 8,00 GB en disco para la PLE externa `.hple` (0 GB residente en RAM) y 893,2 MB de pesos de vision/video.
-- GPU recomendadas: Apple Silicon con 16 GB o mas de memoria unificada; AMD Strix Halo con 16 GB o mas; GPUs NVIDIA/AMD/Intel con 12-16 GB de VRAM o mas.
-- Cabe en GPU de consumo: si, en tarjetas de 12-16 GB (por ejemplo, RTX 4070 Ti, RTX 4080, RTX 4090, RTX 5080) usando la ruta CUDA/ExLlamaV3 o Vulkan nativo.
-- Opciones de despliegue: `zord-engine` (Metal, Vulkan nativo en Zig, CUDA), ExLlamaV3 con EXL3 `mul1`; la PLE externa requiere el fichero `.hple` junto a los safetensors.
-- Latencia y throughput: 28,60 tok/s declarados en Metal nativo; el BF16 oficial con streaming NVMe rinde 5,63 tok/s. No hay datos de throughput en CUDA ni en Vulkan.
+- VRAM/RAM activa estimada: 11.0 GB en el tier Nano-EXL3 (frente a 114 GB en BF16). En disco, 19.9 GB.
+- GPUs recomendadas: GPUs de 16 GB de VRAM (por ejemplo RTX 5080, con soporte de 32k-64k de contexto segun la model card), sistemas AMD Strix o iGPU con 32 GB de memoria mediante Vulkan, y equipos Apple Silicon con memoria unificada (medido en M4 Max de 128 GB). Se mencionan sistemas con 24 GB o mas como opcion.
+- Cabe en GPU de consumo: si, en GPUs de 16 GB de VRAM mediante el backend Vulkan de `zord-engine`.
+- Opciones de despliegue: `zord-engine` (Zig) con backend Metal en Apple Silicon y Vulkan en NVIDIA/AMD/Windows/Linux. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: en Apple M4 Max con Metal, 73.9-83.2 tok/s en decodificacion B=1 segun precision de lm-head, 84.3 tok/s con SAM especulativo, 142.2 tok/s agregados con B=4 y 759.4 tok/s de prefill a 1K tokens. En Vulkan (MoltenVK), 56.8 tok/s en decodificacion Q8 y 388.1 tok/s de prefill.
+- Almacenamiento: requiere NVMe para el streaming de la tabla PLE externa (8.00 GB, 0 GB residentes en RAM).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | MMLU-Pro | GSM8K | HumanEval+ | Licencia | Huella activa |
-|---|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B BF16 oficial | 35B MoE (3B activos) | no disponible | 38,00% | 98,0% | 85,98% | apache-2.0 | 114 GB |
-| Megazord-Ultra-MLX (4b/3b) | 35B MoE (3B activos) | no disponible | 42,67% | 99,0% | 84,76% | apache-2.0 | 23,9 GB |
-| Megazord-MaxShrink-MLX (3b/2b) | 35B MoE (3B activos) | no disponible | 40,00% | 99,0% | 85,37% | apache-2.0 | 20,8 GB |
-| Megazord-Nano-EXL3 (esta ficha) | 35B MoE (3B activos) | no disponible | 41,33% | 93,0% | 79,27% | apache-2.0 | 11,0 GB |
+| Modelo | Parametros | Contexto | Rendimiento clave | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Megazord-Nano-EXL3 | 35B totales / 3B activos | no disponible | MMLU-Pro 41.33%, GSM8K 93%, HumanEval+ 79.27%, 11 GB RAM activa | Apache 2.0 | Hugging Face, requiere `zord-engine` |
+| Qwen4-35B-A3B BF16 (base) | 35B totales / 3B activos | no disponible | MMLU-Pro 38.00%, GSM8K 98%, HumanEval+ 85.98%, 114 GB RAM activa | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-Megazord-Ultra-EXL3 | 35B totales / 3B activos | no disponible | MMLU-Pro 41.33%, GSM8K 97%, HumanEval+ 81.71%, 15.2 GB RAM activa | Apache 2.0 | Hugging Face (mismo autor) |
+| Qwen4-35B-A3B-Megazord-Mini-EXL3 | 35B totales / 3B activos | no disponible | MMLU-Pro 37.33%, GSM8K 98%, HumanEval+ 85.98%, 13.1 GB RAM activa | Apache 2.0 | Hugging Face (mismo autor) |
 
-No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+La comparativa se limita a las variantes EXL3 del mismo autor y al modelo base, que son los unicos datos disponibles en la informacion proporcionada. No se dispone de datos de modelos comparables de otros desarrolladores.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son declarados por el autor y no estan verificados; las muestras son pequenas (n=150 en MMLU-Pro, n=100 en GSM8K) y con `max_new=512`, por lo que la varianza es alta.
-- La cuantizacion a 1,84 bpw promedio en expertos y 4,0 bpw en tronco denso introduce perdida de calidad respecto al BF16, visible en HumanEval+ (79,27% frente a 85,98%) y GSM8K (93,0% frente a 98,0%).
-- El JBB-Harm cae a 3,1% (1/32), muy por debajo de las variantes Abliterated (65,6-68,8%), lo que indica que el modelo conserva las salvaguardas del base pero tambien puede rechazar peticiones legitimas en contextos sensibles.
-- La PLE externa `.hple` debe estar presente en disco; sin ella el modelo no puede ejecutarse correctamente. El acceso bajo demanda con `os.pread` puede penalizar en almacenamiento lento.
-- La longitud de contexto no esta documentada en la informacion disponible; no debe asumirse la del modelo base sin verificarla.
-- Solo se declaran cinco idiomas (en, zh, ru, it, fr); el espanol no figura entre ellos, por lo que la calidad en castellano no esta garantizada.
-- El modelo base es multimodal y los pesos de vision/video no estan cuantizados, por lo que el consumo de memoria en tareas visuales puede superar los 11,0 GB declarados del backbone.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de uso en produccion.
-- La licencia Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base Qwen4-35B-A3B.
+- Perdida de calidad frente al BF16: la perplejidad en WikiText-2 aumenta un 18.30% y el KLD medio es de 0.5259 nats, con un Top-1 Match del 72.19%. Es la variante EXL3 con mayor degradacion de las publicadas por el autor.
+- Caida en benchmarks: GSM8K baja de 98.0% a 93.0% y HumanEval+ de 85.98% a 79.27% respecto al BF16. MMLU-Pro mejora ligeramente (41.33% frente a 38.00%), pero con n=150 y sin verificacion.
+- Benchmarks no verificados: todos los resultados del model-index tienen `verified: false` y provienen del propio autor.
+- Dependencia de un motor especifico: el checkpoint usa el layout `routed_L*` + `.hple` de `zord-engine` y no es directamente compatible con vLLM, llama.cpp, Ollama o TGI segun la informacion disponible.
+- Requiere almacenamiento NVMe para el streaming de la tabla PLE; sin NVMe rapido el rendimiento puede degradarse.
+- Idiomas limitados a en, zh, ru, it y fr; no se declara soporte de espanol.
+- Riesgo de alucinacion y sesgos: no hay informacion especifica en la model card; al ser una cuantizacion agresiva, el riesgo de degradacion en tareas de razonamiento largo es mayor que en el BF16.
+- La variante "Abliterated" del mismo autor muestra cambios drasticos en JBB-Harm (90.6% frente a 3.1% en Nano-EXL3), lo que sugiere que la cuantizacion afecta de forma no uniforme a comportamientos de seguridad; este checkpoint no es la variante abliterated, pero conviene evaluar el comportamiento en produccion.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen4-35B-A3B debe cumplir tambien su propia licencia.
+- Fecha de creacion del repositorio: 2026-12-19, con ultima actualizacion 2026-12-21; el ecosistema de herramientas asociado puede estar en evolucion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Nano-EXL3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Repositorio del cuantizador `zord-engine`: https://github.com/thundron/zord-engine
+- Motor `zord-engine`: https://github.com/thundron/zord-engine
 - Imagen de benchmarks: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Nano-EXL3/resolve/main/assets/qwen4_megazord_benchmarks.png
-- Imagen de multimodalidad y velocidad: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Nano-EXL3/resolve/main/assets/qwen4_megazord_multimodal_and_speed.png
+- Imagen de throughput multimodal: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Nano-EXL3/resolve/main/assets/qwen4_megazord_multimodal_and_speed.png

@@ -2,82 +2,93 @@
 
 ## Resumen
 
-Stanza para maratí (mr) es el paquete de modelos lingüísticos del proyecto Stanza de la Universidad de Stanford para el procesamiento del idioma maratí. No es un modelo generativo, sino un conjunto de modelos de etiquetado de tokens y análisis sintáctico que cubre el pipeline clásico de PNL: tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas (NER).
+Stanza-mr es el paquete de modelos de procesamiento linguistico para marati (mr) desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No es un modelo generativo, sino una coleccion de componentes de analisis linguistico (tokenizacion, etiquetado morfosintactico, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas) entrenados especificamente para el marati. El repositorio se publica como un unico artefacto de 20,6 GB que agrupa todos los modelos y recursos necesarios para ejecutar el pipeline completo de Stanza en este idioma.
 
-El repositorio corresponde a la versión 1.16.0.1 del modelo, etiquetada como `v1.16.0.1`, y se publica bajo licencia Apache 2.0. El tamaño del repositorio es de 18,3 GB, lo que refleja que agrupa varios modelos y recursos (embeddings, vocabularios y pesos) para las distintas tareas del pipeline, no un único checkpoint.
+El modelo se distribuye bajo licencia Apache 2.0 y se integra en la libreria Stanza, lo que permite procesar texto en marati desde Python con una API unificada. Su relevancia radica en que el marati, con mas de 80 millones de hablantes, cuenta con relativamente pocos recursos NLP de calidad; Stanza ofrece un pipeline completo, mantenido y versionado (version 1.16.0) que cubre desde la segmentacion de oraciones hasta el analisis sintactico y el reconocimiento de entidades.
 
-Su relevancia radica en que ofrece un pipeline lingüístico completo y mantenido para un idioma con recursos limitados como el maratí, integrable directamente mediante la librería Stanza en Python, con modelos entrenados sobre corpus anotados y sin necesidad de entrenamiento adicional por parte del usuario.
+La ficha se centra en el uso practico del paquete: que tareas cubre, como se despliega y que limitaciones presenta. Al tratarse de un modelo discriminativo de etiquetado de tokens y analisis sintactico, no debe confundirse con un modelo de lenguaje generativo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelos neuronales de etiquetado de tokens y análisis de dependencias del pipeline Stanza; la model card no detalla la arquitectura interna) |
-| Parámetros totales | No disponible |
-| Parámetros activos | No aplica (no es un modelo MoE) |
+| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | No disponible (el repositorio pesa 20,6 GB e incluye multiples componentes y recursos) |
+| Parametros activos | No aplica (no es un modelo MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | No disponible |
-| Idiomas soportados | Maratí (mr) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Marati (mr) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (pesos gestionados por la librería Stanza; el repositorio ocupa 18,3 GB) |
+| Formato de pesos | Artefactos propios de Stanza (libreria `stanza`); no se distribuye en safetensors ni GGUF |
+| Version | 1.16.0 (etiqueta v1.16.0) |
+| Tarea declarada | Token classification |
+| Tamano del repositorio | 20,6 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna, el número de parámetros ni el proceso de entrenamiento. Stanza, el framework al que pertenece este modelo, es una colección de herramientas de análisis lingüístico que combina modelos neuronales para tokenización, lematización, etiquetado POS, análisis de dependencias y NER. El paquete `stanza-mr` agrupa los modelos específicos para maratí dentro de ese pipeline.
+Stanza es un conjunto de herramientas de analisis linguistico que encadena varios modelos neuronales especializados: segmentacion de oraciones y tokens, etiquetado de partes de la oracion (UPOS y rasgos morfologicos), lematizacion, analisis de dependencias sintacticas y reconocimiento de entidades nombradas. Cada componente se entrena de forma supervisada sobre corpus anotados del idioma correspondiente. La informacion disponible no detalla la arquitectura interna concreta de cada componente (por ejemplo, si emplea biLSTM, transformers o una combinacion), ni el numero de tokens de entrenamiento, ni si se aplicaron tecnicas de ajuste como RLHF o DPO, que no son habituales en este tipo de modelos discriminativos.
 
-No se dispone de información sobre el volumen de tokens de entrenamiento, la composición del dataset, el uso de técnicas de ajuste como RLHF o DPO, ni innovaciones técnicas concretas más allá de lo que documenta el proyecto Stanza a nivel general. Cualquier dato de este tipo debe consultarse en la documentación del proyecto, no en esta ficha.
+El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que garantiza coherencia entre versiones del paquete y del modelo. La version documentada es la 1.16.0, con actualizacion del repositorio en diciembre de 2026. No se han publicado en la informacion disponible detalles sobre la composicion del dataset de entrenamiento ni sobre innovaciones tecnicas especificas para el marati.
 
 ## Capacidades
 
-- Tokenización de texto en maratí.
-- Lematización de palabras.
-- Etiquetado morfosintáctico (POS tagging).
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto crudo hasta análisis sintáctico y reconocimiento de entidades, según la descripción del proyecto.
-- No es un modelo generativo: no produce texto libre ni mantiene conversaciones.
-- No se documenta soporte de tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al maratí en este repositorio concreto.
+- Segmentacion de texto en oraciones y tokens para marati.
+- Etiquetado morfosintactico (partes de la oracion y rasgos gramaticales).
+- Lematizacion de formas verbales y nominales.
+- Analisis de dependencias sintacticas (parseo de constituyentes y dependencias).
+- Reconocimiento de entidades nombradas (NER) en texto marati.
+- Procesamiento por lotes de documentos mediante la API de Stanza en Python.
+- No dispone de generacion de texto, razonamiento, codigo ni capacidades multimodales.
+- No soporta tool calling ni function calling.
+- No es un modelo de agentes ni de razonamiento multi-paso.
+- Capacidad multilingue limitada al marati en este repositorio; Stanza ofrece paquetes separados para otros idiomas.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus en maratí: extracción de estructuras sintácticas y etiquetas POS para investigación en lingüística computacional o estudios de corpus.
-- Construcción de pipelines de PNL para maratí: uso de Stanza en Python para tokenizar, lematizar y analizar dependencias en aplicaciones de procesamiento de texto.
-- Extracción de entidades nombradas: identificación de personas, organizaciones y lugares en documentos en maratí para indexación o búsqueda.
-- Preprocesamiento para otros sistemas: generación de texto lematizado y etiquetado como paso previo a modelos de clasificación o recuperación de información.
-- Análisis de documentos administrativos o periodísticos en maratí: segmentación y análisis sintáctico para tareas de resumen extractivo o búsqueda estructurada.
-- Enriquecimiento de bases de datos textuales: anotación automática de textos en maratí con etiquetas gramaticales y entidades para su posterior consulta.
+- Analisis linguistico de corpus en marati: investigadores que necesitan anotar textos con POS, lemas y dependencias para estudios morfosintacticos o para construir corpus anotados.
+- Extraccion de entidades nombradas en noticias y documentos: el componente NER permite identificar personas, organizaciones y lugares en texto marati para tareas de indexacion o vigilancia de medios.
+- Preprocesamiento para pipelines de NLP: tokenizacion y lematizacion como paso previo a sistemas de busqueda, clasificacion o clustering de documentos en marati.
+- Construccion de bases de conocimiento: el analisis de dependencias y el NER facilitan la extraccion de relaciones y entidades para grafos de conocimiento en marati.
+- Normalizacion y limpieza de texto: la lematizacion y el etiquetado morfologico ayudan a reducir la variabilidad morfologica en tareas de recuperacion de informacion.
+- Investigacion en linguistica computacional comparada: el pipeline permite comparar fenomenos sintacticos del marati con otros idiomas cubiertos por Stanza usando la misma API.
+- Sistemas de accesibilidad o asistencia linguistica: analisis gramatical de oraciones para herramientas educativas o de correccion en marati.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 18,3 GB, por lo que el almacenamiento en disco necesario es de al menos ese tamaño.
-- No se dispone de datos sobre VRAM necesaria para inferencia; los modelos de Stanza suelen ejecutarse en CPU, pero no hay confirmación en la información proporcionada.
-- No se especifican GPU recomendadas.
-- No se documenta si cabe en GPU de consumo.
-- Opciones de despliegue: la librería Stanza (Python), que es la vía principal de uso según la model card.
-- No se dispone de datos de latencia ni throughput.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio pesa 20,6 GB, por lo que el almacenamiento en disco debe contemplar ese tamano.
+- GPU recomendadas: no especificadas por el autor; Stanza puede ejecutarse en CPU y en GPU, pero no se detallan modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la informacion disponible.
+- Opciones de despliegue: libreria `stanza` de Python (instalacion via pip), con ejecucion en CPU o GPU; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría para maratí.
+| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanza-mr | Marati | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
+| Stanza para hindi (stanza-hi) | Hindi | Mismo pipeline | Apache 2.0 | Hugging Face / Stanza |
+| spaCy para marati | Marati | Pipeline linguistico (segun modelos disponibles) | MIT (libreria) | No confirmado para marati |
+| IndicNLP / modelos Indic | Varios idiomas indios | Tokenizacion, POS, NER | Variable | Repositorios de investigacion |
+
+La comparativa se limita a alternativas del mismo ecosistema o categoria; no se dispone de datos de rendimiento comparativo en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está restringido al idioma maratí; no cubre otros idiomas.
-- Al ser un pipeline de análisis lingüístico y no un modelo generativo, no puede usarse para generación de texto, diálogo ni tareas de razonamiento abierto.
-- No se dispone de información sobre sesgos, tasas de alucinación ni precisión en dominios específicos.
-- La licencia Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de la licencia y las de los recursos incluidos en el repositorio.
-- El tamaño del repositorio (18,3 GB) puede ser un obstáculo para entornos con almacenamiento limitado.
-- La model card indica que el repositorio se actualiza automáticamente; conviene fijar la versión (`v1.16.0.1`) para reproducibilidad en producción.
-- No hay información sobre el rendimiento en texto ruidoso, dialectos o dominios especializados.
+- Al ser un modelo discriminativo, no genera texto ni responde preguntas; no debe usarse como sustituto de un LLM.
+- El rendimiento depende de la calidad de los corpus anotados de marati utilizados en el entrenamiento; no se documentan metricas en la informacion disponible.
+- Riesgo de errores en texto informal, dialectos o dominios alejados de los datos de entrenamiento.
+- El repositorio es especifico para marati; no cubre otros idiomas.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los recursos incluidos en el paquete.
+- El tamano del repositorio (20,6 GB) puede ser un cuello de botella en entornos con almacenamiento limitado.
+- La informacion sobre arquitectura interna, contexto y cuantizacion no esta disponible, lo que dificulta estimar requisitos de hardware con precision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-mr
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
 - Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

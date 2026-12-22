@@ -2,49 +2,48 @@
 
 ## Resumen
 
-VERO-Coder-V2-GGUF es la version cuantizada en formato GGUF del modelo VERO-Coder-V2, publicado por el usuario mradermacher en Hugging Face. El repositorio no es un modelo original, sino una conversion de pesos a cuantizaciones GGUF generadas de forma estatica a partir del modelo base MagmaStudios/VERO-Coder-V2, orientadas a su ejecucion en motores de inferencia locales como llama.cpp u Ollama.
+VERO-Coder-V2-GGUF es la version cuantizada en formato GGUF de VERO-Coder-V2, un modelo especializado en generacion de codigo desarrollado por Magma Studios y cuantizado por mradermacher. El modelo base esta orientado a tareas de programacion en HTML, CSS, JavaScript, Python y React, y se ha entrenado mediante tecnicas de LoRA y QLoRA sobre un dataset propio (MagmaStudios/VERO-Coder-V2-Dataset). Soporta conversaciones en castellano e ingles y se distribuye bajo licencia Apache 2.0.
 
-Por el nombre y la naturaleza del modelo base, se trata de un modelo orientado a generacion de codigo, pero la informacion disponible en el repositorio es minima: no se publican parametros, longitud de contexto, idiomas, licencia ni datos de entrenamiento. La relevancia de esta ficha radica precisamente en documentar con rigor lo que se sabe y lo que no, dado que el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y no incluye model card descriptiva mas alla de los metadatos de cuantizacion.
+Esta publicacion proporciona unicamente los pesos cuantizados en GGUF, lo que facilita su despliegue en entornos con recursos limitados mediante herramientas como llama.cpp u Ollama. El repositorio incluye doce variantes de cuantizacion que van desde Q2_K (3,4 GB) hasta f16 (16,5 GB), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria. El modelo base es un adaptador LoRA/QLoRA, por lo que su tamano real depende del modelo subyacente sobre el que se aplico, dato que no se detalla en la informacion disponible.
 
-La unica informacion tecnica concreta disponible es la lista de cuantizaciones generadas y que la conversion se realizo con `convert_type: hf` y `quantize_version: 2`, lo que indica un flujo de conversion desde pesos Hugging Face a GGUF mediante herramientas tipo llama.cpp.
+La relevancia de esta ficha radica en que ofrece una alternativa ligera y desplegable localmente para asistencia en programacion, con soporte para varios lenguajes y frameworks web, y con cuantizaciones que caben en GPUs de consumo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (modelo base con adaptador LoRA/QLoRA) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | es, en |
+| Licencia | apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base VERO-Coder-V2 en la informacion disponible. No se especifica si emplea un transformer denso, una arquitectura MoE o un diseno hibrido, ni el numero de parametros, capas o dimensiones del modelo.
+No se dispone de informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. Los metadatos indican que VERO-Coder-V2 se entreno mediante LoRA y QLoRA sobre el dataset MagmaStudios/VERO-Coder-V2-Dataset, lo que sugiere un ajuste fino de bajo rango sobre un modelo preentrenado. No se especifica el transformer subyacente, el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-Tampoco hay datos sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, tecnicas de alineacion como RLHF o DPO, ni innovaciones tecnicas destacables. El unico dato tecnico del repositorio es que la conversion a GGUF se realizo con `quantize_version: 2` y `output_tensor_quantised: 1`, lo que sugiere una conversion estandar mediante el flujo de llama.cpp desde pesos en formato Hugging Face (`convert_type: hf`).
+La cuantizacion GGUF ha sido realizada por mradermacher con quantize_version 2 y output_tensor_quantised 1, con conversion de tipo hf. Se ofrecen cuantizaciones estaticas y tambien cuantizaciones ponderadas/imatrix en un repositorio separado (VERO-Coder-V2-i1-GGUF). No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de codigo: el nombre del modelo (Coder) sugiere especializacion en tareas de programacion, aunque no se detallan capacidades concretas.
-- Generacion de texto general: no confirmada en la informacion disponible.
-- Razonamiento y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de codigo en HTML, CSS, JavaScript, Python y React, segun las etiquetas del modelo.
+- Conversacion multi-turno (etiqueta conversational).
+- Soporte bilingue en castellano e ingles.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Capacidad de generacion de texto general orientada a tareas de programacion.
+- No se documenta soporte explicito de tool calling, function calling, agentes, vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistencia de autocompletado de codigo en editores locales: al distribuirse en GGUF, el modelo puede cargarse en extensiones basadas en llama.cpp para sugerencias de codigo sin conexion, siempre que se verifique primero la calidad real del modelo base.
-- Ejecucion en equipos sin GPU dedicada: las cuantizaciones Q4_K_M y Q5_K_M permiten inferencia en CPU con memoria RAM moderada, adecuadas para prototipos de generacion de codigo en portatiles.
-- Integracion en pipelines de CI/CD para revision de codigo: el formato GGUF es compatible con servidores locales tipo llama.cpp server, lo que permitiria exponer una API interna para tareas de analisis estatico asistido.
-- Entornos con requisitos de privacidad: al ejecutarse de forma local, el modelo evita el envio de codigo propietario a servicios en la nube, un caso habitual en empresas con restricciones de confidencialidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes de cuantizacion, lo que permite medir el compromiso entre tamano, velocidad y calidad en un mismo modelo base.
-- Experimentacion academica con modelos de codigo: util para investigadores que necesiten ejecutar un modelo Coder en hardware limitado y comparar el impacto de la cuantizacion en tareas de generacion de codigo.
+- Asistencia en desarrollo web front-end: el modelo puede generar componentes en HTML, CSS y React, adecuado para prototipado rapido en entornos locales con recursos moderados gracias a las cuantizaciones Q4_K_S y Q4_K_M (4,9 y 5,1 GB).
+- Autocompletado y generacion de codigo Python: util en editores integrados o pipelines de desarrollo que requieran inferencia local sin dependencia de la nube, usando cuantizaciones Q5_K_M o Q6_K para mayor calidad.
+- Generacion de scripts JavaScript para automatizacion: el soporte de JavaScript permite crear utilidades y scripts de proposito general en proyectos web.
+- Traduccion y documentacion tecnica bilingue: al soportar castellano e ingles, puede redactar comentarios, documentacion y mensajes de commit en ambos idiomas.
+- Chat de soporte tecnico para programadores: la naturaleza conversacional permite mantener dialogos multi-turno para resolver dudas de codigo, siempre que la longitud de contexto del modelo base lo permita (dato no disponible).
+- Despliegue en entornos con GPU de consumo: las cuantizaciones Q2_K a Q4_K_S permiten ejecutar el modelo en GPUs con 6-8 GB de VRAM mediante llama.cpp u Ollama, ideal para pruebas y desarrollo sin infraestructura dedicada.
 
 ## Benchmarks y rendimiento
 
@@ -52,28 +51,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible, ya que se desconocen los parametros del modelo base. Como referencia general, un modelo de 7B en Q4_K_M ocupa aproximadamente 4-5 GB, y en Q8_0 alrededor de 7-8 GB, pero estos valores no pueden confirmarse para VERO-Coder-V2.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende del tamano real del modelo base, que no se especifica.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. Las cuantizaciones IQ4_XS y Q4_K_M son las habituales para maximizar compatibilidad y rendimiento en hardware modesto.
+- VRAM estimada para inferencia: depende del tamano real del modelo base, no disponible. Como referencia, los archivos GGUF ocupan entre 3,4 GB (Q2_K) y 16,5 GB (f16), por lo que la VRAM necesaria sera aproximadamente el tamano del archivo mas el overhead de contexto.
+- GPU recomendadas: no disponible. Para cuantizaciones Q4_K_S (4,9 GB) o Q4_K_M (5,1 GB) se requiere al menos una GPU con 6-8 GB de VRAM; para Q8_0 (8,8 GB) o f16 (16,5 GB) se necesitan GPUs de gama alta como RTX 4090, A100 o H100.
+- Cabe en GPU de consumo: si, previsiblemente en GPUs con 6-8 GB o superiores para cuantizaciones Q2_K a Q4_K_M; no cabe en GPUs de gama baja para cuantizaciones superiores.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF. La model card remite a los README de TheBloke para instrucciones de uso.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de parametros, contexto ni rendimiento del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de informacion suficiente sobre el modelo base (parametros, contexto, rendimiento) para establecer una comparativa rigurosa con alternativas de la misma categoria. Los datos de benchmarks y arquitectura del modelo base no estan publicados en la informacion proporcionada.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| VERO-Coder-V2-GGUF | no disponible | no disponible | apache-2.0 | GGUF en Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia de model card: el repositorio no documenta arquitectura, entrenamiento, idiomas ni capacidades, lo que impide evaluar su idoneidad para produccion sin consultar el modelo base MagmaStudios/VERO-Coder-V2.
-- Licencia no disponible: no se especifica la licencia del modelo base ni de la conversion, por lo que no puede asumirse su uso comercial sin verificar primero el repositorio original.
-- Riesgo de alucinacion: no evaluado; al no haber benchmarks ni evaluaciones publicadas, se desconoce la fiabilidad del modelo en tareas de codigo.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto e idioma: no disponible.
-- Repositorio sin traccion: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la probabilidad de que exista validacion comunitaria del modelo.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar de forma notable la calidad en tareas de codigo, donde la precision en la sintaxis es critica; se recomienda partir de Q4_K_M o superior.
-- El campo `vocab_type` aparece vacio en los metadatos de conversion, lo que podria indicar particularidades en el vocabulario que conviene verificar antes de desplegar.
+- El modelo base es un adaptador LoRA/QLoRA; el comportamiento final depende del modelo subyacente, que no se especifica en la informacion disponible.
+- No se han publicado benchmarks, por lo que no es posible evaluar su calidad frente a otros modelos de codigo.
+- Riesgo de alucinacion en generacion de codigo: como cualquier modelo de lenguaje, puede producir APIs inexistentes o sintaxis incorrecta; se recomienda validacion en produccion.
+- La longitud de contexto no esta documentada, lo que limita la planificacion de casos de uso con ventanas largas.
+- El soporte de idiomas se limita a castellano e ingles segun los metadatos; otros idiomas pueden degradar la calidad.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base sobre el que se aplico el adaptador.
+- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; la propia model card recomienda Q4_K_S, Q4_K_M y Q8_0 como opciones equilibradas.
+- El repositorio ocupa 73,4 GB en total, por lo que la descarga completa requiere espacio en disco considerable.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/VERO-Coder-V2-GGUF
-- Modelo base: https://huggingface.co/MagmaStudios/VERO-Coder-V2
+- [mradermacher/VERO-Coder-V2-GGUF en Hugging Face](https://huggingface.co/mradermacher/VERO-Coder-V2-GGUF)
+- [Modelo base: MagmaStudios/VERO-Coder-V2](https://huggingface.co/MagmaStudios/VERO-Coder-V2)
+- [Dataset: MagmaStudios/VERO-Coder-V2-Dataset](https://huggingface.co/datasets/MagmaStudios/VERO-Coder-V2-Dataset)
+- [Cuantizaciones imatrix/weighted: mradermacher/VERO-Coder-V2-i1-GGUF](https://huggingface.co/mradermacher/VERO-Coder-V2-i1-GGUF)
+- [Pagina de resumen del modelo (hf.tst.eu)](https://hf.tst.eu/model#VERO-Coder-V2-GGUF)
+- [README de referencia para uso de GGUF (TheBloke)](https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF)
+- [Solicitudes de cuantizacion de mradermacher](https://huggingface.co/mradermacher/model_requests)
+- [Grafico comparativo de cuantizaciones (ikawrakow)](https://www.nethype.de/huggingface_embed/quantpplgraph.png)
+- [Notas sobre cuantizaciones (Artefact2)](https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9)
+- [nethype GmbH](https://www.nethype.de/)

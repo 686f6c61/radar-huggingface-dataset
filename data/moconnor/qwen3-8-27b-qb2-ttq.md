@@ -2,49 +2,50 @@
 
 ## Resumen
 
-Qwen3.8-27B-QB2-ttq es un paquete de pesos pre-cuantizados para servir el modelo Qwen3.8-27B sobre hardware Tenstorrent Blackhole, concretamente en una QuietBox 2 de cuatro chips. Lo publica el usuario moconnor y no es un modelo entrenado desde cero, sino una redistribución optimizada de los pesos de Qwen/Qwen3.8-27B (texto, imagen, vídeo y tool calling) combinados con el drafter especulativo DFlash2 de incoai/Qwen3.8-27B-DFlash2. El objetivo es permitir el despliegue del modelo en aceleradores Tenstorrent sin necesidad de convertir ni cuantizar los pesos en el momento de la puesta en marcha.
+Repositorio de pesos pre-cuantizados en formato `.ttq` (Tenstorrent Tensor Quantized) más un tokenizador `vocab.gguf`, derivados de Qwen3.8-27B y del drafter DFlash2. El objetivo es servir el modelo completo (texto, imagen, vídeo, tool calling y decodificación especulativa) en un Tenstorrent Blackhole QuietBox 2 de 4 chips mediante el stack `qwen-tt` / `tt-model`.
 
-El modelo base declara 27.000 millones de parámetros y una ventana de contexto de 262.144 tokens, con capacidad multimodal (image-text-to-text) y decodificación especulativa mediante DFlash2. La contribución de este repositorio es el formato `.ttq` (Tensor Torrent Quantized), con cuantización RTN BFP4 para las capas MLP y GDN, BFP8 para atención y cabeza de salida, y un ViT de 27 bloques en BFP8 para la torre de visión.
+El paquete incluye tres artefactos cuantizados: el modelo principal en BFP4 (MLP y capas GDN) con BFP8 en atención y cabeza de salida, un drafter DFlash2 de 5 capas en BFP8 y el codificador de visión (ViT de 27 bloques con merger 2×2) también en BFP8. El repositorio ocupa 21,1 GB en total y está publicado bajo Apache-2.0, lo que permite uso comercial sin restricciones adicionales.
 
-Es relevante ahora porque el ecosistema Tenstorrent está empujando el serving de modelos grandes en hardware no-GPU, y este paquete reduce la fricción de adopción al ofrecer artefactos con hashes SHA-256 verificables y un tokenizador GGUF independiente. La licencia Apache-2.0 de los modelos de origen se mantiene en los pesos derivados.
+Es relevante porque no es una cuantización GGUF genérica para GPU: está orientada específicamente al hardware Tenstorrent Blackhole y a un flujo de despliegue concreto (`tt-model serve`), con hashes SHA-256 y revisión de origen documentados para cada fichero.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (texto + visión) con decodificación especulativa DFlash2; capas MLP/GDN y atención según el modelo base Qwen3.8-27B |
-| Parametros totales | 27 000 millones (modelo base) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 262 144 tokens |
-| Tipos de cuantizacion | RTN BFP4 (MLP/GDN), BFP8 (atención y cabeza), BFP8 para ViT y drafter; tokenizador en GGUF |
+| Arquitectura | Transformer (Qwen3.8-27B) con capas GDN y atención; incluye ViT de 27 bloques con merger 2×2 y drafter DFlash2 de 5 capas |
+| Parametros totales | 27B (modelo base Qwen3.8-27B); drafter DFlash2 y ViT no detallados |
+| Parametros activos | no disponible |
+| Longitud de contexto | 262K tokens (según model card) |
+| Tipos de cuantizacion | BFP4 (RTN) en MLP/GDN, BFP8 en atención, cabeza de salida, drafter y visión |
 | Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.ttq` (Tensor Torrent Quantized) + `vocab.gguf` para el tokenizador |
+| Formato de pesos | `.ttq` (Tenstorrent) + `vocab.gguf` (tokenizador GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no entrena ningún modelo: redistribuye pesos del Qwen3.8-27B original (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) y del drafter DFlash2 de incoai (revisión `dedf8df68adfb1afeaf7b7480c0a0243108177b4`). La arquitectura subyacente es la del Qwen3.8-27B, un transformer multimodal con torre de visión de 27 bloques y un merger 2×2 que proyecta los parches visuales al espacio del modelo de lenguaje. El contexto declarado es de 262.144 tokens.
+El repositorio no entrena un modelo nuevo: redistribuye pesos ya entrenados de `Qwen/Qwen3.8-27B` (revisión `1d4bf0f2ff6012fd82039f2fa52739d0dd7c60c0`) y del drafter `incoai/Qwen3.8-27B-DFlash2` (revisión `dedf8df68adfb1afeaf7b7480c0a0243108177b4`), convertidos a formatos de cuantización de bloque propios de Tenstorrent (BFP4/BFP8, es decir, coma flotante de bloque).
 
-La innovación técnica de este paquete es la cuantización específica para el acelerador: cuantización por redondeo al más cercano (RTN) a BFP4 en las capas MLP y GDN, BFP8 en atención y cabeza de salida, y BFP8 en el ViT y en el drafter especulativo de cinco capas con selector. El drafter DFlash2 permite decodificación especulativa, lo que en teoría reduce la latencia de generación al proponer varios tokens por paso y validarlos con el modelo principal. No se especifican en la información disponible los datos de entrenamiento (número de tokens, composición del corpus) ni si hubo RLHF o DPO.
+La cuantización aplicada es RTN (round-to-nearest) con BFP4 para los bloques MLP y GDN y BFP8 para atención y cabeza de salida. El drafter DFlash2 se mantiene en BFP8 con 5 capas más un selector, y el ViT de 27 bloques con merger 2×2 también en BFP8. La decodificación especulativa se apoya en ese drafter de 5 capas. No se documentan en la información disponible detalles sobre datos de entrenamiento, número de tokens, composición del dataset ni fases de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Procesamiento de imagen y vídeo como entrada (pipeline image-text-to-text).
-- Tool calling / function calling, según la model card del paquete.
-- Decodificación especulativa mediante el drafter DFlash2 integrado.
-- Contexto largo de hasta 262.144 tokens.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento explícito (thinking): no disponible en la información proporcionada.
+- Generación de texto y razonamiento conversacional (pipeline `image-text-to-text`).
+- Procesamiento de imagen y vídeo mediante el codificador de visión incluido.
+- Tool calling / function calling, según la model card.
+- Decodificación especulativa con el drafter DFlash2 de 5 capas.
+- Ventana de contexto de 262K tokens.
+- Capacidades multilingües: no disponible.
+- Modo thinking u otras capacidades especiales: no disponible (la model card no las menciona).
 
 ## Casos de uso
 
-- Servicio de inferencia en hardware Tenstorrent: el paquete está pensado para lanzarse con `tt-model serve moconnor/qwen3.8-27b-qb2-regen` sobre una QuietBox 2 de cuatro chips Blackhole, evitando la conversión de pesos en el arranque.
-- Asistentes multimodales con contexto largo: la ventana de 262.144 tokens y la torre de visión permiten analizar documentos extensos con figuras, transcribir tablas o resumir vídeos en una sola pasada.
-- Automatización de agentes con tool calling: el modelo puede encadenar llamadas a funciones dentro de flujos multi-paso, aprovechando la decodificación especulativa para reducir la latencia en bucles de agente.
-- Análisis de imágenes técnicas en entornos de laboratorio: con el ViT de 27 bloques en BFP8 se pueden procesar capturas, diagramas o imágenes de sensores y generar descripciones o extraer datos estructurados.
-- Evaluación de hardware alternativo a GPU: útil para equipos que quieran medir el rendimiento real de un modelo de 27B en Blackhole frente a soluciones con A100 o H100, con artefactos verificables por SHA-256.
-- Reproducibilidad de despliegues: los hashes SHA-256 de cada fichero (`vocab.gguf`, `bfp4-bfp8ah.ttq`, `dflash2-bfp8.ttq`, `vision-bfp8.ttq`) permiten auditar la cadena de procedencia en pipelines de CI/CD o en entornos regulados.
+- Despliegue en hardware Tenstorrent Blackhole: servir el modelo con `tt-model serve moconnor/qwen3.8-27b-qb2-regen` en un QuietBox 2 de 4 chips, evitando la conversión manual de pesos.
+- Asistente multimodal con contexto largo: análisis de documentos extensos combinando texto e imágenes dentro de la ventana de 262K tokens.
+- Automatización con tool calling: integrar el modelo en flujos de agentes que invocan funciones externas (APIs, bases de datos) gracias al soporte declarado de function calling.
+- Procesamiento de vídeo e imagen en local: clasificación, descripción o extracción de información de fotogramas usando el ViT incluido en BFP8.
+- Evaluación de cuantización BFP4/BFP8: comparar la calidad del modelo cuantizado frente al original Qwen3.8-27B para decidir si la pérdida de precisión es aceptable en producción.
+- Inferencia de baja latencia con decodificación especulativa: usar el drafter DFlash2 para reducir el coste por token en cargas interactivas.
+- Reproducibilidad y auditoría: verificar los ficheros mediante los SHA-256 publicados antes de desplegar en entornos regulados.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +53,39 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: Tenstorrent Blackhole QuietBox 2 con cuatro chips.
-- VRAM/espacio en acelerador: el paquete suma aproximadamente 20,6 GiB de pesos (18 GiB del modelo principal en BFP4/BFP8, 2,1 GiB del drafter y 473 MiB del ViT), más 11 MiB del tokenizador.
-- GPU: no aplica; el formato `.ttq` está pensado para aceleradores Tenstorrent, no para CUDA.
-- Compatibilidad con GPU de consumo: no disponible; no se documenta soporte para RTX 4090 u otras GPU.
-- Despliegue: `tt-model` desde el repositorio `tenstorrent/tt-model-manager`; también se referencia `moconnor/qwen3.8-27b-qb2-regen` y `tenstorrent/regen-qwen3.8-27b-qb2`.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- Hardware objetivo: Tenstorrent Blackhole QuietBox 2 con 4 chips (requisito explícito de la model card).
+- Tamaño en disco: 21,1 GB en total (18 GiB modelo principal, 2,1 GiB drafter, 473 MiB visión, 11 MiB tokenizador).
+- VRAM en GPU: no disponible; los pesos `.ttq` están pensados para el stack de Tenstorrent, no para CUDA.
+- GPU consumer (RTX 4090, etc.): no soportado por el formato `.ttq`; requeriría reconvertir a GGUF u otro formato.
+- Opciones de despliegue: `tt-model serve` (tt-model-manager de Tenstorrent) y el repositorio `moconnor/qwen3.8-27b-qb2-regen`. vLLM, llama.cpp, Ollama o TGI no están documentados para este paquete.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Licencia | Hardware objetivo |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-QB2-ttq (este) | 27B | 262 144 | `.ttq` + GGUF (tokenizador) | Apache-2.0 | Tenstorrent Blackhole QuietBox 2 |
-| Qwen/Qwen3.8-27B (base) | 27B | 262 144 | safetensors (presumible) | Apache-2.0 | GPU (según el autor original) |
-| incoai/Qwen3.8-27B-DFlash2 | 27B + drafter | 262 144 | no disponible | no disponible | no disponible |
+| moconnor/Qwen3.8-27B-QB2-ttq | 27B | 262K | `.ttq` + GGUF tokenizer | Apache-2.0 | Tenstorrent Blackhole QB2 |
+| Qwen/Qwen3.8-27B | 27B | 262K | safetensors (no disponible en detalle) | Apache-2.0 | GPU / TPU genéricos |
+| incoai/Qwen3.8-27B-DFlash2 | 27B + drafter | no disponible | no disponible | Apache-2.0 (según este repo) | GPU genéricas |
 
-No se dispone de datos de rendimiento comparado entre estas variantes en la información proporcionada.
+La diferencia clave frente a los modelos base es el formato y el hardware: este repositorio no aporta un modelo nuevo, sino una conversión cuantizada y empaquetada para Blackhole. No hay datos de benchmarks que permitan comparar rendimiento entre las tres variantes.
 
 ## Limitaciones y advertencias
 
-- El repositorio no incluye datos de evaluación propios; el rendimiento real depende del modelo base y del drafter, no verificados aquí.
-- La cuantización BFP4 en MLP/GDN puede degradar la calidad frente a los pesos originales en precisión completa; no se documenta la pérdida medida.
-- El formato `.ttq` es propietario del ecosistema Tenstorrent; no es portable a vLLM, llama.cpp, Ollama ni TGI sin conversión adicional.
-- El tokenizador se distribuye en GGUF, pero el resto de pesos no está en ese formato, lo que puede confundir a herramientas que esperen un paquete GGUF completo.
-- No se especifican los idiomas soportados ni sesgos conocidos del modelo base.
-- Riesgo de alucinación inherente a modelos de 27B; no hay evaluación específica publicada en este repositorio.
-- La licencia Apache-2.0 se hereda de los modelos de origen, pero conviene verificar las condiciones de uso comercial de Qwen3.8-27B y del drafter DFlash2 por separado.
-- El repositorio tiene cero descargas y cero likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Formato propietario `.ttq`: no es portable a GPUs NVIDIA/AMD sin reconversión; el uso queda atado al stack `tt-model` y a hardware Tenstorrent.
+- Cuantización agresiva: BFP4 en MLP y GDN puede degradar la calidad frente al modelo original; no se publican evaluaciones que cuantifiquen la pérdida.
+- Sin benchmarks: no hay datos de MMLU, HumanEval, GSM8K ni similares en la información disponible.
+- Idiomas soportados no declarados: no se puede asumir cobertura multilingüe sin verificar.
+- Riesgo de alucinación: inherente a modelos de 27B; no hay documentación específica de mitigaciones.
+- Sesgos conocidos: no disponibles.
+- Licencia Apache-2.0 permite uso comercial, pero conviene verificar las condiciones de los repositorios de origen (`Qwen/Qwen3.8-27B` e `incoai/Qwen3.8-27B-DFlash2`).
+- Repositorio con 649 descargas y 0 likes: poca validación comunitaria; el autor no es el desarrollador original del modelo.
+- La model card no documenta el pipeline de conversión ni scripts de reproducción más allá de los hashes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/moconnor/Qwen3.8-27B-QB2-ttq
-- Repositorio de serving: https://huggingface.co/moconnor/qwen3.8-27b-qb2-regen
-- Repositorio Tenstorrent: https://github.com/tenstorrent/regen-qwen3.8-27b-qb2
-- Gestor de modelos Tenstorrent: https://github.com/tenstorrent/tt-model-manager
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
 - Drafter DFlash2: https://huggingface.co/incoai/Qwen3.8-27B-DFlash2
+- Stack de servicio: https://huggingface.co/moconnor/qwen3.8-27b-qb2-regen
+- tt-model-manager: https://github.com/tenstorrent/tt-model-manager

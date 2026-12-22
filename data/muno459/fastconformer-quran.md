@@ -2,96 +2,101 @@
 
 ## Resumen
 
-fastconformer-quran es un modelo de reconocimiento automático del habla (ASR) especializado en recitación coránica en árabe, desarrollado por el usuario Muno459. Parte del checkpoint `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0` y se distribuye en formato ONNX optimizado para despliegue en producción, con soporte para detección de errores de pronunciación (mispronunciation detection) y anotaciones de tajwid. El modelo está orientado a aplicaciones de aprendizaje y verificación de recitación, no a ASR genérico en árabe.
+`Muno459/fastconformer-quran` es un modelo de reconocimiento automático del habla (ASR) especializado en recitación coránica en árabe, publicado por el usuario Muno459 en Hugging Face. Se construye como un ajuste fino (fine-tuning) del modelo base `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0`, una arquitectura FastConformer híbrida de NVIDIA con atención relativa y decodificación conjunta CTC/Transformer, adaptada al dominio de la recitación con reglas de *tajweed* y detección de errores de pronunciación.
 
-La relevancia del proyecto radica en su enfoque en la evaluación rigurosa sin fuga de datos: el autor reporta métricas sobre recitadores no vistos durante el entrenamiento, un problema habitual en benchmarks de Corán donde los mismos recitadores aparecen en train y test. Sobre un benchmark de 600 clips sin fuga, declara un WER normalizado de 5,41, frente a 7,44 del FastConformer original de NVIDIA y 9,56 del ASR de producción de Tarteel.
+El modelo resuelve un problema concreto: la transcripción fiable de audio coránico, donde los ASR genéricos en árabe cometen errores sistemáticos por la presencia de pausas (waqf), elongaciones (madd), asimilaciones (idgham) y otras particularidades fonéticas de la recitación. El autor reporta un WER normalizado del 5,41 % sobre un benchmark sin fuga de datos de 600 clips, frente al 7,44 % del FastConformer de NVIDIA y el 9,56 % del ASR en tiempo real de Tarteel, lo que lo sitúa como una alternativa competitiva para aplicaciones de verificación de recitación.
 
-El acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face. La licencia indicada es `npl-1.1`, con la etiqueta `license:other`, lo que obliga a revisar los términos antes de cualquier uso comercial.
+El repositorio ocupa 4,3 GB, se distribuye en formato NeMo/ONNX, está restringido (gated) en Hugging Face y se publica bajo licencia NPL-1.1. Su relevancia actual radica en la combinación de un modelo base consolidado con un conjunto de datos especializado (`tarteel-ai/everyayah`, `tarteel-ai/tlog`, `obadx/muaalem-annotated-v3`) y una evaluación explícitamente diseñada para evitar fugas de datos entre entrenamiento y test.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer hybrid (CTC + atención), derivada de NVIDIA NeMo |
+| Arquitectura | FastConformer híbrido (atención relativa + decodificación conjunta CTC/Transformer), derivado de `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0` |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana de entrada no declarada) |
-| Tipos de cuantizacion | no disponible (distribución en ONNX; cuantizaciones concretas no declaradas) |
-| Idiomas soportados | Árabe (`ar`), específicamente recitación coránica |
-| Licencia | `npl-1.1` (etiquetada como `other`); acceso restringido |
-| Formato de pesos | ONNX (librería declarada: NeMo; repo de 4,3 GB) |
+| Longitud de contexto | no disponible (modelo de audio; ventana dependiente del encoder) |
+| Tipos de cuantizacion | no disponible (se menciona versión ONNX en los tags) |
+| Idiomas soportados | árabe (`ar`), orientado a recitación coránica |
+| Licencia | NPL-1.1 (NVIDIA Source Code License) |
+| Formato de pesos | NeMo (`.nemo`) y ONNX |
+| Tamano del repositorio | 4,3 GB |
+| Acceso | Restringido (gated): requiere aceptar condiciones en Hugging Face |
+| Libreria | NeMo |
+| Pipeline | automatic-speech-recognition |
+| Modelo base | `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0` |
+| Descargas / likes | 231 descargas, 59 likes |
+| Fecha de creacion | 2026-05-19 |
+| Ultima actualizacion | 2026-12-21 |
 
 ## Arquitectura y entrenamiento
 
-El modelo se construye sobre el FastConformer híbrido de NVIDIA para árabe, una arquitectura transformer con convoluciones depthwise y decodificación conjunta CTC/atención. El autor lo ha ajustado (fine-tuning) para el dominio de recitación coránica, incorporando detección de pronunciación incorrecta y etiquetado de reglas de tajwid. La exportación a ONNX sugiere un objetivo de despliegue en entornos de inferencia sin dependencia del stack completo de NeMo.
+El modelo parte de `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0`, un FastConformer híbrido de NVIDIA entrenado para árabe con decodificación conjunta CTC y Transformer, y con *prompt conditioning* (PCD) para adaptación a dominio. Sobre esa base, el autor realiza un ajuste fino orientado a recitación coránica, incorporando datos de `tarteel-ai/everyayah` (audio de recitadores con transcripción a nivel de versículo), `tarteel-ai/tlog` (anotaciones a nivel de fonema/letra) y `obadx/muaalem-annotated-v3` (anotaciones de *tajweed*). No se especifican en la información disponible el número total de tokens de audio, la composición exacta del dataset de entrenamiento ni si se emplearon técnicas de RLHF o DPO (en un modelo ASR no son habituales).
 
-En cuanto a datos, la model card referencia los conjuntos `tarteel-ai/everyayah`, `tarteel-ai/tlog` y `obadx/muaalem-annotated-v3`. El autor pone énfasis en la ausencia de fuga de datos: las métricas principales se calculan sobre recitadores no vistos (tres recitadores sin entrenamiento) y sobre un benchmark agregado de 600 clips que combina EveryAyah no visto, QUL no visto y datos telefónicos de tlog. No se especifican en la información disponible el número de tokens de audio, la composición exacta del dataset ni si hubo etapas de RLHF o DPO (poco habituales en ASR).
+La innovación técnica destacable no está en la arquitectura (que es la del FastConformer de NVIDIA) sino en la evaluación: el autor reporta resultados sobre un benchmark "leakage-free" construido con recitadores no vistos durante el entrenamiento (EveryAyah unseen, QUL unseen y tlog phone, 600 clips), lo que evita la fuga de datos típica en benchmarks coránicos donde los mismos recitadores aparecen en train y test. También se menciona la detección de errores de pronunciación (*mispronunciation detection*) como capacidad derivada del ajuste fino con anotaciones de *tajweed*.
 
 ## Capacidades
 
-- Reconocimiento automático de habla en árabe sobre recitación coránica, con normalización de texto para la evaluación.
-- Detección de errores de pronunciación (mispronunciation detection), orientada a la verificación de recitación.
-- Anotación y modelado de reglas de tajwid.
-- Robusteza declarada frente a audio telefónico, según la composición del benchmark agregado.
-- Evaluación sobre recitadores no vistos, lo que indica cierta capacidad de generalización a voces nuevas.
-- No se declara soporte de tool calling, function calling, agentes, visión, audio de entrada multimodal ni modo de razonamiento explícito.
-- Capacidad multilingüe limitada al árabe; no se declaran otros idiomas.
+- Reconocimiento automático del habla en árabe para recitación coránica, con transcripción a nivel de texto y, potencialmente, de fonema/letra gracias a los datos de `tlog`.
+- Detección de errores de pronunciación y desviaciones de *tajweed* (etiqueta `mispronunciation-detection` en los tags).
+- Manejo de particularidades de la recitación: pausas (*waqf*), elongaciones (*madd*), asimilaciones (*idgham*) y otras reglas fonéticas, al haber sido entrenado con anotaciones específicas.
+- Evaluación en condiciones de cero entrenamiento para recitadores no vistos (3 recitadores held-out en EveryAyah).
+- Salida en formato NeMo y exportación a ONNX para despliegue en entornos sin dependencia de PyTorch.
+- No se declara soporte de tool calling, agentes, visión, audio generativo ni modo *thinking*; es un modelo puramente ASR.
 
 ## Casos de uso
 
-- Aplicaciones de aprendizaje de recitación: el modelo transcribe la recitación del usuario y, combinado con la detección de errores de pronunciación, permite señalar desviaciones respecto al texto esperado en tiempo de práctica.
-- Verificación automatizada de recitación en plataformas educativas: integrado como servicio ONNX, puede puntuar clips subidos por estudiantes y generar retroalimentación sobre tajwid.
-- Corrección y alineación de transcripciones coránicas: útil para normalizar y alinear audio con texto de referencia en corpus de investigación, gracias a las métricas de CER reportadas sobre recitadores no vistos.
-- Investigación en ASR de dominio específico: sirve como línea base reproducible para estudiar generalización entre recitadores y evaluar sin fuga de datos.
-- Procesamiento de audio telefónico de recitación: el benchmark incluye datos de tlog, lo que respalda su uso en escenarios de calidad de audio degradada.
-- Despliegue en entornos con requisitos de portabilidad: al distribuirse en ONNX, puede integrarse en servicios de inferencia que no dispongan de NeMo, siempre que se respete la licencia y el acceso restringido.
-- Herramientas de control de calidad para publicadores de audio coránico: detección de segmentos mal recitados o mal transcritos antes de su publicación.
+- **Verificación de recitación en aplicaciones educativas**: el modelo puede transcribir la recitación del usuario y compararla con el texto coránico esperado, señalando errores de pronunciación o *tajweed* gracias a su ajuste fino con anotaciones de `tarteel-ai/tlog` y `obadx/muaalem-annotated-v3`. Es adecuado porque su WER del 5,41 % en el benchmark leakage-free supera al FastConformer base (7,44 %) y al ASR de Tarteel (9,56 %).
+- **Corrección automática de recitadores noveles**: en una app de aprendizaje, el modelo transcribe la recitación y un módulo posterior compara contra el versículo esperado; la detección de errores de pronunciación permite generar retroalimentación específica sobre letras o reglas mal aplicadas.
+- **Transcripción de archivos de audio coránico a gran escala**: para digitalizar o indexar grabaciones de recitadores (EveryAyah, QUL), el modelo ofrece una transcripción más precisa que ASR genéricos en árabe, reduciendo la necesidad de revisión manual.
+- **Búsqueda por voz en corpus coránicos**: integrar el modelo en un buscador que permita localizar versículos a partir de una recitación del usuario; la ventana de contexto del encoder FastConformer permite procesar clips de varios segundos sin segmentación agresiva.
+- **Control de calidad en producción de contenido religioso**: para editoriales o plataformas que publican recitaciones, el modelo puede auditar automáticamente grabaciones y marcar clips con posibles errores de pronunciación antes de su publicación.
+- **Evaluación comparativa de recitadores**: en investigación, el modelo permite calcular métricas de precisión de recitación por recitador o por escuela (riwaya), usando el benchmark leakage-free como referencia reproducible.
+- **Despliegue en dispositivos con ONNX**: la exportación a ONNX permite ejecutar el modelo en entornos sin GPU o con GPUs consumer, facilitando aplicaciones móviles o de escritorio que requieran inferencia local sin enviar audio a la nube.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en la model card (métricas no verificadas, `verified: false`):
+Datos declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
 
-| Benchmark | Métrica | Valor | Notas |
+| Benchmark | Metrica | Valor | Notas |
 |---|---|---|---|
-| EveryAyah held-out (3 recitadores sin entrenamiento) | WER normalizado | 0,93 | Equivalente a 93 % de WER; escenario de recitadores completamente no vistos |
-| EveryAyah held-out (3 recitadores sin entrenamiento) | CER normalizado | 0,26 | Equivalente a 26 % de CER |
-| Benchmark sin fuga (EveryAyah no visto + QUL no visto + tlog teléfono, 600 clips) | WER normalizado | 5,41 | Frente a 7,44 de NVIDIA FastConformer y 9,56 del ASR de producción de Tarteel |
+| EveryAyah held-out (3 recitadores zero-training, leakage-free) | WER (normalizado) | 0,93 | Recitadores no vistos en entrenamiento |
+| EveryAyah held-out (3 recitadores zero-training, leakage-free) | CER (normalizado) | 0,26 | Recitadores no vistos en entrenamiento |
+| Held-out Quran benchmark (EveryAyah unseen + QUL unseen + tlog phone, 600 clips) | WER (normalizado) | 5,41 | Supera a NVIDIA FastConformer (7,44) y al ASR en tiempo real de Tarteel (9,56) |
 
-No se han publicado en la información disponible otros resultados de benchmarks (MMLU, HumanEval, GSM8K u otros) por tratarse de un modelo de ASR.
+No se han publicado otros resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ya que se trata de un modelo ASR y no de un LLM.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo ocupa 4,3 GB, lo que da una referencia del tamaño de los pesos en disco.
-- GPU recomendadas: no declaradas por el autor. Por el tamaño del checkpoint, es razonable esperar que quepa en GPUs de consumo con suficiente memoria, pero no se confirma en la información disponible.
-- Compatibilidad con GPU de consumo: no confirmada; depende de la variante ONNX y del runtime elegido.
-- Opciones de despliegue: ONNX Runtime (formato principal del repo); NeMo queda como librería declarada por el modelo base, aunque el artefacto distribuido es ONNX.
-- Latencia y throughput estimados: no disponibles.
+- **VRAM estimada para inferencia**: no disponible en la información proporcionada. El repositorio ocupa 4,3 GB, lo que da una cota superior del peso en disco; la VRAM real depende de la cuantización y del backend (NeMo/ONNX).
+- **GPU recomendadas**: no se especifican. Por el tamaño del modelo base (FastConformer large), es razonable esperar que requiera una GPU con al menos 8-16 GB de VRAM para FP16, aunque este dato no está confirmado en la información disponible.
+- **Consumer GPU**: no disponible. La existencia de una versión ONNX sugiere que puede ejecutarse en GPUs consumer, pero no se detallan modelos concretos (RTX 4090, RTX 3090, etc.).
+- **Opciones de despliegue**: NeMo (librería nativa), ONNX Runtime (gracias a los tags `onnx`), y potencialmente servidores compatibles con ONNX. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo ASR).
+- **Latencia y throughput**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento (WER) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| fastconformer-quran (Muno459) | no disponible | no disponible | WER 5,41 en benchmark sin fuga (600 clips); CER 0,26 en recitadores no vistos | `npl-1.1` / `other`, acceso restringido | Hugging Face, gated |
-| nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0 | no disponible | no disponible | WER 7,44 en el mismo benchmark según el autor | licencia NVIDIA (consultar model card) | Hugging Face |
-| ASR de producción de Tarteel (referencia) | no disponible | no disponible | WER 9,56 en el mismo benchmark según el autor | no disponible | servicio propietario |
+| `Muno459/fastconformer-quran` | no disponible | no disponible | 5,41 (benchmark leakage-free, 600 clips); 0,93 WER / 0,26 CER en EveryAyah held-out | NPL-1.1 | Gated en Hugging Face |
+| `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0` | no disponible | no disponible | 7,44 (mismo benchmark, según el autor) | NVIDIA (no especificada en la información) | Público en Hugging Face |
+| ASR en tiempo real de Tarteel | no disponible | no disponible | 9,56 (mismo benchmark, según el autor) | no disponible | Producto comercial |
+| ASR genéricos en árabe (p. ej. Whisper large) | no disponible | no disponible | no disponible en la información | no disponible | Público |
 
-No se dispone de datos suficientes para comparar con otros modelos especializados en recitación coránica más allá de las referencias incluidas por el autor.
+La comparativa se limita a los datos reportados por el autor; no se dispone de cifras independientes para el resto de modelos en el mismo benchmark.
 
 ## Limitaciones y advertencias
 
-- Las métricas declaradas no están verificadas (`verified: false`) y proceden del propio autor; conviene reproducirlas antes de tomar decisiones de producción.
-- El WER de 0,93 (93 %) sobre recitadores completamente no vistos indica una generalización muy limitada a voces fuera de la distribución de entrenamiento, pese a las buenas cifras agregadas.
-- Dominio muy restringido: árabe coránico; no es adecuado para ASR general en árabe ni para otros idiomas.
-- Riesgo de alucinación de texto: como todo modelo seq2seq/CTC, puede generar transcripciones plausibles pero incorrectas, especialmente con audio degradado.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad y la integración automatizada.
-- Licencia `npl-1.1` con etiqueta `other`: es imprescindible revisar los términos antes de cualquier uso comercial; no se garantiza permiso de uso comercial en la información disponible.
-- No se detallan sesgos específicos ni composición demográfica del dataset; la cobertura de recitadores, estilos y calidades de audio puede ser limitada.
-- No se declaran requisitos de hardware ni latencias, lo que dificulta planificar el despliegue.
+- **Sesgos conocidos**: el modelo está entrenado específicamente con recitación coránica y recitadores de los datasets `tarteel-ai/everyayah`, `tarteel-ai/tlog` y `obadx/muaalem-annotated-v3`; su rendimiento fuera de ese dominio (árabe coloquial, noticias, conversación) no está evaluado y probablemente sea inferior.
+- **Riesgo de alucinación**: como todo ASR, puede producir transcripciones plausibles pero incorrectas, especialmente con ruido de fondo, recitadores con estilos poco representados o audio de baja calidad.
+- **Limitaciones de contexto o idioma**: solo árabe (`ar`); no se declara soporte multilingüe. La longitud máxima de audio procesable no está especificada.
+- **Restricciones de licencia**: licencia NPL-1.1 (NVIDIA Source Code License), que impone condiciones para uso comercial; además, el acceso al repositorio está restringido (gated) y requiere aceptar condiciones en Hugging Face. Es imprescindible revisar los términos antes de un despliegue en producción.
+- **Caveats para producción**: los benchmarks declarados tienen `verified: false`; el autor no ha publicado una evaluación independiente. El modelo base es de NVIDIA y hereda sus posibles limitaciones. El tamaño del repositorio (4,3 GB) y la dependencia de NeMo/ONNX deben tenerse en cuenta en el pipeline de despliegue.
+- **Detección de errores de pronunciación**: aunque los tags la mencionan, no se detallan métricas específicas de precisión/recall para esa tarea en la información disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Muno459/fastconformer-quran
-- Modelo base: https://huggingface.co/nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0
-- Dataset EveryAyah: https://huggingface.co/datasets/tarteel-ai/everyayah
-- Dataset tlog: https://huggingface.co/datasets/tarteel-ai/tlog
-- Dataset muaalem-annotated-v3: https://huggingface.co/datasets/obadx/muaalem-annotated-v3
+- Hugging Face: https://huggingface.co/Muno459/fastconformer-quran
+- Modelo base: `nvidia/stt_ar_fastconformer_hybrid_large_pcd_v1.0` (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Datasets referenciados: `tarteel-ai/everyayah`, `tarteel-ai/tlog`, `obadx/muaalem-annotated-v3` (referenciados en los tags; no se proporcionan URLs directas en la información disponible)
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.

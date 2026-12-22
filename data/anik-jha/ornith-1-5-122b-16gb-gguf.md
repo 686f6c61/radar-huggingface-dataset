@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Ornith-1.5-122B-16GB-GGUF es una cuantizacion GGUF podada del modelo Ornith-1.5-122B, publicado por el usuario anik-jha sobre el modelo base ornith-ai/Ornith-1.5-122B. El objetivo declarado es ejecutar un modelo de mezcla de expertos (MoE) de 122.000 millones de parametros en una GPU de 16 GB de memoria, algo imposible con los GGUF convencionales: el UD-IQ1_M de unsloth ocupa 37,6 GB y el UD-Q4_K_XL de referencia alcanza 74,2 GB. Para lograrlo se combinan tres piezas: un GGUF podado a 2 bits con 66 expertos por capa, un adaptador LoRA de recuperacion de bajo rango y un cliente de inferencia con parada y reintento.
+Ornith-1.5-122B-16GB-GGUF es una versión podada y cuantizada del modelo Ornith-1.5-122B de ornith-ai, publicada por el usuario anik-jha bajo licencia MIT. El objetivo del repo es ejecutar un modelo de mezcla de expertos (MoE) de 122.000 millones de parámetros en una GPU de 16 GB, algo inviable con las cuantizaciones estándar: la variante UD-IQ1_M más pequeña de unsloth ocupa 37,6 GB. La solución combina una poda de expertos enrutados mediante la puntuación REAP (se conservan 64 de 256 expertos por capa y se restauran y reentrenan dos más, quedando 66), una cuantización UD-IQ2_XXS y un adaptador LoRA de recuperación que corrige las capas podadas.
 
-La tecnica de poda es REAP (expert pruning por puntuacion), que conserva el 25 % de los expertos enrutados de cada capa (64 de 256) y restaura dos adicionales por capa, retrenados junto al adaptador. El resultado son 11,9 GB de pesos mas 1,2 GB de adaptador, con un consumo medido de 13,6 GB de VRAM a 32K de contexto y cache KV de 8 bits, y 15,1 GB a 128K. La licencia es MIT y el formato es exclusivamente GGUF para llama.cpp con soporte de Qwen3.5-MoE.
+El conjunto pesa 11,9 GB (modelo) más 1,2 GB (adaptador) y consume 13,6 GB de VRAM con contexto de 32K y caché KV de 8 bits, o 15,1 GB con contexto de 128K. La arquitectura subyacente es Qwen3.5-MoE, según las etiquetas del repo y la mención a soporte `qwen35moe` en llama.cpp. Está orientado a generación de código y razonamiento, y su relevancia actual radica en demostrar que la poda agresiva de expertos combinada con adaptadores de recuperación permite llevar modelos MoE de gran tamaño a hardware de consumo, a costa de cierta pérdida de precisión y de velocidad.
 
-La relevancia del artefacto es practica: demuestra que un MoE grande puede degradarse de forma controlada hasta caber en hardware de consumo, midiendo el coste en calidad. El autor documenta HumanEval+ y MBPP+ con y sin reintento, y un experimento controlado en LiveCodeBench que aísla la contribucion del adaptador (+9,2 puntos, IC 95 % +3,1 a +15,4, McNemar p = 0,0075). Es un caso de estudio util para quien evalua tecnicas de poda de expertos en produccion.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen3.5-MoE, `qwen35moe` en llama.cpp) |
-| Parametros totales | 122B (nominales del modelo base; el alcance del recuento no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 32K probado por defecto; hasta 128K medido (15,1 GB de VRAM con cache KV de 8 bits) |
-| Tipos de cuantizacion | GGUF IQ2_XXS (UD-IQ2_XXS podado) + adaptador LoRA GGUF |
+| Arquitectura | Transformer MoE (Qwen3.5-MoE, según etiquetas y soporte `qwen35moe` en llama.cpp) |
+| Parámetros totales | 122B (modelo base); número de parámetros tras la poda no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | 32K en configuración medida; soporta hasta 128K (15,1 GB de VRAM con caché KV de 8 bits) |
+| Tipos de cuantización | UD-IQ2_XXS (GGUF), con caché KV q8_0 o 16 bits |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (llama.cpp) + adaptador LoRA en GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos de la familia Qwen3.5-MoE, con 256 expertos enrutados por capa segun la model card. Sobre ese modelo, este repositorio aplica una poda REAP que conserva 64 expertos por capa (25 % de los 256) segun la puntuacion REAP, y despues restaura dos expertos adicionales por capa que se retrenan junto con un adaptador de recuperacion de bajo rango. El archivo final contiene 66 expertos por capa. El GGUF se podo a partir del UD-IQ2_XXS de unsloth (39,1 GB).
+El modelo base es un transformer de mezcla de expertos de 122B parámetros. Sobre él se aplica una poda REAP que retiene el 25 % de los expertos enrutados de cada capa (64 de 256) según su puntuación REAP, y posteriormente restaura y reentrena dos expertos adicionales por capa, resultando en 66 expertos por capa. El adaptador de recuperación es un LoRA de bajo rango que aplica correcciones a los 64 expertos conservados en cada capa; los dos expertos restaurados se entrenaron junto con el adaptador, por lo que el GGUF sin adaptador no fue evaluado.
 
-El adaptador LoRA introduce correcciones de bajo rango sobre los 64 expertos conservados en cada capa y debe cargarse obligatoriamente con `--lora-scaled`; el GGUF por si solo no fue evaluado. No se especifican en la informacion disponible el numero de tokens de entrenamiento del modelo base, la composicion del dataset ni si hubo RLHF o DPO. La innovacion tecnica destacable es el propio pipeline de poda mas recuperacion: reducir un MoE de 122B a un tamano manejable en 16 GB manteniendo una fraccion alta de la calidad original en tareas de codigo, con un coste medido y documentado.
+La cuantización parte de la variante UD-IQ2_XXS de unsloth (39,1 GB) y se poda hasta 11,9 GB. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La innovación técnica destacable es el método de recuperación: adaptador LoRA cargado con `--lora-scaled` en llama.cpp (sin fusionar en los pesos cuantizados), dos flags de muestreo (`--presence-penalty 1.5 --repeat-last-n 20480`) y un cliente de parada y reintento (`redraw.py`) que detiene la generación cuando el texto repite un bloque seis veces seguidas y vuelve a muestrear con otra semilla hasta tres veces.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo de razonamiento activable (las puntuaciones de HumanEval+ y MBPP+ se midieron con razonamiento activado).
-- Generacion de codigo en Python y otros lenguajes, evaluada en HumanEval+, MBPP+ y LiveCodeBench.
-- Razonamiento multi-paso para problemas de programacion de dificultad easy y medium (LiveCodeBench v1 a v3).
-- Conversacion multi-turno (pipeline `text-generation`, tag `conversational`).
-- Compatibilidad con endpoints (`endpoints_compatible`).
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
-- Capacidades multilingues: no disponibles; los idiomas no estan declarados en la model card.
+- Generación de texto y razonamiento en modo thinking (etiquetas think), según los benchmarks con "reasoning on".
+- Generación de código: HumanEval+ y MBPP+ evaluados; LiveCodeBench en dificultad fácil y media.
+- Soporte conversacional (tag `conversational`, pipeline `text-generation`).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible explícitamente; el modo thinking sugiere razonamiento interno.
+- Visión y audio: no disponible.
 
 ## Casos de uso
 
-- Asistencia de codigo en estaciones de trabajo con GPU de 16 GB: el modelo cabe entero en una RTX 4090 o similar con 32K de contexto, lo que permite autocompletado y generacion de funciones sin depender de la nube.
-- Generacion de tests y parches en pipelines de CI: con HumanEval+ de 0,884 tras reintento, es viable como generador de candidatos que luego se validan con la suite de tests del proyecto.
-- Prototipado de agentes de codigo en local: el contexto de 32K y el modo de razonamiento permiten cadenas de varios pasos sobre un repositorio pequeno, con la advertencia de usar el cliente de parada y reintento.
-- Educacion y experimentacion con tecnicas de poda: el repositorio incluye `selections/ornith-reap25-plus2.json` y `redraw.py`, lo que lo convierte en una referencia reproducible para estudiar el impacto de REAP y de los adaptadores de recuperacion.
-- Evaluacion comparativa de cuantizaciones: sirve como punto de medida del suelo de calidad de un MoE de 122B a 2 bits, util para decidir si merece la pena bajar de 4 bits en un despliegue concreto.
-- Generacion de codigo por lotes en servidores con varias GPU pequenas: el consumo de 13,6 GB a 32K permite ejecutar varias instancias en paralelo en un nodo con varias tarjetas de 16 GB, con la penalizacion de velocidad documentada.
-- Despliegue en entornos con requisitos de privacidad: al ser MIT y ejecutarse en local con llama.cpp, los datos no salen de la maquina, lo que encaja en entornos con restricciones de confidencialidad.
+- Asistente de código en una GPU de consumo: con 13,6 GB de VRAM a 32K de contexto, puede ejecutarse en tarjetas de 16 GB (RTX 4080, RTX 4090, RTX 5070 Ti) para autocompletado, explicación y refactorización de código en local, sin depender de la nube.
+- Generación de funciones y tests unitarios: los resultados de HumanEval+ (0,884 con redraw) y MBPP+ (0,712 con redraw) lo hacen adecuado para generar funciones Python y casos de prueba en pipelines de desarrollo, aceptando la tasa de reintento por bucles.
+- Evaluación de modelos podados en investigación: el repo incluye `selections/ornith-reap25-plus2.json` con los expertos conservados y restaurados por capa, lo que permite reproducir el experimento de poda REAP y comparar recetas de recuperación.
+- Despliegue en entornos con VRAM limitada: para prototipos o demos donde no hay acceso a A100/H100, ofrece un MoE de 122B en 16 GB, útil en estaciones de trabajo con una sola GPU consumer.
+- Servidor multiusuario con llama-server: el autor midió 32 slots paralelos en LiveCodeBench (16.655 s de tiempo de pared), lo que indica viabilidad para servir peticiones concurrentes en un servidor con una GPU de 16 GB, aunque con latencia mayor que la poda sin adaptador.
+- Razonamiento con contexto largo: con 128K de contexto y 15,1 GB de VRAM, puede usarse para analizar repositorios o documentos extensos en una sola pasada, siempre que se acepte el coste de la cuantización de 2 bits.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card. La comparacion de HumanEval+ y MBPP+ no es homogenea: la referencia uso una sola tirada sin penalizaciones, mientras que esta build usa el recetario completo (adaptador, flags de penalizacion y reintento).
-
-| Benchmark | Referencia UD-Q4_K_XL | Esta build (primera tirada) | Esta build (con reintento) |
-|---|---|---|---|
-| HumanEval+ (fraccion resuelta) | 0,945 | 0,860 (141/164) | 0,884 (145/164) |
-| MBPP+ (fraccion resuelta) | 0,810 | 0,693 (262/378) | 0,712 (269/378) |
-
-LiveCodeBench (130 problemas easy y medium, v1 a v3, reservados antes de generar):
-
-| Configuracion | Resueltos de 130 | Primera tirada |
+| Benchmark | Referencia: Ornith UD-Q4_K_XL (74,2 GB) | Este repo (11,9 GB + 1,2 GB adaptador) |
 |---|---|---|
-| Poda simple al 25 % (64 expertos, sin adaptador) | 104 | 89 |
-| Esta build (66 expertos + adaptador) | 116 | 100 |
+| HumanEval+ (fracción resuelta, reasoning on) | 0,945 (un intento) | 0,884 con redraw; 0,860 en el primer intento |
+| MBPP+ (fracción resuelta, reasoning on) | 0,810 (un intento) | 0,712 con redraw; 0,693 en el primer intento |
+| LiveCodeBench (130 problemas, easy y medium) | no evaluado | 116 de 130 con redraw; 100 en el primer intento |
 
-Ganancia del adaptador: +9,2 puntos (IC 95 % +3,1 a +15,4; 15 ganados, 3 perdidos; McNemar p = 0,0075). En primera tirada, +8,5 puntos (IC 95 % +0,8 a +16,2). Por dificultad: easy 62 de 63, medium 54 de 67 (poda simple: 60 de 63 y 44 de 67). El modelo sin podar no se ejecuto sobre estos problemas y los problemas dificiles no se probaron.
+Detalles adicionales de LiveCodeBench: la poda simple del 25 % sin adaptador resolvió 104 de 130 con redraw y 89 en el primer intento; la ganancia del adaptador es de +9,2 puntos (IC 95 % +3,1 a +15,4; McNemar p = 0,0075). Por dificultad: easy 62 de 63, medium 54 de 67 (poda simple: 60 de 63 y 44 de 67). En MBPP+, el adaptador obtiene 269 de 378 frente a 276 de la poda simple (−1,9 puntos, IC 95 % −5,6 a +1,6; McNemar p = 0,382, no significativo). En HumanEval+, 145 frente a 144 de 164. El autor advierte que la comparación con la referencia no se midió igual: la referencia usó un intento por problema y sin flags de penalización, mientras que este build usó la receta completa (adaptador, flags y redraw).
 
 ## Requisitos de hardware
 
-- VRAM medida al arrancar el servidor: 13,6 GB a 32K de contexto con cache KV de 8 bits; 13,9 GB a 32K con cache KV de 16 bits; 15,1 GB a 128K con cache KV de 8 bits.
-- Archivos: 11,9 GB de GGUF podado mas 1,2 GB de adaptador (12,76 GB y 1,25 GB en la lista de archivos de Hugging Face, que cuenta en decimal).
-- GPU recomendadas: RTX 4090 (24 GB), RTX 4080 (16 GB) al limite, A100 y H100 sin problema. Cabe en tarjetas de 16 GB con el recetario documentado.
-- Despliegue: exclusivamente llama.cpp con soporte de Qwen3.5-MoE (`qwen35moe`); evaluado con el commit `36cbf415` mas un parche local menor. No hay soporte declarado para vLLM, TGI u Ollama en la informacion disponible.
-- Parametros de ejecucion obligatorios: `-ngl 99 -c 32768 -ctk q8_0 -ctv q8_0 -fa on --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0 --presence-penalty 1.5 --repeat-last-n 20480` y `--lora-scaled` con el adaptador a escala 1.
-- Latencia y throughput: el adaptador no se fusiona en los pesos, por lo que llama.cpp calcula la correccion en tiempo de ejecucion. En la prueba de LiveCodeBench, 1,7 veces el tiempo de pared de la poda simple (16.655 s frente a 9.815 s con 32 slots en paralelo) para 1,12 veces mas tokens. La velocidad con un solo usuario no se midio.
+- VRAM estimada: 13,6 GB con contexto de 32K y caché KV de 8 bits; 13,9 GB con caché KV de 16 bits a 32K; 15,1 GB con contexto de 128K y caché KV de 8 bits (medido al arrancar el servidor).
+- GPU recomendadas: cualquier GPU con 16 GB o más de VRAM, como RTX 4080, RTX 4090, RTX 5070 Ti o RTX 5080; también A100/H100 si se dispone de ellas, aunque el modelo está optimizado para 16 GB.
+- Cabe en GPU consumer de 16 GB; no cabe en tarjetas de 8 o 12 GB.
+- Opciones de despliegue: llama.cpp con soporte `qwen35moe` (evaluado en el commit `36cbf415` más un parche local menor) mediante `llama-server`; el adaptador se carga con `--lora-scaled`; se requiere `redraw.py` o implementar la misma regla de parada en el cliente. No se mencionan vLLM, Ollama ni TGI para este build.
+- Latencia y throughput: no se midió la velocidad de un solo usuario. En la prueba de LiveCodeBench con 32 slots paralelos, el adaptador tardó 1,7 veces más que la poda simple (16.655 s frente a 9.815 s) para 1,12 veces más tokens, porque el LoRA se calcula en tiempo de ejecución en lugar de fusionarse.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | VRAM a 32K | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Ornith-1.5-122B-16GB-GGUF (esta build) | 122B MoE, 66 expertos por capa | 32K probado, 128K medido | GGUF 2 bits + LoRA | 13,6 GB (KV 8 bits) | MIT | Hugging Face, 1.316 descargas |
-| Ornith UD-Q4_K_XL (unsloth, referencia) | 122B MoE | no disponible | GGUF 4 bits, 74,2 GB | 71,9 GB (KV 8 bits) | MIT (heredada del base) | Hugging Face |
-| Ornith UD-IQ2_XXS (unsloth, sin podar) | 122B MoE | no disponible | GGUF 2 bits, 39,1 GB | no disponible | MIT (heredada del base) | Hugging Face |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Ornith-1.5-122B UD-Q4_K_XL (unsloth) | 122B (MoE) | no disponible | HumanEval+ 0,945; MBPP+ 0,810 | MIT (modelo base) | GGUF de 74,2 GB; requiere ~72 GB de VRAM |
+| Ornith-1.5-122B UD-IQ1_M (unsloth) | 122B (MoE) | no disponible | no disponible | MIT | GGUF de 37,6 GB |
+| Este repo (REAP25 + adaptador) | 122B podado a 66 expertos/capa | 32K–128K | HumanEval+ 0,884; MBPP+ 0,712; LCB 116/130 | MIT | GGUF de 11,9 GB + adaptador de 1,2 GB |
 
-No se dispone de datos de benchmarks de otras alternativas comparables en la informacion proporcionada.
+La comparativa se limita a variantes del mismo modelo base, ya que la información proporcionada no incluye otros modelos de la misma categoría.
 
 ## Limitaciones y advertencias
 
-- Requiere obligatoriamente el adaptador LoRA: el GGUF podado por si solo no fue evaluado y su calidad se degrada.
-- Requiere los dos flags de penalizacion (`--presence-penalty 1.5 --repeat-last-n 20480`) y el cliente `redraw.py` o una regla equivalente; sin ellos el modelo entra en bucles de repeticion con frecuencia.
-- Aun con el recetario completo, 22 de 130 primeras tiradas en LiveCodeBench se detuvieron por repeticion; tras tres tiradas, 4 problemas seguian en bucle y 2 agotaron el limite de tokens.
-- MBPP+ baja ligeramente con el adaptador: 269 de 378 frente a 276 de la poda simple (−1,9 puntos, IC 95 % −5,6 a +1,6; McNemar p = 0,382). La diferencia no es estadisticamente significativa, lo que no demuestra que sean equivalentes.
-- La comparacion de HumanEval+ y MBPP+ con la referencia de 4 bits no es homogenea: la brecha incluye tanto la poda como el paso de 4 a 2 bits.
-- El adaptador penaliza la velocidad: 1,7 veces el tiempo de pared en la prueba por lotes. La velocidad con un solo usuario no esta medida.
-- La cuantizacion a 2 bits y la poda al 25 % implican un riesgo de alucinacion y de perdida de cobertura en lenguajes y dominios poco representados; no hay evaluaciones fuera de codigo.
-- Idiomas soportados no declarados: no hay garantia de calidad multilingue.
-- Licencia MIT, sin restricciones conocidas para uso comercial, pero conviene verificar las condiciones del modelo base ornith-ai/Ornith-1.5-122B.
-- Dependencia de una version concreta de llama.cpp con soporte de `qwen35moe`; otras versiones pueden no cargar el modelo o el adaptador.
-- El alcance del recuento de parametros no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible; el modo thinking y la cuantización agresiva pueden aumentar el riesgo, pero no hay datos.
+- Bucles de repetición: 22 de 130 primeros intentos en LiveCodeBench se detuvieron por repetición (31 en la poda simple); tras tres intentos, 4 problemas siguieron en bucle y 2 alcanzaron el límite de tokens. El cliente de redraw es parte de la receta y no opcional.
+- El adaptador es obligatorio: los dos expertos restaurados por capa se entrenaron con él y el GGUF sin adaptador no fue evaluado.
+- Las flags `--presence-penalty 1.5 --repeat-last-n 20480` forman parte de todas las puntuaciones publicadas; omitirlas invalida las cifras.
+- Pérdida de precisión: la comparación con la referencia incluye tanto la poda como el paso de 4 bits a 2 bits; HumanEval+ baja de 0,945 a 0,884 y MBPP+ de 0,810 a 0,712.
+- Rendimiento: el adaptador sin fusionar hace la inferencia 1,7 veces más lenta que la poda simple en la prueba con 32 slots; la velocidad de un solo usuario no se midió.
+- Diferencia no significativa en MBPP+: el adaptador rinde ligeramente peor que la poda simple (269 frente a 276 de 378), aunque la diferencia no es estadísticamente significativa.
+- Requiere una versión de llama.cpp con soporte `qwen35moe` y, según el autor, un parche local menor para devolver salidas malformadas como texto plano en lugar de error HTTP (no se activó en las pruebas publicadas).
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
+- Licencia MIT: permite uso comercial, pero el modelo base es de ornith-ai y conviene verificar sus términos si se redistribuye.
+- La información del repo no incluye datos sobre sesgos, alucinación ni evaluación en tareas fuera de código.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/anik-jha/Ornith-1.5-122B-16GB-GGUF
 - Modelo base: https://huggingface.co/ornith-ai/Ornith-1.5-122B
-- Paper de referencia 1: arXiv:2611.20419
-- Paper de referencia 2: arXiv:2607.16721
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- GGUF de referencia de unsloth (UD-Q4_K_XL y UD-IQ2_XXS): no disponible en la informacion proporcionada
+- Paper REAP (referencia arxiv:2607.16721): https://arxiv.org/abs/2607.16721
+- Paper adicional (referencia arxiv:2611.20419): https://arxiv.org/abs/2611.20419
+- llama.cpp (commit de referencia `36cbf415`): https://github.com/ggml-org/llama.cpp

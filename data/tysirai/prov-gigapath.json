@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/Prov-GigaPath",
   "created_at": "2026-12-21T04:50:03.000Z",
-  "updated_at": "2026-12-21T04:50:06.000Z",
+  "updated_at": "2026-12-21T14:03:52.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -20,7 +20,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,

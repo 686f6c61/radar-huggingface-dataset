@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Sefaria/BERURIA-NER",
+  "slug": "sefaria-beruria-ner",
+  "author": "Sefaria",
+  "url": "https://huggingface.co/Sefaria/BERURIA-NER",
+  "created_at": "2026-12-22T17:39:02.000Z",
+  "updated_at": "2026-12-22T17:40:23.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "modernbert",
+    "token-classification",
+    "ner",
+    "torah",
+    "judaism",
+    "jewish-texts",
+    "sefaria",
+    "en",
+    "base_model:Sefaria/BERURIA",
+    "base_model:finetune:Sefaria/BERURIA",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 154219785,
+  "parameters_human": "154.2M",
+  "storage_bytes": 616893316,
+  "storage_human": "617 MB",
+  "context_length": null,
+  "base_model": "Sefaria/BERURIA",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Sefaria: a Living Library of Jewish Texts Online",
+      "url": "https://www.sefaria.org/",
+      "snippet": "Dear Friend, Sefaria is a community resource, a home for hundreds of millions of words that make up the Jewish canon. Anyone can …"
+    },
+    {
+      "title": "Textes juifs en français - Sefaria",
+      "url": "https://www.sefaria.org/translations/fr",
+      "snippet": "La plus grande bibliothèque gratuite de textes juifs disponibles à lire en ligne en hébreu, français et anglais, y compris Torah, …"
+    },
+    {
+      "title": "Sefaria",
+      "url": "https://kehot.sefaria.org/",
+      "snippet": "Sefaria ... Sefaria"
+    },
+    {
+      "title": "Sheets on Sefaria",
+      "url": "https://voices.sefaria.org/getstarted/",
+      "snippet": "Mix and match sources from Sefaria’s library of Jewish texts, and add your comments, images and videos."
+    },
+    {
+      "title": "Log in to Sefaria",
+      "url": "https://voices.sefaria.org/login",
+      "snippet": "Dear Friend, Sefaria is a community resource, a home for hundreds of millions of words that make up the Jewish canon. Anyone can …"
+    }
+  ]
+}

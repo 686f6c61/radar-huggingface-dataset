@@ -2,97 +2,86 @@
 
 ## Resumen
 
-Liquid.GPT6.Thinking.1B es un fine-tune de WithinUsAI sobre el modelo base LiquidAI/LFM2.5-1.2B-Thinking de Liquid AI, orientado a mejorar el razonamiento estilo "codex" (trazas de razonamiento largas seguidas de respuesta final) en un modelo de 1.170.340.608 parametros. Se ha entrenado con LoRA (r=64, alpha=128) sobre seis datasets de destilacion sintetica con trazas de razonamiento y sesiones de agente, y el adaptador se ha fusionado en el modelo bf16 completo.
+Liquid.GPT6.Thinking.1B es un fine-tune de tercera fase del modelo LiquidAI/LFM2.5-1.2B-Thinking, desarrollado por WithinUsAI sobre la arquitectura LFM2 de Liquid AI. Con 1.170.340.608 parámetros en pesos completos (aproximadamente 1,17B), el modelo se presenta como un ajuste orientado a razonamiento permanente ("thinking" siempre activo) y a la destilación de trazas de razonamiento procedentes de múltiples datasets de tipo GPT-5/6, código, depuración y matemáticas.
 
-El modelo hereda la arquitectura LFM2 del base (tag `lfm2` en el Hub) y la licencia LFM Open License v1.0, que condiciona el uso comercial a un umbral de ingresos de 10 millones de dolares. Es relevante como ejemplo de destilacion de trazas de razonamiento en modelos pequenos y para evaluar si un fine-tune de 1B puede seguir cadenas de pensamiento estructuradas con etiquetas think y llamadas a herramientas.
+El modelo parte de LFM2.5-1.2B-Thinking y ha sido entrenado en tres fases mediante LoRA (r=64, alpha=128, dropout=0,05) sobre las proyecciones de atención, convolución y MLP, con la base congelada en fp16 y el adaptador en fp32, fusionado en un modelo bf16 completo en cada guardado. La tercera fase, la más reciente, se entrenó a esfuerzo de razonamiento "med" con 67 pasos de optimizador, 118.185 tokens de pérdida y 1.068 ejemplos (una época).
 
-El repositorio contiene unicamente el ultimo checkpoint completo en bf16 (model.safetensors, 2340.7 MB, SHA-256 `3627b7dd6695d228f7dbe9c7be91292a278fbbc43e966824776ef207eb2c6c7f`), sin adaptadores ni carpetas de optimizador. El entrenamiento se realizo en una Kaggle T4 con fp16 autocast, 330 pasos de optimizador y 7.610.734 tokens de perdida sobre 5270 ejemplos.
+Su relevancia radica en ser un ejemplo de destilación de razonamiento en un modelo pequeño (1,2B) con modos de esfuerzo configurables ("med", "high", "xhigh", "xhyper") y sin modo "off", lo que lo hace interesante para despliegues con recursos limitados que requieren trazas de pensamiento explícitas. La licencia LFM Open License v1.0 condiciona el uso comercial a un umbral de ingresos de 10 millones de dólares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (tag `lfm2` en el Hub; detalles internos no disponibles en la informacion proporcionada) |
+| Arquitectura | LFM2 (transformer híbrido con capas de convolución, según arquitectura base LFM2.5-1.2B-Thinking) |
 | Parametros totales | 1.170.340.608 |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | 8192 tokens (limite de entrenamiento; los ejemplos mayores se descartaron) |
-| Tipos de cuantizacion | no disponible (el repo solo publica bf16) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 8192 tokens (los ejemplos de entrenamiento superiores a 8192 tokens se descartaron, nunca truncados) |
+| Tipos de cuantizacion | no disponible (pesos publicados en bfloat16; cuantizaciones GGUF/AWQ no indicadas) |
 | Idiomas soportados | no disponible |
 | Licencia | lfm1.0 (LFM Open License v1.0; uso comercial condicionado a umbral de 10M USD de ingresos) |
-| Formato de pesos | safetensors (bf16, 2340.7 MB) |
+| Formato de pesos | safetensors (bfloat16, 2340,7 MB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de LiquidAI/LFM2.5-1.2B-Thinking, un modelo de la familia LFM2 de Liquid AI. El fine-tune se realizo con LoRA r=64, alpha=128 y dropout=0.05 sobre las proyecciones lineales de atencion, convolucion y MLP (`q_proj`, `k_proj`, `v_proj`, `out_proj`, `in_proj`, `w1`, `w2`, `w3`), con la base congelada en fp16 y el adaptador fusionado en el modelo bf16 completo en cada guardado. Hiperparametros: LR pico 0.0001 con decaimiento a 1e-05, warmup de 9 pasos, coseno sobre 330 pasos planificados, AdamW con betas (0.9, 0.95), weight decay 0.0, grad clip 1.0, batch efectivo de 16 secuencias (micro-batch 1, perdida ponderada por tokens), fp16 autocast en Kaggle T4, gradient checkpointing activado y cross-entropy por trozos calculada solo sobre las posiciones del asistente.
+El modelo hereda la arquitectura LFM2 de Liquid AI, que combina capas de atención con capas de convolución (el tag del Hub indica "lfm2"). El fine-tune se realizó en tres fases mediante LoRA con rango 64, alpha 128 y dropout 0,05 aplicado a las proyecciones lineales 'q_proj', 'k_proj', 'v_proj', 'out_proj', 'in_proj', 'w1', 'w2' y 'w3'. La base se mantuvo congelada en fp16 y el adaptador en fp32, fusionándose en bf16 completo en cada guardado. El entrenamiento se ejecutó en Kaggle T4 con chunked_sdpa y autocast fp16.
 
-Los datos provienen de seis datasets: TeichAI/gpt-5-codex-1000x (977 usables), TeichAI/gpt-5.1-codex-max-1000x (1000), TeichAI/gpt-5.1-high-reasoning-1000x (1010), Roman1111111/gpt-5.4-step-by-step-reasoning (1500), empero-ai/gpt-5.6-luna-sft-900x (890) y techfren/pelican-astra-trace (93). Cada ejemplo se renderiza con la plantilla de chat del modelo (`chat_template.jinja`) y la perdida se calcula solo sobre el ultimo turno del asistente mas el token de fin. Las trazas de razonamiento se envuelven en etiquetas think seguidas de la respuesta final; las filas sin razonamiento de origen llevan un bloque think vacio para no ensenar al modelo a omitir el razonamiento. Se reemplazo el system prompt de identidad de Luna en 890 ocasiones, se eliminaron duplicados exactos y se descartaron 17 ejemplos de mas de 8192 tokens (nunca se truncaron). La sesion de pelican se segmento en ejemplos por turnos (prompt original + salida previa de herramienta -> turno del asistente o llamada a herramienta) y se omitieron 77 blobs de razonamiento cifrados.
+La Fase 1 (330 pasos, 7.610.734 tokens de pérdida, 5.270 ejemplos) usó datasets de código y razonamiento de TeichAI, Roman1111111, empero-ai y techfren. La Fase 2 (802 pasos, 801.475 tokens de pérdida, 12.830 ejemplos) incorporó trazas de código y depuración, trayectorias de agente y AgentInstruct. La Fase 3 (67 pasos, 118.185 tokens de pérdida, 1.068 ejemplos) añadió trayectorias de código de Kazuki (esfuerzo medium), problemas de FlaneAI (GPL-2.0) y destilación matemática de FVLabs.
+
+Una innovación destacable es el "thinking permanente": el chat template prellena la etiqueta think en cada generación y selecciona el esfuerzo mediante la variable `reasoning_effort` con valores `med`, `high` (por defecto), `xhigh` y `xhyper`, sin modo desactivado. Todos los objetivos supervisados se sincronizaron con exactamente un bloque think; se auditó que 1.876 objetivos cumplieran la regla (0 violaciones), con 227 razonamientos reales preservados y 1.649 envueltos en think vacío. La pérdida se calcula solo sobre el turno final del asistente y el token de fin, con 58.636 tokens de razonamiento supervisados con pérdida activada.
 
 ## Capacidades
 
-- Generacion de texto conversacional con modo de razonamiento explicito mediante etiquetas think seguidas de respuesta final.
-- Razonamiento paso a paso y trazas largas, destiladas de datasets de modelos tipo codex y high-reasoning.
-- Generacion de codigo y resolucion de tareas de programacion, con trazas de razonamiento previas a la respuesta.
-- Soporte de llamadas a herramientas y flujo de agente de multiples pasos, aprendido de la sesion de agente pelican (convenciones de un harness de herramientas concreto, orientado a Blender).
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Vision y audio: no disponibles.
-- Integracion con `transformers` mediante `AutoModelForCausalLM` y `apply_chat_template`.
+- Generación de texto conversacional con razonamiento explícito permanente (bloques think obligatorios).
+- Modos de esfuerzo de razonamiento configurables: `med`, `high`, `xhigh`, `xhyper`.
+- Generación de código y depuración (entrenado con trazas de código de TeichAI, greghavens y Kazuki).
+- Resolución de problemas matemáticos paso a paso (destilación de FVLabs).
+- Soporte de tool calling / function calling en formato LFM (3.383 conjuntos de argumentos JSON parseados en la Fase 3).
+- Razonamiento multi-paso y trayectorias de agente (AgentInstruct, trayectorias de Kazuki).
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Asistente de programacion con razonamiento visible: el modelo genera una traza think y despues el codigo; util para depurar prompts de codigo donde interesa inspeccionar el razonamiento intermedio antes de la respuesta.
-- Generacion de codigo en pipelines de CI/CD: al soportar llamadas a herramientas y turnos de agente, puede integrarse como paso de generacion de parches o funciones a partir de una especificacion, siempre que el codigo se ejecute y pruebe antes de fusionar.
-- Agentes de multiples pasos con herramientas: el entrenamiento con una sesion de agente real (pelican) le da familiaridad con el formato prompt -> llamada a herramienta -> salida -> siguiente turno, adecuado para prototipos de agentes pequenos con presupuesto de VRAM bajo.
-- Destilacion y evaluacion de trazas de razonamiento: como modelo de 1.17B con modo think, sirve para estudiar como se comporta un modelo pequeno al imitar trazas de modelos mayores (codex, high-reasoning) en tareas de matematicas y logica.
-- Prototipado en entornos con GPU limitada: el checkpoint bf16 ocupa 2340.7 MB, por lo que cabe en GPUs de consumo con cuantizacion posterior (no publicada en el repo) o en bf16 en GPUs de 8 GB o mas.
-- Investigacion sobre seguridad de identidad en destilacion: el autor documenta el reemplazo del system prompt de identidad de Luna, lo que lo hace util como caso de estudio de como evitar transferir la identidad del modelo profesor.
-- Chat conversacional de proposito general con contexto de hasta 8192 tokens, para tareas de preguntas y respuestas con razonamiento intermedio.
+- **Generación de código en producción**: el modelo puede integrarse en pipelines de CI/CD para generar parches y tests, aprovechando su entrenamiento en trazas de código y depuración y su soporte de tool calling en formato LFM.
+- **Agentes de razonamiento multi-paso**: con modos `high` o `xhigh` y tool calling, puede encadenar llamadas a herramientas para tareas de resolución de problemas, aunque su ventana de 8192 tokens limita la longitud de las trayectorias.
+- **Asistente de depuración**: entrenado con trazas de depuración (greghavens), puede analizar errores y proponer correcciones paso a paso con razonamiento visible.
+- **Tutor matemático**: la destilación matemática de FVLabs permite resolver problemas con pasos numerados y verificación explícita dentro del bloque think.
+- **Prototipado de razonamiento en recursos limitados**: con 1,17B parámetros y pesos bf16 de 2,3 GB, cabe en GPUs de consumo (por ejemplo, RTX 4090) para experimentación con modos de esfuerzo.
+- **Evaluación de destilación de razonamiento**: útil para investigadores que estudian cómo se transfieren trazas de razonamiento de modelos grandes a modelos pequeños mediante LoRA y think-sync.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las puntuaciones de la model card del modelo base describen al modelo fuente, no a este fine-tune, hasta que se ejecute una evaluacion independiente.
-
-Unica metrica publicada: perdida en un conjunto held-out de 200 ejemplos estratificados de los cinco datasets SFT (nunca entrenados), que baja de 1.6476399754439146 a 1.4405552222295253 (-0.2071 nats). La evolucion por guardado es: paso 50: 1.5042; paso 100: 1.4576; paso 150: 1.4539; paso 200: 1.4491; paso 250: 1.4403; paso 300: 1.4446; final (paso 330): 1.4406.
+No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las puntuaciones de benchmarks de la tarjeta del modelo fuente describen al modelo original, no a este fine-tune, hasta que una ejecución independiente diga lo contrario. El único dato de evaluación es la pérdida en held-out (99 ejemplos, group-aware): 2,3351 antes de la Fase 3 y 1,9925 después (cambio de -0,3427 nats).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el checkpoint bf16 pesa 2340.7 MB; en bf16 se necesita aproximadamente 2.5-3 GB de VRAM mas la cache KV para hasta 8192 tokens de contexto. Con cuantizacion a 8 bits o 4 bits (no publicada en el repo) bajaría a rangos de 1.5-2 GB.
-- GPU recomendadas: el entrenamiento se realizo en una Kaggle T4 (16 GB) con fp16 autocast y gradient checkpointing; para inferencia son suficientes GPUs de consumo como RTX 3060, RTX 4060, RTX 4090 o superiores. Tambien cabe en A100/H100 sin aprovechar su capacidad.
-- Cabe en GPU de consumo: si, en cualquier GPU con 4 GB o mas de VRAM en bf16/fp16, y en GPUs de 8 GB con contexto largo.
-- Opciones de despliegue: `transformers` (metodo documentado por el autor con `AutoModelForCausalLM` y `device_map="auto"`); no se documentan recetas para vLLM, llama.cpp, Ollama ni TGI, y no hay pesos GGUF en el repo.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor recomienda `temperature=0.05`, `top_k=50`, `repetition_penalty=1.05` y `max_new_tokens=512` en el ejemplo de uso.
+- VRAM estimada para inferencia: aproximadamente 2,3-2,5 GB en bf16; en cuantización de 8 bits rondaría 1,2-1,5 GB y en 4 bits alrededor de 0,8-1 GB (estimaciones según el tamaño de parámetros; no hay datos oficiales de cuantización).
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16; el entrenamiento se realizó en Kaggle T4.
+- Cabe en GPU de consumo: sí, en RTX 3060, RTX 4060, RTX 4090 y similares.
+- Opciones de despliegue: transformers (biblioteca indicada en el Hub); vLLM, llama.cpp, Ollama y TGI no están confirmados en la información disponible, aunque el formato safetensors es compatible con transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| WithinUsAI/Liquid.GPT6.Thinking.1B | 1.170.340.608 | 8192 tokens (entrenamiento) | Sin benchmarks; perdida held-out 1.4406 | lfm1.0 (comercial con umbral de 10M USD) | Hugging Face, safetensors bf16 |
-| LiquidAI/LFM2.5-1.2B-Thinking (base) | ~1.2B | no disponible en la informacion proporcionada | Puntuaciones en su model card, no transferibles a este fine-tune | lfm1.0 | Hugging Face |
-| Modelos de ~1B con modo thinking de otros autores | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Liquid.GPT6.Thinking.1B | 1,17B | 8192 tokens | lfm1.0 (umbral 10M USD) | Hugging Face (WithinUsAI) |
+| LiquidAI/LFM2.5-1.2B-Thinking | aproximadamente 1,2B | no disponible | lfm1.0 | Hugging Face (LiquidAI) |
+| Modelos de 1-2B con razonamiento (por ejemplo, Qwen2.5-1.5B-Instruct) | 1,5B | no disponible en esta ficha | Apache 2.0 (según modelo) | Hugging Face |
 
-La comparativa con alternativas concretas de la misma categoria no esta disponible en la informacion proporcionada; el unico punto de referencia documentado es el modelo base LiquidAI/LFM2.5-1.2B-Thinking.
+La comparativa se limita al modelo base y a alternativas genéricas de tamaño similar; no se dispone de datos de rendimiento comparativo en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los datos de destilacion sintetica pueden contener errores de razonamiento; el autor no reclama mejoras en benchmarks.
-- Los ejemplos de mas de 8192 tokens se excluyeron del entrenamiento, por lo que las trazas muy largas estan infrarrepresentadas y el contexto efectivo esta limitado a 8192 tokens.
-- La sesion de pelican ensena un unico flujo de agente con Blender y las convenciones de su harness de herramientas; puede inducir ese formato en otros contextos de agente.
-- El codigo generado debe ejecutarse y probarse antes de usarse en produccion.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas; al ser un fine-tune sobre datos sinteticos de razonamiento, el riesgo es relevante en tareas fuera de la distribucion de entrenamiento.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Idiomas soportados: no disponibles; no hay garantia de comportamiento multilingue.
-- Restricciones de licencia: LFM Open License v1.0, con uso comercial condicionado al umbral de 10 millones de dolares de ingresos; revisar `LICENSE` antes de uso comercial.
-- El conjunto held-out de 200 ejemplos no incluye ejemplos de pelican (solo entrenamiento), por lo que la evaluacion no cubre ese dominio.
-- El modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta; es un fine-tune reciente sin validacion externa.
+- Sesgos conocidos: no disponible; los datasets de entrenamiento incluyen datos sintéticos (FlaneAI advierte de posibles errores de razonamiento no verificados independientemente).
+- Riesgo de alucinación: presente, como en todo modelo generativo; la model card no cuantifica este riesgo.
+- Limitaciones de contexto: ventana de 8192 tokens; los ejemplos más largos se descartaron en entrenamiento, lo que puede degradar el rendimiento en contextos extensos.
+- Limitaciones de idioma: no se especifican idiomas soportados; el entrenamiento se basa en datasets mayoritariamente en inglés.
+- Restricciones de licencia: LFM Open License v1.0 condiciona el uso comercial al umbral de 10 millones de dólares de ingresos; se preserva la atribución a Liquid AI.
+- Caveat de producción: el modo think es permanente (no hay modo "off"), lo que incrementa el coste de tokens de salida; la evaluación held-out es solo de pérdida y no constituye una afirmación de benchmark; el repo se sobrescribe en cada guardado (solo contiene el último checkpoint completo bf16).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WithinUsAI/Liquid.GPT6.Thinking.1B
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
-- Paper referenciado en tags: arxiv:2511.23404 (https://arxiv.org/abs/2511.23404)
-- Datasets de entrenamiento:
-  - https://huggingface.co/datasets/TeichAI/gpt-5-codex-1000x
-  - https://huggingface.co/datasets/TeichAI/gpt-5.1-codex-max-1000x
-  - https://huggingface.co/datasets/TeichAI/gpt-5.1-high-reasoning-1000x
-  - https://huggingface.co/datasets/Roman1111111/gpt-5.4-step-by-step-reasoning
-  - https://huggingface.co/datasets/empero-ai/gpt-5.6-luna-sft-900x
-  - https://huggingface.co/datasets/techfren/pelican-astra-trace
+- Paper de referencia (arxiv:2511.23404): https://arxiv.org/abs/2511.23404
+- Licencia LFM Open License v1.0: https://huggingface.co/WithinUsAI/Liquid.GPT6.Thinking.1B/blob/main/LICENSE

@@ -2,120 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Astra-Max-GGUF es una cuantizacion GGUF en formato IQ3_S de un modelo MoE de 35.896.231.808 parametros totales, publicada por el usuario Jlfn sobre el checkpoint base ukisai/Swift-Qwen4-35B-A3B. El modelo combina una arquitectura Qwen4 MoE (arquitectura interna `qwen4exp`) con adaptadores LoRA fusionados directamente en los pesos: Fable-5 Coding Distill (escala 1.0), Pi-Agent v4 (0.5), MemoryCitation M6 (0.45) y un adaptador de ajuste de comportamiento (1.0), aplicados sobre 250 tensores objetivo mediante fusion ortogonal TSV-M.
+Qwen4-35B-A3B-Astra-Max (GGUF) es una cuantizacion IQ3_S en formato GGUF para llama.cpp de un modelo MoE de 35.896.231.808 parametros totales, con aproximadamente 3B de parametros activos segun la nomenclatura A3B. Lo publica el usuario Jlfn sobre el modelo base ukisai/Swift-Qwen4-35B-A3B, un derivado de la familia Qwen4 con arquitectura MoE (`qwen4exp`) que incorpora adaptadores LoRA ya fusionados en los pesos (Fable-5 Coding Distill, Pi-Agent v4, MemoryCitation M6 y un adaptador de ajuste de comportamiento).
 
-La relevancia practica del paquete es que permite ejecutar un modelo MoE de ~36.000 millones de parametros en una GPU de consumo de 12 GB (RTX 4070 SUPER) con contexto de hasta 128K tokens, gracias a la combinacion de cuantizacion IQ3_S del backbone (15,5 GiB), tabla PLE separada en Q8_0, proyector de vision BF16 y un drafter DFlash2 en Q8 para decodificacion especulativa. Se distribuye como repositorio de 39,7 GB con licencia Apache 2.0 y soporte para ingles y chino.
+Su relevancia practica radica en que permite ejecutar un modelo MoE de 35B en una GPU de consumo de 12 GB (RTX 4070 SUPER) gracias a una combinacion de cuantizacion agresiva (IQ3_S), una tabla PLE Q8_0 separada, un proyector de vision BF16 y un drafter DFlash2 para decodificacion especulativa. El repositorio documenta mediciones concretas: 2.768 tok/s de prefill en caliente a 128K de contexto y 211 tok/s de decodificacion en codigo corto con un 77,86 % de aceptacion de borrador.
 
-El modelo esta orientado a generacion de texto con capacidades de codigo, uso de agentes y citacion de memoria, e incluye artefactos de evaluacion (HumanEval y HumanEval+) y barridos de contexto publicados por el autor.
+La ficha se centra en la version cuantizada publicada, no en el modelo original sin cuantizar, cuyas especificaciones completas no estan disponibles en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (arquitectura GGUF `qwen4exp`, familia Qwen4 MoE) |
-| Parametros totales | 35.896.231.808 (segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | hasta 128K tokens (perfil medido a 128K; tambien perfil de 32K) |
-| Tipos de cuantizacion | IQ3_S (backbone, `general.file_type` 26), Q8_0 (tabla PLE/engram y drafter DFlash2), BF16 (proyector de vision), NVFP4 para K/V en la configuracion medida |
-| Idiomas soportados | ingles (en), chino (zh) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Arquitectura | MoE (transformer con mezcla de expertos), arquitectura GGUF `qwen4exp` |
+| Parametros totales | 35.896.231.808 (35,9B) |
+| Parametros activos | No disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | Hasta 128K (perfiles medidos a 32K y 128K) |
+| Tipos de cuantizacion | IQ3_S (backbone), Q8_0 (tabla PLE/engram), BF16 (proyector de vision), Q8 (drafter DFlash2) |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp); 911 tensores en el backbone, 16.613.949.664 bytes |
 
 ## Arquitectura y entrenamiento
 
-El backbone es un modelo MoE de la familia Qwen4 con arquitectura interna identificada como `qwen4exp`, cuantizado a IQ3_S desde `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S` (shard 1). El archivo principal `Qwen4-35B-A3B-Astra-Max-IQ3_S.gguf` ocupa 16.613.949.664 bytes y contiene 911 tensores. El paquete se completa con una tabla PLE (engram) Q8_0 de 21.760.487.616 bytes, un proyector de vision BF16 de 902.822.048 bytes y un drafter DFlash2 en Q8 de 431.124.544 bytes.
+El backbone es un modelo MoE de arquitectura `qwen4exp` cuantizado a IQ3_S (`general.file_type` 26), derivado del shard 1 de `Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S`. Sobre esa base se han fusionado estaticamente cuatro adaptadores LoRA en 250 tensores objetivo: Fable-5 Coding Distill a escala 1,0, Pi-Agent v4 a 0,5, MemoryCitation M6 a 0,45 y un adaptador de ajuste de comportamiento a 1,0. La fusion emplea TSV-M con amortiguacion ortogonal que preserva la arquitectura (salida de expertos compartidos 0,20, QSA 0,65, GDN gate 0,25) y requantizacion DAQ-Q8_0 en los tensores K/IQ. Se parchearon 250 tensores y se requantizaron 74 tensores K/IQ, dejando intactos los tensores de expertos enrutados IQ3_S. La actualizacion media relativa es del 2,4045 % y el coseno medio de delta es 0,8651. No hace falta cargar ningun adaptador `--lora` en tiempo de ejecucion.
 
-La innovacion principal es la fusion de LoRA mediante TSV-M (orthogonal merging) con amortiguacion que preserva la arquitectura: salida de expertos compartidos a 0.20, QSA a 0.65 y compuerta GDN a 0.25. Se parchearon 250 tensores objetivo y se recuantizaron 74 tensores K/IQ con DAQ-Q8_0, dejando intactos los tensores de expertos enrutados en IQ3_S. La actualizacion relativa media es del 2,4045 por ciento (`mean ||dW||/||W||` = 0.024045) con coseno medio de delta de 0.8651. No se necesita adaptador `--lora` en tiempo de ejecucion porque los deltas ya estan integrados en el archivo. El paquete incorpora decodificacion especulativa mediante DFlash2 (drafter Q8, `n_max` 7, `p_min` 0.5, corte acumulado 0.30). No se dispone de datos sobre el numero de tokens de entrenamiento ni sobre la composicion del dataset del modelo base.
+El despliegue se complementa con tres artefactos auxiliares: una tabla PLE (engram) Q8_0 de 21.760.487.616 bytes, un proyector de vision BF16 de 902.822.048 bytes y un drafter DFlash2 Q8 de 431.124.544 bytes para decodificacion especulativa. El autor no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO, por lo que esos datos se consideran no disponibles.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Generacion y ejecucion de codigo: el autor reporta HumanEval de 88,41 por ciento y HumanEval+ de 84,76 por ciento, con pruebas de ejecucion de codigo superadas.
-- Razonamiento agente y multi-paso: incluye adaptador Pi-Agent v4 fusionado.
-- Citacion de memoria: adaptador MemoryCitation M6 fusionado; el autor indica que pasa ambas comprobaciones de honestidad de citacion.
-- Salida estructurada JSON: el autor reporta que pasa la comprobacion de estructura JSON.
-- Capacidad multimodal de vision mediante proyector BF16 (`mmproj-Qwen4-35B-A3B-BF16.gguf`).
-- Chino tradicional: comprobacion superada con cero caracteres exclusivos de chino simplificado.
-- Decodificacion especulativa con DFlash2 para acelerar la generacion.
-- Modo de razonamiento desactivable (`thinking off` en las mediciones del autor).
-- Compatibilidad con endpoints (`endpoints_compatible`) y pipeline de text-generation.
+- Generacion de texto conversacional en ingles y chino, con comprobacion documentada de chino tradicional sin caracteres exclusivamente simplificados.
+- Generacion de codigo: HumanEval 88,41 % y HumanEval+ 84,76 % segun las pruebas del autor.
+- Fusion de adaptadores orientados a codigo (Fable-5 Coding Distill), comportamiento agentico (Pi-Agent v4) y citacion de memoria (MemoryCitation M6).
+- Capacidades de vision mediante el proyector BF16 `mmproj-Qwen4-35B-A3B-BF16.gguf`.
+- Decodificacion especulativa con el drafter DFlash2 Q8 (aceptacion medida del 77,86 % en codigo y 64,71 % en prosa).
+- Soporte de modo thinking desactivable (las mediciones se hicieron con thinking off).
+- Compatibilidad con endpoints (`endpoints_compatible`) y con llama.cpp.
+- No se documenta soporte explicito de tool calling ni de function calling en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de codigo en local: el modelo puede generar y completar funciones en un portatil o sobremesa con RTX 4070 SUPER de 12 GB, con 211 tok/s en decodificacion de codigo corto y 77,9 por ciento de aceptacion del drafter, lo que lo hace viable para autocompletado interactivo en el editor.
-- Agentes autonomos con contexto largo: con ventana de 128K tokens y el adaptador Pi-Agent fusionado, puede mantener el estado de tareas multi-paso y documentos de referencia extensos sin perder el hilo, con prefill de 2.768 tok/s en caliente a 12K tokens.
-- Revision de codigo sobre repositorios: el barrido de contexto con un archivo fuente real de llama.cpp repetido hasta 112.108 tokens mantiene 193 tok/s de generacion y 86,55 por ciento de aceptacion, adecuado para tareas de merge de intervalos y analisis de ficheros completos.
-- Generacion de documentacion con citas verificables: el adaptador MemoryCitation M6 y las comprobaciones de honestidad de citacion permiten producir respuestas que referencian fuentes concretas, util en entornos donde la trazabilidad es requisito.
-- Procesamiento de documentos en chino: el modelo mantiene chino tradicional correcto (96,69 tok/s en la sonda del autor) y soporta entrada de imagenes via el proyector BF16, lo que sirve para extraccion de texto de capturas o escaneos en flujos bilingues.
-- Servidor de inferencia en hardware de consumo: con llama.cpp, MoE cache de 6000 MiB y `GGML_CUDA_REGISTER_HOST=1`, se puede desplegar un endpoint local de 128K de contexto en una unica GPU de 12 GB, util para prototipos y entornos sin acceso a A100/H100.
-- Continuacion de texto creativo: el barrido con Promessi Sposi muestra 75-87 tok/s en generacion de prosa, suficiente para tareas de redaccion asistida en tiempo real.
+- Asistente de programacion en estacion de trabajo local: con 12 GB de VRAM y el perfil de 128K, el modelo decodifica codigo corto a 211 tok/s, lo que permite autocompletado y generacion de funciones en un IDE sin depender de la nube.
+- Revision de codigo y generacion de tests en pipelines de CI: los adaptadores de codigo fusionados y el resultado de HumanEval (88,41 %) lo hacen util para tareas de sintesis y evaluacion automatica de parches.
+- Agentes multi-paso con memoria y citacion: el adaptador MemoryCitation M6 y el de comportamiento agentico estan integrados en los pesos, lo que facilita tareas de recuperacion y trazabilidad de fuentes en flujos de trabajo locales.
+- Procesamiento de documentos con vision: el proyector BF16 permite pasar imagenes (capturas, diagramas, paginas escaneadas) junto con texto en un mismo contexto de hasta 128K tokens.
+- Atencion al cliente bilingue ingles-chino: el soporte de ambos idiomas y la ventana de 128K permiten mantener conversaciones multi-turno con historial extenso.
+- Analisis de repositorios grandes: el contexto de 128K y el prefill de 2.768 tok/s en caliente permiten cargar ficheros y fragmentos de codigo extensos en una sola pasada.
+- Despliegue en entornos con GPU de consumo: el motor `engine-qwen` y el script `run-engine-qwen.sh` permiten levantar el modelo en una RTX 4070 SUPER de 12 GB con cache MoE de 6000-7000 MiB.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| HumanEval | 88,41 por ciento |
-| HumanEval+ | 84,76 por ciento |
+Resultados de calidad publicados por el autor:
 
-Rendimiento medido en RTX 4070 SUPER 12 GB (target IQ3_S, PLE Q8_0, mmproj BF16, drafter DFlash2 Q8, NVFP4 K/V, MoE cache 6000 MiB, flash-attn, greedy, 128 tokens, thinking off):
+| Benchmark | Resultado |
+|---|---|
+| HumanEval | 88,41 % |
+| HumanEval+ | 84,76 % |
+
+Rendimiento medido en RTX 4070 SUPER 12 GB (IQ3_S, PLE Q8_0, mmproj BF16, drafter DFlash2 Q8 con `n_max` 7, `p_min` 0,5, cutoff acumulado 0,30, K/V NVFP4, cache MoE 6000 MiB, flash-attn activado, decodificacion greedy, 128 tokens, temperatura 0, thinking off):
 
 | Perfil | Prefill 12K frio / caliente | Decode codigo corto | Aceptacion codigo | Decode prosa corta | Aceptacion prosa |
-| --- | ---: | ---: | ---: | ---: | ---: |
+|---|---:|---:|---:|---:|---:|
 | 128K contexto, ubatch 2048, batch 4096 | 2.671,88 / 2.768,11 tok/s | 211,22 tok/s | 77,86 % | 107,17 tok/s | 64,71 % |
 | 32K contexto, ubatch 4096, batch 4096 | 2.354,88 / 2.978,52 tok/s | 209,01 tok/s | 77,86 % | 108,82 tok/s | 64,71 % |
 
-Barrido de contexto con codigo (archivo fuente de llama.cpp):
+El codigo corto acepta 5,43 tokens por paso y la prosa corta 2,38 tokens por paso en ambos perfiles. Una sonda adicional a 128K midio 4K de prefill a 2.300,60 tok/s en caliente (1.634,03 en frio), codigo corto a 208,47 tok/s, prosa corta a 106,62 tok/s y chino tradicional a 96,69 tok/s con 38,06 % de aceptacion.
 
-| Contexto (tokens) | Prefill | Generacion | Aceptacion |
-| ---: | ---: | ---: | ---: |
-| 1.875 | 2.150,76 tok/s | 205,24 tok/s | 79,07 % |
-| 7.121 | 2.286,98 tok/s | 174,41 tok/s | 82,26 % |
-| 27.841 | 2.323,70 tok/s | 163,87 tok/s | 78,63 % |
-| 112.108 | 2.224,48 tok/s | 193,18 tok/s | 86,55 % |
-
-Barrido de contexto con prosa (Promessi Sposi):
-
-| Contexto (tokens) | Prefill | Generacion | Aceptacion |
-| ---: | ---: | ---: | ---: |
-| 2.073 | 2.251,39 tok/s | 75,95 tok/s | 41,82 % |
-| 8.449 | 2.644,11 tok/s | 80,59 tok/s | 49,25 % |
-| 34.834 | 2.714,32 tok/s | 86,75 tok/s | 76,00 % |
-
-En la sonda de calidad y velocidad a 128K sobre el mismo archivo fusionado se midieron 2.300,60 tok/s de prefill a 4K en caliente (1.634,03 en frio), 208,47 tok/s en codigo corto con 77,86 por ciento de aceptacion, 106,62 tok/s en prosa corta con 64,71 por ciento de aceptacion y 96,69 tok/s en chino tradicional con 38,06 por ciento de aceptacion. No se han publicado resultados de benchmarks comparativos frente a otros modelos en la informacion disponible.
+Con el motor `engine-qwen` en la misma GPU y cache MoE de 7000 MiB, se alcanzaron 2.981,2 tok/s de prefill con un prompt de 2.048 tokens y una mediana de 218,3 tok/s de decodificacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el backbone IQ3_S ocupa 15,5 GiB; el autor lo ejecuta en una RTX 4070 SUPER de 12 GB con MoE cache de 6000 MiB, `--lazy-mode on -ot per_layer_token_embd=CPU`, `GGML_CUDA_REGISTER_HOST=1` y `LLAMA_KV_ROWS_DISABLE=1`, lo que implica descarga parcial de expertos a host y registro de aproximadamente 11,9 GiB de los 12,2 GiB mapeados.
-- GPU recomendadas: RTX 4070 SUPER 12 GB es la plataforma de referencia medida; con 24 GB (RTX 4090, RTX 3090) o 48-80 GB (A6000, A100, H100) se puede mantener mas del modelo en VRAM y evitar el trafico de expertos por PCIe.
-- Cabe en GPU de consumo: si, en RTX 4070 SUPER 12 GB con los ajustes indicados; en 128K es obligatorio mantener ubatch en 2048 porque ubatch 4096 exige un buffer de computo de prompt de 2.347 MiB y supera la VRAM libre.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF, con soporte de DFlash2 y mmproj), y por extension los servidores compatibles con llama.cpp; no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: ver tablas de la seccion de benchmarks; en codigo corto se aceptan 5,43 tokens por paso y en prosa 2,38 tokens por paso en ambos perfiles.
+- VRAM para el backbone IQ3_S: 15,5 GiB segun el autor, con la tabla PLE Q8_0 (21,76 GB) y los expertos enrutados residentes en host y cargados bajo demanda mediante DMA fijado (`GGML_CUDA_REGISTER_HOST=1`).
+- GPU de referencia en las mediciones: RTX 4070 SUPER de 12 GB, con perfil de 128K y K/V en NVFP4.
+- El modelo cabe en GPU de consumo de 12 GB con el perfil documentado; no se proporcionan requisitos para GPUs de mayor capacidad.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF) y el motor propietario `engine-qwen` (binario Linux x86-64 con CUDA y Rust, codigo fuente no publicado).
+- Script de lanzamiento: `run-engine-qwen.sh` con la configuracion probada de 12 GB.
+- Ajustes clave de rendimiento documentados: flash-attn activado, `--lazy-mode on -ot per_layer_token_embd=CPU`, `GGML_CUDA_REGISTER_HOST=1` y `LLAMA_KV_ROWS_DISABLE=1`.
+- Throughput estimado: 211-218 tok/s en codigo corto y 107 tok/s en prosa corta en la RTX 4070 SUPER; prefill de 2.300-2.980 tok/s segun perfil.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Astra-Max-GGUF (este) | 35.896.231.808 totales | hasta 128K | HumanEval 88,41 %; HumanEval+ 84,76 %; 211 tok/s en codigo corto en RTX 4070 SUPER | apache-2.0 | GGUF en Hugging Face |
-| ukisai/Swift-Qwen4-35B-A3B | no disponible | no disponible | no disponible | no disponible | checkpoint base en Hugging Face |
-| Swift-Qwen4-35B-A3B-GSQ-RCO-IQ3_S | no disponible | no disponible | no disponible | no disponible | shard 1 referenciado como origen de la cuantizacion |
+| Qwen4-35B-A3B-Astra-Max (este) | 35,9B totales, ~3B activos (A3B) | 128K | Apache 2.0 | GGUF IQ3_S + sidecars | LoRA fusionados, vision, drafter DFlash2 |
+| Swift-Qwen4-35B-A3B (base) | 35,9B | No disponible | No disponible | No disponible | Modelo base del que deriva esta cuantizacion |
+| Qwen4-35B-A3B-GSQ-RCO-IQ3_S | 35,9B | No disponible | No disponible | GGUF IQ3_S | Cuantizacion intermedia antes de la fusion LoRA |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de los modelos base en la informacion proporcionada, por lo que la comparativa se limita a la relacion de derivacion.
+No se dispone de datos comparativos de rendimiento frente a otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo se declaran ingles y chino como idiomas soportados; el rendimiento en castellano no esta medido ni garantizado.
-- La cuantizacion IQ3_S introduce perdida de precision frente al modelo base; los benchmarks de HumanEval y HumanEval+ corresponden al archivo fusionado y cuantizado, no al modelo original.
-- El rendimiento medido depende de ajustes muy especificos (NVFP4 K/V, MoE cache de 6000 MiB, drafter DFlash2, `GGML_CUDA_REGISTER_HOST=1`); sin ellos las cifras de throughput pueden caer de forma significativa.
-- A 128K de contexto en 12 GB de VRAM el margen es minimo: ubatch 4096 excede la VRAM libre, lo que obliga a ubatch 2048 y limita el tamano de lote.
-- La fusion de cuatro adaptadores LoRA con escalas distintas puede alterar comportamientos del modelo base; el autor reporta una actualizacion relativa media del 2,4045 por ciento, pero no se documentan evaluaciones de regresion exhaustivas.
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion ni evaluaciones de fidelidad fuera de las comprobaciones de citacion del autor.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los adaptadores fusionados pueden tener condiciones adicionales no detalladas en la informacion disponible; conviene revisar `LICENSE` y `NOTICE` del repositorio.
-- El repositorio tiene 0 likes y 1.642 descargas en el momento de la consulta, por lo que la validacion por parte de la comunidad es limitada.
-- No hay informacion sobre sesgos conocidos ni sobre el dataset de entrenamiento del modelo base.
+- Solo se declaran ingles y chino como idiomas soportados; el rendimiento en castellano no esta documentado.
+- El rendimiento medido corresponde a una unica GPU (RTX 4070 SUPER 12 GB) y a configuraciones concretas; no hay datos para otras GPU ni para despliegues multi-GPU.
+- La cuantizacion IQ3_S implica perdida de precision respecto al modelo base; el autor no publica una comparativa de calidad frente al modelo sin cuantizar.
+- El motor `engine-qwen` es un binario propietario sin codigo fuente disponible, lo que limita la auditoria y el soporte en produccion.
+- La fusion de LoRA no es reversible en el fichero publicado; no se puede desactivar un adaptador en tiempo de ejecucion.
+- La tabla PLE Q8_0 ocupa 21,76 GB en disco y los expertos residen parcialmente en host, por lo que el rendimiento depende de la memoria del sistema y del ancho de banda PCIe.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; las comprobaciones de citacion del autor son sondas cualitativas, no benchmarks estandarizados.
+- No se documentan sesgos conocidos ni evaluaciones de seguridad.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los adaptadores fusionados no detallan sus condiciones originales en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Jlfn/Qwen4-35B-A3B-Astra-Max-GGUF
+- Repositorio Hugging Face: https://huggingface.co/Jlfn/Qwen4-35B-A3B-Astra-Max-GGUF
 - Modelo base: https://huggingface.co/ukisai/Swift-Qwen4-35B-A3B
-- Imagen del barrido de contexto: https://huggingface.co/Jlfn/Qwen4-35B-A3B-Astra-Max-GGUF/resolve/main/speed-bench/astra_ctx.png
-- Imagen del barrido de prosa: https://huggingface.co/Jlfn/Qwen4-35B-A3B-Astra-Max-GGUF/resolve/main/speed-bench/astra_promessi.png
+- Grafica de barrido de contexto: https://huggingface.co/Jlfn/Qwen4-35B-A3B-Astra-Max-GGUF/resolve/main/speed-bench/astra_ctx.png
+- Grafica de prosa Promessi: https://huggingface.co/Jlfn/Qwen4-35B-A3B-Astra-Max-GGUF/resolve/main/speed-bench/astra_promessi.png

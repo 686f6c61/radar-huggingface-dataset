@@ -5,7 +5,7 @@
   "author": "vishwanathtanmai",
   "url": "https://huggingface.co/vishwanathtanmai/nova-medical-beta",
   "created_at": "2026-12-17T06:50:32.000Z",
-  "updated_at": "2026-12-17T07:30:25.000Z",
+  "updated_at": "2026-12-21T17:21:52.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": null,
@@ -15,6 +15,7 @@
   ],
   "tags": [
     "joblib",
+    "onnx",
     "safetensors",
     "bert",
     "medical",
@@ -27,15 +28,16 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 45,
+  "downloads_30d": 84,
   "trending_score": 0,
   "parameters": 65799958,
   "parameters_human": "65.8M",
-  "storage_bytes": 266526564,
-  "storage_human": "267 MB",
+  "storage_bytes": 332716581,
+  "storage_human": "333 MB",
   "context_length": null,
   "base_model": null,
   "formats": [
+    "onnx",
     "safetensors"
   ],
   "is_conversational": false,

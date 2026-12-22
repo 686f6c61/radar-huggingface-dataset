@@ -1,0 +1,60 @@
+{
+  "schema": 2,
+  "id": "happypeepo/Nemotron-Labs-Cascade-3-30B-A3B-MLX-2.53bpw",
+  "slug": "happypeepo-nemotron-labs-cascade-3-30b-a3b-mlx-2-53bpw",
+  "author": "happypeepo",
+  "url": "https://huggingface.co/happypeepo/Nemotron-Labs-Cascade-3-30B-A3B-MLX-2.53bpw",
+  "created_at": "2026-12-21T08:36:12.000Z",
+  "updated_at": "2026-12-21T08:51:15.000Z",
+  "license": "openmdw-1.1",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "mlx",
+  "languages": [],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "nemotron_h",
+    "mlx-lm",
+    "apple-silicon",
+    "quantized",
+    "nemotron-h",
+    "mixture-of-experts",
+    "text-generation",
+    "conversational",
+    "base_model:nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "base_model:quantized:nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+    "license:openmdw-1.1",
+    "4-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 58,
+  "trending_score": 0,
+  "parameters": 31577940288,
+  "parameters_human": "31.58B",
+  "storage_bytes": 9981718374,
+  "storage_human": "10.0 GB",
+  "context_length": null,
+  "base_model": "nvidia/Nemotron-Labs-Cascade-3-30B-A3B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Nemotron-Labs Cascade-3 - NVIDIA Nemotron",
+      "url": "http://go/v1/AeYGLse13FKbayp1BAEdOqhDWnbwEiavFb9wasWvgbwgX5ES4nrLysueMgpaYVZU5_U5Ab-T5f3W---tPhcKZgfTBxGZa7KeastiK7_1f4dyhpkAIUCovXZDHJUtn0vsCFl8soyDlptRpkyjrQZnw656dApe2aNpmVOGhsxUbyhRXm3HMSl--r_HM5Y-bmBZjdiylPENYiaEHVKq3FyCe67KrQvtsH8sWnbUSD2qwgY",
+      "snippet": "We introduce Nemotron-Labs Cascade-3, an open 30B Mixture-of-Experts (MoE) model with 3B activated parameters that delivers best-in-class agentic coding capabilities."
+    }
+  ]
+}

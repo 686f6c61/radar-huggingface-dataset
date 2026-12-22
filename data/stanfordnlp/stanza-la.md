@@ -2,89 +2,90 @@
 
 ## Resumen
 
-Stanza-la es el paquete de modelos lingüísticos de Stanza para el latín, desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico completo: desde la tokenización del texto en bruto hasta el análisis sintáctico de dependencias y el reconocimiento de entidades nombradas (NER). Este repositorio concreto contiene los pesos del pipeline entrenado para el idioma latino, etiquetado en Hugging Face con la tarea `token-classification`.
+Stanza para latin (código de idioma `la`) es el paquete de modelos de procesamiento del lenguaje natural que el grupo Stanford NLP publica dentro del proyecto Stanza, una colección de herramientas para el análisis lingüístico de texto en bruto. El repositorio `stanfordnlp/stanza-la` agrupa los modelos entrenados para latin que cubren la cadena de anotación completa: tokenización, análisis morfológico (lemma y rasgos), etiquetado de partes de la oración, análisis de dependencias y reconocimiento de entidades nombradas. La etiqueta de pipeline de Hugging Face es `token-classification`, aunque el paquete contiene varios componentes en lugar de un único clasificador.
 
-El modelo se distribuye como parte del ecosistema Stanza (versión 1.16.0) y está pensado para su uso a través de la librería Python del mismo nombre, no como un modelo de lenguaje generativo. Resuelve el problema del procesamiento del lenguaje natural clásico para textos latinos: segmentación de frases y palabras, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades.
+El modelo se distribuye bajo licencia Apache 2.0 y se consume mediante la librería `stanza`, no mediante `transformers`. La versión etiquetada en el repositorio es v1.16.0, con una actualización registrada el 20 de diciembre de 2026. El repositorio ocupa 8,6 GB, un tamaño que refleja el conjunto completo de pesos y recursos auxiliares (diccionarios, embeddings y modelos de cada componente) y no un único fichero de parámetros.
 
-Es relevante para investigadores en humanidades digitales, filología clásica y proyectos de corpus latinos que necesitan anotación lingüística automática de alta calidad. El repositorio ocupa 7,4 GB, lo que refleja que agrupa múltiples componentes (tokenizador, etiquetadores, modelos de dependencias y NER) más que un único transformer. La licencia es Apache 2.0.
+Su relevancia es práctica: para latin clásico y medieval no abundan los pipelines lingüísticos mantenidos y con anotación morfosintáctica completa, y Stanza ofrece una cadena reproducible, instalable con un comando y con salida en formato CoNLL-U, lo que facilita su integración en corpus digitales, proyectos de humanidades digitales y pipelines de anotación masiva.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenización, POS, lematización, dependencias y NER); arquitectura interna por componente no detallada en la información disponible |
+| Arquitectura | no disponible (cadena de modelos neuronales de Stanza: tokenizador, etiquetadores de secuencia y parser de dependencias; la model card no detalla la arquitectura interna) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos para uso con la librería Stanza) |
-| Idiomas soportados | latín (la) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | latin (`la`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repositorio de 7,4 GB gestionado por la librería Stanza) |
+| Formato de pesos | no disponible en la informacion proporcionada (paquete de la libreria `stanza`, distribuido en el repositorio de Hugging Face) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de análisis lingüístico que encadena varios modelos neuronales especializados: un tokenizador y segmentador de frases, un etiquetador morfosintáctico (POS/UPOS), un lematizador y un analizador de dependencias, además de un modelo de reconocimiento de entidades nombradas. Cada componente se entrena de forma independiente sobre corpus anotados del idioma correspondiente. La model card no detalla la arquitectura interna concreta de cada componente ni el volumen de tokens de entrenamiento para el latín.
+La model card no documenta la arquitectura interna ni los datos de entrenamiento. Lo que sí indica es que se trata de un paquete Stanza versionado (v1.16.0) generado automáticamente con el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y que el objetivo declarado del proyecto es cubrir el análisis lingüístico desde texto bruto hasta análisis sintáctico y reconocimiento de entidades.
 
-El paquete corresponde a la versión 1.16.0 del pipeline, etiquetada como `v1.16.0` en el repositorio y generada automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan en la información disponible detalles sobre datos de entrenamiento, composición del corpus, ni técnicas de ajuste como RLHF o DPO, que no aplican a este tipo de modelos de etiquetado.
+Por el tipo de tareas que declara el pipeline (`token-classification`) y por el tamaño del repositorio (8,6 GB), el paquete incluye varios componentes entrenados de forma independiente para latin: segmentación de oraciones y tokens, etiquetado morfosintáctico con lematización, análisis de dependencias y reconocimiento de entidades. No hay información disponible sobre el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas como decodificación especulativa o atención lineal. Tampoco se detalla si el entrenamiento empleó treebanks del proyecto Universal Dependencies, aunque es el formato de salida habitual de Stanza.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en texto latino.
-- Etiquetado morfosintáctico (POS/UPOS) de palabras latinas.
-- Lematización de formas flexionadas al lema correspondiente.
-- Análisis sintáctico de dependencias (árboles de dependencias).
-- Reconocimiento de entidades nombradas (NER) en textos latinos.
-- Procesamiento por lotes de documentos mediante la API de Stanza.
-- Integración con el ecosistema Stanza para pipelines multilingües (el latín como uno de los idiomas soportados).
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso: es un modelo de anotación lingüística, no un modelo generativo.
+- Segmentación de texto en oraciones y tokens para latin.
+- Análisis morfológico: lematización y asignación de rasgos morfológicos (caso, número, género, tiempo, modo, persona).
+- Etiquetado de partes de la oración (POS tagging) con conjuntos de etiquetas compatibles con Universal Dependencies.
+- Análisis de dependencias sintácticas (dependency parsing), con salida en formato CoNLL-U.
+- Reconocimiento de entidades nombradas, en la medida en que el paquete de latin incluya el componente correspondiente (no detallado en la model card).
+- Procesamiento por lotes de documentos largos mediante la API de Stanza.
+- No dispone de generación de texto, razonamiento, código, matemáticas, visión, audio, tool calling ni modo de razonamiento extendido: es un pipeline de anotación lingüística, no un modelo generativo.
+- Capacidad multilingüe: no; el paquete está entrenado únicamente para latin.
 
 ## Casos de uso
 
-- Anotación de corpus clásicos: procesar textos de autores latinos (Cicerón, Virgilio, etc.) para obtener análisis morfosintáctico y de dependencias que alimenten bases de datos filológicas o treebanks.
-- Humanidades digitales: construir índices de lemas y concordancias sobre grandes colecciones de textos latinos digitalizados, usando la lematización y el POS tagging del pipeline.
-- Enseñanza del latín asistida por ordenador: generar análisis gramaticales automáticos de pasajes para herramientas educativas que muestren la estructura sintáctica y las categorías gramaticales al estudiante.
-- Extracción de entidades en textos históricos: aplicar el componente NER para identificar nombres de personas, lugares y organizaciones en documentos latinos medievales o clásicos.
-- Preprocesamiento para pipelines de NLP histórica: usar la tokenización y el análisis de dependencias como etapa previa a tareas de alineación, traducción automática o búsqueda semántica sobre corpus latinos.
-- Investigación lingüística cuantitativa: extraer estadísticas de frecuencias de categorías gramaticales y estructuras sintácticas para estudios diacrónicos o comparativos del latín.
-- Integración en plataformas de lectura de textos clásicos: enriquecer visores de textos latinos con anotaciones gramaticales interactivas generadas por el pipeline.
+- Anotación de corpus de latin clásico: procesar textos de autores como Cicerón, Virgilio o Tácito con la API de Stanza para obtener lemas, rasgos morfológicos y árboles de dependencias en CoNLL-U, listos para su carga en bases de datos de corpus o en herramientas como ANNIS.
+- Humanidades digitales y filología: construir índices de formas, concordancias y estudios de frecuencia léxica sobre ediciones digitales, aprovechando la lematización para agrupar variantes flexivas de una misma palabra.
+- Búsqueda lingüística en bibliotecas digitales: enriquecer catálogos de textos latinos con metadatos sintácticos que permitan consultas del tipo "todos los ablativos absolutos" o "complementos directos de un verbo dado".
+- Enseñanza de latin asistida: generar análisis gramaticales automáticos de frases de ejercicios para que un profesor o un sistema de tutoría los use como punto de partida en la corrección.
+- Preprocesamiento para modelos de traducción o etiquetado posteriores: usar la segmentación y el análisis de dependencias como etapa previa a un sistema de traducción automática de latin o a un clasificador de textos por género y época.
+- Detección de entidades en textos históricos: localizar nombres propios de personas, lugares y obras en crónicas latinas medievales para alimentar índices onomásticos, siempre que el componente NER esté disponible para latin.
+- Análisis diacrónico: comparar la distribución de estructuras sintácticas entre autores o siglos procesando lotes de textos con la misma versión del paquete (v1.16.0), lo que garantiza comparabilidad entre ejecuciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas de precisión, recall ni F1 para ninguna de las tareas (POS, lematización, dependencias o NER), ni comparaciones con otros analizadores de latin.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada; el repositorio de 7,4 GB incluye todos los componentes del pipeline, pero el consumo en memoria depende del componente cargado y del lote de procesamiento.
-- GPU recomendadas: no especificadas; Stanza puede ejecutarse en CPU y en GPU. Para procesamiento por lotes de corpus grandes se recomienda una GPU con memoria suficiente para cargar los componentes activos (no se detalla un mínimo).
-- Cabe en GPU de consumo: probablemente sí para inferencia en CPU o GPU modesta, dado que los componentes individuales de Stanza son relativamente ligeros, aunque el dato exacto no está disponible.
-- Opciones de despliegue: librería Python `stanza` (instalación vía pip), con soporte de ejecución en CPU y GPU. No se documentan integraciones con vLLM, llama.cpp, Ollama o TGI, que no aplican a este tipo de pipeline.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 8,6 GB en disco, pero ese tamaño incluye todos los recursos del paquete y no equivale a la memoria necesaria en tiempo de ejecución; la model card no desglosa el consumo por componente.
+- GPU recomendadas: no disponible. Stanza puede ejecutarse en CPU y en GPU; la model card no especifica modelos de GPU probados ni requisitos mínimos.
+- Cabe en GPU de consumo: no hay datos oficiales. Dado que la inferencia de un pipeline de etiquetado de secuencias y parsing suele ser ligera en comparación con modelos generativos, es razonable esperar que funcione en GPUs de consumo, pero no hay cifras publicadas que lo confirmen.
+- Opciones de despliegue: la vía oficial es la librería `stanza` (instalación con `pip install stanza` y descarga del paquete de latin mediante `stanza.download('la')`). No se documentan exportaciones a vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a este tipo de pipeline.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-la | Latín | Pipeline lingüístico completo (tokenización, POS, lemas, dependencias, NER) | Apache 2.0 | Hugging Face, librería Stanza |
-| Modelos de la familia Stanza para otros idiomas (p. ej. stanza-en) | Inglés y otros | Mismo pipeline | Apache 2.0 | Hugging Face, librería Stanza |
-| LatinCy / spaCy para latín | Latín | Tokenización, POS, lemas, dependencias | Según distribución (no verificada en la información disponible) | Disponible fuera de esta búsqueda |
-| UDPipe para latín | Latín | Tokenización, POS, lemas, dependencias | Según distribución (no verificada) | Disponible fuera de esta búsqueda |
+| Modelo | Tipo | Idiomas | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-la (v1.16.0) | Pipeline de anotación lingüística (tokenización, morfología, dependencias, NER) | Latin | no disponible | Apache 2.0 | Hugging Face y librería `stanza` |
+| LatinCy (spaCy para latin) | Pipeline de anotación lingüística sobre spaCy | Latin | no disponible | no disponible en la informacion proporcionada | Paquete de spaCy |
+| UDPipe (modelos de Universal Dependencies) | Pipeline de tokenización, etiquetado y parsing | Múltiples, con modelos para latin | no disponible | no disponible en la informacion proporcionada | Repositorio de UDPipe y Universal Dependencies |
+| CLTK (Classical Language Toolkit) | Conjunto de herramientas NLP para lenguas clásicas | Latin, griego antiguo y otras | no disponible | no disponible en la informacion proporcionada | Librería de Python |
 
-La comparación con alternativas concretas no está respaldada por datos de rendimiento en la información proporcionada; los modelos citados son referencias del dominio, no una comparativa medida.
+La comparación se limita a categorías y disponibilidad: no hay datos de rendimiento publicados en la información proporcionada que permitan contrastar métricas entre estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en anotación lingüística: no genera texto ni responde a instrucciones; no debe confundirse con un LLM.
-- Cobertura limitada al latín: no procesa otros idiomas.
-- El rendimiento en latín depende del dominio y la época del texto; los corpus de entrenamiento pueden no representar bien variedades tardías o medievales (no se detalla la composición del corpus).
-- Riesgo de errores en la lematización y el etiquetado de formas ambiguas o poco frecuentes, habitual en lenguas con alta flexión como el latín.
-- El componente NER puede tener cobertura limitada en textos latinos, dado que los corpus anotados de entidades en latín son escasos.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin garantías; conviene revisar los términos de los corpus subyacentes si se redistribuyen derivados.
-- El repositorio se actualiza automáticamente (última actualización 2026-12-10); fijar la versión (`v1.16.0`) para reproducibilidad en producción.
-- No se documentan límites de longitud de contexto; el procesamiento se realiza por frases o documentos según la configuración de Stanza.
+- No hay métricas publicadas: sin datos de F1 o precisión no es posible estimar la calidad del análisis en latin clásico frente a latin medieval o tardío, ni en textos con ortografía normalizada frente a ediciones diplomáticas.
+- Dominio de entrenamiento desconocido: la model card no detalla el corpus utilizado, por lo que el comportamiento fuera del género o la época de entrenamiento es incierto.
+- Sesgo de anotación: como cualquier modelo entrenado sobre treebanks, hereda las convenciones de anotación de sus datos de origen; las etiquetas pueden no coincidir con las de otros esquemas gramaticales.
+- Riesgo de errores en textos ruidosos: en inscripciones, manuscritos con abreviaturas o texto con erratas de OCR, la tokenización y la lematización pueden degradarse.
+- Licencia: Apache 2.0 permite uso comercial y modificación con atribución y aviso de cambios; no obstante, conviene revisar las licencias de los recursos auxiliares incluidos en el paquete (embeddings y diccionarios), que la model card no detalla.
+- Tamaño del repositorio: 8,6 GB de descarga, lo que puede ser problemático en entornos con espacio o ancho de banda limitados.
+- Sin capacidades generativas: no debe emplearse para tareas de generación, resumen o diálogo; su salida es anotación estructurada.
+- Idiomas: exclusivamente latin; no cubre griego antiguo ni otras lenguas clásicas en este paquete.
+- Actualización automática: la model card indica que el repositorio se prepara de forma automática con `hugging_stanza.py`, por lo que la versión puede cambiar sin un registro detallado de cambios en la propia card.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/stanfordnlp/stanza-la
+- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-la
 - Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de Stanza en GitHub: https://github.com/stanfordnlp/stanza
+- Repositorio de preparación de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

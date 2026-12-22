@@ -2,103 +2,94 @@
 
 ## Resumen
 
-GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF es una coleccion de builds GGUF cuantizados en ultra-bajo bit de GLM-5.3-Flash, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por zai-org. El modelo base cuenta con 314B parametros totales (205.386.449.990 parametros segun los metadatos del Hub) y una arquitectura no podada de 288 expertos con atencion hibrida GDN/DSA. Esta ficha publica, mantenida por el usuario jdziat, ofrece cuatro variantes: FLUTE 4-bit (159.71 GiB), QTIP 2-bit con healing (99.31 GiB), BITCOS Hybrid para GPU unica de 96 GB (83.72 GiB) y una cabeza MTP de decodificacion especulativa en Q8_0 (8.62 GiB).
+GLM-5.3-Flash es un modelo de lenguaje de tipo Mixture-of-Experts desarrollado por Z.ai (zai-org), con 314.000 millones de parámetros totales y una arquitectura híbrida de atención GDN/DSA sobre 288 expertos sin podar. Esta ficha corresponde a una colección de builds GGUF cuantizados y post-entrenados publicada por el usuario jdziat bajo el identificador `jdziat/GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF`, que reempaqueta el modelo base `zai-org/GLM-5.3-Flash` en formatos de compresión agresiva (FLUTE 4 bits, QTIP 2 bits, BITCOS ternario, PolarQuant, SpQR y k-quants clásicos) con el objetivo de hacer viable su despliegue en hardware de 96 GB o configuraciones multi-GPU de gama alta.
 
-La relevancia de estos builds radica en que permiten ejecutar un modelo de 314B parametros en hardware mucho mas modesto que el requerido por los pesos completos (377.3 GB en el repositorio). La variante BITCOS Hybrid cabe en una unica GPU de 96 GB con 86.8 GiB de VRAM usando `-ngl 99 -fa on`, y la variante QTIP 2-bit se ejecuta en configuraciones de 128-192 GB de memoria unificada o dos GPU de 64-96 GB. Todo ello con un pipeline de post-entrenamiento que incluye SFT, RLVR con DAPO, WiSE-FT y tecnicas de healing post-cuantizacion.
+La relevancia de esta publicación radica en que demuestra que un modelo de 314B parámetros puede comprimirse hasta 83,72 GiB manteniendo un rendimiento competitivo en tareas de código: la variante FLUTE4-RLVR alcanza un 77,71 % en LiveCodeBench v6, a 2,8 puntos de la versión FP8 completa de 314 GiB y con la mitad del tamaño. El repositorio incluye además una cabeza de decodificación especulativa MTP emparejada y requiere el runtime Newt, ya que `llama.cpp` upstream no soporta estos formatos.
 
-Es importante destacar que estos formatos requieren un runtime especifico: el autor indica que el `llama.cpp` upstream no soporta estas cuantizaciones y que deben ejecutarse con la ultima release de Newt, un fork propio del autor.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE con atencion hibrida GDN/DSA (glm-dsa), 288 expertos sin podar, con MTP |
-| Parametros totales | 314B (205.386.449.990 parametros en metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de arranque usa `-c 16384`) |
-| Tipos de cuantizacion | FLUTE 4-bit, QTIP 2-bit, BITCOS ternary, SpQR, IQ2_XXS/Q2_K, Q4_K, Q6_K, Q8_0 |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer MoE híbrido con atención GDN/DSA (MLA absorbido nope-only + k-pool DSA), 288 expertos sin podar, MTP |
+| Parámetros totales | 314B (205.386.449.990 según metadatos del Hub) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (los ejemplos de despliegue usan `-c 16384`) |
+| Tipos de cuantización | Q8_0, Q6_K, Q4_K_M, PolarQuant AllPQ4_1 (4,125 bpw), FLUTE 4-bit, QTIP 2-bit con healing, BITCOS ternario, SpQR, IQ2_XXS |
+| Idiomas soportados | inglés (en), chino (zh) |
 | Licencia | MIT |
 | Formato de pesos | GGUF (multi-shard, shards < 45 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base GLM-5.3-Flash emplea una arquitectura MoE sin podar de 288 expertos con atencion hibrida GDN/DSA. Los builds GGUF anaden mecanismos propios: bypass de Super-Expert (Top-8 en la variante BITCOS), KBVQ con sesgo de canal plegado, y una cabeza MTP hermana para decodificacion especulativa multi-token. La variante FLUTE4 usa 42 capas en FLUTE 4-bit mas capas densas en Q8_0; la QTIP2-Healed combina 2 capas FLUTE-4b, 40 capas QTIP-2b, SE4 y SpQR; la BITCOS Hybrid reparte 3 capas en Q4_K, 19 capas en BITCOS ternary (~1.48 bpw), 20 capas en IQ2_XXS/Q2_K, densas en Q8_0 y GDN en Q6_K.
+El modelo base es un MoE de 314B parámetros con 288 expertos y atención híbrida GDN/DSA, que combina atención lineal (gated delta network) con atención dispersa DSA y MLA absorbido nope-only. Incluye niveles nativos de esfuerzo de razonamiento (`reasoning_effort_levels`) y una cabeza MTP (multi-token prediction) para decodificación especulativa.
 
-El pipeline de entrenamiento documentado incluye: Stage 3 con SFT EP=8 y DQ-OPD/EOPD (400 pasos, perplejidad 1.6365 → 1.6255); Stage 4 con RLVR on-policy y DAPO (160 × G=8 = 1.280 rollouts, 377 aprobados = 29.45%, 76 grupos activos, 608 retenidos), seguido de DAPO de 200 pasos y WiSE-FT con alpha = 0.75; y Stage 5-Heal con 80 pasos de healing post-cuantizacion sobre 1.14B parametros densos/norm/router, recuperando el +70.81% de la brecha KL de la cuantizacion a 2 bits (0.21189 → 0.06184). La variante BITCOS Hybrid se entreno con QAT secuencial, destilacion JSD E2E sobre latentes vivos, SFT multilingue descontaminado con LoRA de healing en FP32 y RLVR DAPO verificado por ejecucion.
+El post-entrenamiento aplicado por el autor del repositorio comprende SFT con EP=8, DQ-OPD/EOPD, RLVR online con DAPO y WiSE-FT. Las variantes cuantizadas incorporan técnicas específicas: FLUTE 4-bit, QTIP 2-bit con 80 pasos de healing, BITCOS con densidad cero (ternario), bypass Super-Expert (SE4/Top-8 SE), SpQR, sesgo de canal plegado KBVQ y PolarQuant con transformada de Hadamard de escala única. La variante QTIP2-Healed recupera un +70,81 % de la brecha KL respecto a la cuantización de 2 bits sin healing.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional en ingles y chino.
-- Generacion de codigo: los benchmarks publicados se centran en tareas de programacion (LiveCodeBench v6, HumanEval, MBPP).
-- Decodificacion especulativa mediante la cabeza MTP Q8_0 acoplada (`-md`), que acelera el drafting multi-token.
-- Control de presupuesto de razonamiento mediante `--reasoning-budget N` (el ejemplo usa 768).
-- Compatible con endpoints de inferencia (`endpoints_compatible` en los tags del Hub).
-- Soporte de cuantizacion agresiva: 4-bit, 2-bit y ternary con tecnicas de healing y bypass de expertos.
-- No se documentan capacidades de vision, audio ni tool calling en la informacion disponible.
+- Generación de texto conversacional en inglés y chino.
+- Razonamiento con modo de pensamiento configurable mediante `--reasoning-budget N` y etiquetas think nativas.
+- Generación de código de alta calidad: 77,71 % en LiveCodeBench v6 con la variante FLUTE4-RLVR.
+- Resolución de problemas de programación en tres niveles de dificultad (Easy, Medium, Hard).
+- Decodificación especulativa multi-token mediante la cabeza MTP emparejada (`GLM-5.3-Flash-MTP-Q8_0.gguf`).
+- Capacidades de agente y razonamiento multi-paso implícitas en el entrenamiento RLVR, aunque no se documentan explícitamente en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de visión o audio: no disponibles (el modelo es text-only según la model card).
 
 ## Casos de uso
 
-- **Generacion de codigo en produccion**: la variante FLUTE4-RLVR alcanza 66.86% en LiveCodeBench v6 y 93.30% en HumanEval, por lo que es adecuada para asistentes de codigo integrados en pipelines de revision o autocompletado con verificacion posterior.
-- **Despliegue en una unica GPU de 96 GB**: la variante BITCOS Hybrid ocupa 86.8 GiB con `-ngl 99 -fa on`, dejando ~9 GiB libres en una RTX PRO 6000 de 96 GB, lo que permite servir el modelo en una sola tarjeta sin sharding de red.
-- **Inferencia en memoria unificada de 128-192 GB**: la variante QTIP2-Healed (99.31 GiB) encaja en equipos con memoria unificada grande o dos GPU de 64-96 GB, con calidad de 2 bits recuperada mediante healing (58.86% en LCB v6).
-- **Aceleracion de inferencia con decodificacion especulativa**: acoplar la cabeza MTP Q8_0 (8.62 GiB) a FLUTE4 o QTIP2-Healed mediante `-md` reduce la latencia de generacion multi-token en entornos de servidor.
-- **Investigacion en cuantizacion extrema**: las tecnicas documentadas (QTIP, BITCOS, SpQR, Super-Expert, KBVQ) sirven como referencia reproducible para estudiar el compromiso calidad/tamano en modelos MoE de 314B.
-- **Entornos multilingues en/zh**: el modelo soporta ingles y chino, adecuado para aplicaciones bilingues de atencion al cliente o generacion de contenido en esos dos idiomas.
-- **Evaluacion offline con presupuesto de razonamiento acotado**: el parametro `--reasoning-budget N` permite limitar el coste computacional en tareas de razonamiento controlado.
+- Generación de código en producción: la variante FLUTE4-RLVR ofrece un 96,95 % en HumanEval y un 96,83 % en MBPP, adecuada para asistentes de código integrados en IDE o pipelines de revisión automática.
+- Despliegue en una única GPU de 96 GB: la variante BITCOS-Hybrid ocupa 83,72 GiB (86,8 GiB de VRAM con `-ngl 99 -fa on`), lo que permite servir el modelo en una RTX PRO 6000 96 GB con unos 9 GiB libres.
+- Servicio de inferencia de bajo coste con 2 bits: la variante QTIP2-Healed (99,31 GiB) mantiene un 68 % en LiveCodeBench v6 y un 96,2 % en Coding-26 High, útil cuando el presupuesto de VRAM es de 128-192 GB unificados.
+- Aceleración de latencia mediante decodificación especulativa: emparejar cualquier variante con la cabeza MTP Q8_0 (8,62 GiB) reduce el coste por token en cargas interactivas.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece siete variantes del mismo modelo base con métricas publicadas, lo que permite estudiar la relación entre bits por peso y calidad en modelos MoE de gran escala.
+- Investigación en compresión de modelos: las técnicas FLUTE, QTIP, BITCOS, PolarQuant y SpQR aplicadas sobre 288 expertos sirven como referencia reproducible para experimentos de cuantización extrema.
+- Atención al cliente o chat multi-turno en inglés y chino: el modelo soporta conversación y contexto configurable (16K en los ejemplos), aunque la longitud máxima no está documentada.
 
 ## Benchmarks y rendimiento
 
-Los datos publicados en la model card (pass@1, ROCm gfx942):
+| Variante | Tamaño | LiveCodeBench v6 | HumanEval / HE+ | MBPP / MBPP+ | Coding-26 High |
+|---|---:|---:|---:|---:|---:|
+| FLUTE4-RLVR | 159,71 GiB | 77,71 % (97,67 % Easy, 88,46 % Medium, 60,00 % Hard) | 96,95 % / 92,68 % | 96,83 % / 82,28 % | no disponible |
+| QTIP2-Healed-RLVR | 99,31 GiB | 68,00 % (100,00 % Easy, 80,77 % Medium) | 95,12 % / 88,41 % | 93,92 % / 79,89 % | 25/26 (96,2 %) |
+| BITCOS-Hybrid-RLVR | 83,72 GiB | no disponible | no disponible | no disponible | 22/26 |
+| Referencia FP8 completa | 314 GiB | ~80,5 % (inferido: FLUTE4 a 2,8 pts) | no disponible | no disponible | no disponible |
 
-| Metrica | FLUTE4-RLVR (159.71 GiB) | QTIP2-Healed-RLVR (99.31 GiB) | BITCOS-Hybrid-RLVR (83.72 GiB) |
-|---|---|---|---|
-| LiveCodeBench v6 | 66.86% (117/175) | 58.86% | no disponible |
-| LCB Easy | 97.67% | no disponible | no disponible |
-| LCB Medium | 80.77% | no disponible | no disponible |
-| LCB Hard | 41.25% | no disponible | no disponible |
-| HumanEval | 93.30% | 91.50% | no disponible |
-| HumanEval+ | 90.90% | 88.40% | no disponible |
-| MBPP | 91.50% | 91.00% | no disponible |
-| MBPP+ | 79.90% | 77.80% | no disponible |
-| Coding-26 High | no disponible | 25/26 (96.2%) | 22/26 |
-| Tier B | no disponible | no disponible | 6/6 |
-
-Adicionalmente, el healing de 2 bits recupera el +70.81% de la brecha KL (0.21189 → 0.06184). No se han publicado resultados de benchmarks para la cabeza MTP Q8_0 en la informacion disponible.
+Las métricas se obtuvieron con modo de pensamiento `Max` y parámetros de muestreo `T=1.0, top_p=0.95`. La variante FLUTE4-RLVR registró solo 5 truncamientos en 175 tareas.
 
 ## Requisitos de hardware
 
-- **VRAM estimada**: FLUTE4-RLVR 159.71 GiB; QTIP2-Healed 99.31 GiB; BITCOS Hybrid 83.72 GiB (86.8 GiB en ejecucion con `-ngl 99 -fa on`); MTP Q8_0 8.62 GiB adicionales.
-- **GPU recomendadas**: FLUTE4 en 3× Strix Halo, 2× GPU de 96 GB, 1× H200 o 256 GB+ de RAM; QTIP2-Healed en 2× 64-96 GB, 128-192 GB de memoria unificada o 1× H200; BITCOS Hybrid en una unica GPU de 96 GB (RTX PRO 6000 96 GB con ~9 GiB libres).
-- **Cabe en consumer GPU**: no en GPU de consumo convencionales; la variante mas pequena (BITCOS Hybrid) requiere 96 GB, fuera del rango de RTX 4090 (24 GB).
-- **Opciones de despliegue**: Newt (runtime obligatorio segun el autor), `llama-cli` y `llama-server` del propio ecosistema Newt. El `llama.cpp` upstream no soporta estos formatos.
-- **Latencia y throughput**: no disponibles; el ejemplo de arranque usa contexto de 16384 y `--reasoning-budget 768`.
+- VRAM estimada para inferencia: desde 86,8 GiB (BITCOS-Hybrid, con `-ngl 99 -fa on`) hasta 310,31 GiB (Q8_0).
+- GPU recomendadas por variante: 4× 96 GB, 3× H200 o 512 GB unificados para Q8_0; 3× 96 GB o 2× H200 para Q6_K; 3× Strix Halo o 2× 96 GB+ para Q4_K_M y AllPQ4_1; 2× 64-96 GB o 1× H200 para QTIP2-Healed; una sola GPU de 96 GB (RTX PRO 6000) para BITCOS-Hybrid.
+- Cabe en GPU consumer: no en GPUs de consumo convencionales (RTX 4090 24 GB); requiere al menos 96 GB de VRAM o memoria unificada de 128-192 GB.
+- Opciones de despliegue: runtime Newt (obligatorio para los formatos FLUTE, QTIP, BITCOS, SpQR y Super-Expert), con `llama-cli` y `llama-server` compatibles según la model card. `llama.cpp` upstream no soporta estos formatos.
+- Latencia y throughput: no disponibles; la decodificación especulativa con la cabeza MTP Q8_0 está pensada para acelerar la generación multi-token.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF (FLUTE4-RLVR) | 314B (MoE, 288 expertos) | no disponible | MIT | GGUF, 159.71 GiB |
-| GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF (QTIP2-Healed) | 314B (MoE, 288 expertos) | no disponible | MIT | GGUF, 99.31 GiB |
-| GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF (BITCOS Hybrid) | 314B (MoE, 288 expertos) | no disponible | MIT | GGUF, 83.72 GiB |
-| zai-org/GLM-5.3-Flash (base) | 314B (MoE, 288 expertos) | no disponible | no disponible | pesos completos, 377.3 GB en repo |
+| GLM-5.3-Flash (este repo, FLUTE4) | 314B totales (MoE, 288 expertos) | no disponible | MIT | GGUF multi-shard, runtime Newt |
+| GLM-5.3-Flash base (zai-org) | 314B totales | no disponible | MIT | FP8/BF16 en Hugging Face |
+| Modelos comparables de 300B+ MoE | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada; la comparativa se limita a las variantes del mismo modelo y al modelo base.
+No se dispone de datos de benchmarks de modelos alternativos en la información proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- **Runtime no estandar**: los formatos FLUTE, QTIP, BITCOS, SpQR y Super-Expert no son compatibles con `llama.cpp` upstream; es obligatorio usar Newt, lo que limita la portabilidad y el soporte de la comunidad.
-- **Hardware exigente**: incluso la variante mas pequena requiere 96 GB de VRAM; no es desplegable en GPU de consumo.
-- **Idiomas**: solo ingles y chino; no se documenta soporte de castellano.
-- **Contexto**: la longitud de contexto no esta documentada; el ejemplo usa 16384 tokens, por lo que no debe asumirse una ventana mayor sin verificacion.
-- **Riesgo de alucinacion**: no se documentan evaluaciones de factualidad ni de seguridad; como modelo de codigo, los benchmarks son de ejecucion, pero no hay datos de robustez conversacional.
-- **Licencia MIT**: permisiva para uso comercial, pero conviene verificar la licencia del modelo base zai-org/GLM-5.3-Flash, no disponible en la informacion proporcionada.
-- **Repositorio con 0 descargas y 0 likes**: no hay evidencia de uso comunitario ni validacion independiente de los resultados publicados.
-- **Cuantizacion extrema**: las variantes de 2 bits y ternary implican perdida de calidad; el propio autor documenta la brecha KL y el porcentaje de recuperacion, lo que debe considerarse en produccion.
+- Sesgos conocidos: no documentados en la información disponible; el entrenamiento en inglés y chino puede implicar un rendimiento inferior en otros idiomas.
+- Riesgo de alucinación: no cuantificado en la model card; como todo modelo generativo de gran escala, requiere validación en producción.
+- Limitaciones de contexto e idioma: solo se declaran inglés y chino; la longitud máxima de contexto no está documentada y los ejemplos usan 16K tokens.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribución; conviene verificar las condiciones del modelo base `zai-org/GLM-5.3-Flash`.
+- Dependencia de runtime: los formatos FLUTE, QTIP, BITCOS, SpQR y Super-Expert no funcionan en `llama.cpp` upstream; es obligatorio usar Newt, lo que limita la portabilidad.
+- Tamaño del repositorio: 2.487,3 GB en total; cada variante debe descargarse por shards (< 45 GB) en el mismo directorio.
+- Degradación por cuantización: la variante de 2 bits pierde aproximadamente 9,7 puntos en LiveCodeBench v6 respecto a FLUTE4-RLVR (68,00 % frente a 77,71 %).
+- Fecha de creación del repositorio: 16 de diciembre de 2026; el modelo base y las técnicas aplicadas son recientes y pueden carecer de validación independiente.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/jdziat/GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF
+- Repositorio Hugging Face: https://huggingface.co/jdziat/GLM-5.3-Flash-QTIP-FLUTE-BITCOS-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash
 - Runtime Newt (repositorio): https://github.com/jdziat/newt
 - Runtime Newt (releases): https://github.com/jdziat/newt/releases
+- Resultado de búsqueda web no relacionado con el modelo (HackRF): https://www.reddit.com/r/hackrf/comments/kmk3no/hackrf_firmware_flashing_issue_solution/

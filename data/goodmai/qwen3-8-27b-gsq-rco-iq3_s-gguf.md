@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Qwen3.8-27B-GSQ-RCO-IQ3_S-GGUF es una cuantizacion GGUF en formato IQ3_S del modelo base Qwen/Qwen3.8-27B, publicada por el usuario goodmai. El repositorio contiene un unico checkpoint de 11,77 GB (el repo completo ocupa 11,8 GB) generado con tecnicas de cuantizacion por importancia (imatrix) y etiquetado con el esquema propietario "GSQ-RCO" del ecosistema Basalt, una herramienta nativa para Apple Silicon escrita en Swift. El modelo base cuenta con 26.895.998.464 parametros (aproximadamente 26,9 mil millones) y se distribuye bajo licencia Apache 2.0.
+`goodmai/Qwen3.8-27B-GSQ-RCO-IQ3_S-GGUF` es una cuantizacion GGUF en formato IQ3_S del modelo base `Qwen/Qwen3.8-27B`, publicada por el usuario goodmai. El checkpoint ocupa 11,77 GB y esta pensado como material de evaluacion para los kernels Metal de cuantizacion nativa i-quant / GSQ-RCO del runtime Basalt (issue #408), orientado a Apple Silicon.
 
-El interes de esta publicacion no reside en el modelo en si, sino en su papel como artefacto de evaluacion: la model card indica explicitamente que el checkpoint se utiliza para probar kernels Metal de cuantizacion nativa (i-quant / GSQ-RCO) en el issue #408 del proyecto Basalt. Es, por tanto, una pieza de infraestructura para quienes quieran reproducir o auditar el comportamiento de dichos kernels sobre hardware Apple Silicon, no una version "oficial" del modelo Qwen.
+El modelo no es un entrenamiento nuevo: es una conversion de pesos del Qwen3.8-27B a 3 bits (IQ3_S) con matriz de importancia (imatrix) para reducir la perdida de calidad respecto a una cuantizacion uniforme. Los metadatos del Hub indican 26.895.998.464 parametros en los pesos completos del modelo base, lo que confirma que se trata de un modelo denso de aproximadamente 27.000 millones de parametros.
 
-La relevancia practica es limitada pero concreta: ofrece un punto de partida reproducible para ejecutar un modelo de ~27B en formato de 3 bits con un peso de 11,77 GB, lo que lo hace candidato a caber en equipos con memoria unificada de 16-24 GB. No obstante, la informacion publicada sobre el modelo base (arquitectura, contexto, datos de entrenamiento) no esta disponible en la documentacion proporcionada, por lo que muchas especificaciones deben tratarse como desconocidas.
+Su relevancia es practica: permite ejecutar un modelo de 27B en equipos Apple Silicon con memoria unificada moderada, a traves de Basalt (Swift 6.4 / MLX), que expone una API compatible con OpenAI (`/v1/*`), con Anthropic (`/v1/messages`) y con MCP. La licencia declarada es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B; arquitectura no documentada en la informacion proporcionada) |
-| Parametros totales | 26.895.998.464 (~26,9 mil millones) |
+| Arquitectura | no disponible (modelo base Qwen/Qwen3.8-27B; no se detalla en la informacion proporcionada) |
+| Parametros totales | 26.895.998.464 (metadatos del Hub para el modelo base) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | IQ3_S (unico formato publicado en este repo); tag "imatrix" indica calibracion por matriz de importancia |
+| Tipos de cuantizacion | IQ3_S (GGUF, 3 bits, generada con imatrix) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (fichero `Qwen3.8-27B-GSQ-RCO-IQ3_S.gguf`, 11,77 GB) |
+| Formato de pesos | GGUF (11,77 GB) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base Qwen/Qwen3.8-27B en la documentacion proporcionada: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni se detallan el numero de capas, dimensiones ocultas, mecanismo de atencion o funcion de activacion. Tampoco se documentan el volumen de tokens de entrenamiento, la composicion del dataset ni si se aplicaron fases de RLHF, DPO u otro tipo de alineamiento.
+No se dispone de informacion sobre la arquitectura interna del modelo base Qwen3.8-27B en los datos proporcionados: no se especifica si es un transformer denso, hibrido o MoE, ni el numero de capas, dimensiones de atencion o mecanismo de atencion empleado. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO u otras.
 
-Lo unico verificable es el proceso de cuantizacion aplicado por el autor: se trata de una cuantizacion IQ3_S generada con matriz de importancia (imatrix), un esquema de cuantizacion de tipo bloque que asigna distintos niveles de precision a distintas partes de los tensores segun su sensibilidad, reduciendo el peso a 11,77 GB. El sufijo "GSQ-RCO" hace referencia al esquema de cuantizacion propio del runtime Basalt, y el checkpoint se emplea como caso de prueba para los kernels Metal de dicho runtime en Apple Silicon. No hay informacion sobre decodificacion especulativa, atencion lineal ni otras innovaciones tecnicas del modelo base.
+La unica innovacion tecnica documentada en esta ficha es el proceso de cuantizacion: el checkpoint se ha generado en formato IQ3_S (cuantizacion de 3 bits con calibracion mediante imatrix), lo que reduce el tamano a 11,77 GB frente a los pesos originales. El autor indica que este GGUF se usa para evaluar los kernels Metal de i-quant / GSQ-RCO en Basalt, un runtime nativo para Apple Silicon escrito en Swift 6.4 sobre MLX. El flujo de uso incluye una conversion posterior con `basalt models convert` hacia un formato nativo (`--out ./qwen38-gsq-native`), usando la plantilla `goodmai/Qwen3.8-27B-3bit-MLX-TextOnly`.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el tag `conversational` sugiere uso en dialogos multi-turno, aunque no se detalla el formato de prompt ni la plantilla de chat.
-- Razonamiento y codigo: no hay documentacion especifica en la informacion proporcionada sobre capacidades de razonamiento, matematicas o generacion de codigo del modelo base.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se listan idiomas en la model card).
-- Capacidades especiales (vision, audio, modo thinking): no disponible.
-- Compatibilidad con endpoints: el tag `endpoints_compatible` indica que el repositorio puede servirse mediante la infraestructura de endpoints de Hugging Face.
-- Ejecucion en Apple Silicon: integracion documentada con Basalt v0.11.0 (macOS 27+, Swift 6.4), incluyendo conversion a formato nativo MLX mediante la plantilla `goodmai/Qwen3.8-27B-3bit-MLX-TextOnly`.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Ejecucion local en Apple Silicon mediante Basalt, sin dependencia de Python.
+- Servidor local con API compatible con OpenAI (`/v1/*`) y con Anthropic (`/v1/messages`).
+- Soporte de MCP (`basalt serve --mcp`) para integracion con agentes y herramientas.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o modo thinking: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion de kernels Metal en Apple Silicon: el proposito declarado del checkpoint es servir de entrada para probar los kernels i-quant / GSQ-RCO del runtime Basalt (issue #408). Un ingeniero de rendimiento puede descargarlo, convertirlo a formato nativo y medir latencia y fidelidad numerica frente al modelo original.
-- Pruebas de cuantizacion de 3 bits en modelos de ~27B: permite comparar la perdida de calidad de IQ3_S con imatrix frente a otras cuantizaciones (Q4_K_M, Q5_K_M) sobre el mismo modelo base, usando el mismo conjunto de prompts.
-- Despliegue local en equipos con memoria unificada: con 11,77 GB de pesos, el modelo puede intentar ejecutarse en Macs con 16-24 GB de RAM unificada, lo que lo hace util para prototipos offline sin GPU dedicada.
-- Reproduccion de experimentos de terceros: al estar publicado bajo Apache 2.0 y con un unico fichero GGUF, facilita que otros investigadores reproduzcan resultados publicados sobre el modelo base en entornos de bajos recursos.
-- Servicio conversacional ligero autoalojado: mediante llama.cpp u Ollama, puede levantarse un endpoint compatible con la API de OpenAI para tareas de chat internas donde no se requiera maxima calidad.
-- Integracion en pipelines de CI para validacion de runtimes: al ser un artefacto pequeno y determinista, sirve como caso de prueba en tests automatizados que verifiquen que una nueva version de un runtime (Basalt, llama.cpp) sigue cargando y generando texto correctamente.
-- Docencia y experimentacion con cuantizacion: util en cursos o talleres donde se explique como afecta la cuantizacion IQ3_S a la perplejidad y a la calidad de las respuestas.
+- Evaluacion de kernels de cuantizacion en Apple Silicon: el checkpoint existe especificamente para medir el rendimiento y la calidad de los kernels Metal i-quant / GSQ-RCO de Basalt (issue #408), comparando la salida del GGUF IQ3_S con el modelo en mayor precision.
+- Asistente conversacional local en macOS: con `basalt serve --model goodmai/Qwen3.8-27B-GSQ-RCO-IQ3_S-GGUF --rest` se levanta un servidor compatible con OpenAI que puede consumir cualquier cliente existente, sin salir del equipo ni enviar datos a la nube.
+- Integracion con agentes mediante MCP: el flag `--mcp` permite exponer el modelo a clientes de Model Context Protocol, util para flujos de agentes locales que necesitan llamar a herramientas.
+- Prototipado de aplicaciones con API Anthropic: al exponer `/v1/messages`, se pueden probar clientes escritos para la API de Anthropic contra un modelo local, util para desarrollo offline.
+- Desarrollo de apps macOS nativas en Swift: al ejecutarse sobre Basalt (Swift 6.4 / MLX) sin Python, encaja en pipelines de aplicaciones de escritorio para macOS 27+ con inferencia embebida.
+- Banco de pruebas de cuantizacion: comparar IQ3_S frente a otros niveles de cuantizacion del mismo modelo base para decidir el compromiso entre tamano (11,77 GB) y calidad en un hardware concreto.
 
 ## Benchmarks y rendimiento
 
@@ -54,44 +51,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: los pesos ocupan 11,77 GB; con overhead de contexto y buffers de atencion, se recomienda un minimo de 14-16 GB de memoria disponible. Para contextos largos, prever 16-20 GB.
-- GPU recomendadas: no hay datos especificos del autor. Por tamano, una GPU con 16 GB o mas (RTX 4080/4090, A100 40 GB, H100) puede alojar el modelo; en GPUs de 12 GB no cabe completo y requeriria offload parcial a CPU.
-- Compatibilidad con GPU de consumo: si, en RTX 4090 (24 GB), RTX 4080 (16 GB) y RTX 3090 (24 GB). En GPUs de 12 GB (RTX 3060, 4070) solo con offload parcial.
-- Apple Silicon: el autor documenta ejecucion mediante Basalt v0.11.0 en macOS 27+ con Swift 6.4. Por tamano, encaja en Macs con 16 GB de memoria unificada o superior (M1 Pro en adelante, M2/M3/M4 con 16-24 GB).
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el autor documenta ademas Basalt (nativo, con conversion a MLX) y el endpoint de Hugging Face (`endpoints_compatible`).
-- Latencia y throughput: no disponible. No se han publicado mediciones de tokens por segundo.
+- VRAM/memoria estimada: el archivo GGUF pesa 11,77 GB; en Apple Silicon se usa memoria unificada, por lo que se necesita al menos ese espacio mas el overhead del runtime y la cache KV (no cuantificada en los datos disponibles).
+- GPU recomendadas: Apple Silicon (macOS 27+, Swift 6.4, MLX) segun la model card; no se mencionan GPU NVIDIA ni AMD.
+- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente (el autor no especifica el minimo exacto).
+- Opciones de despliegue: Basalt (runtime nativo, `basalt serve --rest` y `--mcp`), con conversion previa a formato nativo mediante `basalt models convert`. Al ser un GGUF estandar, otros runtimes GGUF podrian cargarlo, aunque la model card solo documenta Basalt.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de las alternativas en la informacion proporcionada, por lo que la comparacion se limita a aspectos estructurales y de licencia.
+No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa fiable con alternativas.
 
-| Modelo | Parametros | Contexto | Cuantizacion en este repo | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.8-27B-GSQ-RCO-IQ3_S (este) | ~26,9 B | no disponible | IQ3_S (11,77 GB) | Apache 2.0 | Hugging Face, 725 descargas |
-| Qwen/Qwen3.8-27B (base) | ~26,9 B | no disponible | pesos originales (safetensors) | Apache 2.0 (segun este repo) | Hugging Face |
-| Alternativas de ~27B en GGUF | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se han identificado en la informacion proporcionada otros modelos comparables de la misma categoria con datos verificables de parametros, contexto o rendimiento.
+| goodmai/Qwen3.8-27B-GSQ-RCO-IQ3_S-GGUF | 26.895.998.464 (base) | no disponible | IQ3_S (GGUF, 11,77 GB) | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3.8-27B (modelo base) | 26.895.998.464 | no disponible | pesos originales | Apache 2.0 (segun este repo) | Hugging Face |
+| Alternativas de ~27B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Perdida de calidad por cuantizacion: IQ3_S es una cuantizacion agresiva de 3 bits; se espera degradacion en tareas de razonamiento, matematicas y codigo frente a los pesos originales, aunque no se han publicado mediciones que la cuantifiquen.
-- Ausencia de documentacion del modelo base: la model card no describe arquitectura, contexto, idiomas ni datos de entrenamiento, lo que impide evaluar su idoneidad para produccion sin consultar la ficha del modelo Qwen original.
-- Artefacto de evaluacion, no de produccion: el autor declara que el checkpoint se usa para probar kernels Metal de Basalt; no hay garantia de soporte, mantenimiento ni correccion de errores.
-- Repositorio con escasa traccion: 725 descargas y 0 likes en el momento de la consulta; no hay comunidad que valide su comportamiento.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; no hay documentacion de mitigaciones (RLHF, filtros) en la informacion disponible.
-- Sesgos: no documentados. Al no conocer la composicion del dataset de entrenamiento, no es posible evaluar sesgos de genero, idioma o dominio.
-- Idiomas: no se especifica que idiomas soporta; no asumir un rendimiento multilingue sin verificar.
-- Licencia: Apache 2.0 permite uso comercial, pero el usuario debe verificar que la licencia del modelo base Qwen3.8-27B sea efectivamente Apache 2.0 y que la cuantizacion no introduzca restricciones adicionales.
-- Dependencia de tooling propietario para el flujo documentado: la ruta de conversion a MLX descrita por el autor requiere Basalt v0.11.0 y macOS 27+, lo que limita la reproducibilidad fuera de Apple Silicon.
-- Formato unico: solo se publica IQ3_S; no hay variantes Q4, Q5 o Q8 en este repositorio para comparar o para entornos con mas memoria.
+- La cuantizacion IQ3_S a 3 bits introduce perdida de calidad respecto a los pesos originales; no hay datos publicados de la degradacion medida.
+- No se especifican los idiomas soportados; la model card esta redactada parcialmente en ruso e ingles, pero no confirma capacidades multilingues del modelo.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni comportamiento en dominios concretos.
+- La model card advierte de que cada repositorio de modelo tiene su propia licencia de pesos; en este caso se declara Apache 2.0, pero conviene verificar la licencia del modelo base Qwen/Qwen3.8-27B antes de uso comercial.
+- El checkpoint esta orientado a evaluacion de kernels en Apple Silicon; no se documenta su uso en produccion con otros backends.
+- El repositorio tiene 0 likes y 1222 descargas, y fue creado el 2026-11-15: es un artefacto reciente y poco validado por la comunidad.
+- No se indica la longitud de contexto efectiva tras la cuantizacion ni si se ha preservado la ventana completa del modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-GSQ-RCO-IQ3_S-GGUF
+- Hugging Face: https://huggingface.co/goodmai/Qwen3.8-27B-GSQ-RCO-IQ3_S-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.8-27B
-- Lanzador Basalt (Apple Silicon MLX): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-GSQ-RCO-IQ3_S-GGUF&role=gguf
-- Lanzador Basalt (macOS App & CLI): https://goodmai-run-with-basalt.static.hf.space/?model=goodmai%2FQwen3.8-27B-GSQ-RCO-IQ3_S-GGUF&role=gguf&lang=en
-- Sitio web de Basalt: https://bas-alt.vercel.app
+- Repositorio Basalt: https://github.com/goodmai/basalt
 - Release Basalt v0.11.0: https://github.com/goodmai/basalt/releases/tag/v0.11.0
-- Plantilla de conversion MLX referenciada: https://huggingface.co/goodmai/Qwen3.8-27B-3bit-MLX-TextOnly
+- Release Basalt v0.23.0: https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Web de Basalt: https://bas-alt.vercel.app
+- Agent Index (llms.txt): https://bas-alt.vercel.app/llms.txt
+- Lanzador de un clic: https://goodmai-run-with-basalt.static.hf.space/
+- ModelScope: https://www.modelscope.ai/models/goodmai/Basalt

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "OzzyGT/flito_1step_diffusers",
+  "slug": "ozzygt-flito_1step_diffusers",
+  "author": "OzzyGT",
+  "url": "https://huggingface.co/OzzyGT/flito_1step_diffusers",
+  "created_at": "2026-12-21T19:20:32.000Z",
+  "updated_at": "2026-12-21T19:24:26.000Z",
+  "license": "apple-amlr",
+  "license_family": "unknown",
+  "pipeline_tag": "image-to-3d",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "safetensors",
+    "flito",
+    "modular-diffusers",
+    "image-to-3d",
+    "gaussian-splatting",
+    "en",
+    "base_model:apple/FLiTo",
+    "base_model:finetune:apple/FLiTo",
+    "license:apple-amlr",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 12,
+  "trending_score": 0,
+  "parameters": 727038368,
+  "parameters_human": "727.0M",
+  "storage_bytes": 5462871040,
+  "storage_human": "5.5 GB",
+  "context_length": null,
+  "base_model": "apple/FLiTo, microsoft/TRELLIS-image-large, facebook/dinov2-with-registers-large",
+  "formats": [
+    "diffusers",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

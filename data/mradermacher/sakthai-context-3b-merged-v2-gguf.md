@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`mradermacher/sakthai-context-3b-merged-v2-GGUF` es una recopilación de cuantizaciones en formato GGUF del modelo `Nanthasit/sakthai-context-3b-merged-v2`, publicada por el usuario mradermacher. El repositorio no contiene pesos originales, sino conversiones estáticas generadas con la herramienta de cuantización de llama.cpp a partir del checkpoint en formato Hugging Face del autor original.
+`sakthai-context-3b-merged-v2-GGUF` es la version cuantizada en formato GGUF del modelo `Nanthasit/sakthai-context-3b-merged-v2`, un modelo de 3.000 millones de parametros derivado de la familia Qwen2.5 y afinado mediante QLoRA para tareas de tool calling, function calling y uso como agente. La cuantizacion la ha realizado mradermacher, un conocido publicador de versiones GGUF de modelos open source, y se distribuye bajo licencia Apache 2.0.
 
-Por el nombre del modelo se deduce que se trata de un modelo de aproximadamente 3.000 millones de parámetros orientado a tareas de contexto largo, presumiblemente un fine-tune o merge de un modelo base de 3B. Sin embargo, la model card disponible no aporta detalles sobre arquitectura, datos de entrenamiento, licencia ni idiomas, por lo que la mayor parte de las especificaciones deben marcarse como no disponibles.
+El modelo esta orientado a un caso de uso muy concreto: agentes conversacionales que invocan herramientas externas y necesitan mantener el contexto sin filtrar informacion no deseada (de ahi la etiqueta "zero-leak" presente en la model card). Al estar basado en Qwen2.5, hereda la arquitectura transformer decoder-only de esa familia, aunque la model card no detalla la longitud de contexto efectiva tras el ajuste.
 
-La relevancia de este repositorio es práctica: ofrece versiones cuantizadas (desde Q2_K hasta Q8_0 y F16) que permiten ejecutar el modelo en hardware de consumo mediante llama.cpp, Ollama o servidores compatibles con GGUF, algo que el checkpoint original en safetensors no facilita en equipos sin GPU de gama alta.
+Su relevancia practica radica en que ofrece un modelo de 3B parametros en cuantizaciones que van de 1,4 GB (Q2_K) a 6,3 GB (f16), lo que permite desplegarlo en GPUs de consumo y en entornos con recursos limitados para pipelines de agentes y automatizacion con llamadas a funciones. El repositorio acumula 581 descargas y no tiene likes registrados en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer decoder-only, no confirmado) |
-| Parametros totales | aproximadamente 3B (deducido del nombre del modelo) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el nombre sugiere orientacion a contexto largo, sin cifra confirmada) |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con llama.cpp) |
+| Arquitectura | Transformer decoder-only (familia Qwen2.5) |
+| Parametros totales | 3B (segun el nombre del modelo; recuento sin verificar) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (version cuantizada); el modelo base esta en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base `Nanthasit/sakthai-context-3b-merged-v2`. El sufijo "merged" sugiere que el checkpoint original se obtuvo mediante la fusion de pesos de dos o mas modelos, una tecnica habitual para combinar capacidades de distintos fine-tunes sin reentrenamiento adicional. El sufijo "context" apunta a un ajuste orientado a ampliar o mejorar el manejo de ventanas de contexto largas.
+El modelo base `Nanthasit/sakthai-context-3b-merged-v2` parte de Qwen2.5 (arquitectura transformer decoder-only con atencion por ventana deslizante y RoPE, segun la familia Qwen2.5) y ha sido ajustado mediante QLoRA, segun las etiquetas de la model card. El proceso de "merged" indica que los adaptadores LoRA se fusionaron en los pesos base para producir un modelo unico listo para inferencia.
 
-La model card del repositorio GGUF no documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se detallan innovaciones tecnicas como atencion lineal, decodificacion especulativa o arquitecturas hibridas. Toda esta informacion deberia consultarse en el repositorio del modelo original, que no ha sido incluido en la informacion proporcionada.
+La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las etiquetas destacan el enfoque en tool calling, function calling, comportamiento de agente y "zero-leak", pero no se documenta la metodologia concreta ni los datos utilizados para el ajuste. La cuantizacion GGUF la ha realizado mradermacher con cuantizaciones estaticas (sin imatrix ponderada en el momento de la publicacion).
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en formato GGUF, ejecutable con llama.cpp y derivados.
-- Razonamiento y comprension de contexto: el nombre del modelo indica un enfasis en tareas de contexto largo, aunque no se especifica la ventana efectiva.
-- Capacidades multilingues: no disponibles; no se documentan idiomas soportados.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional en ingles.
+- Tool calling y function calling: el modelo esta afinado especificamente para invocar funciones y herramientas externas.
+- Comportamiento de agente: soporte para razonamiento multi-paso orientado a tareas de agente.
+- Etiqueta "zero-leak": orientado a evitar la filtracion de informacion no deseada en el contexto, aunque no se documenta el mecanismo.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- No se documentan capacidades de vision, audio ni modo de razonamiento explicito (thinking).
 
 ## Casos de uso
 
-- Ejecucion local en equipos de consumo: las cuantizaciones Q4_K_M y Q5_K_M permiten cargar un modelo de 3B en GPUs con 4-6 GB de VRAM o incluso en CPU con RAM suficiente, usando llama.cpp u Ollama, lo que facilita prototipado sin infraestructura en la nube.
-- Procesamiento de documentos largos en local: si se confirma la orientacion a contexto largo, el modelo podria resumir o responder preguntas sobre articulos, informes o contratos en entornos con requisitos de privacidad, sin enviar datos a terceros.
-- Asistente de escritura offline: integrado en editores o herramientas de escritorio mediante una API local compatible con OpenAI (por ejemplo, llama.cpp server), para correccion, reescritura y generacion de borradores.
-- Chat de proposito general de bajo coste: despliegue en Raspberry Pi, mini-PC o portatiles para conversaciones basicas donde no se requiere la calidad de modelos de 70B pero si baja latencia y coste cero por token.
-- Evaluacion e investigacion de tecnicas de merge: el repositorio sirve como punto de partida para comparar el efecto de distintas cuantizaciones (Q2_K frente a Q8_0) en la calidad de un modelo fusionado, midiendo perplejidad o tareas especificas.
-- Base para fine-tuning ligero posterior: a partir de la version F16 o Q8_0 se pueden generar adaptadores LoRA o continuar el ajuste con herramientas como Unsloth o PEFT, siempre que la licencia del modelo original lo permita (dato no disponible).
+- Agentes de automatizacion de tareas: el modelo puede encadenar llamadas a funciones para ejecutar flujos multi-paso (consultas a APIs, actualizacion de registros) gracias a su ajuste especifico en function calling.
+- Asistentes de atencion al cliente con integracion de herramientas: puede gestionar conversaciones y consultar sistemas internos (estado de pedidos, tickets) mediante tool calling en un modelo de 3B desplegable en infraestructura modesta.
+- Pipelines de agentes en entornos con recursos limitados: al caber en cuantizaciones de 1,4-2,3 GB, es viable ejecutarlo en GPUs de consumo o incluso en CPU para prototipos y entornos de desarrollo.
+- Automatizacion de tareas internas con control de fugas de informacion: la orientacion "zero-leak" lo hace adecuado para escenarios donde el agente no debe exponer datos sensibles del contexto en sus respuestas.
+- Chatbots conversacionales en ingles: soporta conversaciones multi-turno en ingles con un coste de inferencia bajo.
+- Evaluacion y prototipado de sistemas de agentes: sirve como modelo de referencia ligero para probar arquitecturas de tool calling antes de escalar a modelos mayores.
+- Despliegue en edge o entornos air-gapped: el formato GGUF con llama.cpp permite ejecucion local sin dependencias de nube.
 
 ## Benchmarks y rendimiento
 
@@ -51,33 +52,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de ~3B): aproximadamente 2,5-3 GB en Q4_K_M, 3,5-4 GB en Q6_K, 4,5-5 GB en Q8_0 y 6-7 GB en F16, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU con 6 GB o mas de VRAM (RTX 3060, RTX 4060, RTX 2070) para cuantizaciones Q4-Q8; A100, H100 o RTX 4090 no son necesarias y estarian infrautilizadas.
-- Cabe en GPU de consumo: si, en la mayoria de GPUs modernas con 6 GB o mas; las versiones Q2_K y Q3_K pueden caber en GPUs de 4 GB.
-- Opciones de despliegue: llama.cpp, Ollama, llama-cpp-python, LM Studio, text-generation-webui y servidores compatibles con la API de OpenAI basados en llama.cpp. vLLM y TGI no consumen GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles; dependeran del hardware y de la cuantizacion elegida. En una RTX 4090 con Q4_K_M se espera un throughput alto (decenas de tokens por segundo), pero no hay mediciones publicadas para este modelo concreto.
+- VRAM estimada para inferencia segun cuantizacion: Q2_K ~1,4 GB; Q4_K_M ~2,0 GB; Q6_K ~2,6 GB; Q8_0 ~3,4 GB; f16 ~6,3 GB (mas overhead de contexto KV).
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM para cuantizaciones Q4/Q5 (RTX 3050, RTX 4060, GTX 1660); 8 GB o mas para Q8_0 o f16 (RTX 3060, RTX 4060 Ti, RTX 4070).
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; tambien es viable en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y servidores compatibles con GGUF; el modelo base es compatible con transformers y endpoints compatibles.
+- Latencia y throughput estimados: no disponible (no se publican datos).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| sakthai-context-3b-merged-v2 (este) | ~3B | no disponible | no disponible | GGUF | Cuantizaciones estaticas de un merge orientado a contexto |
-| Llama 3.2 3B Instruct | 3,2B | 128K | Llama 3.2 Community License | GGUF, safetensors | Modelo oficial de Meta, ampliamente soportado |
-| Qwen2.5 3B Instruct | 3,1B | 32K | Apache 2.0 | GGUF, safetensors | Buena calidad multilingue y de codigo |
-| Phi-3.5 Mini Instruct | 3,8B | 128K | MIT | GGUF, safetensors | Enfasis en razonamiento y contexto largo |
+| sakthai-context-3b-merged-v2-GGUF | 3B | no disponible | Apache 2.0 | GGUF | Afinado para tool calling y agentes |
+| Qwen2.5-3B-Instruct | 3B | 32K (segun Qwen2.5) | Apache 2.0 | safetensors, GGUF | Modelo base de la familia; capacidades generales |
+| Llama-3.2-3B-Instruct | 3B | 128K | Llama 3.2 Community License | safetensors, GGUF | Alternativa generalista de Meta |
+| Phi-3-mini (3.8B) | 3,8B | 128K | MIT | safetensors, GGUF | Enfoque en razonamiento y codigo |
 
-La comparativa se ofrece como referencia de categoria (modelos de ~3B ejecutables en local); no hay datos de rendimiento del modelo evaluado que permitan una comparacion cuantitativa directa.
+La comparativa con Qwen2.5-3B-Instruct es la mas directa, ya que sakthai deriva de esa familia; la diferencia principal es el ajuste especifico en tool calling y agentes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; al no documentarse el dataset de entrenamiento no se pueden evaluar sesgos potenciales.
-- Riesgo de alucinacion: inherente a los modelos de ~3B; la falta de benchmarks impide cuantificarlo.
-- Limitaciones de contexto o idioma: no documentadas; el nombre sugiere contexto largo pero no se confirma la ventana efectiva ni los idiomas cubiertos.
-- Restricciones de licencia: la licencia no esta disponible, lo que impide confirmar si se permite uso comercial. Debe verificarse en el repositorio original `Nanthasit/sakthai-context-3b-merged-v2` antes de cualquier despliegue en produccion.
-- Caveats para produccion: el repositorio tiene 0 descargas y 0 likes, sin senales de validacion por la comunidad; las cuantizaciones de baja precision (Q2_K, Q3_K) degradan notablemente la calidad y no se recomiendan en produccion. La fecha de creacion (diciembre de 2026) es inusual y conviene verificar la procedencia del modelo original.
-- Al ser un modelo fusionado sin documentacion, el comportamiento en tareas especificas es impredecible y requiere evaluacion propia antes de adoptarlo.
+- Sesgos conocidos: no documentados en la model card; al derivar de Qwen2.5, puede heredar sesgos de los datos de entrenamiento de esa familia.
+- Riesgo de alucinacion: no evaluado; los modelos de 3B tienden a alucinar mas que modelos mayores en tareas complejas.
+- Limitaciones de contexto o idioma: solo ingles segun la model card; la longitud de contexto efectiva no esta documentada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base Qwen2.5 (tambien Apache 2.0 en la mayoria de variantes).
+- Caveats para produccion: no hay benchmarks publicados que respalden el rendimiento; el recuento de parametros no esta verificado; las cuantizaciones Q2_K y Q3_K_M tienen calidad reducida segun el propio publicador; no hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
+- El modelo es una cuantizacion de terceros (mradermacher), no el modelo original del autor; para uso critico conviene validar contra el modelo base.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/sakthai-context-3b-merged-v2-GGUF
-- Modelo original: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v2
+- Modelo base: https://huggingface.co/Nanthasit/sakthai-context-3b-merged-v2
+- Pagina de descargas del publicador: https://hf.tst.eu/model#sakthai-context-3b-merged-v2-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Analisis de cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

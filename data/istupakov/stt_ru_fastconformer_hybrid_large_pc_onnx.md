@@ -2,88 +2,95 @@
 
 ## Resumen
 
-`istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx` es una exportación a ONNX del modelo NVIDIA FastConformer-Hybrid Large para reconocimiento automático del habla (ASR) en ruso, publicada por el desarrollador istupakov dentro del ecosistema `onnx-asr`. El modelo original (`nvidia/stt_ru_fastconformer_hybrid_large_pc`) se ha convertido a formato ONNX con el objetivo de facilitar su despliegue en entornos de producción sin depender del framework NeMo, ofreciendo variantes con decodificador CTC y RNN-T, así como cuantizaciones FP32, FP16 e INT8.
+`istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx` es la exportación a ONNX del modelo NVIDIA FastConformer-Hybrid Large para reconocimiento automático del habla (ASR) en ruso, publicada por el desarrollador istupakov para su uso con la librería `onnx-asr`. El modelo transcribe audio en ruso con puntuación y mayúsculas, y ofrece dos variantes de decodificador: CTC y RNN-T.
 
-La relevancia de esta ficha radica en que permite transcribir audio en ruso con puntuación y capitalización automáticas usando infraestructura ligera (CPU, CUDA, TensorRT, WebGPU, MLX), algo poco común en modelos ASR de calidad para ruso fuera del ecosistema NVIDIA. El repositorio ocupa 2,9 GB e incluye los pesos exportados para la librería `onnx-asr`.
+La relevancia de esta ficha radica en que permite ejecutar un modelo ASR de calidad de producción en entornos sin GPU NVIDIA o con infraestructura heterogénea: al estar en formato ONNX, se puede desplegar con ONNX Runtime en CPU, CUDA, TensorRT, WebGPU, MLX y otros proveedores. La versión de diciembre de 2026 incorpora mejoras de precisión, cuantización INT8 y soporte mixto FP16.
 
-## Especificaciones tecnicas
+El modelo base es `nvidia/stt_ru_fastconformer_hybrid_large_pc`, un FastConformer híbrido de NVIDIA entrenado específicamente para ruso. El repositorio ocupa 2,9 GB e incluye los pesos exportados en varias precisiones.
 
-| Parametro | Valor |
+## Especificaciones técnicas
+
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer-Hybrid (Conformer con atención híbrida, cabezas CTC y RNN-T) |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | Segmentos de audio de hasta 399 segundos por segmento |
-| Tipos de cuantizacion | FP32, FP16 (mixta) e INT8 |
+| Arquitectura | FastConformer híbrido (Conformer con atención de longitud lineal) con cabezas CTC y RNN-T |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
+| Longitud de contexto | Segmentos de hasta 399 segundos por audio |
+| Tipos de cuantización | FP32 (por defecto), INT8, FP16 mixto |
 | Idiomas soportados | Ruso (ru) |
 | Licencia | CC-BY-4.0 |
 | Formato de pesos | ONNX |
+| Librería | onnx-asr |
+| Tamaño del repositorio | 2,9 GB |
+| Pipeline | automatic-speech-recognition |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un FastConformer-Hybrid Large de NVIDIA, una variante de la arquitectura Conformer que combina capas de atención con convoluciones y utiliza atención híbrida para reducir el coste computacional en secuencias de audio largas. El modelo original soporta dos cabezas de decodificación: CTC (Connectionist Temporal Classification) y RNN-T (Recurrent Neural Network Transducer), y esta exportación ONNX mantiene ambas variantes (`nemo-fastconformer-ru-ctc` y `nemo-fastconformer-ru-rnnt`).
+El modelo se basa en la arquitectura FastConformer, una variante de Conformer que sustituye la atención completa por atención de longitud lineal para reducir el coste computacional en secuencias largas. Al ser un modelo híbrido, dispone de dos cabezas de decodificación: CTC (Connectionist Temporal Classification), que permite decodificación no autorregresiva y más rápida, y RNN-T (Recurrent Neural Network Transducer), que modela explícitamente las dependencias entre tokens de salida.
 
-No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO, ya que la model card de esta exportación no incluye esos datos y solo remite al modelo base de NVIDIA. La innovación técnica destacable de esta ficha es la propia conversión a ONNX con soporte para múltiples proveedores de ejecución (CPU, CUDA, TensorRT, WebGPU, MLX) y cuantizaciones optimizadas, incluyendo una exportación FP16 mixta que mantiene las entradas y salidas del modelo en sus tipos originales.
+No se dispone de información detallada sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La model card indica únicamente que el modelo transcribe ruso con puntuación y mayúsculas, lo que sugiere un entrenamiento con datos anotados que incluyen esas características. La exportación a ONNX se realizó siguiendo la guía de conversión de NeMo, seleccionando explícitamente la cabeza CTC para exportarla en lugar de la cabeza RNN-T por defecto.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en ruso con puntuación y capitalización automáticas.
-- Dos modos de decodificación: CTC y RNN-T, seleccionables mediante el ID de modelo en `onnx_asr.load_model()`.
+- Reconocimiento automático del habla en ruso con puntuación y mayúsculas.
+- Dos modos de decodificación: CTC (más rápido, no autorregresivo) y RNN-T (modelado explícito de dependencias).
 - Procesamiento de grabaciones largas mediante segmentación de hasta 399 segundos por segmento.
-- Integración con detección de actividad de voz (VAD) mediante Silero VAD para transcribir segmentos de habla con marcas de inicio y fin en segundos.
-- Ejecución en múltiples backends de hardware: CPU, CUDA, TensorRT, WebGPU y MLX.
-- Cuantización INT8 recomendada para inferencia en CPU y FP16 mixta para CUDA.
-- No se mencionan capacidades de tool calling, agentes, visión, audio generativo ni razonamiento multi-paso; es un modelo exclusivamente ASR.
+- Integración con detección de actividad de voz (VAD) mediante Silero VAD para transcribir segmentos de habla con marcas de tiempo de inicio y fin en segundos.
+- Ejecución en múltiples proveedores de ONNX Runtime: CPU, CUDA, TensorRT, WebGPU, MLX y otros.
+- Cuantización INT8 para reducir tamaño y acelerar inferencia en CPU.
+- Soporte de FP16 mixto para inferencia en CUDA, manteniendo entradas y salidas en sus tipos originales.
+- No se ha documentado soporte de tool calling, agentes, visión, audio de entrada (es un modelo de audio a texto) ni modos de razonamiento.
 
 ## Casos de uso
 
-- Transcripción de reuniones y llamadas en ruso: el modelo puede procesar grabaciones largas dividiéndolas en segmentos de hasta 399 segundos y, con Silero VAD, separar automáticamente los turnos de habla con marcas temporales, lo que facilita la generación de actas con puntuación y capitalización correctas.
-- Subtitulado automático de vídeo en ruso: la exportación ONNX permite ejecutar la transcripción en CPU o GPU dentro de pipelines de postproducción, generando subtítulos con puntuación sin depender de servicios en la nube.
-- Atención al cliente y análisis de calidad: se puede desplegar en servidores con CPU usando la cuantización INT8 para transcribir llamadas grabadas y alimentar sistemas de análisis de sentimiento o cumplimiento normativo.
-- Archivado y búsqueda de contenido audiovisual en ruso: transcripción masiva de archivos de audio para indexar y hacer buscable el contenido hablado en bibliotecas o mediatecas.
-- Integración en aplicaciones de escritorio o navegador: gracias al soporte de WebGPU y MLX, el modelo puede ejecutarse localmente en entornos sin GPU dedicada o en dispositivos Apple, habilitando dictado por voz en ruso.
-- Pipelines de datos para entrenamiento de modelos: transcripción de corpus de audio en ruso para generar datasets etiquetados o para evaluar la calidad de grabaciones en proyectos de investigación.
-- Sistemas de accesibilidad: generación de transcripciones en tiempo casi real para personas con discapacidad auditiva en entornos donde se hable ruso, usando la variante RNN-T o CTC según el equilibrio entre latencia y precisión.
+- Transcripción de reuniones y llamadas en ruso: el modelo puede procesar grabaciones largas segmentadas en bloques de hasta 399 segundos, con VAD opcional para detectar turnos de habla y generar transcripciones con marcas de tiempo.
+- Subtitulado automático de vídeo en ruso: la salida con puntuación y mayúsculas facilita la generación de subtítulos legibles sin postprocesado intensivo.
+- Atención al cliente y análisis de llamadas: integrado en un pipeline de ASR sobre grabaciones de call center, permite transcribir conversaciones para su posterior análisis de calidad o búsqueda.
+- Procesamiento en servidores sin GPU: la cuantización INT8 y la ejecución en CPU mediante ONNX Runtime permiten desplegar transcripción en infraestructura convencional, reduciendo costes frente a soluciones que requieren GPU.
+- Despliegue en navegador o dispositivos edge: el soporte de WebGPU y MLX abre la puerta a transcripción local en clientes web o dispositivos Apple sin depender de servicios en la nube.
+- Pipelines de accesibilidad: generar transcripciones en tiempo real o diferido de contenido audiovisual en ruso para personas con discapacidad auditiva.
+- Archivado y búsqueda de contenido hablado: transcribir grandes volúmenes de audio en ruso para indexación y búsqueda textual posterior.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,9 GB en disco, por lo que la variante FP32 requiere aproximadamente esa cifra de memoria, la FP16 alrededor de la mitad y la INT8 una cuarta parte (estimaciones basadas en el tamaño del repo, no confirmadas por el autor).
-- GPU recomendadas: no se especifican modelos concretos; el autor menciona soporte para CUDA y TensorRT, lo que permite usar GPUs NVIDIA (A100, H100, RTX 4090, etc.) mediante `CUDAExecutionProvider`.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con al menos 4-8 GB de VRAM en cuantización INT8 o FP16, aunque el dato exacto no está confirmado.
-- Opciones de despliegue: `onnx-asr` (librería principal), con proveedores de ejecución CPU, CUDA, TensorRT, WebGPU y MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos ASR.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 2,9 GB, por lo que la huella en memoria depende de la variante de precisión (FP32, FP16 mixto o INT8).
+- GPU recomendadas: no se especifican modelos concretos; el modelo soporta CUDA y TensorRT mediante ONNX Runtime.
+- Compatibilidad con GPU de consumo: no disponible; al ser un modelo ONNX, puede ejecutarse en CPU sin GPU, y en GPU consumer a través de CUDA si el proveedor está disponible.
+- Opciones de despliegue: ONNX Runtime con proveedores CPU, CUDA, TensorRT, WebGPU, MLX; librería `onnx-asr`; integración con Silero VAD para segmentación.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto audio | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx | no disponible | Segmentos de hasta 399 s | Ruso | CC-BY-4.0 | ONNX |
-| nvidia/stt_ru_fastconformer_hybrid_large_pc (modelo base) | no disponible | no disponible | Ruso | CC-BY-4.0 | NeMo (.nemo) |
-| Otros modelos ASR rusos (p. ej. Whisper large-v3) | no disponible en la informacion proporcionada | 30 s por ventana | Multilingüe | MIT (Whisper) | Safetensors / GGUF / ONNX |
+| istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx | no disponible | Segmentos de hasta 399 s | CC-BY-4.0 | ONNX | Hugging Face |
+| nvidia/stt_ru_fastconformer_hybrid_large_pc | no disponible | no disponible | no disponible | NeMo (modelo base) | Hugging Face |
+| Otras alternativas ASR en ruso | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa detallada con alternativas concretas no está disponible en la información proporcionada; el modelo base de NVIDIA es el único comparable directo documentado.
+No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas concretas. El modelo base de NVIDIA es la referencia directa, pero no se han proporcionado sus especificaciones detalladas en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado exclusivamente para ruso; no soporta otros idiomas.
-- No se han publicado métricas de benchmarks (WER, CER) en la información disponible, por lo que no se puede evaluar su precisión frente a alternativas.
-- La longitud máxima por segmento es de 399 segundos; grabaciones más largas requieren segmentación previa o el uso de VAD, y la memoria disponible puede obligar a usar segmentos más cortos.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero es necesario verificar las condiciones del modelo base de NVIDIA (`nvidia/stt_ru_fastconformer_hybrid_large_pc`) por si impone restricciones adicionales.
-- Al ser una exportación de terceros, la calidad de la conversión a ONNX y de las cuantizaciones depende del autor de la exportación; el autor indica que la versión de diciembre de 2026 mejora la precisión y la cuantización INT8 respecto a versiones anteriores.
-- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento en dominios específicos (acentos, ruido, jerga técnica).
-- El modelo no incluye capacidades de razonamiento, tool calling ni generación de texto; su uso está limitado a transcripción de audio.
+- El modelo está entrenado exclusivamente para ruso; no se ha documentado soporte multilingüe.
+- No se han publicado benchmarks que permitan evaluar su precisión frente a alternativas.
+- La longitud máxima de segmento es de 399 segundos; grabaciones más largas requieren segmentación previa y, preferiblemente, VAD para evitar cortes en mitad de palabras.
+- La memoria disponible puede obligar a usar segmentos más cortos que el máximo teórico.
+- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar las condiciones del modelo base de NVIDIA, cuya licencia no se detalla en la información proporcionada.
+- Al ser un modelo de ASR, no ofrece capacidades de razonamiento, generación de texto libre ni tool calling.
+- Riesgo de alucinación en transcripciones de audio con ruido, solapamiento de voces o acentos no representados en el entrenamiento; no se han documentado sesgos específicos.
+- La cuantización INT8 puede degradar ligeramente la precisión respecto a FP32; se recomienda validar en el caso de uso concreto.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx
+- Modelo en Hugging Face: https://huggingface.co/istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx
 - Modelo base: https://huggingface.co/nvidia/stt_ru_fastconformer_hybrid_large_pc
 - Repositorio onnx-asr: https://github.com/istupakov/onnx-asr
-- Documentación de instalación y aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
+- Guía de aceleración por hardware: https://istupakov.github.io/onnx-asr/installation/#hardware-acceleration
 - Guía de uso: https://istupakov.github.io/onnx-asr/usage/
 - Opciones de VAD: https://istupakov.github.io/onnx-asr/usage/#vad-voice-activity-detection
 - Guía de conversión desde NeMo: https://istupakov.github.io/onnx-asr/conversion/#nvidia-nemo-conformerfastconformerparakeet
-- Versión anterior del repositorio (onnx-asr-v0.13): https://huggingface.co/istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx/tree/onnx-asr-v0.13
+- Versión anterior: https://huggingface.co/istupakov/stt_ru_fastconformer_hybrid_large_pc_onnx/tree/onnx-asr-v0.13

@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "mwebazarick/BULaMU-3-110M-Base",
+  "slug": "mwebazarick-bulamu-3-110m-base",
+  "author": "mwebazarick",
+  "url": "https://huggingface.co/mwebazarick/BULaMU-3-110M-Base",
+  "created_at": "2026-12-21T20:08:57.000Z",
+  "updated_at": "2026-12-21T20:12:14.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 17,
+  "trending_score": 0,
+  "parameters": 109529856,
+  "parameters_human": "109.5M",
+  "storage_bytes": 438650780,
+  "storage_human": "439 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,96 +2,98 @@
 
 ## Resumen
 
-`goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX` es una cuantizacion de 3 bits del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario goodmai y orientada exclusivamente a inferencia en Apple Silicon mediante el framework MLX. Se trata de una variante text-only del modelo original, con las torres visual y MTP eliminadas, y con los tensores del MoE enrutado comprimidos a 3 bits afines (grupo 64, rotacion WHT-64) mientras las proyecciones densas y el embedder se mantienen en 4 y 6 bits respectivamente.
+`goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX` es una cuantización de 3 bits en formato affine MLX del modelo `Qwen/Qwen4-35B-A3B`, un transformer de mezcla de expertos (MoE) de 35.000 millones de parámetros totales y 3.000 millones activos. La cuantización la ha publicado el usuario `goodmai` y está optimizada para Apple Silicon, empleando el formato MACaQ (quantization-aware con rotación Walsh-Hadamard de 64 elementos, escalado por experto y refinado PV flip-refine) junto con el runtime Basalt para streaming de tablas N-Gram desde SSD.
 
-La innovacion principal es el esquema PV-MACaQ (PV flip-refine sobre cuantizacion afin), que mejora la relacion senal-ruido de reconstruccion de pesos (SQNR) frente a la cuantizacion RTN convencional: +1,17 dB en el MoE enrutado y +0,97 dB en las proyecciones densas. El resultado es un checkpoint de 26,89 GiB del que solo 14,97 GiB residen en RAM unificada, con las tablas N-Gram PLE (11,92 GiB) transmitidas desde SSD bajo demanda mediante `NGramRowStore`.
-
-El modelo base Qwen4-35B-A3B es un MoE de 47.513.365.667 parametros reales (segun safetensors) con 40 capas y 256 expertos por capa. Esta cuantizacion esta pensada para desarrolladores que quieran ejecutar un MoE de gran tamano en Macs de 24 GB o mas sin renunciar a la arquitectura completa del modelo original.
+El interés de esta ficha radica en que permite ejecutar un modelo MoE de 35B en un Mac con 24 GB de memoria unificada: los pesos residentes ocupan 14,97 GiB, mientras que las tablas PLE N-Gram (11,92 GiB) se transmiten desde disco bajo demanda. El checkpoint completo ocupa 26,89 GiB repartidos en 13 shards. La licencia heredada del modelo base es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe), 40 capas x 256 expertos, con atencion densa, GDN, shared expert, HC y PLE |
-| Parametros totales | 47.513.365.667 (segun safetensors) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer MoE (Qwen4, `qwen4_moe`), con capas de atención densa, GDN, expertos compartidos, HC y PLE |
+| Parametros totales | 35B (según nombre del modelo; recuento no verificado) |
+| Parametros activos | 3B (según nombre del modelo; recuento no verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MoE enrutado: MACaQ 3-bit affine (g=64, WHT-64, pre_scale por experto, PV flip-refine); proyecciones densas: MACaQ 4-bit affine (g=64, WHT-64, PV flip-refine); embed_tokens y lm_head: 6-bit affine g=64; normas y routers: BF16; tablas PLE N-Gram: affine 4-bit sin rotar (g=32) |
+| Tipos de cuantizacion | MACaQ 3-bit affine (g=64, WHT-64, pre_scale por experto, PV flip-refine) para MoE enrutado; MACaQ 4-bit affine (g=64) para proyecciones densas; 6-bit affine (g=64) para `embed_tokens` y `lm_head`; 4-bit affine (g=32) para tablas PLE N-Gram; BF16 para normas y routers |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | safetensors (13 shards), libreria mlx |
+| Formato de pesos | safetensors (MLX), 13 shards, 26,89 GiB totales; 14,97 GiB residentes en RAM |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 40 capas y 256 expertos enrutados por capa, complementado con atencion densa, capas GDN (gated delta network), un shared expert, proyecciones HC (hyper-connection) y un mecanismo PLE (probabilistic lookup embedding) basado en 16 tablas N-Gram de tamano primo (160.003.086 x 128). Esta cuantizacion conserva esa estructura completa pero elimina la torre visual y el modulo MTP (`mtp.*`), dejando un modelo estrictamente de texto.
+El modelo base es `Qwen/Qwen4-35B-A3B`, un transformer MoE con 40 capas y 256 expertos enrutados por capa, más expertos compartidos, capas de atención densa, capas GDN (probablemente *Gated DeltaNet* u operador lineal equivalente), proyecciones HC y PLE (tablas N-Gram de 16 tablas de tamaño primo, 160.003.086 × 128). El checkpoint publicado elimina la torre visual (`model.visual.*`) y la cabeza MTP (`mtp.*`), dejando únicamente el modelo de lenguaje (`language_model_only: true`).
 
-El proceso de cuantizacion aplica MACaQ con rotacion Walsh-Hadamard de 64 puntos y refinamiento PV flip sobre cuantizacion afin. Los pesos de norma `w` de HF se preservan sin el plegado `+1.0` y los `*_hyper_connection.block_inject_weight` se mantienen en BF16 separados. Las tablas PLE se almacenan sin rotar en 4 bits con grupo 32 y se sirven por streaming desde SSD, lo que permite que el conjunto residente en RAM unificada quede en 14,97 GiB. No se dispone de informacion sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+La cuantización aplica rotación Walsh-Hadamard de 64 elementos (WHT-64) antes del redondeo affine, un `pre_scale` por experto y refinado PV flip-refine sobre los pesos. Según las métricas del autor, el SQNR en espacio de pesos mejora respecto a RTN base: +1,17 dB en el MoE enrutado (de 14,37 a 15,53 dB) y +0,97 dB en proyecciones densas (de 21,22 a 22,19 dB). Las normas `w` crudas de HF se conservan sin plegar `+1.0`, y los pesos `*_hyper_connection.block_inject_weight` se mantienen en BF16 separados. El `conv1d.weight` se almacena en layout MLX canónico `[C, K, 1]`.
+
+No se dispone de información sobre el dataset de entrenamiento del modelo base, número de tokens, ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento de proposito general, heredadas del modelo base Qwen4-35B-A3B.
-- Capacidad de mezcla de expertos con 256 expertos por capa, lo que permite especializacion interna por dominio.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Capacidades de vision: eliminadas en esta cuantizacion (torre visual retirada, `language_model_only: true`).
-- Modo thinking explicito: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponibles.
+- Generación de texto conversacional (`pipeline_tag: text-generation`, tag `conversational`).
+- Razonamiento y matemáticas: capacidades esperables del modelo base Qwen4, no verificadas en la información disponible.
+- Generación de código: no verificada en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: el runtime Basalt expone endpoints MCP (`basalt serve --mcp`) y APIs compatibles con OpenAI y Anthropic, lo que sugiere integración con flujos de agentes, aunque no se detalla el soporte nativo del modelo.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: modo texto únicamente (torre visual eliminada); tablas PLE N-Gram para memoria de contexto largo transmitidas desde SSD.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 24 GB: el checkpoint residente de 14,97 GiB permite ejecutar un MoE de 47.500 millones de parametros en un MacBook Pro con 24 GB de RAM unificada, usando MLX y el loader `MACaQNativeLoader`.
-- Prototipado y evaluacion de arquitecturas MoE: util para investigadores que quieran estudiar el comportamiento de un MoE de 256 expertos por capa sin acceso a GPUs de datacenter, gracias al streaming de tablas PLE desde SSD.
-- Generacion de texto offline y privacidad: al ejecutarse integramente en hardware local, resulta adecuado para procesar documentos sensibles sin salida a la nube.
-- Desarrollo de aplicaciones MLX: sirve como referencia para integraciones con `mlx-lm` y `swift-transformers`, ya que el autor promueve `tokenizer.json`, `tokenizer_config.json` y `chat_template.jinja` a la raiz del repositorio.
-- Experimentacion con cuantizacion de bajo bit: el esquema PV-MACaQ con SQNR medido permite comparar tecnicas de cuantizacion (RTN frente a MACaQ) en un modelo grande real.
-- Despliegue en entornos Apple Silicon con memoria limitada: el diseno de streaming SSD para las tablas PLE (11,92 GiB) hace viable el modelo en equipos donde el checkpoint completo de 26,89 GiB no cabria en RAM.
-- Fine-tuning o evaluacion de tecnicas de compresion: el modelo sirve como base cuantizada para estudiar el impacto del ruido de cuantizacion en tareas downstream.
+- Asistente local en Mac con 24 GB de RAM: el modelo cabe con 14,97 GiB residentes, permitiendo ejecución completamente local sin GPU dedicada, útil para prototipado y privacidad de datos.
+- Servidor de inferencia local compatible con OpenAI y Anthropic: mediante `basalt serve --model ... --rest`, se puede exponer una API `/v1/*` y `/v1/messages` para sustituir llamadas a la nube en entornos de desarrollo.
+- Agentes con herramientas vía MCP: `basalt serve --mcp` permite conectar el modelo a servidores MCP, adecuado para flujos de automatización de escritorio o asistentes personales en macOS.
+- Evaluación de cuantización MoE de bajo bit: investigadores pueden comparar SQNR y calidad de salida frente a RTN u otras técnicas (AWQ, GPTQ) usando el checkpoint como referencia reproducible.
+- Chat conversacional de contexto largo con streaming de tablas N-Gram: el diseño `NGramRowStore` permite almacenar 11,92 GiB de embeddings PLE en SSD y cargarlos por filas, útil para aplicaciones que requieren memoria de n-gramas extensa sin inflar la RAM.
+- Experimentación con formatos MLX y `swift-transformers`: el repositorio incluye `tokenizer.json` y `chat_template.jinja` en la raíz, facilitando su carga directa en pipelines Swift/MLX para investigación en Apple Silicon.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo reporta metricas de calidad de reconstruccion de pesos (SQNR):
+No se han publicado resultados de benchmarks de calidad de tarea (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor únicamente reporta métricas de reconstrucción en espacio de pesos (SQNR):
 
-| Grupo | RTN baseline | PV-MACaQ final | Ganancia |
+| Grupo | Baseline RTN | PV-MACaQ Final | Ganancia |
 |---|---:|---:|---:|
 | MoE enrutado (3-bit MACaQ g64, 120 tensores SwitchLinear) | 14,37 dB | 15,53 dB | +1,17 dB |
 | Proyecciones densas (4-bit MACaQ g64, 424 tensores Linear) | 21,22 dB | 22,19 dB | +0,97 dB |
-| embed_tokens y lm_head (6-bit affine g64) | no disponible | 33,35 dB | no disponible |
-| Embeddings PLE N-Gram (4-bit affine g32, 16 tablas primas) | no disponible | 22,40 dB | no disponible |
+| `embed_tokens` y `lm_head` (6-bit affine g64) | — | 33,35 dB | — |
+| Embeddings PLE N-Gram (4-bit affine g32, 16 tablas primas) | — | 22,40 dB | — |
 
 ## Requisitos de hardware
 
-- RAM unificada residente: 14,97 GiB de pesos (MoE 3-bit 13,21 GiB + densas 4/6-bit 1,76 GiB).
-- Almacenamiento: 26,89 GiB para el checkpoint completo de 13 shards, mas espacio para el streaming de las tablas PLE (11,92 GiB accedidas desde SSD).
-- Cabe en Mac de 24 GB de RAM unificada segun el autor; con menos memoria no es viable.
-- GPU recomendadas: Apple Silicon (M-series) con MLX; no se mencionan GPUs NVIDIA ni AMD en la informacion disponible.
-- Opciones de despliegue: MLX (`mlx-lm`, `swift-transformers`), con `Qwen4ExpModel`, `MACaQNativeLoader` y `NGramRowStore`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- RAM residente: 14,97 GiB de pesos en memoria unificada; el autor indica que cabe en un Mac de 24 GB.
+- Almacenamiento: 26,89 GiB para el checkpoint completo en 13 shards; las tablas PLE (11,92 GiB) se transmiten desde SSD.
+- GPU/SoC: optimizado para Apple Silicon (tag `apple-silicon`). No se mencionan GPU NVIDIA (A100, H100, RTX 4090) en la información disponible; el formato MLX no es directamente compatible con CUDA.
+- Despliegue: runtime Basalt (`basalt serve --model goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX --rest`), con APIs OpenAI (`/v1/*`), Anthropic (`/v1/messages`) y MCP (`--mcp`). Compatibilidad con `mlx-lm` y `swift-transformers` indicada por la promoción de tokenizadores a la raíz.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Plataforma |
+| Modelo | Parametros | Contexto | Formato / runtime | Licencia | Notas |
 |---|---|---|---|---|---|
-| goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX | 47.513.365.667 | no disponible | 3-bit MoE / 4-bit densas / 6-bit embedder | apache-2.0 | Apple Silicon (MLX) |
-| Qwen/Qwen4-35B-A3B (base) | 47.513.365.667 | no disponible | BF16 original | apache-2.0 | Multiples |
-| Otras cuantizaciones del mismo base | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `Qwen/Qwen4-35B-A3B` (base) | 35B totales / 3B activos | no disponible | safetensors BF16 (HF) | Apache 2.0 | Modelo original sin cuantizar; requiere mucha más RAM |
+| `goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX` | 35B / 3B | no disponible | MLX safetensors, 3-bit MACaQ | Apache 2.0 | Cuantizado para Apple Silicon; 14,97 GiB residentes |
+| Alternativas cuantizadas de Qwen4-35B-A3B (GGUF, AWQ, etc.) | 35B / 3B | no disponible | GGUF / AWQ | Apache 2.0 | No se dispone de referencias concretas en la información proporcionada |
 
-No se dispone de informacion sobre modelos alternativos comparables en la busqueda proporcionada. La comparativa se limita al modelo base y a esta variante cuantizada.
+No se dispone de datos comparativos de rendimiento de tarea frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion agresiva a 3 bits en el MoE enrutado: aunque el SQNR mejora frente a RTN, la perdida de fidelidad respecto al modelo BF16 original es significativa (15,53 dB en el MoE).
-- Solo texto: la torre visual y el modulo MTP han sido eliminados, por lo que no se pueden realizar tareas multimodales.
-- Dependencia exclusiva de Apple Silicon y MLX: no es compatible con CUDA, ROCm ni con runtimes estandar como vLLM o llama.cpp.
-- Streaming desde SSD obligatorio para las tablas PLE: el rendimiento dependera de la velocidad del almacenamiento y anadira latencia en la primera pasada.
-- Idiomas soportados no documentados: no se puede garantizar cobertura multilingue.
-- Riesgo de alucinacion inherente al modelo base, no cuantificado en la informacion disponible.
-- Sesgos conocidos: no documentados en la informacion proporcionada.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre la calidad tras la cuantizacion.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion comunitaria.
-- No se han publicado evaluaciones de tareas downstream, solo metricas de reconstruccion de pesos.
+- Sesgos conocidos: no disponibles en la información proporcionada; hereda los del modelo base Qwen4-35B-A3B.
+- Riesgo de alucinación: no evaluado en la información disponible; la cuantización de 3 bits en el MoE enrutado puede degradar la calidad respecto al modelo BF16 (SQNR de 15,53 dB es bajo en términos absolutos).
+- Limitaciones de contexto o idioma: no disponibles.
+- Restricciones de licencia: Apache 2.0 (permite uso comercial con atribución). El autor advierte que cada repositorio de modelo lleva su propia licencia de pesos.
+- Caveats para producción:
+  - El recuento de parámetros del nombre (35B-A3B) no está verificado.
+  - El formato MLX limita el despliegue a Apple Silicon; no es portable a CUDA sin reconversión.
+  - El streaming de tablas PLE desde SSD introduce dependencia de la latencia y el ancho de banda del disco.
+  - La torre visual y la cabeza MTP están eliminadas: no hay capacidades de visión ni de decodificación especulativa MTP.
+  - Solo se han publicado métricas de SQNR, no de calidad de generación; se recomienda validación propia antes de uso en producción.
+  - El repositorio tiene 376 descargas y 0 likes en el momento de la consulta; es un artefacto de comunidad sin validación externa conocida.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX
+- Hugging Face: https://huggingface.co/goodmai/Qwen4-35B-A3B-PV-MACaQ-3bit-Affine-MLX
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Basalt v0.23.0 (GitHub): https://github.com/goodmai/basalt/releases/tag/v0.23.0
+- Agent Index (`llms.txt`): https://bas-alt.vercel.app/llms.txt
+- ModelScope Index (`goodmai/Basalt`): https://www.modelscope.ai/models/goodmai/Basalt
+- 1-Click Launcher: https://goodmai-run-with-basalt.static.hf.space/

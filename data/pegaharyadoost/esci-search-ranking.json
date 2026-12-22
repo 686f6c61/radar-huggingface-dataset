@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "PegahAryadoost/esci-search-ranking",
+  "slug": "pegaharyadoost-esci-search-ranking",
+  "author": "PegahAryadoost",
+  "url": "https://huggingface.co/PegahAryadoost/esci-search-ranking",
+  "created_at": "2026-12-22T19:39:11.000Z",
+  "updated_at": "2026-12-22T19:39:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "product-search",
+    "reranking",
+    "information-retrieval",
+    "faiss",
+    "en",
+    "base_model:BAAI/bge-base-en-v1.5",
+    "base_model:quantized:BAAI/bge-base-en-v1.5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3236214086,
+  "storage_human": "3.2 GB",
+  "context_length": null,
+  "base_model": "BAAI/bge-base-en-v1.5, cross-encoder/ms-marco-electra-base",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

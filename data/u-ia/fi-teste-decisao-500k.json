@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "U-IA/fi-teste-decisao-500k",
+  "slug": "u-ia-fi-teste-decisao-500k",
+  "author": "U-IA",
+  "url": "https://huggingface.co/U-IA/fi-teste-decisao-500k",
+  "created_at": "2026-12-21T19:07:33.000Z",
+  "updated_at": "2026-12-21T19:07:38.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "other",
+  "languages": [
+    "pt",
+    "en"
+  ],
+  "tags": [
+    "other",
+    "safetensors",
+    "tiny-model",
+    "portuguese",
+    "classification",
+    "u.ai",
+    "experimental",
+    "text-classification",
+    "pt",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 492982,
+  "parameters_human": "492982",
+  "storage_bytes": 1977100,
+  "storage_human": "2 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

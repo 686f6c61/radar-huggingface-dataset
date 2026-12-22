@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zelusmeetai/gemma-4-E2B-saidutta69-Q4_0-GGUF",
+  "renamed_at": "2026-12-22T14:02:28.090Z",
   "benchmarks": [],
   "sources": []
 }

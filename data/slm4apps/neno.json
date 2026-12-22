@@ -70,6 +70,31 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "English to program bytes",
+      "dataset": "Neno release gate (1,800 held-out blocks)",
+      "metric": "Exact blocks (%)",
+      "value": 100
+    },
+    {
+      "task": "English to program bytes",
+      "dataset": "Neno release gate (1,800 held-out blocks)",
+      "metric": "Silent wrong blocks",
+      "value": 0
+    },
+    {
+      "task": "English to program bytes",
+      "dataset": "Neno example and test programs (27)",
+      "metric": "Built byte for byte like the reference (%)",
+      "value": 96.3
+    },
+    {
+      "task": "GGUF equals the built-in engine",
+      "dataset": "Neno GGUF check lines (28)",
+      "metric": "Token-equal lines (%)",
+      "value": 100
+    }
+  ],
   "sources": []
 }

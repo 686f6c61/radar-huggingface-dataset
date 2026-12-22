@@ -2,50 +2,52 @@
 
 ## Resumen
 
-`ggufvault/all-MiniLM-L6-v2-GGUF` es una recopilación de ficheros GGUF cuantizados del modelo de embeddings `sentence-transformers/all-MiniLM-L6-v2`, generados con llama.cpp y publicados por el usuario ggufvault. El modelo subyacente es un transformer tipo BERT (BertModel) de aproximadamente 22,5 millones de parámetros, diseñado para extraer representaciones vectoriales de frases y párrafos y calcular similitud semántica. Su linaje se remonta a `nreimers/MiniLM-L6-H384-uncased`.
+`ggufvault/all-MiniLM-L6-v2-GGUF` es un repositorio de pesos cuantizados en formato GGUF del modelo de embeddings `sentence-transformers/all-MiniLM-L6-v2`, publicado por el usuario ggufvault. No es un modelo nuevo: es una redistribucion cuantizada del MiniLM-L6-v2 original de Sentence Transformers, pensada para su uso en motores basados en llama.cpp (Ollama, LM Studio, Jan, Open WebUI) como generador de embeddings para pipelines de RAG y busqueda semantica local.
 
-El interés de esta variante GGUF es que traslada un modelo de embeddings ampliamente usado en pipelines RAG a entornos de inferencia local con llama.cpp, Ollama, LM Studio, Jan u Open WebUI, sin necesidad de infraestructura Python. Al tratarse de un modelo de 23 M de parámetros, cabe en cualquier GPU de consumo e incluso en CPU, con un consumo de memoria mínimo (del orden de 0,6 GB incluyendo overhead según la model card).
+El modelo base es un transformer tipo BERT (BertModel) de 22.565.376 parametros y 6 capas, con una ventana de contexto maxima de 512 tokens y salida de embeddings de 384 dimensiones. Su relevancia actual radica en que permite ejecutar recuperacion semantica completamente en local con un consumo de memoria minimo (el fichero Q4_K_M ocupa 0,02 GB y requiere aproximadamente 0,6 GB de RAM/VRAM), lo que lo hace apto para entornos con recursos muy limitados.
 
-La relevancia actual reside en la proliferación de aplicaciones RAG y búsqueda semántica que quieren ejecutarse íntegramente en local: esta versión ofrece cuantizaciones F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M del mismo modelo base, manteniendo la licencia Apache 2.0 y un contexto máximo de 512 tokens.
+El repositorio ofrece cinco niveles de cuantizacion (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M) bajo licencia Apache 2.0, con soporte exclusivo para ingles. Al ser una cuantizacion de un modelo de embeddings y no un modelo generativo, sus capacidades se limitan a extraccion de caracteristicas y similitud entre frases.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BertModel (transformer encoder, MiniLM-L6-H384) |
-| Parametros totales | 22.565.376 (~23 M) |
+| Arquitectura | BertModel (transformer encoder, 6 capas, 384 dimensiones de embedding) |
+| Parametros totales | 22.565.376 (aproximadamente 23M) |
 | Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 512 tokens |
 | Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Idiomas soportados | ingles (en) |
+| Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien disponible el modelo base en PyTorch, TF, Rust, ONNX y OpenVINO segun los tags del repo) |
+| Formato de pesos | GGUF (tambien disponible el modelo base en PyTorch, TF, ONNX, OpenVINO y Rust) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer BERT de 6 capas y dimensión oculta 384, destilado mediante MiniLM a partir de un modelo mayor y entrenado con objetivos de similitud de frases (sentence-transformers). Genera embeddings de 384 dimensiones mediante pooling (la model card indica `--pooling mean` en el servidor de embeddings de llama.cpp). No es un modelo generativo: su salida es un vector por secuencia, orientado a similitud semántica y recuperación.
+El modelo es un encoder transformer derivado de `nreimers/MiniLM-L6-H384-uncased`, con 6 capas, 384 dimensiones ocultas y 22,5 millones de parametros. Produce embeddings de frase de 384 dimensiones mediante pooling (la model card sugiere `--pooling mean` en llama-server). No es un modelo autoregresivo ni generativo: su salida es un vector de representacion, no texto.
 
-Los datos de entrenamiento del modelo base, según los metadatos del repositorio, incluyen conjuntos como s2orc, `flax-sentence-embeddings/stackexchange_xml`, ms_marco, gooaq, yahoo_answers_topics y code_search_net, habituales en el entrenamiento de modelos de similitud de frases. No se dispone de información sobre el número exacto de tokens, la composición detallada del dataset ni si se aplicaron técnicas de RLHF o DPO (no aplicables habitualmente a este tipo de modelo). La cuantización se realizó con llama.cpp mediante cuantización directa de precisión (F16/Q8_0/Q6_K) y K-quants (Q5_K_M, Q4_K_M), ajustadas para similitud coseno en RAG según la model card.
+Los datos de entrenamiento del modelo base incluyen los conjuntos `s2orc`, `flax-sentence-embeddings/stackexchange_xml`, `ms_marco`, `gooaq`, `yahoo_answers_topics` y `code_search_net`, orientados a pares de frases y recuperacion de informacion. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (en un modelo de embeddings no son aplicables de forma estandar). La cuantizacion se realizo con llama.cpp mediante cuantizacion directa de precision (K-quants) y la model card indica que esta ajustada para similitud coseno en RAG.
 
 ## Capacidades
 
-- Extracción de características y generación de embeddings de frases y párrafos (pipeline `feature-extraction`).
-- Cálculo de similitud semántica entre textos (`sentence-similarity`).
-- Recuperación semántica para pipelines RAG y búsqueda vectorial.
-- Soporte de pooling configurable en llama.cpp (la model card usa mean pooling).
-- Capacidades multilingües: no disponibles; el modelo está etiquetado únicamente para inglés.
-- Generación de texto, razonamiento, código, matemáticas, visión, tool calling y agentes: no disponibles (no es un modelo generativo).
-- Ejecución en múltiples runtimes: llama.cpp, Ollama, LM Studio, Jan, Open WebUI.
+- Generacion de embeddings de frase de 384 dimensiones para similitud semantica.
+- Extraccion de caracteristicas (`feature-extraction`) y similitud entre frases (`sentence-similarity`).
+- Recuperacion semantica y busqueda vectorial para pipelines de RAG.
+- Procesamiento de textos en ingles de hasta 512 tokens.
+- No soporta generacion de texto, razonamiento, codigo, matematicas ni vision.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No dispone de modo de pensamiento (thinking mode) ni capacidades de audio.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Búsqueda semántica en base de conocimiento interna: indexar documentos como embeddings de 384 dimensiones y recuperar los fragmentos más similares a una consulta; el modelo cabe en CPU y ofrece latencia baja para corpus de tamaño medio.
-- Pipeline RAG local: usar el servidor de embeddings de llama.cpp (`llama-server --embeddings --pooling mean`) para vectorizar chunks y consultas sin salir del entorno local, integrándolo con una base vectorial como Qdrant o Chroma.
-- Deduplicación y clustering de textos: agrupar tickets, correos o artículos por similitud coseno de sus embeddings para detectar duplicados o temas recurrentes.
-- Clasificación zero-shot por similitud: comparar el embedding de un texto con embeddings de etiquetas o prototipos para asignar categorías sin entrenamiento adicional.
-- Recomendación de contenido: calcular similitud entre descripciones de productos, artículos o publicaciones para sugerir elementos relacionados.
-- Filtrado de código y documentación: el modelo base se entrenó con code_search_net, por lo que puede usarse para búsqueda semántica sobre fragmentos de código y documentación técnica en inglés.
-- Despliegue en dispositivos con recursos limitados: al ocupar ~0,02-0,04 GB en pesos y ~0,6 GB de memoria total, es viable en portátiles, Raspberry Pi o contenedores pequeños con Ollama o llama.cpp.
+- Recuperacion semantica en RAG local: el modelo genera embeddings de fragmentos de documentos y consultas en ingles para un indice vectorial; su tamano de 0,02 GB en Q4_K_M permite ejecutarlo en la misma maquina que el modelo generativo sin competir por VRAM.
+- Busqueda semantica en bases de conocimiento internas: con 512 tokens de contexto por fragmento, es adecuado para indexar articulos, FAQs o documentacion tecnica en ingles y recuperar los pasajes mas relevantes por similitud coseno.
+- Deduplicacion y agrupacion de textos: calcular embeddings de registros o tickets y agrupar por distancia coseno para detectar duplicados o clusters tematicos en conjuntos de datos en ingles.
+- Clasificacion de texto por similitud a prototipos: comparar la representacion de una consulta con embeddings de etiquetas predefinidas para enrutar tickets o correos a categorias, sin necesidad de entrenar un clasificador.
+- Filtrado previo en pipelines de atencion al cliente: usar el modelo como primera etapa de recuperacion (retriever) para seleccionar los documentos candidatos que luego se pasan a un LLM generativo.
+- Despliegue en entornos con recursos muy limitados: con aproximadamente 0,6 GB de RAM/VRAM minimos, puede ejecutarse en contenedores pequenos, dispositivos edge o portatiles sin GPU dedicada mediante llama.cpp u Ollama.
+- Moderacion y similitud de contenido: comparar mensajes entrantes con una lista de textos de referencia para detectar contenido cercano a patrones conocidos en ingles.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +55,45 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: ~0,6 GB mínimos según la model card para todas las cuantizaciones; pesos de 0,02 GB (Q4_K_M, Q5_K_M, Q6_K), 0,03 GB (Q8_0) y 0,04 GB (F16).
-- GPU recomendadas: cualquier GPU con al menos ~1 GB de VRAM; no requiere A100, H100 ni RTX 4090. Funciona igualmente en CPU.
-- Cabe en cualquier GPU de consumo (GTX 1050, RTX 3060, integradas con suficiente memoria compartida) y en CPU con AVX2/AVX512.
-- Opciones de despliegue: llama.cpp (`llama-server --embeddings --pooling mean -ngl 99`), Ollama (`ollama run hf.co/ggufvault/all-MiniLM-L6-v2-GGUF:Q4_K_M`), LM Studio, Jan, Open WebUI. El modelo base también está disponible en PyTorch, TensorFlow, Rust, ONNX y OpenVINO.
-- Latencia y throughput: no disponibles en la información proporcionada; por el tamaño (23 M de parámetros) se espera latencia de milisegundos por secuencia en GPU y decenas de milisegundos en CPU, pero no hay cifras publicadas.
+- VRAM/RAM estimada para inferencia: aproximadamente 0,6 GB minimos segun la model card, para todas las cuantizaciones (F16, Q8_0, Q6_K, Q5_K_M y Q4_K_M).
+- Tamano de los ficheros: F16 0,04 GB; Q8_0 0,03 GB; Q6_K 0,02 GB; Q5_K_M 0,02 GB; Q4_K_M 0,02 GB.
+- GPU recomendadas: no se especifican modelos concretos; por el tamano del modelo cabe en cualquier GPU consumer, incluida una RTX 4090, y tambien en CPU.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 0,6 GB de VRAM disponible (incluidas GPU integradas y portatiles).
+- Opciones de despliegue: llama.cpp (`llama-server --embeddings --pooling mean`), Ollama (`ollama run hf.co/ggufvault/all-MiniLM-L6-v2-GGUF:Q4_K_M`), LM Studio, Jan y Open WebUI. El modelo base tambien esta disponible en PyTorch, TensorFlow, ONNX, OpenVINO y Rust.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Recomendacion de la model card: Q4_K_M como opcion por defecto (equilibrio precision/velocidad, aproximadamente 4,85 bpw); Q8_0 como maxima calidad GGUF; F16 como referencia maestra.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| ggufvault/all-MiniLM-L6-v2-GGUF | ~23 M | 512 | en | apache-2.0 | GGUF |
-| sentence-transformers/all-MiniLM-L6-v2 | ~23 M | 512 | en | apache-2.0 | PyTorch/TF/ONNX |
-| sentence-transformers/all-MiniLM-L12-v2 | ~33 M | 512 | en | apache-2.0 | PyTorch/TF/ONNX |
-| sentence-transformers/paraphrase-MiniLM-L6-v2 | ~23 M | 512 | en | apache-2.0 | PyTorch/TF/ONNX |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| ggufvault/all-MiniLM-L6-v2-GGUF | 22,5M | 512 | en | apache-2.0 | GGUF | Cuantizacion del MiniLM-L6-v2 para llama.cpp |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,5M | 512 | en | apache-2.0 | PyTorch, TF, ONNX, OpenVINO | Modelo base original, sin cuantizar |
+| nreimers/MiniLM-L6-H384-uncased | no disponible | no disponible | en | no disponible | no disponible | Linea upstream del modelo base |
 
-La comparativa se limita a modelos de la misma familia MiniLM; no se dispone de datos de rendimiento comparativo en la información proporcionada. La ventaja diferencial de esta ficha es la disponibilidad en GGUF para runtimes locales, ausente en las versiones originales de sentence-transformers.
+No se dispone de datos de rendimiento comparativo (benchmarks) en la informacion proporcionada para establecer diferencias de calidad entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; el rendimiento en castellano u otros idiomas no está garantizado.
-- Contexto máximo de 512 tokens: los documentos más largos deben trocearse antes de vectorizar.
-- No es un modelo generativo: no produce texto, razonamiento ni respuestas; solo embeddings.
-- Riesgo de alucinación no aplicable en sentido estricto, pero la similitud semántica puede devolver recuperaciones irrelevantes si los chunks están mal segmentados.
-- La cuantización Q4_K_M introduce pérdida de precisión frente a F16; para aplicaciones sensibles a la calidad de recuperación se recomienda Q8_0 o F16.
-- Licencia Apache 2.0: permite uso comercial con atribución y cumplimiento de los términos de la licencia.
-- El repositorio tiene 0 likes y 683 descargas en el momento de la consulta; es una cuantización de terceros, no oficial de sentence-transformers, por lo que conviene validar la calidad de los embeddings frente al modelo original antes de usarla en producción.
-- Los metadatos indican fecha de creación 2026-12-13, posterior a la fecha habitual de consulta; verificar la integridad de los ficheros descargados.
+- Solo soporta ingles; no esta entrenado ni validado para otros idiomas.
+- Ventana de contexto limitada a 512 tokens: los textos mas largos deben fragmentarse antes de generar embeddings.
+- Es un modelo de embeddings, no un generador: no produce texto, codigo ni respuestas.
+- Riesgo de alucinacion no aplicable en el sentido generativo, pero la similitud coseno puede producir recuperaciones erroneas si los fragmentos son ambiguos o el dominio esta fuera de la distribucion de entrenamiento.
+- La model card no documenta sesgos especificos del modelo base ni evaluaciones de robustez.
+- La cuantizacion introduce perdida de precision respecto al modelo original; la model card no publica metricas de degradacion por nivel de cuantizacion.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene verificar las condiciones del modelo base upstream.
+- El repositorio tiene 857 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion limitada; no hay evidencia publicada de validacion en produccion.
+- La model card menciona soporte para Ollama, LM Studio, Jan y Open WebUI, pero no detalla versiones minimas de estas herramientas.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/ggufvault/all-MiniLM-L6-v2-GGUF
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
-- Linaje upstream: https://huggingface.co/nreimers/MiniLM-L6-H384-uncased
-- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Linea upstream: https://huggingface.co/nreimers/MiniLM-L6-H384-uncased
 - Perfil del autor: https://huggingface.co/ggufvault
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- Fichero Q4_K_M: https://huggingface.co/ggufvault/all-MiniLM-L6-v2-GGUF/resolve/main/all-MiniLM-L6-v2-Q4_K_M.gguf
+- Fichero F16: https://huggingface.co/ggufvault/all-MiniLM-L6-v2-GGUF/resolve/main/all-MiniLM-L6-v2-F16.gguf
+- Fichero Q8_0: https://huggingface.co/ggufvault/all-MiniLM-L6-v2-GGUF/resolve/main/all-MiniLM-L6-v2-Q8_0.gguf
+- Fichero Q6_K: https://huggingface.co/ggufvault/all-MiniLM-L6-v2-GGUF/resolve/main/all-MiniLM-L6-v2-Q6_K.gguf
+- Fichero Q5_K_M: https://huggingface.co/ggufvault/all-MiniLM-L6-v2-GGUF/resolve/main/all-MiniLM-L6-v2-Q5_K_M.gguf

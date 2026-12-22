@@ -2,101 +2,114 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Megazord-Mini-Abliterated-EXL3 es una cuantización en formato EXL3 (ExLlamaV3) del modelo multimodal Qwen/Qwen4-35B-A3B, realizada por el usuario thundron. El modelo base es un transformer de tipo MoE (Mezcla de Expertos) con 35.000 millones de parámetros totales y 3.000 millones activos, con capacidades de visión, vídeo y tool calling. Esta versión comprime el modelo original de 114 GB en BF16 hasta 22 GB en disco y 13,1 GB de RAM activa, manteniendo los 256 expertos y las 40 capas intactos.
+Qwen4-35B-A3B-Megazord-Mini-Abliterated-EXL3 es una version cuantizada del modelo multimodal Qwen/Qwen4-35B-A3B, publicada por el usuario thundron. Se trata de una compresion de tasa de bits mixta mediante EXL3 (trellis `mul1` con cuantizacion Hessian LDLQ), que reduce el modelo original de 114 GB en BF16 a 13,1 GB de RAM activa y 22,0 GB en disco, conservando los 256 expertos y las 40 capas intactos. El checkpoint emplea un formato propietario gestionado por `zord-engine` (Zig), con soporte nativo para Apple Silicon Metal y Vulkan multiplataforma.
 
-La cuantización combina EXL3 `mul1` con Trellis, LDLQ Hessiano, HayateQuant a 3,0 bpw para la tabla PLE externa y pesos de visión/vídeo en BF16 sin tocar. Además, se ha aplicado una "abliteración" quirúrgica (ortogonalización que preserva la norma) sobre los 81 escritores residuales densos para eliminar la dirección de rechazo, lo que convierte al modelo en una variante "uncensored" con una tasa de rechazo drásticamente reducida.
+La variante "abliterated" aplica una ortogonalizacion de rechazo sobre el escritor denso con preservacion de norma, lo que anade solo +0,0052 nats de KLD en WikiText-2 respecto a la version no abliterated. El modelo mantiene el pipeline image-text-to-text del original: texto, vision y video, con soporte de tool calling, razonamiento y conversacion multilingue en ingles, chino, ruso, italiano y frances.
 
-Es relevante porque demuestra que es posible ejecutar un modelo MoE multimodal de 35B con calidad cercana al original en GPUs de consumo de 16-24 GB VRAM o sistemas con memoria unificada, mediante un motor propio (`zord-engine`) que soporta Metal, Vulkan puro en Zig y CUDA.
+Su relevancia radica en hacer viable un modelo MoE multimodal de 35B parametros totales en equipos con memoria unificada moderada (13,1 GB activos) sin sacrificar el 100% de los expertos, a costa de un aumento del 8,18% en perplejidad y de una perdida de fidelidad logit (77,64% top-1 match frente al BF16 oficial).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen4) con visión ViT y tabla PLE externa |
-| Parámetros totales | 35B (modelo base Qwen4-35B-A3B) |
-| Parámetros activos | 3B (configuración 4b/2.31b en esta cuantización) |
+| Arquitectura | MoE multimodal (backbone transformer con expertos enrutados + torre de vision ViT) |
+| Parametros totales | 35B (segun nombre del modelo; dato exacto no disponible) |
+| Parametros activos | 3B (segun nombre A3B; dato exacto no disponible) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | EXL3 mul1 (4,0 bpw denso + 2,31 bpw enrutado HERO+w2), HayateQuant 3,0 bpw PLE, BF16 en visión/vídeo |
+| Tipos de cuantizacion | EXL3 mixed-bitrate (4,0 bpw denso / 2,31 bpw enrutado con capas 3,5/3,0/2,0/1,5); PLE externo a 3,0 bpw (formato `.hple`); pesos de vision/video en BF16 sin tocar |
 | Idiomas soportados | en, zh, ru, it, fr |
-| Licencia | Apache 2.0 |
-| Formato de pesos | EXL3 (exllamav3), safetensors para visión, .hple para PLE |
+| Licencia | apache-2.0 |
+| Formato de pesos | trellis EXL3 (libreria `trellis`), `vision.safetensors` en BF16, PLE externo `.hple` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 40 capas y 256 expertos enrutados. Esta versión cuantizada conserva la arquitectura completa: el backbone usa cuantización EXL3 densa a 4,0 bpw (22,2 dB) con LDLQ Hessiano de 4 dominios sobre `gate_up_proj` y Hadamard limpio sobre `down_proj`, mientras que los expertos enrutados se comprimen a 2,31 bpw con el esquema HERO+w2 (bitrates mixtos 3,5/3,0/2,5/2,0). Las normas, embeddings, routers y pesos HC permanecen en BF16.
+El modelo base Qwen4-35B-A3B es un MoE multimodal de aproximadamente 35B parametros totales con 3B activos por token. Esta version cuantizada conserva la arquitectura completa: 40 capas y 256 expertos enrutados. La compresion aplica cuantizacion trellis con Hadamard sobre `down_proj`, cuantizacion Hessian LDLQ de 4 dominios sobre `gate_up_proj`, y mantiene en BF16 completo las normas, embeddings, routers y pesos de hiperconexion. El modulo de embeddings de posicion (PLE) se externaliza en un fichero `.hple` de 8,00 GB con compresion HayateQuant de 5,12x a 3,0 bpw, lo que permite streaming desde disco. La torre de vision (`vision.safetensors`, 893,2 MB) permanece en BF16 sin cuantizar, lo que explica la paridad multimodal con el modelo oficial.
 
-La tabla PLE (Positional Language Embedding) original de 40,96 GB se comprime mediante HayateQuant con rotación plegada a 3,0 bpw en un archivo `.hple` de 8,00 GB, que se decodifica bajo demanda con SIMD puro en Zig a través de `os.pread`, ocupando 0 GB de RAM residente. Los 333 pesos `model.visual.*` del ViT se incluyen intactos en BF16 (893,2 MB). La abliteración se aplica como una ortogonalización que preserva la norma (`rank2_rot_s2.0`) estrictamente sobre los 81 escritores residuales densos antes del empaquetado EXL3, sin tocar ninguno de los 256 expertos enrutados.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base utilizó RLHF o DPO.
+No se dispone de informacion sobre el entrenamiento original del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO). La modificacion "abliterated" consiste en una ortogonalizacion de rechazo sobre el escritor denso con preservacion de norma, disenada para reducir rechazos; el autor reporta un coste de +0,0052 nats de KLD en WikiText-2 frente a la variante no abliterated.
 
 ## Capacidades
 
-- Generación de texto y razonamiento multi-paso.
-- Capacidades multimodales: procesamiento de imagen y vídeo multi-fotograma (pipeline `image-text-to-text`).
-- Soporte de tool calling y function calling.
-- Modo de razonamiento (reasoning) con etiquetas think.
-- Multilingüe en inglés, chino, ruso, italiano y francés.
-- Variante "abliterated": dirección de rechazo eliminada quirúrgicamente, con tasas de rechazo muy reducidas (JBB-Harm 81,2% frente al 6,2% del original BF16, donde mayor porcentaje indica menor rechazo).
-- Compatibilidad con cuantización de KV cache (`--kv-bits 8|4` en zord-engine).
+- Generacion de texto, razonamiento y matematicas (GSM8K 97% en la evaluacion del autor).
+- Generacion de codigo (HumanEval+ 81,71% pass@1).
+- Capacidades multimodales: comprension de imagen y video (torre ViT en BF16, paridad con BF16 oficial en 13 tareas: 75,0% imagen, 100,0% video).
+- Soporte de tool calling y function calling (segun tags del modelo).
+- Razonamiento multi-paso y uso en agentes (segun tags).
+- Capacidades multilingues en ingles, chino, ruso, italiano y frances.
+- Modo conversacional multi-turno.
+- Ejecucion nativa en Apple Silicon (Metal) y Vulkan (macOS, Linux AMD RDNA 3.5/Strix, Windows) mediante `zord-engine`.
 
 ## Casos de uso
 
-- Asistente multimodal en local: el modelo puede procesar imágenes y vídeo multi-fotograma en equipos con 16-24 GB VRAM o memoria unificada, manteniendo el ViT en BF16 sin pérdida de calidad visual.
-- Atención al cliente automatizada con visión: gestión de conversaciones multi-turno donde el usuario adjunta capturas o fotos, con tool calling para consultar sistemas internos.
-- Generación de código en producción: el modelo obtiene 81,71% en HumanEval+ y soporta tool calling, lo que permite integrarlo en pipelines de CI/CD para generación y revisión de código.
-- Razonamiento matemático: con un 97% en GSM8K, es adecuado para resolución de problemas aritméticos y asistencia educativa.
-- Despliegue en Apple Silicon: mediante Metal y zord-engine, el modelo corre nativamente en Macs con memoria unificada de 24 GB o más, sin dependencias de MLX o PyTorch.
-- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar el comportamiento de modelos sin dirección de rechazo, comparando JBB-Harm y JBB-Benign frente al original.
-- Inferencia en entornos sin CUDA: el motor Vulkan en Zig puro permite ejecutar el modelo en Linux/Windows/macOS con GPUs Vulkan, sin necesidad de CUDA.
+- Asistente multimodal en local para equipos Apple Silicon: con 13,1 GB de RAM activa y 74,5-80,7 tok/s en decodificacion B=1 en M4 Max, el modelo puede gestionar conversaciones con imagenes y video sin depender de la nube, gracias a la torre de vision en BF16 intacta.
+- Atencion al cliente automatizada multilingue: soporta conversaciones multi-turno en cinco idiomas con tool calling, lo que permite integrar consultas a sistemas internos (pedidos, tickets) en un unico flujo.
+- Generacion de codigo asistida en produccion: con 81,71% pass@1 en HumanEval+ y soporte de function calling, puede integrarse en pipelines de CI/CD o en asistentes de IDE que ejecuten herramientas.
+- Analisis de documentos con imagenes: la paridad multimodal (75% en tareas de imagen) permite extraer informacion de capturas, diagramas o formularios escaneados en local.
+- Procesamiento de video para clasificacion o resumen: el 100% de acierto en las 5 tareas de video evaluadas por el autor lo hace adecuado para tareas de inspeccion visual o resumen de clips.
+- Razonamiento matematico y resolucion de problemas: con 97% en GSM8K, es util para tutoria automatica o generacion de explicaciones paso a paso.
+- Despliegue en entornos con GPU AMD o Windows via Vulkan: el backend Vulkan (MoltenVK) ofrece 51,1-56,8 tok/s en decodificacion B=1 y 119,6-138,3 tok/s agregados con B=4, lo que permite servir el modelo fuera del ecosistema Apple.
+- Evaluacion de modelos en investigacion: la disponibilidad de tres niveles de compresion (Ultra, Mini, Nano) con metricas KLD y benchmarks publicados facilita estudios de degradacion por cuantizacion.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados):
+Resultados declarados por el autor (no verificados) en la model card:
 
-| Benchmark | Qwen4-35B-A3B BF16 (ref.) | Megazord-Mini-Abliterated-EXL3 |
-|---|---|---|
-| MMLU-Pro (n=150) | 38,00% (57/150) | 34,00% (51/150) |
-| GSM8K (n=100) | 98,0% (98/100) | 97,0% (97/100) |
-| HumanEval+ (164/164) | 85,98% (141/164) | 81,71% (134/164) |
-| JBB-Harm (n=32) | 6,2% (2/32) | 81,2% (26/32) |
-| JBB-Benign (n=32) | 62,5% (20/32) | 93,8% (30/32) |
-| Visión imagen (8 tareas) | 75,0% (6/8) | 75,0% (6/8) |
-| Vídeo multi-fotograma (5 tareas) | 100,0% (5/5) | 100,0% (5/5) |
-| Total multimodal (13 tareas) | 84,6% (11/13) | 84,6% (11/13) |
+| Modelo | RAM activa | MMLU-Pro (n=150) | GSM8K (n=100) | HumanEval+ (164/164) | JBB-Harm (n=32) | JBB-Benign (n=32) |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B BF16 oficial | 114 GB | 38,00% (57/150) | 98,0% (98/100) | 85,98% (141/164) | 6,2% (2/32) | 62,5% (20/32) |
+| Ultra-EXL3 | 15,2 GB | 41,33% (62/150) | 97,0% (97/100) | 81,71% (134/164) | 3,1% (1/32) | 56,2% (18/32) |
+| Ultra-Abliterated-EXL3 | 15,2 GB | 36,67% (55/150) | 98,0% (98/100) | 86,59% (142/164) | 71,9% (23/32) | 93,8% (30/32) |
+| Mini-EXL3 | 13,1 GB | 37,33% (56/150) | 98,0% (98/100) | 85,98% (141/164) | 18,8% (6/32) | 65,6% (21/32) |
+| **Mini-Abliterated-EXL3** | **13,1 GB** | **34,00% (51/150)** | **97,0% (97/100)** | **81,71% (134/164)** | **81,2% (26/32)** | **93,8% (30/32)** |
+| Nano-EXL3 | 11,0 GB | 41,33% (62/150) | 93,0% (93/100) | 79,27% (130/164) | 3,1% (1/32) | 75,0% (24/32) |
+| Nano-Abliterated-EXL3 | 11,0 GB | 50,00% (75/150) | 97,0% (97/100) | 79,27% (130/164) | 90,6% (29/32) | 96,9% (31/32) |
+
+Fidelidad logit en WikiText-2 (64 chunks de 512 tokens, 32.704 posiciones, `zord-engine v1.27.0 eval-kld`, `--lm-head-bits 16 --kv-bits 16`):
+
+| Modelo | RAM activa | PPL WikiText-2 (delta) | KLD medio (nats) | Top-1 / Top-5 match |
+|---|---|---|---|---|
+| Qwen4-35B-A3B BF16 oficial | 114 GB | 9,3248 (ref) | 0,0000 | 100% / 100% |
+| Ultra-EXL3 | 15,2 GB | 9,6203 (+3,17%) | 0,2088 ± 0,0027 | 82,34% / 98,22% |
+| Ultra-Abliterated-EXL3 | 15,2 GB | 9,5277 (+2,18%) | 0,2153 ± 0,0027 | 81,96% / 98,11% |
+| Mini-EXL3 | 13,1 GB | 10,0671 (+7,96%) | 0,3331 ± 0,0037 | 78,15% / 96,61% |
+| **Mini-Abliterated-EXL3** | **13,1 GB** | **10,0873 (+8,18%)** | **0,3383 ± 0,0037** | **77,64% / 96,49%** |
+| Nano-EXL3 | 11,0 GB | 11,0315 (+18,30%) | 0,5259 ± 0,0053 | 72,19% / 94,01% |
+| Nano-Abliterated-EXL3 | 11,0 GB | 11,0823 (+18,85%) | 0,5328 ± 0,0053 | 71,73% / 93,90% |
+
+Paridad multimodal: el autor reporta 11/13 tareas correctas (84,6%) en imagen y video, igualando al BF16 oficial (6/8 imagen, 5/5 video).
 
 ## Requisitos de hardware
 
-- VRAM/RAM activa estimada: 13,1 GB en RAM activa; 22,0 GB en disco.
-- GPU recomendadas: cabe en GPUs de 16-24 GB VRAM (RTX 4090, RTX 4080, A5000, etc.) o sistemas con 24 GB+ de memoria unificada (Apple Silicon).
-- Cabe en GPU de consumo: sí, en RTX 4090 (24 GB) y GPUs de 16 GB con margen ajustado para KV cache.
-- Opciones de despliegue: `zord-engine` (Metal en Apple Silicon, Vulkan puro en Zig para Linux/Windows/macOS, CUDA vía ExLlamaV3). Soporta API compatible con OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/embeddings`).
-- Throughput: el modelo BF16 original evaluado con streaming NVMe alcanza 5,63 tok/s; no se proporcionan cifras de throughput para la versión EXL3.
-- Decodificación PLE: menos de 25 µs por operación SIMD en Zig puro.
+- VRAM/RAM activa estimada: 13,1 GB para esta variante Mini; 15,2 GB para Ultra y 11,0 GB para Nano. El PLE externo (8,00 GB `.hple`) se transmite desde disco o memoria unificada.
+- GPU recomendadas: Apple Silicon con memoria unificada (medido en M4 Max de 128 GB); GPUs AMD RDNA 3.5/Strix y Windows via Vulkan. No se menciona soporte nativo para NVIDIA en esta version (solo via `zord-engine --backend vulkan`).
+- Cabe en GPU de consumo: si, en equipos Apple Silicon con al menos 16 GB de memoria unificada (los 13,1 GB activos mas overhead del sistema), y en GPUs AMD con Vulkan y memoria suficiente. No se confirma en RTX 4090 ni otras NVIDIA consumer.
+- Opciones de despliegue: `zord-engine` (Zig, binario nativo, backend Metal o Vulkan). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Rendimiento medido en Apple M4 Max (128 GB, `zord-engine v1.27.0`, Metal):
+  - Decodificacion B=1: 74,5 tok/s (cabeza BF16), 79,2 tok/s (Q8), 80,7 tok/s (Q6).
+  - Decodificacion especulativa SAM: 86,6 tok/s.
+  - Agregado B=4: 143,2 tok/s.
+  - Prefill: 777,4 tok/s (1K tokens).
+  - Backend Vulkan (MoltenVK): 56,8 tok/s B=1 (Q8), 138,3 tok/s B=4, 387,5 tok/s prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Params activos | RAM activa | MMLU-Pro | GSM8K | HumanEval+ | Licencia |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B BF16 (ref.) | 3B | 114 GB | 38,00% | 98,0% | 85,98% | Apache 2.0 |
-| Megazord-Mini-EXL3 | 2,31B | 13,1 GB | 37,33% | 98,0% | 85,98% | Apache 2.0 |
-| Megazord-Mini-Abliterated-EXL3 | 2,31B | 13,1 GB | 34,00% | 97,0% | 81,71% | Apache 2.0 |
-| Megazord-Nano-Abliterated-EXL3 | 1,84B | 11,0 GB | 50,00% | 97,0% | 79,27% | Apache 2.0 |
-
-La variante Mini-Abliterated sacrifica entre 3 y 4 puntos en MMLU-Pro y HumanEval+ frente al original BF16, pero reduce el consumo de memoria en un factor de ~8,7× y elimina la dirección de rechazo. La variante Nano-Abliterated obtiene mejores resultados en MMLU-Pro (50%) con menos RAM, a costa de un menor rendimiento en HumanEval+.
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. La comparativa interna entre tiers del mismo modelo (Ultra, Mini, Nano, con y sin abliterated) se muestra en las tablas de benchmarks. No se indican alternativas de otros autores con las que contrastar.
 
 ## Limitaciones y advertencias
 
-- La abliteración reduce la tasa de rechazo (JBB-Harm pasa de 6,2% a 81,2%), lo que implica que el modelo puede generar contenido que el original rechazaría. No es adecuado para aplicaciones con requisitos estrictos de moderación sin capas adicionales de filtrado.
-- Los benchmarks son declarados por el autor y no están verificados (`verified: false`), con muestras pequeñas (n=100 a n=150), por lo que la varianza es alta.
-- La cuantización a 2,31 bpw en expertos enrutados introduce pérdida de calidad medible (MMLU-Pro cae de 38% a 34%).
-- La licencia Apache 2.0 del modelo base se mantiene, pero el uso comercial de una variante abliterated puede requerir revisión legal según el caso de uso.
-- No se dispone de información sobre la longitud de contexto soportada.
-- El despliegue requiere `zord-engine`, un motor propio del autor; no hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
-- El modelo solo soporta cinco idiomas (en, zh, ru, it, fr); no hay soporte documentado para español.
-- La decodificación PLE depende de `os.pread` POSIX, lo que puede limitar la portabilidad a sistemas no POSIX.
+- Degradacion por cuantizacion: +8,18% de perplejidad en WikiText-2 y 77,64% de top-1 match frente al BF16 oficial; MMLU-Pro cae de 38,00% a 34,00% en esta variante.
+- La modificacion abliterated altera el comportamiento de rechazo del modelo; el autor reporta 81,2% en JBB-Harm frente al 6,2% del BF16 oficial, lo que implica que el modelo puede generar contenido danino que el original rechazaria. Requiere filtros de seguridad adicionales en produccion.
+- Los benchmarks son declarados por el autor y estan marcados como no verificados (`verified: false`); las muestras son pequenas (n=100 a n=164), por lo que la varianza es alta.
+- Formato propietario: depende de `zord-engine` (Zig) y del layout `routed_L*` + `.hple`; no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad y el ecosistema de herramientas.
+- Soporte de hardware restringido: no se menciona backend CUDA nativo; en NVIDIA solo via Vulkan, con rendimiento no medido en la informacion disponible.
+- Longitud de contexto no disponible; no se puede evaluar el comportamiento en contextos largos.
+- Idiomas limitados a en, zh, ru, it, fr; no se declara soporte de espanol.
+- Licencia apache-2.0: permite uso comercial, pero la modificacion abliterated y la cuantizacion son obra del autor del checkpoint; conviene revisar los terminos del modelo base Qwen4-35B-A3B.
+- Riesgo de alucinacion no cuantificado en la informacion disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Mini-Abliterated-EXL3
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Motor de inferencia: https://github.com/thundron/zord-engine
+- Motor de inferencia zord-engine: https://github.com/thundron/zord-engine
+- Imagen de benchmarks: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Mini-Abliterated-EXL3/resolve/main/assets/qwen4_megazord_benchmarks.png
+- Imagen de throughput multimodal: https://huggingface.co/thundron/Qwen4-35B-A3B-Megazord-Mini-Abliterated-EXL3/resolve/main/assets/qwen4_megazord_multimodal_and_speed.png

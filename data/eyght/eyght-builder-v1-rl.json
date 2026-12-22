@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Eyght/eyght-builder-v1-rl",
+  "slug": "eyght-eyght-builder-v1-rl",
+  "author": "Eyght",
+  "url": "https://huggingface.co/Eyght/eyght-builder-v1-rl",
+  "created_at": "2026-12-21T13:19:01.000Z",
+  "updated_at": "2026-12-21T13:19:02.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "code-generation",
+    "agent",
+    "one-shot-builder",
+    "reinforcement-learning",
+    "en",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "google/gemma",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

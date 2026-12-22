@@ -1,75 +1,83 @@
 # ReDiverse/ReDiverse-MiniMax-H3
 
 ## Resumen
-ReDiverse-MiniMax-H3 es un adaptador LoRA de destilación para diversidad, desarrollado por ReDiverse, que se aplica sobre el modelo base de generación de vídeo texto-a-vídeo Minimax-h3-Turbo de lightx2v. Su propósito es ampliar la variedad de resultados generados a partir de un mismo prompt, mitigando el problema de colapso de diversidad típico de los modelos de difusión destilados, que tienden a producir salidas muy similares entre sí. Se publica bajo la licencia comunitaria minimax-h3-community y requiere aceptación de condiciones en Hugging Face (acceso restringido).
 
-El repositorio tiene un tamaño de 0,6 GB, coherente con un adaptador LoRA y no con un modelo completo, y se distribuye con la librería minimax-h3. La información disponible no detalla el número de parámetros del adaptador, la longitud de contexto (en este caso, número de frames o duración de vídeo) ni los idiomas soportados. Es relevante ahora porque aborda una limitación práctica de los modelos de vídeo destilados: la pérdida de variedad creativa en producción.
+ReDiverse-MiniMax-H3 es un adaptador LoRA de diversidad y destilación para el modelo de generación de vídeo a partir de texto (text-to-video) MiniMax-H3, publicado por el usuario ReDiverse sobre el checkpoint base lightx2v/Minimax-h3-Turbo. El adaptador se distribuye como un repositorio de 0,6 GB con licencia minimax-h3-community y acceso restringido (gated) en Hugging Face, lo que obliga a aceptar las condiciones de uso antes de descargarlo.
+
+El modelo resuelve un problema concreto de los modelos de difusión para vídeo: la falta de diversidad en las muestras generadas. Mediante técnicas de destilación y un LoRA específico de diversidad, ReDiverse busca ampliar la variabilidad de los resultados sin necesidad de reentrenar el modelo base completo, manteniendo los costes de inferencia del checkpoint Turbo. Es relevante para desarrolladores que ya trabajan con MiniMax-H3 y necesitan reducir la repetitividad de las salidas en producción.
+
+La ficha se basa únicamente en la información pública del repositorio; la mayoría de especificaciones técnicas del modelo base y del adaptador no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión texto-a-vídeo Minimax-h3-Turbo |
-| Parametros totales | no disponible (repositorio de 0,6 GB; adaptador LoRA) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | no disponible (adaptador LoRA sobre un modelo text-to-video de difusión) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | minimax-h3-community (acceso restringido, requiere aceptar condiciones) |
-| Formato de pesos | no disponible |
+| Idiomas soportados | no disponibles |
+| Licencia | minimax-h3-community (acceso restringido, gated) |
+| Formato de pesos | no disponible (repositorio de 0,6 GB, librería minimax-h3) |
 
 ## Arquitectura y entrenamiento
-El modelo es un adaptador LoRA destinado a la destilación orientada a diversidad, según indican las etiquetas del repositorio (lora, diversity, distillation) y la referencia al paper arXiv:2611.18550. Se aplica sobre el modelo base lightx2v/Minimax-h3-Turbo, un generador texto-a-vídeo, actuando como un ajuste de bajo rango que modifica el comportamiento del modelo base sin reentrenarlo por completo. No se dispone de información sobre el número de tokens o pares texto-vídeo empleados en el entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La innovación declarada es la mejora de la diversidad de las salidas: los modelos de difusión destilados suelen colapsar hacia un conjunto reducido de resultados para un mismo prompt, y este adaptador busca contrarrestar ese efecto. No se detallan en la información proporcionada otras innovaciones técnicas como decodificación especulativa o atención lineal.
+Se trata de un adaptador LoRA (Low-Rank Adaptation) de diversidad, según las etiquetas del repositorio, aplicado sobre el modelo base lightx2v/Minimax-h3-Turbo. La librería declarada es minimax-h3 y el pipeline es text-to-video, por lo que el adaptador modifica los pesos de atención del modelo de difusión para ampliar la variabilidad de las muestras generadas.
+
+El repositorio referencia el artículo arXiv:2611.18550, que presumiblemente describe el método de destilación y diversidad empleado. No se dispone de datos sobre el número de tokens, la composición del dataset de entrenamiento, el uso de RLHF/DPO ni innovaciones técnicas adicionales más allá de la propia técnica de destilación y el LoRA de diversidad.
 
 ## Capacidades
-- Generación de vídeo a partir de texto (text-to-video) mediante el modelo base Minimax-h3-Turbo.
-- Aumento de la diversidad de las muestras generadas para un mismo prompt, objetivo principal del adaptador.
-- Compatibilidad con el ecosistema del modelo base (librería minimax-h3).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+
+- Generación de vídeo a partir de texto (text-to-video), heredada del modelo base MiniMax-H3-Turbo.
+- Aumento de la diversidad de las muestras generadas gracias al LoRA de diversidad.
+- Destilación del modelo base para mantener la eficiencia del checkpoint Turbo.
+- No se dispone de información sobre soporte de tool calling, agentes, razonamiento multi-paso, capacidades multilingües ni modos especiales como thinking o visión.
 
 ## Casos de uso
-- Generación de variantes creativas para publicidad: aplicar el LoRA sobre Minimax-h3-Turbo para obtener múltiples clips distintos a partir de un mismo brief, útil en agencias que necesitan iterar opciones sin repetir resultados.
-- Prototipado de storyboards: producir varias propuestas visuales de una misma escena para que equipos de dirección elijan entre alternativas diversas antes de la producción final.
-- Creación de contenido para redes sociales: generar lotes de clips cortos con variación suficiente para evitar la monotonía visual en calendarios de publicación.
-- Exploración de conceptos en investigación de modelos de vídeo: usar el adaptador como herramienta para estudiar el equilibrio entre fidelidad al prompt y diversidad de salidas.
-- Generación de datasets sintéticos de vídeo: obtener muestras variadas a partir de prompts controlados para aumentar la cobertura de datos de entrenamiento o evaluación.
-- Pruebas A/B de creatividades: producir distintas versiones de un mismo anuncio en vídeo para medir la respuesta del público con material realmente diferenciado.
+
+- Generación de vídeo publicitario con variantes creativas: el adaptador permite obtener múltiples versiones visualmente distintas de un mismo prompt, útil para campañas que requieren varias piezas a partir de una misma idea.
+- Creación de contenido para redes sociales: al reducir la repetitividad de las muestras, se pueden generar lotes de clips cortos con mayor variedad sin cambiar el prompt base.
+- Prototipado de storyboards: los equipos de preproducción pueden explorar distintas interpretaciones visuales de una escena antes de fijar el diseño final.
+- Generación de fondos y B-roll para vídeo: el LoRA de diversidad ayuda a producir material de archivo variado para montaje, evitando que todos los planos compartan la misma estética.
+- Investigación en modelos de difusión para vídeo: el repositorio sirve como referencia reproducible para estudiar técnicas de destilación y diversidad sobre MiniMax-H3.
+- Integración en pipelines de generación por lotes: al ser un adaptador LoRA sobre un checkpoint Turbo, se puede cargar sobre el modelo base en flujos automatizados de producción de vídeo sin reentrenar.
+- Evaluación comparativa de diversidad: útil para medir el impacto del LoRA frente al modelo base en métricas de variedad de muestras.
 
 ## Benchmarks y rendimiento
+
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible; depende del modelo base Minimax-h3-Turbo, no del adaptador (0,6 GB en disco).
-- GPU recomendadas: no disponible en la información proporcionada.
+
+- VRAM estimada para inferencia: no disponible en la información proporcionada; depende del modelo base MiniMax-H3-Turbo, no del adaptador (0,6 GB).
+- GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: no disponible (se indica la librería minimax-h3 como ecosistema asociado).
+- Opciones de despliegue: no disponible; la librería declarada es minimax-h3, sin referencias a vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| ReDiverse-MiniMax-H3 | LoRA sobre Minimax-h3-Turbo | no disponible | no disponible | minimax-h3-community | restringido |
-| Minimax-h3-Turbo (base) | texto-a-vídeo | no disponible | no disponible | no disponible | no disponible |
-| Otras alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| ReDiverse-MiniMax-H3 | LoRA de diversidad sobre text-to-video | no disponible | no disponible | minimax-h3-community | gated en Hugging Face |
+| lightx2v/Minimax-h3-Turbo | Modelo base text-to-video | no disponible | no disponible | no disponible | Hugging Face |
+| MiniMax-H3 (original) | Modelo text-to-video | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría para establecer una comparativa detallada.
+No se dispone de datos suficientes para comparar parámetros, contexto o rendimiento con alternativas de la misma categoría.
 
 ## Limitaciones y advertencias
-- Acceso restringido: es necesario aceptar las condiciones en Hugging Face antes de descargar el modelo.
-- Licencia minimax-h3-community: conviene revisar sus términos antes de un uso comercial, ya que puede imponer restricciones.
-- Dependencia del modelo base: el adaptador no funciona de forma autónoma; requiere Minimax-h3-Turbo y su ecosistema (librería minimax-h3).
-- Riesgo de sesgos y alucinaciones visuales inherente a los modelos de difusión texto-a-vídeo; no se documentan sesgos específicos.
-- No se especifican idiomas soportados ni límites de duración o resolución de vídeo.
-- El objetivo de aumentar la diversidad puede reducir la fidelidad estricta al prompt en algunos casos; conviene validarlo en el flujo de producción concreto.
-- No hay datos publicados de benchmarks que permitan cuantificar la mejora de diversidad ni posibles regresiones de calidad.
+
+- Acceso restringido (gated): es necesario aceptar las condiciones de uso en Hugging Face antes de descargar el adaptador.
+- Licencia minimax-h3-community: las restricciones para uso comercial dependen de los términos de dicha licencia, que no se detallan en la información disponible.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible (el modelo genera vídeo, no texto).
+- Limitaciones de contexto o idioma: no disponibles.
+- El adaptador requiere el modelo base lightx2v/Minimax-h3-Turbo para funcionar; no es un modelo autónomo.
+- La información pública del repositorio es escasa; conviene consultar el artículo arXiv:2611.18550 y la model card del modelo base antes de usarlo en producción.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/ReDiverse/ReDiverse-MiniMax-H3
+
+- Repositorio Hugging Face: https://huggingface.co/ReDiverse/ReDiverse-MiniMax-H3
 - Modelo base: https://huggingface.co/lightx2v/Minimax-h3-Turbo
-- Paper referenciado: arXiv:2611.18550 (https://arxiv.org/abs/2611.18550)
+- Artículo arXiv: https://arxiv.org/abs/2611.18550

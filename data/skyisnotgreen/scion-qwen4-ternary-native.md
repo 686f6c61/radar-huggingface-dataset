@@ -2,90 +2,105 @@
 
 ## Resumen
 
-Scion native ternary Qwen4-35B-A3B es un conjunto de artefactos de investigación publicados por SkyIsNotGreen: modelos GGUF con cuantización ternaria nativa de precisión mixta, derivados del modelo base Qwen4-35B-A3B (arquitectura MoE, Apache-2.0). El trabajo forma parte de un programa de ternarización post-hoc del proyecto Scion y se ejecuta con el fork `sky-is-green/loom-llama.cpp`, rama `scion-native-ternary`.
+Scion-Native-Ternary-Qwen4-35B-A3B es un conjunto de artefactos de investigación publicados por el usuario SkyIsNotGreen que consisten en cuantizaciones ternarias (2 bits, 1,585 bpw de payload) obtenidas mediante ternarización post-hoc del modelo MoE Qwen4-35B-A3B de Qwen. El autor aplica GPTQ ternario centrado sobre los bancos de expertos, empaquetado en base 3 con grupo de 128 valores (`TQ1_0_g128`, tipo GGUF 143), manteniendo el pliegue de rango 1 separado y exacto en el grafo, y añade dos entrenamientos de recuperación distintos: destilación extremo a extremo (distill-b10) y adaptadores de razonamiento en todas las capas con α=0,5 (mixed-a05).
 
-El objetivo es demostrar que un modelo MoE de ~35.000 millones de parámetros puede comprimirse a representaciones ternarias (con escalas, normas y adaptadores LoRA de atención y razonamiento) manteniendo un comportamiento utilizable en chat y aritmética, con tamaños de fichero de 13 a 14,7 GB frente a los ~70 GB en precisión de 16 bits. Es relevante porque explora una vía de despliegue de bajo coste para modelos MoE grandes, aunque los propios artefactos se presentan como resultados de investigación con rendimiento débil en razonamiento complejo.
+La relevancia del proyecto es metodológica más que práctica: la pregunta de investigación era si la recuperación a escala de calibración (adaptadores, destilación, mejoras de precisión) alrededor de códigos ternarios congelados puede restaurar el razonamiento duro en un MoE que no fue entrenado en ternario. La respuesta medida es negativa: todas las remedios saturan, el fallo se localiza en el error ternario de los expertos tempranos y medios, y la conclusión del estudio es que la ternarización post-hoc de un MoE no ternario llega a un techo y que el camino creíble es el entrenamiento ternario desde el principio.
 
-Los dos ficheros publicados son `scion-native-40l-distill-b10.gguf` (13 GB, destilación end-to-end con adaptadores EOS) y `scion-native-40l-mixed-a05.gguf` (14,7 GB, con adaptadores de razonamiento en todas las capas sobre corpus mixto, alpha 0,5). No se han publicado métricas formales de benchmarks ni información sobre idiomas soportados.
+Los ficheros son artefactos de investigación de diciembre de 2026, no releases de producción: requieren el runtime Loom en la rama `scion-native-ternary` y una tabla Facet PLE separada de 10,56 GB cargada con `--ple`. El llama.cpp estándar no puede cargarlos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B) |
-| Parametros totales | 35.123.713.152 (~35B) |
-| Parametros activos | no disponible (el nombre del modelo sugiere A3B, ~3B activos) |
+| Arquitectura | MoE derivada de Qwen4-35B-A3B (transformer con mezcla de expertos); expertos ternarios en formato TQ1_0_g128 |
+| Parametros totales | 35.123.713.152 (metadatos del Hub) |
+| Parametros activos | no disponible (el nombre del modelo base indica A3B, pero no se detalla en la información proporcionada) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Ternaria nativa de precisión mixta (escalas, normas y adaptadores LoRA en mayor precisión) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Ternario 2-bit, 1,585 bpw de payload, empaquetado base-3 con grupo de 128 valores (TQ1_0_g128, tipo GGUF 143, 28 bytes por 128 valores); alias heredado PTQ1_0 |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (requiere runtime Loom `scion-native-ternary` y tabla Facet PLE externa) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE). Sobre ese base se aplica una ternarización post-hoc mediante el exportador de Scion (`--scion-native`), que genera GGUF ternarios de precisión mixta: los pesos de las matrices principales se cuantizan a ternario, mientras que escalas, normas y adaptadores LoRA de atención se mantienen en mayor precisión.
+El modelo parte de Qwen4-35B-A3B, un MoE de 35.123.713.152 parámetros, y sustituye los bancos de expertos por bloques ternarios `TQ1_0_g128` (escala de fila en el bloque `d`) con pre-escala de columna en el lado del grafo y un epílogo de pliegue de rango 1 separado. La conversión centrada con calibración a 32k tokens es el punto óptimo medido: perplejidad Wikitext de 4,989, frente a 6,041 con calibración a 8k y peor resultado a 64k; aritmética base 19/20. La re-cuantización fusionada de códigos más pliegue (export PTQ1_0 fusionado, INT4/INT8, 9 niveles) fue medida y rechazada porque destruye el modelo (perplejidad Loom 9,4–9,6 frente a ~5,0 en PyTorch).
 
-El proceso de entrenamiento posterior incluye dos variantes. La primera, `distill-b10`, añade adaptadores EOS y una destilación end-to-end con blend 1,0. La segunda, `mixed-a05`, incorpora adaptadores de razonamiento en todas las capas entrenados sobre un corpus mixto con alpha 0,5. Los datos del programa de investigación están publicados en el dataset `SkyIsNotGreen/scion-qwen4-ternary-data`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Sobre la base ternaria congelada se aplican dos entrenamientos de recuperación: distill-b10 (escalas, normas y LoRA de atención destiladas extremo a extremo, con códigos congelados) y mixed-a05 (adaptadores en todas las capas, α=0,5, corpus mixto de razonamiento y Wikitext). Existe además un tercer artefacto, resid-r64-g3432, con ramas residuales de rango 64 (out_proj de atención y salida del bloque MoE, 80 pares f16) y 40 routers entrenados con destilación de salida hasta el paso 3.432, que documenta la línea cerrada: la KL en held-out mejora pero el comportamiento no.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno (etiqueta `conversational` en el Hub).
-- Aritmética básica: la model card indica que las pruebas de chat y aritmética son "perfectas" en la variante `distill-b10`.
-- Razonamiento: la variante `mixed-a05` obtiene el mejor resultado en la prueba MATH500 del proyecto (2/6), aunque la model card califica el razonamiento complejo como débil.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de tool calling, agentes, visión, audio o modo de razonamiento explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional en inglés.
+- Terminación fiable de secuencias: EOS recuperado y destilación dan 24/24 paradas en pantallas de chat held-out y 12/12 en aritmética con distill-b10.
+- Aritmética básica correcta (12/12 en pantalla, 19/20 en aritmética base).
+- Razonamiento duro: falla. MATH500 en pantalla con 0–2/6 aciertos; AIME y HMMT con 0/3.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; los fallos observados incluyen bucles verbatim desde el 1–5% de la traza y divagación hasta el límite de tokens en ítems difíciles.
+- Capacidades multilingües: limitadas al inglés según la model card.
+- Capacidades especiales: no se documentan modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Despliegue experimental en entornos con VRAM limitada: el fichero de 13 GB permite cargar un MoE de ~35B en GPUs de 24 GB (por ejemplo, RTX 4090) usando el fork de llama.cpp, algo inviable con los pesos en 16 bits.
-- Investigación en cuantización ternaria: los artefactos sirven como referencia reproducible para estudiar el impacto de la ternarización post-hoc en modelos MoE, comparando las variantes `distill-b10` y `mixed-a05`.
-- Chat conversacional de bajo coste en prototipos: la model card reporta resultados correctos en pruebas de chat, por lo que puede usarse en demos internas donde la calidad de razonamiento no sea crítica.
-- Evaluación de pipelines de destilación con adaptadores: el repositorio Scion documenta el flujo de exportación (`--scion-native`), útil para equipos que quieran replicar el proceso sobre otros modelos base.
-- Pruebas de integración con el fork Loom: permite validar la rama `scion-native-ternary` y la tabla Facet (`--ple`) con un modelo real antes de integrarla en producción.
-- Benchmarking interno de aritmética y pantallas de evaluación: los scripts del repositorio Scion incluyen pruebas de chat, aritmética y MATH500 que pueden ejecutarse contra estos GGUF para medir regresiones.
+- Reproducción de la investigación de ternarización post-hoc: los tres GGUF permiten verificar los resultados del estudio (perplejidad, pantallas de chat y aritmética, MATH500) sin repetir la conversión desde Qwen4-35B-A3B, cargándolos en Loom con `--ple` y la tabla Facet PLE.
+- Estudio de métodos de recuperación tras cuantización agresiva: comparar distill-b10 (mejor chat y aritmética) frente a mixed-a05 (mejor MATH500, 2/6) y resid-r64-g3432 (KL held-out mejorada sin mejora de comportamiento) permite aislar qué tipo de adaptación ayuda y qué no en un MoE ternario.
+- Evaluación de kernels y formatos de cuantización: los bloques TQ1_0_g128 (28 bytes por 128 valores, tipo GGUF 143) sirven como banco de pruebas para kernels vec-dot GPU y para medir el impacto del empaquetado base-3 frente al TQ1_0 estándar (tipo 34, g256, 54 bytes por 256 valores).
+- Docencia e investigación sobre límites de la cuantización 2-bit en MoE: el caso documenta de forma cuantitativa que la ternarización post-hoc de un modelo no ternario satura y que el error se localiza en expertos tempranos y medios, útil como material de referencia en seminarios de eficiencia de modelos.
+- Experimentos de decodificación en CPU: con el runtime Loom se midió 20,9 tok/s en decodificación frente a 5,7 tok/s en CPU, lo que permite usar los ficheros de 13–15 GB en entornos sin GPU para pruebas de investigación a baja escala.
+- Validación de pipelines de carga con tablas PLE externas: el requisito de adjuntar la tabla Facet PLE de 10,56 GB mediante `--ple` sirve para probar integraciones de runtime con componentes separados del grafo principal.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card solo menciona resultados cualitativos de pantallas internas del proyecto:
-
-| Prueba | distill-b10 | mixed-a05 |
+| Metrica | Resultado | Notas |
 |---|---|---|
-| Chat | correcto ("perfect") | no disponible |
-| Aritmética | correcto ("perfect") | no disponible |
-| MATH500 | no disponible | 2/6 |
-| Razonamiento complejo | débil | débil |
+| Perplejidad Wikitext | 4,989 | Conversión centrada con calibración a 32k; 6,041 con 8k; peor con 64k |
+| Perplejidad Loom (export fusionado PTQ1_0) | 9,4–9,6 | Frente a ~5,0 en PyTorch; export rechazado por destruir el modelo |
+| Pantalla de chat (paradas EOS) | 24/24 | Held-out, endpoint distill-b10 |
+| Pantalla aritmética | 12/12 | Endpoint distill-b10 |
+| Aritmética base | 19/20 | Conversión centrada a 32k |
+| MATH500 (pantalla) | 0–2/6 | Mejor con mixed-a05 (2/6) |
+| AIME / HMMT | 0/3 | Razonamiento duro falla |
+| Decodificación en CPU (Loom) | 20,9 tok/s | Frente a 5,7 tok/s en CPU medido |
+
+No se han publicado resultados de benchmarks estándar adicionales (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~13 GB para `distill-b10.gguf` y ~14,7 GB para `mixed-a05.gguf`, más overhead de contexto y caché KV (no cuantificado en la información disponible).
-- GPU recomendadas: no disponible en la model card; por tamaño de fichero, cabe en GPUs consumer de 24 GB (RTX 4090, RTX 3090) y en GPUs de datacenter (A100, H100) con margen amplio.
-- Cabe en GPU consumer: sí, en modelos con 16 GB o más según el fichero y la longitud de contexto.
-- Opciones de despliegue: exclusivamente el fork `sky-is-green/loom-llama.cpp`, rama `scion-native-ternary`, con la tabla Facet (`--ple`) y `expert_used_count` por defecto (8) leído de los metadatos del fichero. No se indica compatibilidad con vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- Tamaño de los ficheros: 12,96 GB (distill-b10), 14,76 GB (mixed-a05) y 13,01 GB (resid-r64-g3432).
+- Requisito adicional: tabla Facet PLE de 10,56 GB en un repositorio separado (`SkyIsNotGreen/Facet-Qwen4-35B-A4B`, fichero `Facet-Qwen4-35B-A4B-table-PLE.gguf`), cargada con `--ple`. El total en memoria ronda los 23–25 GB de pesos, más overhead del runtime.
+- GPU recomendadas: no disponible en la información proporcionada; el runtime Loom incluye kernels vec-dot GPU para TQ1_0_g128/TQ9_0, pero no se especifican modelos concretos.
+- Cabe en GPU de consumo: no confirmado; por tamaño de pesos (12,96–14,76 GB más 10,56 GB de tabla PLE) requiere al menos 24 GB de VRAM si se mantiene todo en GPU, por lo que tarjetas de 24 GB o superiores serían el mínimo razonable, sin dato oficial.
+- Opciones de despliegue: únicamente el runtime Loom en la rama `scion-native-ternary` (grafo MoE nativo más kernels TQ1_0_g128/TQ9_0). El llama.cpp estándar no puede cargar estos ficheros.
+- Latencia y throughput: decodificación de 20,9 tok/s frente a 5,7 tok/s en CPU medido con Loom; no hay datos de throughput en GPU.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Scion native ternary Qwen4-35B-A3B | ~35B (MoE) | no disponible | Cualitativo: chat/aritmética correctos, razonamiento débil | Apache-2.0 | GGUF en Hugging Face (0 descargas) |
-| Qwen4-35B-A3B (base) | ~35B (MoE) | no disponible | No disponible en esta ficha | Apache-2.0 | Modelo base referenciado por el autor |
-| Alternativas ternarias de la misma categoría | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Scion-Native-Ternary-Qwen4-35B-A3B | 35,1B (MoE) | no disponible | Wikitext PPL 4,989; chat 24/24; MATH500 0–2/6 | apache-2.0 | GGUF solo en Loom `scion-native-ternary` |
+| Qwen/Qwen4-35B-A3B (base) | 35,1B (MoE) | no disponible | Referencia completa del modelo original | no disponible | Hugging Face, formatos estándar |
+| Export PTQ1_0 fusionado (descartado por el autor) | 35,1B (MoE) | no disponible | PPL Loom 9,4–9,6, modelo destruido | apache-2.0 | No publicado como release |
 
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas; la única referencia es el modelo base Qwen4-35B-A3B, del que este proyecto es un derivado ternario.
+No se dispone de datos de otros modelos ternarios comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Artefactos de investigación: la propia model card los describe como "research artifacts" del programa de ternarización post-hoc, no como modelos listos para producción.
-- Razonamiento complejo débil: incluso la mejor variante (`mixed-a05`) solo obtiene 2/6 en MATH500 según la model card.
-- Dependencia de un fork específico: requiere `sky-is-green/loom-llama.cpp` (rama `scion-native-ternary`); no hay constancia de soporte en llama.cpp upstream, vLLM, Ollama ni TGI.
-- Sin métricas formales: no hay benchmarks publicados, ni datos de contexto, idiomas, sesgos o alucinación.
-- Riesgo de alucinación: no evaluado en la información disponible; en un modelo ternario con razonamiento débil debe asumirse un riesgo elevado en tareas de precisión.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y los datos de entrenamiento pueden tener condiciones adicionales no detalladas en la model card.
-- Repositorio sin tracción: 0 descargas y 0 likes en el momento de la consulta, lo que reduce la validación comunitaria disponible.
+- Artefactos de investigación (diciembre de 2026), no releases de producción; el propio autor lo indica explícitamente.
+- Razonamiento duro falla de forma consistente: MATH500 con 0–2/6 y AIME/HMMT con 0/3; los ítems difíciles entran en bucles verbatim desde el 1–5% de la traza o divagan hasta el límite de tokens.
+- La ternarización post-hoc de un MoE no ternario satura: todas las remedias probadas (adaptadores, destilación, mejoras de precisión, ramas residuales) llegan a un techo.
+- El error se localiza en los expertos ternarios tempranos y medios; la conclusión del estudio es que se necesita entrenamiento ternario desde el principio.
+- Requiere runtime no estándar (Loom `scion-native-ternary`) y una tabla PLE externa de 10,56 GB; el llama.cpp estándar no carga los ficheros.
+- El contenedor `TQ1_0_g128` (tipo GGUF 143) no es el `TQ1_0` estándar (tipo 34, g256); los nombres de fichero llevan `TQ1_0-g128` para que el chip de cuantización del Hub lea `TQ1_0`, lo que puede inducir a confusión.
+- Idioma limitado al inglés.
+- Riesgo de alucinación y de bucles de repetición elevado en tareas de razonamiento; no apto para uso en producción sin validación exhaustiva.
+- La licencia apache-2.0 se hereda del modelo base, pero el uso comercial de artefactos de investigación con runtime experimental no está validado.
+- La re-cuantización fusionada de códigos y pliegue destruye el modelo (PPL 9,4–9,6); no debe intentarse.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/SkyIsNotGreen/scion-qwen4-ternary-native
-- Repositorio Scion: https://github.com/sky-is-green/scion (rama/etiqueta `qwen 4/ternary-research-2026`)
-- Dataset de investigación: https://huggingface.co/datasets/SkyIsNotGreen/scion-qwen4-ternary-data
-- Fork Loom de llama.cpp: https://github.com/sky-is-green/loom-llama.cpp (rama `scion-native-ternary`)
+- Modelo en Hugging Face: https://huggingface.co/SkyIsNotGreen/scion-qwen4-ternary-native
+- Discusiones: https://huggingface.co/SkyIsNotGreen/scion-qwen4-ternary-native/discussions
+- Paquete de investigación en GitHub: https://github.com/sky-is-green/scion/tree/scion-test/qwen%204/ternary-research-2026
+- Runtime Loom (rama scion-native-ternary): https://github.com/sky-is-green/loom-llama.cpp/tree/scion-native-ternary
+- Dataset con pantallas, corpus y checkpoints: https://huggingface.co/datasets/SkyIsNotGreen/scion-qwen4-ternary-data
+- Documentación de nombres de contenedor: https://github.com/sky-is-green/scion/blob/scion-test/docs/CONTAINER-NAMES.md
+- Repositorio de la tabla Facet PLE: https://huggingface.co/SkyIsNotGreen/Facet-Qwen4-35B-A4B (fichero `Facet-Qwen4-35B-A4B-table-PLE.gguf`)
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B

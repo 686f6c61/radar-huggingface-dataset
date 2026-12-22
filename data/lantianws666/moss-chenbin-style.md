@@ -2,92 +2,86 @@
 
 ## Resumen
 
-`lantianws666/moss-chenbin-style` es un LoRA de estilo para generación de imágenes texto-a-imagen construido sobre el modelo base `OpenMOSS-Team/MOSS-Image-Base`. Su objetivo es reproducir la estética de ilustración del artista Chenbin (鬼针草): linework delicado y expresivo, paleta de luz solar cálida contra sombras lavanda-violeta, rubor diagonal en las mejillas, iris con degradado luminoso y reflejos blancos finos, masas de pelo en forma de cinta y texturas de medias de nailon transparente de 20 deniers. El autor es el usuario de Hugging Face `lantianws666`, que publica la versión v6 Pure del adaptador.
+`lantianws666/moss-chenbin-style` es un LoRA de estilo para generacion de imagen texto-a-imagen, entrenado sobre el modelo base `OpenMOSS-Team/MOSS-Image-Base` (familia MOSS-Image) y distribuido en formato diffusers. Lo publica el usuario `lantianws666` bajo licencia Apache 2.0. El adaptador destila un estilo de ilustracion anime concreto: linework fino y expresivo, paleta calida-fria internalizada (luz solar dorada frente a sombras lavanda-violeta), rubor diagonal en las mejillas, iris con degradado luminoso y brillos blancos, masas de pelo limpias en forma de cinta y texturas de medias de nylon translucido de 20 denieres.
 
-El adaptador se distribuye como un único archivo safetensors de aproximadamente 0,3 GB dentro de un repo con licencia Apache 2.0 y biblioteca `diffusers`. No es un modelo autónomo: requiere el modelo base MOSS-Image, el text encoder Qwen3.5-9B y el VAE `flux2-vae` para funcionar. Está etiquetado como `text-to-image`, `lora`, `style` y `anime`, y acumula 475 descargas y 1 like en el momento de la consulta.
+El LoRA se entrena con rango 32 y alpha 32 sobre un conjunto curado de 73 ilustraciones anime, a resolucion 1024, durante 1500 pasos con programacion coseno de learning rate (1e-4 a 1e-6), `adamw8bit`, `caption_dropout_rate` de 0.05, `flowmatch` y `uncond_skip_layers: [22]`. El repositorio ocupa 0.6 GB y acumula 1099 descargas y 1 like en el momento de la consulta.
 
-La relevancia de esta ficha es acotada: se trata de un adaptador de nicho orientado a ilustración anime con un pipeline de inferencia muy específico (BF16, flow matching, SLG con `uncond_skip_layers`), no de un modelo fundacional. Su interés práctico reside en la receta de entrenamiento publicada y en los parámetros de inferencia recomendados, que condicionan fuertemente la calidad del resultado.
+Su relevancia practica es acotada pero clara: permite reproducir un estilo ilustrativo especifico sobre MOSS-Image sin reentrenar el modelo base, y se puede apilar con LoRAs de personaje (pesos recomendados de 0.75 para el estilo y 0.80 para el personaje) o con LoRAs regionales para escenas de dos personajes. No es un modelo de lenguaje ni un modelo multimodal de proposito general: es un adaptador de estilismo para un pipeline de difusion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión texto-a-imagen MOSS-Image |
-| Parametros totales | no disponible (el repo pesa 0,3 GB; el LoRA se entrena con rank 32 / alpha 32) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusion texto-a-imagen MOSS-Image; rango 32, alpha 32 |
+| Parametros totales | no disponible (tamano del repo: 0.6 GB) |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la ventana útil es la longitud de prompt admitida por Qwen3.5-9B) |
-| Tipos de cuantizacion | El autor recomienda BF16 sin cuantizar para el LoRA, el modelo base y el text encoder; desaconseja explícitamente int8 en el text encoder; decodificación VAE en fp32 |
-| Idiomas soportados | no disponible (los prompts de ejemplo están en inglés) |
+| Longitud de contexto | no aplica (modelo de imagen); resoluciones recomendadas 1216x1712, 1024x1536 y 1024x1024 |
+| Tipos de cuantizacion | pesos publicados en BF16; la model card recomienda evitar cuantizacion int8 en el codificador de texto |
+| Idiomas soportados | no disponible (prompts en ingles en los ejemplos de la model card) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`cb_v6_pure_1500.safetensors`), integrable vía `diffusers` |
+| Formato de pesos | safetensors (`V6-1500.safetensors`), libreria `diffusers` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre `OpenMOSS-Team/MOSS-Image-Base` en BF16, con el text encoder `Qwen3.5-9B` también en BF16 sin cuantizar. El entrenamiento se realizó a resolución 1024 durante 1500 pasos con optimizador `adamw8bit`, scheduler coseno con tasa de aprendizaje de 1e-4 a 1e-6, `caption_dropout_rate` de 0,05, objetivo `flowmatch` y `uncond_skip_layers: [22]`. El dataset es una selección curada de 73 ilustraciones, reducida desde un conjunto anterior de 117 imágenes para eliminar material de baja calidad.
+El adaptador es un LoRA de rango 32 y alpha 32 aplicado sobre `OpenMOSS-Team/MOSS-Image-Base` en BF16. El pipeline emplea `Qwen3.5-9B` en BF16 como codificador de texto (la model card desaconseja explicitamente la cuantizacion int8) y `flux2-vae` para decodificacion, con decodificacion en fp32 recomendada. El muestreo usa `flowmatch` con shift 5.0 (o Euler Simple), CFG 3.0, entre 30 y 50 pasos y `uncond_skip_layers` (SLG) en `[22]`, subiendo a `[24]` en poses complejas como sentado, reclinado o piernas cruzadas.
 
-La innovación declarada por el autor es la eliminación de etiquetas explícitas de dominante de color e iluminación en los captions de entrenamiento, de modo que la paleta cálido-frío característica quede internalizada en los pesos del LoRA en lugar de depender de tokens de sesgo cromático. Según la model card, esto permite adaptar el estilo a esquemas de color de personaje diversos, interiores nocturnos, vistas traseras y escenas con múltiples personajes sin sobreajuste. El autor afirma una mejora de más del 35 % en detalle de alta frecuencia respecto a versiones previas, orientada a la reproducción del tejido de nailon y del sombreado diagonal del rubor; no se aportan métricas objetivas que respalden esa cifra.
+El entrenamiento se hizo sobre un dataset curado de 73 ilustraciones anime, reducido desde un conjunto previo de 117 imagenes para homogeneizar el trazo y eliminar relleno de bajo detalle. Un detalle tecnico relevante es que se eliminaron de las leyendas de entrenamiento las etiquetas explicitas de dominante de color e iluminacion, de modo que la paleta calido-frio queda internalizada en los pesos y el adaptador generaliza a esquemas de color de personaje distintos, interiores nocturnos, vistas de espaldas y escenas con varios personajes. La model card declara una mejora de mas del 35 % en detalle de alta frecuencia en superficies, con tejido de nylon transparente, costuras de refuerzo en la puntera y sombreado diagonal en las mejillas. No se documenta el numero total de tokens de entrenamiento ni el uso de RLHF o DPO, que no aplican a este tipo de adaptador.
 
 ## Capacidades
 
-- Generación de ilustración anime con un estilo de autor concreto, activado por la palabra clave `chenbin_style`.
-- Control de paleta cálido-frío (luz solar cálida y sombras lavanda-violeta) internalizado en los pesos.
-- Renderizado de detalle fino en superficies: tejido de nailon transparente de 20 deniers, costuras de refuerzo en la puntera, indentación en el borde superior de la media.
-- Composición de ojos con degradado de iris, reflejos blancos múltiples y rubor diagonal en las mejillas.
-- Apilamiento con LoRAs de personaje (hasta dos personajes simultáneos con pesos de 0,75 cada uno).
-- Compatibilidad con LoRA regional para distribución espacial izquierda/derecha en escenas de dos personajes.
-- Ajuste de composición mediante SLG (`uncond_skip_layers`), con valor `[22]` general y `[24]` para poses complejas sentadas, reclinadas o con piernas cruzadas.
-- No soporta tool calling, agentes, razonamiento multi-paso ni otras capacidades de modelo de lenguaje: es exclusivamente un adaptador de imagen.
+- Generacion de imagen texto-a-imagen en estilo ilustracion anime mediante LoRA sobre MOSS-Image.
+- Transferencia de estilo: linework delicado, paleta calida-fria internalizada, rubor diagonal, iris con degradado y brillos, masas de pelo limpias.
+- Renderizado de tejidos y materiales especificos: medias de nylon translucido de 20 denieres en blanco y negro, con transparencia de piel y sombras suaves.
+- Apilamiento multi-LoRA: combinacion con LoRAs de personaje (0.75 de estilo + 0.80 de personaje) y con LoRA regional para composiciones de dos personajes.
+- Control de composicion mediante prompt estructurado: bloques de ojos y rubor, bloques de iluminacion calido-frio y bloques de medias.
+- Ajuste fino de intensidad del estilo con el peso del LoRA (rango util 0.65 a 0.85).
+- No soporta tool calling, function calling, razonamiento multi-paso ni agentes: no es un modelo de lenguaje.
+- Capacidades multilingues: no disponibles; los ejemplos documentados estan en ingles.
 
 ## Casos de uso
 
-- Ilustración de personajes originales en estilo Chenbin: usar `chenbin_style, anime illustration, 1girl, solo, ...` con el modelo base SFT en BF16 y peso de LoRA 0,75 para obtener el trazo y la paleta del artista sin depender de un personaje concreto.
-- Integración de un personaje existente en el estilo: apilar el LoRA de estilo a 0,75 con un LoRA de personaje a 0,80, colocando el trigger del personaje tras `chenbin_style` y separando el bloque de identidad del bloque de escena.
-- Escenas de dos personajes con layout espacial: combinar el LoRA de estilo con dos LoRAs de personaje a 0,75 y, opcionalmente, un LoRA regional, describiendo explícitamente qué personaje ocupa la izquierda y cuál la derecha.
-- Ilustración de producto textil (medias, tejidos finos): los bloques de prompt de nailon de 20 deniers permiten generar renders con translucidez de piel, sombra bajo la rodilla y brillo de tela controlados, útiles para referencias de moda o catálogo estilizado.
-- Pruebas de concepto de dirección de arte: generar variantes de una misma escena cambiando esquemas de color de personaje o iluminación (interior nocturno, contraluz, vista trasera) para evaluar la adaptabilidad de la paleta internalizada.
-- Producción de ilustración editorial o fan art con flujo `diffusers`: el adaptador se carga como LoRA estándar sobre el pipeline de MOSS-Image, lo que permite integrarlo en scripts de generación por lotes con semilla fija y resolución 1216x1712 o 1024x1536.
-- Investigación sobre entrenamiento de estilo: la receta publicada (73 imágenes, rank 32, flow matching, eliminación de tags de color) sirve como referencia reproducible para estudiar cómo afecta la limpieza de captions al sobreajuste de paleta en LoRAs de estilo.
+- Ilustracion editorial y portadas: el LoRA reproduce un estilo anime coherente con linework fino y paleta calida-fria, util para series de portadas con identidad visual uniforme usando 1216x1712 y CFG 3.0.
+- Creacion de personajes originales: con peso 0.80 a 0.85 se obtiene el trazo mas puro del adaptador sin necesidad de LoRA de personaje, adecuado para diseno de personajes y hojas de referencia.
+- Composicion de escenas con dos personajes: apilando `V6-1500 @ 0.75` con dos LoRAs de personaje a 0.75 y descripciones separadas izquierda/derecha, o con un LoRA regional, se generan escenas con dos sujetos en un mismo encuadre.
+- Ilustracion de producto textil: los bloques de prompt para medias de nylon de 20 denieres permiten generar imagenes de catalogo con transparencia de piel y sombras de tejido controladas.
+- Exploracion de estilo para estudios de arte: el adaptador sirve como referencia de estilismo para comparar variantes (v2 frente a v6) y calibrar pesos entre 0.65 y 0.85 segun el nivel de detalle de tejido deseado.
+- Integracion en pipelines de generacion por lotes con `diffusers`: al ser un LoRA safetensors cargable en el pipeline de MOSS-Image, se puede automatizar la generacion de variaciones con prompts plantilla y parametros fijos (50 pasos, CFG 3.0, flowmatch shift 5.0).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente declara una mejora cualitativa de más del 35 % en detalle de alta frecuencia respecto a la versión v2, sin metodología ni métricas verificables.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta afirmaciones cualitativas del autor (por ejemplo, una mejora declarada de mas del 35 % en detalle de alta frecuencia) y una galeria de muestras, sin metricas objetivas como FID, CLIP score o comparativas numericas.
 
 ## Requisitos de hardware
 
-- El LoRA en sí ocupa unos 0,3 GB, pero la inferencia requiere cargar el modelo base MOSS-Image en BF16, el text encoder Qwen3.5-9B en BF16 y el VAE `flux2-vae` en fp32; el consumo dominante proviene del text encoder de 9B y del UNet de difusión, no del adaptador.
-- VRAM estimada: no disponible de forma exacta en la información proporcionada; por el tamaño del text encoder en BF16 (aproximadamente 18 GB solo en pesos) y el modelo de difusión, se requiere hardware de gama alta, previsiblemente GPUs de 40-80 GB (A100 40/80 GB, H100) para el pipeline completo sin cuantizar.
-- El autor desaconseja cuantizar el text encoder a int8, lo que limita las estrategias habituales para reducir VRAM en GPUs de consumo.
-- No hay confirmación de que el pipeline completo quepa en GPUs de consumo como la RTX 4090 (24 GB) con la configuración recomendada; el dato no está disponible.
-- Opciones de despliegue: biblioteca `diffusers` con el pipeline de MOSS-Image; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión de este tipo.
-- Latencia y throughput: no disponibles. Los ajustes recomendados son 50 pasos (rango 30-50), CFG 3,0 y sampler `flowmatch` con shift 5,0 o Euler Simple.
+- VRAM estimada para inferencia: no disponible de forma explicita. El adaptador pesa 0.6 GB, pero el coste real lo determina el modelo base MOSS-Image junto con el codificador de texto `Qwen3.5-9B` en BF16 y el VAE `flux2-vae` en fp32.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el uso de BF16 en el codificador de texto de 9B mil millones de parametros implica VRAM considerable y descarta configuraciones de gama baja.
+- Cabe en GPU de consumo: no disponible; la recomendacion de evitar int8 en el codificador de texto sugiere que no se ha validado en GPUs con poca memoria.
+- Opciones de despliegue: pipeline `diffusers` con el modelo base MOSS-Image; no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusion.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Tipo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `lantianws666/moss-chenbin-style` (v6 Pure) | LoRA de estilo anime | MOSS-Image-Base | rank 32 / alpha 32; repo 0,3 GB | no aplica | Apache 2.0 | Hugging Face, 475 descargas |
-| `OpenMOSS-Team/MOSS-Image-Base` | Modelo fundacional texto-a-imagen | propio | no disponible | no aplica | no disponible en la información | Hugging Face |
-| LoRA de estilo sobre Flux / SDXL | Adaptadores de estilo | Flux.1 o SDXL | típicamente rank 16-64 | no aplica | variable según autor | Amplia disponibilidad en Hugging Face |
+| `lantianws666/moss-chenbin-style` (V6-1500) | LoRA de estilo sobre MOSS-Image | no disponible (repo 0.6 GB) | no aplica | no disponible | Apache 2.0 | Hugging Face, 1099 descargas, 1 like |
+| `OpenMOSS-Team/MOSS-Image-Base` | Modelo base texto-a-imagen | no disponible | no aplica | no disponible | no disponible en la informacion | Hugging Face |
+| Versiones previas del mismo LoRA (v2, v3) | LoRA de estilo | no disponible | no aplica | no disponible | Apache 2.0 | Referenciadas en la model card, sin enlace directo |
 
-La comparación cuantitativa con alternativas no está disponible: no se han publicado benchmarks ni métricas de similitud estilística que permitan situar este LoRA frente a adaptadores equivalentes sobre otras bases. La diferencia principal frente a LoRAs de estilo convencionales es la dependencia de un stack concreto (MOSS-Image + Qwen3.5-9B + flux2-vae) y de un modo de inferencia con SLG, lo que reduce la portabilidad.
+No se dispone de datos de benchmarks ni de especificaciones completas de los modelos comparables en la informacion proporcionada, por lo que la comparativa se limita a tipo de artefacto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Modelo de nicho: solo funciona con el ecosistema MOSS-Image; no es un modelo autónomo ni se puede cargar en pipelines de SDXL, Flux o similares.
-- Requiere BF16 sin cuantizar en el text encoder según el autor; el uso de int8 degrada el resultado, lo que encarece el despliegue en VRAM.
-- Dependencia de la palabra clave `chenbin_style` al inicio del prompt; omitirla o colocarla en otra posición puede reducir la fidelidad al estilo.
-- El autor advierte de que ciertos modificadores de prompt (micro-mechones de pelo, brillos fuertes en medias blancas) rompen el resultado; el prompt necesita una redacción específica y poco intuitiva.
-- Dataset de entrenamiento muy pequeño (73 imágenes) y de un único artista: riesgo alto de sobreajuste a composiciones y poses presentes en el conjunto, y cobertura limitada de escenas fuera de distribución.
-- Riesgo de reproducción de sesgos del dataset de ilustración anime (cánones de cuerpo, representación de personajes) sin documentación al respecto.
-- No hay información sobre filtros de seguridad, moderación de contenido ni evaluación de sesgos.
-- La licencia Apache 2.0 cubre el adaptador, pero el uso comercial del estilo de un artista identificable puede tener implicaciones de derechos de autor que la licencia no resuelve; conviene revisar la situación antes de un uso en producción.
-- No se documentan idiomas soportados; los ejemplos están en inglés y no hay evidencia de que los prompts en castellano funcionen igual de bien.
-- Fechas de creación y actualización del repo (2026) posteriores a la información de referencia disponible; verificar la vigencia de la versión v6 antes de desplegar.
+- Sesgos conocidos: no documentados por el autor; el dataset de 73 ilustraciones anime introduce un sesgo de estilo muy marcado hacia un tipo concreto de ilustracion.
+- Riesgo de alucinacion: propio de los modelos de difusion; la model card advierte de artefactos concretos como sobreexposicion en escenas blancas y superficies planas en medias si se anaden modificadores de brillo fuerte.
+- Limitaciones de prompt: la model card desaconseja modificadores artificiales de microhebras de pelo (`medium strands crossing`, `thin loose strands`, `dark gaps between strands`) porque degradan las masas de pelo limpias del estilo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `OpenMOSS-Team/MOSS-Image-Base` tiene su propia licencia que debe verificarse por separado antes de un despliegue comercial.
+- Caveat de precision: la model card recomienda BF16 completo en el codificador de texto y evitar int8, lo que incrementa los requisitos de memoria y puede limitar el despliegue en hardware modesto.
+- Caveat de apilamiento: al combinar varios LoRAs (estilo, personaje, regional) los pesos deben ajustarse de forma conjunta; valores fuera de las horquillas recomendadas (0.65 a 0.85) pueden degradar el resultado.
+- Idiomas: no hay informacion sobre soporte multilingue de prompts; todos los ejemplos documentados estan en ingles.
+- Madurez: el repositorio tiene 1 like y 1099 descargas, con versionado interno (V6-1500) que sugiere iteraciones frecuentes y posible inestabilidad de la API de uso.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/lantianws666/moss-chenbin-style
+- Repositorio Hugging Face: https://huggingface.co/lantianws666/moss-chenbin-style
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Text encoder referenciado: Qwen3.5-9B (no se proporciona URL en la información disponible)
-- VAE referenciado: `flux2-vae` (no se proporciona URL en la información disponible)
-- Paper, blog o demo oficial: no disponibles en la información proporcionada
+- No se han encontrado en la informacion proporcionada enlaces adicionales a papers, blogs, repositorios de codigo o demos.

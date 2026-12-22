@@ -2,64 +2,73 @@
 
 ## Resumen
 
-Construction Site Safety Hazards es un detector de objetos YOLOv8s desarrollado por Constructelligence, orientado a la monitorizacion de seguridad en obras de construccion. Identifica en una sola pasada trabajadores, equipos de proteccion individual (EPI) presentes y ausentes (cascos, chalecos de alta visibilidad, guantes, gafas, botas de seguridad) y maquinaria pesada (excavadoras, cargadoras, camiones volquete). El modelo esta afinado desde pesos COCO de Ultralytics y se distribuye en formato ONNX y PyTorch, con un peso de aproximadamente 44,8 MB, lo que permite inferencia en dispositivo, incluido navegador.
+`constructelligence/construction-site-safety-hazards` es un detector de objetos basado en YOLOv8s, desarrollado por Constructelligence y publicado en formato Ultralytics y ONNX, orientado a la deteccion de equipos de proteccion personal (EPP) y maquinaria pesada en imagenes y fotogramas de obra. Resuelve un problema acotado pero critico: localizar en una sola pasada a trabajadores, EPP puesto y ausente (cascos, chalecos de alta visibilidad, guantes, gafas, botas de seguridad) y planta pesada (excavadoras, palas cargadoras, camiones volquete) con un modelo de 44,8 MB que puede ejecutarse en el propio dispositivo, incluso en navegador.
 
-Con 14 clases y una entrada de 640x640, el modelo esta pensado como soporte a la decision para equipos de obra: senala imagenes o fotogramas que merecen revision, no sustituye la inspeccion de una persona competente. La version publicada es una tier "lite" de evaluacion e investigacion; la empresa reserva modelos mas grandes para su oferta comercial. Su relevancia actual radica en que ocupa el primer puesto de 10 detectores publicos de seguridad en obra en Hugging Face segun el benchmark declarado por el autor (octubre de 2026), con un mAP@50 de 0,634 en un conjunto de test reservado.
+El modelo deriva de `ultralytics/yolov8` afinado sobre datos de COCO y se distribuye como tier abierto ("lite") para investigacion y evaluacion; la empresa reserva modelos de mayor tamano para su oferta comercial. Con 14 clases, entrada de 640 x 640 y una licencia AGPL-3.0 en los pesos, es relevante ahora porque demuestra que un detector pequeno y desplegable en edge puede cubrir tareas de monitorizacion de seguridad con metricas publicadas y verificables frente a otros detectores publicos del mismo ambito.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | YOLOv8s (Ultralytics), fine-tuned desde COCO |
+| Arquitectura | YOLOv8s (Ultralytics), afinado desde COCO |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada 1x3x640x640) |
-| Tipos de cuantizacion | no disponible (se distribuye en float32; exportacion ONNX) |
+| Longitud de contexto | no aplica (modelo de vision; entrada de imagen 640 x 640) |
+| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch `.pt` y ONNX) |
 | Idiomas soportados | en (etiquetas de clase en ingles) |
-| Licencia | AGPL-3.0 (pesos) · CC BY 4.0 (datos de entrenamiento) |
-| Formato de pesos | ONNX (`buildvision-hazards-v0.3.onnx`) y PyTorch (`buildvision-hazards-v0.3.pt`) |
+| Licencia | AGPL-3.0 (pesos); CC BY 4.0 (datos de entrenamiento) |
+| Formato de pesos | PyTorch `.pt` y ONNX (`buildvision-hazards-v0.3.onnx`) |
 
-Datos adicionales de la model card: version v0.3, entrada RGB `1x3x640x640` en `float32` con rango `[0,1]` y letterbox con relleno gris (114); salida `1x18xanchors` con `cx, cy, w, h` en pixeles de entrada mas una puntuacion por clase (requiere NMS). Las 14 clases son: `person`, `hardhat`, `no-hardhat`, `safety vest`, `no-safety vest`, `no-mask`, `gloves`, `safety shoes`, `excavator`, `wheel loader`, `dump truck`, `goggles`, `no-goggles`, `no-gloves`. El repositorio ocupa 0,1 GB e incluye `predict_onnx.py`, `config.json` y `metrics.json`.
+Datos adicionales de la model card: version v0.3, entrada RGB `1x3x640x640` en `float32` con rango `[0, 1]` y letterbox con relleno gris (114); salida `1x18xanchors` con `cx, cy, w, h` en pixeles de entrada seguidos de una puntuacion por clase (requiere NMS). Archivos del repo: `buildvision-hazards-v0.3.onnx`, `buildvision-hazards-v0.3.pt`, `predict_onnx.py`, `config.json`, `metrics.json`. Tamano del repositorio: 0,1 GB.
+
+Las 14 clases son: `person`, `hardhat`, `no-hardhat`, `safety vest`, `no-safety vest`, `no-mask`, `gloves`, `safety shoes`, `excavator`, `wheel loader`, `dump truck`, `goggles`, `no-goggles`, `no-gloves`.
 
 ## Arquitectura y entrenamiento
 
-Se trata de un detector de objetos de una etapa basado en YOLOv8s de Ultralytics, afinado desde pesos preentrenados en COCO. La arquitectura sigue el esquema estandar de YOLOv8: backbone con bloques C2f, cuello PAN-FPN y cabeza desacoplada que predice cajas y clases sobre multiples escalas, con NMS posterior. No hay informacion disponible sobre el numero exacto de parametros, la composicion detallada del dataset de entrenamiento ni el numero de tokens o imagenes de entrenamiento.
+Se trata de un detector de una etapa de la familia YOLOv8 en variante `s` (small), afinado desde pesos preentrenados en COCO mediante la libreria Ultralytics. La inferencia es de pasada unica: la red predice cajas y puntuaciones por clase sobre una rejilla de anclas y el postprocesado aplica supresion de no maximos. No hay componente de lenguaje ni mecanismo de atencion de contexto largo; el "contexto" del modelo es la imagen de 640 x 640.
 
-Los datos proceden de dos conjuntos publicos de Roboflow: `roboflow-universe-projects/construction-site-safety` y `roboflow-100/construction-safety-gsnvb`. La evaluacion se realiza sobre 573 imagenes reservadas provenientes de los splits de test de 4 datasets publicos de seguridad en construccion, con eliminacion de casi-duplicados respecto a entrenamiento y validacion. No se indica en la informacion disponible si hubo tecnicas de aumento de datos, balanceo de clases o ajuste fino especifico por clase, aunque el desglose por clase sugiere un tratamiento desigual (por ejemplo, `no-mask` con solo 2 cajas y mAP@50 de 0,000).
+El entrenamiento combina datos de dos conjuntos publicos: `roboflow-universe-projects/construction-site-safety` y `roboflow-100/construction-safety-gsnvb`. La evaluacion se realizo sobre 573 imagenes reservadas procedentes de los splits de test de cuatro conjuntos publicos de seguridad en obra, con eliminacion de duplicados cercanos respecto a las imagenes de entrenamiento y validacion. No se detallan en la informacion disponible el numero de tokens (no aplica), el volumen exacto de imagenes de entrenamiento, la composicion por fuente ni si se aplicaron tecnicas de aumento o balanceo de clases mas alla de lo implicito en el pipeline de Ultralytics.
 
 ## Capacidades
 
-- Deteccion de objetos en una sola pasada sobre imagenes y fotogramas de video de obras.
-- Deteccion de personas (`person`) con mAP@50 de 0,908.
-- Deteccion de EPI presente: casco (`hardhat`, 0,899), chaleco de alta visibilidad (`safety vest`, 0,860), guantes (`gloves`, 0,776), botas de seguridad (`safety shoes`, 0,709) y gafas (`goggles`, valor no desglosado en la informacion disponible).
-- Deteccion de EPI ausente: `no-hardhat` (0,379), `no-safety vest` (0,522), `no-goggles` y `no-gloves` (valores no desglosados).
-- Deteccion de maquinaria pesada: `excavator` (0,928), `wheel loader` y `dump truck` (valores no desglosados).
-- Ejecucion en dispositivo: PyTorch, ONNX Runtime y navegador web (demo en Hugging Face Spaces).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues; es un modelo puramente de vision por computador.
-- No dispone de modo "thinking", vision multimodal, audio ni generacion de texto.
+- Deteccion de objetos en una sola pasada sobre imagenes y fotogramas de video de obra.
+- Deteccion de personas (`person`) como clase base para el conteo de trabajadores.
+- Deteccion de EPP puesto: `hardhat`, `safety vest`, `gloves`, `safety shoes`, `goggles`.
+- Deteccion de EPP ausente: `no-hardhat`, `no-safety vest`, `no-mask`, `no-goggles`, `no-gloves`.
+- Deteccion de maquinaria pesada: `excavator`, `wheel loader`, `dump truck`.
+- Ejecucion en dispositivo: pesos PyTorch, exportacion ONNX y ejecucion en navegador via ONNX Runtime.
+- Script de inferencia incluido (`predict_onnx.py`) para integracion directa.
+- No dispone de tool calling, razonamiento multi-paso, agentes, vision generativa, audio ni modo de pensamiento; es exclusivamente un detector de objetos.
 
 ## Casos de uso
 
-- Monitorizacion de seguridad en obra en tiempo real: el modelo procesa fotogramas de camaras fijas o drones y emite alertas cuando detecta `no-hardhat` o `no-safety vest`, permitiendo al responsable de seguridad revisar solo los fotogramas marcados.
-- Auditoria de cumplimiento de EPI en imagenes historicas: analisis por lotes de fotografias de obra para generar informes de incidencias por clase y fecha, con el modelo ejecutandose en ONNX Runtime sobre CPU.
-- Control de acceso en caseta de obra: integracion del detector en un pipeline de camara IP para verificar que los trabajadores entran con casco y chaleco, usando la salida `hardhat`/`no-hardhat` y `safety vest`/`no-safety vest`.
-- Seguridad en torno a maquinaria pesada: deteccion de `excavator`, `wheel loader` y `dump truck` junto con `person` para identificar proximidad de trabajadores a equipos en movimiento y generar avisos preventivos.
-- Analisis de video para investigacion de incidentes: extraccion de fotogramas clave de grabaciones y deteccion de ausencia de EPI o presencia de maquinaria en el momento del incidente, con el modelo ejecutandose en local sin enviar imagenes a la nube.
-- Demo y prototipado en navegador: la demo publica en Hugging Face Spaces permite probar el modelo subiendo una foto sin instalacion, util para validar casos de uso antes de integrarlo en produccion.
-- Integracion en aplicaciones edge: al pesar 44,8 MB y exportarse a ONNX, puede desplegarse en dispositivos de borde (Raspberry Pi, Jetson, mini-PC) en obras sin conectividad estable.
+- Monitorizacion de EPP en tiempo real desde camaras fijas de obra: el modelo procesa fotogramas a 640 x 640 y emite cajas por clase, lo que permite contar trabajadores con y sin casco o chaleco en cada frame y generar alertas cuando la proporcion de `no-hardhat` o `no-safety vest` supera un umbral.
+- Revision de fotografias de inspeccion en lote: al ejecutarse en ONNX Runtime, puede integrarse en un pipeline que recorra carpetas de fotos de inspeccion y marque automaticamente las imagenes con EPP ausente para revision humana prioritaria.
+- Control de acceso y presencia de maquinaria: las clases `excavator`, `wheel loader` y `dump truck` permiten detectar planta pesada en zonas de paso de peatones y activar avisos cuando se combinan con detecciones de `person` en la misma region.
+- Despliegue en navegador para evaluacion sin instalacion: la model card ofrece un Space donde se sube una foto y la inferencia ocurre en el cliente, util para que equipos de seguridad prueben el detector sin infraestructura ni envio de imagenes a servidores.
+- Edge AI en dispositivos de campo: con 44,8 MB de pesos y exportacion ONNX, el modelo puede ejecutarse en mini-PC, Jetson o portatiles de obra para preprocesar video y enviar solo los fotogramas con incidencias.
+- Analisis retrospectivo de incidentes: dado un video de una incidencia, el detector permite localizar los fotogramas donde un trabajador aparece sin casco o chaleco y acotar la ventana temporal para la investigacion posterior.
+- Alimentacion de paneles de indicadores de seguridad: las detecciones agregadas por clase y por franja horaria sirven para construir metricas de cumplimiento de EPP por turno o por zona, siempre como apoyo a la decision y no como registro de cumplimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados, `verified: false`):
+Resultados declarados por el autor en el `model-index` de la model card, sobre el conjunto de test "Construction safety test set (573 images, 4 sources)" (no verificados de forma independiente):
 
 | Metrica | Valor |
 |---|---|
 | mAP@50 | 0,6337 |
 | mAP@50-95 | 0,3729 |
 
-Dataset de evaluacion: Construction safety test set (573 imagenes, 4 fuentes), split test. La model card reporta ademas precision 0,754 y recall 0,604.
+La model card amplia estos datos con precision y recall globales y desglose por clase:
 
-Desglose por clase (datos de la model card):
+| Metrica | Valor |
+|---|---|
+| mAP@50 | 0,634 |
+| mAP@50-95 | 0,373 |
+| Precision | 0,754 |
+| Recall | 0,604 |
+
+Desglose por clase (precision, recall, mAP@50, mAP@50-95 y mAP@50 de la version v0.1):
 
 | Clase | Cajas | Precision | Recall | mAP@50 | mAP@50-95 | v0.1 mAP@50 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -72,46 +81,53 @@ Desglose por clase (datos de la model card):
 | `gloves` | 248 | 0,917 | 0,685 | 0,776 | 0,341 | 0,000 |
 | `safety shoes` | 268 | 0,840 | 0,616 | 0,709 | 0,399 | 0,000 |
 | `excavator` | 133 | 0,864 | 0,895 | 0,928 | 0,699 | 0,698 |
+| `wheel loader` | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `dump truck` | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `goggles` | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `no-goggles` | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| `no-gloves` | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El autor declara que el modelo ocupa el puesto 1 de 10 detectores publicos de seguridad en construccion en Hugging Face en un benchmark comparativo (octubre de 2026), con mAP@50 de 0,642 en EPI core frente a 0,543 del siguiente mejor. No se han publicado en la informacion disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.), al no ser aplicables a un modelo de vision.
+El autor declara ademas un resultado de mAP@50 de 0,660 para "core PPE" sobre 131 imagenes ajenas a los datos de entrenamiento, validacion y test, y afirma que ocupa el puesto 1 de 10 detectores publicos de seguridad en obra en un benchmark propio (octubre de 2026, corregido en diciembre de 2026), frente a 0,575 del siguiente mejor.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con un peso de 44,8 MB en float32 y entrada 640x640, el consumo es bajo y cabe en GPUs consumer.
-- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en RTX 4090, RTX 3090, RTX 3060 y GPUs de gama media; tambien en A100/H100 para despliegues de alto throughput.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM; tambien en CPU via ONNX Runtime.
-- Opciones de despliegue: PyTorch (Ultralytics), ONNX Runtime, navegador web (demo en Spaces). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de objetos.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: no disponible de forma explicita; con 44,8 MB de pesos en `.pt` y una entrada de 640 x 640, la huella de memoria de inferencia es pequena y cabe en cualquier GPU consumer, aunque el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada. Por tamano de modelo, es ejecutable en GPU de gama media y en aceleradores de borde, pero el autor no enumera modelos concretos.
+- Cabe en GPU consumer: si, por el tamano reducido del modelo (44,8 MB) y la resolucion de entrada de 640 x 640; no se especifican modelos concretos.
+- Opciones de despliegue: PyTorch con Ultralytics, ONNX Runtime (incluido en navegador) y el script `predict_onnx.py` proporcionado. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-El autor declara que el modelo ocupa el puesto 1 de 10 detectores publicos de seguridad en construccion en Hugging Face (octubre de 2026), con mAP@50 de 0,642 en EPI core frente a 0,543 del siguiente mejor. No se detallan en la informacion disponible los nombres ni las metricas individuales de los modelos comparados.
-
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| construction-site-safety-hazards (v0.3) | no disponible | no aplica (vision) | mAP@50 0,634 (test 573 imagenes) | AGPL-3.0 | Hugging Face, ONNX + PyTorch |
-| Siguiente mejor en el benchmark del autor | no disponible | no aplica | mAP@50 0,543 (EPI core) | no disponible | no disponible |
-| Otros 8 detectores publicos comparados | no disponible | no aplica | no disponible | no disponible | no disponible |
+| `constructelligence/construction-site-safety-hazards` (v0.3) | no disponible (44,8 MB de pesos) | Imagen 640 x 640 | mAP@50 0,634; mAP@50-95 0,373 en 573 imagenes de test; 0,660 en "core PPE" sobre 131 imagenes externas | AGPL-3.0 (pesos), CC BY 4.0 (datos) | Publico en Hugging Face, formatos `.pt` y ONNX |
+| Siguiente mejor modelo publico de seguridad en obra segun el benchmark del autor | no disponible | no disponible | 0,575 de mAP@50 en "core PPE" sobre las mismas 131 imagenes | no disponible | Publico en Hugging Face (nombre no indicado en la informacion) |
+| `ultralytics/yolov8` (modelo base, variante s) | no disponible | Imagen 640 x 640 | no disponible en la informacion | AGPL-3.0 (distribucion Ultralytics) | Publico |
+
+No se dispone de nombres, parametros ni metricas detalladas de los otros ocho detectores incluidos en la comparativa del autor, por lo que la comparativa cuantitativa se limita al dato agregado de 0,660 frente a 0,575 en "core PPE".
 
 ## Limitaciones y advertencias
 
-- El modelo es una tier "lite" de evaluacion e investigacion; la empresa reserva modelos mas grandes para su oferta comercial, por lo que el rendimiento en produccion puede diferir.
-- No es un sistema certificado de seguridad: no sustituye la inspeccion de una persona competente ni debe usarse como registro de cumplimiento normativo.
-- Riesgo de alucinacion y falsos positivos/negativos: el recall global es 0,604 y precision 0,754; clases como `no-hardhat` tienen precision 0,452 y recall 0,381, lo que implica detecciones poco fiables en ausencia de EPI.
-- Clases con rendimiento nulo o no desglosado: `no-mask` tiene mAP@50 de 0,000 con solo 2 cajas en test; `no-goggles`, `no-gloves`, `wheel loader` y `dump truck` no tienen metricas desglosadas en la informacion disponible.
-- Sesgos conocidos: no se documentan sesgos demograficos, de iluminacion o de tipo de obra en la informacion proporcionada; el entrenamiento con datasets publicos de Roboflow puede introducir sesgos de dominio (tipo de obra, geografia, condiciones de camara).
-- Limitaciones de contexto e idioma: es un modelo de vision sin capacidad de texto; las etiquetas estan en ingles y no hay soporte multilingue.
-- Restricciones de licencia: AGPL-3.0 para los pesos, lo que impone obligaciones de copyleft en uso comercial y distribucion; los datos de entrenamiento son CC BY 4.0. Revisar compatibilidad con el modelo de negocio antes de usar en produccion.
-- Caveat para produccion: el umbral de confianza recomendado en la model card es >= 0,4; conviene validar con datos propios antes de desplegar y considerar el coste de AGPL-3.0 en productos propietarios.
+- El propio autor indica que el modelo es soporte a la decision: no esta certificado para seguridad, no sustituye la inspeccion por una persona competente y no debe usarse como registro de cumplimiento normativo.
+- Es un tier "lite" liberado para investigacion y evaluacion; los modelos de produccion de Constructelligence son una gama separada y de mayor tamano.
+- Rendimiento muy desigual por clase: `no-hardhat` obtiene mAP@50 de 0,379 y `no-safety vest` de 0,522, frente a 0,908 de `person` o 0,899 de `hardhat`. Las clases de EPP ausente son las mas debiles y las mas criticas para la tarea.
+- `no-mask` no se detecta en absoluto (mAP@50 0,000 con solo 2 cajas en el conjunto de evaluacion); la clase esta practicamente inoperativa.
+- No se publican metricas por clase para `wheel loader`, `dump truck`, `goggles`, `no-goggles` ni `no-gloves` en la informacion disponible, por lo que su fiabilidad es desconocida.
+- Las metricas del `model-index` estan marcadas como no verificadas (`"verified": false`) y proceden del propio autor; el benchmark comparativo tambien es propio y fue corregido en diciembre de 2026.
+- Licencia AGPL-3.0 en los pesos: impone obligaciones de copyleft que afectan al uso comercial en productos o servicios distribuidos o expuestos por red; debe revisarse antes de integrarlo en produccion.
+- Entrada fija de 640 x 640 con letterbox: objetos muy pequenos o lejanos en imagenes de alta resolucion pueden perder detalle tras el reescalado.
+- Etiquetas de clase solo en ingles y sin soporte multilingue; cualquier interfaz en castellano requiere mapeo manual de las 14 clases.
+- No se detallan sesgos demograficos, condiciones de iluminacion, clima ni tipos de obra cubiertos por los datos de entrenamiento, por lo que el comportamiento fuera de la distribucion de los conjuntos de Roboflow es desconocido.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/constructelligence/construction-site-safety-hazards
-- Demo en navegador (Hugging Face Spaces): https://huggingface.co/spaces/constructelligence/construction-site-safety-detector
+- Demo en navegador (Space): https://huggingface.co/spaces/constructelligence/construction-site-safety-detector
 - Web de Constructelligence: https://constructelligence.co/
 - Herramientas y modelos open source: https://constructelligence.co/open-source/
 - ConstructBench AI benchmark: https://constructelligence.co/constructbench/
-- Todos los modelos en Hugging Face: https://huggingface.co/constructelligence
-- Dataset: roboflow-universe-projects/construction-site-safety
-- Dataset: roboflow-100/construction-safety-gsnvb
+- Todos los modelos del autor en Hugging Face: https://huggingface.co/constructelligence
+- Dataset `roboflow-universe-projects/construction-site-safety`: https://huggingface.co/datasets/roboflow-universe-projects/construction-site-safety
+- Dataset `roboflow-100/construction-safety-gsnvb`: https://huggingface.co/datasets/roboflow-100/construction-safety-gsnvb
 - Modelo base: https://huggingface.co/ultralytics/yolov8

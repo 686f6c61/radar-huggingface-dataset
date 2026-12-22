@@ -2,113 +2,116 @@
 
 ## Resumen
 
-Este repositorio contiene una cuantización GGUF modificada del modelo Qwen3.6-35B-A3B, una arquitectura MoE (Mixture of Experts) de 35.505.251.456 parámetros totales publicada originalmente por Qwen. La variante, creada por el usuario nanashix74, parte del fichero `UD-IQ4_XS` de Unsloth y sustituye únicamente los tensores de los expertos enrutados por cuantizaciones K-quant: `ffn_gate_exps` y `ffn_up_exps` (78 tensores) pasan de IQ3_S a Q3_K, y `ffn_down_exps` pasa a Q4_K.
+Qwen3.6-35B-A3B-UD-IQ4_XS-Kquant-experts-GGUF es una cuantizacion GGUF modificada del modelo Qwen3.6-35B-A3B de Alibaba, publicada por el usuario nanashix74. El modelo base es un transformer de arquitectura Mixture-of-Experts (MoE) con 35.505.251.456 parametros totales, de los cuales solo una fraccion se activa por token (A3B implica aproximadamente 3.000 millones de parametros activos). El checkpoint esta disenado para ejecutarse en llama.cpp con los expertos MoE descargados a memoria del sistema (`--n-cpu-moe`), lo que permite inferencia en GPUs de consumo con poca VRAM.
 
-El objetivo es acelerar la decodificación en CPU cuando los expertos MoE se descargan a memoria del sistema mediante `--n-cpu-moe` en llama.cpp. Los formatos IQ dependen de tablas de búsqueda lentas en x86, mientras que los K-quants disponen de kernels AVX2 rápidos. El autor reporta mejoras de aproximadamente un 20 % en `tg128` y de 26,4 a 35,8 tok/s en escritura sobre un portátil con RTX 4060 de 8 GB, con una divergencia KL de 0,046 frente al fichero original.
+La modificacion respecto al archivo original de Unsloth `UD-IQ4_XS` afecta unicamente a los tensores de expertos enrutados: los tensores `ffn_gate_exps` y `ffn_up_exps` (78 tensores) se convierten de IQ3_S a Q3_K, y `ffn_down_exps` se convierte a Q4_K. El motivo es que los formatos IQ decodifican mediante tablas de busqueda, lentas en CPUs x86, mientras que los K-quants disponen de kernels AVX2 rapidos, lo cual importa cuando los expertos residen en CPU.
 
-El resultado es relevante para desarrolladores que quieran ejecutar un modelo MoE de 35B en hardware de consumo con poca VRAM, manteniendo los expertos en RAM y el resto en GPU. El repositorio ocupa 18,5 GB y se distribuye bajo licencia Apache 2.0.
+El modelo esta pensado para desarrolladores que quieren ejecutar un MoE de 35B en un portatil con GPU de 8 GB y 24 GB de RAM, con un contexto de hasta 64K tokens y soporte de vision mediante el proyector multimodal. La licencia es Apache 2.0 y el archivo GGUF ocupa 18,51 GB (17,24 GiB).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), transformer; detalles internos no disponibles en la informacion proporcionada |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), familia Qwen3.6 (tipo qwen35moe en llama.cpp) |
 | Parametros totales | 35.505.251.456 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 65.536 tokens (configuracion recomendada por el autor con `-c 65536`) |
-| Tipos de cuantizacion | GGUF híbrido: IQ4_XS base con expertos en Q3_K (gate/up) y Q4_K (down) |
-| Idiomas soportados | no disponible |
+| Parametros activos | Aproximadamente 3.000 millones (indicado por el sufijo A3B; cifra exacta no disponible) |
+| Longitud de contexto | Hasta 65.536 tokens en la configuracion recomendada por el autor (contexto nativo del modelo base no disponible) |
+| Tipos de cuantizacion | GGUF UD-IQ4_XS con expertos en K-quant: Q3_K para gate/up, Q4_K para down; KV cache q8_0 en la configuracion recomendada |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (archivo unico `Qwen3.6-35B-A3B-UD-IQ4_XS-q3k-q4kdown.gguf`, 18,51 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.6-35B-A3B, un transformer con mezcla de expertos de 35,5 mil millones de parámetros totales. No se dispone en la información proporcionada de detalles sobre el número de parámetros activos por token, el número de capas, la composición del dataset de entrenamiento, el número de tokens vistos ni si se aplicaron técnicas de RLHF o DPO.
+El modelo base Qwen3.6-35B-A3B emplea una arquitectura Mixture-of-Experts con 35.505 millones de parametros totales y aproximadamente 3.000 millones activos por token. Esta cuantizacion conserva intactos todos los tensores del archivo original de Unsloth salvo los expertos enrutados: `ffn_gate_exps` y `ffn_up_exps` pasan de IQ3_S a Q3_K, y `ffn_down_exps` a Q4_K. La cuantizacion se genero con calibracion imatrix (etiqueta `imatrix` en el repositorio).
 
-La innovación de esta variante es exclusivamente de cuantización: se reemplazan los tensores de expertos enrutados por K-quants para aprovechar los kernels AVX2 en CPU. El proceso se realizó en dos pasadas de `llama-quantize --allow-requantize` usando la importance matrix de Unsloth y listas completas de tipos por tensor. El autor también documenta el uso de decodificación especulativa MTP (Multi-Token Prediction) con 2 y 3 tokens, y de n-gram drafting, que elevan el rendimiento hasta 42 tok/s en decodificación y 75,8 tok/s en edición de código en el portátil de pruebas.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base utilizo RLHF, DPO u otras tecnicas de alineamiento. El autor documenta mediciones de calidad de la cuantizacion: frente al archivo original, la variante con K-quants presenta una divergencia KL de 0,046, un 92,5% de coincidencia en el token top-1 y una perplejidad de 4,049 frente a 4,053 del original, medidas con `llama-perplexity` sobre 16x512 tokens de codigo y prosa mezclados.
+
+La innovacion practica del archivo es el uso de decodificacion especulativa MTP (multi-token prediction) con 2-3 tokens de borrador y n-gram drafting, que eleva la velocidad de decodificacion de 31,1 a 42,0 tok/s sin alterar la salida. Tambien se documenta un parche no fusionado de llama.cpp (PR #34600) para balanceo de expertos en CPUs hibridas (P-cores y E-cores), con ganancias del 9% en escritura y del 12% en edicion de codigo.
 
 ## Capacidades
 
-- Generación de texto conversacional en formato chat (etiqueta `conversational` en el repositorio).
-- Razonamiento y escritura de código, según los benchmarks de velocidad del autor sobre tareas de edición de código.
-- Capacidad multimodal de visión: el modelo base soporta imágenes mediante un proyector `mmproj` separado (`Qwen3.6-35B-A3B-mmproj-F16.gguf`, 0,9 GB, disponible en el repositorio de Unsloth). El autor reporta 6/6 respuestas correctas en tres capturas de pantalla con `--image-max-tokens 512`.
-- Soporte de decodificación especulativa MTP y n-gram drafting en llama.cpp.
-- Compatibilidad con `--jinja` para plantillas de chat y tool calling (el flag está en la configuración recomendada; no se detalla el soporte de function calling en la información disponible).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo thinking: no disponible en la información proporcionada.
+- Generacion de texto conversacional y de proposito general (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento y generacion de codigo, con edicion de archivos de codigo documentada por el autor (hasta 60,9 tok/s en edicion de codigo con la configuracion recomendada).
+- Capacidad multimodal de vision mediante el proyector `Qwen3.6-35B-A3B-mmproj-F16.gguf` (0,9 GB, disponible en el repositorio de Unsloth): el autor verifico 6/6 respuestas correctas sobre 3 capturas de pantalla con `--image-max-tokens 512`, en 11-16 s por imagen.
+- Contexto largo: la configuracion recomendada soporta 64K tokens con KV cache q8_0 en 8 GB de VRAM.
+- Decodificacion especulativa MTP y n-gram drafting integrada en llama.cpp para acelerar la generacion.
+- Modo de pensamiento (thinking): no confirmado en la informacion disponible; el modelo base Qwen3.6 podria incluirlo, pero la model card no lo documenta.
+- Tool calling y function calling: no documentado en la informacion disponible.
+- Soporte de agentes multi-paso: no documentado explicitamente; la configuracion con dos slots (`-np 2 -kvu`) esta orientada a agentes de codigo con peticiones laterales.
 
 ## Casos de uso
 
-- Asistente de programación local en portátil con GPU de 8 GB: el modelo mantiene los expertos en RAM y el resto en GPU, permitiendo editar ficheros de código a 60 tok/s con MTP y n-gram drafting, sin depender de la nube.
-- Agente de código multi-turno con contexto largo: la configuración `-np 2 -kvu` con pool KV compartido permite que las peticiones laterales de un agente no expulsen la conversación principal de la caché (retorno en 0,4 s frente a 8,4 s).
-- Análisis de capturas de pantalla y documentos visuales: con el proyector `mmproj` y `--image-max-tokens 512` se procesan imágenes en 11-16 s, adecuado para revisión de UI o extracción de información de pantallazos.
-- Lectura y resumen de prompts largos: el modelo procesa prompts de 12K tokens a más de 1.200 tok/s con `-ub 3072` y KV en q8_0, útil para resumir documentación técnica o repositorios.
-- Servidor de inferencia local para equipos pequeños: con `-np 2` y KV compartido se atienden dos slots concurrentes en un portátil de 24 GB de RAM, suficiente para un equipo de desarrollo.
-- Evaluación e investigación de cuantizaciones MoE: el repositorio incluye scripts y listas de tipos por tensor que permiten reproducir y extender el proceso de cuantización selectiva.
-- Despliegue en entornos sin GPU dedicada: al mantener los expertos en CPU con `--n-cpu-moe`, el modelo puede ejecutarse en máquinas con CPU x86 moderna y RAM abundante, aunque el autor no reporta cifras para ese escenario.
+- Asistente de programacion en portatil con GPU de 8 GB: el modelo ejecuta edicion de codigo a 60,9 tok/s y escritura a 50,2 tok/s con la configuracion recomendada, gracias a mantener los expertos MoE en RAM y solo las capas densas y la KV cache en VRAM. Es adecuado para desarrolladores sin acceso a GPUs de datacenter.
+- Agentes de codigo con peticiones laterales: la configuracion `-np 2 -kvu` con dos slots compartiendo un pool de KV evita que las peticiones secundarias del agente expulsen la conversacion principal de la cache; el autor midio 0,4 s frente a 8,4 s al volver a la conversacion principal.
+- Procesamiento de documentos largos: con 64K tokens de contexto y lectura de prompts a 1.287 tok/s (con `-ub 3072` y q8_0 KV), el modelo puede analizar archivos extensos de codigo o documentacion en una sola pasada.
+- Analisis de capturas de pantalla y UI: con el proyector de vision y `--image-max-tokens 512`, el modelo responde preguntas sobre imagenes en 11-16 s, util para revision de interfaces o extraccion de informacion de capturas.
+- Servidor local de inferencia para equipos pequenos: llama-server con `--jinja` y dos slots permite servir a varios usuarios o procesos en un portatil con 24 GB de RAM, con throughput de lectura superior a 1.200 tok/s.
+- Evaluacion y experimentacion con cuantizaciones MoE: el repositorio documenta metodos de medicion (KL divergence, perplejidad, coincidencia top-1) que sirven de referencia para quien quiera comparar tecnicas de cuantizacion de expertos.
+- Prototipado de asistentes conversacionales multilingues: aunque los idiomas no estan documentados en la ficha, el modelo base Qwen3.6 esta orientado a uso general; conviene validar el rendimiento en espanol antes de produccion.
 
 ## Benchmarks y rendimiento
 
-El autor publica mediciones de velocidad y calidad en un portátil con RTX 4060 Laptop (8 GB), i7-13650HX (6P+8E), 24 GB DDR5-4800 y Windows 11, usando llama.cpp.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones de velocidad y calidad de cuantizacion en hardware concreto:
 
-| Variante | Decodificacion (tok/s) | KL vs original | Mismo top-1 | Perplejidad |
-|---|---|---|---|---|
-| Q3_K gate/up | 29,3 | 0,042 | 92,9 % | 4,050 vs 4,053 |
-| + Q4_K down (este fichero) | 31,1 | 0,046 | 92,5 % | 4,049 |
-| + MTP drafting (2 tokens) | 42,0 | igual | igual | igual |
+| Metrica | Valor |
+|---|---|
+| Decodificacion, archivo original (llama-bench tg128) | 21,3 / 18,0 tok/s |
+| Decodificacion, solo gate/up en Q3_K | 23,1 / 24,2 tok/s (aproximadamente +20%) |
+| Decodificacion, Q3_K gate/up + Q4_K down (este archivo) | 31,1 tok/s |
+| Decodificacion con MTP drafting (2 tokens) | 42,0 tok/s |
+| Divergencia KL frente al original | 0,046 |
+| Coincidencia token top-1 | 92,5% |
+| Perplejidad (16x512 tokens, codigo y prosa) | 4,049 frente a 4,053 del original |
 
-La perplejidad se midió con `llama-perplexity` sobre 16×512 tokens de código y prosa mezclados. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Rendimiento por tarea en portatil con RTX 4060 Laptop (8 GB), i7-13650HX, 24 GB DDR5-4800, contexto 64K:
 
-Rendimiento por pasos en el mismo portátil con 64K de contexto y una sesión de `llama-server`:
-
-| Paso | Escritura | Edicion de codigo | Lectura 12K |
+| Configuracion | Escritura | Edicion de codigo | Lectura 12K |
 |---|---|---|---|
-| Unsloth original, defaults | 26,4 tok/s | 26,6 tok/s | 376 tok/s |
-| + este fichero (K-quant experts) | 35,8 | 36,6 | 379 |
-| + MTP drafting (2 tokens) | 41,5 | 49,3 | 370 |
-| + `-ub 2048 -b 2048`, GPU sampling | 45,5 | 54,0 | 980 |
-| + CPU MoE balancing (PR #34600) | 49,5 | 60,4 | 970 |
-| + `-ub 3072 -b 3072`, q8_0 KV | 50,2 | 60,9 | 1.224 |
-| + MTP 3 tokens + n-gram | 44,5 | 75,8 | 1.200 |
-| + private memory (`--load-mode none`) | 50,8 | 74,5 | 1.287 |
+| Original de Unsloth, valores por defecto | 26,4 tok/s | 26,6 tok/s | 376 tok/s |
+| Este archivo (expertos K-quant) | 35,8 tok/s | 36,6 tok/s | 379 tok/s |
+| + MTP drafting (2 tokens) | 41,5 tok/s | 49,3 tok/s | 370 tok/s |
+| + `-ub 2048 -b 2048`, GPU sampling | 45,5 tok/s | 54,0 tok/s | 980 tok/s |
+| + balanceo CPU MoE (PR #34600) | 49,5 tok/s | 60,4 tok/s | 970 tok/s |
+| + `-ub 3072 -b 3072`, KV q8_0 | 50,2 tok/s | 60,9 tok/s | 1.224 tok/s |
+| + MTP 3 tokens + n-gram drafting | 44,5 tok/s | 75,8 tok/s | 1.200 tok/s |
+| + memoria privada (`--load-mode none`) | 50,8 tok/s | 74,5 tok/s | 1.287 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero GGUF ocupa 18,51 GB (17,24 GiB). Con `--n-cpu-moe 36` el autor lo ejecuta en una GPU de 8 GB manteniendo los expertos en RAM; el resto de capas y la caché KV en q8_0 a 64K caben en esos 8 GB.
-- RAM del sistema: el autor usa 24 GB DDR5-4800. Con `--cache-ram 0` evita el crash del servidor con el caché de prompts de 8 GB por defecto.
-- GPU recomendadas: RTX 4060 Laptop (8 GB) verificada por el autor. No hay datos para A100, H100 ni otras GPUs en la información disponible.
-- Cabe en GPU de consumo de 8 GB con offload de expertos a CPU; el modelo completo no cabe en ninguna GPU de consumo.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-bench`, `llama-perplexity`). No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 50,8 tok/s en escritura y 74,5 tok/s en edición de código con la configuración recomendada; lectura de 12K tokens a 1.287 tok/s. Imágenes: 11-16 s por captura con `--image-max-tokens 512`.
-- Nota de plataforma: en Windows es necesario `--load-mode none` para evitar page faults (25.000-48.000 por segundo) que ralentizan 3x el trabajo de expertos en CPU.
-- El parche de CPU MoE balancing (PR #34600 de llama.cpp) solo aplica a CPU híbridas (Intel 12.ª-14.ª gen y Core Ultra) y no está fusionado todavía.
+- VRAM estimada: 8 GB suficientes para el modelo con `-ngl 99 --n-cpu-moe 36`, 64K de contexto y KV cache q8_0; los expertos MoE residen en RAM del sistema. El archivo GGUF ocupa 18,51 GB.
+- RAM del sistema: 24 GB documentados por el autor; el proyector de vision anade 0,9 GB.
+- GPU recomendadas: RTX 4060 Laptop (8 GB) verificada por el autor; cualquier GPU con 8 GB o mas deberia funcionar con el mismo esquema de offload de expertos. El rendimiento escala con la VRAM disponible porque permite mas capas en GPU.
+- CPU: se recomienda CPU con AVX2 para los kernels K-quant; el autor usa un i7-13650HX (6P+8E). En CPUs hibridas, el parche PR #34600 de llama.cpp mejora el balanceo de expertos (no fusionado aun).
+- Cabe en GPU de consumo: si, en GPUs de 8 GB o mas con 24 GB de RAM. En Windows es necesario `--load-mode none` para evitar fallos de pagina que ralentizan el trabajo de expertos en CPU aproximadamente 3x.
+- Opciones de despliegue: llama.cpp (llama-server, llama-bench, llama-perplexity); LM Studio (el autor advierte que no tiene `--n-cpu-moe` por capas y sera mas lento). vLLM, TGI y Ollama no estan documentados para este archivo.
+- Latencia y throughput: 50,8 tok/s en escritura, 74,5 tok/s en edicion de codigo y 1.287 tok/s en lectura de prompts de 12K con la configuracion recomendada; 11-16 s por imagen en vision con 512 tokens de imagen.
+- Configuracion recomendada por el autor (8 GB GPU, 24 GB RAM): `llama-server -m Qwen3.6-35B-A3B-UD-IQ4_XS-q3k-q4kdown.gguf -ngl 99 --n-cpu-moe 36 -c 65536 -fa on -ctk q8_0 -ctv q8_0 -ub 3072 -b 3072 -np 2 -kvu --threads 14 --threads-batch 20 --jinja --load-mode none --backend-sampling --cache-ram 0 --spec-type draft-mtp,ngram-mod --spec-draft-n-max 3 --spec-ngram-mod-n-min 4 --spec-ngram-mod-n-max 16 --temp 0.6 --top-p 0.95 --top-k 20 --min-p 0.0`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| nanashix74/Qwen3.6-35B-A3B-UD-IQ4_XS-Kquant-experts-GGUF | 35,5B totales (MoE) | 65.536 | Apache 2.0 | Hugging Face, GGUF |
-| unsloth/Qwen3.6-35B-A3B-GGUF (UD-IQ4_XS) | 35,5B totales (MoE) | 65.536 | Apache 2.0 | Hugging Face, GGUF |
-| Qwen/Qwen3.6-35B-A3B (original) | 35,5B totales (MoE) | no disponible | Apache 2.0 | Hugging Face |
-
-La comparativa se limita al mismo modelo base en distintas cuantizaciones, ya que no se dispone de información sobre modelos alternativos de la misma categoría en la información proporcionada. Frente a la versión de Unsloth, esta variante es más rápida en CPU (26,4 a 35,8 tok/s en escritura) con una divergencia KL de 0,046 y perplejidad prácticamente idéntica (4,049 frente a 4,053).
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+|---|---|---|---|---|---|
+| Este archivo (nanashix74) | 35,5B totales, aprox. 3B activos | 64K en configuracion recomendada | GGUF Q3_K/Q4_K en expertos | Apache 2.0 | Optimizado para offload de expertos en CPU; 50,8 tok/s en escritura en RTX 4060 Laptop |
+| unsloth/Qwen3.6-35B-A3B-GGUF (UD-IQ4_XS original) | 35,5B totales, aprox. 3B activos | No disponible | GGUF IQ4_XS | Apache 2.0 | Referencia del autor; 26,4 tok/s en escritura en el mismo hardware, con expertos IQ lentos en CPU |
+| Qwen/Qwen3.6-35B-A3B (pesos originales) | 35,5B totales, aprox. 3B activos | No disponible | No disponible (pesos completos) | Apache 2.0 | Modelo base; requiere hardware de mayor capacidad para inferencia en precision completa |
 
 ## Limitaciones y advertencias
 
-- La cuantización introduce pérdida de calidad: 92,5 % de coincidencia en el top-1 token y KL de 0,046 frente al fichero original de Unsloth.
-- El rendimiento reportado depende de la configuración concreta de llama.cpp y de la CPU; en CPUs sin AVX2 o sin núcleos híbridos los valores pueden variar.
-- El parche de CPU MoE balancing (PR #34600) no está fusionado en llama.cpp; sin él, las cifras por encima de esa fila bajan aproximadamente un 9 % en escritura y un 12 % en edición de código.
-- En Windows, sin `--load-mode none`, el rendimiento de los expertos en CPU cae hasta 3x por page faults.
-- `--cache-ram 0` es necesario con 24 GB de RAM; el valor por defecto de 8 GB puede provocar un crash del servidor.
-- La visión requiere el proyector `mmproj` de Unsloth (0,9 GB) y `--no-mmproj-offload`, lo que añade carga a la CPU.
-- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni restricciones adicionales de la licencia Apache 2.0 más allá de las estándar.
-- El modelo base es de diciembre de 2026 según los metadatos del Hub; no se dispone de información sobre su entrenamiento o evaluación independiente.
+- La cuantizacion introduce perdida de calidad: divergencia KL de 0,046 y 92,5% de coincidencia en el token top-1 frente al archivo original; aceptable para uso general, pero conviene validar en tareas sensibles.
+- El rendimiento depende fuertemente de la CPU y la RAM: los expertos se ejecutan en CPU, por lo que una CPU sin AVX2 o con poca RAM degradara drasticamente la velocidad.
+- En Windows, el mapeo de memoria por defecto provoca fallos de pagina (25.000-48.000 por segundo) que ralentizan el trabajo de expertos aproximadamente 3x; es obligatorio usar `--load-mode none`.
+- El parche de balanceo para CPUs hibridas (PR #34600) no esta fusionado en llama.cpp; sin el, las cifras de rendimiento bajan aproximadamente un 9% en escritura y un 12% en edicion de codigo.
+- La cache de prompts por defecto de 8 GB en RAM (`--cache-ram`) puede hacer caer el servidor con 24 GB de RAM y un navegador abierto; el autor recomienda `--cache-ram 0`.
+- LM Studio no soporta `--n-cpu-moe` por capas, por lo que el rendimiento sera inferior al de llama-server.
+- Los idiomas soportados no estan documentados; no hay garantia de calidad en espanol sin evaluacion previa.
+- No hay datos publicados de benchmarks estandar ni de sesgos conocidos; el riesgo de alucinacion es el habitual en modelos de este tamano y no se ha caracterizado.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base Qwen3.6 deben verificarse en su repositorio original.
+- La cuantizacion es un trabajo de terceros (nanashix74) sin validacion independiente; las mediciones provienen del propio autor.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/nanashix74/Qwen3.6-35B-A3B-UD-IQ4_XS-Kquant-experts-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3.6-35B-A3B
-- Cuantización de referencia de Unsloth: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
-- Repositorio con scripts y listas de tipos: https://github.com/adixg/qwen_laptop_tuning
-- PR de llama.cpp para CPU MoE balancing: https://github.com/ggml-org/llama.cpp/pull/34600
-- Artículo del autor sobre el proceso: "A 35B Coding Model at 50+ Tokens/s on an 8 GB Laptop GPU" (enlace no disponible en la información proporcionada)
+- GGUF original de Unsloth: https://huggingface.co/unsloth/Qwen3.6-35B-A3B-GGUF
+- PR de llama.cpp para balanceo de expertos en CPUs hibridas: https://github.com/ggml-org/llama.cpp/pull/34600

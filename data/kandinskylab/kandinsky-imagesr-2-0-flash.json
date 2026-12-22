@@ -26,9 +26,9 @@
     "diffusers:KandinskyImageSRPipeline",
     "region:us"
   ],
-  "likes": 25,
+  "likes": 26,
   "downloads_30d": 559,
-  "trending_score": 24,
+  "trending_score": 25,
   "parameters": 2030654528,
   "parameters_human": "2.03B",
   "storage_bytes": 4273325831,

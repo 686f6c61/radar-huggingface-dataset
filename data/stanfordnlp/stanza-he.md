@@ -2,85 +2,89 @@
 
 ## Resumen
 
-Stanza-he es el paquete de modelos lingüísticos de Stanza para hebreo (código ISO `he`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas para el análisis lingüístico de texto en crudo que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, pasando por el etiquetado morfosintáctico y la lematización. Este repositorio concreto contiene los pesos del pipeline entrenado para hebreo, empaquetados con la librería `stanza` y publicados con el tag `token-classification`.
+Stanza para hebreo (`stanfordnlp/stanza-he`) es el paquete de modelos de procesamiento del lenguaje natural del proyecto Stanza del grupo Stanford NLP, especializado en el análisis lingüístico del hebreo. No es un modelo generativo, sino una colección de modelos de etiquetado de tokens y análisis sintáctico que cubre la cadena clásica de NLP: tokenización, segmentación de frases, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas (NER).
 
-El modelo resuelve la tarea de anotación lingüística completa sobre texto hebreo: segmentación de oraciones y tokens, asignación de etiquetas POS y rasgos morfológicos, lematización, análisis de dependencias y reconocimiento de entidades. Es relevante para quien necesite procesar hebreo con un pipeline preentrenado y mantenido, sin tener que entrenar modelos propios, y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial.
+El paquete se publica bajo la librería `stanza` (versión de modelo 1.16.0) y se distribuye con pesos entrenados específicamente para hebreo, un idioma con escritura sin vocales y morfología rica que plantea retos particulares de segmentación y análisis. Su relevancia actual radica en que ofrece una alternativa de código abierto (licencia Apache 2.0) y mantenida activamente para pipelines de análisis lingüístico en producción, sin depender de APIs propietarias.
 
-La versión publicada corresponde a Stanza 1.16.0 (tag `v1.16.0`), con un tamaño de repositorio de 18,4 GB, lo que refleja que incluye varios modelos neuronales (tokenizador, etiquetador, lematizador, parser y NER) más embeddings asociados. La model card es generada automáticamente por el script `hugging_stanza.py` y no detalla arquitecturas ni hiperparámetros concretos.
+El repositorio ocupa 21,0 GB, un tamaño que refleja que agrupa múltiples componentes (varios modelos y recursos) en un único paquete, no un único checkpoint. La información disponible no detalla la arquitectura interna ni el número de parámetros de cada componente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (pipeline Stanza basado en redes neuronales; la model card no especifica la arquitectura interna) |
+| Arquitectura | no disponible (paquete de modelos de etiquetado de tokens y análisis sintáctico de Stanza) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es un modelo MoE) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | hebreo (he) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (pesos gestionados por la libreria `stanza`; el repo no documenta safetensors ni GGUF) |
+| Formato de pesos | formato nativo de Stanza (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del pipeline. Stanza, como framework, emplea habitualmente redes neuronales recurrentes y basadas en grafos para las distintas tareas del pipeline (tokenización, POS, lematización, dependencias y NER), pero esta información no se detalla en el repositorio de `stanza-he`. Tampoco se especifican el volumen de tokens de entrenamiento, la composición del corpus hebreo utilizado ni si se aplicaron técnicas de RLHF o DPO, algo esperable en un modelo de análisis lingüístico y no de generación.
+La información disponible no describe la arquitectura interna de los componentes del paquete. Por la naturaleza del proyecto Stanza y la tarea declarada (`token-classification`), se trata de modelos de análisis lingüístico entrenados para tokenización, POS, dependencias y NER, pero no se detallan el tipo de red, el número de capas, los datos de entrenamiento ni si hubo ajuste con RLHF o DPO.
 
-El repositorio se etiqueta como versión 1.16.0 y fue generado automáticamente mediante `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se documentan innovaciones técnicas específicas para este paquete.
+La model card indica únicamente que el paquete corresponde a la versión de modelo 1.16.0 (etiquetada `v1.16.0` en el repositorio) y que la tarjeta y el repositorio se generaron automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, con última actualización el 20 de diciembre de 2026. No se proporcionan innovaciones técnicas específicas ni detalles del dataset.
 
 ## Capacidades
 
-- Tokenización y segmentación de oraciones en hebreo.
-- Etiquetado morfosintáctico (POS) y rasgos morfológicos.
-- Lematización de tokens hebreos.
-- Análisis de dependencias sintácticas.
-- Reconocimiento de entidades nombradas (NER).
-- Procesamiento de texto en crudo de extremo a extremo mediante la librería Stanza.
-- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento explícito.
+- Tokenización y segmentación de frases en hebreo.
+- Lematización y etiquetado morfosintáctico (POS) para hebreo.
+- Análisis sintáctico de dependencias.
+- Reconocimiento de entidades nombradas (NER) en hebreo.
+- Integración con la librería Stanza para pipelines de análisis lingüístico.
+- Procesamiento por lotes sobre texto sin procesar.
+- No es un modelo generativo: no produce texto libre ni razonamiento conversacional.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: limitadas al hebreo en este paquete.
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Análisis lingüístico de corpus hebreos: permite anotar automáticamente textos con POS, lemas y dependencias para investigación lingüística o construcción de corpus anotados.
-- Extracción de entidades en documentos hebreos: el componente NER facilita identificar personas, organizaciones y lugares en noticias o informes.
-- Preprocesamiento para pipelines de NLP en hebreo: la tokenización y lematización sirven como paso previo para búsqueda, indexación o clasificación de documentos.
-- Normalización y enriquecimiento de textos legales o administrativos en hebreo: la lematización y el etiquetado morfológico ayudan a estructurar documentos.
-- Análisis de sentimiento o topic modeling sobre redes sociales en hebreo: el pipeline aporta la base lingüística necesaria antes de aplicar modelos de clasificación.
-- Construcción de asistentes de búsqueda en hebreo: la segmentación y el análisis de dependencias mejoran la coincidencia entre consultas y documentos.
-- Docencia y evaluación de herramientas de NLP para hebreo: sirve como referencia para comparar con otros analizadores morfosintácticos.
+- Análisis lingüístico de corpus en hebreo: procesar grandes colecciones de texto para obtener tokenización, POS y dependencias, útil en investigación lingüística y humanidades digitales.
+- Extracción de entidades nombradas en documentos hebreos: identificar personas, organizaciones y lugares en noticias o informes para alimentar bases de conocimiento.
+- Preprocesamiento para búsqueda y recuperación: lematizar y analizar sintácticamente consultas y documentos en hebreo para mejorar la indexación y el emparejamiento.
+- Normalización de texto para pipelines de NLP: segmentar y anotar texto hebreo antes de alimentar modelos posteriores de clasificación o resumen.
+- Análisis de opiniones y minería de texto: obtener POS y dependencias para extraer sujetos, objetos y modificadores en reseñas o redes sociales en hebreo.
+- Construcción de datasets anotados: generar anotaciones automáticas de POS, dependencias y NER que luego se revisan manualmente para entrenar otros modelos.
+- Integración en aplicaciones de procesamiento documental: analizar contratos, formularios o correos en hebreo para extraer estructura y entidades.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño del repo (18,4 GB) incluye todos los componentes del pipeline, pero no se desglosa el consumo en memoria.
+- VRAM estimada para inferencia: no disponible en la información proporcionada.
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería oficial es `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: la librería Stanza (instalación vía Python); no se detallan opciones como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponible.
+- Nota: el repositorio ocupa 21,0 GB, lo que implica requisitos de almacenamiento considerables para descargar el paquete completo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| stanfordnlp/stanza-he | Hebreo | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Hugging Face, librería Stanza |
-| Otros paquetes Stanza por idioma (p. ej. stanza-es, stanza-ar) | Distintos idiomas | Mismo pipeline | Apache 2.0 | Hugging Face |
-| No disponible | — | — | — | — |
+No se dispone de datos de modelos comparables en la información proporcionada.
 
-No se dispone de información sobre alternativas específicas para hebreo en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-he | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos ni evaluación de sesgos para hebreo.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí posible en errores de etiquetado o entidades mal clasificadas.
-- El modelo está entrenado únicamente para hebreo; no cubre otros idiomas.
-- No se especifican limitaciones de longitud de contexto; el rendimiento puede degradarse en documentos muy largos.
-- Licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias de la librería Stanza y los corpus de entrenamiento subyacentes.
-- La model card es automática y carece de detalles sobre datos de entrenamiento, métricas y arquitectura, lo que dificulta evaluar su calidad de forma independiente.
+- Sesgos conocidos: no se documentan en la información disponible.
+- Riesgo de alucinación: no aplica en el mismo sentido que en modelos generativos, pero los etiquetados y análisis pueden contener errores en texto ambiguo o ruidoso.
+- Limitaciones de contexto o idioma: el paquete está entrenado exclusivamente para hebreo; no cubre otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar los términos completos.
+- Caveats para producción: el tamaño del repositorio (21,0 GB) exige planificar almacenamiento y descarga; la información sobre latencia, precisión y requisitos de hardware no está disponible, por lo que debe validarse en el entorno de despliegue.
+- No es un modelo generativo: no debe usarse para generación de texto ni conversación.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-he
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models

@@ -1,0 +1,41 @@
+{
+  "schema": 2,
+  "id": "didodo11/SuperT32",
+  "slug": "didodo11-supert32",
+  "author": "didodo11",
+  "url": "https://huggingface.co/didodo11/SuperT32",
+  "created_at": "2026-12-22T07:13:17.000Z",
+  "updated_at": "2026-12-22T07:13:18.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "onnx",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 404748185,
+  "storage_human": "405 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

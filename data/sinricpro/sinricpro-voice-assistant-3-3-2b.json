@@ -1,0 +1,62 @@
+{
+  "schema": 2,
+  "id": "sinricpro/sinricpro-voice-assistant-3.3-2b",
+  "slug": "sinricpro-sinricpro-voice-assistant-3-3-2b",
+  "author": "sinricpro",
+  "url": "https://huggingface.co/sinricpro/sinricpro-voice-assistant-3.3-2b",
+  "created_at": "2026-12-21T14:08:54.000Z",
+  "updated_at": "2026-12-22T09:50:02.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "any-to-any",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "lfm3_audio",
+    "automatic-speech-recognition",
+    "smart-home",
+    "voice-assistant",
+    "tool-calling",
+    "audio",
+    "speech",
+    "custom_code",
+    "any-to-any",
+    "en",
+    "base_model:LiquidAI/LFM3-Audio-2B",
+    "base_model:finetune:LiquidAI/LFM3-Audio-2B",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 21,
+  "trending_score": 0,
+  "parameters": 1977548032,
+  "parameters_human": "1.98B",
+  "storage_bytes": 4120210358,
+  "storage_human": "4.1 GB",
+  "context_length": null,
+  "base_model": "LiquidAI/LFM3-Audio-2B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Gen AI | Best Buy Case Study | | Accenture",
+      "url": "https://www.accenture.com/en/case-studies/ai-data/best-buy-humanizes-customer-experience-genai",
+      "snippet": "The virtual assistant connects them to one of Best Buy’s thousands of care agents who are also equipped with gen AI tools to solve …Read more"
+    }
+  ]
+}

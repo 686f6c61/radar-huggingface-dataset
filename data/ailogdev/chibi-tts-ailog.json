@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "AILogDev/chibi-tts-ailog",
+  "slug": "ailogdev-chibi-tts-ailog",
+  "author": "AILogDev",
+  "url": "https://huggingface.co/AILogDev/chibi-tts-ailog",
+  "created_at": "2026-12-21T11:00:52.000Z",
+  "updated_at": "2026-12-21T12:59:36.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "safetensors",
+    "text-to-speech",
+    "distillation",
+    "esp32",
+    "ja",
+    "base_model:simulacra-inc/chibi-tts",
+    "base_model:finetune:simulacra-inc/chibi-tts",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 30,
+  "trending_score": 0,
+  "parameters": 4532683,
+  "parameters_human": "4.5M",
+  "storage_bytes": 18524460,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": "simulacra-inc/chibi-tts",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

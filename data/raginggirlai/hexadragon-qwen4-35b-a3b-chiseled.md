@@ -2,104 +2,102 @@
 
 ## Resumen
 
-HexaDragon Qwen4-35B-A3B Chiseled es un paquete derivado y cuantizado del modelo WarCollarIndustries/Qwen4-35B-A3B-Chiseled, publicado por RagingGirlAI bajo la serie HexaDragon. No es un modelo entrenado desde cero, sino una build orientada a hardware concreto: inferencia local en plataformas Snapdragon ARM64 con 32 GB de RAM. Emplea una arquitectura `qwen4exp` de tipo mixture-of-experts (MoE) con 40 capas principales y 256 expertos enrutados, de los cuales se activan 8 por token, lo que da lugar a la denominacion "A3B" (aproximadamente 3B de parametros activos sobre un total de 35B).
+hexadragon-qwen4-35b-a3b-chiseled es una distribucion GGUF cuantizada del modelo WarCollarIndustries/Qwen4-35B-A3B-Chiseled, publicada por RagingGirlAI dentro de la serie HexaDragon. Se trata de una build derivada orientada a inferencia local en plataformas Snapdragon (ARM64) con memoria limitada, probada sobre un Lenovo IdeaCentre Mini 01Q8X10 con 32 GB de RAM. El modelo es un Mixture-of-Experts de 35B parametros totales y aproximadamente 3B activos (segun el sufijo A3B), con capacidad de vision (pipeline image-text-to-text) y prediccion multi-token (MTP).
 
-El paquete anade una receta de cuantizacion explicita (Q4_K para los expertos enrutados, Q8_0 para el resto de matrices elegibles, IQ4_NL para la tabla n-gram externa), sidecars externos para MTP (multi-token prediction) y n-gram, y un proyector de vision separado en Q8_0. Incluye manifiestos de tensores reproducibles y mediciones de rendimiento especificas del hardware objetivo (Lenovo IdeaCentre Mini 01Q8X10 con Snapdragon X1-26-100).
+La particularidad de este paquete es su diseno en componentes externos: no es un GGUF monolitico, sino que requiere cargar el modelo principal junto con un n-gram externo en IQ4_NL, un sidecar MTP y un proyector de vision Q8_0. El autor reporta 758 tok/s de prefill y 37,0 tok/s de generacion a 1.024 tokens de prompt en ARM64 bajo Omarchy Linux, con un pico de 24,1 GiB de RAM y soporte de la ventana completa de 131.072 tokens en una maquina de 32 GB.
 
-Su relevancia radica en que demuestra una via practica para ejecutar un MoE multimodal de 35B en un mini-PC ARM64 de 32 GB, con throughput de generacion de 33-38 tok/s y prefill de 595-764 tok/s segun contexto. La licencia es Apache 2.0 y los idiomas declarados son ingles y chino.
+Su relevancia actual radica en demostrar que un MoE de 35B puede ejecutarse de forma interactiva en hardware de consumo ARM64 sin GPU dedicada, a costa de depender de un motor propietario (HexaDragon Lite) que no esta publicamente distribuido.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `qwen4exp` (transformer MoE, 40 capas principales, 256 expertos enrutados, 8 activos por token) |
-| Parametros totales | 35B (denominacion del modelo; cifra exacta no disponible) |
-| Parametros activos | ~3B (denominacion "A3B"; cifra exacta no disponible) |
-| Longitud de contexto | No disponible en la informacion proporcionada (mediciones hasta 16k; 32k y 64k pendientes) |
-| Tipos de cuantizacion | Q4_K (expertos enrutados), Q8_0 (matrices elegibles y proyector de vision), IQ4_NL (n-gram externo), Q4_K o Q8_0 (MTP), BF16/F32/F16 preservados en tensores no aptos |
+| Arquitectura | Mixture-of-Experts (MoE), transformer con prediccion multi-token (MTP/NextN) y proyector de vision |
+| Parametros totales | 20.480.458.752 (metadatos del Hub); el nombre comercial indica 35B-A3B |
+| Parametros activos | Aproximadamente 3B (segun el sufijo A3B del nombre; no confirmado en la model card) |
+| Longitud de contexto | 131.072 tokens |
+| Tipos de cuantizacion | Q4_K (expertos enrutados), Q8_0 (matrices restantes y proyector de vision), IQ4_NL (n-gram externo) |
 | Idiomas soportados | Ingles (en), chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (GGML), con sidecars externos para n-gram y MTP, y proyector de vision separado |
-| Pipeline | image-text-to-text (multimodal vision-lenguaje) |
-| Modelo base | WarCollarIndustries/Qwen4-35B-A3B-Chiseled |
+| Formato de pesos | GGUF/GGML, dividido en multiples ficheros con componentes externos |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es `qwen4exp`, un transformer de tipo mixture-of-experts con 40 capas principales y 256 expertos enrutados, de los que se activan 8 por token. Los 120 tensores de expertos enrutados se cuantizan integramente en Q4_K, mientras que el resto de matrices elegibles pasan a Q8_0. El paquete preserva las excepciones conservadoras de precision de GGML: 20 matrices indexadoras pequenas en BF16 (unos 26 MB en total), dos matrices indexadoras BF16 por cada sidecar MTP (unos 2,6 MB), tensores de router en F32, convoluciones pequenas, un tensor `ple_conv1d` en F16 y tensores de vision y embeddings posicionales incompatibles con la representacion objetivo. Ningun tensor cuantizado a menor bit se ha reescalado a mayor precision para producir el paquete.
+El modelo base es un Mixture-of-Experts de la familia Qwen4, con ruteo de expertos y una cabeza de prediccion multi-token (MTP/NextN) que permite decodificacion especulativa. La build HexaDragon mantiene los pesos de embedding y de salida (`token_embd.weight` y `output.weight`) dentro del GGUF principal, pero externaliza tres componentes: un n-gram en IQ4_NL de 11,5 GB que se lee bajo demanda desde SSD, un sidecar MTP (1,07 GB en Q4_K o 2,01 GB en Q8_0, nunca ambos) y un proyector de vision Q8_0 de 614 MB.
 
-El componente n-gram (`per_layer_token_embd.weight`) se externaliza en un sidecar IQ4_NL pensado para leerse bajo demanda desde SSD. El bloque NextN/MTP se externaliza tambien en sidecars separados (Q4_K o Q8_0). La vision se sirve mediante un proyector `mmproj` independiente en Q8_0. `output.weight` y `token_embd.weight` permanecen en el modelo principal. No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, ni sobre si hubo RLHF, DPO u otras tecnicas de alineamiento; esos datos corresponden al modelo base y no se duplican en esta model card.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card tampoco detalla innovaciones de atencion ni variantes de arquitectura mas alla del MTP y el uso de n-gram externo para acelerar la decodificacion.
 
 ## Capacidades
 
 - Generacion de texto y razonamiento en ingles y chino.
-- Capacidades multimodales de vision-lenguaje (pipeline image-text-to-text) mediante el proyector Q8_0 incluido en el paquete.
-- Multi-token prediction (MTP) mediante bloque NextN externo, con dos variantes de precision (Q4_K y Q8_0).
-- Decodificacion asistida por n-gram externo IQ4_NL, cargado bajo demanda desde SSD.
-- Inferencia local en ARM64 (Snapdragon) con soporte de NPU Hexagon v73, GPU Adreno X1-45 y CPU Oryon.
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo de razonamiento con etiquetas think.
+- Procesamiento de imagen y texto (pipeline image-text-to-text) mediante el proyector de vision Q8_0 separado.
+- Prediccion multi-token (MTP/NextN) para decodificacion especulativa, con sidecar externo.
+- Aceleracion mediante n-gram externo IQ4_NL leido bajo demanda desde SSD.
+- Inferencia local en ARM64 sobre Snapdragon (probado en Snapdragon X1-26-100 con NPU Hexagon v73 y GPU Adreno X1-45).
+- Soporte de contexto largo de hasta 131.072 tokens.
+- Compatibilidad con API estilo OpenAI (`/v1/chat/completions`) a traves del servidor HexaDragon Lite.
+- No se documenta soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local multimodal en mini-PC ARM64: el paquete esta calibrado para 32 GB de RAM en Snapdragon, con vision incluida y throughput de 33-38 tok/s, lo que permite conversaciones interactivas con imagenes en escritorio sin depender de la nube.
-- Analisis de documentos e imagenes en entornos sin conexion: el pipeline image-text-to-text y el contexto medido hasta 16k tokens (con 32k y 64k pendientes) permiten procesar capturas, diagramas o paginas escaneadas localmente.
-- Generacion de codigo asistida en estaciones de trabajo ARM64: con prefill de 595-764 tok/s y generacion de 33-38 tok/s, es viable en editores y terminales para autocompletado y explicacion de fragmentos.
-- Prototipado de agentes con MTP: el bloque NextN externo acelera la generacion especulativa, util para tareas de varios pasos donde la latencia por token es critica.
-- Investigacion sobre cuantizacion MoE: los manifiestos de tensores reproducibles y la separacion de sidecars permiten estudiar el impacto de Q4_K en expertos frente a Q8_0 en el resto de matrices.
-- Despliegue en portatiles Snapdragon X Elite o X Plus con 32 GB: el paquete apunta a Surface Pro 11, Surface Laptop 7 y ThinkPad T14s Gen 6, aunque estos equipos no estan validados oficialmente.
-- Evaluacion comparativa de runtimes en ARM64: las mediciones de prefill y generacion por contexto sirven como referencia para validar backends compatibles con sidecars externos.
+- Asistente de programacion local: la model card documenta una sesion real con el agente Pi que genero 59.345 tokens de salida en 23 respuestas a 27,16 tok/s efectivos, con contexto final de 80.747 tokens. Es adecuado por su ventana de 131.072 tokens y su rendimiento sostenido en ARM64.
+- Generacion de codigo en equipos sin GPU dedicada: con 37 tok/s de generacion y 24 GiB de RAM pico, puede ejecutarse en un mini PC Snapdragon para tareas de autocompletado y refactorizacion.
+- Analisis de imagenes en local: el proyector de vision Q8_0 permite describir capturas, diagramas o renders sin enviar datos a la nube, util en entornos con requisitos de privacidad.
+- Procesamiento de documentos largos en ingles o chino: la ventana completa de 131.072 tokens funciona en 32 GB de RAM, lo que permite resumir o consultar contratos, informes o bases de codigo extensas.
+- Prototipado de agentes con contexto persistente: la sesion documentada de 80.747 tokens muestra viabilidad para flujos multi-turno largos, aunque el soporte de tool calling no esta confirmado.
+- Inferencia on-device en entornos ARM64: adecuado para despliegues en dispositivos Snapdragon donde no se quiere depender de servicios externos, con la salvedad de requerir el motor HexaDragon Lite.
+- Evaluacion comparativa de cuantizaciones MoE: el paquete separa expertos en Q4_K, matrices en Q8_0 y n-gram en IQ4_NL, lo que sirve como referencia para estudiar el impacto de esquemas de cuantizacion mixtos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card remite al modelo base para evaluaciones de calidad FP16/BF16, razonamiento, precision, comportamiento de rechazo, factualidad y KLD/top-1 de cuantizacion.
+Rendimiento medido por el autor en Omarchy Linux (ARM64) sobre Lenovo IdeaCentre Mini 01Q8X10 (Snapdragon X1-26-100, 8 nucleos Oryon, 32 GB RAM):
 
-Si se publican mediciones de runtime en el hardware objetivo (Lenovo IdeaCentre Mini 01Q8X10, Snapdragon X1-26-100, 32 GB RAM, Omarchy Linux ARM64, build release, Q4_K-MTP y proyector Q8_0 cargados, prompts `perlfunc.pod`, 128 tokens de salida):
+| Prompt (tokens) | Prefill (tok/s) | TTFT (s) | Generacion (tok/s) | Siguiente mensaje 128 tok (s) | Siguiente mensaje 2.048 tok (s) | RAM pico (GiB) |
+|---:|---:|---:|---:|---:|---:|---:|
+| 512 | 670 | 0,8 | 37,5 | 0,32 | 3,0 | 24,2 |
+| 1.024 | 758 | 1,4 | 37,0 | 0,32 | 2,8 | 24,1 |
+| 2.048 | 799 | 2,6 | 34,8 | 0,35 | 2,9 | 24,2 |
+| 4.096 | 754 | 5,4 | 35,0 | 0,36 | 3,2 | 24,2 |
+| 8.192 | 676 | 12,1 | 34,9 | 0,39 | 3,6 | 25,4 |
+| 16.384 | 604 | 27,1 | 33,6 | 0,57 | 6,6 | 25,5 |
+| 32.768 | 411 | 80 | 33,6 | 0,6 | no disponible | no disponible |
 
-| Contexto | Tokens de prompt reales | Prefill mediana (tok/s) | Generacion mediana (tok/s) | Ejecuciones |
-|---:|---:|---:|---:|---:|
-| 1k | 1.024 | 756,5 | 37,7 | 16 cada una |
-| 4k | 3.648 | 764,0 | pendiente | 2 |
-| 8k | 8.300 | 677,5 | 33,0 | 2 cada una |
-| 16k | 16.000 | 595,0 | 34,2 | 3 cada una |
-| 32k | pendiente | pendiente | pendiente | pendiente |
-| 64k | pendiente | pendiente | pendiente | pendiente |
-
-Las muestras en 4k, 8k y 16k son pequenas y deben interpretarse con cautela. No se aplica seleccion best-of.
+No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el perfil objetivo declara 32 GB de RAM en Snapdragon ARM64; el uso residente real depende del runtime, la cache de paginas, la longitud de contexto, la variante MTP cargada y los buffers del acelerador. Cifra exacta de VRAM no disponible.
-- GPU recomendadas: no se documentan GPU dedicadas; el perfil validado es Snapdragon X1-26-100 con GPU Adreno X1-45, NPU Hexagon v73 y 8 nucleos Oryon.
-- Sistemas potencialmente compatibles (no validados): Surface Pro 11, Surface Laptop 7, ThinkPad T14s Gen 6 con Snapdragon X Elite o X Plus y 32 GB o mas de RAM.
-- Almacenamiento: SSD obligatorio para el sidecar n-gram externo IQ4_NL.
-- Opciones de despliegue: runtime ARM64 que soporte explicitamente el layout de sidecars externos (n-gram y MTP). No se afirma compatibilidad con un loader estandar de `llama.cpp` sin modificar. vLLM, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput: prefill de 595-764 tok/s y generacion de 33-38 tok/s en el perfil validado, segun contexto.
+- VRAM/RAM estimada: aproximadamente 24,1 GiB de pico con prompt de 1.024 tokens; 25,5 GiB con 16.384 tokens. El repositorio completo ocupa 36,6 GB.
+- Componentes en disco: modelo principal 21,2 GB, n-gram IQ4_NL 11,5 GB, MTP Q4_K 1,07 GB (o Q8_0 2,01 GB), proyector de vision 614 MB.
+- GPU recomendadas: no se documentan; el caso medido usa CPU ARM64 con NPU Hexagon v73 y GPU Adreno X1-45 sin aceleracion dedicada reportada.
+- Cabe en consumer hardware: si, en un mini PC Snapdragon con 32 GB de RAM; no hay datos para GPUs de consumo x86.
+- Opciones de despliegue: exclusivamente HexaDragon Lite (motor propietario, no distribuido publicamente). No se declara compatibilidad con llama.cpp estandar, Ollama, vLLM ni TGI.
+- Latencia y throughput: 37,0 tok/s de generacion y 758 tok/s de prefill a 1.024 tokens; TTFT de 1,4 s.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el unico modelo directamente relacionado es su base:
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| HexaDragon Qwen4-35B-A3B Chiseled (este paquete) | 35B totales / ~3B activos | No disponible (medido hasta 16k) | Apache 2.0 | GGUF con sidecars externos | Hugging Face, 0 descargas, 0 likes |
-| WarCollarIndustries/Qwen4-35B-A3B-Chiseled (base) | 35B totales / ~3B activos | No disponible | Apache 2.0 (segun este paquete) | No disponible | Hugging Face |
+| hexadragon-qwen4-35b-a3b-chiseled | 20,48B en metadatos (nombre 35B-A3B) | 131.072 | Apache 2.0 | Pesos publicos; motor no publico | Build ARM64 con componentes externos |
+| WarCollarIndustries/Qwen4-35B-A3B-Chiseled | No disponible | No disponible | No disponible | Modelo base en el Hub | Base sin cuantizar de este paquete |
+| Alternativas MoE de ~30B con ~3B activos | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparables en la informacion |
 
-No se han identificado en la informacion disponible alternativas de la misma categoria (MoE multimodal de ~35B orientado a ARM64) con datos verificables.
+No se dispone de informacion suficiente para una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un derivado cuantizado del modelo base, hereda los del modelo base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad en esta model card; se remite al modelo base.
-- Cobertura idiomatica limitada a ingles y chino; no se declara soporte de castellano.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar el archivo LICENSE y las condiciones del modelo base.
-- Compatibilidad de runtime: requiere un loader que soporte sidecars externos; no se garantiza funcionamiento con `llama.cpp` estandar sin modificar.
-- Carga de sidecars: debe cargarse el modelo principal junto con el n-gram externo y exactamente un sidecar MTP (nunca los dos). El Q4_K-MTP es el punto de partida recomendado para 32 GB; el Q8_0-MTP solo si el presupuesto de memoria lo permite.
-- Vision: el proyector Q8_0 es obligatorio para uso multimodal; la vision no se elimina para ahorrar memoria.
-- Mediciones con muestras pequenas en 4k, 8k y 16k; 32k y 64k pendientes. Los sistemas Snapdragon alternativos no estan validados y pueden variar por generacion de NPU, firmware, kernels y backend.
-- El paquete es la variante "standard", no la variante "All Possible".
-- Modelo con 0 descargas y 0 likes en el momento de la consulta; madurez y soporte comunitario no verificables.
+- Dependencia critica de HexaDragon Lite, un motor no distribuido publicamente: sin el, el paquete no es cargable en llama.cpp estandar ni en otros runners GGUF.
+- Los cuatro componentes (modelo principal, n-gram, un unico MTP y proyector de vision) deben cargarse juntos; no se deben cargar ambos ficheros MTP.
+- El n-gram de 11,5 GB se lee bajo demanda desde SSD, por lo que el rendimiento depende de la velocidad del almacenamiento.
+- Solo se soportan ingles y chino; no hay datos de rendimiento en castellano.
+- No se han publicado benchmarks academicos, por lo que la calidad del modelo no esta verificada de forma independiente.
+- Riesgo de alucinacion no cuantificado; no hay informacion sobre sesgos.
+- La licencia Apache 2.0 permite uso comercial de los pesos, pero la dependencia de un motor propietario puede condicionar el despliegue en produccion.
+- El modelo base es una variante derivada de Qwen4; no se detalla el proceso de entrenamiento ni posibles modificaciones respecto al original.
+- Los datos de rendimiento son preliminares (19 de diciembre de 2026) y provienen unicamente del autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/RagingGirlAI/hexadragon-qwen4-35b-a3b-chiseled
 - Modelo base: https://huggingface.co/WarCollarIndustries/Qwen4-35B-A3B-Chiseled
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion proporcionada.
+- Motor HexaDragon Lite: no disponible publicamente (sin repositorio ni descarga)
+- Paper, blog o demo adicionales: no disponible

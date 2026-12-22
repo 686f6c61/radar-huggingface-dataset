@@ -2,97 +2,101 @@
 
 ## Resumen
 
-VoxLock-GGUF es la version cuantizada en formato GGUF del modelo VoxLock (originalmente `TSE_BSRNN`, desarrollado por arbazsiddiqui), una red neuronal recurrente con band-split causal de 24 ms disenada para extraccion de hablante objetivo (target-speaker extraction, TSE). Su funcion es aislar una voz concreta, previamente enrolada mediante una referencia de audio, cuando hay otras voces, television o audio de fondo compitiendo en la misma grabacion. El modelo original tiene 23.482.650 parametros y se distribuye bajo licencia Apache-2.0.
+VoxLock-GGUF es la conversión a formato GGUF del modelo de extracción de hablante objetivo (target speaker extraction, TSE) VoxLock, desarrollado originalmente por arbazsiddiqui y empaquetado por ArifiLabs para su uso con el runtime nativo llama-voice.cpp. El modelo aísla la voz de un hablante concreto (previamente enrolado mediante una muestra de referencia) dentro de una grabación con voces superpuestas o audio de televisión, resolviendo el problema de la separación de fuentes en condiciones de solapamiento real.
 
-La aportacion de ArifiLabs en este repositorio es el empaquetado en GGUF (variantes F16 y Q8_0) junto con un runtime nativo en C++20 integrado en el proyecto `llama-voice.cpp`. El objetivo es ejecutar la separacion de voz enteramente en CPU, sin VRAM de GPU, con velocidades de 3,63x a 4,13x en tiempo real y una mejora de +10,8 dB en SI-SDR. Ademas, se integra con el modo `--wake-voxlock auto` para que los turnos de un solo hablante no paguen sobrecoste computacional.
+La arquitectura subyacente es TSE_BSRNN, una red RNN con band-split causal de 24 ms de latencia, con aproximadamente 23,5 millones de parámetros. El paquete GGUF incluye dos cuantizaciones: F16 (47,0 MiB) y Q8_0 (27,0 MiB, recomendada por el autor). Todo el cómputo se ejecuta en CPU sin consumo de VRAM, lo que lo hace adecuado para despliegues en dispositivos sin GPU.
 
-Es relevante ahora porque demuestra que un modelo de separacion de voz orientado a produccion puede desplegarse en entornos sin GPU (dispositivos embebidos, portatiles, servidores ligeros) con un binario C++ y pesos de apenas 27 MiB, lo que facilita su inclusion en pipelines de ASR y asistentes de voz locales.
+Su relevancia actual radica en que ofrece una solución de separación de voz en tiempo real (3,63x a 4,13x tiempo real en CPU) con integración directa en un runtime C++20 sin dependencias de Python, orientada a pipelines de reconocimiento de voz donde el solapamiento de hablantes degrada gravemente la precisión.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Band-split RNN causal (TSE_BSRNN), latencia de 24 ms |
+| Arquitectura | TSE_BSRNN (band-split RNN causal, 24 ms de latencia) |
 | Parametros totales | 23.482.650 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio, no de texto) |
-| Tipos de cuantizacion | Q8_0 (27,0 MiB) y F16 (47,0 MiB) |
-| Idiomas soportados | no disponible (procesamiento de audio independiente del idioma) |
-| Licencia | Apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de audio, no de texto) |
+| Tipos de cuantizacion | F16, Q8_0 |
+| Idiomas soportados | No disponible (independiente del idioma; opera sobre señal de audio) |
+| Licencia | Apache-2.0 (pesos); runtime MITNC-1.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-VoxLock emplea una arquitectura de red recurrente con band-split causal (`TSE_BSRNN`) con una latencia de procesamiento de 24 ms, lo que la hace apta para aplicaciones en tiempo real. El modelo opera sobre audio y esta disenado para extraer una unica voz objetivo a partir de una senal mixta, utilizando una muestra de referencia del hablante a aislar. El repositorio GGUF no aporta detalles sobre el dataset de entrenamiento, el numero de horas de audio utilizadas ni si se aplicaron tecnicas de refinamiento como RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
+El modelo original es TSE_BSRNN, una red neuronal recurrente con separación por bandas (band-split RNN) de carácter causal con una ventana de procesamiento de 24 ms. Está diseñada para la extracción de un hablante objetivo a partir de una señal mixta, usando una muestra de referencia del hablante a aislar. La conversión a GGUF mantiene la arquitectura intacta y solo cambia el formato de almacenamiento y la precisión numérica (F16 y Q8_0).
 
-La innovacion destacable de esta distribucion es el runtime nativo en C++20 (`llama-voice.cpp`) que ejecuta el modelo completamente en CPU con 0 MiB de VRAM. El sistema integra un mecanismo de activacion automatica (`--wake-voxlock auto`) que solo dispara la separacion cuando detecta solapamiento real de voces, evitando el coste computacional en turnos de un solo hablante. La cuantizacion Q8_0 reduce el peso a 27,0 MiB manteniendo una mejora reportada de +10,8 dB en SI-SDR y velocidades de 3,63x a 4,13x en tiempo real.
+No se dispone en la información proporcionada de datos sobre el volumen de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. El modelo base arbazsiddiqui/voxlock se distribuye bajo Apache-2.0. La innovación destacable del paquete es el runtime nativo en C++20 que ejecuta la inferencia completamente en CPU con un modo `--wake-voxlock auto` que evita el coste computacional cuando no hay solapamiento de hablantes (0 ms de sobrecarga en turnos de un solo hablante).
 
 ## Capacidades
 
-- Extraccion de hablante objetivo (target-speaker extraction) a partir de una muestra de referencia.
-- Separacion de voz cuando hay multiples hablantes, television o audio de fondo compitiendo.
-- Procesamiento de audio a audio (pipeline `audio-to-audio`).
-- Ejecucion en tiempo real con latencia causal de 24 ms.
-- Inferencia completamente en CPU sin uso de GPU (0 MiB de VRAM).
-- Activacion automatica condicionada a la deteccion de solapamiento de voces.
-- Integracion con pipelines de reconocimiento automatico del habla (ASR) para reducir la tasa de error en presencia de hablantes competitivos.
-- No dispone de capacidades de generacion de texto, razonamiento, codigo, vision ni tool calling, al no ser un modelo de lenguaje.
+- Extracción de hablante objetivo (target speaker extraction) a partir de una muestra de referencia en WAV.
+- Separación de voz en presencia de voces superpuestas o audio de fondo de televisión/vídeo.
+- Procesamiento causal con latencia de 24 ms, apto para aplicaciones en tiempo real.
+- Ejecución íntegra en CPU sin consumo de VRAM (0 MiB GPU).
+- Integración con el runtime llama-voice.cpp mediante CLI (`--voxlock`, `--ref-wav`, `--in`, `--out`).
+- Modo automático (`--wake-voxlock auto`) que activa la separación solo cuando detecta solapamiento real.
+- Compatibilidad con el modelo hermano DPDFNet-GGUF para escenarios de ruido de un solo hablante (reverb, ventilador).
+- No es un modelo de generación de texto ni de razonamiento; su dominio es exclusivamente audio-a-audio.
 
 ## Casos de uso
 
-- Transcripcion de reuniones con multiples participantes: el modelo aisla la voz de un hablante concreto antes de pasar el audio a un sistema ASR, reduciendo la tasa de error de palabras (WER) en presencia de voces competitivas del 18,3% al 1,1% segun los datos del autor.
-- Limpieza de audio de television o video de fondo: cuando una persona habla mientras suena un televisor o un video, VoxLock extrae unicamente la voz del hablante objetivo para su posterior transcripcion o grabacion.
-- Asistentes de voz locales en dispositivos sin GPU: gracias a su ejecucion en CPU con 0 MiB de VRAM y un peso de 27 MiB en Q8_0, puede desplegarse en portatiles, mini-PC o dispositivos embebidos que carecen de aceleracion grafica.
-- Pipelines de atencion al cliente con grabaciones mixtas: permite separar la voz del agente de la del cliente en grabaciones donde ambos hablan simultaneamente, facilitando el analisis y la transcripcion por separado.
-- Preprocesado para sistemas de reconocimiento de voz en entornos ruidosos con solapamiento: integrado con `--wake-voxlock auto` junto a modelos de reduccion de ruido como DPDFNet, solo se activa cuando existe solapamiento real, manteniendo el rendimiento en audio de un solo hablante.
-- Extraccion de declaraciones en entornos forenses o de grabacion de campo: permite aislar la voz de una persona concreta en grabaciones donde hay varias voces, usando una muestra de referencia del hablante.
-- Integracion en aplicaciones de edicion de audio o podcast: separar la pista de un invitado concreto de una mezcla donde hablan varias personas simultaneamente.
+- Reconocimiento de voz en entornos con solapamiento: el modelo reduce la tasa de error de palabras (WER) de hablantes competidores de 18,3% a 1,1%, por lo que se puede anteponer a un pipeline ASR para mejorar la transcripción cuando dos personas hablan a la vez.
+- Extracción de voz en grabaciones de televisión o vídeo: dado un clip de referencia del hablante de interés, el modelo aísla su voz del audio mezclado con música, locución y otros participantes.
+- Asistentes de voz con activación por hablante: integrado en llama-voice.cpp con `--wake-voxlock auto`, se activa solo cuando hay solapamiento, evitando procesar turnos limpios de un único hablante.
+- Videoconferencias y reuniones grabadas: separar la intervención de un participante concreto a partir de una muestra de su voz para generar actas o transcripciones por hablante.
+- Dispositivos de borde sin GPU: al ejecutarse en CPU con 27 MiB de pesos Q8_0, es viable en Raspberry Pi, mini-PC o portátiles sin acelerador gráfico.
+- Postproducción de audio y podcasting: limpiar grabaciones donde un invitado habla por encima de otro o de una fuente de fondo, usando una referencia del hablante a preservar.
+- Sistemas de vigilancia o monitoreo de audio: aislar la voz de un operador o persona de interés en entornos con múltiples fuentes sonoras.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor | Contexto |
-|---|---|---|
-| WER con hablante competitivo | 18,3% -> 1,1% | Reduccion reportada por el autor tras aplicar VoxLock |
-| Mejora SI-SDR | +10,8 dB | Con cuantizacion Q8_0 |
-| Velocidad en tiempo real | 3,63x a 4,13x RT | Ejecucion en CPU con Q8_0 |
-| Latencia causal | 24 ms | Arquitectura TSE_BSRNN |
-| VRAM en GPU | 0 MiB | Ejecucion completamente en CPU |
+| Metrica | Valor |
+|---|---|
+| Velocidad en CPU (Q8_0) | 3,63x a 4,13x tiempo real |
+| Rendimiento batch (llama-voice.cpp v0.7.3) | 15,5x batch / 20,9x Pack16 CPU |
+| WER con hablante competidor | 18,3% -> 1,1% |
+| Mejora SI-SDR | +10,8 dB |
+| Tamaño Q8_0 | 27,0 MiB |
+| Tamaño F16 | 47,0 MiB (51,9 MiB según model card) |
+| VRAM GPU | 0 MiB |
 
-No se han publicado resultados de benchmarks estandar (como MMLU, HumanEval o GSM8K) en la informacion disponible, al tratarse de un modelo de audio y no de lenguaje.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible, al tratarse de un modelo de audio.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 0 MiB, ya que el runtime nativo ejecuta el modelo completamente en CPU.
-- GPU recomendadas: no requiere GPU; funciona en cualquier CPU moderna compatible con el runtime C++20 de `llama-voice.cpp`.
-- Cabe en GPU consumer: no aplica, al no necesitar GPU.
-- Opciones de despliegue: runtime nativo `llama-voice.cpp` (CLI `llama-voice-cli`), con soporte de descarga directa mediante `--download voxlock`. No se mencionan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: latencia causal de 24 ms y velocidad de 3,63x a 4,13x en tiempo real sobre CPU con la variante Q8_0.
-- Tamano en disco: 27,0 MiB (Q8_0) o 47,0 MiB (F16).
+- VRAM estimada para inferencia: 0 MiB (ejecución completa en CPU).
+- GPU recomendadas: no requiere GPU; el runtime es CPU-only por diseño.
+- Cabe en cualquier CPU moderna; el peso Q8_0 ocupa 27,0 MiB en disco y en memoria.
+- Opciones de despliegue: llama-voice.cpp v0.7.3 (runtime nativo C++20), CLI `llama-voice-cli`. No se menciona soporte en vLLM, llama.cpp, Ollama ni TGI.
+- Latencia: 24 ms de ventana causal; throughput de 3,63x a 4,13x tiempo real en CPU y hasta 20,9x en modo Pack16.
+- Descarga directa con `llama-voice-cli --download voxlock --models-dir models` (sin Python).
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VoxLock-GGUF (Q8_0) | 23,48 M | no aplica (audio) | 3,63-4,13x RT en CPU, +10,8 dB SI-SDR | Apache-2.0 | Hugging Face (GGUF) |
-| arbazsiddiqui/voxlock (original) | 23,48 M | no aplica (audio) | Referencia TSE_BSRNN, 24 ms causal | Apache-2.0 | Hugging Face |
-| DPDFNet-GGUF (ArifiLabs) | no disponible | no aplica (audio) | Reduccion de ruido en un solo hablante | no disponible | Hugging Face (GGUF) |
+| VoxLock-GGUF (este) | 23,5 M | No aplica (audio) | 3,63-4,13x RT CPU, +10,8 dB SI-SDR | Apache-2.0 (pesos), MITNC-1.0 (runtime) | GGUF en HF, runtime C++ |
+| arbazsiddiqui/voxlock (original) | 23,5 M | No aplica (audio) | Referencia upstream | Apache-2.0 | Pesos originales en HF |
+| DPDFNet-GGUF (hermano) | No disponible | No aplica (audio) | No disponible | No disponible | GGUF en HF, mismo runtime |
 
-DPDFNet-GGUF no es un competidor directo sino un modelo complementario: segun el autor, VoxLock debe usarse para solapamiento de voces y DPDFNet para ruido o reverberacion de un solo hablante. No se dispone de datos de benchmarks comparativos con otros modelos de separacion de voz en la informacion proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- No debe forzarse el modo `always` en audio de un solo hablante con reverberacion de campo lejano o ruido de ventilador: el autor recomienda usar `--wake-voxlock auto` junto con DPDFNet para esos casos.
-- El modelo esta especializado en extraccion de hablante objetivo con solapamiento de voces; su rendimiento en otras tareas de audio no esta documentado.
-- No se dispone de informacion sobre sesgos, composicion del dataset de entrenamiento ni posibles sesgos de idioma o acento.
-- Riesgo de alucinacion no aplica en el sentido de generacion de texto, pero si existe riesgo de artefactos o distorsion en la senal de audio separada, especialmente en condiciones no vistas durante el entrenamiento.
-- La licencia Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base `arbazsiddiqui/voxlock` y del runtime `llama-voice.cpp`.
-- El numero de descargas (513) y likes (0) es bajo, lo que indica una adopcion limitada y poca validacion comunitaria hasta la fecha.
-- No se han publicado resultados de benchmarks estandar ni evaluaciones independientes en la informacion disponible.
+- No debe forzarse el modo `always` en escenarios de un solo hablante con reverb de campo lejano o ruido de ventilador; el autor recomienda usar `--wake-voxlock auto` junto a DPDFNet-GGUF para que VoxLock solo se active con solapamiento real.
+- Requiere una muestra de referencia del hablante objetivo; no funciona sin enrolamiento previo.
+- Es un modelo de audio-audio: no genera texto, no razona y no soporta tool calling ni agentes.
+- No se dispone de información sobre sesgos, idiomas ni comportamiento en condiciones acústicas extremas.
+- La licencia de los pesos es Apache-2.0, pero el runtime llama-voice.cpp se distribuye bajo MITNC-1.0, una licencia propia de Arifi Labs cuyos términos conviene revisar antes de uso comercial.
+- El repo tiene 0 likes y 751 descargas en el momento de la consulta; es un proyecto reciente (creado en diciembre de 2026) sin validación comunitaria amplia.
+- No hay datos publicados sobre alucinación, robustez multilingüe ni evaluación en datasets estándar de separación de hablantes.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ArifiLabs/VoxLock-GGUF
 - Modelo base original: https://huggingface.co/arbazsiddiqui/voxlock
-- Runtime nativo C++20: https://github.com/ArifiLabs/llama-voice.cpp
-- Coleccion de modelos de voz GGUF: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product Hub: https://arifilabs.com/llama-voice-cpp/
+- Runtime llama-voice.cpp (v0.7.3): https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space de demostración: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Colección de GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product hub: https://arifilabs.com/llama-voice-cpp/

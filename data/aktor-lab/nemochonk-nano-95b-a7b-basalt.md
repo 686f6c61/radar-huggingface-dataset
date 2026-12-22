@@ -1,94 +1,108 @@
 # aktor-lab/NemoChonk-Nano-95B-A7B-Basalt
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Basalt es un empaquetado optimizado del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por aktor-lab (Lasse y Niklas Lenz). Se trata de un transformer Mixture-of-Experts (MoE) de 95.000 millones de parámetros totales con 7.000 millones activos por token, distribuido en un único fichero `.basalt` de 61,92 GB sin pérdida de cuantización respecto al original, más overlays opcionales EXL3 calibrados por Hessian para GPUs NVIDIA Blackwell (`sm_120` y `sm_121`).
 
-NemoChonk-Nano-95B-A7B-Basalt es un paquete de pesos en formato Basalt de un solo archivo (`.basalt`, 61,92 GB) que reempaqueta de forma bit-exacta el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview` de Mistral. Lo publica aktor-lab (Lasse / Maxrio9 y Niklas Lenz / Nipale-ai, coautores al 50 %) y su proposito es ofrecer el modelo en un unico contenedor optimizado para GPUs NVIDIA Blackwell (`sm_120` y `sm_121`), sin perdida por recuantizacion.
+Su relevancia radica en la ingeniería de despliegue: los overlays reducen el tráfico de pesos activos por token de 5,44 GB a 3,16-3,59 GB (-34% a -41,9%) manteniendo una fidelidad muy alta (KL media de 0,0088-0,0124 sobre 262.144 vías, con 98,05% de coincidencia top-1 en las variantes recomendadas). En hardware Blackwell de consumo profesional (DGX Spark GB10 y RTX PRO 6000) alcanza entre 53 y 305 tok/s en decodificación simple según la configuración, con soporte de decodificación especulativa MTP-3 y recuperación exacta de aguja en 128K de contexto.
 
-El modelo base es un transformer de tipo Mixture-of-Experts (MoE) con 95B parametros totales y 7B activos, orientado a generacion de texto y con soporte de decodificacion especulativa mediante prediccion multi-token (MTP). El reempaquetado emplea cuantizacion microscalada MXFP4/MXFP8 y se dirige a hardware Blackwell: RTX PRO 6000 de 96 GB (`sm_120`) y DGX Spark GB10 de 128 GB (`sm_121`).
-
-Su relevancia radica en que proporciona un artefacto reproducible y verificable (hash SHA-256 publicado, receta y guia de compilacion en GitHub) para desplegar un MoE de 95B en GPUs de escritorio o estaciones de trabajo Blackwell, algo que normalmente exige infraestructura de centro de datos. La licencia de los pesos es la Mistral 5 Ecosystem Open-Weight License, distinta de la licencia MIT que cubre las recetas y la model card.
+Es un artefacto orientado a usuarios con GPUs Blackwell que necesitan ejecutar un MoE de 95B en memoria unificada o VRAM limitada, no una versión reentrenada del modelo base: la calidad lingüística depende íntegramente del modelo Mistral subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, con prediccion multi-token (MTP) |
-| Parametros totales | 95B |
-| Parametros activos | 7B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MXFP4 y MXFP8 (microscalado); el pack es bit-exacto respecto al modelo base |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), con MTP (multi-token prediction) de 3 pasos |
+| Parametros totales | 95B (según nomenclatura del modelo base) |
+| Parametros activos | 7B (A7B) |
+| Longitud de contexto | 128K verificado (needle retrieval exacto a 128K; pruebas a 89K y 8K) |
+| Tipos de cuantizacion | MXFP4 (expertos enrutados, sin pérdida en overlays), MXFP8 (lm_head base), EXL3 4.0 bpw y 6.0 bpw (trunk y head) |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (`2026 - Mistral`); recetas y model card bajo MIT |
-| Formato de pesos | Basalt (`.basalt`, archivo unico de 61.918.589.327 bytes / 57,67 GiB) |
-| SHA-256 del archivo | `7588a5375e0783a0f781ad0c5420c9f14c2156c8bb26ce5c449882dd6753ebe5` |
-| Hardware objetivo | NVIDIA Blackwell `sm_120` (RTX PRO 6000 96 GB) y `sm_121` (DGX Spark GB10 128 GB) |
-| Modelo base | `mistralai/NemoChonk-Nano-95B-A7B-Preview` |
-| Libreria | basalt |
-| Pipeline | text-generation |
+| Licencia | mistral-5-ecosystem-open-weight-license (recetas y model card MIT) |
+| Formato de pesos | `.basalt` (pack único), `.ncto` (overlays EXL3) |
+| Tamano del repo | 68,0 GB |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
+| Motor de inferencia | aktor-lab/basalt (rama `nemochonk-nano-95b`, commit `35e0a5594`) |
+| Descargas / likes | 2.838 / 2 |
+| Fecha de creacion | 2026-12-18 |
 
 ## Arquitectura y entrenamiento
+El modelo es un MoE de 95B parámetros totales y 7B activos derivado del Mistral NemoChonk-Nano-95B-A7B-Preview. La arquitectura combina capas de atención y proyecciones densas en el trunk con expertos enrutados en formato MXFP4; el pack `.basalt` es un repack bit-exacto del modelo base, sin reentrenamiento ni re-cuantización con pérdida (KL de 1,525e-07 sobre 262.144 vías en el commit `30cfd50d8` y 1,567e-07 en `35e0a5594`).
 
-El modelo base sigue una arquitectura Mixture-of-Experts con 95B parametros totales y 7B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 7B manteniendo la capacidad representacional de un modelo de 95B. Incorpora prediccion multi-token (MTP), una tecnica de decodificacion especulativa que predice varios tokens por paso para reducir la latencia de generacion. El paquete Basalt anade cuantizacion microscalada MXFP4/MXFP8 orientada a los formatos nativos de tensor de las GPUs Blackwell.
-
-El proceso de reempaquetado es bit-exacto: el autor reporta una divergencia de distribucion de salida de `KL = 3.229e-07` medida sobre el vocabulario completo de 262.144 tokens, es decir, cero perdida por recuantizacion respecto al modelo original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO, ya que la model card del paquete Basalt no los detalla y solo remite al modelo base de Mistral.
+Los overlays `.ncto` aplican cuantización EXL3 de 4,0 bpw sobre 200 proyecciones densas activas del trunk y 7 proyecciones MTP, calibradas con Hessianos reales en FP32 (H = X^T X) sobre 524.288 tokens disjuntos con codebook `mul1`. Los tensores sensibles (`gdp_db`, `idx_wq_b`, `idx_wk`, routers MoE en BF16) y todos los expertos enrutados MXFP4 se mantienen sin pérdida. El `lm_head` admite tres variantes (MXFP8 sin pérdida, EXL3 6,0 bpw o EXL3 4,0 bpw). No hay información sobre el dataset de entrenamiento original, número de tokens, composición ni proceso de alineación (RLHF/DPO) del modelo base Mistral.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en modo `text-generation`.
-- Razonamiento y generacion de codigo y matematicas: capacidades heredadas del modelo base MoE, aunque no se documentan resultados especificos.
-- Decodificacion especulativa mediante MTP para acelerar la generacion.
-- Inferencia en precision microscalada MXFP4/MXFP8 con tensores nativos de Blackwell.
-- Capacidades multilingues: no documentadas en la informacion disponible.
-- Soporte de tool calling, agentes, vision o audio: no documentado en la informacion disponible.
+- Generación de texto en modo base (pipeline `text-generation`); no se documentan capacidades específicas de razonamiento, código o matemáticas en la información disponible.
+- Decodificación especulativa mediante MTP-3 (multi-token prediction de 3 pasos), con ganancias de hasta +30,8% en tok/s frente a decodificación simple.
+- Recuperación de contexto largo: needle retrieval exacto a 128K (aguja `8492-ALPHA-9173` recuperada en el token 1) y pruebas a 89K con decodificación sostenida.
+- Ejecución con KV cache y prompt cache controlables (`--no-prefix-cache --prompt-cache 0`), útil para benchmarking reproducible.
+- Soporte de cuantización por capas (trunk 4,0 bpw + head 6,0 o 4,0 bpw) con fidelidad verificada (100% top-5 en 8 prompts multi-dominio, 256 pasos de continuación full-vocab).
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo thinking en la información proporcionada.
 
 ## Casos de uso
-
-- Despliegue local en estacion de trabajo Blackwell: cargar el archivo unico `.basalt` en una RTX PRO 6000 de 96 GB para servir un MoE de 95B sin infraestructura de centro de datos, aprovechando la cuantizacion MXFP4/MXFP8 nativa.
-- Inferencia en DGX Spark GB10: el paquete esta verificado para `sm_121` con 128 GB de memoria unificada, lo que permite ejecutar el modelo completo en un dispositivo de escritorio de bajo consumo.
-- Reproduccion y auditoria de pesos: el SHA-256 publicado y la receta en GitHub permiten verificar la integridad del artefacto y reproducir el reempaquetado bit-exacto en pipelines de validacion de modelos.
-- Evaluacion comparativa de cuantizacion: al mantener `KL = 3.229e-07` frente al original, sirve como referencia para medir el impacto de MXFP4/MXFP8 en tareas de generacion de texto.
-- Generacion de texto de alto rendimiento: con 7B parametros activos y MTP, es adecuado para servicios de completado de texto con requisitos de latencia ajustados en hardware Blackwell.
-- Prototipado de aplicaciones sobre modelos Mistral: al ser un reempaquetado del modelo base, permite desarrollar y probar aplicaciones compatibles con la familia NemoChonk antes de pasar a produccion.
+- Despliegue en DGX Spark GB10 (128 GB UMA): el pack `.basalt` de 61,92 GB más el overlay recomendado de 2,30 GB cabe íntegramente en memoria unificada, con 56,4 tok/s en decodificación simple y 81,6 tok/s con MTP-3 a 8K de contexto; adecuado para prototipado y servicios de un solo usuario.
+- Servicio de alta concurrencia en RTX PRO 6000 Blackwell (96 GB GDDR7): con `c=4` alcanza 547,6 tok/s en decodificación pura (overlay 4,0/6,0 bpw), lo que permite atender varias peticiones simultáneas con baja latencia por token.
+- Procesamiento de documentos largos: el modelo recupera exactamente una aguja en 128K de contexto, por lo que sirve para resumen y QA sobre contratos, informes o expedientes que superen los 80K tokens sin truncar.
+- Generación asistida con decodificación especulativa MTP-3: en escenarios interactivos (chat, autocompletado) se obtiene hasta un 30% más de throughput que con decodificación simple, manteniendo la fidelidad del pack sin pérdida.
+- Evaluación de cuantización en pipelines de investigación: los ficheros `quant_summary.json` y los checksums SHA-256 permiten reproducir la calibración EXL3 y comparar el error proxy por tensor frente a otras recetas.
+- Integración en entornos con VRAM ajustada: la variante 4,0 bpw trunk + 4,0 bpw head reduce el tráfico activo a 3,16 GB/token (-41,9%), útil cuando el ancho de banda de memoria es el cuello de botella (por ejemplo, LPDDR5X a 273 GB/s en GB10).
+- Benchmarking reproducible de motores de inferencia: el motor `basalt` y las configuraciones documentadas (temperatura 0, 400 tokens generados, caches desactivadas) permiten comparar despliegues entre GPUs Blackwell.
 
 ## Benchmarks y rendimiento
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos de rendimiento son métricas de velocidad y fidelidad de cuantización del motor `basalt` en hardware Blackwell:
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato cuantitativo reportado es la fidelidad del reempaquetado: `KL = 3.229e-07` sobre el vocabulario completo de 262.144 tokens respecto al modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`.
+| Configuracion | Hardware | MTP-3 c=1 (8K) | Plain c=1 (8K) | Decode c=4 | 89K (128K needle) |
+|---|---|---:|---:|---:|---:|
+| MXFP8 sin overlay | DGX Spark GB10 | 62,6 tok/s | 38,9 tok/s | 133,8 / 109,0 tok/s | PASS (69,6 tok/s) |
+| 4,0 bpw trunk + MXFP8 head | DGX Spark GB10 | 79,8 tok/s | 53,6 tok/s | 148,1 / 142,5 tok/s | PASS (61,0 tok/s) |
+| 4,0 bpw trunk + 6,0 bpw head | DGX Spark GB10 | 81,6 tok/s | 56,4 tok/s | 149,6 / 149,9 tok/s | PASS (60,5 tok/s) |
+| 4,0 bpw trunk + 4,0 bpw head | DGX Spark GB10 | 81,9 tok/s | 59,3 tok/s | 155,9 / 143,2 tok/s | PASS (94,8 tok/s) |
+| MXFP8 sin overlay | RTX PRO 6000 | 268,8 tok/s | 201,4 tok/s | 572,4 / 480,3 tok/s | PASS |
+| 4,0 bpw trunk + MXFP8 head | RTX PRO 6000 | 287,3 tok/s | 219,5 tok/s | 597,7 / 535,0 tok/s | PASS (220,5 tok/s) |
+| 4,0 bpw trunk + 6,0 bpw head | RTX PRO 6000 | 291,1 tok/s | 225,7 tok/s | 583,7 / 547,6 tok/s | PASS (289,2 tok/s) |
+| 4,0 bpw trunk + 4,0 bpw head | RTX PRO 6000 | 304,9 tok/s | 231,5 tok/s | no disponible | PASS (237,0 tok/s) |
+
+Fidelidad de los overlays frente al pack sin pérdida (262.144 vías, 8 prompts multi-dominio):
+
+| Overlay | Trafico activo | KL media | Top-1 |
+|---|---:|---:|---:|
+| 4,0 bpw trunk + MXFP8 head | 3,59 GB/tok (-34,0%) | 0,0088 | 98,05% |
+| 4,0 bpw trunk + 6,0 bpw head | 3,36 GB/tok (-38,2%) | 0,0099 | 98,05% |
+| 4,0 bpw trunk + 4,0 bpw head | 3,16 GB/tok (-41,9%) | 0,0124 | 95,70% |
 
 ## Requisitos de hardware
-
-- VRAM estimada: el archivo ocupa 61,92 GB (57,67 GiB), por lo que se requiere al menos esa cantidad de memoria para cargarlo completo; el autor simula un escenario de 32 GB con offload mediante limite de VRAM.
-- GPUs recomendadas: NVIDIA Blackwell `sm_120` (RTX PRO 6000 96 GB) y `sm_121` (DGX Spark GB10 128 GB).
-- GPU de consumo: no cabe en GPUs de consumo convencionales (por ejemplo, RTX 4090 de 24 GB) sin offload agresivo, y el formato Basalt esta orientado a Blackwell, por lo que no se documenta soporte en arquitecturas anteriores.
-- Opciones de despliegue: libreria `basalt` (indicada en los metadatos del repositorio); no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM/memoria: el pack `.basalt` ocupa 61,92 GB; con el overlay recomendado (2,30 GB) el total ronda 64,2 GB. Cabe en DGX Spark GB10 (128 GB UMA) y en RTX PRO 6000 Blackwell (96 GB GDDR7).
+- GPUs recomendadas: NVIDIA DGX Spark GB10 (`sm_121a`) y RTX PRO 6000 Blackwell (`sm_120a`); los overlays EXL3 están calibrados específicamente para `sm_120` y `sm_121`.
+- No cabe en GPUs de consumo con menos de 64 GB de VRAM (RTX 4090, 5090, etc.) sin descarga a RAM, que degradaría el rendimiento por debajo de los valores medidos.
+- Motor de despliegue: únicamente `aktor-lab/basalt` (rama `nemochonk-nano-95b`, commit `35e0a5594`); no se documentan soportes para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Throughput medido: 38,9-81,9 tok/s en GB10 y 201,4-304,9 tok/s en RTX PRO 6000 según overlay y modo (plain vs MTP-3); hasta 155,9 tok/s (GB10) y 597,7 tok/s (RTX PRO 6000) con concurrencia `c=4`.
+- Ancho de banda: en GB10 (273 GB/s LPDDR5X) el rendimiento está limitado por memoria; los overlays reducen el tráfico activo por token de 5,44 GB a 3,16-3,59 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Basalt | 95B totales / 7B activos (MoE) | no disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face (aktor-lab) |
-| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos (MoE) | no disponible | Mistral 5 Ecosystem Open-Weight License | Hugging Face (Mistral) |
-| Otros MoE de ~100B | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NemoChonk-Nano-95B-A7B-Basalt | 95B totales / 7B activos | 128K | 53,6-304,9 tok/s según GPU y overlay | Mistral 5 Ecosystem Open-Weight | Hugging Face, pack `.basalt` + overlays `.ncto` |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | 95B totales / 7B activos | no disponible | no disponible | Mistral 5 Ecosystem Open-Weight | Hugging Face (modelo base) |
+| Otros MoE de ~95B-A7B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El unico comparable directo documentado es el modelo base de Mistral del que deriva; la diferencia principal es el formato (Basalt unico con cuantizacion MXFP4/MXFP8 para Blackwell frente a los pesos originales) y la ausencia de perdida por recuantizacion.
+No se dispone de datos de benchmarks de calidad ni de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Restriccion de hardware: el formato Basalt esta dirigido exclusivamente a NVIDIA Blackwell (`sm_120` y `sm_121`); no se documenta funcionamiento en arquitecturas anteriores.
-- Licencia: los pesos estan sujetos a la Mistral 5 Ecosystem Open-Weight License, con condiciones que deben revisarse antes de cualquier uso comercial; las recetas y la model card son MIT, pero no los pesos.
-- Riesgo de alucinacion: no documentado en la informacion disponible, aunque es inherente a los modelos de generacion de texto.
-- Sesgos conocidos: no documentados.
-- Idiomas soportados: no disponibles, lo que impide garantizar cobertura multilingue.
-- Longitud de contexto: no disponible, lo que limita la planificacion de aplicaciones con ventanas largas.
-- Soporte de tool calling y agentes: no documentado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: el ecosistema y la comunidad de soporte son minimos, lo que aumenta el riesgo de mantenimiento en produccion.
-- El escenario de 32 GB con offload es una simulacion mediante limite de VRAM, no una configuracion de produccion documentada.
+- Licencia `mistral-5-ecosystem-open-weight-license`: los pesos y overlays derivados están sujetos a esta licencia, distinta de MIT (que solo cubre recetas y model card); es necesario revisar sus restricciones antes de uso comercial.
+- Solo funciona con el motor `aktor-lab/basalt` y en GPUs Blackwell (`sm_120`/`sm_121`); no hay soporte documentado para otras arquitecturas ni motores estándar.
+- Los overlays EXL3 introducen una pérdida de fidelidad medible: KL media de 0,0088-0,0124 y top-1 de 95,70% en la variante 4,0/4,0 bpw; para tareas sensibles a la distribución de salida conviene usar el pack sin pérdida o el overlay 4,0/6,0 bpw.
+- El pack sin overlay ocupa 61,92 GB y el total con overlay 64,2 GB, lo que excluye GPUs de consumo con menos de 64 GB de VRAM.
+- No hay información sobre idiomas soportados, sesgos, riesgo de alucinación ni datos de entrenamiento del modelo base; estas propiedades heredan del Mistral NemoChonk-Nano-95B-A7B-Preview y no están documentadas en esta ficha.
+- Los números de rendimiento se midieron con temperatura 0, 400 tokens generados y caches desactivadas; en producción con prompts variables y concurrencia real el throughput puede diferir.
+- El modelo es un repack y cuantización, no una mejora del modelo base: no aporta capacidades nuevas más allá de las del NemoChonk-Nano-95B-A7B-Preview.
 
 ## Enlaces
-
 - Modelo en Hugging Face: https://huggingface.co/aktor-lab/NemoChonk-Nano-95B-A7B-Basalt
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia de los pesos: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
-- Recetas, guia de compilacion y verificacion: https://github.com/aktor-lab/NemoChonk-95B-Basalt
-- Todos los modelos del autor: https://huggingface.co/aktor-lab
-- Perfiles de los autores: https://x.com/lasse_ai y https://x.com/niklaslenz_ai
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Recetas y guía de compilación: https://github.com/aktor-lab/NemoChonk-95B-Basalt
+- Motor de inferencia: https://github.com/aktor-lab/basalt/tree/nemochonk-nano-95b
+- Todos los modelos de aktor-lab: https://huggingface.co/aktor-lab
+- Autor Lasse: https://x.com/lasse_ai
+- Autor Niklas Lenz: https://x.com/niklaslenz_ai
+- Crédito comunitario (desglose de ancho de banda 4-bit): https://x.com/0xBakeer

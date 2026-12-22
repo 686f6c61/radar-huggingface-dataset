@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "inovue/Haas-ja-v1.5-ONNX-int4",
+  "slug": "inovue-haas-ja-v1-5-onnx-int4",
+  "author": "inovue",
+  "url": "https://huggingface.co/inovue/Haas-ja-v1.5-ONNX-int4",
+  "created_at": "2026-12-22T12:26:43.000Z",
+  "updated_at": "2026-12-22T12:27:01.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "onnx",
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "onnxruntime",
+    "on-device",
+    "automatic-speech-recognition",
+    "japanese",
+    "4-bit",
+    "ja",
+    "base_model:third-intelligence/Haas-ja-v1.5",
+    "base_model:quantized:third-intelligence/Haas-ja-v1.5",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 347550945,
+  "storage_human": "348 MB",
+  "context_length": null,
+  "base_model": "third-intelligence/Haas-ja-v1.5",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

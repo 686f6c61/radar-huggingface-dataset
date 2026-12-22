@@ -2,83 +2,85 @@
 
 ## Resumen
 
-Rune 2 es un modelo de lenguaje de tipo mixture-of-experts (MoE) desarrollado por Quanti AI (cuenta `quantilimited`) y publicado en diciembre de 2026. Se presenta como su lanzamiento más potente hasta la fecha, orientado específicamente a «deep coding» (razonamiento y generación de código de forma prolongada), con un enfoque de funcionamiento offline. La arquitectura es un transformer MoE con 35 000 millones de parámetros totales y 3 200 millones activos por token, lo que permite un coste de inferencia mucho menor que el de un modelo denso de tamaño equivalente.
+Rune 2 es un modelo de generacion de texto de tipo deep-coding publicado por Quanti AI (Quantico-code) bajo licencia Apache 2.0. Se trata de un fine-tune del modelo Qwen4-35B-A3B de Alibaba Cloud, una arquitectura de mezcla de expertos (MoE) dispersa con 35.000 millones de parametros totales y 3.200 millones activos por token. Rune 2 no parte de cero: continua el linaje de Rune 1, un fine-tune previo del mismo modelo base, aplicando un segundo pase de LoRA sobre la fusion BF16 de Rune 1.
 
-El modelo se ha entrenado en precisión completa bf16 sobre un conjunto de datos de 400 000 registros de código, partiendo de Rune 1 como base. La model card destaca que los pesos base nunca se cuantizaron durante el entrenamiento, lo que según el autor preserva la calidad del ajuste. La licencia Apache-2.0 facilita su adopción comercial, y el tamaño del repositorio (111,9 GB) es coherente con pesos en bf16 de un modelo de 35B parámetros.
+El modelo se distribuye en precision completa de 16 bits (BF16) en tres shards de safetensors que suman aproximadamente 112 GB en el repositorio. Su propuesta de valor es un modelo de codigo de alto rendimiento que puede ejecutarse completamente en local sin conexion, con la opcion de desplegarse en aceleradores de clase 80 GB o cuantizado a 4 bits en una GPU de 24 GB. La arquitectura y el codigo de inferencia son los de Qwen4 (Qwen4MoeForConditionalGeneration), sin cambios en el codigo del modelo.
 
-Su relevancia actual radica en la combinación de un MoE de activación pequeña (3,2B activos) con un entrenamiento íntegro en 16 bits y una licencia permisiva, lo que lo sitúa como una alternativa desplegable en hardware de 80 GB en bf16 o en GPU de consumo de 24 GB en cuantización de 4 bits.
+Es relevante porque combina un backbone MoE eficiente en coste de inferencia (solo 3,2B parametros activos) con un ajuste especifico orientado a programacion profunda y uso offline, lo que lo hace atractivo para entornos con requisitos de privacidad o sin acceso a red.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE), etiqueta `qwen4_moe` |
-| Parámetros totales | 35B (35 000 millones) |
-| Parámetros activos | 3,2B (3 200 millones) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | bf16 (build publicado); el autor indica que se puede ejecutar en 4 bits, pero no se distribuye un build cuantizado en el repo |
-| Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Mezcla de expertos (MoE) dispersa, clase Qwen4MoeForConditionalGeneration |
+| Parametros totales | 35.000 millones (35B) |
+| Parametros activos | 3.200 millones (3,2B) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | BF16 nativo; 4 bits mencionado como opcion de despliegue |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (3 shards, ~112 GB) |
 
 ## Arquitectura y entrenamiento
 
-Rune 2 es un transformer con capas de mezcla de expertos (MoE): de los 35B parámetros totales, solo 3,2B se activan por token, lo que reduce el coste computacional de la inferencia frente a un modelo denso del mismo tamaño. La etiqueta `qwen4_moe` sugiere que la arquitectura sigue la familia de MoE de Qwen 4, aunque la model card no detalla el número de expertos, la top-k de enrutamiento ni la configuración de atención.
+Rune 2 hereda integramente la arquitectura de Qwen4-35B-A3B: un transformer de mezcla de expertos dispersa con 35B parametros totales y 3,2B activos. El codigo de inferencia y la configuracion de arquitectura son los del modelo base, sin modificaciones en el codigo del modelo. Todos los pesos difieren del base: primero se fusiono el LoRA de Rune 1 en Qwen4-35B-A3B, y despues se fusiono el LoRA de Rune 2 sobre esa fusion, reescribiendo los tres shards de safetensors.
 
-El entrenamiento se realizó de extremo a extremo en bf16 sobre un dataset de 400 000 registros de «deep coding», partiendo de Rune 1 como modelo base. El autor subraya que los pesos base nunca se cuantizaron durante el entrenamiento: es decir, no hubo una fase de entrenamiento con pesos cuantizados, lo que evita la degradación asociada a QAT o a la inferencia de baja precisión durante el ajuste. No se especifican el número total de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF, DPO o decodificación especulativa.
+El entrenamiento de Rune 2 consistio en un adaptador LoRA entrenado en BF16 sobre la fusion BF16 de Rune 1, ejecutado en una configuracion de 2 x A100-80GB, y posteriormente fusionado en los pesos BF16 en CPU. El autor destaca que todo el proceso se realizo en precision de 16 bits, nunca sobre pesos cuantizados. No se han publicado datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas de alineacion como RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (pipeline `text-generation`, etiqueta `conversational`).
-- Especialización en código: el autor lo describe como modelo para «deep coding», con etiquetas `coding` y `deep-coding`.
-- Funcionamiento offline: el modelo está diseñado para ejecutarse sin conexión a servicios externos.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles; el campo de idiomas de la model card está vacío.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo de razonamiento extendido (etiquetas think): no disponible en la información proporcionada.
+- Generacion de texto y conversacion multi-turno (pipeline text-generation, tag conversational).
+- Programacion y codigo profundo (tags coding y deep-coding), orientado a tareas de desarrollo.
+- Razonamiento de varios pasos y resolucion de problemas de codigo.
+- Capacidad multimodal de entrada imagen-texto: el tag image-text-to-text y el pipeline del modelo base (Qwen4MoeForConditionalGeneration, con procesador de imagenes en el repo upstream) sugieren soporte de vision, aunque el repo de Rune 2 no incluye los archivos de preprocesado del base.
+- Operacion completamente offline: el modelo puede ejecutarse sin conexion a red, segun la model card.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento con etiquetas think en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de programación en IDE: el modelo puede integrarse en extensiones de editor para autocompletado y generación de funciones, aprovechando su entrenamiento específico en código y sus 3,2B parámetros activos, que reducen la latencia por token respecto a un modelo denso de 35B.
-- Entornos de desarrollo sin conexión: por su orientación offline, es adecuado para equipos con requisitos de confidencialidad o air-gapped, donde no se puede depender de APIs en la nube para asistir en tareas de código.
-- Revisión y refactorización de código en pipelines de CI/CD: puede integrarse en flujos automatizados para analizar diffs, sugerir refactorizaciones o detectar patrones problemáticos, siempre que se valide su comportamiento en el contexto concreto (longitud de contexto no disponible).
-- Generación de pruebas unitarias: a partir de funciones o módulos existentes, el modelo puede proponer casos de prueba, tarea alineada con su entrenamiento en deep coding.
-- Despliegue en GPU de consumo: con cuantización de 4 bits cabe en una GPU de 24 GB, lo que permite ejecutar el modelo en una RTX 4090 o similar para prototipado y uso personal en tareas de código.
-- Inferencia en servidores con aceleradores de 80 GB: el build bf16 publicado está pensado para ejecutarse en GPUs de clase 80 GB (A100 80GB, H100), adecuado para entornos de producción con mayor throughput.
-- Documentación técnica y explicación de código: el modelo puede generar explicaciones de fragmentos de código o documentación a partir de repositorios, aunque la ausencia de datos sobre contexto limita el tamaño de los fragmentos que se le pueden pasar.
+- Asistente de programacion en local: el modelo puede integrarse en un IDE o CLI de desarrollo para autocompletado y generacion de codigo sin enviar codigo propietario a la nube, gracias a su ejecucion offline y a su ajuste especifico en deep-coding.
+- Revision y refactorizacion de codigo en pipelines internos: con 3,2B parametros activos, el coste de inferencia por token es bajo, lo que permite ejecutar analisis de codigo a gran escala en entornos con requisitos de privacidad.
+- Generacion de codigo en produccion con contexto conversacional: el tag conversational y el pipeline text-generation permiten construir asistentes multi-turno que mantienen el hilo de una tarea de desarrollo.
+- Entornos air-gapped o con cumplimiento estricto: al ser un modelo de pesos abiertos Apache 2.0 ejecutable sin red, encaja en organizaciones que no pueden usar APIs externas.
+- Despliegue en GPU de consumo: cuantizado a 4 bits cabe en una GPU de 24 GB, lo que habilita prototipado y desarrollo en estaciones de trabajo con RTX 4090 o similares.
+- Servicio de inferencia self-hosted: con 35B totales y 3,2B activos, puede servirse en aceleradores de clase 80 GB (A100/H100) para cargas de generacion de codigo concurrentes.
+- Procesamiento de documentos con imagenes: si se recuperan los archivos de preprocesado del modelo base Qwen4, el modelo puede abordar tareas image-text-to-text, como extraccion de codigo desde capturas o diagramas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor indica que el build bf16 está pensado para aceleradores de clase 80 GB; en cuantización de 4 bits, el modelo cabe en una GPU de 24 GB (el autor lo afirma explícitamente, aunque no se distribuye un build cuantizado en el repositorio).
-- GPU recomendadas: A100 80GB o H100 para el build bf16; RTX 4090 (24 GB) para la ejecución en 4 bits.
-- Cabe en GPU de consumo: sí, en 4 bits en una GPU de 24 GB según el autor.
-- Opciones de despliegue: la model card solo muestra uso con `transformers` (`AutoModelForCausalLM`, `AutoTokenizer`). No se mencionan vLLM, llama.cpp, Ollama ni TGI; el formato safetensors es compatible con vLLM y TGI, pero no hay confirmación del autor.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 112 GB de pesos, por lo que requiere aceleradores de clase 80 GB (varios o con offload) para ejecucion completa en 16 bits.
+- VRAM estimada en 4 bits: alrededor de 24 GB, segun la model card, lo que permite ejecucion en una GPU de 24 GB.
+- GPU recomendadas: A100-80GB o H100 para BF16; RTX 4090 (24 GB) para cuantizacion a 4 bits.
+- Cabe en GPU de consumo: si, en RTX 4090 o equivalentes de 24 GB con cuantizacion a 4 bits.
+- Opciones de despliegue: transformers (libreria declarada); no se documentan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles. El entrenamiento se realizo en 2 x A100-80GB, dato que no equivale a rendimiento de inferencia.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de benchmarks ni especificaciones de modelos comparables en la información disponible. La única referencia interna es Rune 1, el modelo base sobre el que se entrenó Rune 2, del que no se detallan parámetros ni rendimiento.
+| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+|---|---|---|---|---|---|
+| Rune 2 | 35B | 3,2B | no disponible | Apache 2.0 | Fine-tune de Qwen4-35B-A3B, deep-coding, offline |
+| Qwen4-35B-A3B | 35B | 3,2B | no disponible | Apache 2.0 | Modelo base; misma arquitectura y codigo |
+| Rune 1 | 35B | 3,2B | no disponible | Apache 2.0 | Fine-tune previo del mismo base; disponible en quantilimited/rune-1-bf16 |
 
-| Modelo | Parámetros totales / activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Rune 2 | 35B / 3,2B | No disponible | Apache-2.0 | Hugging Face (`quantilimited/rune-2`) |
-| Rune 1 | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de benchmarks ni de contexto para comparar rendimiento frente a alternativas de otros fabricantes.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay información sobre sesgos evaluados ni sobre la composición del dataset de entrenamiento.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad ni de tasas de alucinación; en tareas de código, conviene validar la salida con tests y revisión humana.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada, lo que impide planificar tareas que requieran ventanas largas (repositorios completos, conversaciones extensas). El soporte multilingüe tampoco está documentado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución; no se identifican restricciones adicionales en la model card.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el momento de la ficha, y el repositorio se creó y actualizó en un intervalo de unos dos minutos, lo que sugiere un lanzamiento muy reciente y sin validación comunitaria. El tamaño del repo (111,9 GB) implica requisitos de almacenamiento y ancho de banda considerables para descargarlo.
-- El autor no publica detalles de arquitectura (número de expertos, top-k, configuración de atención) ni de entrenamiento (tokens, dataset, RLHF/DPO), lo que dificulta la reproducibilidad y la comparación rigurosa.
-- La ejecución en 4 bits se menciona en la model card, pero no se ofrece un build cuantizado oficial; habría que cuantizarlo por cuenta propia, con el riesgo de degradación no evaluado.
+- Sesgos conocidos: no se documentan en la informacion disponible; al heredar el backbone de Qwen4, los sesgos del modelo base pueden persistir.
+- Riesgo de alucinacion: no se han publicado evaluaciones especificas; como todo modelo generativo de codigo, puede producir APIs o fragmentos inexistentes.
+- Limitaciones de contexto e idioma: la longitud de contexto y los idiomas soportados no estan disponibles en la ficha del modelo.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero se debe conservar LICENSE y NOTICE; el modelo base es (c) 2026 Alibaba Cloud y las modificaciones (c) 2026 Quanti AI. Rune 2 es una release independiente no afiliada ni respaldada por Alibaba Cloud ni por el equipo Qwen.
+- Caveats para produccion: el repo no incluye archivos del base necesarios para el pipeline multimodal (preprocessor_config.json, processing_qwen4.py, encoding_qwen4.py, tiktoken.model, tokenization_qwen4.py), por lo que el uso image-text-to-text puede requerir recuperarlos del repositorio upstream. El repo pesa 111,9 GB, lo que exige planificacion de almacenamiento y descarga.
+- El recuento de parametros no esta verificado por la plataforma; no se debe inferir tamano de pesos ni VRAM a partir de el.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/quantilimited/rune-2
+- Modelo en Hugging Face: https://huggingface.co/quantilimited/rune-2
+- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Rune 1 (BF16): https://huggingface.co/quantilimited/rune-1-bf16

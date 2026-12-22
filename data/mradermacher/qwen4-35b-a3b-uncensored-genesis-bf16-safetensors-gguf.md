@@ -2,50 +2,53 @@
 
 ## Resumen
 
-`mradermacher/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF` es un repositorio de cuantizaciones GGUF estáticas generadas por mradermacher a partir del modelo base `JoemamaAI/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors`. Por el nombre se deduce que se trata de una variante "uncensored" (sin ajuste de rechazo) de un modelo Qwen de la familia Qwen4 con arquitectura Mixture-of-Experts de 35B de parámetros totales y 3B activos por token (denominación A3B).
+Qwen4-35B-A3B-Uncensored-Genesis es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) derivado de la familia Qwen4, en una variante "uncensored" (sin las capas de rechazo habituales) publicada por el usuario JoemamaAI. El repositorio analizado es una recuantización en formato GGUF realizada por mradermacher a partir de los pesos BF16 en safetensors del modelo base, con el objetivo de facilitar su despliegue en hardware de consumo mediante llama.cpp y derivados.
 
-El repositorio no contiene pesos nuevos ni un modelo entrenado desde cero: es un paquete de conversión a formato GGUF con múltiples niveles de cuantización (de Q2_K a Q8_0, más una versión x-f16), pensado para ejecutar el modelo en llama.cpp y derivados. Su relevancia práctica es que permite desplegar un MoE de 35B en hardware de consumo o en servidores con VRAM limitada eligiendo el nivel de cuantización adecuado.
+El modelo emplea una arquitectura MoE con 35.000 millones de parámetros totales y aproximadamente 3.000 millones de parámetros activos por token (de ahí el sufijo A3B), lo que permite un rendimiento de inferencia propio de un modelo mucho más pequeño manteniendo la capacidad de representación de uno grande. Los metadatos del Hub indican 56.376.690.560 parámetros en los pesos completos, cifra que no coincide con la nomenclatura del nombre y que conviene verificar antes de planificar el despliegue.
 
-Los metadatos del Hub indican 56.376.690.560 parámetros en los pesos completos y un tamaño de repositorio de 174,4 GB, coherente con el conjunto de todas las cuantizaciones incluidas. La model card es mínima: solo lista las cuantizaciones disponibles y enlaza al modelo original.
+Su relevancia actual radica en que ofrece una alternativa sin filtros de contenido, con capacidades multimodales (visión) y cuantizaciones listas para usar en un rango amplio de tamaños (desde 25,7 GB en Q2_K hasta 60,4 GB en Q8_0), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (por el nombre, Mixture-of-Experts de la familia Qwen4) |
-| Parametros totales | 56.376.690.560 (según metadatos del Hub); etiqueta comercial 35B-A3B |
-| Parametros activos | 3B (según la denominación A3B del nombre; no confirmado en la model card) |
+| Arquitectura | Mixture-of-Experts (MoE) tipo transformer, multimodal (vision) |
+| Parametros totales | 56.376.690.560 segun metadatos del Hub; ~35B segun nomenclatura del modelo |
+| Parametros activos | ~3B (sufijo A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo origen está en safetensors BF16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en, zh, multilingual |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (este repo); safetensors BF16 en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura en la model card proporcionada. El nombre del repositorio indica que se trata de un modelo de la familia Qwen4 con arquitectura Mixture-of-Experts (35B de parámetros totales, 3B activos) y que ha sido sometido a un proceso de "uncensoring" o abliteration por parte de JoemamaAI, aunque no se documenta la metodología concreta (abliteration, fine-tuning con datasets sin filtros, DPO, etc.).
+El modelo sigue una arquitectura Mixture-of-Experts con enrutamiento disperso: de los ~35.000 millones de parámetros totales (o 56.376 millones segun los metadatos del Hub), solo unos 3.000 millones se activan por token, lo que reduce el coste computacional por paso de decodificación. Incluye un componente multimodal de visión, evidenciado por los ficheros `mmproj` (proyección multimodal) presentes en el repositorio GGUF.
 
-Tampoco hay datos sobre el número de tokens de entrenamiento, la composición del dataset, el proceso de alineación (RLHF/DPO) ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. Los metadatos del proceso de conversión a GGUF indican `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que confirma que las cuantizaciones se generaron a partir de los pesos Hugging Face del modelo origen con la herramienta estándar de llama.cpp.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de RLHF, DPO u otras fases de alineación. La variante "Uncensored" sugiere que se ha eliminado o reducido el entrenamiento de rechazo, pero no se documenta el procedimiento. Tampoco se detallan innovaciones técnicas específicas más allá de la propia arquitectura MoE y el soporte multimodal.
 
 ## Capacidades
 
-- Generación de texto conversacional (el tag `conversational` aparece en los metadatos del Hub).
-- Razonamiento y generación de código: capacidades esperables en un modelo de la familia Qwen, aunque no documentadas en la ficha disponible.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles (el campo de idiomas del Hub está vacío).
-- Modo "uncensored": el nombre indica que el modelo ha sido modificado para reducir los rechazos y filtros de seguridad del modelo original; no se documenta el alcance ni los efectos secundarios de esa modificación.
-- Capacidades especiales (modo thinking, visión, audio): no disponibles.
+- Generación de texto conversacional en inglés, chino y otros idiomas (etiqueta multilingual).
+- Razonamiento y matemáticas (capacidad esperable en la familia Qwen4, sin datos concretos publicados en esta ficha).
+- Generación de código (capacidad esperable, sin benchmarks disponibles).
+- Procesamiento de imágenes y entrada multimodal mediante el módulo mmproj.
+- Conversación multi-turno (etiqueta conversational).
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Ausencia de filtros de rechazo (variante uncensored), lo que permite respuestas sin negativas por contenido sensible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Despliegue local en estaciones de trabajo con GPU de consumo: al ser un MoE con 3B activos, las cuantizaciones Q4_K_M o Q5_K_M permiten ejecutar el modelo en GPUs de 24 GB (RTX 3090/4090) con llama.cpp u Ollama, manteniendo una velocidad de generación cercana a la de un modelo de 3B.
-- Servidores de inferencia con VRAM limitada: las cuantizaciones Q6_K y Q8_0 ofrecen una calidad cercana al BF16 original para entornos con una sola GPU de 48-80 GB (A6000, A100 80GB), usando llama.cpp como backend.
-- Experimentación en investigación sobre seguridad y alineación: el modelo "uncensored" sirve como caso de estudio para evaluar cómo las técnicas de abliteration afectan a la tasa de rechazo, la calidad del texto y la aparición de contenido dañino.
-- Prototipado de asistentes conversacionales sin restricciones de contenido: útil en entornos de pruebas internos donde se quiere evitar los rechazos del modelo base, siempre con las salvaguardas externas adecuadas.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes (de Q2_K a Q8_0), lo que permite medir la degradación de calidad por nivel de cuantización en un mismo modelo.
-- Integración en pipelines con endpoints compatibles con OpenAI: el tag `endpoints_compatible` sugiere que los GGUF pueden servirse a través de servidores compatibles (por ejemplo, llama.cpp server o vLLM con soporte GGUF), facilitando su uso en aplicaciones existentes.
-- Generación de código y texto en entornos aislados: con Q4_K_S o IQ4_XS se puede desplegar en hardware modesto (16-24 GB de VRAM) para tareas de generación de texto y código sin conexión a la nube.
+- Investigación en seguridad y alineación: el modelo sirve como caso de estudio para comparar el comportamiento de una variante uncensored frente a la versión alineada de Qwen4, midiendo tasas de rechazo y calidad de respuesta en prompts sensibles.
+- Generación de código en local: gracias a las cuantizaciones Q4_K_M (36,7 GB) y Q5_K_M (41,6 GB), puede ejecutarse en estaciones de trabajo con 48 GB de VRAM para asistencia de programación sin depender de APIs externas.
+- Análisis de imágenes en pipelines de investigación: el módulo mmproj permite describir y extraer información de imágenes en entornos donde no se quiere enviar datos a servicios en la nube.
+- Atención al cliente y chat multi-turno: la etiqueta conversational y el soporte multilingüe (en, zh) lo hacen apto para prototipos de asistentes conversacionales, siempre que se añada una capa de moderación propia al no existir filtros internos.
+- Evaluación comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantización, lo que permite medir el impacto de la compresión en calidad (perplejidad) y velocidad para elegir el punto óptimo en producción.
+- Despliegue en hardware de consumo: la cuantización Q2_K (25,7 GB) o Q3_K_S (27,9 GB) permite ejecutar el modelo en GPUs de 24-32 GB con sacrificio de calidad, útil para pruebas y desarrollo.
+- Procesamiento de documentos con texto e imágenes: combinando la ventana de contexto (no documentada) y la capacidad de visión, puede usarse para extraer información de PDFs escaneados o capturas.
 
 ## Benchmarks y rendimiento
 
@@ -53,41 +56,55 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (estimación a partir de 56,4B parámetros totales; el número real depende de cuántos expertos se carguen en memoria):
-  - Q8_0: aproximadamente 60 GB.
-  - Q6_K: aproximadamente 46 GB.
-  - Q5_K_M: aproximadamente 39 GB.
-  - Q4_K_M: aproximadamente 34 GB.
-  - Q3_K_M: aproximadamente 27 GB.
-  - Q2_K: aproximadamente 21 GB.
-  - x-f16: aproximadamente 113 GB.
-- GPU recomendadas: A100 80GB o H100 para Q8_0 y x-f16; A6000 48GB o A100 40GB para Q6_K; RTX 4090/3090 (24 GB) para Q4_K_S, Q3_K_M o IQ4_XS con descarga parcial de expertos a RAM.
-- Cabe en GPU de consumo: sí, en RTX 4090/3090 con cuantizaciones de Q4_K_S hacia abajo, siempre que se acepte offloading de expertos a memoria del sistema; en GPUs de 16 GB solo con Q2_K o IQ4_XS y offloading agresivo.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), llama.cpp server con API compatible con OpenAI, y servidores con soporte GGUF como vLLM (soporte experimental). TGI no soporta GGUF de forma nativa.
-- Latencia y throughput estimados: no disponibles. Al ser un MoE con 3B activos, el throughput esperado es notablemente superior al de un modelo denso de 35B, pero no hay mediciones publicadas en la información proporcionada.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto):
+  - Q2_K: ~25,7 GB
+  - Q3_K_S: ~27,9 GB
+  - Q3_K_M: ~29,6 GB
+  - Q3_K_L: ~31,0 GB
+  - IQ4_XS: ~31,8 GB
+  - Q4_K_S: ~35,3 GB
+  - Q4_K_M: ~36,7 GB
+  - Q5_K_S: ~40,8 GB
+  - Q5_K_M: ~41,6 GB
+  - Q6_K: ~51,8 GB
+  - Q8_0: ~60,4 GB
+  - Módulo multimodal mmproj: 0,7 GB (Q8_0) o 1,0 GB (f16)
+- GPU recomendadas: A100 80 GB o H100 para Q6_K/Q8_0; A100 40 GB o RTX 6000 Ada (48 GB) para Q4_K_M/Q5_K_M; RTX 4090 (24 GB) solo es viable con cuantizaciones Q2_K/Q3_K_S y descarga parcial a RAM (offloading), con penalización de latencia.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) únicamente con Q2_K o Q3_K_S y offloading parcial; en GPUs de 32 GB (RTX 5090 si está disponible) con Q3_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp y cualquier runtime compatible con GGUF; el modelo base en safetensors puede servirse con vLLM o TGI si se dispone de VRAM suficiente (BF16 requiere ~112 GB).
+- Latencia y throughput estimados: no disponibles. Al ser MoE con ~3B parámetros activos, se espera un throughput notablemente superior al de un modelo denso de 35B, pero no hay mediciones publicadas en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-Genesis (este repo, GGUF) | 56,4B totales / 3B activos | no disponible | no disponible | GGUF (12 cuantizaciones) | Variante uncensored de un MoE Qwen4 |
-| Modelo origen: JoemamaAI/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors | 56,4B totales / 3B activos | no disponible | no disponible | safetensors BF16 | Pesos completos sin cuantizar |
-| Qwen MoE de la familia Qwen3 (referencia) | ~30B totales / ~3B activos | hasta 128K en algunas variantes | Apache 2.0 en la mayoría de variantes | safetensors, GGUF | No confirmado como equivalente exacto; datos no disponibles en esta búsqueda |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-Genesis (este) | ~35B (56,4B segun Hub) | ~3B | no disponible | Apache 2.0 | GGUF, safetensors | Variante uncensored, multimodal |
+| Qwen3-30B-A3B | ~30B | ~3B | 128K (segun documentacion publica de Qwen3) | Apache 2.0 | GGUF, safetensors | Modelo denso-MoE oficial de Qwen, alineado |
+| Mixtral 8x7B | ~47B | ~13B | 32K | Apache 2.0 | GGUF, safetensors | MoE clasico, sin visión |
+| DeepSeek-V2-Lite | ~16B | ~2,4B | 32K | MIT | GGUF, safetensors | MoE mas pequeno, sin visión |
 
-No se dispone de información suficiente para una comparativa cuantitativa con alternativas concretas; los datos de rendimiento, contexto y licencia de este modelo no están publicados en la ficha disponible.
+La comparativa con Qwen3-30B-A3B es la más directa por arquitectura y tamaño de parámetros activos, aunque este modelo añade multimodalidad y elimina la alineación de seguridad. Frente a Mixtral 8x7B, el modelo analizado activa menos parámetros por token (~3B frente a ~13B), lo que favorece la velocidad de inferencia.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la licencia del modelo origen ni de las cuantizaciones; antes de un uso comercial es imprescindible verificar la licencia en el repositorio de JoemamaAI.
-- El modelo ha sido modificado para eliminar filtros de seguridad ("uncensored"); es esperable que genere contenido que el modelo original rechazaría, con riesgos legales y reputacionales en producción.
-- No hay información sobre sesgos, idiomas soportados ni calidad multilingüe.
-- Riesgo de alucinación: no evaluado; no hay benchmarks publicados.
-- La longitud de contexto no está documentada, por lo que no se puede planificar su uso en tareas de contexto largo sin verificar en el modelo origen.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan la calidad de forma notable; para producción se recomienda Q4_K_M o superior.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; no hay evidencia comunitaria de su funcionamiento ni de su calidad.
-- El tamaño total del repositorio (174,4 GB) implica descargar solo el archivo de cuantización deseado, no el repositorio completo.
+- Al ser una variante "uncensored", no aplica filtros de rechazo: puede generar contenido sensible, ofensivo o potencialmente dañino. Requiere moderación externa en cualquier despliegue de producción.
+- Riesgo de alucinación no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual.
+- Discrepancia entre el nombre (35B) y los metadatos del Hub (56,4B parámetros): conviene verificar el tamaño real antes de dimensionar hardware.
+- Longitud de contexto no documentada: no se puede garantizar el soporte de ventanas largas.
+- Idiomas: solo se declaran inglés, chino y multilingüe genérico; el rendimiento en castellano no está verificado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base es una modificación no oficial de Qwen4 y no está respaldado por el equipo de Qwen; el cumplimiento de la licencia original debe revisarse.
+- El repositorio GGUF es una recuantización de terceros (mradermacher); la calidad de las cuantizaciones bajas (Q2_K, Q3_K) puede degradar notablemente el rendimiento.
+- El módulo multimodal mmproj debe descargarse por separado para usar la capacidad de visión.
+- Fecha de creación del repositorio (diciembre de 2026) y ausencia de likes o documentación detallada sugieren un modelo poco validado por la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF
-- Modelo origen: https://huggingface.co/JoemamaAI/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors
+- Repositorio GGUF: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF
+- Modelo base: https://huggingface.co/JoemamaAI/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors
+- Cuantizaciones con imatrix: https://huggingface.co/mradermacher/Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Qwen4-35B-A3B-Uncensored-Genesis-BF16-Safetensors-GGUF
+- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Empresa de mradermacher: https://www.nethype.de/

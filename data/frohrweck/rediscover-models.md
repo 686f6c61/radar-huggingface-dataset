@@ -2,99 +2,105 @@
 
 ## Resumen
 
-Rediscover Models es una colección de pesos especializados para reconocimiento de texto manuscrito histórico (HTR, *Handwritten Text Recognition*) y modelos ONNX ligeros para CPU, publicada por el usuario frohrweck dentro del proyecto Rediscover. No se trata de un modelo de lenguaje generativo, sino de un conjunto de especialistas de transcripción entrenados sobre la librería Kraken para distintas tradiciones caligráficas: latín humanista, griego bizantino y renacentista, siríaco, alemán (Kanzleischrift y Kurrent), árabe documental, etíope clásico, entre otras. Su propósito es digitalizar y transcribir manuscritos históricos con alta fidelidad, un problema crítico para bibliotecas, archivos y proyectos de humanidades digitales.
+Rediscover Models es una coleccion de modelos de reconocimiento optico de caracteres (OCR) y transcripcion manual historica (HTR) publicada por el usuario frohrweck bajo el identificador `frohrweck/rediscover-models`. Forma parte del proyecto Rediscover, cuyo codigo fuente se distribuye con licencia Apache-2.0, y su proposito es transcribir manuscritos historicos y documentos impresos antiguos en multiples tradiciones graficas: aleman (Kanzlei y Kurrent), latin humanistico temprano-moderno, griego papirologico, etiopico Ge'ez, sanscrito Devanagari y eslavo cirilico.
 
-El repositorio combina tres tipos de artefactos: modelos ONNX preentrenados de ejecución en CPU, lexicones históricos y modelos de bigramas sin fuga de datos (*zero-leakage*), y pesos especialistas afinados sobre Kraken en formato `.mlmodel` (CoreML). Cada especialista se evalúa sobre conjuntos de folios estrictamente disjuntos del entrenamiento, con métricas de F1 trigrama (`tri_f1`) y CER sobre esqueleto (`skel_CER`). El tamaño total del repositorio es de 0,7 GB y la licencia es CC-BY-SA-4.0, con artefactos derivados de fuentes no comerciales alojados en repositorios separados.
+Tecnicamente son modelos de reconocimiento de linea de texto basados en redes 1D-BiLSTM entrenados con la libreria Kraken, junto con variantes de la arquitectura PP-OCRv6 de Kraken 7 y un conjunto de routers ONNX ligeros para CPU. No son modelos de lenguaje generativos: no producen texto libre, sino transcripciones de imagenes de lineas manuscritas o impresas.
 
-La relevancia actual reside en que muchos de estos especialistas alcanzan el estado `PRODUCTION_READY` con mejoras sustanciales frente a los modelos base de Kraken, como el especialista de latín humanista que reduce el CER oficial de Bullinger del 48,08 % al 21,48 %, o el de griego bizantino que sube el F1 de 0,705 a 0,904. No se dispone de información sobre arquitectura de red, número de parámetros ni longitud de contexto, ya que no son magnitudes aplicables a este tipo de modelos.
+Su relevancia actual radica en la politica de licencias: cada checkpoint ha sido auditado en tres capas (pesos base, anotaciones/XML e imagenes de la biblioteca depositaria) para verificar que no arrastra restricciones Non-Commercial, lo que permite uso comercial en proyectos de digitalizacion patrimonial. Los modelos de investigacion no comercial se mantienen separados en otros repositorios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (especialistas HTR sobre Kraken; modelos ONNX ligeros para CPU) |
+| Arquitectura | 1D-BiLSTM (Kraken) y Kraken 7 PP-OCRv6; routers CNN ONNX para enrutado de escritura y glifos enmascarados |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (no aplica a HTR por líneas/folios) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos `.mlmodel` CoreML y modelos ONNX) |
-| Idiomas soportados | ar, syr, grc, de, la, fr, it, he, cu, cop, gez |
-| Licencia | cc-by-sa-4.0 (artefactos NC en repositorios separados) |
-| Formato de pesos | `.mlmodel` (CoreML) y ONNX |
+| Longitud de contexto | no disponible (modelos de linea, no de secuencia larga) |
+| Tipos de cuantizacion | no disponible; se distribuyen pesos en CoreML (`.mlmodel`), ONNX (`.onnx`) y safetensors |
+| Idiomas soportados | ar, syr, grc, de, la, he, cu, cop, gez (etiquetas del repositorio); el checkpoint `pp-ocrv6-medium` cubre 44 idiomas y 10 sistemas de escritura |
+| Licencia | cc-by-sa-4.0 a nivel de repositorio; licencias efectivas por checkpoint: CC-BY-4.0, CC-BY-SA-4.0, CC-BY-2.0 y Apache-2.0 (ver tabla de procedencia) |
+| Formato de pesos | `.mlmodel` (CoreML), `.safetensors` (Kraken 7), `.onnx` (routers), lexicones JSON |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna de los modelos (número de capas, tipo de encoder, mecanismo de atención). Se sabe que los especialistas se construyen sobre la librería Kraken, un motor de HTR basado en redes neuronales para transcripción de líneas de manuscritos, y que se distribuyen como pesos CoreML (`.mlmodel`). Los modelos ONNX ligeros están pensados para inferencia en CPU.
+Los checkpoints principales son line-recognizers 1D-BiLSTM de Kraken, una arquitectura recurrente bidireccional que procesa la imagen de una linea de texto y emite la secuencia de caracteres correspondiente. Las variantes `german_kurrent_ppocrv6_ft.safetensors` y los espejos `pp-ocrv6-medium.safetensors` y `pp-ocrv6-ethiopic.safetensors` emplean la arquitectura PP-OCRv6 de Kraken 7. Adicionalmente se incluyen dos routers CNN ligeros para CPU (`script_router_cnn_v1.onnx` y `masked_glyph_cnn_v1.onnx`) y un ordenador de texto (`text_sorter_v1.json`).
 
-El entrenamiento sigue una metodología de *fine-tuning* desde un checkpoint base de cada dominio, sin encadenamiento iterativo, sobre corpus específicos: Gwalther y Bullinger para latín humanista del siglo XVI, CREMMA-17/18 y EpiSearch para francés e italiano modernos tempranos, PTA para griego bizantino, Sophro Mhiro para siríaco Serto y Estrangelo, Königsfelden, BBAW e ICFHR 2016 para alemán Kanzleischrift, y PGP, RASAM, Muharaf y Agapet para árabe documental. La evaluación se realiza sobre folios y escribas estrictamente disjuntos del entrenamiento (*zero-leakage*), lo que aporta garantías metodológicas poco habituales en HTR. Existen variantes *Wave 3 synthetic-hardened* entrenadas con datos sintéticos endurecidos, distribuidas por separado.
+El entrenamiento parte de pesos base con licencia permisiva (`CATMuS-Medieval 1.6`, `McCATMuS V1`, `pp-ocrv6-medium`, `greek_minuscule` de PTA) y se afina sobre corpus historicos verificados: cartas de Konigsfelden, registros de BBAW, Historisches Grundbuch Basel, Hofdiarien de Dresde, documentos del Consejo Federal Suizo, Gwalther y Bullinger, papiros de Zenon, HHD-Ethiopic (15.000 lineas) y `himalaya-ai/devanagari_ocr_dataset` (4.437 lineas tras control de calidad). Las variantes `*_synth_vN` se entrenan desde la base original con aproximadamente un 75% de GT humano limpio y un 25% de dano de archivo sintetico generado proceduralmente con licencia Apache-2.0, y se mantienen separadas de los checkpoints limpios. No se documenta el numero total de tokens ni el uso de RLHF/DPO, algo esperable en modelos discriminativos de OCR.
 
 ## Capacidades
 
-- Transcripción de texto manuscrito histórico (HTR) sobre imágenes de líneas y folios.
-- Cobertura de múltiples tradiciones caligráficas: latín humanista, griego bizantino y renacentista, siríaco (Serto, Estrangelo, siríaco oriental), alemán Kanzleischrift y Kurrent, árabe documental, magrebí y cristiano, etíope clásico (geez), copto, eslavónico y hebreo.
-- Reconocimiento sobre materiales degradados: el especialista alemán Kanzleischrift mejora de 0,617 a 0,875 en el conjunto *Water-Damaged*.
-- Modelos ONNX ligeros aptos para ejecución en CPU sin GPU.
-- Lexicones históricos y modelos de bigramas sin fuga de datos para post-procesado o corrección léxica.
-- No dispone de tool calling, function calling, razonamiento multi-paso ni generación de texto libre: es un sistema especializado de transcripción, no un modelo conversacional.
+- Reconocimiento de texto manuscrito historico (HTR) en lineas de escritura alemana Kanzlei y Kurrent, latin humanistico temprano-moderno, griego papirologico, etiopico Ge'ez, sanscrito Devanagari y eslavo cirilico.
+- OCR de impresos y manuscritos en 44 idiomas y 10 sistemas de escritura mediante `pp-ocrv6-medium`.
+- Enrutado automatico de sistema de escritura en CPU con `script_router_cnn_v1.onnx`.
+- Deteccion/clasificacion de glifos enmascarados con `masked_glyph_cnn_v1.onnx`.
+- Ordenacion de texto transcrito con `text_sorter_v1.json`.
+- Lexicones historicos "zero-leakage" para correccion o validacion posterior.
+- Robustez frente a dano de archivo (agua, manchas, tinta degradada) mediante las variantes sinteticas `*_synth_vN`.
+- No dispone de generacion de texto libre, tool calling, razonamiento multi-paso ni capacidades multimodales mas alla del reconocimiento de imagen de linea.
 
 ## Casos de uso
 
-- Digitalización de archivos históricos: aplicar los especialistas Kraken sobre colecciones de manuscritos latinos, griegos o alemanes para generar transcripciones con CER de un solo dígito en dominios bien cubiertos, como el 4,6 % del especialista latino humanista.
-- Proyectos de paleografía y humanidades digitales: transcribir corpus de correspondencia (Bullinger, Gwalther) o códices bizantinos (Palatine Anthology) para su análisis lingüístico y filológico.
-- Preservación de patrimonio documental en árabe: transcribir documentos árabes documentales, magrebíes y cristianos (Agapet) con F1 en torno a 0,78, útil para archivos nacionales y colecciones eclesiásticas.
-- Investigación sobre manuscritos siríacos: procesar códices en Serto, Estrangelo y siríaco oriental (Alqosh 65) con F1 de 0,853 en el conjunto oriental, adecuado para estudios de cristianismo oriental.
-- Despliegue en infraestructura sin GPU: los modelos ONNX ligeros para CPU permiten integrar la transcripción en servidores modestos, portátiles o entornos de archivo con recursos limitados.
-- Corrección y normalización léxica: emplear los lexicones históricos y bigramas sin fuga de datos como capa de post-procesado sobre las salidas del HTR para reducir errores en nombres propios y fórmulas documentales.
-- Análisis de escritura alemana Kurrent y Kanzleischrift: transcribir documentos administrativos de los siglos XV a XX, con mejoras notables en conjuntos como Dresden 1673 (CER de 42,6 % a 19,5 %).
+- Digitalizacion de archivos municipales y eclesiasticos en aleman Kurrent (siglos XVII-XIX): aplicar `german_kurrent_ft.mlmodel` o `german_kurrent_ppocrv6_ft.safetensors` linea a linea tras segmentacion, con CER documentado de 18,77% en `gold12` y 0,8788 de precision en el corpus de Dresde.
+- Transcripcion de cartas y documentos administrativos en aleman Kanzlei: usar `german_kanzlei_ft.mlmodel` sobre imagenes de cartas de Konigsfelden y registros de BBAW, con su variante `_synth_v2` para fondos con dano por agua.
+- Papirologia griega: procesar papiros de Zenon con `greek_papyrus_ft.mlmodel`, util para proyectos de edicion digital de corpus documentales griegos.
+- Estudios etiopicos: transcribir codices Ge'ez medievales y premodernos con `pp-ocrv6-ethiopic.safetensors` (49 codices) o `ethiopic_geez_ft.mlmodel` (15.000 lineas de HHD-Ethiopic).
+- Procesamiento de manuscritos sanscritos en Devanagari: emplear `sanskrit_devanagari_apache_ft.mlmodel` sobre el dataset `himalaya-ai/devanagari_ocr_dataset` o fondos similares.
+- Digitalizacion de fondos eslavos y cirilicos: usar `slavonic_cyrillic.mlmodel` (espejo de `Cyr02full_best`) en pipelines de bibliotecas con colecciones cirilicas.
+- Enrutado previo en pipelines heterogeneos: desplegar `script_router_cnn_v1.onnx` en CPU para decidir que modelo de reconocimiento aplicar a cada linea antes de invocar el modelo pesado.
+- Correccion post-OCR con lexicones: aplicar los lexicones historicos zero-leakage para filtrar y validar transcripciones en produccion comercial sin riesgo de licencia NC.
 
 ## Benchmarks y rendimiento
 
-Resultados de los especialistas limpios (human-GT) sobre conjuntos de evaluación retenidos, según la model card:
+| Modelo / tarea | Metrica | Valor |
+|---|---|---|
+| `german_kurrent_ppocrv6_ft.safetensors` en `gold12` | Precision / CER | 0,7144 / 18,77% |
+| `german_kurrent_ppocrv6_ft.safetensors` en corpus de Dresde | Precision | 0,8788 |
+| `pp-ocrv6-medium.safetensors` en `HeOCR/hebrew-line-pairs-cc0` | CER 0-shot | 0,36% |
 
-| Modelo | Conjunto de evaluacion | Baseline (`tri_f1` / `skel_CER`) | Fine-tuned (`tri_f1` / `skel_CER`) |
-|---|---|---|---|
-| `western_early_modern_ft` (v3) | `gold12_western_em_gwalther` + `bullinger_test_la` | 0,505 / 28,9 % | 0,929 / 4,6 % |
-| `european_vernacular_em_ft` (v1) | `gold20_early_modern` + `cremma18` + `italian_18c` | 0,600 / 28,2 % | 0,658 / 24,6 % |
-| `greek_byz_ren_ft` (v2) | `gold12_greek_byz_ren` + `s13_eval_greek_palatine_10c` | 0,705 / 17,8 % | 0,904 / 7,6 % |
-| `syriac_codex_ft` (v3) | `gold24_syriac_serto_estrangelo` + `s13_eval_syriac_east_alqosh65` | 0,690 | 0,773 |
-| `german_kanzlei_ft` (v2) | `gold12_german_kanzlei` + 3 packs | 0,554 / 27,4 % | 0,753 / 18,0 % |
-| `german_kurrent_ft` (v2) | `gold12_german_kurrent` + `s13_eval_german_dresden_kurrent` | 0,433 / 38,4 % | 0,622 / 24,6 % |
-| `arabic_documentary_ft` (v6) | `gold20_arabic_regional` + `s13_eval_arabic_agapet` | 0,386 / 52,2 % | 0,466 (0,537 con escalado) |
-
-Destacan mejoras puntuales: CER de línea en `bullinger_test_la` de 48,08 % a 21,48 %; F1 en griego Palatine del 0,749 al 0,897; F1 en siríaco oriental Alqosh 65 del 0,520 al 0,853; F1 en BBAW 15c del 0,609 al 0,961. No se han publicado resultados de benchmarks estándar de NLP (MMLU, HumanEval, GSM8K) en la información disponible, ya que no son aplicables a este tipo de modelo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible; estos modelos no son evaluables con benchmarks de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; los modelos ONNX están diseñados para inferencia en CPU y los pesos `.mlmodel` son ligeros (el repositorio completo ocupa 0,7 GB).
-- GPU recomendadas: no se especifican; el diseño prioriza CPU. Cualquier GPU compatible con CoreML o con el runtime ONNX puede acelerar la inferencia.
-- Cabe en GPU de consumo: sí, con holgura, dado el reducido tamaño de los pesos; también funciona sin GPU.
-- Opciones de despliegue: Kraken (librería nativa), runtime CoreML para los `.mlmodel`, ONNX Runtime para los modelos ONNX, y la CLI del proyecto Rediscover (`scripts/setup_reproduce.py`).
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: no disponible de forma explicita; el tamano total del repositorio es de 0,8 GB, por lo que cada checkpoint individual es del orden de decenas o cientos de MB.
+- GPU recomendadas: no disponible; al tratarse de modelos 1D-BiLSTM y PP-OCRv6 de linea, cualquier GPU consumer moderna (RTX 3060 o superior) es sobrada, y muchos checkpoints pueden ejecutarse en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU consumer actual, e incluso en CPU mediante los formatos ONNX y CoreML incluidos.
+- Opciones de despliegue: Kraken (libreria nativa), CoreML en macOS/iOS (`.mlmodel`), ONNX Runtime en CPU (`.onnx`), y carga de `.safetensors` con Kraken 7.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Idiomas | Licencia | Estado |
+| Modelo | Tipo | Cobertura | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Rediscover Models (este repositorio) | Especialistas HTR Kraken + ONNX CPU | ar, syr, grc, de, la, fr, it, he, cu, cop, gez | CC-BY-SA-4.0 | Producción (varios especialistas) |
-| Kraken stock (McCATMuS, PTA, Sophro Mhiro, CATMuS 1.6) | HTR genérico base | Multilingüe | Según modelo base | Usado como baseline en las evaluaciones |
-| `frohrweck/rediscover-models-nc` | Especialistas HTR (armenio, sánscrito, griego papiro) | armenio, sánscrito, griego | CC-BY-NC-4.0 | No comercial |
-| `frohrweck/rediscover-hebrew-genizah-nc` | Especialista HTR hebreo Genizah | he | CC-BY-NC-SA-4.0 | No comercial |
+| Rediscover Models (este) | HTR/OCR linea (1D-BiLSTM, PP-OCRv6) | Aleman Kanzlei/Kurrent, latin, griego, Ge'ez, Devanagari, cirilico; 44 idiomas via PP-OCRv6 | CC-BY-4.0 / CC-BY-SA-4.0 / Apache-2.0 por checkpoint | Hugging Face |
+| `frohrweck/rediscover-models-nc` | HTR/OCR investigacion | Especialistas no comerciales | Non-Commercial | Hugging Face |
+| `frohrweck/rediscover-hebrew-genizah-nc` | HTR hebreo Genizah | Hebreo historico | Non-Commercial | Hugging Face |
+| CATMuS-Medieval 1.6 | HTR medieval (base) | Multi-escritura medieval | CC-BY-4.0 | Zenodo / Hugging Face |
+| McCATMuS V1 | HTR medieval (base) | Multi-escritura medieval | CC-BY-4.0 | Zenodo / Hugging Face |
 
-No se dispone de datos comparativos con otros sistemas HTR de terceros (Transkribus, eScriptorium, TrOCR) en la información proporcionada.
+No se dispone de comparativas cuantitativas con otros modelos HTR publicos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto libre, no razona, no soporta tool calling ni agentes. Su uso está restringido a transcripción de imágenes de manuscritos.
-- Los sesgos dependen del corpus de entrenamiento: el rendimiento cae fuera de los dominios y escribas cubiertos (por ejemplo, árabe documental con F1 de 0,466 frente a 0,929 en latín humanista).
-- Riesgo de error en caligrafías no representadas o en documentos muy degradados; las métricas reportadas son sobre conjuntos controlados y pueden no generalizar a colecciones nuevas.
-- La licencia CC-BY-SA-4.0 exige atribución y compartir bajo la misma licencia las obras derivadas; conviene revisar su compatibilidad con usos comerciales concretos.
-- Los artefactos derivados de fuentes no comerciales (armenio, sánscrito, griego papiro, hebreo Genizah) están en repositorios separados con licencias NC y no deben usarse comercialmente.
-- Las variantes *Wave 3 synthetic-hardened* se entrenaron con datos sintéticos; su comportamiento en documentos reales puede diferir del de los especialistas limpios.
-- No se documentan limitaciones de longitud de contexto ni de idioma más allá de la cobertura indicada, al no ser magnitudes aplicables.
+- Son modelos de reconocimiento de linea, no de documento completo: requieren segmentacion previa de lineas y, en su caso, de regiones.
+- El CER de 18,77% en `gold12` para el modelo Kurrent PP-OCRv6 indica que la transcripcion automatica necesita revision humana en produccion.
+- Los modelos no generan texto libre ni razonan; no deben usarse para tareas de lenguaje.
+- La licencia del repositorio es CC-BY-SA-4.0, pero cada checkpoint tiene su licencia efectiva (CC-BY-4.0, CC-BY-SA-4.0, CC-BY-2.0 o Apache-2.0); es obligatorio consultar la tabla de procedencia antes de uso comercial.
+- Los lexicones y el bundle ONNX se distribuyen como CC-BY-SA-4.0, lo que impone obligaciones de atribucion y compartir-igual en obras derivadas.
+- Riesgo de sesgo hacia los corpus de entrenamiento concretos (fondos suizos, alemanes, papiros de Zenon, codices Ge'ez); el rendimiento fuera de esos dominios no esta documentado.
+- Las variantes `*_synth_vN` introducen dano sintetico; pueden degradar ligeramente la precision en documentos limpios respecto a los checkpoints sin sintetico.
+- No hay datos publicados de latencia, throughput ni consumo de memoria en la informacion disponible.
+- El repositorio tiene 0 likes y 432 descargas; no hay evidencia de validacion independiente por terceros.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/frohrweck/rediscover-models
-- Repositorio no comercial general: https://huggingface.co/frohrweck/rediscover-models-nc
-- Repositorio hebreo Genizah no comercial: https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc
-- Proyecto Rediscover (GitHub): https://github.com/Flokey82/rediscover
-- Kraken (librería HTR): https://kraken.re/
+- Repositorio en Hugging Face: https://huggingface.co/frohrweck/rediscover-models
+- Repositorio de modelos no comerciales: https://huggingface.co/frohrweck/rediscover-models-nc
+- Repositorio de modelos hebreo Genizah no comerciales: https://huggingface.co/frohrweck/rediscover-hebrew-genizah-nc
+- Codigo fuente del proyecto Rediscover (Apache-2.0): https://github.com/Flokey82/rediscover
+- Atlas de corpus y licencias: https://github.com/Flokey82/rediscover/blob/main/docs/CORPUS_AND_LICENSE_ATLAS.md
+- Pesos base `pp-ocrv6-medium` (Zenodo): https://zenodo.org/records/21788410
+- Pesos base `pp-ocrv6-ethiopic` (Zenodo): https://zenodo.org/records/22757232
+- Pesos base `greek_minuscule` PTA (Zenodo): https://zenodo.org/records/15838142
+- Ground truth de papiros de Zenon (Zenodo): https://zenodo.org/records/6565706
+- Corpus Gwalther 16c Humanist (Zenodo): https://zenodo.org/records/4780947
+- Checkpoint `Cyr02full_best` (Zenodo): https://zenodo.org/records/7755483

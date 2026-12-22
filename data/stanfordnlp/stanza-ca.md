@@ -2,89 +2,78 @@
 
 ## Resumen
 
-Stanza-ca es el paquete de modelos lingüísticos del proyecto Stanza (Stanford NLP) para el catalán. No se trata de un modelo generativo único, sino de una colección de modelos de análisis lingüístico que cubren el pipeline completo: tokenización, lematización, etiquetado POS, análisis morfológico, dependencias sintácticas y reconocimiento de entidades nombradas (NER). El repositorio corresponde a la versión 1.16.0 del proyecto.
+Stanza-ca es el paquete de modelos de procesamiento del lenguaje natural para catalan desarrollado por el Stanford NLP Group dentro del proyecto Stanza. No es un unico modelo, sino una coleccion de modelos neuronales que cubren toda la cadena de analisis linguistica: tokenizacion, etiquetado de partes de la oracion (POS), lematizacion, analisis morfologico, analisis de dependencias y reconocimiento de entidades nombradas (NER). La version empaquetada en este repositorio es la 1.16.0.
 
-Stanza es una librería de código abierto desarrollada por el Stanford NLP Group que proporciona herramientas de análisis lingüístico para más de 70 idiomas. Cada idioma se distribuye como un repositorio independiente en Hugging Face con los pesos de los modelos neuronales entrenados específicamente para ese idioma. El paquete catalán incluye modelos basados en redes neuronales (BiLSTM y transformers) para las tareas del pipeline.
+El pipeline expuesto en Hugging Face es `token-classification` y el modelo esta entrenado exclusivamente para catalan (`ca`). Su relevancia radica en que ofrece un analizador linguistico completo, listo para produccion, con licencia Apache 2.0 y una API de Python sencilla, lo que lo hace adecuado tanto para investigacion linguistica como para sistemas de extraccion de informacion y procesamiento de texto en catalan.
 
-La relevancia de este paquete radica en que ofrece un pipeline de NLP clásico completo y listo para usar en catalán, con licencia Apache 2.0, lo que lo hace adecuado tanto para investigación como para producción. Es especialmente útil para tareas de procesamiento lingüístico estructurado (análisis sintáctico, NER, lematización) donde no se necesita generación de texto.
+El repositorio ocupa 5.4 GB, lo que refleja que contiene los pesos de todos los componentes del pipeline (no solo un clasificador de tokens). El modelo se publica bajo licencia Apache 2.0 y se distribuye a traves de la libreria `stanza`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline neuronal multi-modelo (BiLSTM y transformers por tarea) |
+| Arquitectura | Pipeline neuronal multi-componente de Stanza (tokenizador, POS tagger, lematizador, dependency parser, NER) basado en redes neuronales; la arquitectura concreta de cada componente no se detalla en la informacion disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (procesa a nivel de frase/oración) |
+| Parametros activos | no aplica (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | catalán (ca) |
+| Idiomas soportados | Catalan (`ca`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | PyTorch (pt), gestionado por la librería Stanza |
-| Tamano del repositorio | 5.0 GB |
+| Formato de pesos | Pesos nativos de Stanza (no se indica safetensors ni GGUF en la informacion disponible) |
 
 ## Arquitectura y entrenamiento
 
-Stanza utiliza un pipeline de modelos neuronales encadenados. Para el catalán, el paquete incluye modelos de tokenización y segmentación de frases, etiquetado POS y rasgos morfológicos, lematización, análisis de dependencias y NER. Los modelos se basan en arquitecturas BiLSTM con embeddings de palabras y, en versiones recientes, en modelos transformer preentrenados ajustados para cada tarea. El pipeline se ejecuta de forma secuencial: cada componente consume la salida del anterior.
+Stanza es una coleccion de herramientas neuronales para analisis linguistico. El paquete `stanza-ca` agrupa los modelos especificos para catalan que cubren la cadena completa de procesamiento: segmentacion de frases y palabras, etiquetado POS, analisis morfologico, lematizacion, analisis de dependencias sintacticas y reconocimiento de entidades nombradas. Cada componente es un modelo neuronal independiente entrenado sobre corpus anotados en catalan.
 
-Los detalles concretos sobre el número de tokens de entrenamiento, la composición del corpus catalán (probablemente basado en treebanks como Universal Dependencies y AnCora) y si se aplicaron técnicas de ajuste fino específicas no están disponibles en la información proporcionada. La model card indica que los modelos se generan automáticamente mediante el script `hugging_stanza.py`, lo que sugiere un proceso de empaquetado reproducible a partir de los modelos oficiales del proyecto Stanza.
+La informacion disponible no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de ajuste como RLHF o DPO. Tampoco se documentan innovaciones tecnicas concretas mas alla de la propia arquitectura de Stanza. El modelo se versiona como 1.16.0 y se actualiza periodicamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en catalán.
-- Etiquetado de partes de la oración (POS) y rasgos morfológicos (género, número, tiempo verbal, etc.).
-- Lematización de formas superficiales a lemas.
-- Análisis de dependencias sintácticas (árboles de dependencias).
-- Reconocimiento de entidades nombradas (NER): personas, organizaciones, lugares, etc.
-- Procesamiento por lotes de texto mediante la API de Stanza.
-- Integración con la librería Stanza para pipelines multilingües.
-- No soporta generación de texto, razonamiento, código ni tool calling (no es un modelo generativo).
+- Tokenizacion y segmentacion de texto en catalan.
+- Etiquetado de partes de la oracion (POS tagging).
+- Lematizacion y analisis morfologico.
+- Analisis de dependencias sintacticas.
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto en catalan exclusivamente.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Análisis sintáctico de corpus catalanes: permite obtener árboles de dependencias y etiquetas POS para investigación lingüística o construcción de treebanks anotados automáticamente.
-- Extracción de entidades nombradas en documentos: útil para indexar noticias, informes o textos legales en catalán identificando personas, organizaciones y localizaciones.
-- Preprocesamiento para pipelines de NLP downstream: la lematización y el etiquetado POS sirven como entrada para sistemas de búsqueda, clasificación o sistemas de preguntas y respuestas basados en reglas.
-- Normalización y enriquecimiento de datos textuales: en la construcción de bases de datos documentales en catalán, el pipeline permite anotar y estructurar el contenido.
-- Análisis de opiniones y reseñas: combinado con modelos de sentimiento, el etiquetado POS y las dependencias facilitan la extracción de aspectos y opiniones en catalán.
-- Herramientas educativas de análisis gramatical: el pipeline puede alimentar aplicaciones que muestren la estructura gramatical de frases catalanas a estudiantes.
-- Procesamiento de documentos administrativos catalanes: para tareas de extracción de información estructurada en el sector público, donde el catalán es idioma oficial.
+- Extraccion de entidades en documentos catalanes: el componente NER permite identificar personas, organizaciones y lugares en contratos, noticias o informes administrativos en catalan.
+- Analisis sintactico para investigacion linguistica: el dependency parser facilita el estudio de estructuras gramaticales en corpus catalanes.
+- Normalizacion y lematizacion en pipelines de busqueda: el lematizador permite indexar documentos catalanes reduciendo variantes morfologicas a su lema.
+- Etiquetado POS para corpus anotados: util para construir o ampliar corpus de entrenamiento en catalan con anotacion automatica.
+- Preprocesamiento para modelos downstream: la tokenizacion y segmentacion de Stanza sirven como paso previo a sistemas de clasificacion o traduccion automatica en catalan.
+- Analisis de opinion o mineria de texto en catalan: combinando POS y dependencias se pueden extraer patrones sintacticos para tareas de extraccion de aspectos y opiniones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 5.0 GB, pero el consumo en memoria depende de los modelos cargados simultáneamente. En CPU es viable para procesamiento por lotes.
-- GPU recomendadas: cualquier GPU con al menos 4-8 GB de VRAM puede ejecutar el pipeline completo; para alto throughput se recomienda una GPU moderna (RTX 3090, A100, etc.).
-- Cabe en GPU de consumo: sí, en la mayoría de GPU consumer con suficiente VRAM (por ejemplo, RTX 3060 en adelante), aunque también funciona en CPU.
-- Opciones de despliegue: la librería Stanza (Python) es la vía principal; se puede integrar en servicios mediante FastAPI o similar. No está pensado para vLLM, llama.cpp u Ollama (no es un modelo generativo).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 5.4 GB en disco, lo que da una referencia del espacio necesario para almacenar los pesos.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU consumer: no disponible.
+- Opciones de despliegue: la libreria `stanza` de Python (instalacion via pip) es el metodo documentado; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Contexto | Disponibilidad |
-|---|---|---|---|---|---|
-| Stanza-ca | Catalán | Pipeline completo (POS, dependencias, NER, lematización) | Apache 2.0 | Nivel de frase | Hugging Face / Stanza |
-| spaCy ca | Catalán | Pipeline completo (POS, dependencias, NER) | MIT (modelos) | Nivel de documento | spaCy models |
-| FreeLing | Catalán (entre otros) | Análisis lingüístico completo | GPL/LGPL | Nivel de frase | FreeLing |
-| UDPipe | Catalán (entre otros) | Tokenización, POS, dependencias | MPL 2.0 | Nivel de frase | LINDAT |
-
-Stanza-ca se distingue por su integración con el ecosistema de Stanford NLP y su licencia permisiva Apache 2.0, aunque su rendimiento concreto frente a spaCy o UDPipe no está documentado en la información disponible.
+No se dispone de datos comparativos en la informacion proporcionada. Como referencia cualitativa, Stanza compite con otras herramientas de analisis linguistico para catalan como spaCy (con modelos en catalan) o UDPipe, pero no se aportan cifras de parametros, contexto ni rendimiento para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en análisis lingüístico, no en generación de texto ni razonamiento; no debe usarse para tareas generativas.
-- El rendimiento en catalán depende de la calidad y dominio de los datos de entrenamiento; puede degradarse en textos muy informales, dialectales o con errores ortográficos.
-- Riesgo de errores en la anotación (POS, dependencias, NER) en frases ambiguas o largas; se recomienda validación en el dominio de aplicación.
-- Licencia Apache 2.0 permite uso comercial, pero se debe conservar el aviso de licencia y atribución.
-- El repositorio tiene 5.0 GB, lo que puede ser un inconveniente para despliegues con restricciones de almacenamiento.
-- No se proporcionan datos sobre sesgos específicos del corpus catalán utilizado.
-- La model card indica que el repositorio se genera automáticamente; la documentación sobre hiperparámetros y datos de entrenamiento es limitada.
+- El modelo esta entrenado exclusivamente para catalan; no soporta otros idiomas.
+- No se documentan sesgos conocidos ni tasas de alucinacion, aunque al ser un analizador linguistico discriminativo el riesgo de alucinacion generativa no aplica del mismo modo.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus de entrenamiento subyacentes, no detalladas en la informacion disponible.
+- No se especifican limitaciones de longitud de contexto; el comportamiento en textos muy largos no esta documentado.
+- El repositorio es grande (5.4 GB), lo que puede suponer un coste de almacenamiento y descarga relevante en despliegues con recursos limitados.
+- La arquitectura y los parametros exactos de cada componente no estan detallados en la informacion disponible, lo que dificulta estimar requisitos de computo con precision.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-ca
 - Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

@@ -2,85 +2,87 @@
 
 ## Resumen
 
-lector-2b-v1-GGUF es una recopilación de cuantizaciones estáticas en formato GGUF del modelo lector-2b-v1, publicado por el usuario mradermacher. Se trata de un artefacto derivado: el autor original del modelo es julioalonzom, y mradermacher se limita a generar las versiones cuantizadas para su uso con llama.cpp y herramientas compatibles. El repositorio pesa 1,0 GB e incluye múltiples niveles de cuantización, desde Q2_K hasta Q8_0, además de un F16 de referencia.
+Lector 2B v1 es un modelo vision-language de pequeno tamano (1.881.825.088 parametros) especializado en OCR y transcripcion diplomatica de documentos historicos en latin. Desarrollado por julioalonzom, el modelo original se distribuye bajo licencia Apache 2.0 y esta disenado para leer y transcribir textos manuscritos o impresos antiguos, una tarea que los modelos OCR genericos suelen resolver mal por la presencia de abreviaturas, ligaduras y tipografias historicas.
 
-El dato más relevante es la discrepancia entre el nombre comercial ("2b") y el número real de parámetros reportado en los safetensors del repositorio: 331.416.576 parámetros, es decir, aproximadamente 0,33 mil millones. Esto sugiere que o bien el nombre hace referencia a otra magnitud, o bien el modelo es sustancialmente más pequeño de lo que sugiere su denominación. No hay información pública en la model card que aclare esta cuestión.
+La ficha corresponde a la version cuantizada en GGUF publicada por mradermacher, que ofrece el modelo en una amplia gama de cuantizaciones (desde Q2_K de 1,1 GB hasta f16 de 3,9 GB, ademas de los ficheros mmproj para el componente multimodal). Esta pensada para ejecucion local en hardware modesto, incluyendo GPUs de consumo, lo que la hace accesible para proyectos de digitalizacion de archivos y humanidades digitales.
 
-La ficha se limita a documentar lo que consta en el repositorio. La model card original del modelo base no está incluida en la información disponible, por lo que arquitectura, datos de entrenamiento, licencia, idiomas y capacidades no pueden confirmarse y se marcan como no disponibles.
+Su relevancia actual radica en la combinacion de un modelo multimodal pequeno con una especializacion muy concreta (documentos historicos en latin) y una licencia permisiva, que facilita su integracion en pipelines de digitalizacion y transcripcion sin depender de servicios en la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 331.416.576 (según safetensors del repo) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | vision-language (transformers); arquitectura interna no disponible |
+| Parametros totales | 1.881.825.088 (aprox. 1,9 B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); el modelo base en safetensors |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (mas mmproj Q8_0 y f16) |
+| Idiomas soportados | latin (la) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (original en transformers/safetensors) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura del modelo base lector-2b-v1 en la documentación proporcionada. La model card del repositorio GGUF es una plantilla generada automáticamente por la herramienta de cuantización de mradermacher e incluye únicamente metadatos del proceso de conversión: versión de cuantización (quantize_version: 2), indicador de cuantización de tensores de salida (output_tensor_quantised: 1), tipo de conversión (hf) y la lista de cuantizaciones generadas. No hay datos sobre número de tokens de entrenamiento, composición del dataset, ni si se aplicaron técnicas de alineación como RLHF o DPO.
+El modelo es un vision-language de tipo transformer con capacidad de procesar imagenes y generar texto, orientado a OCR y transcripcion diplomatica. Los metadatos del Hub indican 1.881.825.088 parametros en los pesos completos y el modelo base es `julioalonzom/lector-2b-v1`. La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset, aunque se referencia el dataset `julioalonzom/lector-bench` como dataset asociado, presumiblemente utilizado para evaluacion o entrenamiento.
 
-El proceso de cuantización sí es verificable: se partió del repositorio julioalonzom/lector-2b-v1 y se generaron cuantizaciones estáticas en formato GGUF, es decir, los pesos se cuantizan una vez en el momento de la conversión y no de forma dinámica en tiempo de ejecución. Esto implica que cada archivo GGUF tiene un tamaño fijo y un nivel de precisión predecible, lo que facilita el despliegue en entornos con restricciones de memoria conocidas.
+No se dispone de informacion sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion, ni sobre innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La version publicada por mradermacher es una cuantizacion estatica del modelo original mediante conversion a GGUF, con cuantizaciones de tipo K-quant e IQ-quant; no se ofrecen cuantizaciones ponderadas/imatrix en el momento de la publicacion.
 
 ## Capacidades
 
-No se han documentado capacidades específicas en la información disponible. A partir de los metadatos del repositorio solo puede afirmarse lo siguiente:
-
-- El modelo es compatible con el ecosistema GGUF, por lo que puede ejecutarse en llama.cpp y en las herramientas que lo integran (Ollama, LM Studio, entre otras).
-- Se ofrecen cuantizaciones de 2 a 8 bits, lo que permite ajustar el equilibrio entre precisión y consumo de memoria.
-- No consta soporte de tool calling, agentes, visión, audio, modo thinking ni capacidades multilingües declaradas.
-- El nombre "lector" sugiere un posible enfoque hacia tareas de lectura o comprensión de documentos, pero esto es una inferencia a partir del nombre y no un dato confirmado.
+- OCR y transcripcion de documentos historicos, con enfasis en transcripcion diplomatica (respeto de grafias originales, abreviaturas y ligaduras).
+- Procesamiento de imagenes de documentos (vision-language) para extraer texto.
+- Generacion de texto en latin.
+- Conversacional (tag `conversational` en los metadatos del Hub).
+- Compatible con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, matematicas o codigo.
 
 ## Casos de uso
 
-Dado que no se dispone de información sobre las capacidades reales del modelo, los siguientes casos son escenarios genéricos para un modelo de ~0,33 mil millones de parámetros en formato GGUF, no aplicaciones validadas:
-
-- Inferencia en CPU y dispositivos de bajos recursos: con 331 millones de parámetros, las cuantizaciones Q4_K_M o Q5_K_M ocupan del orden de 200-250 MB, lo que permite ejecutar el modelo en portátiles sin GPU dedicada mediante llama.cpp.
-- Clasificación y etiquetado de texto en local: un modelo de este tamaño puede emplearse para tareas acotadas de clasificación si se valida su calidad previamente, con la ventaja de que no requiere conexión a servicios externos.
-- Prototipado rápido de pipelines de NLP: sirve para validar la integración de llama.cpp u Ollama en una aplicación antes de escalar a un modelo mayor.
-- Filtrado o preprocesado de documentos: si el modelo está orientado a lectura, podría usarse como primera etapa de un pipeline que extraiga o resuma fragmentos antes de pasarlos a un modelo más grande.
-- Experimentación educativa: su tamaño reducido lo hace adecuado para estudiar el efecto de distintas cuantizaciones sobre la calidad de salida en un entorno controlado.
-- Despliegue en entornos con requisitos de privacidad estrictos: al ejecutarse íntegramente en local, los datos no salen del dispositivo, lo que encaja en escenarios donde no se permite enviar texto a APIs externas.
+- Digitalizacion de archivos historicos: el modelo puede transcribir paginas manuscritas o impresas en latin, respetando las convenciones diplomaticas, lo que reduce el trabajo manual en proyectos de humanidades digitales.
+- Creacion de corpus de texto para investigacion linguistica: transcripcion masiva de documentos para alimentar bases de datos de latin medieval o moderno temprano.
+- Integracion en pipelines de OCR locales: al estar en GGUF, puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo sin conexion, lo que es util en archivos con restricciones de confidencialidad.
+- Revision asistida de transcripciones: combinado con un modelo de lenguaje mayor, puede generar una primera transcripcion que luego se valida manualmente.
+- Catalogacion de fondos documentales: extraccion automatica de texto para generar metadatos y indices de busqueda en repositorios.
+- Docencia e investigacion: ejecucion en GPU de consumo para experimentos de transcripcion en entornos academicos con presupuesto limitado.
+- Procesamiento por lotes en servidores modestos: las cuantizaciones Q4_K_S (1,3 GB) permiten ejecutar el modelo en paralelo en varias instancias sobre una sola GPU.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el número de parámetros (331 M) y el tamaño del repo (1,0 GB para todas las cuantizaciones), las versiones Q4_K_M y Q5_K_M deberían ocupar del orden de 200-250 MB, y la Q8_0 en torno a 350-400 MB. Estas cifras son estimaciones, no datos del autor.
-- GPU recomendadas: no disponibles. Por tamaño, cualquier GPU con 2 GB o más de VRAM debería ser suficiente para las cuantizaciones de 4-8 bits.
-- Compatibilidad con GPU de consumo: previsiblemente sí, incluidas GTX 1050 Ti, RTX 3050 y superiores, dado el reducido número de parámetros. No confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requerirían el modelo base en safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: entre 1,1 GB (Q2_K) y 3,9 GB (f16) para los pesos, mas el fichero mmproj (0,5 GB en Q8_0 o 0,8 GB en f16) y el overhead de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM para cuantizaciones Q4/Q5; RTX 3060, RTX 4060, RTX 4090 o superiores son suficientes. En entornos de servidor, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU de consumo: si, practicamente en cualquier GPU moderna con 6 GB o mas; las cuantizaciones Q2_K/Q3_K pueden caber incluso en 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo original en transformers puede servirse con vLLM o TGI si se dispone del formato safetensors.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente para establecer una comparativa fiable. El modelo base no documenta arquitectura, contexto ni rendimiento, y el número real de parámetros (331 M) no coincide con la categoría que sugiere el nombre ("2b"). Cualquier comparación con modelos de ~0,3 B o de ~2 B sería especulativa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Especializacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| lector-2b-v1-GGUF | 331.416.576 | no disponible | no disponible | GGUF | Hugging Face |
-| Alternativas de ~0,3 B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Lector 2B v1 (GGUF) | 1,9 B | no disponible | OCR / transcripcion diplomatica en latin | Apache 2.0 | Hugging Face (GGUF) |
+| Modelos OCR genericos (p. ej. TrOCR) | no disponible | no disponible | OCR general | variable | Hugging Face |
+| Modelos vision-language pequenos (p. ej. Qwen2-VL 2B) | ~2 B | no disponible | vision-language general | variable | Hugging Face |
+
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Discrepancia de nomenclatura: el nombre indica "2b" pero los safetensors reportan 331 M de parámetros. Conviene verificar el modelo base antes de asumir su escala real.
-- Licencia no declarada: no se puede confirmar si el uso comercial está permitido. Es imprescindible consultar la licencia del modelo original (julioalonzom/lector-2b-v1) antes de cualquier despliegue en producción.
-- Idiomas no declarados: se desconoce si el modelo está entrenado en castellano, inglés u otros idiomas, y su calidad en cada uno.
-- Sin benchmarks ni evaluación publicada: no hay evidencia de rendimiento en tareas estándar (MMLU, HumanEval, GSM8K), por lo que no se puede recomendar para tareas críticas sin una evaluación propia.
-- Riesgo de alucinación: no cuantificado. Los modelos de tamaño reducido suelen tener mayor propensión a generar contenido incorrecto, pero no hay datos específicos para este modelo.
-- Repositorio derivado: este repo solo contiene cuantizaciones; la responsabilidad sobre sesgos, datos de entrenamiento y calidad recae en el modelo base.
-- Fecha de creación futura en los metadatos (2026-11-02): conviene tratar las fechas del repositorio con cautela, ya que pueden deberse a errores de reloj o de registro.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso por parte de la comunidad que permita inferir su calidad.
+- Sesgos conocidos: no documentados, pero al estar entrenado sobre documentos historicos en latin puede presentar sesgos hacia ese dominio y rendir peor en otros idiomas o tipos de documento.
+- Riesgo de alucinacion: como todo modelo generativo, puede inventar texto en zonas ilegibles o danadas; se recomienda validacion humana en transcripciones criticas.
+- Limitaciones de contexto o idioma: solo se declara soporte de latin; no hay informacion sobre la longitud de contexto maxima.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base y del dataset asociado.
+- Caveats para produccion: las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad; para transcripcion precisa se recomienda Q4_K_M o superior. No hay cuantizaciones ponderadas/imatrix disponibles, lo que puede afectar la calidad en comparacion con otras alternativas.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/lector-2b-v1-GGUF
+- Hugging Face (GGUF): https://huggingface.co/mradermacher/lector-2b-v1-GGUF
 - Modelo base: https://huggingface.co/julioalonzom/lector-2b-v1
-- llama.cpp (runtime compatible con GGUF): https://github.com/ggerganov/llama.cpp
+- Dataset asociado: https://huggingface.co/datasets/julioalonzom/lector-bench
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#lector-2b-v1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

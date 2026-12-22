@@ -2,9 +2,9 @@
 
 ## Resumen
 
-BiRefNet-V2-COD es un modelo de segmentación de imágenes especializado en detección de objetos camuflados (COD, por sus siglas en inglés), desarrollado por ZhengPeng7 como parte del proyecto BiRefNet-V2. Implementa una arquitectura de referencia bilateral de alta resolución sobre un backbone DINOv3-L (ViT-Large con patch size 16), con 312 millones de parámetros. Resuelve el problema de segmentar objetos que se confunden con su entorno, una tarea especialmente difícil dentro de la segmentación dicotómica de imágenes.
+BiRefNet-V2-COD es un modelo de segmentacion de imagenes especializado en deteccion de objetos camuflados (COD, por sus siglas en ingles), desarrollado por ZhengPeng7 como uno de los checkpoints de la familia BiRefNet-V2. Emplea una arquitectura de referencia bilateral con un backbone DINOv3-L (ViT-Large) y esta disenado para separar objetos que se confunden con su entorno, una tarea mas exigente que la segmentacion dicotomica clasica.
 
-El modelo se publica bajo licencia MIT, con pesos en safetensors y ONNX, y es compatible con la librería transformers y transformers.js. Su relevancia actual radica en que ofrece un checkpoint especializado en COD dentro de la familia BiRefNet-V2, con resultados publicados en cuatro conjuntos de test (TE-CAMO, TE-COD10K, NC4K y CHAMELEON) y soporte nativo en ComfyUI desde la versión v0.48.0.
+El modelo se distribuye bajo licencia MIT, con 312 millones de parametros y pesos en safetensors y ONNX, lo que facilita su despliegue tanto en Python (via transformers) como en entornos web (transformers.js) y en ComfyUI. Su relevancia actual radica en que ofrece resultados de vanguardia en deteccion de camuflaje con un modelo de tamano manejable y una integracion sencilla en pipelines de vision por computador.
 
 ## Especificaciones tecnicas
 
@@ -13,42 +13,39 @@ El modelo se publica bajo licencia MIT, con pesos en safetensors y ONNX, y es co
 | Arquitectura | BiRefNet-V2 (referencia bilateral) con backbone DINOv3-L (ViT-Large, patch 16) |
 | Parametros totales | 312.370.807 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, no de texto) |
+| Longitud de contexto | no disponible (modelo de vision, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen) |
+| Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors, ONNX |
 
 ## Arquitectura y entrenamiento
 
-BiRefNet-V2 emplea una arquitectura de referencia bilateral (bilateral reference) diseñada para segmentación dicotómica de imágenes de alta resolución. El backbone es DINOv3-L (ViT-Large con patch size 16, variante `timm/vit_large_patch16_dinov3.lvd1689m`), sobre el que se construye la cabeza de segmentación de BiRefNet-V2. El modelo tiene 312.370.807 parámetros y está especializado en detección de objetos camuflados (COD).
+BiRefNet-V2-COD se basa en la arquitectura BiRefNet-V2, que reformula la referencia bilateral para segmentacion dicotomica de alta resolucion. El backbone es un ViT-Large de DINOv3 (`vit_large_patch16_dinov3.lvd1689m`), que aporta representaciones visuales densas y robustas. La cabeza de segmentacion produce una mascara binaria del objeto camuflado.
 
-El checkpoint fue entrenado sobre los conjuntos de entrenamiento COD10K-TR y CAMO-TR. Corresponde a la época 12 (`cod--epoch_12`) del entrenamiento y forma parte del paper "BiRefNet-V2: Rethinking Bilateral Reference for High-Resolution Dichotomous Image Segmentation" (arXiv:2611.11272). No se dispone en la información proporcionada de detalles sobre el número total de tokens/imágenes de entrenamiento, composición exacta del dataset ni si se emplearon técnicas de RLHF/DPO (no aplicables a un modelo de segmentación).
+El checkpoint esta entrenado sobre los conjuntos de entrenamiento COD10K-TR y CAMO-TR, ambos orientados a deteccion de objetos camuflados. No se dispone de informacion detallada sobre el numero de tokens, composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no aplicables en un modelo de segmentacion). La innovacion principal es la combinacion del backbone DINOv3-L con el modulo de referencia bilateral de BiRefNet-V2, que mejora la delimitacion de objetos con bajo contraste respecto al fondo.
 
 ## Capacidades
 
-- Segmentación de imágenes para detección de objetos camuflados (COD).
-- Generación de máscaras binarias de alta resolución.
-- Eliminación de fondo (background removal).
-- Segmentación dicotómica de imágenes (DIS).
-- Detección de objetos salientes (salient object detection).
-- Compatible con el pipeline `image-segmentation` de transformers.
-- Exportación a ONNX para despliegue en entornos sin PyTorch.
-- Soporte en transformers.js para inferencia en navegador.
-- Integración nativa en ComfyUI desde la versión v0.48.0.
+- Segmentacion de imagenes orientada a deteccion de objetos camuflados (COD).
+- Generacion de mascaras binarias de alta calidad para objetos que se confunden con el entorno.
+- Segmentacion dicotomica de imagenes (DIS) y deteccion de objetos salientes (SOD), segun las tareas declaradas en los tags.
+- Eliminacion de fondo (background removal) y generacion de mascaras.
+- Integracion con transformers, ONNX, transformers.js y ComfyUI (soporte nativo desde ComfyUI v0.48.0).
+- No soporta tool calling, agentes ni capacidades multilingues (es un modelo puramente visual).
 
 ## Casos de uso
 
-- Eliminación de fondo en flujos de diseño gráfico y edición fotográfica: el modelo genera máscaras de alta resolución que permiten recortar sujetos incluso cuando el contraste con el fondo es bajo, gracias a su especialización en objetos camuflados.
-- Procesamiento de imágenes de fauna en estudios de biodiversidad: la detección de animales camuflados en fotografías de campo es una tarea donde los modelos genéricos fallan; este checkpoint está entrenado específicamente sobre COD10K y CAMO, con categorías de fauna natural.
-- Automatización de pipelines de recorte en comercio electrónico: para productos fotografiados sobre fondos complejos o poco contrastados, el modelo produce máscaras limpias que se pueden usar para composición sobre fondos neutros.
-- Integración en ComfyUI para flujos de generación de imágenes: al estar soportado nativamente desde ComfyUI v0.48.0, se puede encadenar con modelos de difusión para tareas de inpainting, composición o segmentación previa.
-- Segmentación en aplicaciones web del lado del cliente: la disponibilidad de pesos ONNX y soporte en transformers.js permite ejecutar la segmentación en el navegador sin backend, útil para herramientas de edición de imagen ligeras.
-- Preprocesado para visión por computador en robótica o vigilancia: la capacidad de aislar objetos camuflados en escenas naturales puede servir como etapa previa de detección o seguimiento en entornos donde el contraste es reducido.
+- Deteccion de fauna camuflada en estudios de biodiversidad: el modelo puede generar mascaras de animales que se confunden con la vegetacion, facilitando el conteo y seguimiento automatizado en imagenes de campo.
+- Segmentacion en imagenes medicas o de inspeccion industrial: util para aislar defectos o estructuras de bajo contraste que otros modelos pasan por alto.
+- Eliminacion de fondo en produccion creativa: integrado en ComfyUI o transformers.js, permite recortar objetos complejos en flujos de edicion de imagen.
+- Pipelines de vision por computador en el navegador: gracias a la exportacion ONNX y transformers.js, puede ejecutarse en cliente para aplicaciones web de recorte de imagenes.
+- Analisis de imagenes de satelite o drones: segmentacion de objetivos camuflados en entornos naturales con resolucion alta.
+- Investigacion en segmentacion dicotomica: como checkpoint de referencia para comparar metodos de COD y DIS en experimentos academicos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor del modelo (no verificados) sobre los conjuntos de test de la tarea COD. Mayor es mejor excepto en MAE.
+Resultados declarados por el autor en el model-index (mayor es mejor excepto MAE):
 
 | Test set | S-measure | weighted F | mean F | mean E | max E | MAE |
 |---|---|---|---|---|---|---|
@@ -57,39 +54,40 @@ Resultados declarados por el autor del modelo (no verificados) sobre los conjunt
 | NC4K | 0.928 | 0.908 | 0.918 | 0.959 | 0.967 | 0.020 |
 | CHAMELEON | 0.938 | 0.913 | 0.918 | 0.970 | 0.980 | 0.016 |
 
-Nota: CHAMELEON no se reporta en el paper. Los resultados corresponden a la fila `cod--epoch_12` de los logs de evaluación publicados con el checkpoint.
+No se han publicado resultados comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 312 millones de parámetros en precisión completa (fp32) los pesos ocupan aproximadamente 1,25 GB; en fp16 aproximadamente 0,62 GB, a lo que hay que sumar activaciones y memoria de la imagen de entrada.
-- GPU recomendadas: no disponible. Por tamaño de modelo, cabe en GPUs consumer de gama media-alta (por ejemplo, RTX 3060 12 GB o superiores) en fp16, aunque no se proporcionan cifras oficiales.
-- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del modelo, pero no se confirma en la información disponible.
-- Opciones de despliegue: transformers (PyTorch), ONNX Runtime, transformers.js (navegador), ComfyUI (soporte nativo desde v0.48.0). No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de segmentación).
+- VRAM estimada para inferencia: no disponible de forma explicita; con 312 millones de parametros, la inferencia en fp32 requiere aproximadamente 1,25 GB de pesos, mas memoria para activaciones segun la resolucion de entrada.
+- GPU recomendadas: no disponible; por tamano, cabe en GPUs consumer como RTX 3090, RTX 4090 o superiores, y en GPUs de datacenter (A100, H100).
+- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 4-6 GB de VRAM para resoluciones moderadas.
+- Opciones de despliegue: transformers (Python), ONNX Runtime, transformers.js (navegador), ComfyUI (soporte nativo desde v0.48.0).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han proporcionado datos de modelos comparables en la información disponible. El modelo pertenece a la familia BiRefNet-V2, cuyos otros checkpoints (DIS, HRSOD, etc.) se distribuyen en el mismo repositorio de GitHub, pero no se incluyen sus métricas en la información proporcionada para establecer una comparativa cuantitativa.
+No se dispone de datos comparativos con otros modelos en la informacion proporcionada. Como referencia de categoria, BiRefNet-V2-COD compite con otros checkpoints de la familia BiRefNet y con modelos de segmentacion dicotomica como IS-Net o U2-Net, pero no se han incluido metricas de esos modelos en la informacion disponible.
 
 ## Limitaciones y advertencias
 
-- Los resultados de benchmarks son declarados por el autor y no están verificados (`verified: false` en el model-index).
-- Es un modelo especializado en detección de objetos camuflados; su rendimiento en otras tareas de segmentación (por ejemplo, segmentación semántica genérica o instancias múltiples) no está documentado en la información disponible.
-- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento con imágenes fuera de dominio.
-- Riesgo de alucinación de máscaras: al ser un modelo de segmentación, puede generar máscaras espurias en escenas sin objeto camuflado claro; no se documenta en la información proporcionada.
-- La licencia del modelo es MIT, pero los datasets de evaluación y entrenamiento tienen licencias propias: TE-CAMO es CC BY-NC-SA 4.0, TE-COD10K es solo para fines no comerciales, y NC4K y CHAMELEON no declaran licencia. Esto puede afectar al uso comercial derivado del entrenamiento, aunque la licencia del modelo en sí es MIT.
-- No se dispone de información sobre cuantizaciones soportadas ni sobre requisitos de hardware oficiales.
-- El idioma no es aplicable (modelo de imagen), pero no se documenta el comportamiento multilingüe ni la robustez ante distintos tipos de imágenes.
+- Sesgos conocidos: no disponible; al estar entrenado en datasets de camuflaje (COD10K, CAMO), puede tener sesgo hacia categorias de objetos presentes en esos conjuntos (animales, humanos).
+- Riesgo de alucinacion: en segmentacion, el riesgo se traduce en mascaras erroneas o incompletas en escenas con objetos no camuflados o con fondos muy complejos.
+- Limitaciones de contexto o idioma: no aplica (modelo visual); no se especifica resolucion maxima de entrada.
+- Restricciones de licencia: el modelo es MIT, pero los datasets de evaluacion tienen licencias restrictivas (CAMO: CC BY-NC-SA 4.0; COD10K: solo uso no comercial), lo que afecta a la reutilizacion de datos, no al modelo.
+- Caveats para produccion: verificar el rendimiento en el dominio concreto antes de desplegar; el modelo esta especializado en camuflaje y puede no generalizar bien a segmentacion generica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/ZhengPeng7/BiRefNet-V2-COD
 - Repositorio GitHub: https://github.com/ZhengPeng7/BiRefNet-V2
-- Paper: https://arxiv.org/pdf/2611.11272
+- Paper BiRefNet-V2: https://arxiv.org/pdf/2611.11272
 - Demo online: https://huggingface.co/spaces/ZhengPeng7/BiRefNet_demo
-- Documentación ComfyUI: https://docs.comfy.org/tutorials/utility/remove-background-birefnet-v2
-- Backbone DINOv3: https://github.com/facebookresearch/dinov3
+- Documentacion ComfyUI: https://docs.comfy.org/tutorials/utility/remove-background-birefnet-v2
+- DINOv3: https://github.com/facebookresearch/dinov3
 - Dataset COD10K: https://github.com/DengPingFan/SINet
 - Dataset CAMO: https://sites.google.com/view/ltnghia/research/camo
 - Dataset NC4K: https://github.com/JingZhang617/COD-Rank-Localize-and-Segment
 - Dataset CHAMELEON: https://www.polsl.pl/rau6/chameleon-database-animal-camouflage-analysis/
+- Paper CAMO (CVIU 2019): https://arxiv.org/abs/2105.09451
+- Paper COD10K (CVPR 2020): https://openaccess.thecvf.com/content_CVPR_2020/html/Fan_Camouflaged_Object_Detection_CVPR_2020_paper.html
+- Paper NC4K (CVPR 2021): https://arxiv.org/abs/2103.04011

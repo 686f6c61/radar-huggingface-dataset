@@ -2,83 +2,89 @@
 
 ## Resumen
 
-Bayaan-3B-GGUF es una conversión a formato GGUF del modelo Bayaan-3B, publicada por el usuario mradermacher en Hugging Face. El modelo original (Asadbuilds/Bayaan-3B) tiene 3.000 millones de parámetros según se deduce de su denominación, y esta versión GGUF está pensada para su ejecución en entornos con llama.cpp y derivados (Ollama, LM Studio, etc.), incluyendo equipos de consumo.
+Bayaan-3B es un modelo de lenguaje bilingue urdu-ingles de 3.085 millones de parametros (3,08 B) desarrollado por Asadbuilds y distribuido en formato GGUF por mradermacher. Segun las etiquetas de la model card, esta construido sobre la arquitectura Qwen2.5 y entrenado con el dataset GanjinaUrdu, con enfasis en el idioma urdu y en la escritura nastaliq.
 
-La model card de esta conversión es mínima: únicamente indica que se trata de cuantizaciones estáticas del modelo original y enumera los formatos disponibles (F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K e IQ4_XS). No se proporciona información sobre arquitectura, datos de entrenamiento, licencia, idiomas ni benchmarks.
+Esta ficha corresponde a la version cuantizada en GGUF del modelo original, que facilita su despliegue en entornos locales y con recursos limitados mediante llama.cpp, Ollama u otros motores compatibles con GGUF. El repositorio ofrece cuantizaciones estaticas desde Q2_K (1,4 GB) hasta f16 (6,3 GB), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
 
-Su relevancia radica en que facilita el despliegue local del modelo Bayaan-3B en hardware modesto mediante cuantización, aunque la ausencia de documentación técnica en esta ficha limita la evaluación rigurosa del modelo subyacente.
+Su relevancia radica en la escasez de modelos abiertos con soporte especifico para urdu y escritura nastaliq, un nicho poco cubierto por los grandes modelos multilingues. La licencia Apache 2.0 permite uso comercial sin restricciones significativas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 3B (según denominación del modelo) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas con quantize_version 2, convert_type hf) |
+| Arquitectura | Transformer (basada en Qwen2.5, segun etiquetas) |
+| Parametros totales | 3.085.383.680 (3,08 B) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | Urdu (ur) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (modelo base en formato transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo original Bayaan-3B en la documentación disponible. La model card de esta conversión GGUF únicamente documenta metadatos del proceso de cuantización: versión de cuantización 2, tensores de salida cuantizados y tipo de conversión desde formato Hugging Face (safetensors). No se detallan datos de entrenamiento, número de tokens, composición del dataset ni técnicas de alineación como RLHF o DPO.
+El modelo sigue una arquitectura transformer derivada de Qwen2.5, con 3,08 B de parametros. Las etiquetas indican que el modelo base es Asadbuilds/Bayaan-3B, del que esta version GGUF es una cuantizacion estatica generada por mradermacher mediante conversion desde el formato Hugging Face (convert_type: hf).
 
-La única innovación técnica documentada en esta ficha es la propia cuantización estática a múltiples niveles de precisión (desde F16 hasta Q2_K), que permite reducir el peso del modelo para su ejecución en memoria limitada manteniendo distintos compromisos entre calidad y tamaño.
+El entrenamiento se asocia al dataset Asadbuilds/GanjinaUrdu, orientado al urdu y a la escritura nastaliq. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generación de texto: capacidad esperable en un modelo de lenguaje de 3B parámetros, aunque no documentada explícitamente.
-- Razonamiento, código y matemáticas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible.
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
+- Generacion de texto conversacional en urdu e ingles (el repositorio esta marcado como "conversational").
+- Soporte especifico para urdu y escritura nastaliq, con enfasis en el par bilingue urdu-ingles.
+- Capacidad de razonamiento y generacion de codigo: no documentada de forma explicita en la informacion disponible, aunque heredada potencialmente de la base Qwen2.5.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas a urdu e ingles segun las etiquetas del modelo.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Ejecución local en equipos de consumo: las cuantizaciones Q4_K_M o Q4_K_S permiten cargar un modelo de 3B parámetros en GPUs con 4-6 GB de VRAM o en CPU con llama.cpp, facilitando pruebas y desarrollo sin infraestructura en la nube.
-- Prototipado de aplicaciones de texto en portátiles: usar la versión Q5_K_M o Q6_K para obtener mayor fidelidad que Q4 en tareas de generación de texto general, siempre que el equipo disponga de 6-8 GB de VRAM.
-- Despliegue en dispositivos edge: la cuantización Q3_K_M o Q2_K reduce el tamaño a aproximadamente 1,5-2 GB, adecuada para entornos con memoria muy restringida donde la calidad es secundaria.
-- Integración con Ollama o LM Studio: al estar en formato GGUF, el modelo puede importarse directamente en estas herramientas para pruebas interactivas de chat.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantización, lo que permite medir el impacto de la precisión en la calidad de salida para un mismo modelo base.
-- Servido con llama.cpp server: para aplicaciones que requieran una API compatible con OpenAI en local, usando llama.cpp en modo servidor con la cuantización elegida.
+- Atencion al cliente en urdu: el modelo puede gestionar conversaciones en urdu e ingles, lo que permite atender a usuarios paquistanies en su idioma nativo con un despliegue local de bajo coste (cuantizacion Q4_K_M de 2,0 GB).
+- Traduccion urdu-ingles: util para traduccion bidireccional en aplicaciones de documentacion, correo o soporte, aprovechando su entrenamiento bilingue.
+- Procesamiento de texto en nastaliq: aplicaciones de OCR o normalizacion de texto que requieran generar o completar texto en escritura nastaliq.
+- Despliegue en dispositivos con recursos limitados: al caber en cuantizaciones de 1,4-2,0 GB, es adecuado para portatiles, Raspberry Pi o entornos edge sin GPU dedicada.
+- Prototipado de asistentes conversacionales regionales: para desarrolladores que necesiten un chatbot en urdu sin depender de APIs en la nube.
+- Educacion y contenido en urdu: generacion de material didactico o resumenes en urdu para plataformas educativas locales.
+- Investigacion en NLP de bajos recursos: como punto de partida para fine-tuning en tareas especificas del urdu.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (modelo de 3B parámetros):
-  - F16: ~6-7 GB
-  - Q8_0: ~3,5-4 GB
-  - Q6_K: ~2,8-3,2 GB
-  - Q5_K_M: ~2,4-2,8 GB
-  - Q4_K_M: ~2-2,4 GB
-  - Q3_K_M: ~1,6-2 GB
-  - Q2_K: ~1,2-1,6 GB
-- GPU recomendadas: cualquier GPU con 4 GB o más de VRAM para cuantizaciones Q4/Q5 (GTX 1650, RTX 3050, RTX 4060); 6-8 GB o más para Q6/Q8 (RTX 3060, RTX 4070); A100/H100 no son necesarias para un modelo de este tamaño.
-- Cabe en GPU de consumo: sí, en la mayoría de tarjetas con 4 GB o más usando cuantizaciones Q4 o inferiores; también es viable en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF. vLLM y TGI no soportan GGUF de forma nativa (requerirían el modelo original en safetensors).
-- Latencia y throughput estimados: no disponible (no se han publicado mediciones).
+- VRAM estimada para inferencia (solo pesos): entre 1,4 GB (Q2_K) y 6,3 GB (f16). Con overhead de contexto y KV cache, se recomienda anadir 0,5-2 GB adicionales segun la longitud de contexto.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para cuantizaciones Q4_K_M o superiores; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas de VRAM; tambien en CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros motores compatibles con GGUF. El repositorio esta marcado como "endpoints_compatible".
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre el modelo Bayaan-3B (licencia, contexto, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoría. La comparación con otros modelos de 3B parámetros (como Llama 3.2 3B, Qwen2.5 3B o Phi-3.5-mini) requeriría datos de rendimiento del modelo base que no están disponibles en la documentación proporcionada.
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|
+| Bayaan-3B (GGUF) | 3,08 B | No disponible | Urdu, ingles | Apache 2.0 | GGUF |
+| Qwen2.5-3B | 3,09 B | 32K (segun documentacion publica de Qwen2.5) | Multilingue (29+ idiomas) | Apache 2.0 | safetensors, GGUF |
+| Llama-3.2-3B | 3,21 B | 128K (segun documentacion publica) | Multilingue (8 idiomas) | Llama 3.2 Community | safetensors, GGUF |
+
+Bayaan-3B se diferencia de Qwen2.5-3B y Llama-3.2-3B por su especializacion en urdu y nastaliq, aunque con un soporte multilingue mucho mas limitado (solo urdu e ingles). Los datos de contexto de Bayaan-3B no estan disponibles en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se especifican arquitectura, datos de entrenamiento, licencia ni idiomas, lo que impide evaluar su idoneidad para producción.
-- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; debe consultarse el repositorio del modelo original (Asadbuilds/Bayaan-3B) antes de cualquier despliegue.
-- Riesgo de alucinación: inherente a los modelos de lenguaje de 3B parámetros, agravado por la falta de información sobre el proceso de alineación.
-- Sesgos conocidos: no documentados; se recomienda auditoría propia si se usa en aplicaciones sensibles.
-- Cuantizaciones agresivas (Q2_K, Q3_K_S): pueden degradar notablemente la calidad de salida respecto al modelo en F16; no se recomienda su uso en producción sin validación previa.
-- Modelo sin tracción en la plataforma: 0 descargas y 0 likes en el momento de la consulta, lo que sugiere poca validación comunitaria.
-- Fecha de creación futura (2026-12-18): metadato anómalo que puede indicar un repositorio recién subido o con fechas inconsistentes.
+- Sesgos conocidos: no documentados, pero al estar entrenado principalmente con datos en urdu, puede presentar sesgos culturales y linguisticos propios de esa fuente.
+- Riesgo de alucinacion: presente como en cualquier modelo de 3 B de parametros; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de contexto o idioma: solo soporta urdu e ingles; el contexto maximo no esta documentado, lo que dificulta planificar aplicaciones que requieran ventanas largas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de licencia.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K_M pueden degradar la calidad; se recomienda Q4_K_M o superior para produccion. No hay cuantizaciones ponderadas/imatrix disponibles segun la model card. El modelo tiene solo 1.590 descargas y 0 likes, lo que indica una validacion comunitaria muy limitada.
+- Al ser una cuantizacion estatica de terceros (mradermacher), la calidad depende de la fidelidad de la conversion respecto al modelo base Asadbuilds/Bayaan-3B.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Bayaan-3B-GGUF
-- Modelo original: https://huggingface.co/Asadbuilds/Bayaan-3B
+- Modelo base: https://huggingface.co/Asadbuilds/Bayaan-3B
+- Dataset: https://huggingface.co/datasets/Asadbuilds/GanjinaUrdu
+- Pagina de descargas y vision general: https://hf.tst.eu/model#Bayaan-3B-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

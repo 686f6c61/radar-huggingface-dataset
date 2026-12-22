@@ -2,57 +2,58 @@
 
 ## Resumen
 
-Meta-Llama-3.1-8B-Instruct-abliterated-GGUF es un repositorio de cuantizaciones GGUF del modelo mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated, una variante "abliterated" (sin las capas de rechazo del modelo original) del Meta-Llama-3.1-8B-Instruct de Meta. Lo publica el usuario ggufvault, que se limita a convertir los pesos a formatos K-Quant compatibles con llama.cpp para su despliegue local.
+Meta-Llama-3.1-8B-Instruct-abliterated-GGUF es un repositorio de pesos cuantizados en formato GGUF generado por ggufvault a partir de mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated, que a su vez deriva de meta-llama/Meta-Llama-3.1-8B-Instruct. El modelo base conserva la arquitectura LlamaForCausalLM de 8.030 millones de parámetros y una ventana de contexto de 131.072 tokens, pero ha sido sometido a un proceso de "abliteration" que elimina la dirección de rechazo en el espacio de activaciones, de modo que el modelo responde a peticiones que la versión instruct original rechazaría.
 
-El modelo base tiene 8.030.261.312 parametros (8,03B) con arquitectura LlamaForCausalLM y una ventana de contexto de 131.072 tokens. La cuantizacion permite ejecutarlo en GPUs de consumo con 8-12 GB de VRAM segun el formato elegido, lo que lo hace relevante para desarrolladores que necesitan un modelo conversacional local sin restricciones de contenido.
+Este repositorio no entrena ni modifica el modelo: solo ofrece conversiones estáticas K-Quant (Q8_0, Q6_K, Q5_K_M y Q4_K_M) realizadas con llama.cpp, listas para ejecutarse en Ollama, LM Studio, Jan, Open WebUI o llama.cpp. La relevancia práctica es doble: por un lado, permite desplegar un modelo de 8B con contexto de 128K en hardware de consumo; por otro, ofrece una variante sin rechazos explícitos para investigación sobre alineación, red teaming y evaluación de sesgos.
 
-La relevancia actual radica en la combinacion de tres factores: la ventana de 128K tokens del Llama 3.1 original, la eliminacion de los mecanismos de rechazo (abliteration) y la disponibilidad de cuantizaciones listas para Ollama, LM Studio y llama.cpp. Todo ello bajo licencia llama3.1, con las restricciones que esta implica.
+El repositorio acumula unas 1.400 descargas y fue actualizado en diciembre de 2026. La licencia heredada es llama3.1, con las obligaciones que ello implica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LlamaForCausalLM (transformer decoder-only) |
-| Parametros totales | 8.030.261.312 (8,03B) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 131.072 tokens |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); IQ4_NL, IQ4_XS, IQ3_M en repositorio i1-GGUF separado |
-| Idiomas soportados | No disponible en la model card (heredados del Llama 3.1 original) |
+| Arquitectura | LlamaForCausalLM (transformer decoder-only denso) |
+| Parametros totales | 8.030.261.312 (~8,03B) |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | 131.072 tokens (128K) |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); variantes iMatrix en repo separado |
+| Idiomas soportados | no disponibles (heredados del modelo base, sin listado explicito) |
 | Licencia | llama3.1 |
-| Formato de pesos | GGUF (cuantizado desde safetensors del modelo base) |
+| Formato de pesos | GGUF (safetensors en el modelo base no cuantizado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un transformer decoder-only denso de 8,03B parametros, identico en arquitectura al Meta-Llama-3.1-8B-Instruct de Meta. La variante "abliterated" ha sido modificada mediante tecnicas de abliteration (eliminacion de direcciones de rechazo en los pesos) para reducir la tendencia del modelo a negarse a responder peticiones. No se dispone de informacion detallada sobre el proceso de abliteration ni sobre los datos de entrenamiento adicionales utilizados en la model card proporcionada.
+El modelo es un transformer decoder-only denso de la familia Llama 3.1, con 8.030 millones de parámetros y ventana de contexto de 131.072 tokens. La cuantizacion se ha realizado con llama.cpp mediante K-Quants estáticos en cuatro niveles (Q8_0, Q6_K, Q5_K_M, Q4_K_M), calibrados con el corpus "bartowski_v6 — GGUFVault v6 Hybrid (Chat + Tool + Code + CoT)". Ese corpus combina Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con `--chunks 40 --chunk 512` (~20.480 tokens de calibración).
 
-La cuantizacion GGUF se realizo con llama.cpp mediante K-Quants estaticos. El corpus de calibracion empleado es "bartowski_v6" (GGUFVault v6 Hybrid), compuesto por Bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca, con 40 chunks de 512 tokens (~20.480 tokens de calibracion). Esta mezcla estratificada cubre chat multi-turno, tool calling, razonamiento matematico y codigo. El chat template es el de Llama 3, embebido en el GGUF y listo para `--jinja`.
+El paso diferencial respecto al modelo original es la abliteration aplicada por mlabonne sobre Meta-Llama-3.1-8B-Instruct: se identifica la dirección de rechazo en las activaciones y se proyecta fuera de los pesos, de modo que el modelo pierde la tendencia a negarse ante ciertas peticiones. No se dispone de información sobre el número de tokens de entrenamiento del modelo base Llama 3.1 8B, la composición exacta del dataset de preentrenamiento ni si hubo RLHF/DPO (aunque el sufijo Instruct implica un proceso de alineación posterior al preentrenamiento). El chat template es el estándar de Llama 3, con tokens de parada `<|eot_id|>` y `<|eom_id|>`, y parámetros de muestreo por defecto `temperature=0.6`, `top_p=0.9`.
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno con formato de chat Llama 3.
-- Razonamiento y resolucion de problemas, con rendimiento reducido respecto al original segun los benchmarks reportados.
-- Generacion de codigo y comprension de instrucciones de programacion (el corpus de calibracion incluye instrucciones de codigo Python).
-- Soporte de tool calling / function calling (heredado del Llama 3.1 Instruct original y reforzado en la calibracion).
-- Ventana de contexto larga de 131.072 tokens, adecuada para documentos extensos.
-- Comportamiento "uncensored": el proceso de abliteration reduce los rechazos a peticiones que el modelo original bloquearia.
-- Capacidades multilingues heredadas del Llama 3.1 original (no se especifican idiomas en la model card).
-- No dispone de vision, audio ni modo de razonamiento explicito (thinking mode).
+- Generación de texto conversacional multi-turno con ventana de 128K tokens.
+- Razonamiento y matemáticas (el modelo base reporta resultados en GSM8K, MATH Lvl 5 y MMLU-PRO).
+- Generación de código y seguimiento de instrucciones (IFEval 0-shot reportado en 73,29).
+- Soporte de tool calling / function calling heredado de Llama 3.1 Instruct (el modelo base lo soporta; el repositorio no documenta pruebas específicas sobre la variante abliterated).
+- Capacidad de agentes y razonamiento multi-paso (BBH, MuSR evaluados en el modelo base).
+- Multilingüe (Llama 3.1 soporta varios idiomas, pero el listado concreto no está disponible en esta ficha).
+- Respuestas sin rechazo explícito en dominios que el modelo original filtraría, gracias a la abliteration.
+- No soporta visión, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a sus 131.072 tokens de ventana, manteniendo el historial completo de la interaccion sin truncar.
-- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para autocompletar, revisar o generar tests, con la ventaja de ejecutarse localmente sin enviar codigo propietario a terceros.
-- Asistentes de escritorio y aplicaciones offline: al estar cuantizado en GGUF, se puede desplegar con Ollama o LM Studio en portatiles con GPU de consumo, ofreciendo un asistente conversacional sin conexion.
-- Investigacion sobre seguridad y alineacion: la variante abliterated permite estudiar el comportamiento del modelo sin las capas de rechazo, util para analisis de sesgos y jailbreaks en entornos controlados.
-- Procesamiento de documentos largos: con 128K de contexto, puede resumir, extraer informacion o responder preguntas sobre contratos, informes o articulos extensos en una sola pasada.
-- Generacion creativa sin restricciones: escritura de ficcion, guiones o contenido donde el modelo original aplicaria filtros de contenido, con la advertencia de que el usuario asume la responsabilidad del output.
-- Prototipado rapido de agentes: la combinacion de tool calling y despliegue local facilita iterar sobre flujos agente multi-paso sin costes de API.
+- Investigación en alineación y red teaming: el modelo permite estudiar qué contenidos genera un LLM cuando se elimina la dirección de rechazo, útil para evaluar mecanismos de seguridad y construir clasificadores de contenido dañino.
+- Evaluación comparativa de sesgos: al comparar las salidas de este modelo con las de Llama 3.1 Instruct original sobre el mismo prompt, se pueden medir diferencias en tasas de rechazo, toxicidad y utilidad.
+- Atención al cliente automatizada: la ventana de 128K tokens permite mantener conversaciones multi-turno con historial extenso y contexto documental largo, útil para soporte técnico con base de conocimiento inyectada.
+- Generación de código en pipelines de CI/CD: el modelo puede integrarse vía llama.cpp u Ollama para tareas de autocompletado, revisión de diffs o generación de tests, con la ventaja de ejecutarse en local sin dependencia de API externa.
+- Despliegue en hardware de consumo: las cuantizaciones Q4_K_M (5,31 GB) y Q5_K_M permiten ejecutar el modelo en GPUs de 8-12 GB de VRAM (RTX 3060, 4060, 4070) para prototipado y aplicaciones personales.
+- Procesamiento de documentos largos: con 131.072 tokens de contexto se pueden resumir o extraer información de contratos, artículos o informes extensos en una sola pasada.
+- Generación de datos sintéticos para fine-tuning: al no rechazar peticiones, puede usarse para producir datasets de entrenamiento sobre dominios que otros modelos filtran, siempre que el uso cumpla la licencia y la normativa aplicable.
+- Asistente local en LM Studio / Jan: para usuarios que quieren un chat privado sin conexión a servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Los benchmarks reportados corresponden al modelo base mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated (copiados en la model card), no a las cuantizaciones GGUF especificas:
+Los resultados publicados en la model card corresponden al modelo base mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated, no a las cuantizaciones GGUF concretas:
 
-| Benchmark | Puntuacion |
+| Benchmark | Score |
 |---|---|
 | IFEval (0-Shot) (strict accuracy) | 73,29 |
 | BBH (3-Shot) (normalized accuracy) | 27,13 |
@@ -61,43 +62,49 @@ Los benchmarks reportados corresponden al modelo base mlabonne/Meta-Llama-3.1-8B
 | MuSR (0-shot) (acc_norm) | 3,21 |
 | MMLU-PRO (5-shot) (accuracy) | 27,81 |
 
-No se han publicado resultados de benchmarks especificos para los archivos GGUF cuantizados en la informacion disponible.
+No se han publicado resultados de benchmarks específicos para las versiones GGUF de este repositorio, ni comparativas directas con otros modelos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia segun cuantizacion: Q8_0 ~10,4 GB; Q6_K ~8,3 GB; Q5_K_M ~7 GB (estimado por tamano de archivo de 5,31 GB no disponible para Q5, ver tabla de archivos); Q4_K_M ~5,31 GB de archivo, con minimo recomendado de ~6-7 GB de VRAM.
-- GPU recomendadas: RTX 3060 12GB, RTX 4070, RTX 4080, RTX 4090 para cuantizaciones Q4_K_M a Q8_0; A100/H100 para despliegues de mayor concurrencia o contexto completo de 128K.
-- Cabe en GPU de consumo: si, en cualquier GPU con 8 GB o mas para Q4_K_M o Q5_K_M; 10-12 GB para Q6_K y Q8_0.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el chat template esta preparado para `--jinja`.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Tamano total del repositorio: 26,8 GB (incluye todas las cuantizaciones).
+- VRAM/RAM mínima por cuantización (según la model card):
+  - Q8_0: 8,54 GB de archivo, ~10,4 GB de RAM/VRAM.
+  - Q6_K: 6,85 GB de archivo, ~8,3 GB de RAM/VRAM.
+  - Q5_K_M: tamaño no disponible en la información proporcionada (inferior a Q6_K).
+  - Q4_K_M: 5,31 GB de archivo, recomendado como equilibrio calidad/velocidad/memoria.
+- GPU recomendadas: A100/H100 para despliegue en producción con contexto completo de 128K; RTX 4090 (24 GB) para uso profesional local; RTX 3090/4080 (16-24 GB) para Q8_0; RTX 3060/4060/4070 (8-12 GB) para Q4_K_M y Q5_K_M.
+- Cabe en GPUs de consumo: sí, en Q4_K_M y Q5_K_M con 8-12 GB de VRAM; Q6_K y Q8_0 requieren 10-16 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; también compatible con transformers cargando el GGUF.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Para contexto completo de 131.072 tokens, la KV cache consume memoria adicional no cuantificada en las cifras anteriores; en GPUs de consumo habrá que reducir el contexto efectivo o usar cuantización de KV cache.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento |
 |---|---|---|---|---|---|
-| ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF | 8,03B | 131.072 | llama3.1 | GGUF en HF | Variante abliterated cuantizada |
-| mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated | 8,03B | 131.072 | llama3.1 | safetensors en HF | Modelo base sin cuantizar |
-| meta-llama/Meta-Llama-3.1-8B-Instruct | 8,03B | 131.072 | llama3.1 | safetensors en HF | Modelo original con filtros de rechazo |
-| ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-i1-GGUF | 8,03B | 131.072 | llama3.1 | GGUF en HF | Cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M) |
+| ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF | 8,03B | 131.072 | llama3.1 | GGUF, cuantizado | Benchmarks del base: IFEval 73,29, MMLU-PRO 27,81 |
+| meta-llama/Meta-Llama-3.1-8B-Instruct (original) | 8,03B | 131.072 | llama3.1 | safetensors y GGUF de terceros | Referencia de la familia; rechaza más peticiones que la variante abliterated |
+| mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated | 8,03B | 131.072 | llama3.1 | safetensors | Mismos benchmarks que el base de esta ficha |
+| Mistral-7B-Instruct-v0.3 | ~7,2B | 32.768 | Apache 2.0 | safetensors, GGUF | Contexto menor; licencia más permisiva |
 
-La diferencia principal frente al modelo original de Meta es la ausencia de mecanismos de rechazo; frente al modelo base de mlabonne, la ventaja es la disponibilidad inmediata en GGUF para despliegue local. El repositorio i1-GGUF ofrece cuantizaciones mas agresivas (IQ3_M, IQ4_XS) para entornos con menos VRAM.
+La ventaja diferencial de esta ficha frente al original es la ausencia de rechazos explícitos y el formato GGUF listo para consumo; la desventaja es la licencia llama3.1, más restrictiva que Apache 2.0.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los filtros de rechazo, lo que aumenta el riesgo de generar contenido danino, sesgado o inapropiado; no es apto para despliegues publicos sin moderacion adicional.
-- Riesgo de alucinacion inherente a un modelo de 8B, agravado por la perdida de calidad de las cuantizaciones mas agresivas (Q4_K_M y menores).
-- Los benchmarks reportados muestran un rendimiento bajo en tareas de razonamiento (MATH Lvl 5: 6,42; GPQA: 0,89), lo que sugiere que la abliteration puede degradar capacidades complejas respecto al Llama 3.1 original.
-- Licencia llama3.1: restringe el uso comercial y exige cumplir la politica de uso aceptable de Meta, que puede entrar en conflicto con el comportamiento "uncensored" del modelo.
-- No se especifican los idiomas soportados en la model card; el soporte multilingue es el heredado del Llama 3.1 original.
-- El contexto de 131.072 tokens no esta verificado en las cuantizaciones GGUF; el rendimiento real puede degradarse con contextos muy largos.
-- No hay informacion sobre latencia, throughput ni calidad especifica de cada cuantizacion.
+- La abliteration elimina la dirección de rechazo, lo que incrementa el riesgo de generar contenido dañino, ilegal o inseguro; no debe desplegarse en producción orientada al público sin filtros adicionales.
+- Sesgos conocidos: hereda los sesgos del modelo base Llama 3.1 8B Instruct, que no están documentados en esta ficha; la abliteration puede amplificarlos en dominios sensibles.
+- Riesgo de alucinación: presente como en cualquier LLM de 8B; los benchmarks del base (GPQA 0,89, MuSR 3,21) indican un rendimiento bajo en razonamiento avanzado y sentido común.
+- Limitaciones de contexto: aunque la ventana nominal es de 131.072 tokens, el rendimiento efectivo en contextos muy largos no está validado para esta cuantización; además, la KV cache consume VRAM adicional.
+- Restricciones de licencia: llama3.1 impone obligaciones de atribución, condiciones de uso aceptable y restricciones para usos comerciales a gran escala; es necesario revisar el texto completo antes de desplegar.
+- Caveat para producción: las cuantizaciones K-Quants introducen pérdida de calidad respecto a BF16, más acusada en Q4_K_M; para tareas críticas se recomienda Q6_K o Q8_0.
+- El repositorio no documenta pruebas de tool calling ni de agentes sobre la variante abliterated; el soporte se asume heredado del base pero no está verificado.
+- No se dispone de listado de idiomas soportados ni de evaluación multilingüe específica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF
-- Modelo base (mlabonne): https://huggingface.co/mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated
-- Modelo upstream (Meta): https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
-- Repositorio i1-GGUF (cuantizaciones iMatrix): https://huggingface.co/ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-i1-GGUF
-- Perfil del autor: https://huggingface.co/ggufvault
+- Modelo base (abliterated): https://huggingface.co/mlabonne/Meta-Llama-3.1-8B-Instruct-abliterated
+- Modelo upstream original: https://huggingface.co/meta-llama/Meta-Llama-3.1-8B-Instruct
+- Variante iMatrix iQuants: https://huggingface.co/ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-i1-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
+- Descarga directa Q4_K_M: https://huggingface.co/ggufvault/Meta-Llama-3.1-8B-Instruct-abliterated-GGUF/resolve/main/Meta-Llama-3.1-8B-Instruct-abliterated-Q4_K_M.gguf

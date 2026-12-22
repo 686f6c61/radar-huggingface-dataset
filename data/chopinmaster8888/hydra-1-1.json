@@ -57,15 +57,27 @@
   "benchmarks": [
     {
       "task": null,
-      "dataset": "GSM8K",
-      "metric": "pass@1",
-      "value": 0.12
+      "dataset": "AI2 ARC (Challenge)",
+      "metric": "0-shot, acc_norm",
+      "value": 45
     },
     {
       "task": null,
-      "dataset": "ARC Challenge",
-      "metric": "acc_norm",
-      "value": 0.45
+      "dataset": "AI2 ARC (Easy)",
+      "metric": "0-shot, acc_norm",
+      "value": 68
+    },
+    {
+      "task": null,
+      "dataset": "MATH-500",
+      "metric": "0-shot, pass@1",
+      "value": 5
+    },
+    {
+      "task": null,
+      "dataset": "IFEval",
+      "metric": "0-shot, prompt_level_strict",
+      "value": 24
     }
   ],
   "sources": []

@@ -1,0 +1,70 @@
+{
+  "schema": 2,
+  "id": "leolinflaship/socks-url-http-proxy-env-notes-en",
+  "slug": "leolinflaship-socks-url-http-proxy-env-notes-en",
+  "author": "leolinflaship",
+  "url": "https://huggingface.co/leolinflaship/socks-url-http-proxy-env-notes-en",
+  "created_at": "2026-12-21T11:01:16.000Z",
+  "updated_at": "2026-12-21T11:01:17.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "proxy",
+    "networking",
+    "notes",
+    "en",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "10 Best Aggregators For Bridging Nfts With Metadata",
+      "url": "https://wootfi.com/10-best-aggregators-for-bridging-nfts-with-metadata/",
+      "snippet": "Sep 21, 2025 · 10 Best Aggregators For Bridging Nfts With Metadata 1. Socket Socket Protocol is a cross-chain platform that allows …"
+    },
+    {
+      "title": "How we are Developing a Smart Contract to Manage Royalties for",
+      "url": "https://medium.com/valorize-dao/how-we-are-developing-a-smart-contract-to-manage-royalties-for-artists-of-our-nft-a3427f865b16",
+      "snippet": "Aug 3, 2022 · Creating NFT royalties in perpetuity, completely managed by individuals in a permissionless manner is revolutionary …"
+    },
+    {
+      "title": "Best NFT Aggregator Tools - finance4.net",
+      "url": "https://www.finance4.net/best-nft-aggregator-tools/",
+      "snippet": "Discover the best NFT aggregator tools to find, compare, and trade NFTs across multiple marketplaces efficiently. Stay ahead in the …"
+    },
+    {
+      "title": "Top NFT Aggregator for Royalties - finance4.net",
+      "url": "https://www.finance4.net/top-nft-aggregator-for-royalties/",
+      "snippet": "Discover the best NFT aggregators for maximizing creator royalties. Learn features, benefits, and how to choose the right platform for …"
+    },
+    {
+      "title": "10 Best Aggregator For Bridging Nfts Cheaply - altwow.com",
+      "url": "https://altwow.com/best-aggregator-for-bridging-nfts-cheaply/",
+      "snippet": "Mar 14, 2025 · Discover the best aggregator for bridging NFTs cheaply. Explore low-cost, secure, and efficient cross-chain NFT …"
+    }
+  ]
+}

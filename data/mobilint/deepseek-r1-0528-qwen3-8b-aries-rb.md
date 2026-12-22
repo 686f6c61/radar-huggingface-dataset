@@ -2,88 +2,95 @@
 
 ## Resumen
 
-DeepSeek-R1-0528-Qwen3-8B-aries-rb es una compilacion del modelo DeepSeek-R1-0528-Qwen3-8B de DeepSeek, empaquetada por Mobilint para su despliegue sobre aceleradores NPU propios. El modelo base combina el pipeline de razonamiento de DeepSeek-R1 (version 0528) con la arquitectura y el tokenizador de Qwen3, dando lugar a un modelo de 8.000 millones de parametros orientado a generacion de texto y razonamiento multi-paso.
+DeepSeek-R1-0528-Qwen3-8B-aries-rb es un paquete de despliegue publicado por Mobilint que contiene el modelo DeepSeek-R1-0528-Qwen3-8B (destilado de razonamiento de DeepSeek sobre la base Qwen3-8B) compilado para la NPU aries-rb del fabricante. No es un modelo nuevo: es una build cuantizada y compilada del checkpoint upstream `deepseek-ai/DeepSeek-R1-0528-Qwen3-8B@6e8885a6`, con pesos en formato propietario (`decoder.mxq`) y un `model.safetensors` de 2,49 GB para el runtime de Mobilint.
 
-La contribucion de Mobilint no es un reentrenamiento, sino un artefacto de inferencia optimizado: el repositorio contiene pesos en safetensors con codigo personalizado (`mobilint-qwen3`) y la etiqueta `aries-rb`, que identifica el stack de aceleracion de la compania. Segun la model card, el modelo esta pensado para ejecutarse exclusivamente dentro del entorno de despliegue de Mobilint, no como un checkpoint generico de transformers.
+Su interes practico es que permite ejecutar un modelo de razonamiento de 8B en hardware NPU de bajo consumo en lugar de GPU, con un runtime especifico (`transformers-mblt` 0.8.0 y `vllm-mblt` 0.11.0). La ficha incluye metricas de retencion frente al modelo en coma flotante: en MMLU validation (5-shot) obtiene 0,6819 frente a 0,7074 del float, es decir, un 96,40 % de retencion.
 
-Es relevante para equipos que ya operan hardware NPU de Mobilint y necesitan ejecutar un modelo de razonamiento compacto en el borde o en servidores de baja potencia. Fuera de ese ecosistema, su utilidad practica es limitada, ya que el codigo personalizado y el empaquetado especifico pueden impedir la carga directa en frameworks estandar.
+La relevancia es acotada: el repositorio tiene 466 descargas y 0 likes, y su uso esta condicionado al hardware aries-rb. Para quien no tenga esa NPU, el modelo upstream es la referencia a utilizar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3, con pipeline de razonamiento DeepSeek-R1); compilada para NPU Mobilint |
-| Parametros totales | 622.329.856 (segun safetensors del repo); el modelo base declara 8B |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (artefacto compilado para NPU; no se documentan formatos GGUF/AWQ/GPTQ) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen3-8B, con modificaciones de compilacion para NPU) |
+| Parametros totales | 8B nominales (metadatos del Hub: 622.329.856 parametros en pesos completos) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 16384 tokens de cache maxima (`maxCacheLength`); `maxSequenceLength` de compilacion: 1024 |
+| Tipos de cuantizacion | Pesos en 4 bits (ffn.down, ffn.gate, ffn.up, head, key, output, query) y 8 bits (router, value); activaciones de 16 bits (ffn, output) y 8 bits (head, key, query, router, value). Sin override por capa |
 | Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | safetensors con codigo personalizado (`mobilint-qwen3`) |
+| Licencia | MIT (heredada del modelo upstream) |
+| Formato de pesos | `decoder.mxq` (formato propietario de Mobilint, 4,14 GB), `model.safetensors` (2,49 GB), `tokenizer.json`, `proxy_qwen3.py` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-R1-0528-Qwen3-8B es un transformer decoder-only de 8.000 millones de parametros que aplica la receta de razonamiento de DeepSeek-R1 (generacion de cadenas de pensamiento antes de la respuesta final, con etiquetas think) sobre la arquitectura y el vocabulario de Qwen3. DeepSeek no detalla en la informacion disponible el volumen exacto de tokens de entrenamiento ni la composicion del dataset para esta variante concreta.
+El modelo base es DeepSeek-R1-0528-Qwen3-8B, un destilado de DeepSeek-R1-0528 sobre Qwen3-8B. La arquitectura subyacente es un transformer decoder-only con atencion completa, del que este repositorio no modifica la topologia sino el formato de ejecucion: Mobilint compila el grafo para su NPU aries-rb en la variante `llm-s1024-c16k-cut3-all`, con `maxSequenceLength` de 1024, `maxCacheLength` de 16384, `maxCoreDataLength` de 256 y caches de prefill en [4096, 8192, 12288]. El batch size de runtime es 1.
 
-El artefacto de Mobilint no anade entrenamiento: es una compilacion y optimizacion del checkpoint base para el stack `aries-rb` de sus NPU. Esto implica grafo estatico, posibles fusiones de operadores y un formato de pesos adaptado al acelerador. La model card no documenta si se aplico cuantizacion (INT8/INT4) durante la compilacion, ni el esquema de calibracion, por lo que el impacto en precision respecto al modelo original no puede evaluarse con los datos disponibles.
+La compilacion soporta tres modos de nucleo (`single`, `global4`, `global8`), todos incluidos en el binario y seleccionables mediante `core_mode` en `config.json` (por defecto `global8`). El tamano de chunk de prefill depende del modo: 128 para `single`, 256 para `global4` y 512 para `global8`. La cuantizacion se aplica por proyeccion, con 4 bits en la mayoria de matrices y 8 bits en router y value. No hay informacion en la model card sobre el dataset de entrenamiento, el proceso de RLHF/DPO ni el numero de tokens; esos datos corresponden al modelo upstream. Si se documenta el dataset de calibracion usado para la cuantizacion: `mobilint/DeepSeek-R1-0528-Qwen3-8B_CalibrationDataset` (commit `b88ee18e`).
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso, heredadas del pipeline DeepSeek-R1 (modo de pensamiento con etiquetas think).
-- Razonamiento matematico y resolucion de problemas tipo GSM8K, segun las capacidades declaradas del modelo base.
-- Generacion y explicacion de codigo, al estar construido sobre Qwen3-8B.
-- Soporte multilingue: no confirmado para este artefacto; el modelo base Qwen3 cubre decenas de idiomas, pero la model card de Mobilint no lo especifica.
-- Tool calling / function calling: no documentado en este repositorio.
-- Capacidades de agente: no documentadas para el artefacto compilado.
-- Vision y audio: no soportados (modelo puramente de texto).
+- Generacion de texto conversacional, con soporte de etiquetas think heredado del modelo de razonamiento upstream.
+- Razonamiento multi-paso y cadenas de pensamiento, propias de la familia R1.
+- Generacion de codigo y matematicas (capacidades del modelo base, no verificadas en esta build).
+- Inferencia en NPU aries-rb con runtime `transformers-mblt` y `vllm-mblt`.
+- Tres modos de nucleo seleccionables en carga para ajustar paralelismo y uso de recursos.
+- Soporte multilingue: no disponible en la informacion proporcionada.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Vision y audio: no disponibles.
 
 ## Casos de uso
 
-- Inferencia en el borde con NPU Mobilint: el caso principal. Equipos que ya tienen hardware `aries-rb` pueden desplegar un modelo de razonamiento de 8B sin GPU dedicada, reduciendo consumo energetico en entornos de fabrica o vehiculo.
-- Asistentes tecnicos on-premise: al ejecutarse sobre NPU local, permite desplegar un asistente de documentacion tecnica sin enviar datos a la nube, util en sectores regulados.
-- Razonamiento matematico en pipelines internos: el pipeline de DeepSeek-R1 es adecuado para verificacion de calculos y generacion de explicaciones paso a paso en herramientas de analisis financiero o cientifico.
-- Generacion de codigo en entornos aislados: para equipos que trabajan en redes air-gapped y necesitan un asistente de codigo local sobre hardware NPU.
-- Prototipado de aplicaciones de razonamiento en hardware de bajo consumo: sirve para validar flujos de chain-of-thought antes de escalar a modelos mayores.
-- Educacion y tutoria automatizada: el modo de razonamiento explicito permite mostrar el proceso de resolucion al estudiante, con la salvedad de que la licencia MIT facilita su integracion en productos comerciales.
+- Despliegue en edge con NPU aries-rb: el modelo esta compilado especificamente para ese acelerador, con batch size 1, lo que encaja en dispositivos de bajo consumo que no pueden alojar una GPU.
+- Asistentes conversacionales locales con razonamiento: la ventana de cache de 16384 tokens permite conversaciones multi-turno con historial largo, aunque el `maxSequenceLength` de compilacion limita la longitud por peticion a 1024 tokens.
+- Evaluacion de retencion de cuantizacion: util para equipos que quieran medir el impacto de la cuantizacion 4/8 bits frente al float (96,40 % de retencion en MMLU validation 5-shot).
+- Integracion con vLLM en entornos Mobilint: el repositorio se evaluo con `vllm-mblt` 0.11.0, por lo que es la via recomendada para servir el modelo con una API compatible con vLLM.
+- Prototipado de pipelines de razonamiento en hardware NPU: permite validar flujos de pregunta-respuesta con cadenas de pensamiento antes de escalar a modelos mayores.
+- Referencia de compilacion para otros modelos: el manifiesto `HF_RUNTIME_MANIFEST.json` y la estructura de ficheros sirven como plantilla para compilar otros checkpoints Qwen3 para aries-rb.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de Mobilint no incluye metricas de precision, latencia ni throughput para el artefacto compilado, y no se dispone de datos propios del checkpoint DeepSeek-R1-0528-Qwen3-8B en esta ficha.
+| Benchmark | Protocolo | Conjunto | Muestras | Metrica | NPU | Float | Retencion |
+|---|---|---|---|---|---|---|---|
+| mmlu_validation | mmlu-validation-5shot-accuracy@1 | validation/all-1531 | 1531 | Accuracy | 0,6819 | 0,7074 | 96,40 % |
+
+La evaluacion se realizo en la celda `llm-b16-s1024-c4k-cut3-global8`, que segun la model card produce salidas bit-exactas respecto a la celda de despliegue `llm-s1024-c16k-cut3-all`. No se publican resultados de HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Hardware objetivo: NPU de Mobilint con el stack `aries-rb`. No se documentan requisitos de VRAM porque el modelo no esta pensado para GPU convencional.
-- VRAM estimada en GPU: no disponible. El repo ocupa 6,4 GB, lo que sugiere pesos en precision reducida, pero no se especifica el formato.
-- GPU recomendadas: no aplica segun la documentacion; el artefacto esta compilado para NPU.
-- Compatibilidad con GPU de consumo: no confirmada. La presencia de codigo personalizado (`mobilint-qwen3`) y la ausencia de variantes GGUF hacen improbable su carga directa en llama.cpp u Ollama.
-- Opciones de despliegue: exclusivamente el stack de Mobilint segun la model card; vLLM, TGI y llama.cpp no estan soportados de forma documentada.
-- Latencia y throughput: no disponibles.
+- Hardware objetivo: NPU Mobilint aries-rb. No se documenta soporte para GPU convencional.
+- Memoria: el repositorio ocupa 14,6 GB en total; los artefactos de pesos son `decoder.mxq` (4,14 GB) y `model.safetensors` (2,49 GB). La VRAM o memoria de dispositivo necesaria no esta indicada de forma explicita.
+- GPU recomendadas: no aplica; el modelo esta compilado para NPU. No hay datos de ejecucion en A100, H100 ni RTX 4090.
+- Despliegue: `transformers-mblt==0.8.0` con `AutoModelForCausalLM.from_pretrained(..., trust_remote_code=True)`, o `vllm-mblt==0.11.0` con `LLM(model=..., trust_remote_code=True)`.
+- Latencia y throughput: no disponibles. El batch size de runtime es 1 y el chunk de prefill varia entre 128 y 512 tokens segun el modo de nucleo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mobilint/DeepSeek-R1-0528-Qwen3-8B-aries-rb | 622M en safetensors (base 8B) | no disponible | MIT | Solo NPU Mobilint |
-| deepseek-ai/DeepSeek-R1-0528-Qwen3-8B (base) | 8B | no disponible | MIT (segun repo base) | Transformers estandar |
-| Qwen3-8B | 8B | no disponible | Apache 2.0 (segun familia Qwen3) | Transformers, GGUF, vLLM |
-| DeepSeek-R1-Distill-Qwen-7B | 7B | 128K (segun model card original) | MIT | Transformers, GGUF, Ollama |
+| Modelo | Parametros | Contexto | Licencia | Hardware | Rendimiento documentado |
+|---|---|---|---|---|---|
+| mobilint/DeepSeek-R1-0528-Qwen3-8B-aries-rb | 8B (622,3 M en metadatos) | 16384 de cache / 1024 por secuencia | MIT | NPU aries-rb | MMLU 5-shot: 0,6819 (96,40 % vs float) |
+| deepseek-ai/DeepSeek-R1-0528-Qwen3-8B | 8B | no disponible en esta ficha | MIT | GPU generica | 0,7074 en MMLU 5-shot (referencia float de la misma evaluacion) |
+| Qwen3-8B | 8B | no disponible en esta ficha | no disponible en esta ficha | GPU generica | no disponible |
 
-La diferencia clave frente a las alternativas es el empaquetado: el modelo de Mobilint no es portable a otros stacks, mientras que el checkpoint base y los distillados de DeepSeek se ejecutan en frameworks convencionales.
+La comparativa se limita al modelo upstream y a la base Qwen3-8B, que son las referencias citadas en la model card. No hay datos de otros modelos destilados de 8B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Portabilidad nula: el codigo personalizado y la compilacion para NPU impiden su uso fuera del ecosistema Mobilint.
-- Discrepancia de parametros: safetensors reporta 622 millones de parametros frente a los 8B del modelo base; puede tratarse de un subconjunto, una cuantizacion agresiva o un error de metadatos, y no se documenta la causa.
-- Sin datos de cuantizacion: se desconoce si la compilacion introduce perdida de precision y en que magnitud.
-- Riesgo de alucinacion: inherente a los modelos de razonamiento; el modo de pensamiento puede generar cadenas plausibles pero incorrectas, especialmente en matematicas y codigo.
-- Sesgos: no evaluados ni documentados para este artefacto.
-- Idiomas: no confirmados; el modelo base Qwen3 es multilingue, pero la compilacion no garantiza el mismo comportamiento.
-- Licencia MIT: permite uso comercial, pero el modelo base puede arrastrar terminos adicionales de DeepSeek y Qwen3 que conviene revisar antes de distribuirlo.
-- Sin soporte de tool calling ni agentes documentado: no recomendable para pipelines que dependan de function calling sin validacion previa.
+- Dependencia total del hardware: el binario `decoder.mxq` y el runtime `transformers-mblt`/`vllm-mblt` solo funcionan en NPU aries-rb; no es portable a GPU sin usar el modelo upstream.
+- Contexto efectivo reducido: aunque la cache llega a 16384 tokens, `maxSequenceLength` de compilacion es 1024, lo que limita la longitud de cada peticion.
+- Batch size 1 en runtime: no apto para servir cargas concurrentes sin replicas.
+- Perdida de precision: 3,6 puntos porcentuales de retencion en MMLU respecto al float; el impacto en tareas de codigo o matematicas no esta medido en la informacion disponible.
+- Riesgo de alucinacion: inherente a los modelos de razonamiento de 8B; no se documentan mitigaciones especificas en esta build.
+- Sesgos: no disponibles; no hay evaluacion de sesgos ni de seguridad en la model card.
+- Idiomas: no se especifican los idiomas soportados.
+- Licencia MIT heredada del upstream; el repositorio no concede derechos adicionales. Verificar la atribucion al redistribuir.
+- Repositorio con muy baja adopcion (466 descargas, 0 likes) y sin soporte comunitario documentado.
+- El codigo remoto (`proxy_qwen3.py`, `trust_remote_code=True`) se ejecuta en carga; revisar su contenido antes de usarlo en produccion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mobilint/DeepSeek-R1-0528-Qwen3-8B-aries-rb
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
-- Web de Mobilint: https://mobilint.com
-- Organizacion Mobilint en GitHub: https://github.com/mobilint
+- Modelo upstream: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
+- Checkpoint upstream: `deepseek-ai/DeepSeek-R1-0528-Qwen3-8B@6e8885a6ff5c1dc5201574c8fd700323f23c25fa`
+- Dataset de calibracion: https://huggingface.co/datasets/mobilint/DeepSeek-R1-0528-Qwen3-8B_CalibrationDataset/tree/b88ee18e5d0b573686a150418fa1be64f6a96c10
+- Licencia upstream: https://huggingface.co/deepseek-ai/DeepSeek-R1-0528-Qwen3-8B
+- Paquetes PyPI: `transformers-mblt` 0.8.0, `vllm-mblt` 0.11.0

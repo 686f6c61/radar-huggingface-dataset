@@ -2,91 +2,95 @@
 
 ## Resumen
 
-`tysirai/InternVL3-8B-MedVQA` es un paquete de inferencia alojado (tipo *hosted*) publicado por TysirAI que expone el modelo multimodal abierto `OpenGVLab/InternVL3-8B-hf` para la tarea de respuesta visual a preguntas en el dominio medico (medical VQA). No contiene pesos propios: el repositorio es un envoltorio ligero (0,0 GB) que carga los pesos originales desde el repositorio de OpenGVLab en un commit fijado (`259a3b64a14623c0ec91a045cb43f7c5af5fa6af`) y define una interfaz concreta de entrada (`images`, `questions`) y salida (`text:answers`, `text:clean`).
+InternVL3-8B-MedVQA es un modelo de vision-lenguaje (VLM) publicado por el usuario tysirai en Hugging Face, orientado especificamente a la tarea de respuesta visual a preguntas en el ambito medico (medical VQA). No es un entrenamiento nuevo: se trata de un paquete de inferencia en zero-shot que envuelve los pesos originales de OpenGVLab/InternVL3-8B-hf (commit 259a3b64a146) y define una interfaz concreta (imagen + pregunta como entrada, respuesta de texto como salida) junto con un prompt fijo y un parser de respuesta.
 
-El modelo subyacente, InternVL3-8B, es un VLM de 8.000 millones de parametros desarrollado por OpenGVLab (Shanghai AI Laboratory) y descrito en el articulo arXiv:2504.10479 (2025). Su relevancia radica en que permite evaluar de forma reproducible un flujo de VQA medica en modo *zero-shot* con decodificacion greedy, sin necesidad de reentrenar ni de copiar los pesos.
-
-La ficha debe leerse con cautela: el autor declara explicitamente que es un modelo de investigacion, no un dispositivo medico, y que los datos de entrenamiento no se han divulgado, por lo que no se puede descartar contaminacion con conjuntos como VQA-RAD o SLAKE.
+El modelo base es InternVL3-8B, un VLM de 8.000 millones de parametros desarrollado por OpenGVLab y descrito en el paper arXiv:2504.10479 (Zhu et al., 2025). La variante MedVQA anade una capa de evaluacion reproducible sobre los conjuntos de datos VQA-RAD y SLAKE, con metricas de exact match y token recall desglosadas en preguntas abiertas y cerradas. Su relevancia actual radica en que ofrece un punto de partida ligero y desplegable para investigacion en VQA medica sin necesidad de reentrenar, aunque con limitaciones claras de licencia y de uso clinico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | VLM (vision-language model) basado en InternVL3; arquitectura interna no detallada en la informacion disponible |
-| Parametros totales | 8B (segun el identificador InternVL3-8B) |
+| Arquitectura | Vision-lenguaje basada en InternVL3-8B (transformer multimodal) |
+| Parametros totales | 8.000 millones (heredados de InternVL3-8B) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (los pesos de referencia se cargan en bfloat16) |
+| Tipos de cuantizacion | no disponible (los pesos se cargan en bfloat16) |
 | Idiomas soportados | no disponible |
-| Licencia | Codigo: Apache-2.0; pesos: other (Qwen license); datos de entrenamiento: no divulgados |
-| Formato de pesos | safetensors (cargados externamente desde OpenGVLab/InternVL3-8B-hf) |
+| Licencia | Codigo: Apache-2.0; pesos: other (Qwen license); datos de entrenamiento: undisclosed |
+| Formato de pesos | safetensors (cargados desde OpenGVLab/InternVL3-8B-hf) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un envoltorio de inferencia sobre `OpenGVLab/InternVL3-8B-hf`, un modelo de vision-lenguaje de la familia InternVL3 descrita por Zhu et al. en arXiv:2504.10479 (2025). La model card no detalla la arquitectura interna (codificador visual, proyector y LLM base), el numero de tokens de entrenamiento ni la composicion del dataset; unicamente indica que los pesos se cargan desde el repositorio original en el commit `259a3b64a14623c0ec91a045cb43f7c5af5fa6af` y que los datos de entrenamiento no se han divulgado.
+El modelo envuelve los pesos de InternVL3-8B-hf, un VLM multimodal de 8.000 millones de parametros que combina un codificador visual con un modelo de lenguaje de la familia Qwen. InternVL3 se presenta en el paper arXiv:2504.10479 como una familia de modelos multimodales open-source con recetas avanzadas de entrenamiento y test-time. El paquete MedVQA no aporta entrenamiento adicional: es un uso zero-shot del modelo base sobre tareas de VQA medica.
 
-El flujo de inferencia definido por el autor usa el prompt `medvqa_short_v1`: a cada imagen se le formula su pregunta seguida de la instruccion "Answer with one word or a short phrase."; se aplica decodificacion greedy con un maximo de 32 tokens nuevos y pesos en bfloat16, y la respuesta se extrae como la primera linea no vacia mediante el parser `medvqa.AnswerParser@1`. No se documenta ningun proceso de ajuste fino, RLHF o DPO especifico para el dominio medico: se trata de uso zero-shot del modelo base.
+La interfaz definida por tysirai recibe imagenes y preguntas, aplica el prompt `medvqa_short_v1` (cada imagen se pregunta con la instruccion "Answer with one word or a short phrase."), usa decodificacion greedy con un maximo de 32 tokens nuevos y pesos en bfloat16, y extrae la primera linea no vacia como respuesta mediante el parser `medvqa.AnswerParser@1`. Los datos de entrenamiento del modelo base no estan divulgados, por lo que no se puede confirmar si incluyen imagenes o preguntas de VQA-RAD o SLAKE.
 
 ## Capacidades
 
-- Respuesta visual a preguntas (VQA) en el dominio medico, en modo zero-shot.
-- Generacion de respuestas cortas (una palabra o frase breve) gracias al prompt y al limite de 32 tokens nuevos.
-- Procesamiento conjunto de imagen y texto como entradas (`images` de tipo image, `questions` de tipo text).
-- Salida estructurada con dos campos: `text:answers` (respuestas) y `text:clean` (tensor booleano por elemento que indica si la respuesta es valida).
-- Capacidades generales heredadas de InternVL3-8B (razonamiento multimodal, descripcion de imagenes, OCR, etc.) no verificadas en esta ficha.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponibles.
-- Modo thinking, vision adicional o audio: no disponible.
+- Respuesta visual a preguntas (VQA) sobre imagenes medicas en modo zero-shot.
+- Generacion de respuestas cortas (una palabra o frase breve) mediante prompt fijo y decodificacion greedy.
+- Evaluacion reproducible con metricas de exact match y token recall, desglosadas en preguntas abiertas y cerradas.
+- Interfaz programatica via `tysirai.load("hf://tysirai/InternVL3-8B-MedVQA@v1")` con entradas `images` y `questions` y salidas `text:answers` y `text:clean`.
+- Capacidades multimodales generales heredadas de InternVL3-8B (vision y lenguaje), aunque la ficha no detalla tool calling, agentes ni modo de razonamiento.
+- Soporte multilingue: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Evaluacion reproducible de VQA medica: el paquete permite lanzar un benchmark zero-shot sobre imagenes medicas con un prompt fijo y decodificacion determinista (greedy), lo que facilita comparar resultados entre ejecuciones y dispositivos.
-- Prototipado de asistentes de triaje visual: se puede alimentar el modelo con radiografias o fotografias clinicas y preguntas cerradas para obtener respuestas cortas que sirvan como primera capa de filtrado en un sistema de investigacion.
-- Generacion de conjuntos de datos sinteticos etiquetados: usando imagenes sinteticas (como las empleadas en el conjunto de fidelidad del autor) se pueden producir pares pregunta-respuesta para entrenar o validar otros modelos.
-- Investigacion sobre contaminacion de benchmarks: al no conocerse los datos de entrenamiento, el modelo sirve como caso de estudio para medir el impacto de posibles fugas en VQA-RAD o SLAKE.
-- Integracion en pipelines de evaluacion continua: la interfaz `tysirai.load("hf://...")` y las salidas estructuradas permiten incorporar el modelo a un CI que compruebe regresiones de calidad en tareas de VQA.
-- Educacion y demostraciones: el envoltorio ligero (0,0 GB) facilita mostrar en talleres como se evalua un VLM medico sin descargar ni gestionar manualmente los pesos.
-- Analisis de sensibilidad a dispositivo y libreria: el autor advierte que las respuestas pueden variar entre dispositivos (las de fidelidad se generaron en AMD Instinct MI300X), por lo que el modelo es util para estudiar la reproducibilidad de VLM.
+- Evaluacion comparativa de VLM en VQA medica: el modelo permite reproducir las metricas declaradas sobre VQA-RAD y SLAKE con un prompt y parser fijos, util para comparar variantes de modelos en un leaderboard interno.
+- Investigacion en razonamiento visual sobre radiologia: con imagenes de radiografias y preguntas cerradas, el modelo alcanza un exact match cerrado de 77,69 en VQA-RAD, adecuado para estudios exploratorios de percepcion visual.
+- Prototipado de asistentes de consulta sobre imagenes medicas en entornos de laboratorio: la interfaz imagen+pregunta permite integrar el modelo en notebooks o scripts de investigacion sin infraestructura adicional.
+- Generacion de lineas base (baselines) para articulos: al ser zero-shot y con pesos publicos, sirve como referencia reproducible frente a modelos afinados especificamente en datos medicos.
+- Analisis de brecha abierto/cerrado: las metricas separadas (exact match abierto 24,5 frente a cerrado 77,69 en VQA-RAD) permiten estudiar donde falla el modelo en preguntas de respuesta libre frente a preguntas de si/no o seleccion.
+- Validacion de pipelines de inferencia multimodal: el paquete define slots de entrada y salida y un parser de respuesta, util para probar integraciones de VLM en frameworks propios antes de pasar a modelos afinados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor (no verificados) sobre los conjuntos de evaluacion:
 
-La unica metrica reportada es la fidelidad del envoltorio: para la salida `text:answers` sobre el conjunto `fidelity`, los valores de tolerancia son `atol = 0` y `rtol = 0`, es decir, coincidencia exacta con las respuestas de referencia generadas en AMD Instinct MI300X sobre imagenes sinteticas.
+| Dataset | Metrica | Valor |
+|---|---|---|
+| VQA-RAD (test) | exact_match | 54,1 |
+| VQA-RAD (test) | exact_match_closed | 77,69 |
+| VQA-RAD (test) | exact_match_open | 24,5 |
+| VQA-RAD (test) | token_recall | 59,2 |
+| VQA-RAD (test) | token_recall_closed | 77,69 |
+| VQA-RAD (test) | token_recall_open | 35,99 |
+| SLAKE (test) | exact_match | 66,16 |
+| SLAKE (test) | exact_match_closed | 82,93 |
+| SLAKE (test) | exact_match_open | 55,35 |
+| SLAKE (test) | token_recall | 70,07 |
+| SLAKE (test) | token_recall_closed | 82,93 |
+| SLAKE (test) | token_recall_open | 61,78 |
+
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa para un modelo de 8B en bfloat16, cabria esperar del orden de 16-20 GB de VRAM, pero este dato no esta confirmado por el autor.
-- GPU recomendadas: no disponible. El autor menciona AMD Instinct MI300X como dispositivo usado para generar las respuestas de fidelidad.
-- Cabe en GPU de consumo: no disponible; no se documenta soporte para RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: el paquete se carga mediante la libreria `tysirai` con `tysirai.load("hf://tysirai/InternVL3-8B-MedVQA@v1")`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; por el tamano del modelo base (8.000 millones de parametros en bfloat16) se situa en el orden de 16 GB o mas, aunque el dato no esta confirmado en la ficha.
+- GPU recomendadas: no disponible; la ficha menciona que las respuestas de fidelidad se generaron en AMD Instinct MI300X con imagenes sinteticas.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria `tysirai` con `tysirai.load("hf://tysirai/InternVL3-8B-MedVQA@v1")`; no se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/InternVL3-8B-MedVQA | 8B | no disponible | VQA medica (zero-shot) | Codigo Apache-2.0; pesos Qwen license | Hugging Face (envoltorio hosted) |
-| OpenGVLab/InternVL3-8B-hf | 8B | no disponible | VLM general | other (Qwen license) | Hugging Face (pesos originales) |
-| Alternativas de VQA medica de 8B | no disponible | no disponible | VQA medica | no disponible | no disponible |
-
-El unico comparable directo identificable en la informacion es el propio modelo base `OpenGVLab/InternVL3-8B-hf`, del que este repositorio es un envoltorio con prompt y parser fijos. No se dispone de datos de otros modelos de VQA medica para establecer una comparativa cuantitativa.
+No se dispone de datos comparativos en la informacion proporcionada. El modelo se apoya en InternVL3-8B-hf de OpenGVLab como base, pero no se ofrecen resultados de otros VLM medicos (por ejemplo, variantes afinadas de LLaVA-Med o Med-Flamingo) que permitan una comparacion cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigacion, no un dispositivo medico: el autor indica explicitamente que no debe usarse para diagnostico.
-- Datos de entrenamiento no divulgados: no se puede saber si el modelo base contiene las imagenes o preguntas de VQA-RAD o SLAKE, lo que invalida cualquier evaluacion zero-shot limpia sobre esos conjuntos.
-- Riesgo de alucinacion: al ser un VLM generativo sin verificación factual, puede producir respuestas plausibles pero incorrectas en contextos clinicos.
-- Sensibilidad a dispositivo y version de libreria: las respuestas de fidelidad se generaron en AMD Instinct MI300X sobre imagenes sinteticas y el autor advierte que un VLM puede responder de forma distinta en otro dispositivo o version.
-- Restricciones de licencia: el codigo es Apache-2.0, pero los pesos estan sujetos a la Qwen license ("other"), cuyos terminos deben revisarse antes de cualquier uso comercial.
-- Contexto e idiomas no documentados: se desconoce la longitud de contexto soportada y los idiomas cubiertos.
-- Prompt y parser fijos: el flujo `medvqa_short_v1` limita las respuestas a una palabra o frase breve y 32 tokens nuevos, lo que restringe la utilidad para preguntas abiertas o explicativas.
-- Repositorio sin descargas ni likes en el momento de la consulta y tamano de 0,0 GB: el envoltorio depende por completo de la disponibilidad del repositorio externo de OpenGVLab en el commit fijado.
+- Modelo de investigacion, no un dispositivo medico: la propia ficha advierte de que no debe usarse para diagnostico.
+- Datos de entrenamiento no divulgados: no se puede confirmar si el modelo base contiene imagenes o preguntas de VQA-RAD o SLAKE, lo que introduce riesgo de contaminacion en las metricas declaradas.
+- Metricas no verificadas: todos los resultados del model-index figuran con `verified: false`.
+- Rendimiento bajo en preguntas abiertas: exact match abierto de 24,5 en VQA-RAD y 55,35 en SLAKE, muy inferior al rendimiento en preguntas cerradas.
+- Licencia de pesos restrictiva: "other (Qwen license)" para los pesos, lo que condiciona el uso comercial; el codigo es Apache-2.0 pero los datos de entrenamiento son undisclosed.
+- Sensibilidad al dispositivo y a la version de libreria: la fidelidad se evaluo en AMD Instinct MI300X con imagenes sinteticas; un VLM puede responder de forma distinta en otro hardware o version.
+- Idiomas soportados no documentados, lo que limita su uso fuera del ingles sin validacion previa.
+- Longitud de contexto no disponible, relevante para conversaciones multi-turno o imagenes con mucho texto asociado.
 
 ## Enlaces
 
-- Repositorio del envoltorio: https://huggingface.co/tysirai/InternVL3-8B-MedVQA
+- Modelo en Hugging Face: https://huggingface.co/tysirai/InternVL3-8B-MedVQA
 - Pesos originales: https://huggingface.co/OpenGVLab/InternVL3-8B-hf
-- Commit de los pesos: https://huggingface.co/OpenGVLab/InternVL3-8B-hf/tree/259a3b64a14623c0ec91a045cb43f7c5af5fa6af
-- Paper: Zhu et al., InternVL3: Exploring Advanced Training and Test-Time Recipes for Open-Source Multimodal Models, arXiv:2504.10479 (2025): https://arxiv.org/abs/2504.10479
+- Paper InternVL3: https://arxiv.org/abs/2504.10479
+- Resultados VQA-RAD: https://huggingface.co/datasets/tysirai/Medical-VQA-RAD-Leaderboard-results/tree/2026.1
+- Resultados SLAKE: https://huggingface.co/datasets/tysirai/Medical-VQA-SLAKE-Leaderboard-results/tree/2026.1

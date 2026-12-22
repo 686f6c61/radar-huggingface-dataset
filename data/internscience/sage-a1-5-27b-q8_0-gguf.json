@@ -1,0 +1,58 @@
+{
+  "schema": 2,
+  "id": "InternScience/Sage-A1.5-27B-Q8_0-GGUF",
+  "slug": "internscience-sage-a1-5-27b-q8_0-gguf",
+  "author": "InternScience",
+  "url": "https://huggingface.co/InternScience/Sage-A1.5-27B-Q8_0-GGUF",
+  "created_at": "2026-12-22T04:03:01.000Z",
+  "updated_at": "2026-12-22T05:03:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [],
+  "tags": [
+    "gguf",
+    "vlm",
+    "vision",
+    "agentic",
+    "code",
+    "tool-use",
+    "text-generation",
+    "conversational",
+    "arxiv:2610.28578",
+    "base_model:InternScience/Sage-A1.5-27B",
+    "base_model:quantized:InternScience/Sage-A1.5-27B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 57,
+  "trending_score": 0,
+  "parameters": 27320697856,
+  "parameters_human": "27.32B",
+  "storage_bytes": 29974880416,
+  "storage_human": "30.0 GB",
+  "context_length": 262144,
+  "base_model": "InternScience/Sage-A1.5-27B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "InternScience/Sage-A1.5-Q8_0-GGUF - AtomGit",
+      "url": "http://go/v1/AYgmIHLTVnQiayp1BAFFfCR3VAlfz-NCCVzYdPCQg_ZBz0TsttjlAlafrzumz_6FV2BGcbp1w1WKt4pqCB8XFBUNDt5PrVJMRIQSenUGcownn9N2qR2JlJHJJqR8FGkAcGihIIWsZEDr_NcmVK2M109fI8VWG2vFHbS5RjB-Pobn0ed-UN5ZnducmeoPAfBgbY5AWhJ-ne4eHKnbGRBnK8xhVAba-HjSR6QK",
+      "snippet": "[!Note] This repository contains GGUF model weights for Sage-A1.5, quantized to Q8_0, for deployment with llama.cpp, Ollama, LM Studio, and other…"
+    }
+  ]
+}

@@ -312,6 +312,72 @@
       "dataset": "Earnings22 Cleaned AA, six English calls, 341 clips on llama-server b13368",
       "metric": "Nano Q8_0 aligned name matches",
       "value": 41
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "English speakers, one recording each",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Reference words",
+      "value": 829
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "WAV requests returning text out of 40",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "WAV audio bytes across 40 requests",
+      "value": 10349840
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "WAV word edits",
+      "value": 25
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "MP3 requests returning text out of 40",
+      "value": 40
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "MP3 audio bytes across 40 requests",
+      "value": 1109088
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "MP3 word edits",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Recommended requests returning text out of 40",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Preserve Audio requests returning text out of 40",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "LibriSpeech test-clean, Whispering 7.11.0 web client and llama-server b13494, 40 English clips",
+      "metric": "Smallest requests returning text out of 40",
+      "value": 0
     }
   ],
   "sources": []

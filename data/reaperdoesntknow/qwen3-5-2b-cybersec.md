@@ -2,87 +2,86 @@
 
 ## Resumen
 
-Qwen3.5-2B-CyberSec es un ajuste fino (fine-tune) del checkpoint Qwen3.5 2B de la familia Qwen, publicado por el usuario reaperdoesntknow en Hugging Face. El modelo se presenta como un checkpoint en ingles orientado a instrucciones de ciberseguridad, asociado en sus metadatos al dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset, y exportado en formato Transformers/Safetensors.
+Qwen3.5-2B-CyberSec es un ajuste fino (fine-tuning) del checkpoint `unsloth/Qwen3.5-2B`, publicado por el usuario `reaperdoesntknow` en Hugging Face. Segun los metadatos del repositorio, se ha entrenado sobre el dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset y esta orientado a instrucciones en el dominio de ciberseguridad, en ingles. El modelo se distribuye en formato Transformers/Safetensors con licencia Apache-2.0 y pesa 4,6 GB en el repositorio.
 
-Con 2.274.069.824 parametros (aproximadamente 2,27 mil millones) y un tamano de repositorio de 4,6 GB, se trata de un modelo pequeno, disenado para experimentacion local e investigacion mas que para produccion. La configuracion identifica una arquitectura Qwen3.5 de generacion condicional con componentes de texto y vision (pipeline image-text-to-text), aunque la model card solo documenta uso conversacional en texto.
+El checkpoint conserva la arquitectura Qwen3.5 de generacion condicional con componentes de texto y vision (pipeline `image-text-to-text`), con 2.274.069.824 parametros segun los metadatos del Hub. Su relevancia practica radica en ser un modelo pequeno (2B) ajustado para tareas de seguridad, lo que facilita su ejecucion en GPU de consumo y su uso en prototipado local.
 
-Su relevancia actual es limitada pero practica: ofrece un punto de partida ligero para prototipar respuestas a prompts de ciberseguridad en entornos con recursos modestos, y permite comparar directamente contra el checkpoint base sin ajustar. El propio autor advierte de que no se han publicado benchmarks ni evaluaciones de seguridad, por lo que no debe considerarse una autoridad validada en ciberseguridad.
+El propio autor advierte en la model card que no se han publicado resultados de benchmarks ni evaluaciones de seguridad, por lo que el modelo debe considerarse experimental y no una autoridad validada en ciberseguridad. Existe tambien una variante GGUF publicada en un repositorio separado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.5 de generacion condicional (transformer) con componentes de texto y vision |
-| Parametros totales | 2.274.069.824 (~2,27 B) |
+| Arquitectura | Qwen3.5 conditional-generation (transformer multimodal texto+vision) |
+| Parametros totales | 2.274.069.824 |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible en el repositorio principal; existe una build GGUF separada |
+| Tipos de cuantizacion | no disponible en el repo principal; existe variante GGUF en repositorio separado |
 | Idiomas soportados | ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (Transformers) |
 
 ## Arquitectura y entrenamiento
 
-La model card describe el modelo como un checkpoint Qwen3.5 2B asociado al dataset Trendyol de instrucciones de ciberseguridad, exportado en formato Transformers/Safetensors. La configuracion identifica una arquitectura de generacion condicional con modulos de texto y vision, lo que sugiere que el modelo base Qwen3.5 2B es multimodal; sin embargo, la ficha no documenta el detalle de la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion ni componente de vision).
+La model card indica que la configuracion corresponde a una arquitectura Qwen3.5 de generacion condicional con componentes de texto y vision, cargable mediante `AutoModelForMultimodalLM` y `AutoProcessor` en versiones recientes de Transformers. El modelo base inmediato es `unsloth/Qwen3.5-2B`, y el ajuste se asocia al dataset Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset.
 
-No se publican datos sobre el proceso de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, uso de RLHF/DPO, hiperparametros, criterios de seleccion de checkpoint ni controles de contaminacion. La model card senala explicitamente que la asociacion con el dataset y una exportacion correcta no demuestran una mejora en rendimiento de ciberseguridad. Tampoco se documentan innovaciones tecnicas propias (decodificacion especulativa, atencion lineal, etc.).
+No se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO, los hiperparametros de ajuste, los criterios de seleccion de checkpoint ni controles de contaminacion. Tampoco se detalla si se emplearon tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, con soporte de plantilla de chat (chat template) via `apply_chat_template`.
-- Respuestas a instrucciones y preguntas tecnicas, presumiblemente orientadas a temas de ciberseguridad por el dataset asociado, aunque sin evaluacion publicada que lo confirme.
-- Capacidad multimodal potencial (texto y vision) segun la configuracion y el pipeline image-text-to-text, aunque la model card solo muestra ejemplos de texto.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun los metadatos de idioma.
-- Capacidades especiales (modo thinking, audio, etc.): no disponible en la informacion proporcionada.
+- Generacion de texto conversacional en ingles, con plantilla de chat aplicada mediante `apply_chat_template`.
+- Respuesta a instrucciones tecnicas en el dominio de ciberseguridad (segun el dataset de ajuste declarado).
+- Soporte multimodal texto-imagen a nivel de arquitectura (pipeline `image-text-to-text`), aunque no se documenta el alcance real de las capacidades de vision tras el ajuste.
+- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- No se documenta soporte de tool calling, function calling, agentes o modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Prototipado local de asistentes de ciberseguridad: el modelo puede usarse para generar respuestas a preguntas tecnicas (por ejemplo, explicar el principio de minimo privilegio) en entornos de desarrollo con GPU de gama media, gracias a su tamano de ~2,27 B parametros.
-- Investigacion sobre respuestas de modelos pequenos a prompts de ciberseguridad: sirve como sujeto de estudio para comparar cualitativamente sus salidas frente al checkpoint base Qwen3.5 2B sin ajustar.
-- Evaluacion comparativa de fine-tunes: al estar disponible en safetensors y con licencia Apache-2.0, permite montar harnesses de evaluacion reproducibles contra el modelo base.
-- Experimentos de cuantizacion y conversion: la existencia de una build GGUF separada facilita probar cuantizaciones (por ejemplo, para ejecucion en CPU o GPU consumer) y medir el impacto en calidad.
-- Generacion de material didactico de seguridad: puede asistir en la redaccion de explicaciones introductorias sobre conceptos de seguridad, siempre con revision humana.
-- Integracion en pipelines de pruebas de concepto con Transformers: el ejemplo de carga con `AutoModelForMultimodalLM` y `AutoProcessor` permite incorporarlo rapidamente en notebooks y scripts de experimentacion.
+- Investigacion sobre respuestas de modelos pequenos a prompts de ciberseguridad: permite estudiar cualitativamente como un modelo de 2B ajustado responde a instrucciones tecnicas del dominio, comparandolo con el checkpoint base sin ajustar.
+- Prototipado local de asistentes de formacion en seguridad: el modelo puede usarse para generar explicaciones introductorias sobre conceptos como privilegio minimo, control de acceso o higiene de configuracion, siempre con revision humana.
+- Comparacion con el modelo base Qwen3.5 2B: util para medir el efecto del ajuste en el estilo y la terminologia de las respuestas, aunque sin benchmarks publicados la comparacion debe ser cualitativa.
+- Experimentos de conversion y cuantizacion: al disponer de variante GGUF y pesos safetensors, sirve como caso de prueba para pipelines de cuantizacion y despliegue en hardware modesto.
+- Generacion de borradores de documentacion de seguridad: puede redactar checklists o resumenes de buenas practicas que un analista revisa y corrige antes de publicar.
+- Evaluacion de riesgos y alucinacion en dominio sensible: el modelo es un candidato para estudiar la tasa de respuestas tecnicas incorrectas o inseguras en un modelo pequeno ajustado con datos de seguridad.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no existe un informe versionado de benchmarks, comparacion con baseline, resultado en test held-out ni evaluacion de seguridad.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que el repositorio no incluye informe de benchmarks versionado, comparacion con baseline, resultados en test reservado ni evaluacion de seguridad.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; con ~2,27 B parametros en precision completa (fp32) se situaria en torno a 9 GB, en fp16/bf16 alrededor de 4,5 GB, y en cuantizaciones de 4 bits del orden de 1,5-2 GB (estimaciones orientativas, no publicadas por el autor).
-- GPU recomendadas: no especificadas; por tamano, cabria en GPU consumer como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPU de datacenter como A100 o H100.
-- Cabe en GPU consumer: si, previsiblemente en la mayoria de GPU con 8 GB o mas en cuantizacion, y en 16 GB en fp16 (no confirmado por el autor).
-- Opciones de despliegue: Transformers (segun el ejemplo de la model card); existe una build GGUF en reaperdoesntknow/Qwen3.5-2B-CyberSec-GGUF para llama.cpp/Ollama; vLLM y TGI no estan documentados.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible de forma oficial; con 2.274 millones de parametros, en fp16 el peso ronda los 4,5 GB, y en cuantizacion de 4 bits aproximadamente 1,2-1,5 GB (estimacion orientativa, no publicada por el autor).
+- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090, y en GPU de datacenter como A100 o H100 sin problemas de memoria.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 8 GB o mas en cuantizacion de 4 bits.
+- Opciones de despliegue: Transformers (segun el ejemplo de la model card), llama.cpp/Ollama mediante la variante GGUF publicada en `reaperdoesntknow/Qwen3.5-2B-CyberSec-GGUF`, y servidores compatibles con endpoints del Hub. vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-2B-CyberSec | ~2,27 B | no disponible | sin benchmarks publicados | Apache-2.0 | Hugging Face (safetensors + GGUF) |
-| unsloth/Qwen3.5-2B (base) | ~2,27 B | no disponible | no disponible en la informacion | no disponible en la informacion | Hugging Face |
-| Trendyol Cybersecurity Instruction Tuning Dataset (dataset, no modelo) | no aplica | no aplica | no aplica | no disponible en la informacion | Hugging Face Datasets |
+| Qwen3.5-2B-CyberSec | 2.274.069.824 | no disponible | no disponible | Apache-2.0 | Hugging Face (repo principal y GGUF) |
+| unsloth/Qwen3.5-2B (base) | no disponible en la informacion | no disponible | no disponible | no disponible en la informacion | Hugging Face |
+| Otros modelos de ciberseguridad de 2B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos suficientes en la informacion proporcionada para comparar con otros modelos de ciberseguridad de tamano similar.
+La unica comparacion documentada es con el checkpoint base `unsloth/Qwen3.5-2B`, del que este modelo es un ajuste fino. No se dispone de datos de rendimiento de ninguno de los dos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo puede generar guia tecnica incorrecta o insegura; no debe usarse como unica base para respuesta a incidentes, divulgacion de vulnerabilidades o decisiones de control de acceso.
+- El autor advierte que el modelo puede generar guia tecnica incorrecta o insegura.
 - Los datos de entrenamiento pueden contener errores, practicas obsoletas o material sensible de doble uso.
-- No se documentan sesgos conocidos, pero al estar entrenado solo en ingles y sobre un dataset especifico, es previsible un sesgo hacia ese dominio y idioma.
-- Riesgo de alucinacion: no evaluado; la model card no publica pruebas de alucinacion ni de salidas daninas.
-- Limitaciones de contexto e idioma: solo ingles; longitud de contexto no disponible.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el autor recomienda restringir su uso a investigacion y experimentacion local.
-- Caveats para produccion: no hay evaluaciones de seguridad, ni hiperparametros, ni controles de contaminacion documentados; no ejecutar comandos generados sin revision y aislamiento.
-- La asociacion con el dataset no garantiza mejora de rendimiento frente al modelo base.
+- No se documentan el preprocesado del dataset, los controles de contaminacion, los hiperparametros de entrenamiento ni los criterios de seleccion de checkpoint.
+- No se han publicado evaluaciones de alucinacion, salidas daninas ni uso indebido.
+- No ejecutar comandos generados por el modelo sin revision y aislamiento.
+- No usar el modelo como unica base para respuesta a incidentes, divulgacion de vulnerabilidades, control de acceso u otras decisiones de seguridad con consecuencias.
+- Idioma limitado al ingles segun los metadatos; el rendimiento en castellano no esta documentado.
+- La licencia Apache-2.0 permite uso comercial, pero la ausencia de evaluaciones de seguridad desaconseja su uso en produccion sin validacion propia.
+- El modelo conserva componentes multimodales de la arquitectura base, pero no se documenta su comportamiento tras el ajuste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-CyberSec
-- Build GGUF: https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-CyberSec-GGUF
+- Variante GGUF: https://huggingface.co/reaperdoesntknow/Qwen3.5-2B-CyberSec-GGUF
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-2B
-- Dataset asociado: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
+- Dataset de ajuste: https://huggingface.co/datasets/Trendyol/Trendyol-Cybersecurity-Instruction-Tuning-Dataset
 - Coleccion CIx cybersecurity models: https://huggingface.co/collections/reaperdoesntknow/cix-cybersecurity-models

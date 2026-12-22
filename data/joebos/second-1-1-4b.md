@@ -2,107 +2,104 @@
 
 ## Resumen
 
-Second-1.1-4B es un modelo de lenguaje especializado en el análisis de partidas de ajedrez, desarrollado por el usuario joebos y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-4B, con 4.205.751.296 parámetros totales, orientado especificamente a la revision post-partida y al estudio de ajedrez sobre datos de Lichess y con referencia a Stockfish. El modelo se presenta como la "desktop performance tier" de la familia Second, destilado a partir del modelo mayor Second-1.1-27B.
+Second-1.1-4B es un modelo de lenguaje especializado en analisis y revision de partidas de ajedrez, desarrollado por el usuario joebos y publicado en Hugging Face. Se trata de un fine-tuning de Qwen/Qwen3.5-4B, destilado del modelo mayor Second-1.1-27B del mismo autor y entrenado con SFT seguido de GRPO (con tres flujos GDPO) bajo once comprobaciones deterministas de recompensa denominadas Reward v3. El modelo esta disenado para funcionar en equipos de escritorio, con 4.205.751.296 parametros totales y un tamano de repositorio de 8,4 GB en formato safetensors.
 
-La relevancia del modelo radica en su enfoque verticalizado: en lugar de competir como un LLM de proposito general, Second-1.1-4B se entrena con SFT seguido de un proceso de aprendizaje por refuerzo con recompensas verificables (3-stream GDPO GRPO) bajo 11 comprobaciones deterministas de "Reward v3". Esto lo hace adecuado para ejecucion local en equipos de escritorio, con cuantizaciones GGUF disponibles para llama.cpp y una extension de navegador que bloquea su uso en partidas en vivo.
-
-El modelo esta disenado estrictamente para revision y estudio de partidas ya jugadas, no para asistencia durante el juego. Su tamano compacto (4B) y su licencia permisiva lo convierten en una opcion accesible para desarrolladores que quieran integrar analisis de ajedrez en aplicaciones locales sin depender de servicios en la nube.
+Su relevancia radica en que aplica tecnicas de aprendizaje por refuerzo con recompensas verificables (GRPO/DAPO) a un dominio acotado y medible como el ajedrez, empleando Stockfish y datos de Lichess como referencia. El modelo se distribuye bajo licencia Apache 2.0, con cuantizaciones GGUF para llama.cpp, y esta pensado para revision de partidas y estudio, no para asistencia en partidas en vivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-4B, tag qwen3_5_text) |
+| Arquitectura | Transformer (derivada de Qwen3.5-4B, tipo qwen3_5_text) |
 | Parametros totales | 4.205.751.296 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa -c 1024) |
-| Tipos de cuantizacion | GGUF (Q4_K_M disponible en repo separado) |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers); GGUF en repo joebos/Second-1.1-4B-GGUF |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (los ejemplos de ejecucion usan -c 1024) |
+| Tipos de cuantizacion | GGUF (Q4_K_M disponible en el repositorio GGUF) |
+| Idiomas soportados | ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repositorio principal) y GGUF (repositorio joebos/Second-1.1-4B-GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Second-1.1-4B es un ajuste fino del modelo Qwen/Qwen3.5-4B, un transformer de 4.205 millones de parametros. El entrenamiento combina una fase de SFT (supervised fine-tuning) con una fase de aprendizaje por refuerzo basada en GRPO (Group Relative Policy Optimization) en su variante 3-stream GDPO, supervisada por 11 comprobaciones deterministas de recompensa verificable denominadas "Reward v3". Ademas, el modelo se destila a partir de Second-1.1-27B, el modelo mayor de la misma familia.
+El modelo parte de Qwen/Qwen3.5-4B, una arquitectura transformer de la familia Qwen3.5 orientada a generacion de texto. Sobre esa base, el autor aplico un proceso de destilacion desde Second-1.1-27B, un modelo mayor de la misma familia, seguido de un ajuste supervisado (SFT) y una fase de aprendizaje por refuerzo con GRPO en configuracion de tres flujos GDPO. La funcion de recompensa, llamada Reward v3, consta de once comprobaciones deterministas que evaluan la calidad del analisis de ajedrez producido por el modelo.
 
-La innovacion tecnica principal es el uso de recompensas verificables y deterministas para el dominio del ajedrez, lo que permite optimizar el modelo hacia criterios objetivos (como la precision del veredicto, la longitud de la respuesta en banda objetivo y la tasa de fallo duro) en lugar de depender unicamente de preferencias humanas. El modelo emplea una plantilla de prompt estructurada y un template "non-thinking", documentado en el repositorio del proyecto.
+El entrenamiento utiliza el dataset joebos/second-chess-bench-1.1, que combina datos de Lichess y referencias de Stockfish. La combinacion de GRPO con recompensas verificables es la innovacion tecnica principal: al tratarse de un dominio con respuestas objetivamente comprobables (veredictos, jugadas, evaluaciones), el refuerzo puede aplicarse sin un modelo de recompensa aprendido. El prompt de entrada es estructurado y existe una plantilla especifica sin modo de razonamiento (non-thinking template), documentada en el repositorio del proyecto.
 
 ## Capacidades
 
-- Generacion de texto especializada en analisis y revision de partidas de ajedrez.
-- Evaluacion de posiciones y veredictos sobre jugadas (verdict accuracy reportada del 99,44% en el testset interno).
-- Razonamiento orientado a estudio post-partida con datos de Lichess y referencia a Stockfish.
-- Formato de entrada estructurado mediante plantilla de prompt especifica.
-- Ejecucion local en equipos de escritorio mediante cuantizacion GGUF.
-- Integracion como extension de navegador (Chrome/Edge) con bloqueo en partidas en vivo.
-- No se documenta soporte de tool calling, function calling, vision, audio ni modo thinking explicito mas alla del template non-thinking.
-- Capacidad multilingue limitada al ingles.
+- Generacion de texto especializada en analisis de ajedrez: revision de partidas, evaluacion de posiciones y comentario de jugadas.
+- Clasificacion de veredictos con una precision reportada del 99,44% en el conjunto de test congelado.
+- Razonamiento guiado por recompensas verificables en el dominio del ajedrez.
+- Generacion de respuestas dentro de una banda de longitud objetivo (100% de cumplimiento en el test congelado).
+- Capacidades conversacionales basicas segun las etiquetas del modelo (conversational).
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language de la model card.
+- Modo de razonamiento (etiquetas think): la model card menciona una plantilla non-thinking, pero no se documentan capacidades de razonamiento extendido.
 
 ## Casos de uso
 
-- Revision post-partida en aplicaciones de escritorio: el modelo analiza partidas ya finalizadas y genera veredictos sobre jugadas concretas, aprovechando su entrenamiento especifico con recompensas verificables para producir evaluaciones consistentes.
-- Extension de navegador para estudio de ajedrez: integrado en la extension publicada en Chrome Web Store, permite revisar partidas en plataformas como Lichess, con bloqueo automatico (fail-closed) durante partidas en vivo para evitar trampas.
-- Herramienta de entrenamiento personal: un jugador puede cargar sus partidas y obtener analisis textuales orientados al estudio, con la ventaja de ejecucion local y sin coste por consulta.
-- Demo web sin instalacion: el Space joebos/second-chess-demo permite probar el modelo directamente en el navegador para evaluar su comportamiento antes de desplegarlo.
-- Integracion en pipelines de analisis por lotes: al ser un modelo de 4B con pesos safetensors y transformers, puede procesar lotes de partidas en servidores modestos para generar informes de revision.
-- Desarrollo de asistentes de ajedrez locales: sirve como componente de inferencia en aplicaciones de escritorio o moviles que requieran privacidad y funcionamiento offline mediante llama.cpp y GGUF Q4_K_M.
-- Investigacion en RL con recompensas verificables: el dataset joebos/second-chess-bench-1.1 y el codigo fuente permiten reproducir y estudiar el entrenamiento con GRPO/GDPO en un dominio acotado.
+- Revision post-partida en escritorio: el modelo analiza partidas terminadas de Lichess y genera comentarios estructurados sobre errores y jugadas clave, aprovechando que su tamano de 4B permite ejecucion local en equipos de escritorio.
+- Extension de navegador para estudio de ajedrez: integrado en la extension de Chrome/Edge del autor, el modelo ofrece analisis bajo demanda de partidas ya finalizadas, con bloqueo deliberado en partidas en vivo y puzzles.
+- Estudio de posiciones concretas: dado un prompt estructurado con una posicion, el modelo produce evaluaciones y veredictos alineados con las comprobaciones de Reward v3.
+- Generacion de material didactico de ajedrez: el modelo puede redactar explicaciones de posiciones y variantes para contenido formativo, con la ventaja de su entrenamiento con referencias de Stockfish.
+- Evaluacion comparativa de jugadas: en pipelines de analisis de partidas, el modelo puede clasificar jugadas como buenas, dudosas o erroneas con alta precision de veredicto (99,44% en el test congelado).
+- Despliegue local sin conexion: gracias a las cuantizaciones GGUF y a llama.cpp, el modelo puede ejecutarse en un portatil para analisis de ajedrez privado sin enviar datos a la nube.
+- Investigacion en RL con recompensas verificables: el modelo y su dataset de benchmark sirven como caso de estudio reproducible de GRPO/DAPO aplicado a un dominio con verificacion determinista.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en el testset congelado testset-1.1 (320 items, Reward v3):
+Resultados publicados en el conjunto de test congelado testset-1.1 (320 elementos, Reward v3):
 
 | Metrica | Valor |
 |---|---|
-| Hard-Fail Rate | 3,75% (12/320) |
-| Mean Reward | 0,9418 |
-| Verdict Accuracy | 99,44% |
-| Length in Target Band | 100,0% |
-| Debiased Rubric (gemini-3.8-flash) | 3,75 / 5,0 |
-| Head-to-Head vs Second-1.1-2B | 155W-88L-77T (60,49% LC-WR, 80,0% swap agreement) |
+| Tasa de fallo grave (hard-fail rate) | 3,75% (12/320) |
+| Recompensa media | 0,9418 |
+| Precision de veredicto | 99,44% |
+| Longitud dentro de la banda objetivo | 100,0% |
+| Rubrica sin sesgo (gemini-3.8-flash) | 3,75/5,0 |
+| Comparativa directa frente a Second-1.1-2B | 155 victorias, 88 derrotas, 77 empates (60,49% de tasa de victoria con control de posicion, 80,0% de acuerdo en intercambio) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 8-9 GB en FP16 para los 4.205 millones de parametros; alrededor de 2,5-3 GB con cuantizacion Q4_K_M.
-- GPU recomendadas: cualquier GPU consumer con al menos 4 GB de VRAM para Q4_K_M (por ejemplo, RTX 3060, RTX 4060, RTX 4090); para FP16 se recomienda al menos 10-12 GB (RTX 3080, RTX 4080, A100, H100).
-- Cabe en GPU consumer: si, en la mayoria de GPU modernas con cuantizacion GGUF Q4_K_M.
-- Opciones de despliegue: llama.cpp (documentado con llama-cli y flag -hf), transformers, y presumiblemente vLLM/Ollama/TGI al ser compatible con el ecosistema transformers, aunque no se documentan explicitamente.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia: en el rango de 8-10 GB en precision completa (fp16) para un modelo de 4,2B de parametros; aproximadamente 2,5-3 GB con cuantizacion Q4_K_M.
+- GPU recomendadas: cualquier GPU consumer con al menos 8 GB de VRAM (RTX 3060 Ti, RTX 4060, RTX 4070) para fp16; para Q4_K_M basta con 4 GB. GPU de datacenter como A100 o H100 no son necesarias y estarian sobredimensionadas.
+- Cabe en GPU consumer: si, incluidas GPUs de gama media y algunos portatiles con GPU integrada o CPU mediante llama.cpp.
+- Opciones de despliegue: llama.cpp (repositorio GGUF oficial con Q4_K_M), transformers (formato safetensors), y cualquier runtime compatible con GGUF como Ollama o LM Studio.
+- Latencia y throughput estimados: no disponible. El ejemplo oficial usa llama-cli con -c 1024 y --temp 0.0, lo que sugiere contextos cortos y generacion determinista.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Second-1.1-4B | 4,2B | no disponible | Ajedrez (post-partida) | Apache 2.0 | Hugging Face, GGUF, demo web |
-| Second-1.1-27B | no disponible | no disponible | Ajedrez (post-partida) | no disponible | Hugging Face |
-| Second-1.1-2B | no disponible | no disponible | Ajedrez (post-partida) | no disponible | Hugging Face |
-| Qwen3.5-4B (base) | ~4B | no disponible | Proposito general | no disponible | Hugging Face |
+| Second-1.1-4B | 4,2B | no disponible | Analisis de ajedrez | Apache 2.0 | Hugging Face (safetensors y GGUF) |
+| Second-1.1-27B | no disponible | no disponible | Analisis de ajedrez (modelo profesor) | no disponible | Hugging Face |
+| Second-1.1-2B | no disponible | no disponible | Analisis de ajedrez (variante ligera) | no disponible | Hugging Face |
+| Qwen3.5-4B | 4B | no disponible | Modelo generalista (base) | no disponible | Hugging Face |
 
-La comparativa con modelos de ajedrez de otros autores no esta disponible en la informacion proporcionada.
+La comparativa directa publicada por el autor frente a Second-1.1-2B muestra una ventaja de 60,49% de tasa de victoria con control de posicion (155W-88L-77T), lo que indica que la variante de 4B supera a la de 2B en la tarea de analisis de ajedrez.
 
 ## Limitaciones y advertencias
 
-- El modelo esta disenado exclusivamente para revision y estudio de partidas ya jugadas; su uso durante partidas en vivo esta bloqueado por diseno en la extension (fail-closed).
-- Solo soporta ingles, lo que limita su uso en otros idiomas.
-- No se documenta la longitud de contexto, lo que dificulta planificar su uso con partidas o historiales largos.
-- Riesgo de alucinacion inherente a los modelos de lenguaje, aunque mitigado parcialmente por el entrenamiento con recompensas verificables y las comprobaciones deterministas.
-- La evaluacion se basa en un testset interno (testset-1.1) y una rubrica con gemini-3.8-flash, sin benchmarks estandar independientes publicados.
-- Aunque la licencia es Apache 2.0, el uso comercial debe respetar las condiciones de la licencia y las politicas de las plataformas de ajedrez integradas.
-- El modelo no debe emplearse como asistente en vivo en plataformas de ajedrez, ya que ello violaria las normas de juego limpio de dichas plataformas.
-- No hay informacion sobre sesgos especificos ni sobre el comportamiento fuera del dominio del ajedrez.
+- Dominio muy restringido: el modelo esta especializado en analisis de ajedrez; su rendimiento en tareas generales de generacion de texto no esta documentado y probablemente sea inferior al de su modelo base Qwen3.5-4B.
+- Solo ingles: el campo language de la model card indica unicamente en, por lo que no se garantiza un buen comportamiento en castellano u otros idiomas.
+- Riesgo de alucinacion en posiciones o variantes no vistas durante el entrenamiento; la tasa de fallo grave del 3,75% en el test congelado indica que existe un margen de error no despreciable.
+- Restriccion de uso etico: el autor indica que Second es estrictamente para revision post-partida y estudio; la extension falla de forma cerrada en partidas en vivo y puzzles. El uso como asistente en partidas en curso puede violar las normas de plataformas como Lichess.
+- Longitud de contexto no documentada: los ejemplos usan -c 1024, lo que sugiere que el modelo esta optimizado para entradas cortas y estructuradas; no se recomienda para conversaciones largas.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el rendimiento fuera del dominio de ajedrez.
+- Modelo con pocas descargas (399) y sin likes: ecosistema de soporte y validacion por la comunidad muy limitado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/joebos/Second-1.1-4B
-- GGUF (llama.cpp): https://huggingface.co/joebos/Second-1.1-4B-GGUF
-- Modelo mayor de la familia: https://huggingface.co/joebos/Second-1.1-27B
-- Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
+- Cuantizaciones GGUF: https://huggingface.co/joebos/Second-1.1-4B-GGUF
+- Modelo profesor Second-1.1-27B: https://huggingface.co/joebos/Second-1.1-27B
 - Dataset de benchmark y RL: https://huggingface.co/datasets/joebos/second-chess-bench-1.1
-- Codigo fuente y evaluaciones: https://github.com/kleinebossie/second
+- Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
+- Extension de Chrome/Edge: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
+- Pagina del proyecto: https://kleinebossie.github.io/second
+- Codigo fuente y reportes de evaluacion: https://github.com/kleinebossie/second
 - Informe de evaluacion: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-4B.md
 - Formato de prompt: https://github.com/kleinebossie/second/blob/main/docs/prompt_format.md
-- Extension de navegador: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
-- Landing page: https://kleinebossie.github.io/second
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B

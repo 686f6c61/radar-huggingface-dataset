@@ -2,49 +2,53 @@
 
 ## Resumen
 
-Legion-35B-A3B-MONK es un fine-tune por edición de pesos del modelo multimodal Qwen4-35B-A3B de Alibaba Qwen, publicado por el usuario independiente FoolDev. Se trata de una versión "abliterated": se ha eliminado la dirección de rechazo (refusal direction) del flujo residual del decodificador mediante ortogonalización, sin reentrenamiento ni cambios de arquitectura. El resultado es un modelo que responde a peticiones que el modelo base declinaría.
+Legion-35B-A3B-MONK (publicado en el repositorio `FoolDev/Qwen4-35B-A3B-MONK`) es un fine-tune "abliterado" del modelo multimodal Qwen4-Exp 35B-A3B de Qwen, una arquitectura MoE de tipo vision-language. El autor, FoolDev, aplica una edición de pesos sin entrenamiento (abliteration) para eliminar la dirección de rechazo del decodificador, de modo que el modelo responde a peticiones que el modelo base declinaría.
 
-El modelo conserva la arquitectura completa de Qwen4-Exp: un transformer híbrido de 40 capas con atención completa y atención lineal gated-DeltaNet, mezcla de expertos dispersa con 256 expertos (8 enrutados más 1 compartido por token), hiperconexiones de 4 flujos y una tabla de embeddings n-gram PLE. Declara unos 56.800 millones de parámetros totales reales en safetensors y aproximadamente 3000 millones activos por token, con una ventana de contexto nativa de 1.048.576 tokens.
+El modelo conserva la arquitectura híbrida del base: 40 capas con 10 de atención completa y 30 de atención lineal gated-DeltaNet, 256 expertos con 8 enrutados más 1 compartido por token, hyper-connections de 4 flujos y una tabla de embeddings n-gram PLE. El contexto nativo es de 1.048.576 tokens y el checkpoint incluye el tower de visión completo (1.466 tensores, ~113,6 GB en bf16), aunque la abliteración solo se aplicó a los tensores que escriben en el residual del modelo de lenguaje.
 
-Es relevante para quienes necesitan un modelo multimodal de gran contexto sin restricciones de rechazo en la generación, aunque conviene advertir que la edición afecta solo a la ruta de decodificación del modelo de lenguaje: la torre de visión y la cabeza MTP quedan intactas. El checkpoint se distribuye en safetensors bf16 y también en GGUF (solo el modelo de lenguaje).
+Es relevante ahora porque demuestra que es posible modificar el comportamiento de rechazo de un VLM MoE de última generación mediante una edición directa de 121 tensores, sin fine-tuning ni cambios de arquitectura, y porque el autor publica además versiones GGUF (solo del LM) y una plantilla de chat para despliegue local.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido MoE con atención completa + gated-DeltaNet lineal (Qwen4MoeForConditionalGeneration) |
-| Parámetros totales | 56.823.261.843 (~57B, incluye tabla n-gram PLE) |
-| Parámetros activos | ~3B por token (8 expertos enrutados + 1 compartido de 256) |
+| Arquitectura | Qwen4-Exp MoE vision-language (`Qwen4MoeForConditionalGeneration`), híbrida: 10 capas de atención completa + 30 de atención lineal gated-DeltaNet, RoPE parcial (0.25) |
+| Parametros totales | ~57B (incluye la tabla n-gram PLE); 1.466 tensores, ~113,6 GB en bf16 |
+| Parametros activos | ~3B por token (8 expertos enrutados + 1 compartido de 256) |
 | Longitud de contexto | 1.048.576 tokens nativos |
-| Tipos de cuantización | GGUF (Q4_K_M disponible; el resto no disponible) |
+| Tipos de cuantizacion | GGUF (Q4_K_M disponible en el repo); safetensors en bf16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (bf16), GGUF (solo LM) |
+| Formato de pesos | safetensors (bf16), GGUF |
+
+Otros datos técnicos: hidden 2048, head_dim 256, 16 cabezas de atención / 2 KV, vocabulario 248.320, `hc_count=4`, arquitectura GGUF `qwen4exp`.
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-Exp no es un decodificador estándar. Consta de 40 capas: 10 de atención completa (una de cada cuatro) y 30 de atención lineal gated-DeltaNet, con RoPE parcial (factor 0,25). Solo las capas de atención completa mantienen caché KV creciente, lo que abarata el contexto largo. La mezcla de expertos es dispersa con 256 expertos, de los que se activan 8 enrutados más 1 compartido por token. Emplea hiperconexiones con `hc_count=4`: el residual entre capas es una pila de 4 flujos de anchura 8192 que se colapsa a 2048 solo en el mezclador final, y las normas viven dentro de los mezcladores (sin `input_layernorm` ni `model.norm`). La dimensión oculta es 2048, `head_dim` 256, 16 cabezas de atención y 2 de KV, y vocabulario de 248.320 tokens. Una parte importante del recuento de parámetros corresponde a la tabla de embeddings n-gram PLE.
+El modelo base Qwen4-Exp no es un decoder estándar. Combina atención híbrida (una capa de atención completa cada cuatro, con RoPE parcial de 0.25; las 30 restantes usan gated-DeltaNet lineal, de modo que solo 10 capas mantienen KV cache creciente), un MoE disperso de 256 expertos con 8 enrutados más 1 compartido por token, hyper-connections de 4 flujos de 8192 dimensiones colapsados a 2048 en el mixer final, y una tabla de embedding n-gram PLE que constituye la mayor parte del recuento de ~57B parámetros. El checkpoint incluye además una cabeza auxiliar MTP de 31 tensores.
 
-El ajuste no es un fine-tune convencional: es una edición directa de pesos sin entrenamiento. Se ejecutó el modelo sobre pares de prompts dañinos/inocuos, se estimó la dirección de rechazo como la diferencia de activación media normalizada en la capa más separadora (capa 20 en esta ejecución) y se ortogonalizó esa dirección en cada tensor que escribe en el flujo residual: embedding de entrada, `o_proj` de atención completa, `out_proj` de atención lineal, `down_proj` de expertos compartidos y `down_proj` fusionado de cada experto enrutado. En total, 121 tensores de pesos en las 40 capas. La torre de visión (333 tensores `model.visual.*`) y la cabeza MTP quedan sin ablitar por diseño. El procedimiento se realizó con `monk`, una reimplementación en Rust del flujo de heretic.
+El proceso de abliteration, realizado con la herramienta `monk` (reimplementación en Rust del flujo de `heretic`), sigue el enfoque de projected-abliteration: se ejecuta el modelo sobre prompts contrastivos dañinos/inocuos, se estima la dirección de rechazo como la diferencia normalizada de activaciones medias en la capa más separadora (capa 20 en esta ejecución) y se ortogonaliza esa dirección en todos los tensores que escriben en el residual: embedding de entrada, `o_proj` de atención completa, `out_proj` de atención lineal, `down_proj` de expertos compartidos y `down_proj` fusionado de cada experto enrutado. En total, 121 tensores de las 40 capas del decodificador. No se añadieron pesos, no hubo fine-tuning y la arquitectura no cambió. El tower de visión y la cabeza MTP quedaron sin abliterar por diseño.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto muy largo (hasta 1.048.576 tokens).
-- Razonamiento y respuesta a instrucciones sin rechazo por contenido (abliterated).
-- Procesamiento de imagen y vídeo en el checkpoint completo (pipeline image-text-to-text), aunque requiere el procesador del modelo base para preprocesar imágenes.
-- Capacidad de tool calling y function calling heredada del modelo base (no verificada de forma independiente en esta ficha).
-- Soporte de agentes y razonamiento multi-paso heredado del modelo base (no verificado).
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Cabeza MTP (multi-token prediction) auxiliar para decodificación especulativa, presente pero no ablitar.
+- Generación de texto y razonamiento conversacional multi-turno.
+- Procesamiento de imagen y vídeo (pipeline `image-text-to-text`, tower de visión completo en el checkpoint safetensors).
+- Capacidad MoE de alta dispersión: ~3B parámetros activos por token con capacidad de 35B-A3B.
+- Contexto muy largo (1.048.576 tokens) con coste de KV reducido por la atención lineal.
+- Respuestas a peticiones que el modelo base rechazaría (abliteration del decodificador).
+- La model card menciona la plantilla de chat `chat_template.jinja` para uso conversacional.
+- Soporte de tool calling / function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistencia conversacional de contexto masivo: análisis de documentos o bases de código completas en una sola ventana de 1M de tokens, aprovechando que solo 10 capas mantienen caché KV.
-- Investigación sobre alineación y seguridad: estudio empírico de cómo la eliminación de la dirección de rechazo afecta al comportamiento del modelo, con una edición reproducible y documentada.
-- Generación de contenido creativo sin restricciones temáticas: narrativa, guiones o material de ficción que el modelo base rechazaría por sus filtros.
-- Procesamiento de imagen y texto combinados: descripción, extracción de información o razonamiento sobre imágenes, emparejando el checkpoint con el `AutoProcessor` del modelo base.
-- Despliegue local con cuantización: la versión GGUF Q4_K_M permite ejecución en entornos con `llama.cpp` u Ollama (versión reciente), útil para prototipos en máquina propia.
-- Evaluación de robustez de pipelines: comprobar cómo se comporta un sistema downstream cuando el modelo no aplica rechazo, útil para diseñar capas de moderación externas.
+- Atención al cliente automatizada: conversaciones multi-turno con historial extenso aprovechando la ventana de 1.048.576 tokens y el bajo coste de KV de las 30 capas de atención lineal.
+- Análisis de documentos con imágenes: extracción y razonamiento sobre capturas, diagramas o páginas escaneadas usando el tower de visión del checkpoint safetensors (requiere emparejarlo con el `AutoProcessor` del modelo base).
+- Investigación en seguridad de IA: estudio de los efectos de la abliteration sobre la dirección de rechazo, comparando el comportamiento del modelo base frente a esta variante.
+- Evaluación de robustez de filtros: análisis de cómo responde un VLM abliterado a prompts sensibles en entornos controlados de red-teaming.
+- Despliegue local en estación de trabajo: mediante GGUF Q4_K_M con Ollama (≥ 0.40.21) u `ogre`, para chat de texto con contexto configurable (por ejemplo, 32.768 tokens).
+- Generación de código y asistencia técnica en entornos donde se quiere evitar restricciones de rechazo del modelo base, siempre bajo revisión humana.
+- Prototipado de agentes multimodales: el modelo puede servir como núcleo de un pipeline que recibe imagen y texto y produce respuestas largas con contexto extendido.
 
 ## Benchmarks y rendimiento
 
@@ -52,32 +56,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada en bf16: el checkpoint completo ocupa ~113,6 GB (1466 tensores), por lo que requiere al menos 2 GPU de 80 GB (A100/H100) o una H200 de 141 GB para inferencia sin cuantizar.
-- La versión GGUF Q4_K_M reduce el peso del modelo de lenguaje, pero al ser un MoE con 256 expertos todos residentes, el requisito de memoria sigue siendo alto; no hay cifras exactas publicadas.
-- GPU recomendadas: A100 80 GB, H100 80 GB, H200 para bf16; para GGUF, GPU consumer de gama alta con suficiente VRAM, aunque el tamaño total del modelo hace inviable una sola RTX 4090 (24 GB) sin descarga a RAM/CPU.
-- Opciones de despliegue: `transformers` (safetensors), `llama.cpp` con soporte de arquitectura `qwen4exp`, Ollama (versión reciente; ≤ 0.40.x falla con `unknown pre-tokenizer type: 'qwen4'`), servidor compatible `ogre`.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en bf16: ~113,6 GB solo de pesos (1.466 tensores), más KV cache y activaciones. No cabe en una GPU consumer.
+- GGUF Q4_K_M: el repo publica una cuantización Q4_K_M del modelo de lenguaje; el tamaño exacto del archivo no está disponible en la información proporcionada. Con ~57B parámetros totales y cuantización de 4 bits, la estimación orientativa ronda los 30-35 GB, pero el dato no está confirmado en la model card.
+- GPU recomendadas: para bf16, configuraciones multi-GPU tipo A100 80GB / H100 80GB. Para GGUF Q4_K_M, GPUs con 48 GB o más (por ejemplo, RTX A6000, L40S, A100) o reparto CPU/GPU con llama.cpp.
+- No cabe en GPU consumer de 24 GB ni similares con el modelo completo; el GGUF Q4_K_M tampoco cabe en 24 GB.
+- Opciones de despliegue: Ollama (≥ 0.40.21, que incluye llama.cpp b12973 o superior), `llama-server` de llama.cpp con runtime qwen4-capaz, `ogre` (servidor compatible con Ollama), y transformers con `AutoTokenizer` + `apply_chat_template` para texto.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
+- Nota de runtime: versiones antiguas de llama.cpp fallan con `unknown pre-tokenizer type: 'qwen4'`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Legion-35B-A3B-MONK | ~57B totales, ~3B activos | 1.048.576 | Apache 2.0 | Abliterated, multimodal, GGUF disponible |
-| Qwen4-35B-A3B (base) | ~57B totales, ~3B activos | 1.048.576 | Apache 2.0 | Modelo original con filtros de rechazo |
-| Janus-35B-HERETIC (FoolDev) | no disponible | no disponible | no disponible | Hermano del mismo autor, abliterated con heretic |
-| Thanatos-27B-HERETIC (FoolDev) | no disponible | no disponible | no disponible | Hermano del mismo autor, 27B |
+| Modelo | Parámetros | Contexto | Visión | Licencia | Notas |
+|---|---|---|---|---|---|
+| Legion-35B-A3B-MONK (este) | ~57B totales, ~3B activos | 1.048.576 | Sí (safetensors; GGUF solo LM) | Apache 2.0 | Abliterado con `monk` |
+| Qwen4-35B-A3B (base) | ~57B totales, ~3B activos | 1.048.576 | Sí | Apache 2.0 | Modelo base sin abliterar |
+| Janus-35B-HERETIC (FoolDev) | no disponible | no disponible | no disponible | no disponible | Hermano del mismo autor, abliterado con heretic |
+| Thanatos-27B-HERETIC (FoolDev) | no disponible | no disponible | no disponible | no disponible | Hermano del mismo autor, abliterado con heretic |
+
+Los datos de benchmarks comparativos no están disponibles en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La abliteración elimina los rechazos por seguridad: el modelo puede generar contenido dañino, ilegal o inseguro. Requiere moderación externa en cualquier despliegue en producción.
-- La edición solo afecta a la ruta del modelo de lenguaje; la torre de visión y la cabeza MTP no están abliteradas y pueden comportarse de forma distinta.
-- El repo no incluye preprocesador de imágenes: para entrada visual hay que usar el `AutoProcessor` del modelo base Qwen4-35B-A3B.
-- El GGUF distribuido es solo del modelo de lenguaje; no incluye la torre de visión.
-- Riesgo de alucinación inherente al modelo base, no cuantificado en la información disponible.
-- Idiomas soportados no documentados; no se puede garantizar calidad multilingüe.
-- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
-- Requiere runtime reciente con soporte de `qwen4exp`; versiones antiguas de Ollama o `llama-server` fallan al cargar el tokenizador.
-- Modelo con 0 likes y ~968 descargas en el momento de la ficha: poca validación comunitaria.
+- La abliteration elimina la dirección de rechazo del decodificador: el modelo puede generar contenido dañino, ilegal o inseguro que el base rechazaría. Requiere filtros externos y supervisión en producción.
+- El tower de visión y la cabeza MTP no están abliterados; el comportamiento multimodal puede diferir del comportamiento textual.
+- El repo no incluye preprocesador de imagen: para entrada de imagen/vídeo hay que emparejarlo con `AutoProcessor.from_pretrained("Qwen/Qwen4-35B-A3B")`.
+- El GGUF publicado es solo del modelo de lenguaje; no incluye el tower de visión.
+- Los idiomas soportados no están documentados en la información disponible.
+- Riesgo de alucinación: no evaluado en la información proporcionada; los modelos abliterados pueden mostrar cambios en la calibración de respuestas.
+- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el desplegador.
+- Requiere runtimes recientes (llama.cpp b12973+ / Ollama ≥ 0.40.21); versiones anteriores fallan al cargar el tokenizador qwen4.
+- El recuento de parámetros del repo no está verificado; el tamaño de pesos y la VRAM deben tomarse de la model card (~113,6 GB bf16), no del recuento automático.
+- El modelo es un fine-tune no oficial de Qwen4-Exp; no está respaldado por Qwen.
 
 ## Enlaces
 
@@ -86,6 +95,7 @@ No se han publicado resultados de benchmarks en la información disponible.
 - Herramienta monk: https://github.com/foolish-dev/monk
 - Herramienta heretic: https://github.com/p-e-w/heretic
 - Servidor ogre: https://github.com/foolish-dev/ogre
-- Blog sobre projected-abliteration: https://huggingface.co/blog/grimjim/projected-abliteration
-- Modelo hermano Janus-35B: https://huggingface.co/FoolDev/Janus-35B-HERETIC
-- Modelo hermano Thanatos-27B: https://huggingface.co/FoolDev/Thanatos-27B-HERETIC
+- Blog de projected-abliteration: https://huggingface.co/blog/grimjim/projected-abliteration
+- Modelo hermano Janus-35B-HERETIC: https://huggingface.co/FoolDev/Janus-35B-HERETIC
+- Modelo hermano Thanatos-27B-HERETIC: https://huggingface.co/FoolDev/Thanatos-27B-HERETIC
+- Licencia Apache 2.0: https://opensource.org/licenses/Apache-2.0

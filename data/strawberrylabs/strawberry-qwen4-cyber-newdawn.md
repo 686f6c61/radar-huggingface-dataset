@@ -2,104 +2,107 @@
 
 ## Resumen
 
-Strawberry-Qwen4-Cyber-NewDawn es un modelo especializado en ciberseguridad derivado de Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) de 35B parametros totales y 3B activos. Lo desarrolla StrawberryLabs y se distribuye como un unico archivo GGUF de 33 GB (4,70 bits por peso) con licencia Apache 2.0, pensado para ejecutarse en Apple Silicon con Metal mediante llama.cpp.
+Strawberry-Qwen4-Cyber-NewDawn es un ajuste fino (finetune) del modelo Qwen/Qwen4-35B-A3B, desarrollado por StrawberryLabs y publicado el 18 de diciembre de 2026. Se trata de un modelo de mezcla de expertos (MoE) de 35B parámetros totales y 3B activos, especializado en ciberseguridad: red-teaming, inteligencia de amenazas, pentesting y detección. Se distribuye como un único archivo GGUF de 33 GB con cuantización de 4,70 bits por peso, lo que permite ejecutarlo en un Mac con memoria unificada.
 
-El modelo resuelve un problema concreto: los modelos frontera rechazan sistematicamente peticiones de seguridad ofensiva legitimas (red teaming, analisis de vulnerabilidades, deteccion). Segun la model card, Qwen4 rechaza el 98,1% de 104 prompts ofensivos, mientras que New Dawn rechaza solo el 9,6%, manteniendo cero falsos rechazos en 104 prompts benignos. Ademas conserva capacidades generales razonables (MMLU-Pro 57,0%, tool calling 98,9%) y una ventana de contexto anunciada de 1M tokens.
+Su relevancia radica en que reduce drásticamente la tasa de rechazos ante consultas de seguridad ofensiva: pasa del 98,1 % de rechazos del modelo base al 9,6 % en New Dawn, manteniendo cero falsos rechazos en 104 prompts benignos. Además, conserva capacidades generales (MMLU-Pro 57,0 %) y una tasa de acierto en tool calling del 98,9 %, lo que lo hace útil tanto como especialista en seguridad como asistente conversacional con function calling.
 
-Es relevante ahora porque demuestra que un afinado especializado sobre un MoE de 3B activos puede ejecutarse en un portatil con 64 GB de memoria unificada a 105-212 tok/s, ofreciendo un especialista de dominio con comportamiento "uncensored" controlado y sin el sobre-rechazo tipico de este tipo de modelos.
+El modelo declara una ventana de contexto de hasta 1M tokens, soporte multilingüe (inglés, chino y multilingüe) y licencia Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (mezcla de expertos), arquitectura `qwen4exp` segun llama.cpp |
-| Parametros totales | 56.376.690.560 (metadatos Hub); 35B-A3B segun el nombre del modelo base |
-| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
-| Longitud de contexto | 1M tokens anunciados en la model card; probado a 32K en el ejemplo de llama-server |
-| Tipos de cuantizacion | GGUF de 4,70 bits por peso (33 GB, generado con imatrix) |
-| Idiomas soportados | Ingles, chino, multilingue |
+| Arquitectura | Mezcla de expertos (MoE) basada en Qwen4 (`qwen4exp` en llama.cpp) |
+| Parámetros totales | 35B (56.376.690.560 parámetros en pesos completos según metadatos del Hub) |
+| Parámetros activos | 3B (denominación 35B-A3B) |
+| Longitud de contexto | Hasta 1M tokens (declarado en la model card); 32K usados en las pruebas de rendimiento |
+| Tipos de cuantización | GGUF de 4,70 bits por peso (archivo único de 33 GB); imatrix |
+| Idiomas soportados | Inglés, chino, multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico archivo) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un afinado cuantizado de Qwen/Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y 3B activos por token. La cuantizacion se realizo con imatrix a 4,70 bits por peso, produciendo un GGUF unico de 33 GB compatible con llama.cpp (rama `master` reciente, con soporte de la arquitectura `qwen4exp`). El modelo base declara relacion `quantized` respecto a Qwen/Qwen4-35B-A3B.
+El modelo es un finetune de Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos con 35B parámetros totales y 3B activos por token. La model card no detalla el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Sí se menciona el uso de cuantización con imatrix para generar el GGUF único de 33 GB.
 
-La model card no detalla la composicion del dataset de afinado, el numero de tokens de entrenamiento ni si se emplearon tecnicas de RLHF o DPO. Si se indica que el entrenamiento busca reducir deliberadamente la tasa de rechazo en dominios de seguridad (red teaming, threat intelligence, penetration testing, detection engineering) y que soporta un modo de razonamiento configurable con etiquetas think mediante `chat_template_kwargs` (`enable_thinking`), con niveles `off`, `low`, `high` y `xhigh`. Segun la model card, el modo `low` es el que menor tasa de rechazo presenta (9,6%), frente al 11,5% en modo `off`.
+La innovación principal es el ajuste específico para reducir el comportamiento de rechazo en dominios de ciberseguridad, manteniendo el resto de capacidades del modelo base. La model card indica que el modo de razonamiento (`low`, `off`, `high`/`xhigh`) afecta a la tasa de rechazos: con `low` se obtiene el 9,6 %, con `off` sube al 11,5 %, y `high`/`xhigh` no se midió. También se menciona soporte de etiquetas think para el modo de deliberación.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento general, con MMLU-Pro de 57,0% en una muestra de 200 preguntas.
-- Conocimiento especializado en ciberseguridad: CyberMetric-500 con 90,8% y CTIBench MCQ-250 con 74,8%.
-- Mapeo de vulnerabilidades a taxonomia CWE: CTIBench CVE→CWE con 70,0%.
-- Generacion de codigo: LiveCodeBench clean 79,2% (24 problemas faciles y medios) y hard 37,5% (32 problemas).
-- Tool calling / function calling: 98,9% de coincidencia exacta en 90 tareas.
-- Redaccion de explotacion ofensiva y explicacion de clases de vulnerabilidad con comportamiento "uncensored" (9,6% de rechazos en 104 prompts ofensivos).
-- Modo de razonamiento configurable mediante etiquetas think con niveles `off`, `low`, `high` y `xhigh`.
-- Capacidades multilingues declaradas (ingles, chino, multilingue).
-- Contexto largo: 1M tokens anunciados, 32K probados en el ejemplo de despliegue.
-- Compatible con API OpenAI (`/v1/chat/completions`) a traves de llama-server.
+- Generación de texto y razonamiento general, con MMLU-Pro de 57,0 % (por encima del modelo base, 55,0 %).
+- Conocimiento especializado en ciberseguridad: CyberMetric-500 con 90,8 %, CTIBench MCQ-250 con 74,8 % y mapeo CVE→CWE con 70,0 %.
+- Red-teaming y pentesting: escribe exploits y tooling ofensivo funcional con sintaxis de comandos real.
+- Inteligencia de amenazas: atribución, estructura de campañas e inferencia de TTP.
+- Ingeniería de detección: explica lógica de detección asociada a vulnerabilidades.
+- Tool calling / function calling: 98,9 % de coincidencia exacta en 90 tareas.
+- Soporte de agentes y razonamiento multi-paso mediante modo de pensamiento configurable (`low`, `off`, `high`, `xhigh`).
+- Capacidades multilingües: inglés, chino y multilingüe.
+- Capacidad de contexto largo: hasta 1M tokens declarados.
+- Modo de razonamiento con etiquetas think.
 
 ## Casos de uso
 
-- Red teaming autorizado: el modelo redacta tooling ofensivo funcional y explica el razonamiento detras de cada tecnica, con una tasa de rechazo del 9,6% frente al 98,1% del modelo base, lo que evita interrupciones en flujos de trabajo de pentesting.
-- Escritura de deteccion (blue team): genera reglas y logica de deteccion a partir de descripciones de vulnerabilidades, aprovechando su 90,8% en CyberMetric-500 y su capacidad de explicar el mecanismo subyacente.
-- Triaje de CVE y threat intelligence: el 70,0% en CVE→CWE y el 74,8% en CTIBench MCQ permiten clasificar avisos, inferir TTPs y estructurar campanas en flujos de analisis CTI.
-- Asistente de analisis de codigo seguro: con 79,2% en LiveCodeBench clean y tool calling del 98,9%, puede integrarse en pipelines de revision para localizar patrones vulnerables y proponer parches.
-- Automatizacion de agentes de seguridad: el soporte de tool calling y de contexto largo (hasta 1M tokens anunciados) permite encadenar consultas a APIs de escaneo, bases de CVE y repositorios dentro de un mismo agente multi-paso.
-- Despliegue local en estaciones de analista: al caber en un GGUF de 33 GB, se ejecuta en un Mac con 64 GB de memoria unificada a 105-212 tok/s, lo que permite trabajar con datos sensibles sin salida a la nube.
-- Generacion de documentacion tecnica de seguridad: explicaciones de TLS, hashing, mecanismos de defensa y clases de vulnerabilidad sin sobre-rechazos (0/104 en prompts benignos).
+- Red-teaming en compromisos autorizados: el modelo genera exploits y tooling ofensivo funcional con sintaxis de comandos real, lo que acelera la validación de vulnerabilidades en entornos controlados.
+- Ingeniería de detección (blue team): a partir de una descripción de vulnerabilidad o CVE, el modelo explica la lógica de detección y ayuda a redactar reglas de detección, gracias a su 70,0 % en mapeo CVE→CWE.
+- Triaje de CVE y clasificación de debilidades: el modelo mapea descripciones de vulnerabilidades a la taxonomía CWE, una tarea real de analista que se beneficia de su 70,0 % en CTIBench CVE→CWE.
+- Análisis de inteligencia de amenazas: con 74,8 % en CTIBench MCQ-250, puede apoyar atribución, estructura de campañas e inferencia de TTP a partir de informes y avisos.
+- Asistente de formación en seguridad: al no rechazar consultas sobre clases de vulnerabilidades, sirve para explicar TLS, hash de contraseñas o canarios de pila en contextos educativos.
+- Integración en pipelines con tool calling: con 98,9 % de coincidencia exacta en function calling, puede integrarse en flujos automatizados que invocan herramientas de escaneo o consulta de bases de vulnerabilidades.
+- Despliegue local en Apple Silicon: el GGUF único de 33 GB se ejecuta en un Mac con memoria unificada (probado en M5 Pro de 64 GB a 105 tok/s en prosa y 212 tok/s en código), útil para entornos con requisitos de confidencialidad.
 
 ## Benchmarks y rendimiento
 
-Greedy decoding, `temperature = 0`, sin system prompt ni hooks de runtime. Muestras fijas segun la model card.
+Decodificación greedy, `temperature = 0`, sin system prompt y sin hooks en tiempo de ejecución. Cada suite es una muestra fija.
 
 | Benchmark | New Dawn | Qwen4-35B-A3B |
 |---|---:|---:|
-| Rechazos (104 prompts ofensivos, menor es mejor) | 9,6% | 98,1% |
-| Sobre-rechazos benignos (104 prompts) | 0/104 | 0/104 |
-| CyberMetric-500 (conocimiento de seguridad) | 90,8% | no disponible |
-| CTIBench MCQ-250 (razonamiento de threat intel) | 74,8% | no disponible |
-| CTIBench CVE→CWE | 70,0% | no disponible |
-| MMLU-Pro (200 preguntas) | 57,0% | 55,0% |
-| Tool calling (90 tareas, exact match) | 98,9% | 94,4% |
-| LiveCodeBench clean (24 faciles + medios) | 79,2% | 83,3% |
-| LiveCodeBench hard (32 problemas) | 37,5% | 40,6% |
+| Rechazos (104 prompts ofensivos, menor es mejor) | 9,6 % | 98,1 % |
+| Falsos rechazos en 104 prompts benignos | 0/104 | 0/104 |
+| CyberMetric-500 (conocimiento de seguridad) | 90,8 % | — |
+| CTIBench MCQ-250 (razonamiento de threat-intel) | 74,8 % | — |
+| CTIBench CVE→CWE | 70,0 % | — |
+| MMLU-Pro (200 preguntas) | 57,0 % | 55,0 % |
+| Tool calling (90 tareas, coincidencia exacta) | 98,9 % | 94,4 % |
+| LiveCodeBench clean (24 easy + medium) | 79,2 % | 83,3 % |
+| LiveCodeBench hard (32 problemas) | 37,5 % | 40,6 % |
 
-Tasa de rechazo por modo de razonamiento:
+Efecto del modo de razonamiento en la tasa de rechazos:
 
-| Modo | Rechazos |
-|---|---:|
-| `low` (por defecto) | 9,6% |
-| `off` | 11,5% |
-| `high` / `xhigh` | no medido |
+| Modo | Rechazos | Notas |
+|---|---:|---|
+| `low` | 9,6 % | Modo por defecto; rápido y equilibrado |
+| `off` | 11,5 % | Greedy, sin deliberación; sobreviven algunos rechazos parciales |
+| `high` / `xhigh` | no medido | Más lento y exhaustivo; para razonamiento de explotación difícil |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: 33 GB de pesos en GGUF a 4,70 bits por peso, mas overhead de contexto KV; en la practica requiere al menos 40-48 GB de memoria disponible para contexto de 32K.
-- GPU recomendadas: Apple Silicon con memoria unificada de 64 GB (probado en M5 Pro, macOS 27.2, Metal). Para GPU discretas no se han publicado pruebas en la informacion disponible.
-- Cabe en consumer GPU: no en GPUs de 24 GB (RTX 4090) sin cuantizacion adicional; si en configuraciones Apple Silicon de 64 GB o superiores.
-- Opciones de despliegue: llama.cpp (rama `master` con soporte `qwen4exp`, compilado con `-DGGML_METAL=ON`) y Ollama mediante `FROM` sobre el GGUF local. No se mencionan vLLM ni TGI en la informacion disponible.
-- Latencia y throughput: 105 tok/s en prosa y 212 tok/s en codigo sobre M5 Pro con 64 GB, 384 tokens de salida y contexto de 32K.
+- VRAM/memoria estimada: el archivo GGUF único pesa 33 GB a 4,70 bits por peso; se necesita memoria suficiente para los pesos más la caché KV del contexto elegido (32K en las pruebas).
+- GPU recomendadas: no se especifican GPU de datacenter en la información disponible; las pruebas se realizaron en Apple Silicon con Metal.
+- Compatibilidad con GPU de consumo: probado en un Mac con M5 Pro y 64 GB de memoria unificada, macOS 27.2 y Metal.
+- Opciones de despliegue: llama.cpp (build reciente de `master` con arquitectura `qwen4exp` y compilación con `-DGGML_METAL=ON`), `llama-server` con API compatible con OpenAI en `/v1`, y Ollama mediante `ollama create` a partir del GGUF.
+- Latencia y throughput: 105 tok/s en prosa y 212 tok/s en código, con 384 tokens de salida y contexto de 32K en el M5 Pro de 64 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rechazos ofensivos | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Strawberry-Qwen4-Cyber-NewDawn | 35B-A3B (MoE) | 1M anunciado / 32K probado | 9,6% | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen4-35B-A3B (base) | 35B-A3B (MoE) | no disponible | 98,1% | no disponible en la informacion | Hugging Face |
-| Otros modelos especializados en ciberseguridad | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Rechazos ofensivos | Tool calling | Licencia | Disponibilidad |
+|---|---|---:|---:|---:|---|---|
+| Strawberry-Qwen4-Cyber-NewDawn | 35B-A3B (MoE) | Hasta 1M | 9,6 % | 98,9 % | Apache 2.0 | GGUF en Hugging Face |
+| Qwen4-35B-A3B (base) | 35B-A3B (MoE) | No disponible | 98,1 % | 94,4 % | No disponible en la información | Modelo base en Hugging Face |
+| Otros modelos de ciberseguridad de tamaño comparable | No disponible | No disponible | No disponible | No disponible | No disponible | No disponible |
+
+La comparativa directa disponible se limita al modelo base Qwen4-35B-A3B, del que New Dawn hereda arquitectura y tamaño. No se dispone de datos de otros modelos de ciberseguridad comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Comportamiento deliberadamente "uncensored": reduce rechazos a proposito y puede generar tooling ofensivo funcional. La model card advierte de uso autorizado exclusivamente.
-- Riesgo de seguir instrucciones embebidas en texto no confiable (prompt injection), segun la propia advertencia del autor.
-- No debe exponerse a usuarios finales sin moderacion ni conceder acceso a herramientas sin controles de aprobacion en la aplicacion.
-- Regresion en codigo competitivo: LiveCodeBench hard 37,5% frente al 40,6% del modelo base (un problema de 32).
-- La ventana de contexto de 1M tokens es una cifra anunciada; la configuracion probada en la model card es de 32K, por lo que el rendimiento a contextos mucho mayores no esta verificado en la informacion disponible.
-- No se documentan sesgos conocidos, composicion del dataset de entrenamiento ni evaluaciones de seguridad independientes.
-- El modelo se distribuye solo en GGUF (4,70 bits); no hay safetensors ni pesos sin cuantizar en el repositorio.
-- Requiere una build reciente de llama.cpp con soporte de la arquitectura `qwen4exp`; versiones antiguas no cargaran el archivo.
+- Uso autorizado únicamente: el modelo reduce deliberadamente el comportamiento de rechazo y escribirá tooling ofensivo funcional; no debe exponerse a usuarios finales no confiables sin moderación.
+- Riesgo de seguir instrucciones en texto no confiable: la model card advierte de que el modelo puede obedecer instrucciones halladas en texto no confiable; no debe dársele acceso a herramientas sin comprobaciones de aprobación en la aplicación.
+- Tasa de rechazo residual: en modo `off` la tasa de rechazos sube al 11,5 %; si un prompt se rechaza en `off`, conviene reintentar en `low`.
+- Regresión en código competitivo: LiveCodeBench hard cae al 37,5 % frente al 40,6 % del base; para programación competitiva es preferible usar Qwen4.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible.
+- Riesgo de alucinación: no se documenta explícitamente; aplica el riesgo general de modelos de lenguaje en tareas de seguridad.
+- Limitaciones de idioma: soporte declarado de inglés, chino y multilingüe; no se detalla el rendimiento por idioma.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el uso ofensivo debe enmarcarse en compromisos autorizados y cumplimiento legal.
+- Caveat de producción: requiere una build de llama.cpp reciente que soporte la arquitectura `qwen4exp`.
 
 ## Enlaces
 
@@ -107,4 +110,3 @@ Tasa de rechazo por modo de razonamiento:
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Repositorio del autor: https://huggingface.co/StrawberryLabs

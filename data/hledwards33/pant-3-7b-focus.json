@@ -76,13 +76,13 @@
       "task": null,
       "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
       "metric": "Overall Score",
-      "value": 66.32
+      "value": 66.27
     },
     {
       "task": null,
       "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
       "metric": "Cymraeg Reasoning (Rhesymu)",
-      "value": 63.98
+      "value": 63.87
     },
     {
       "task": null,
@@ -94,7 +94,7 @@
       "task": null,
       "dataset": "CymraegBench v0.1 (max_cases=100, seed=1)",
       "metric": "Translation BLEU",
-      "value": 63.57
+      "value": 63.35
     }
   ],
   "sources": []

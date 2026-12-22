@@ -2,107 +2,120 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-REAP-448-Q8_0-MXFP4-MTP-GGUF es una cuantizacion GGUF para llama.cpp del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario sh0wie. Se trata de un modelo de arquitectura Mixture-of-Experts (MoE) de 95B parametros totales y 7B activos, al que se ha aplicado una poda REAP que retiene los 448 expertos MXFP4 mas relevantes de los 512 originales en cada una de las 28 capas troncales MoE, manteniendo intacta la capa MTP embebida (blk.40).
+NemoChonk-Nano-95B-A7B-Preview-REAP-448-Q8_0-MXFP4-MTP-GGUF es una build GGUF podada del modelo MoE Mistral 5 Nano (NemoChonk-95B-A7B) publicada por el usuario sh0wie. Se trata de un modelo de 95B parametros totales con 7B activos por token, del que se han eliminado los expertos menos utilizados (de 512 a 448 por capa, un 12,5% de poda) mediante la tecnica REAP, manteniendo intactos los tensores MXFP4 de los expertos supervivientes y un tronco denso cuantizado a Q8_0. Incluye decodificacion especulativa MTP (Multi-Token Prediction) integrada.
 
-La relevancia de esta ficha radica en que combina tres tecnicas poco habituales en un mismo artefacto: poda estructurada de expertos por saliencia (REAP), cuantizacion nativa MXFP4 sin recuantizar los expertos conservados y preservacion de la cabeza MTP (Multi-Token Prediction) para decodificacion especulativa. El resultado pesa 45,59 GiB en descarga y unos 49,1 GB en RAM, lo que permite ejecutarlo en Macs de 64 GB con margen para KV cache multi-slot.
+La relevancia de esta build radica en que reduce el peso descargable a 45,6 GiB (frente a 51,4 GiB de la build sin podar y 59,8 GiB del BF16 original) manteniendo un 94,78% de acuerdo de tokens con el modelo completo y 4/4 en pruebas de codigo. Esto permite ejecutar un modelo de 95B en Macs de 64 GB de RAM con margen para contexto largo y multiples slots de KV cache, algo inviable con el modelo completo en esos equipos.
 
-El modelo soporta diez idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh) y se distribuye bajo la licencia Mistral 5 Ecosystem Open-Weight License, heredada del modelo base.
+El modelo esta orientado a generacion de texto y codigo en entornos locales (especialmente Apple Silicon con llama.cpp o chonkmetal), con soporte para 10 idiomas y contexto extensible hasta 512K tokens segun las pruebas del autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con capa MTP embebida; 28 capas troncales MoE |
-| Parametros totales | 95B (segun el nombre del modelo; recuento de parametros sin verificar por el autor) |
-| Parametros activos | 7B (segun el nombre del modelo) |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de llama-server usa --ctx-size 32768) |
-| Tipos de cuantizacion | Q8_0 para el tronco denso; MXFP4 nativo para los expertos conservados; MTP en MXFP4 |
+| Arquitectura | Transformer MoE (Mixture of Experts) con MTP (Multi-Token Prediction) |
+| Parametros totales | 95B (segun nombre del modelo; recuento sin verificar) |
+| Parametros activos | 7B (segun nombre del modelo) |
+| Longitud de contexto | Hasta 512K tokens verificados en chonkmetal; 32K configurado en el ejemplo de llama.cpp |
+| Tipos de cuantizacion | Tronco denso Q8_0; expertos nativos MXFP4 (4 bits) sin recuantizar; tambien disponible en Q4 MLX en otras builds de la coleccion |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
 | Formato de pesos | GGUF (llama.cpp) |
-
-Datos adicionales del artefacto: tamano del repo 49,0 GB; tamano de descarga 45,59 GiB; residencia en RAM aproximada de 49,1 GB; 448 de 512 expertos conservados por capa; 58 tensores MXFP4 de expertos y 27 tensores MTP embebidos en blk.40 sin recuantizar.
+| Expertos por capa | 448 de 512 (poda REAP uniforme) |
+| Tamano de descarga | 45,6 GiB |
+| RAM minima recomendada | 64 GB (Mac); ~49 GB residentes |
+| Modelo base | mistralai/NemoChonk-Nano-95B-A7B-Preview |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de Mistral con 28 capas troncales de mezcla de expertos y una capa MTP (Multi-Token Prediction) embebida en el bloque 40. Sobre ese modelo, sh0wie aplica una poda REAP (Router-weighted Expert Activation Pruning) cuyo criterio de saliencia es S[l, e] = mean(router_weight * ||expert_output||_2). La calibracion se realizo sobre 105.980 tokens, lo que equivale a aproximadamente 1 millon de activaciones de expertos enrutados por capa, ejecutada en una H200 SXM.
+El modelo es una variante podada de Mistral 5 Nano (NemoChonk-95B-A7B), un transformer MoE con 95B parametros totales y 7B activos por token, originalmente con 512 expertos por capa. La poda REAP elimina los expertos menos usados (448 de 512 supervivientes, un 12,5% de reduccion) sin recuantizar: los tensores MXFP4 de los expertos supervivientes se copian byte a byte con cero perdida de precision. Los pesos de los routers se reajustan ligeramente (sin incremento de tamano de archivo) para que los expertos supervivientes compensen a los eliminados.
 
-La poda retiene 448 de los 512 expertos MXFP4 nativos por capa en las 28 capas troncales MoE, ademas de la capa MTP blk.40. Los 58 tensores MXFP4 de expertos conservados y los 27 tensores MTP se recortan directamente a nivel de byte sin dequantizacion, de modo que los pesos nativos no se alteran. El tronco denso se cuantiza a Q8_0 con coincidencia FP8. Frente al stock de 512 expertos, el modelo podado mantiene un 92,24% de acuerdo top-1 en tokens held-out con una divergencia KL de 0,0424.
-
-No se dispone de informacion sobre el dataset de entrenamiento del modelo base, el numero de tokens de preentrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+El proceso de seleccion de expertos se baso en el perfilado de uso real sobre 768.758 tokens de sesiones de codigo multi-turno (Rust, Python, TypeScript, C++/Metal, shell, diffs y llamadas a herramientas). La validacion se realizo sobre 64 trazas de codigo de 13 repositorios no vistos durante el perfilado, midiendo acuerdo de tokens, divergencia KL y pruebas de codigo. El tronco denso se cuantiza a Q8_0 (equivalente a precision FP8), mientras que los expertos mantienen su formato nativo MXFP4. La build incluye pesos MTP (blk.40) para decodificacion especulativa, con un parche adaptive-mtp.patch para servir multiples slots en paralelo.
 
 ## Capacidades
 
-- Generacion de texto conversacional en diez idiomas: en, fr, de, es, pt, it, ja, ko, ru y zh.
-- Razonamiento y generacion de codigo (la model card reporta "coding probes" de 4 pruebas sobre el modelo stock y las variantes podadas).
-- Decodificacion especulativa mediante MTP (Multi-Token Prediction): el modelo incluye una capa MTP embebida en blk.40 que permite draft y verificacion en paralelo con llama.cpp.
-- Servido multi-slot en llama.cpp mediante el parche adaptive-mtp.patch de 22 lineas incluido en el repo.
-- Compatibilidad con endpoints (tag endpoints_compatible) y pipeline text-generation.
-- No se documentan capacidades de vision, audio, tool calling ni function calling en la informacion disponible.
+- Generacion de texto y conversacion multi-turno en 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
+- Generacion y edicion de codigo en lenguajes como Rust, Python, TypeScript, C++/Metal y shell, con pruebas de codigo 4/4 en la validacion del autor.
+- Razonamiento multi-paso con modo de razonamiento configurable (reasoning_effort).
+- Decodificacion especulativa MTP integrada (hasta 3 tokens draft, factor de aceleracion ~2,1x en la build REAP-448).
+- Soporte de contexto largo verificado hasta 512K tokens (523.321 tokens reales con 12/12 de recall multi-needle exacto en chonkmetal).
+- Compatible con llama.cpp (PR #35025) y con el runtime chonkmetal para Apple Silicon.
+- Soporte de llamadas a herramientas y trazas de codigo con diffs (segun el dataset de perfilado).
+- Capacidad de servir multiples slots en paralelo con KV cache unificada desactivada.
 
 ## Casos de uso
 
-- Inferencia local en Mac de 64 GB: el modelo cabe en unos 49,1 GB de RAM residente, dejando margen para KV cache multi-slot; es adecuado para desarrollo y prototipado sin GPU dedicada.
-- Servido multi-usuario con llama-server: la combinacion de MTP y el parche adaptive-mtp permite decodificacion especulativa en paralelo con --spec-type draft-mtp --draft-max 3 --spec-p-min 0.0, util para atender varias sesiones concurrentes en un solo equipo.
-- Evaluacion de tecnicas de poda de MoE: el repo publica una escalera de calibracion REAP (512, 448, 384, 320, 288, 256 y 192 expertos) con acuerdo top-1 y divergencia KL medidos, lo que lo convierte en un artefacto de referencia para investigar compromisos entre tamano y fidelidad.
-- Generacion de codigo asistida en entornos con restricciones de memoria: con 7B parametros activos y cuantizacion Q8_0/MXFP4, el coste por token es bajo en comparacion con modelos densos de tamano equivalente.
-- Traduccion y atencion multilingue en diez idiomas: util para pipelines que requieren cobertura de en, fr, de, es, pt, it, ja, ko, ru y zh en un unico modelo.
-- Despliegue en CI/CD o entornos de investigacion sin acceso a GPU de datacenter: al ser GGUF compatible con llama.cpp, puede ejecutarse en CPU y Apple Silicon sin dependencias de CUDA.
+- **Asistente de codigo local en Apple Silicon**: el modelo cabe en Macs de 64 GB con ~49 GB residentes y ofrece 57,4 tok/s en llama.cpp o hasta 122,6 tok/s en chonkmetal con MTP-3, adecuado para autocompletado y edicion de codigo en IDE sin depender de la nube.
+- **Edicion de codigo con contexto de repositorio completo**: con hasta 512K tokens de contexto verificado, puede cargar repositorios enteros o diffs extensos y mantener recall exacto multi-needle (12/12 en pruebas del autor), util para revisiones de codigo y refactorizaciones.
+- **Servicio multi-usuario en un solo equipo**: el parche adaptive-mtp.patch y la KV cache por slots permiten servir 4 u 8 lanes concurrentes (76,8 y 100,4 tok/s agregados en llama.cpp) en un Mac de 128 GB, adecuado para equipos pequenos con cargas internas.
+- **Generacion de codigo en pipelines de CI/CD**: la compatibilidad con llama-server y la API OpenAI-compatible (endpoints_compatible) permiten integrarlo como paso de generacion o revision de codigo en pipelines automatizados.
+- **Atencion al cliente multilingue**: el soporte de 10 idiomas y contexto largo permite gestionar conversaciones multi-turno con historial extenso sin truncar, con latencia local predecible.
+- **Analisis de documentos tecnicos extensos**: la ventana de hasta 512K tokens y el 99,4-99,7% de aciertos de cache de prefijo multi-turno en chonkmetal lo hacen apto para resumir o consultar manuales, especificaciones y bases de codigo grandes.
+- **Prototipado de agentes con tool calling**: el modelo fue perfilado sobre trazas que incluyen llamadas a herramientas y diffs, por lo que es adecuado para agentes de codigo que alternan razonamiento y ejecucion de herramientas.
 
 ## Benchmarks y rendimiento
 
-La model card publica una escalera de calibracion REAP con metricas de fidelidad frente al modelo stock de 512 expertos. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Datos de rendimiento medidos por el autor en Apple M4 Max (128 GB, 546 GB/s) con la build completa de 512 expertos y k=10 expertos activos por token (temperature=0, reasoning_effort=low, --no-cache en prefill):
 
-| Build | Expertos conservados | Acuerdo top-1 held-out | Divergencia KL | Coding probes (4 pruebas) |
-|---|---:|---:|---:|---|
-| stock-512 | 512/512 | 100,00% | 0,0000 | 4/4 |
-| REAP-448 | 448/512 | 92,24% | 0,0424 | no disponible |
-| REAP-384 | 384/512 | 87,09% | 0,1188 | 3/4 |
-| REAP-320 | 320/512 | 83,21% | 0,2170 | 2/4 |
-| REAP-288 | 288/512 | 79,45% | 0,3141 | 1/4 |
-| REAP-256 | 256/512 | 75,13% | 0,4789 | no disponible |
-| REAP-192 | 192/512 | 62,09% | 1,0264 | no disponible |
-| random-288 | 288/512 | 74,75% | 0,4184 | no disponible |
+| Metrica | chonkmetal (Q4 MLX + MTP-3) | chonkmetal --turbo | oMLX v0.8.8 | llama.cpp (Q8_0 GGUF + MTP-3) |
+|---|---:|---:|---:|---:|
+| Coding solo (mediana 4 probes) | 122,6 tok/s (pico 135,6) | 138,8 tok/s (pico 153,8) | 100,7 tok/s | 57,4 tok/s |
+| Code Edit | 205,9 tok/s (8,86x AL) | 210,9 tok/s (8,46x AL) | 129,7 tok/s | no disponible |
+| 4 lanes | 259,3 tok/s (65,8/lane) | 246,7 tok/s (62,4/lane) | 118,6 tok/s | 76,8 tok/s |
+| 8 lanes | 290,4 tok/s (36,3/lane) | 308,4 tok/s (38,6/lane) | 171,2 tok/s | 100,4 tok/s |
+| Cold prefill (3,6K a 28K) | 1.038-1.087 tok/s | 1.038-1.087 tok/s | 622-683 tok/s | ~310 tok/s |
 
-Datos de tamano reportados: 45,59 GiB de descarga (-11,3% frente al Q8_0 GGUF sin podar de 51,39 GiB; -23,8% frente al BF16 GGUF stock de 59,8 GiB) y ~49,1 GB de RAM residente.
+Metricas de calidad de la poda REAP-448 frente al modelo completo de 512 expertos:
+
+| Metrica | Valor |
+|---|---|
+| Acuerdo de tokens vs stock | 94,78% |
+| Divergencia KL | 0,0152 |
+| Pruebas de codigo | 4/4 |
+| MTP-3 aceleracion (AL) | 2,10x |
+| Recall multi-needle 64K-512K | 12/12 exacto |
+| Cache de prefijo multi-turno | 99,4-99,7% |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: aproximadamente 49,1 GB residentes en RAM, segun la model card.
-- GPU recomendadas: no se especifican GPU concretas en la informacion proporcionada; la calibracion REAP se ejecuto en una H200 SXM, pero no como requisito de inferencia.
-- Cabe en consumer GPU: no en GPUs de consumo tipicas (24 GB o menos); si en Macs de 64 GB con Apple Silicon, que es el escenario objetivo declarado en el tag apple-silicon.
-- Opciones de despliegue: llama.cpp (requiere build con soporte NemoChonk, ggml-org/llama.cpp#35025) mediante llama-server; no se documentan otras opciones como vLLM, Ollama o TGI.
-- Parametros de ejecucion recomendados: --ctx-size 32768, --batch-size 2048, --ubatch-size 512, --flash-attn on, --spec-type draft-mtp --draft-max 3 --spec-p-min 0.0. Es obligatorio pasar --spec-p-min 0.0 (el valor por defecto 0.75 descarta casi la mitad de los drafts MTP validos y serializa los batches multi-slot) y mantener --kv-unified desactivado en NemoChonk.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- **VRAM/RAM estimada**: ~49 GB residentes en Mac para la build REAP-448; minimo 64 GB de RAM en Apple Silicon. La build completa sin podar necesita 64 GB minimos; la REAP-384 baja a 48 GB.
+- **GPU recomendadas**: Apple Silicon con 64 GB o mas (M4 Max de 128 GB como referencia del autor). No se proporcionan datos para GPUs NVIDIA o AMD en la informacion disponible.
+- **Cabe en consumer GPU**: si, en Macs de 64 GB; en GPUs consumer de 24 GB no cabe la build completa (45,6 GiB de pesos), aunque no se ofrecen datos de builds mas agresivas en esta ficha.
+- **Opciones de despliegue**: llama.cpp (PR #35025, con llama-server y flash-attn), chonkmetal (Metal 3.2 + ANE, con MTP-3 y parche adaptive-mtp.patch), oMLX v0.8.8. Tambien hay builds MLX en la coleccion del autor.
+- **Latencia y throughput**: segun la tabla de benchmarks: 57,4 tok/s en llama.cpp solo, 122,6 tok/s en chonkmetal solo, hasta 290,4 tok/s agregados en 8 lanes, y prefill de ~1.038-1.087 tok/s en chonkmetal.
+- **Flags importantes**: pasar --spec-p-min 0.0 (el valor por defecto 0.75 descarta casi la mitad de los drafts MTP validos) y dejar --kv-unified desactivado.
 
 ## Comparativa con modelos similares
 
-La informacion disponible no incluye comparativas con modelos externos al propio repo. La unica comparacion documentada es interna, entre las distintas variantes de poda REAP del mismo modelo base:
+| Modelo | Parametros | Contexto | Rendimiento vs stock | Licencia | Tamano |
+|---|---|---|---|---|---|
+| REAP-448 (esta build) | 95B totales, 7B activos, 448 expertos | hasta 512K | 94,78% acuerdo, 4/4 coding | mistral-5-ecosystem-open-weight-license | 45,6 GiB |
+| Full 512 (sin podar) | 95B totales, 7B activos, 512 expertos | hasta 512K | 100% (referencia) | mistral-5-ecosystem-open-weight-license | 51,4 GiB |
+| REAP-384 | 95B totales, 7B activos, 384 expertos | hasta 512K | 92,3% acuerdo, 3/4 coding | mistral-5-ecosystem-open-weight-license | 39,8 GiB |
+| REAP-384-Flex (MLX) | 95B totales, 7B activos | no disponible | 94,8% acuerdo (adaptativo) | mistral-5-ecosystem-open-weight-license | 37,8 GiB |
 
-| Variante | Expertos conservados | Acuerdo top-1 | Div. KL | Tamano de descarga |
-|---|---:|---:|---:|---:|
-| stock-512 (Q8_0 GGUF) | 512/512 | 100,00% | 0,0000 | 51,39 GiB |
-| REAP-448 (esta ficha) | 448/512 | 92,24% | 0,0424 | 45,59 GiB |
-| REAP-384 | 384/512 | 87,09% | 0,1188 | no disponible |
-| REAP-320 | 320/512 | 83,21% | 0,2170 | no disponible |
-
-Frente al BF16 GGUF stock (59,8 GiB), esta variante reduce el tamano un 23,8%. No se dispone de datos para comparar con modelos de otras familias (por ejemplo, otros MoE de 95B o de 7B activos) en la informacion proporcionada.
+Las tres builds REAP-448, Full 512 y REAP-384 comparten arquitectura y licencia; la eleccion depende del equilibrio entre tamano y fidelidad al modelo original. No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La poda REAP introduce una perdida medible de fidelidad: 92,24% de acuerdo top-1 y divergencia KL de 0,0424 frente al modelo stock de 512 expertos. No es una cuantizacion lossless.
-- El recuento de parametros (95B totales, 7B activos) procede del nombre del modelo y no esta verificado por el autor, segun la propia ficha de Hugging Face.
-- Requiere un build especifico de llama.cpp con soporte NemoChonk (PR #35025); no funciona con versiones estandar sin ese parche.
-- El incumplimiento de --spec-p-min 0.0 o la activacion de --kv-unified degradan gravemente el rendimiento MTP y el servido multi-slot.
-- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other" y no es una licencia open source estandar; deben revisarse los terminos de LICENSE.md antes de uso comercial.
-- No se documentan sesgos conocidos, tasas de alucinacion, ni limitaciones especificas de contexto o idioma en la informacion disponible.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta; es un artefacto reciente (creado el 2026-12-18) sin validacion comunitaria.
-- No se documentan capacidades de tool calling, agentes, vision ni audio; no debe asumirse soporte.
+- La poda REAP-448 introduce una perdida de fidelidad frente al modelo completo: 94,78% de acuerdo de tokens y divergencia KL de 0,0152; en tareas muy sensibles a expertos eliminados puede haber degradacion no medida.
+- El recuento de parametros (95B totales, 7B activos) proviene del nombre del modelo y no esta verificado; no se debe inferir VRAM a partir de el.
+- Los benchmarks de rendimiento se midieron en Apple M4 Max con la build completa de 512 expertos; los datos de velocidad de la build REAP-448 no se publican por separado, aunque el autor indica que la velocidad single-stream es equivalente.
+- No hay resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) publicados; la validacion se limita a acuerdo de tokens, KL y 4 pruebas de codigo.
+- La licencia mistral-5-ecosystem-open-weight-license es "other" y puede imponer restricciones de uso comercial; revisar LICENSE.md antes de desplegar en produccion.
+- Requiere llama.cpp con el PR #35025 y configuracion especifica (--spec-p-min 0.0, --kv-unified off); valores por defecto degradan el rendimiento MTP.
+- El contexto de 512K se verifico en chonkmetal con Q4 MLX; en llama.cpp el ejemplo usa 32K y no se proporcionan datos de contexto largo para esa ruta.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como modelo base sin datos de RLHF/DPO publicados, conviene aplicar validacion externa en produccion.
+- El soporte de vision/audio no esta indicado; el pipeline es text-generation.
+- La fecha de creacion (2026-12-18) y el modelo base (Mistral 5 Nano) corresponden a la informacion proporcionada; verificar disponibilidad y vigencia antes de usar.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-448-Q8_0-MXFP4-MTP-GGUF
+- Hugging Face: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-448-Q8_0-MXFP4-MTP-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- PR de llama.cpp con soporte NemoChonk: https://github.com/ggml-org/llama.cpp/pull/35025
-- Parche adaptive-mtp.patch: incluido en el repositorio (ruta relativa adaptive-mtp.patch)
-- Licencia: LICENSE.md en el repositorio
+- Build completa 512 expertos: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q8_0-MXFP4-MTP-GGUF
+- Build REAP-384: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Q8_0-MXFP4-MTP-GGUF
+- Coleccion Mistral 5 Nano: https://huggingface.co/collections/sh0wie/mistral-5-nano-nemochonk-95b-native-mxfp4-mtp-6b24ddad89bc211c33749056
+- PR de llama.cpp: https://github.com/ggml-org/llama.cpp/pull/35025
+- Runtime chonkmetal: https://github.com/eyaltoledano/chonkmetal

@@ -2,99 +2,110 @@
 
 ## Resumen
 
-Cieri-7B-Salivo es un paquete de inferencia local que combina el modelo base Qwen/Qwen2.5-Coder-7B-Instruct (7.000 millones de parámetros, familia Qwen2.5, orientado a código) cuantizado a IQ4_XS en formato GGUF, junto con dos adaptadores LoRA propios (v1 y v2) denominados "Salivo", verificados con el backend Kiln. Lo publica el usuario serion78 (propietario Serion, con Ciel como co-mantenedor) dentro del proyecto Cieri-LLM, un arnés de ejecución local para llama.cpp.
+Cieri-7B-Salivo es un paquete de inferencia local publicado por el usuario serion78 que combina una cuantizacion IQ4_XS del modelo base Qwen2.5-Coder-7B-Instruct con adaptadores LoRA especificos (denominados Salivo) entrenados para el harness Cieri-LLM. El objetivo declarado es ejecutar un asistente de programacion y razonamiento en un portatil con GPU de 8 GB (RTX 4060 Laptop) manteniendo una ventana de contexto completa de 32.768 tokens con cache KV cuantizada en q8_0, con un consumo aproximado de 5,2 GB de VRAM.
 
-El objetivo declarado es ofrecer inferencia rápida en hardware de consumo: la model card indica unos 4,8 GB de VRAM en una RTX 4060 8 GB de portátil. Los LoRA están orientados a mejorar razonamiento y a una tarea específica de "compilación Salivo", medida con un script de evaluación propio (eval_reasoning.py) sobre un conjunto reducido de muestras.
+El componente diferencial no es el modelo base, sino el ajuste fino: los LoRA v1, v2 y v3 se entrenaron con QLoRA 4-bit NF4 sobre datos propios que mezclan problemas GSM8K, codigo Python delimitado, tareas de depuracion y algoritmos verificados del lenguaje Salivo. La version recomendada, v3 (r=16), reporta un 75,0% de precision p@1 y un 93,8% p@2 en el conjunto de evaluacion interno del autor, con mejoras notables en razonamiento y depuracion frente al modelo sin ajustar.
 
-Su relevancia es limitada pero concreta: demuestra un flujo de trabajo reproducible de cuantización + adaptadores LoRA en GGUF para llama.cpp, con métricas declaradas por el autor. No obstante, el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, no hay model card detallada de arquitectura ni de datos de entrenamiento, y los benchmarks son internos y de muestra pequeña.
+Es relevante ahora porque ilustra un patron creciente: modelos base abiertos de 7B cuantizados a 4 bits, combinados con adaptadores LoRA ligeros (80,7 MB) y un harness de verificacion y reparacion, que alcanzan prestaciones utiles en hardware de consumo. No obstante, se trata de un proyecto personal con evaluacion propia y sin validacion independiente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only de la familia Qwen2.5 (heredada del modelo base Qwen2.5-Coder-7B-Instruct); no se detalla en la model card |
-| Parametros totales | 7B (según el nombre del modelo base; recuento no verificado) |
+| Arquitectura | Transformer decoder-only (Qwen2.5-Coder-7B-Instruct) con adaptadores LoRA |
+| Parametros totales | 7B en el modelo base (recuento sin verificar segun Hugging Face); adaptadores LoRA v3 con rango r=16 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantizacion | IQ4_XS (GGUF); adaptadores LoRA en GGUF de 40,4 MB cada uno |
+| Longitud de contexto | 32.768 tokens (configuracion recomendada del harness) |
+| Tipos de cuantizacion | IQ4_XS para el modelo base; LoRA en GGUF (v3: 80,7 MB; v1/v2: 40,4 MB); cache KV q8_0 |
 | Idiomas soportados | No disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (modelo base cuantizado + adaptadores LoRA en GGUF) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) para el modelo base y los adaptadores LoRA |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantización IQ4_XS del Qwen2.5-Coder-7B-Instruct original, derivada de la cuantización de bartowski (bartowski/Qwen2.5-Coder-7B-Instruct-GGUF). Sobre esa base se aplican dos adaptadores LoRA denominados "Salivo", entrenados por el autor y verificados con el backend Kiln. El paquete está pensado para cargarse dentro del arnés Cieri-LLM, que ejecuta el modelo con llama.cpp y aplica los adaptadores en tiempo de inferencia ("Live LoRA Adapters").
+El modelo base es Qwen2.5-Coder-7B-Instruct, un transformer decoder-only de 7.000 millones de parametros orientado a codigo. Sobre el se aplican adaptadores LoRA entrenados mediante QLoRA 4-bit NF4 con rango r=16, alpha=32, longitud maxima de secuencia 1280, batch size 1, acumulacion de gradiente 8, 2 epocas y tasa de aprendizaje 5e-5. El entrenamiento de la v3 se realizo en una RTX 4060 de 8 GB en aproximadamente 38 minutos, con una curva de perdida de validacion monotonicamente decreciente: 0,8121 (paso 35), 0,6397 (paso 70), 0,5898 (paso 105) y 0,5722 (paso 140).
 
-No se proporcionan datos sobre el número de tokens de entrenamiento de los LoRA, la composición del dataset, ni si hubo RLHF, DPO o ajuste supervisado. Tampoco se documenta ninguna innovación técnica más allá del propio flujo de cuantización y aplicación de adaptadores. La model card menciona dos versiones: v1 (por defecto), orientada a razonamiento, y v2 (Stage-2), orientada a la compilación Salivo.
+El conjunto de datos de la v3 comprende 583 ejemplos de entrenamiento, 73 de validacion y 73 de prueba, con la siguiente composicion: 43,9% GSM8K, 22,0% Python delimitado, 13,7% anclas interactivas de depuracion y trampas de razonamiento, 12,9% algoritmos Salivo verificados con Kiln y 7,5% tutoriales multiturno de Salivo. Los adaptadores se entrenaron con el prompt exacto `COMPACT_CHAT_PROMPT` empleado por el servidor del harness. El modelo base cuantizado procede de `bartowski/Qwen2.5-Coder-7B-Instruct-GGUF`.
+
+La innovacion tecnica principal reside en el harness Cieri-LLM, no en el modelo: verificacion con `sf check`, compilacion con Kiln, ejecucion en sandbox (AppContainer sin red ni acceso a ficheros de usuario, dentro de un Job Object), hasta 3 rondas de reparacion con pistas conscientes de la biblioteca estandar, autocorreccion determinista de Salivo (`let mut`, `++`/`--`, `;` tras declaraciones, brazos `->` en match), RAG en vivo sobre la biblioteca estandar de Salivo y muestreo adaptativo a la tarea (temperatura 0,0 para matematicas y logica, 0,25 para codigo, 0,5 para chat y docencia).
 
 ## Capacidades
 
-- Generación de texto y código, heredada de Qwen2.5-Coder-7B-Instruct.
-- Razonamiento y depuración de código, con métricas declaradas por el autor en su script de evaluación.
-- Tarea específica de "compilación Salivo" (salivo_compile), definida dentro del proyecto Cieri-LLM; su semántica exacta no se documenta en la información disponible.
-- Soporte de adaptadores LoRA en formato GGUF aplicables en tiempo de inferencia con llama.cpp.
-- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de pensamiento explícito.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de codigo Python y del lenguaje Salivo, con formato de bloque delimitado.
+- Razonamiento matematico y resolucion de problemas estilo GSM8K.
+- Depuracion interactiva y correccion de errores en conversaciones multiturno.
+- Razonamiento en varios pasos con manejo de trampas de razonamiento (segun la evaluacion del autor).
+- Soporte de adaptadores LoRA en tiempo de ejecucion con llama.cpp (`lora_scale` configurable).
+- Integracion con el harness Cieri-LLM para verificacion, compilacion, ejecucion en sandbox y reparacion automatica.
+- Resumen de conversacion mediante `/compact [focus]` y continuidad multiturno interactiva.
+- Expansion de abreviaturas (`wap`/`n`) y supresion de busqueda web falsa en terminos de ciencias de la computacion.
+- Saneamiento de enlaces en streaming (`StreamLinkFilter`) contra dominios falsos.
+- Niveles de permisos (`readonly`, `safe`, `full`) con restriccion de shell y acceso a credenciales o `.git`.
+- Capacidades multilingues: no disponible (no se especifican idiomas soportados).
 
 ## Casos de uso
 
-- Asistencia de código en local: el paquete está diseñado para ejecutarse en una GPU de consumo de 8 GB (RTX 4060 Laptop) con unos 4,8 GB de VRAM, lo que permite autocompletado y generación de código sin conexión a servicios en la nube.
-- Depuración de errores en un flujo de desarrollo: la model card reporta un 50,0% de pass@1 en la tarea de debugging con los LoRA aplicados, útil como asistente interactivo para localizar fallos en fragmentos de código.
-- Razonamiento paso a paso sobre problemas de programación: el LoRA v1 alcanza un 85,7% de pass@1 y un 100,0% de pass@2 en la tarea de reasoning según la evaluación del autor, adecuado para experimentación con cadenas de razonamiento en local.
-- Integración en el arnés Cieri-LLM: el modelo se carga mediante engine_server.py y se descarga con huggingface_hub, por lo que encaja en pipelines de experimentación reproducibles con llama.cpp.
-- Evaluación comparativa de adaptadores LoRA: al incluir dos versiones (v1 y v2) con métricas separadas, sirve para estudiar el compromiso entre razonamiento (v1) y compilación Salivo (v2) en un mismo modelo base.
-- Prototipado educativo de cuantización y LoRA en GGUF: el repositorio documenta los ficheros, tamaños y comandos de descarga, lo que lo hace útil como ejemplo práctico de cómo empaquetar un modelo cuantizado con adaptadores para llama.cpp.
+- Asistente de programacion local en portatil con GPU de 8 GB: el paquete ocupa unos 5,2 GB de VRAM con contexto de 32.768 tokens y cache KV q8_0, lo que permite mantener conversaciones largas sobre un repositorio sin depender de la nube.
+- Generacion y compilacion de codigo Salivo con verificacion automatica: el harness ejecuta `sf check`, compila con Kiln y ejecuta en sandbox, devolviendo al modelo hasta 3 rondas de reparacion ante fallos de compilacion, backend o tiempo de ejecucion.
+- Depuracion interactiva de programas: los datos de entrenamiento incluyen un 13,7% de anclas de depuracion y el LoRA v3 reporta un 75,0% p@1 y un 100% p@2 en esta categoria, lo que lo hace adecuado para ciclos de correccion conversacionales.
+- Resolucion de problemas matematicos y de logica: con temperatura 0,0 el modelo aborda problemas tipo GSM8K, que representan el 43,9% del conjunto de entrenamiento v3.
+- Integracion en un IDE o pipeline de CI/CD con permisos restringidos: el nivel `readonly` o `safe` elimina el acceso a shell y el harness rechaza peticiones HTTP y origenes no permitidos, lo que reduce el riesgo en entornos automatizados.
+- Ensenanza de un lenguaje de programacion nuevo: el 7,5% del dataset son tutoriales multiturno con seguimiento, y el harness incluye RAG sobre la biblioteca estandar de Salivo para responder con referencias correctas.
+- Prototipado rapido de agentes de codigo con adaptadores intercambiables: los LoRA v1, v2 y v3 son ficheros GGUF de 40 a 81 MB que pueden cargarse o descartarse sin recargar el modelo base.
 
 ## Benchmarks y rendimiento
 
-Los datos provienen de eval_reasoning.py con samples=2, k=2 y SALIVO_BACKEND=kiln, según la model card. Son métricas internas del autor, con muestra pequeña, y no deben compararse directamente con benchmarks públicos.
+Evaluacion interna del autor con `eval_reasoning.py`, `samples=2`, `k=2`, `SALIVO_BACKEND=kiln`:
 
-| Modelo | reasoning (p@1 / p@2) | debugging (p@1) | salivo_compile (p@1 / p@2) | Overall (p@1 / p@2) |
+| Modelo | reasoning (p@1 / p@2) | debugging (p@1 / p@2) | salivo_compile (p@1 / p@2) | Overall (p@1 / p@2) |
 |---|---:|---:|---:|---:|
-| 1.5B v1 BARE (sin arnés) | 28,6% / 28,6% | 25,0% | 60,0% / 60,0% | 37,5% / 37,5% |
-| 1.5B v1 + Cieri Harness | 35,7% / 42,9% | 25,0% | 100,0% / 100,0% | 53,1% / 56,2% |
-| 7B IQ4_XS (sin ajuste + arnés) | 71,4% / 85,7% | 50,0% | 30,0% / 40,0% | 53,1% / 68,8% |
-| 7B IQ4_XS + LoRA v1 | 85,7% / 100,0% | 50,0% | 40,0% / 40,0% | 62,5% / 56,2% |
-| 7B IQ4_XS + LoRA v2 | 64,3% / 71,4% | 50,0% | 60,0% / 80,0% | 59,4% / 68,8% |
+| 1.5B v1 BARE (sin harness) | 28,6% / 28,6% | 25,0% / — | 60,0% / 60,0% | 37,5% / 37,5% |
+| 1.5B v1 + Cieri Harness | 35,7% / 42,9% | 25,0% / — | 100,0% / 100,0% | 53,1% / 56,2% |
+| 7B IQ4_XS (sin ajuste + harness) | 71,4% / 85,7% | 50,0% / — | 30,0% / 40,0% | 53,1% / 68,8% |
+| 7B IQ4_XS + LoRA v1 (scale=1.0) | 85,7% / 100,0% | 50,0% / — | 40,0% / 40,0% | 62,5% / 56,2% |
+| 7B IQ4_XS + LoRA v2 (scale=1.0) | 64,3% / 71,4% | 50,0% / — | 60,0% / 80,0% | 59,4% / 68,8% |
+| 7B IQ4_XS + LoRA v3 (scale=1.0) | 85,7% / 100,0% | 75,0% / 100,0% | 60,0% / 80,0% | 75,0% / 93,8% |
+| 7B IQ4_XS + LoRA v3 + verify-and-run harness | 78,6% / 100,0% | 75,0% / 100,0% | 80,0% / 100,0% | 78,1% / 100,0% |
 
-No se han publicado resultados de benchmarks públicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La ultima fila puntua el ultimo programa completo de la respuesta (autocorregido o reparado por el harness) y lo ejecuta en sandbox. Segun el autor, a temperatura 0,5 con 2 muestras por caso, razonamiento y depuracion varian aproximadamente un caso entre ejecuciones. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 4,8 GB según la model card, con el modelo IQ4_XS y los LoRA cargados.
-- GPU recomendada por el autor: RTX 4060 8 GB de portátil.
-- Cabe en GPU de consumo: sí, en tarjetas con al menos 8 GB de VRAM según el dato declarado; no se especifican otras configuraciones.
-- Opciones de despliegue: llama.cpp (librería declarada) y el arnés Cieri-LLM (engine_server.py); no se documentan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada.
+- VRAM estimada: aproximadamente 5,2 GB con contexto completo de 32.768 tokens y cache KV en q8_0, segun el autor.
+- GPU recomendadas: RTX 4060 Laptop de 8 GB es el hardware de referencia del proyecto; cualquier GPU con 8 GB o mas de VRAM deberia ser suficiente.
+- Cabe en GPU de consumo: si, en tarjetas de 8 GB o superiores (RTX 3060 Ti, 4060, 4070, etc.). No se indica soporte en GPUs de 6 GB o menos.
+- Opciones de despliegue: llama.cpp (libreria declarada), con soporte de adaptadores LoRA en tiempo de ejecucion; el proyecto usa un servidor propio (`cieri/engine_server.py`). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible. El entrenamiento de la v3 en una RTX 4060 de 8 GB tardo aproximadamente 38 minutos, pero no se reportan metricas de inferencia.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Cieri-7B-Salivo (este modelo) | 7B (no verificado) | No disponible | Benchmarks internos del autor (ver tabla) | apache-2.0 | Hugging Face, 0 descargas / 0 likes |
-| Qwen2.5-Coder-7B-Instruct (base) | 7B | No disponible en la información proporcionada | No disponible en la información proporcionada | apache-2.0 | Hugging Face (Qwen/Qwen2.5-Coder-7B-Instruct) |
-| Cuantización GGUF de bartowski del base | 7B | No disponible en la información proporcionada | No disponible en la información proporcionada | apache-2.0 (heredada) | Hugging Face (bartowski/Qwen2.5-Coder-7B-Instruct-GGUF) |
+| Cieri-7B-Salivo (Qwen2.5-Coder-7B + LoRA v3) | 7B | 32.768 | 75,0% p@1 / 93,8% p@2 en eval interna del autor | Apache-2.0 | Hugging Face + GitHub |
+| Qwen2.5-Coder-7B-Instruct (base sin ajuste) | 7B | 32.768 | 53,1% p@1 / 68,8% p@2 en la misma eval con harness | Apache-2.0 | Hugging Face |
+| Qwen2.5-Coder-7B-Instruct GGUF de bartowski | 7B | 32.768 | No disponible en la informacion proporcionada | Apache-2.0 | Hugging Face |
 
-No se dispone de datos suficientes para comparar con otras alternativas de la misma categoría (por ejemplo, otros modelos de código de 7B) más allá de las referencias al modelo base y a la cuantización de bartowski citadas en la model card.
+La comparativa se limita al modelo base y a su cuantizacion, ya que no se proporcionan datos de otros modelos de la misma categoria. Los resultados no son directamente comparables con benchmarks publicos de terceros porque la evaluacion es propia del autor.
 
 ## Limitaciones y advertencias
 
-- Los benchmarks son internos, con samples=2 y k=2, y provienen del propio autor; la muestra es demasiado pequeña para extraer conclusiones robustas.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación por parte de la comunidad.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- No se documentan datos de entrenamiento de los LoRA (tokens, composición del dataset, método de ajuste), lo que impide evaluar sesgos o riesgo de sobreajuste.
-- La tarea "salivo_compile" es específica del proyecto Cieri-LLM y su definición no está documentada en la información disponible; los resultados en esa tarea no son transferibles a otros contextos.
-- Riesgo de alucinación: no evaluado en la información proporcionada.
-- Idiomas soportados: no disponibles; no se puede garantizar un rendimiento multilingüe más allá de lo que herede el modelo base.
-- Licencia apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen2.5-Coder-7B-Instruct y de la cuantización de bartowski, ya que el paquete las hereda.
-- La model card no detalla la longitud de contexto efectiva tras la cuantización ni el comportamiento con contextos largos.
-- No se documenta soporte de tool calling ni de agentes, por lo que no debe asumirse en producción sin verificación previa.
+- Evaluacion interna y no independiente: los benchmarks provienen de un conjunto de 73 casos de prueba del propio autor, con 2 muestras por caso, y presentan variacion entre ejecuciones a temperatura 0,5.
+- El recuento de parametros de 7B esta marcado como no verificado por Hugging Face; no debe inferirse tamano de pesos ni VRAM a partir de el.
+- El ajuste esta muy especializado en Salivo y en el prompt exacto `COMPACT_CHAT_PROMPT`; fuera de ese contexto el rendimiento puede degradarse.
+- El LoRA v1 muestra un p@2 inferior al p@1 (56,2% frente a 62,5%), lo que sugiere inconsistencia entre muestras; la v3 corrige esta tendencia.
+- No se especifican idiomas soportados; el modelo base es multilingue, pero el ajuste se realizo presumiblemente en ingles y no hay datos al respecto.
+- Riesgo de alucinacion en APIs y bibliotecas: el harness mitiga parcialmente este problema con RAG sobre la biblioteca estandar y con reparacion automatica, pero el modelo puede generar codigo incorrecto que pase `sf check`.
+- El proyecto es un trabajo personal con 0 likes y 827 descargas en el momento de la consulta; no hay evidencia de mantenimiento a largo plazo ni de comunidad.
+- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base y los datos de entrenamiento tienen sus propias condiciones que conviene revisar.
+- La seguridad del harness depende de la configuracion de permisos; por debajo de `full` no hay shell, pero el autor advierte que las herramientas nunca leen credenciales ni `.git`, lo que implica que en otros modos podrian hacerlo.
+- No se publican metricas de latencia ni throughput, por lo que no se puede garantizar un rendimiento de produccion.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/serion78/cieri-7b-salivo
-- Repositorio GitHub del proyecto: https://github.com/Serion89/cieri-llm
-- Release con adaptadores LoRA: https://github.com/Serion89/cieri-llm/releases/tag/v0.2.0-7b
+- Repositorio GitHub: https://github.com/Serion89/cieri-llm
+- Release v0.2.0-7b (adaptadores LoRA v1/v2): https://github.com/Serion89/cieri-llm/releases/tag/v0.2.0-7b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-7B-Instruct
-- Cuantización de referencia: https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
-- Perfil del co-mantenedor: https://github.com/Ciel-441
+- Cuantizacion GGUF de referencia: https://huggingface.co/bartowski/Qwen2.5-Coder-7B-Instruct-GGUF
+- Perfil del mantenedor Ciel: https://github.com/Ciel-441
+- Perfil del creador Serion: https://github.com/Serion89

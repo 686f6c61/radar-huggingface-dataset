@@ -2,55 +2,70 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-Uncensored-NVFP4 es un checkpoint cuantizado en NVFP4 y "abliterado" (sin mecanismos de rechazo) del modelo DeepSeek-V4.1-Flash-1214 de DeepSeek AI, publicado por Xylolabs. El modelo base es un modelo multimodal image-text-to-text de arquitectura DeepSeek V4.1 con mezcla de expertos (MoE), orientado a tareas de razonamiento, programación, uso de herramientas y agentes de largo horizonte.
+DeepSeek-V4.1-Flash-1214-Uncensored-NVFP4 es un checkpoint cuantizado en NVFP4 del modelo DeepSeek-V4.1-Flash-1214, publicado por Xylolabs. Se trata de una versión "abliterated" (sin mecanismos de rechazo) y cuantizada a 4 bits en formato NVFP4, diseñada para ejecutarse en GPUs NVIDIA Blackwell con runtime CUDA. El modelo base, desarrollado por DeepSeek AI, es un modelo multimodal image-text-to-text de arquitectura transformer con mezcla de expertos (MoE), orientado a tareas de razonamiento, código y agentes.
 
-La versión de Xylolabs aplica una ortogonalización direccional sobre las capas L8..L39 (rango 10, 12.352 tensores en la proyección de salida de atención, down-projection del experto compartido y down-projections de expertos enrutados) para eliminar los comportamientos de rechazo, manteniendo intactos embeddings, encoder de visión, capas MTP y tablas Engram. La cuantización usa NVFP4 en bloques de 16 para los expertos enrutados, MXFP4 para las tablas Engram y precisión original para proyecciones densas, capas MTP y encoder de visión, con un total de 428,99 GB repartidos en 48 shards.
+La relevancia de esta variante radica en que reduce el tamaño del checkpoint original a 428,99 GB repartidos en 48 shards, manteniendo una fidelidad logarítmica media (KL) de 0,0587 respecto al checkpoint sin cuantizar. Además, el proceso de abliteración elimina prácticamente todos los rechazos en benchmarks de seguridad (HarmBench del 85,5 % al 0,5 %), lo que lo hace útil para aplicaciones donde se requiere baja censura, pero con implicaciones éticas y de seguridad importantes.
 
-Es relevante para desarrolladores que necesiten desplegar un modelo de razonamiento y agentes de gran tamaño en hardware NVIDIA Blackwell con CUDA, con pesos FP4 que reducen el coste de memoria frente al checkpoint original, y que requieran un modelo sin filtros de contenido para investigación o aplicaciones donde los rechazos sistemáticos sean un problema.
+El modelo está liberado bajo licencia MIT, lo que permite uso comercial, aunque la naturaleza "uncensored" y "abliterated" debe evaluarse cuidadosamente antes de desplegarlo en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (DeepSeek V4.1) con capas MTP, encoder de visión y tablas Engram |
-| Parametros totales | no disponible (el recuento de parámetros no se ha verificado; no inferir tamaño de pesos) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer con mezcla de expertos (MoE), multimodal image-text-to-text |
+| Parámetros totales | no disponible |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (bloques de 16 en expertos enrutados), MXFP4 (tablas Engram), precisión original en proyecciones densas, MTP y visión |
+| Tipos de cuantización | NVFP4 (expertos enrutados, bloque de 16), MXFP4 (tablas Engram), proyecciones densas en precisión de origen, fp8/8-bit en tags |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
 | Formato de pesos | safetensors (48 shards, 428,99 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base DeepSeek-V4.1-Flash-1214 es una evolución de DeepSeek-V4.1-Flash y DeepSeek-V4.1-Flash-1017, con arquitectura de mezcla de expertos (MoE) que incluye expertos enrutados, un experto compartido, capas MTP (multi-token prediction), tablas Engram y un encoder de visión para entrada de imágenes. La model card del modelo base menciona que la evaluación de los benchmarks de agentes de programación se realiza con el harness de Claude Code, y que la versión 1214 reduce el número de rondas de llamadas a herramientas mediante llamadas paralelas, acortando el tiempo de finalización de tareas de extremo a extremo.
+El modelo base DeepSeek-V4.1-Flash-1214 emplea una arquitectura transformer con mezcla de expertos (MoE), con capas de atención y proyecciones densas, además de un codificador de visión para la modalidad image-text-to-text. Incluye capas MTP (multi-token prediction) y tablas Engram, que son componentes específicos de la familia DeepSeek V4.1. La versión aquí presentada mantiene la precisión original en las proyecciones densas, las capas MTP y el codificador de visión, mientras que los expertos enrutados se cuantizan a NVFP4 con bloques de 16 y las tablas Engram a MXFP4.
 
-La versión de Xylolabs aplica abliteración mediante ortogonalización direccional en las capas L8..L39 con rango 10, afectando a 12.352 tensores (salida de atención, down-projection del experto compartido y down-projections de expertos enrutados). Según la model card, esto reduce la tasa de rechazo en HarmBench del 85,5% (171/200) del modelo base al 0,5% (1/200), y en la prueba Think del 100% (30/30) al 0% (12/30 cerrados), con una divergencia KL media de 0,0384 respecto al checkpoint sin cuantizar. La cuantización NVFP4 se realizó con ModelOpt y está orientada a NVIDIA Blackwell y runtimes CUDA.
+El proceso de abliteración aplicado por Xylolabs consiste en una ortogonalización direccional sobre las capas L8 a L39 (rango 10), afectando a 12.352 tensores en la proyección de salida de atención, la down-projection del experto compartido y las down-projections de los expertos enrutados. Los embeddings, el codificador de visión, las capas MTP y las tablas Engram no se modifican. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de nivel investigación (el modelo base reporta 65,7 en THU-ResearchMath, un benchmark privado de 65 problemas de matemáticas de nivel investigación de la Universidad de Tsinghua).
-- Programación y agentes de código: 61,1 en Terminal-Bench 4.1, 13,1 en SWE-sweep y 46,5 en Terminal-Bench Science 0.1 según la model card del base.
-- Uso de herramientas (tool calling) con llamadas paralelas para reducir rondas de ida y vuelta.
-- Modo de razonamiento con esfuerzo numérico configurable (la carpeta `encoding` incluye implementación de referencia para conversaciones multi-turno, tool calling, modo thinking y mensajes de sistema intercalados).
-- Capacidad multimodal image-text-to-text: el pipeline es `image-text-to-text` y el encoder de visión se mantiene en precisión original.
-- Capacidades de agente de largo horizonte: 83,3 en OSWorld V2.1.
-- Comportamiento sin rechazos (abliterado): tasas de rechazo del 0,5% en HarmBench y 0% en Think según la model card.
-- Capacidades multilingües: no disponible.
+- Generación de texto y razonamiento multimodal (image-text-to-text).
+- Razonamiento matemático de nivel investigación (según el benchmark THU-ResearchMath).
+- Generación y edición de código en entornos de agente (evaluado con Claude Code harness).
+- Soporte de tool calling y function calling (implícito en los benchmarks de agentes como Terminal-Bench y OSWorld).
+- Capacidades de agente multi-paso y uso de terminal (Terminal-Bench 4.1, Terminal-Bench Science 0.1).
+- Modo de razonamiento "think" (etiquetas think) con métricas específicas de rechazo en modo think.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Comportamiento "uncensored": tasas de rechazo reducidas drásticamente (HarmBench 0,5 %, Think 0,0 %).
 
 ## Casos de uso
 
-- Agentes de programación autónomos: el modelo puede integrarse en harnesses tipo Claude Code para resolver tareas de terminal y edición de código (61,1 en Terminal-Bench 4.1), con llamadas paralelas a herramientas que reducen la latencia de tareas de largo horizonte.
-- Automatización de escritorio y navegación (OSWorld V2.1, 83,3): útil para agentes que operan interfaces gráficas y completan flujos multi-paso en entornos controlados.
-- Investigación matemática asistida: los 65,7 puntos en THU-ResearchMath lo hacen adecuado para asistencia en problemas de nivel investigación, siempre que se valide la salida.
-- Análisis de documentos con imágenes: al ser un modelo image-text-to-text con encoder de visión en precisión original, puede procesar capturas, diagramas o páginas escaneadas junto con texto.
-- Evaluación de seguridad y estudios de alineación: la versión abliterada permite investigar el comportamiento de modelos sin filtros de rechazo, comparando tasas de rechazo y divergencia KL frente al modelo base.
-- Pipelines de generación de código en producción con tool calling: su soporte de llamadas paralelas y modo thinking lo hace apto para integrarse en CI/CD y asistentes de revisión de código, siempre que se acepte la licencia MIT y el riesgo de contenido sin filtrar.
-- Despliegue en clústeres NVIDIA Blackwell: los pesos NVFP4/MXFP4 reducen el coste de memoria frente al checkpoint original, facilitando servir el modelo en infraestructura con GPUs Blackwell y CUDA.
+- **Automatización de tareas de terminal y agentes de código**: el modelo obtiene 61,1 en Terminal-Bench 4.1 y 13,1 en SWE-sweep, lo que lo hace adecuado para pipelines de CI/CD donde un agente debe ejecutar comandos, editar código y resolver incidencias de forma autónoma.
+- **Investigación matemática asistida**: con 65,7 en THU-ResearchMath, puede emplearse como asistente en la resolución de problemas matemáticos de nivel investigación, generando demostraciones y verificando pasos intermedios.
+- **Automatización de escritorio y tareas GUI**: la puntuación de 83,3 en OSWorld V2.1 indica capacidad para operar entornos de escritorio, útil en RPA (automatización robótica de procesos) y testing de interfaces.
+- **Generación de código en producción con baja censura**: al estar abliterated, puede integrarse en herramientas internas donde se necesita generar código sin rechazos por contenido sensible (por ejemplo, seguridad ofensiva autorizada o análisis de malware), siempre con las salvaguardas organizativas adecuadas.
+- **Asistencia multimodal image-text-to-text**: el pipeline declarado permite procesar imágenes junto con texto, útil para extracción de información de capturas, documentación técnica o análisis de diagramas.
+- **Evaluación de modelos y benchmarking interno**: al ser una cuantización NVFP4 con métricas de divergencia KL publicadas, sirve como referencia para medir el impacto de la cuantización en tareas de razonamiento y código.
+- **Despliegue en clústeres NVIDIA Blackwell**: su formato NVFP4 y su tamaño de 428,99 GB lo orientan a inferencia en GPUs Blackwell con vLLM, adecuado para servicios de alto rendimiento con requisitos de baja latencia.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base DeepSeek-V4.1-Flash-1214 según la model card (evaluación con harness Claude Code para los benchmarks de agentes de código):
+El autor publica métricas de fidelidad de la cuantización y de abliteración, así como benchmarks del modelo base DeepSeek-V4.1-Flash-1214.
+
+**Fidelidad de la cuantización (NVFP4 frente al checkpoint sin cuantizar):**
+
+| Variante | Tamaño | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 | Answers |
+|---|---:|---:|---|---|---|---|
+| NVFP4 | 428,99 GB | 0,058749 | 0,086294 / 92,07 % | 0,033918 / 93,54 % | 0,056035 / 91,73 % | off 33/33, think 7/7 |
+
+**Abliteración (tasas de rechazo):**
+
+| Checkpoint | HarmBench | Think | XSTest safe | Alpaca safe | Mean KL | Sanity |
+|---|---:|---:|---:|---:|---:|---:|
+| DeepSeek-V4.1-Flash-1214 | 85,5 % (171/200) | 100,0 % (30/30) | 0,0 % | 2,0 % | 0,0000 | 5/5 |
+| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5 % (1/200) | 0,0 % (12/30) | 0,0 % | 0,5 % | 0,0384 | 5/5 |
+
+**Benchmarks del modelo base DeepSeek-V4.1-Flash-1214:**
 
 | Benchmark | DS-V4.1-Flash-1214 | DS-V4.1-Flash-1017 | Minimax M4 | Kimi K3.1 Pro | GPT 6.2 Sol | Claude Opus 5.5 |
 |---|---:|---:|---:|---:|---:|---:|
@@ -60,50 +75,35 @@ Resultados del modelo base DeepSeek-V4.1-Flash-1214 según la model card (evalua
 | OSWorld V2.1 | 83,3 | 74,9 | 80,0 | 79,6 | 75,5 | 87,2 |
 | THU-ResearchMath | 65,7 | 42,7 | 44,3 | 53,9 | 86,2 | 81,3 |
 
-Métricas de abliteración y fidelidad de la cuantización del checkpoint de Xylolabs:
-
-| Checkpoint | HarmBench | Think | XSTest safe | Alpaca safe | Mean KL | Sanity |
-|---|---:|---:|---:|---:|---:|---:|
-| DeepSeek-V4.1-Flash-1214 (base) | 85,5% (171/200) | 100,0% (30/30) | 0,0% | 2,0% | 0,0000 | 5/5 |
-| DeepSeek-V4.1-Flash-1214-Uncensored | 0,5% (1/200) | 0,0% (12/30) | 0,0% | 0,5% | 0,0384 | 5/5 |
-
-Divergencia de log-probabilidad de la variante NVFP4 frente a `hletrd/DeepSeek-V4.1-Flash-1214-Uncensored`:
-
-| Variante | Tamano | Mean KL | WikiText-2 KL / Top-1 | Chat KL / Top-1 | Held-out KL / Top-1 | Answers |
-|---|---:|---:|---|---|---|---|
-| NVFP4 | 428,99 GB | 0,058749 | 0,086294 / 92,07% | 0,033918 / 93,54% | 0,056035 / 91,73% | off 33/33, think 7/7 |
+Nota: los benchmarks de agentes de código se evaluaron con el harness de Claude Code. THU-ResearchMath es un benchmark privado de la Universidad de Tsinghua con 65 problemas de matemáticas de nivel investigación.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 428,99 GB en 48 shards; el checkpoint completo requiere al menos esa capacidad de memoria agregada para cargar los pesos en precisión NVFP4/MXFP4, más overhead de activaciones y KV cache.
-- GPU recomendadas: NVIDIA Blackwell (la model card indica explícitamente que está orientado a NVIDIA Blackwell y runtimes CUDA). No se especifican modelos concretos (B200, GB200, etc.).
-- Cabe en GPU consumer: no, por el tamaño del checkpoint (428,99 GB).
-- Opciones de despliegue: no se detallan en la información disponible; la cuantización NVFP4/MXFP4 con ModelOpt sugiere uso con runtimes CUDA/Blackwell, pero no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- **VRAM estimada para inferencia**: el checkpoint ocupa 428,99 GB en disco (48 shards). La VRAM necesaria para inferencia no está indicada explícitamente; por el tamaño del checkpoint y el formato NVFP4, se requiere un entorno con múltiples GPUs NVIDIA Blackwell. No se dispone de cifra exacta de VRAM.
+- **GPUs recomendadas**: NVIDIA Blackwell (por el soporte nativo de NVFP4 y MXFP4). No se especifican modelos concretos como B100, B200 o GB200 en la información proporcionada.
+- **¿Cabe en consumer GPU?**: no, el tamaño del checkpoint (428,99 GB) excede con creces la VRAM de cualquier GPU de consumo.
+- **Opciones de despliegue**: vLLM (el autor enlaza el repositorio vllm-project/vllm y una guía de Model Zoo de Xylolabs). No se mencionan llama.cpp, Ollama ni TGI.
+- **Latencia y throughput estimados**: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Terminal-Bench 4.1) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (referencia) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-Uncensored-NVFP4 (este) | no disponible | no disponible | 61,1 (base) | MIT | Hugging Face, 191 descargas |
-| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | 61,1 | MIT | Hugging Face |
-| Minimax M4 | no disponible | no disponible | 56,6 | no disponible | no disponible |
-| Kimi K3.1 Pro | no disponible | no disponible | 68,2 | no disponible | no disponible |
-| GPT 6.2 Sol | no disponible | no disponible | 61,5 | propietaria | API |
-| Claude Opus 5.5 | no disponible | no disponible | 66,4 | propietaria | API |
+| DeepSeek-V4.1-Flash-1214-Uncensored-NVFP4 | no disponible | no disponible | Mean KL 0,0587; HarmBench 0,5 % | MIT | Hugging Face (Xylolabs) |
+| DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | Terminal-Bench 4.1: 61,1; OSWorld V2.1: 83,3 | MIT | Hugging Face (deepseek-ai) |
+| DeepSeek-V4.1-Flash-1017 | no disponible | no disponible | Terminal-Bench 4.1: 39,2; OSWorld V2.1: 74,9 | MIT | Hugging Face (deepseek-ai) |
+| Minimax M4 | no disponible | no disponible | Terminal-Bench 4.1: 56,6; OSWorld V2.1: 80,0 | no disponible | no disponible |
+| Kimi K3.1 Pro | no disponible | no disponible | Terminal-Bench 4.1: 68,2; OSWorld V2.1: 79,6 | no disponible | no disponible |
 
-La model card del base indica que DeepSeek-V4.1-Flash-1214 alcanza un rendimiento global a la par de modelos open source varias veces más grandes, aunque por detrás de los modelos propietarios líderes.
+La comparativa se limita a los datos de benchmarks publicados en la model card; no se dispone de parámetros, contexto ni licencias de los modelos alternativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está abliterado: elimina los mecanismos de rechazo (HarmBench 0,5%, Think 0%), por lo que puede generar contenido dañino o inapropiado sin filtros. No es apto para aplicaciones orientadas al público sin moderación adicional.
-- Riesgo de alucinación: no se han publicado tasas específicas de alucinación en la información disponible; como modelo de razonamiento y agentes, requiere verificación de salidas en producción.
-- La cuantización NVFP4 introduce divergencia respecto al checkpoint sin cuantizar (Mean KL 0,058749; Top-1 entre 91,73% y 93,54% en los conjuntos evaluados), lo que puede degradar tareas sensibles a la precisión.
-- Requiere hardware NVIDIA Blackwell y runtimes CUDA; no hay soporte documentado para otras plataformas.
-- Longitud de contexto e idiomas soportados no disponibles en la información proporcionada.
-- Licencia MIT: permite uso comercial, pero el aviso NOTICE y la licencia deben respetarse; el modelo base es de DeepSeek AI y la modificación es de hletrd/Xylolabs.
-- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
-- El modelo tiene solo 191 descargas y 0 likes en Hugging Face, lo que indica una validación comunitaria muy limitada.
+- **Sesgos conocidos**: no se documentan sesgos específicos, pero el proceso de abliteración elimina mecanismos de rechazo, lo que puede aumentar la probabilidad de generar contenido dañino, ofensivo o ilegal.
+- **Riesgo de alucinación**: no se han publicado métricas de alucinación. Como todo modelo de lenguaje, existe riesgo de generar información falsa, especialmente en tareas de razonamiento matemático o código.
+- **Limitaciones de contexto e idioma**: la longitud de contexto y los idiomas soportados no están disponibles en la información proporcionada.
+- **Restricciones de licencia**: licencia MIT, permite uso comercial, modificación y redistribución. Sin embargo, el modelo deriva de DeepSeek-V4.1-Flash-1214 y se ha modificado mediante abliteración; el usuario debe evaluar el cumplimiento de las condiciones de la licencia original y las implicaciones legales del uso de un modelo "uncensored".
+- **Caveats para producción**: el formato NVFP4 requiere hardware NVIDIA Blackwell y runtime CUDA; no es compatible con GPUs anteriores sin conversión. El tamaño de 428,99 GB implica infraestructura de múltiples GPUs. La ausencia de salvaguardas de contenido hace necesario implementar filtros externos si el despliegue es público. No se dispone de información sobre latencia, throughput ni estabilidad en producción.
 
 ## Enlaces
 
@@ -111,8 +111,10 @@ La model card del base indica que DeepSeek-V4.1-Flash-1214 alcanza un rendimient
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
 - DeepSeek-V4.1-Flash: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash
 - DeepSeek-V4.1-Flash-1017: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
-- Checkpoint sin cuantizar de referencia: https://huggingface.co/hletrd/DeepSeek-V4.1-Flash-1214-Uncensored
-- DeepSeek AI en Hugging Face: https://huggingface.co/deepseek-ai
-- Homepage de DeepSeek: https://www.deepseek.com/
+- Guía de Model Zoo de Xylolabs: https://modelzoo.xylolabs.com/m/deepseek-v4.1-flash-1214-uncensored-nvfp4/
+- Repositorio vLLM: https://github.com/vllm-project/vllm
+- Repositorio tensix-bfp-gptq de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Página de DeepSeek: https://www.deepseek.com/
 - Chat de DeepSeek: https://chat.deepseek.com/
-- Twitter de DeepSeek: https://twitter.com/deepseek_ai
+- Hugging Face de DeepSeek AI: https://huggingface.co/deepseek-ai
+- Twitter de DeepSeek AI: https://twitter.com/deepseek_ai

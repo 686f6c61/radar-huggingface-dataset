@@ -1,109 +1,97 @@
 # WithinUsAI/Liquid.GPT6.Thinking.1B-GGUF
 
 ## Resumen
+Liquid.GPT6.Thinking.1B-GGUF es la cuantización Q8_0 en formato GGUF del modelo WithinUsAI/Liquid.GPT6.Thinking.1B, un fine-tuning en tres fases de LiquidAI/LFM2.5-1.2B-Thinking realizado por WithinUsAI. El modelo emplea la arquitectura lfm2 (Lfm2ForCausalLM), con 16 capas híbridas (10 de convolución corta y 6 de atención completa), 2048 dimensiones ocultas y un vocabulario de 65536 tokens. El checkpoint tiene 1.170.340.608 parámetros y un tamaño de repo de 2,5 GB.
 
-Liquid.GPT6.Thinking.1B-GGUF es la cuantización Q8_0 en formato GGUF del modelo WithinUsAI/Liquid.GPT6.Thinking.1B, un fine-tuning en tres fases de LiquidAI/LFM2.5-1.2B-Thinking (Liquid AI) realizado por WithinUsAI. El modelo está orientado a generación de texto con razonamiento siempre activo ("thinking" permanente) y se distribuye exclusivamente como un único archivo GGUF de 1.246.259.456 bytes (Q8_0), generado con `convert_hf_to_gguf.py` de llama.cpp.
+El modelo está orientado a razonamiento con modo "thinking" permanentemente activado, sin posibilidad de desactivarlo, y ofrece cuatro niveles de esfuerzo seleccionables mediante el kwarg `reasoning_effort` de la plantilla de chat: `med`, `high` (por defecto), `xhigh` y `xhyper`. Su entrenamiento se basa en 13 datasets de destilación de trazas de razonamiento y código, lo que lo hace relevante para tareas de generación de código, resolución de problemas matemáticos y razonamiento paso a paso en entornos con recursos limitados.
 
-La arquitectura subyacente es `lfm2` (Lfm2ForCausalLM), un transformer híbrido de 16 capas que combina 10 capas de convolución corta y 6 capas de atención completa, con dimensión oculta 2048, vocabulario de 65536 entradas (tokenizer de longitud 64402) y embeddings atados. Los pesos totales ascienden a 1.170.340.608 parámetros (~1,17B), lo que lo sitúa en la categoría de modelos pequeños desplegables en hardware de consumo.
-
-Su relevancia radica en que empaqueta un fine-tuning de razonamiento con modos de esfuerzo configurables (`med`, `high`, `xhigh`, `xhyper`) en un único archivo GGUF ejecutable con runtimes compatibles con `lfm2`, y en que documenta de forma explícita los 13 datasets de destilación empleados y las pérdidas held-out por fase. No obstante, el autor no publica resultados de benchmarks y el modelo presenta caveats operativos relevantes (EOS poco fiable, thinking no desactivable).
+La licencia es LFM Open License v1.0 (etiquetada como `other` en el Hub), que permite uso comercial condicionado a un umbral de ingresos anuales de 10 millones de dólares.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | `lfm2` (Lfm2ForCausalLM): 16 capas (10 short-conv + 6 full-attention), hidden 2048, vocab 65536, tied embedding |
-| Parametros totales | 1.170.340.608 (~1,17B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q8_0 (única publicada en este repo); tensores 2D en Q8_0, normas y tensores pequeños en F32 |
-| Idiomas soportados | No disponible |
-| Licencia | LFM Open License v1.0 (`lfm1.0`, etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (`Liquid.GPT6.Thinking.1B-Q8_0.gguf`, 1.246.259.456 bytes) |
-| Tokenizer | Longitud 64402; BOS 1 / EOS 7 / PAD 0 |
-| Tensores | 148 (F32: 55, Q8_0: 93) |
-| SHA-256 del GGUF | `21dd9a972a7464dd4d9cd0e27b3f16af22721b4fffb81a4f641df858bb3c22b2` |
-| Commit base bf16 | `c005c11e6fb19877e446084c85e3cf0d42d9660b` |
-| Modelo base | WithinUsAI/Liquid.GPT6.Thinking.1B (derivado de LiquidAI/LFM2.5-1.2B-Thinking) |
+| Arquitectura | lfm2 (Lfm2ForCausalLM): 16 capas (10 short-conv + 6 full-attention), hidden 2048, vocab 65536, tied embedding |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q8_0 (tensores 2D), F32 (normas y tensores pequeños) |
+| Idiomas soportados | no disponible |
+| Licencia | lfm1.0 (LFM Open License v1.0) |
+| Formato de pesos | GGUF (148 tensores: 55 F32, 93 Q8_0) |
 
 ## Arquitectura y entrenamiento
+El modelo se deriva de LiquidAI/LFM2.5-1.2B-Thinking mediante un fine-tuning en tres fases realizado por WithinUsAI. La arquitectura lfm2 combina capas de convolución corta con capas de atención completa, lo que reduce el coste computacional frente a un transformer puramente atencional. La tokenización usa un vocabulario de 65536 entradas con longitud efectiva de tokenizer de 64402, con BOS=1, EOS=7 y PAD=0.
 
-El modelo parte de LiquidAI/LFM2.5-1.2B-Thinking y conserva su arquitectura `lfm2`: 16 capas repartidas entre 10 capas de convolución corta y 6 capas de atención completa, con dimensión oculta 2048, vocabulario de 65536 entradas y embeddings atados. Esta combinación híbrida reduce el coste de atención frente a un transformer puramente atencional, algo coherente con un modelo de ~1,17B pensado para inferencia local. La cuantización Q8_0 mantiene los pesos 2D en 8 bits y deja las normas y tensores pequeños en F32, siguiendo la práctica estándar de llama.cpp.
+El entrenamiento se apoya en 13 datasets de destilación, entre ellos TeichAI/gpt-5-codex-1000x, TeichAI/gpt-5.1-codex-max-1000x, TeichAI/gpt-5.1-high-reasoning-1000x, Roman1111111/gpt-5.4-step-by-step-reasoning, empero-ai/gpt-5.6-luna-sft-900x, greghavens/gpt-5.6-sol-coding-and-debugging-traces, zai-org/AgentInstruct, FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled y FVLabs/tiny-gpt6.2sol-distill-math, entre otros. Las pérdidas de validación por fase fueron: fase 1 de 1,6476 a 1,4406; fase 2 de 2,3226 a 0,6540; fase 3 de 2,3351 a 1,9925 (los conjuntos de validación difieren entre fases, por lo que los valores no son comparables entre sí).
 
-El fine-tuning se realizó en tres fases sobre 13 datasets de destilación de trazas de razonamiento y código (entre ellos TeichAI/gpt-5-codex-1000x, TeichAI/gpt-5.1-codex-max-1000x, TeichAI/gpt-5.1-high-reasoning-1000x, Roman1111111/gpt-5.4-step-by-step-reasoning, empero-ai/gpt-5.6-luna-sft-900x, techfren/pelican-astra-trace, greghavens/gpt-5.6-sol-coding-and-debugging-traces, tres variantes de Kazuki1450/pb-traj-astra_6_3, zai-org/AgentInstruct, FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled y FVLabs/tiny-gpt6.2sol-distill-math). Las pérdidas held-out reportadas por el autor son: fase 1 de 1,6476 a 1,4406; fase 2 de 2,3226 a 0,6540; fase 3 de 2,3351 a 1,9925. El autor advierte que los conjuntos held-out difieren entre fases, por lo que los valores no son comparables entre sí.
-
-Una innovación destacable es el tratamiento de las etiquetas think: cada objetivo supervisado se sincronizó para que el razonamiento real aparezca literalmente dentro de un único bloque de etiquetas think, con bloque vacío cuando la fuente no tenía razonamiento visible y sin inventar contenido. Ningún ejemplo de entrenamiento fue truncado. Además, el chat template embebido inyecta de forma permanente la instrucción de razonamiento y abre siempre con la etiqueta think de apertura, de modo que el modo "thinking" no puede desactivarse.
+La fase de corrección (fix1, 2026-12-20) se entrenó con 269/269 pasos, 4300 ejemplos y 830747 tokens de pérdida, reduciendo la pérdida de validación de 2,1647 a 0,1391. Los datos de corrección incluyeron openai/gsm8k (2000 ejemplos, MIT, semilla 1147, deduplicado respecto a benchmarks), 1600 ejemplos procedurales de profundidad de modo y 800 ejemplos procedurales de coding-think. Esta fase corrigió el formato de respuesta numérica (`#### number`), el escalado de profundidad por modo, el bloque de pensamiento vacío en coding, el modo med poco poblado y un bug de doble BOS en la plantilla.
 
 ## Capacidades
-
-- Generación de texto conversacional con razonamiento siempre activo (no existe modo sin thinking).
-- Modos de esfuerzo de razonamiento seleccionables mediante el kwarg `reasoning_effort` del chat template: `med` (pensamiento breve y directo), `high` (por defecto, paso a paso con comprobación de resultado), `xhigh` (alternativas exhaustivas, casos límite y autocrítica) y `xhyper` (pensamiento multi-pasada de máxima profundidad). Los valores inválidos, incluido `"off"`, provocan un error por diseño.
-- Capacidades de código y depuración, derivadas de los datasets de trazas de coding y debugging incluidos en las fases 1 y 2.
-- Capacidades de razonamiento matemático y resolución de problemas, procedentes de los datasets de matemáticas y razonamiento paso a paso de la fase 3.
-- Capacidades de agente y trazas multi-turno, gracias a zai-org/AgentInstruct y a los datasets de trayectorias turn-segmented.
-- No se documenta soporte de tool calling / function calling, visión, audio ni capacidades multimodales en la información disponible.
-- Capacidades multilingües: no disponibles (el campo de idiomas del Hub está vacío y la model card no las detalla).
+- Generación de texto conversacional y de razonamiento paso a paso con modo thinking permanentemente activado.
+- Cuatro niveles de profundidad de razonamiento seleccionables: `med`, `high` (por defecto), `xhigh` y `xhyper`; valores inválidos o `"off"` lanzan error por diseño.
+- Generación de código con trazas de pensamiento (entrenado con datasets de coding y debugging traces).
+- Resolución de problemas matemáticos con formato de respuesta exacta `#### number`.
+- Razonamiento multi-paso con escalado de profundidad por modo (verificado en prompts de coding y generales; débil en matemáticas).
+- Cierre correcto del bloque de pensamiento y parada por EOS en la mayoría de generaciones greedy (11/12 en la evaluación de humo).
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes: no disponible explícitamente, aunque el entrenamiento incluye zai-org/AgentInstruct.
 
 ## Casos de uso
-
-- Asistente de razonamiento local en portátil o estación de trabajo: con ~1,17B parámetros en Q8_0 (~1,2 GB de archivo), el modelo puede ejecutarse íntegramente en CPU o en GPU de consumo mediante llama.cpp. Es adecuado para tareas de análisis paso a paso donde el usuario acepta un modo de pensamiento permanente y controla la profundidad con `reasoning_effort`.
-- Generación y revisión de código en entornos sin conexión: el fine-tuning incluye trazas de coding y debugging (greghavens/gpt-5.6-sol-coding-and-debugging-traces, TeichAI/gpt-5-codex-1000x), por lo que puede usarse como asistente de programación offline integrado en editores o scripts CLI, siempre con límite de tokens máximo por la emisión poco fiable de EOS.
-- Resolución de problemas matemáticos paso a paso: los datasets de razonamiento matemático de la fase 3 (FVLabs/tiny-gpt6.2sol-distill-math, FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled) lo orientan a problemas de varios pasos; el modo `xhigh` o `xhyper` permite forzar autocrítica y verificación de casos límite.
-- Prototipado de agentes multi-paso: al haberse entrenado con datos de trayectorias y AgentInstruct, puede emplearse en bucles de agente sencillos donde cada turno incluya razonamiento explícito; requiere que el runtime pase correctamente el chat template con las etiquetas think.
-- Evaluación comparativa de técnicas de destilación: al documentar 13 datasets, tres fases y pérdidas held-out, el modelo sirve como caso de estudio reproducible para investigadores que analicen destilación de razonamiento en modelos pequeños.
-- Despliegue en entornos con requisitos de privacidad estricta: al ser un GGUF ejecutable localmente con llama.cpp, no requiere enviar datos a servicios externos, lo que encaja en escenarios con datos sensibles siempre que se respete la licencia LFM Open License v1.0.
-- Calibración de profundidad de razonamiento por coste: en aplicaciones donde la latencia importa, el modo `med` reduce el número de tokens de pensamiento frente a `high`/`xhigh`/`xhyper`, permitiendo ajustar el equilibrio coste/calidad por consulta.
+- Generación de código asistida en local: el modelo puede ejecutarse en CPU con llama.cpp (verificado en Kaggle CPU con llama-cpp-python 0.3.38) para autocompletar y razonar sobre tareas de programación, gracias a su entrenamiento con trazas de coding y debugging.
+- Resolución de problemas matemáticos con formato estructurado: el fix1 reparó el formato de respuesta `#### number`, lo que permite integrar el modelo en pipelines que parsean respuestas numéricas exactas (15/20 en la evaluación de humo de problemas tipo GSM8K).
+- Razonamiento paso a paso configurable: los cuatro modos de esfuerzo permiten ajustar la profundidad de pensamiento según el coste de latencia, útil en entornos donde se necesita controlar el número de tokens generados (por ejemplo, `med` para consultas rápidas y `xhigh`/`xhyper` para análisis complejos).
+- Prototipado en hardware limitado: con 1,17B parámetros y cuantización Q8_0 (1,25 GB de archivo), el modelo cabe en GPUs de consumo y puede ejecutarse en CPU, adecuado para entornos de desarrollo sin GPU dedicada.
+- Educación y tutores de razonamiento: el modo thinking permanentemente activado y los niveles de esfuerzo permiten mostrar el proceso de razonamiento completo, útil en herramientas educativas que explican paso a paso.
+- Evaluación de modelos destilados: como derivado de LFM2.5-1.2B-Thinking con fine-tuning en 13 datasets de destilación, sirve como caso de estudio para investigadores que analizan el efecto de la destilación de trazas de razonamiento en modelos pequeños.
+- Despliegue en pipelines de CI/CD para tareas de análisis de código: aunque no se documenta tool calling, el modelo puede usarse para generar explicaciones o correcciones de código en scripts automatizados con llama.cpp.
 
 ## Benchmarks y rendimiento
+Evaluación de humo verificada sobre el GGUF corregido (SHA-256 `4599245b...`, 2026-12-20) con llama.cpp (llama-cpp-python 0.3.38) en Kaggle CPU, greedy (temperatura 0), renderizado single-BOS. Suite de 20 tareas de coding tipo HumanEval (ejecutadas) y 20 problemas tipo GSM8K (respuesta exacta `####`), con thinking en 4 modos x 3 prompts. El autor advierte que son señales de humo, no afirmaciones de leaderboard, y que los datos de entrenamiento son trazas destiladas, por lo que aplican caveats de contaminación.
 
-No se han publicado resultados de benchmarks en la información disponible. El autor indica explícitamente que no realiza ninguna afirmación de benchmark para este modelo ni para esta cuantización, y solo reporta pérdidas held-out por fase de entrenamiento (1,6476→1,4406 en fase 1; 2,3226→0,6540 en fase 2; 2,3351→1,9925 en fase 3), no comparables entre fases.
+| Metrica | Resultado (GGUF corregido) | GGUF pre-fix |
+|---|---|---|
+| Coding (20 tareas HumanEval-style) | 13/20 pass | 14/20 |
+| Razonamiento (20 problemas GSM8K-style) | 15/20 exact `####` | 0/20 (formato) |
+| Formato thinking (open+close) | 12/12 | 12/12 |
+| Parada limpia por EOS | 11/12 | 11/12 |
+
+Palabras de pensamiento por modo (coding): med 48, high 169, xhigh 241, xhyper 396. General: 57/109/203/374. Math: 26/50/45/41. El escalado de profundidad por modo es fuerte en coding y general, y débil en matemáticas. El autor recomienda fijar un límite de max-tokens, especialmente en `xhyper` (xhyper/coding alcanzó el tope de 512 tokens).
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: ~1,2–1,5 GB para el archivo Q8_0 (1.246.259.456 bytes) más overhead de contexto KV; con contexto moderado, cabe holgadamente en 2–4 GB de VRAM.
-- GPU recomendadas: cualquier GPU con ≥4 GB de VRAM puede ejecutarlo; tarjetas de consumo como RTX 3060, RTX 4060, RTX 4090 son suficientes. En entornos de servidor, A100/H100 no son necesarias y estarían sobredimensionadas.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con ≥4 GB de VRAM; también en CPU (con llama.cpp) y en Apple Silicon.
-- Opciones de despliegue: llama.cpp (u otro runtime GGUF que implemente la arquitectura `lfm2`), Ollama si soporta `lfm2`, y cualquier runtime GGUF con soporte de `lfm2`. Los builds antiguos de llama.cpp sin soporte `lfm2` rechazarán cargar el archivo. El autor no ha evaluado carga/generación en un build concreto de runtime para esta cuantización.
-- Latencia y throughput estimados: no disponibles. El autor no publica mediciones de latencia ni throughput para esta cuantización.
+- VRAM estimada para inferencia: el archivo Q8_0 ocupa 1.246.262.912 bytes (~1,25 GB); con overhead de runtime y contexto, se estima un uso de VRAM en torno a 2-3 GB, aunque no se proporciona una cifra oficial.
+- GPU recomendadas: no disponible. El modelo se verificó en CPU (Kaggle CPU) con llama-cpp-python.
+- Cabe en GPU de consumo: sí, por tamaño (1,17B parámetros en Q8_0), aunque no se documentan pruebas en GPUs concretas (RTX 4090, etc.).
+- Opciones de despliegue: llama.cpp (requiere build con soporte de arquitectura `lfm2`; builds antiguos sin soporte lfm2 se niegan a cargarlo). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles. La generación greedy en CPU cerró el bloque think y paró por EOS en 11/12 casos; el presupuesto de 256 tokens se señaló como causa de un fallo de EOS en la evaluación previa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| WithinUsAI/Liquid.GPT6.Thinking.1B-GGUF (este) | ~1,17B | No disponible | GGUF Q8_0 | LFM Open License v1.0 | Thinking permanente, modos de esfuerzo, sin benchmarks |
-| LiquidAI/LFM2.5-1.2B-Thinking | ~1,2B | No disponible | No disponible en esta ficha | LFM Open License v1.0 | Modelo base del que deriva; misma arquitectura `lfm2` |
-| WithinUsAI/Liquid.GPT6.Thinking.1B | ~1,17B | No disponible | safetensors (bf16) | LFM Open License v1.0 | Repo fuente bf16 del que se cuantiza este GGUF |
+| Liquid.GPT6.Thinking.1B-GGUF | 1,17B | no disponible | 13/20 coding, 15/20 razonamiento (humo) | lfm1.0 | GGUF en HF |
+| LiquidAI/LFM2.5-1.2B-Thinking | ~1,2B | no disponible | no disponible | LFM Open License v1.0 | HF |
+| WithinUsAI/Liquid.GPT6.Thinking.1B | ~1,17B | no disponible | no disponible | lfm1.0 | bf16 en HF |
 
-La comparativa con alternativas de otros autores no está disponible en la información proporcionada; no se dispone de datos de benchmarks ni de contexto para establecer comparaciones cuantitativas con modelos de la misma categoría.
+El modelo base LFM2.5-1.2B-Thinking de Liquid AI es el origen directo; este GGUF es una cuantización Q8_0 del fine-tuning de WithinUsAI, no un modelo independiente. No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
-
-- Thinking no desactivable: el chat template inyecta siempre la instrucción de pensamiento y abre con la etiqueta think; pasar `"off"` u otro valor inválido lanza un error por diseño. No existe modo sin razonamiento.
-- Emisión de EOS poco fiable: el smoke test del modelo bf16 fuente reportó `eos_emitted=False`, por lo que la generación puede no terminar con EOS; es imprescindible configurar un límite de tokens máximo o cadenas de parada en el runtime.
-- Compatibilidad de runtime: requiere un build de llama.cpp (u otro runtime GGUF) con soporte de la arquitectura `lfm2`; los builds antiguos rechazarán el archivo. El autor no ha evaluado el rendimiento en un build concreto.
-- Sin benchmarks publicados: no hay datos de MMLU, HumanEval, GSM8K ni similares; las únicas métricas son pérdidas held-out por fase, no comparables entre fases.
-- Riesgo de alucinación: no cuantificado en la información disponible; al ser un modelo de ~1,17B con thinking permanente, el riesgo de razonamiento incorrecto o inventado no está documentado.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de idioma: el campo de idiomas del Hub está vacío y la model card no especifica cobertura multilingüe; no se debe asumir buen rendimiento fuera del inglés sin evaluación previa.
-- Restricciones de licencia: LFM Open License v1.0; el uso comercial está condicionado al umbral de 10 millones de dólares de ingresos anuales, y se requiere atribución. Algunos datasets de entrenamiento tienen licencias propias (por ejemplo, FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled es GPL-2.0; FVLabs/tiny-gpt6.2sol-distill-math no declara licencia en su repo fuente), lo que puede afectar a la redistribución.
-- Longitud de contexto no documentada: no se indica la ventana de contexto soportada, lo que dificulta planificar despliegues con conversaciones largas.
-- Estado del repo: 0 descargas y 0 likes en el momento de la consulta, creado y actualizado el 19 de diciembre de 2026; se trata de una publicación muy reciente y poco validada por la comunidad.
+- Thinking permanentemente activado: no existe modo "off"; valores inválidos o `"off"` en `reasoning_effort` lanzan error por diseño. Los runtimes que no pasan kwargs de plantilla usan el modo `high` por defecto.
+- Riesgo de alucinación: no cuantificado en la información disponible; los datos de entrenamiento son trazas destiladas, con caveats de contaminación reconocidos por el autor.
+- Escalado de profundidad débil en matemáticas (palabras de pensamiento 26/50/45/41 en med/high/xhigh/xhyper), lo que puede producir razonamiento insuficiente en problemas matemáticos complejos.
+- Requiere un build de llama.cpp con soporte de arquitectura `lfm2`; builds antiguos rechazan cargar el archivo.
+- Bug de doble BOS corregido en fix1: el runtime debe añadir BOS una sola vez (`tokenizer.ggml.add_bos_token=true`); builds anteriores podían duplicar el BOS.
+- Recomendación de fijar max-tokens, especialmente en `xhyper`, donde xhyper/coding alcanzó el tope de 512 tokens.
+- Licencia LFM Open License v1.0: uso comercial condicionado a un umbral de ingresos anuales de 10 millones de dólares; se requiere atribución. Los datasets de entrenamiento mantienen sus licencias de origen (por ejemplo, gsm8k es MIT).
+- Idiomas soportados no disponibles; no se puede garantizar cobertura multilingüe.
+- Evaluación de humo con conjuntos auto-escritos y datos destilados: no es una afirmación de leaderboard y los resultados pueden no generalizar.
+- Soporte de tool calling y agentes no documentado, lo que limita su uso en pipelines agénticos sin validación previa.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/WithinUsAI/Liquid.GPT6.Thinking.1B-GGUF
+- Modelo GGUF: https://huggingface.co/WithinUsAI/Liquid.GPT6.Thinking.1B-GGUF
 - Modelo base bf16: https://huggingface.co/WithinUsAI/Liquid.GPT6.Thinking.1B
 - Modelo original de Liquid AI: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
-- Dataset TeichAI/gpt-5-codex-1000x: https://huggingface.co/datasets/TeichAI/gpt-5-codex-1000x
-- Dataset TeichAI/gpt-5.1-codex-max-1000x: https://huggingface.co/datasets/TeichAI/gpt-5.1-codex-max-1000x
-- Dataset TeichAI/gpt-5.1-high-reasoning-1000x: https://huggingface.co/datasets/TeichAI/gpt-5.1-high-reasoning-1000x
-- Dataset Roman1111111/gpt-5.4-step-by-step-reasoning: https://huggingface.co/datasets/Roman1111111/gpt-5.4-step-by-step-reasoning
-- Dataset empero-ai/gpt-5.6-luna-sft-900x: https://huggingface.co/datasets/empero-ai/gpt-5.6-luna-sft-900x
-- Dataset techfren/pelican-astra-trace: https://huggingface.co/datasets/techfren/pelican-astra-trace
-- Dataset greghavens/gpt-5.6-sol-coding-and-debugging-traces: https://huggingface.co/datasets/greghavens/gpt-5.6-sol-coding-and-debugging-traces
-- Dataset Kazuki1450/pb-traj-astra_6_3_xhigh: https://huggingface.co/datasets/Kazuki1450/pb-traj-astra_6_3_xhigh
-- Dataset Kazuki1450/pb-traj-astra_6_3_high: https://huggingface.co/datasets/Kazuki1450/pb-traj-astra_6_3_high
-- Dataset Kazuki1450/pb-traj-astra_6_3_medium: https://huggingface.co/datasets/Kazuki1450/pb-traj-astra_6_3_medium
-- Dataset zai-org/AgentInstruct: https://huggingface.co/datasets/zai-org/AgentInstruct
-- Dataset FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled: https://huggingface.co/datasets/FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled
-- Dataset FVLabs/tiny-gpt6.2sol-distill-math: https://huggingface.co/datasets/FVLabs/tiny-gpt6.2sol-distill-math
+- Datasets de entrenamiento (selección): https://huggingface.co/datasets/TeichAI/gpt-5-codex-1000x, https://huggingface.co/datasets/TeichAI/gpt-5.1-codex-max-1000x, https://huggingface.co/datasets/TeichAI/gpt-5.1-high-reasoning-1000x, https://huggingface.co/datasets/Roman1111111/gpt-5.4-step-by-step-reasoning, https://huggingface.co/datasets/empero-ai/gpt-5.6-luna-sft-900x, https://huggingface.co/datasets/techfren/pelican-astra-trace, https://huggingface.co/datasets/greghavens/gpt-5.6-sol-coding-and-debugging-traces, https://huggingface.co/datasets/Kazuki1450/pb-traj-astra_6_3_xhigh, https://huggingface.co/datasets/Kazuki1450/pb-traj-astra_6_3_high, https://huggingface.co/datasets/zai-org/AgentInstruct, https://huggingface.co/datasets/Kazuki1450/pb-traj-astra_6_3_medium, https://huggingface.co/datasets/FlaneAI/GPT-6.1-Sol-Problem-solving-Reasoning-Distilled, https://huggingface.co/datasets/FVLabs/tiny-gpt6.2sol-distill-math
+- Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
+- Script de conversión y publicación mencionado: `LiquidGPT6_GGUF_Publish_Kaggle_Cell.py` (incluido en el repo del modelo)

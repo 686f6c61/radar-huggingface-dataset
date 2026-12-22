@@ -2,117 +2,139 @@
 
 ## Resumen
 
-Hey-Function-270M es un modelo de lenguaje compacto de 270 millones de parámetros, especializado en la generación de llamadas a funciones (function calling) para aplicaciones en dispositivos de borde. Lo desarrolla Thant Zin Phyo (usuario `thantzinphyo` en Hugging Face) y deriva por ajuste fino completo de `google/functiongemma-270m-it`, el modelo de Gemma 3 orientado a tool use publicado por Google. Su propósito es traducir instrucciones en inglés, birmano (myanmar) y code-switching entre ambos a llamadas de herramienta estructuradas en formato JSON, algo que el modelo base solo cubre con solvencia en inglés.
+Hey-Function-270M es un modelo de 268 millones de parámetros especializado en function calling y tool use, desarrollado por el usuario thantzinphyo y afinado a partir de google/functiongemma-270m-it. Su propósito es convertir instrucciones en birmano (unicode), inglés o mezcla de ambos (code-switching) en llamadas estructuradas a herramientas, con soporte para llamadas simples, paralelas, respuestas a resultados de herramientas, aclaraciones de información faltante, comandos de seguimiento y rechazos seguros cuando no procede invocar ninguna función.
 
-La relevancia del modelo reside en dos factores. Por un lado, aborda un idioma de bajos recursos como el birmano, cuya estructura sujeto-objeto-verbo requiere una alineación específica de las representaciones de atención que el ajuste fino de parámetros completos pretende capturar. Por otro, su tamaño reducido (268.098.176 parámetros, 1,1 GB en el repositorio) lo convierte en un candidato para ejecución local en móviles, placas IoT y dispositivos de borde, sin dependencia de API en la nube.
+El modelo está diseñado para ejecutarse íntegramente en dispositivo (móviles, portátiles y navegadores) sin conexión, y se distribuye en tres formatos: PyTorch safetensors, GGUF para inferencia local y ONNX para WebGPU/WASM en el navegador. Se entrenó sobre 100.705 ejemplos que cubren 96 herramientas cotidianas, con un dataset propio (90.305 de entrenamiento y 10.400 de test, sin solapamiento de conversaciones completas).
 
-Se trata de una versión Alpha concebida como prueba de concepto: entrenada durante una sola época sobre un conjunto de 42.6K muestras y evaluada sobre 191 ejemplos internos, con una precisión exacta global del 56,0 %. La arquitectura es un decoder transformer de tipo `gemma3_text`, con licencia Apache 2.0 y disponible en formato safetensors.
+Su relevancia actual radica en que cubre un nicho poco atendido: agentes de function calling de muy bajo coste computacional con soporte nativo de birmano, un idioma con escasa representación en modelos de tool use, y con un rendimiento declarado por el autor superior al 97% en su propio conjunto de evaluación end-to-end.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (`gemma3_text`) |
+| Arquitectura | Transformer decoder-only (familia Gemma 3 text, base google/functiongemma-270m-it) |
 | Parametros totales | 268.098.176 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 2.800 tokens en entrenamiento (contexto extendido); longitud nativa del modelo base no disponible |
-| Tipos de cuantizacion | No se distribuyen pesos cuantizados; el autor planea exportar a GGUF y LiteRT con int4/int8 |
-| Idiomas soportados | Birmano (`my`), ingles (`en`) y code-switching entre ambos |
-| Licencia | Apache 2.0, sujeta a los Gemma Terms of Use del modelo base |
-| Formato de pesos | safetensors |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F16 (GGUF de referencia); otros niveles de cuantizacion GGUF no detallados en la informacion disponible |
+| Idiomas soportados | birmano (my), ingles (en) y code-switching birmano-ingles |
+| Licencia | gemma |
+| Formato de pesos | safetensors (PyTorch), GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/functiongemma-270m-it`, un decoder transformer de la familia Gemma 3 con 270M de parámetros y ajuste por instrucciones. Sobre esa base se aplicó un ajuste fino de parámetros completos (full-parameter tuning), desbloqueando las 270M de pesos y sin adaptadores de bajo rango como LoRA. El autor justifica esta decisión porque la capacidad de tool calling del modelo base se entrenó casi exclusivamente en inglés, y la adaptación completa permite alinear las representaciones de atención con la estructura SOV del birmano y con los esquemas de entidades del dominio.
+El modelo hereda la arquitectura de google/functiongemma-270m-it, un transformer decoder-only de la familia Gemma 3 en su variante de texto. El ajuste se realizó de forma completa (full fine-tuning) sobre los 268 millones de parámetros, sin LoRA, con enmascaramiento de pérdida solo en turnos del asistente (assistant-only loss masking). El entrenamiento empleó 2 épocas, batch global de 32, tasa de aprendizaje coseno de 2e-5 con un 3% de warmup y el optimizador adamw_torch_fused.
 
-El entrenamiento utilizó collation dinámica de candidatos: por cada muestra se emparejó la herramienta objetivo con dos distractores negativos, evitando el desbordamiento del esquema de 61 herramientas y ajustándose al presupuesto de 2.800 tokens, con un 0,0 % de truncamiento sobre las 42.6K muestras. La pérdida se enmascaró en modo response-only (etiqueta -100 para tokens de sistema, esquema de herramientas y consulta del usuario), de modo que los gradientes se calcularon exclusivamente sobre los tokens generados de la llamada (`<start_function_call>call:...<end_function_call>`). La optimización se ejecutó en una NVIDIA Tesla T4 de 16 GB, con batch efectivo de 32 (micro-batch 1 y 32 pasos de acumulación), AdamW, precisión mixta FP16, learning rate de 2e-5 con warmup lineal de 36 pasos y decaimiento lineal durante 1 época (1.214 pasos). La entropía cruzada por chunks con `chunk_size=256` mantuvo el pico de VRAM por debajo de 5,0 GB.
+El entrenamiento de robustez incluyó entre 4 y 15 herramientas distractoras aleatorias por paso, un 40% de negativos duros basados en pares confundibles, un 20% de renombrado dinámico de herramientas (para generalizar a herramientas no vistas) y un 15% de perturbación de prompts. El dataset base es thantzinphyo/Hey-Function-Burmese, con 90.305 ejemplos de entrenamiento y 10.400 de test, sin solapamiento de conversaciones completas entre particiones. No se detalla en la información disponible si hubo fases de RLHF o DPO adicionales sobre el ajuste supervisado.
 
 ## Capacidades
 
-- Generación de llamadas a funciones estructuradas a partir de lenguaje natural, con soporte de esquemas de hasta 61 herramientas en el contexto de entrenamiento.
-- Comprensión de instrucciones en birmano, inglés y code-switching birmano-inglés dentro de la misma frase.
-- Extracción de argumentos para herramientas como creación de contactos, eventos de calendario, navegación, correo y control de medios.
-- Formato de salida delimitado por etiquetas especiales (`<start_function_call>` / `<end_function_call>`), orientado a parseo directo.
-- Capacidad de selección entre herramienta objetivo y distractores, entrenada explícitamente con pares negativos.
-- No se documentan capacidades de visión, audio, razonamiento multi-paso autónomo ni agentes de largo horizonte; el alcance es el de un invocador de herramientas de un solo turno.
+- Generación de llamadas a funciones simples con nombre de herramienta y argumentos estructurados.
+- Llamadas paralelas de 2 a 3 herramientas en una misma turno.
+- Respuestas a resultados de herramientas (tool-result replies) en conversaciones multi-turno.
+- Aclaración de información faltante antes de invocar una herramienta.
+- Manejo de comandos de seguimiento (follow-up) encadenando el turno previo.
+- Rechazo limpio (abstain) cuando la petición no requiere ninguna herramienta.
+- Confirmaciones de seguridad para acciones sensibles (guard y cancel).
+- Cambio de código (code-switching) entre birmano e inglés dentro de la misma frase.
+- Generalización a herramientas nuevas mediante renombrado dinámico durante el entrenamiento.
+- Ejecución en dispositivo: GGUF para CPU y ONNX para WebGPU/WASM en navegador.
+- No se ha documentado soporte de visión, audio ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Asistentes de voz en birmano para Android: el modelo traduce una orden hablada transcrita ("abre la linterna", "pon música") a la llamada de herramienta correspondiente, ejecutable en el propio dispositivo sin enviar audio ni texto a la nube.
-- Automatización de dispositivos IoT: placas y pasarelas de borde con poca memoria pueden alojar el modelo para interpretar comandos de usuario y disparar acciones sobre actuadores mediante un esquema de herramientas predefinido.
-- Aplicaciones Flutter multiplataforma: integración en apps móviles para convertir entradas mixtas birmano-inglés en llamadas a APIs nativas (calendario, contactos, mapas) sin coste de inferencia por token.
-- Asistente de accesibilidad: control por voz de funciones del teléfono (volumen, linterna, reproducción multimedia) para usuarios con movilidad reducida, con latencia local y sin conexión.
-- Enrutamiento de intenciones en chatbots: clasificación de la petición del usuario y generación del JSON de la herramienta adecuada antes de derivar a un backend conversacional más grande.
-- Investigación en function calling multilingüe: banco de pruebas para estudiar la transferencia de capacidades de tool use desde inglés hacia idiomas de bajos recursos y el efecto del ajuste completo frente a PEFT.
-- Pruebas de concepto de asistentes de productividad: creación de eventos de calendario o contactos a partir de frases en birmano, con la advertencia de que la precisión de argumentos aún es limitada.
+- Asistentes móviles sin conexión en birmano: el modelo convierte comandos hablados o escritos en birmano (por ejemplo, "recuérdame llamar a mi madre mañana") en llamadas a herramientas del sistema (calendario, contactos, recordatorios) sin salir del dispositivo, gracias a su tamaño de 268M y a los formatos GGUF/ONNX.
+- Automatización de acciones móviles en mercados birmanos: integración en aplicaciones Android o iOS para lanzar acciones sobre 96 herramientas cotidianas (mensajería, alarmas, música, mapas) con latencia baja en CPU.
+- Asistentes web en el navegador: los archivos ONNX permiten ejecutar el modelo vía WebGPU/WASM y transformers.js en una página web, útil para demos, formularios inteligentes o agentes ligeros sin backend.
+- Atención al cliente multi-turno en birmano e inglés: el modelo gestiona conversaciones de dos turnos con aclaraciones y seguimiento, adecuado para bots de soporte en comercios que atienden a usuarios birmanos con mezcla de idiomas.
+- Automatización de flujos con confirmación de seguridad: las pruebas de guard y cancel (93,62% y 98,97% en el turno 1) permiten usar el modelo para acciones sensibles como pagos o borrado de datos, pidiendo confirmación explícita antes de ejecutar.
+- Pipelines de agentes con herramientas dinámicas: el entrenamiento con renombrado de herramientas y distractores permite integrar el modelo en sistemas donde el catálogo de herramientas cambia con frecuencia, sin reentrenar.
+- Filtrado de intenciones en backend: el modelo puede actuar como clasificador previo (abstain o tool call) en un pipeline mayor, reduciendo llamadas innecesarias a modelos más grandes cuando la petición no requiere herramientas.
 
 ## Benchmarks y rendimiento
 
-Evaluación del autor sobre 191 muestras internas:
+Resultados declarados por el autor del modelo sobre su propio conjunto de evaluación (Hey-Function-Burmese v2.0, split validation), con do_sample=False. No son benchmarks externos oficiales.
 
-| Registro / idioma | Muestras | Fn Acc (%) | Arg Acc (%) | Exact Match (%) |
-|---|---|---|---|---|
-| Inglés | 71 | 69,0 | 67,6 | 67,6 |
-| Birmano | 47 | 44,7 | 44,7 | 44,7 |
-| Code-switch | 73 | 52,1 | 52,1 | 52,1 |
-| Global | 191 | 56,5 | 56,0 | 56,0 |
+| Metrica | Valor |
+|---|---|
+| Full 10.4K E2E Overall Pass (11.735 probes) | 97,54% |
+| Full 10.4K Tool Name Exact Match | 97,97% |
+| Full 10.4K Full Call Exact Match | 97,35% |
+| Burmese (my) E2E Pass Rate | 97,74% |
+| Wild Burmese Add-On E2E (430 probes) | 99,07% |
 
-Precisión por herramienta (mínimo 3 muestras):
+Desglose por idioma (Full 10.4K E2E):
 
-| Herramienta | Aciertos | Total | Precisión (%) |
+| Idioma | Base (1K ref) | Full 10.4K E2E | Wild Burmese Add-On |
 |---|---|---|---|
-| `turn_off_flashlight` | 12 | 12 | 100,0 |
-| `check_traffic` | 3 | 3 | 100,0 |
-| `open_website` | 4 | 4 | 100,0 |
-| `open_wifi_settings` | 8 | 9 | 88,9 |
-| `create_contact` | 30 | 35 | 85,7 |
-| `turn_on_flashlight` | 15 | 18 | 83,3 |
-| `navigate_to` | 13 | 16 | 81,2 |
-| `send_email` | 18 | 26 | 69,2 |
-| `show_map` | 17 | 29 | 58,6 |
-| `create_calendar_event` | 33 | 61 | 54,1 |
-| `set_volume_level` | 2 | 4 | 50,0 |
-| `play_music` | 12 | 26 | 46,2 |
-| `control_media` | 1 | 6 | 16,7 |
+| Ingles (en) | 53,09% | 96,80% (n=3.874) | — |
+| Birmano (my) | 21,39% | 97,74% (n=3.976) | 98,89% (n=359) |
+| Code-switch | 40,20% | 98,07% (n=3.885) | 100,00% (n=71) |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, BFCL) en la información disponible.
+Desglose por tarea y etapa multi-turno (Full 10.4K E2E):
+
+| Tarea / Etapa | Probes | Resultado |
+|---|---|---|
+| Llamada simple, un turno | 5.792 | Name 98,19%, Full 97,69%, Malformed 0,02% |
+| Llamada paralela, un turno | 2.252 | Name 97,87%, Full 96,63%, Parallel F1 98,97% |
+| Guardia sin llamada, un turno | 1.021 | Clean Abstain 99,41%, FP 0,59% |
+| Multi-turno 2A (resumen de herramienta) | 540 | Turn-1 Full 98,52%, E2E Grounded 95,74% |
+| Multi-turno 2B (aclaracion) | 384 | Turn-1 Abstain 100,00%, E2E Both-Turns 96,61% |
+| Multi-turno 2C (seguimiento) | 220 | Turn-1 Full 98,18%, E2E Both-Turns 96,36% |
+| Multi-turno 2D (confirmacion de seguridad) | 94 | Turn-1 Guard 93,62%, E2E Both-Turns 90,43% |
+| Multi-turno 2D (cancelacion de seguridad) | 97 | Turn-1 Guard 98,97%, E2E Both-Turns 98,97% |
+
+Comprobaciones de robustez y generalizacion (autoevaluadas):
+
+| Comprobacion | v1.0 | v2 (publicada) |
+|---|---|---|
+| Fraseo no visto limpio (n=20) | 100,0% | 100,0% (20/20) |
+| Fraseo mutado / jerga (n=20) | 85,0% | 100,0% (20/20) |
+| Trampas de pares confundibles (n=12) | 75,0% N / 58,3% F | 100,0% N / 91,7% F |
+| Escalado de herramientas (5 → 96) | 60t: 60% · 96t: 0% | 100% hasta 96 herramientas |
+| Herramientas nuevas no vistas (n=10) | 40,0% N / 20,0% F | 90,0% N / 20,0% F |
+| Birmano salvaje, 18 prompts (30 herramientas) | 12/18 (66,7%) | 16/18 (88,9%) |
+
+Rendimiento en dispositivo (GGUF, CPU Intel de 12 nucleos, 8 hilos, sin GPU):
+
+| Formato | Tamano | RAM activa | Velocidad de decodificacion | Held-Out 100 | Trampas (12) |
+|---|---|---|---|---|---|
+| GGUF F16 (ref) | 517,7 MiB | 599,1 MiB | 32,3 tok/s | — | — |
 
 ## Requisitos de hardware
 
-- VRAM estimada: por debajo de 1 GB en FP16 para los 268M de parámetros (aproximadamente 0,54 GB solo de pesos), más overhead de activaciones y KV cache.
-- Entrenamiento validado en una NVIDIA Tesla T4 de 16 GB con pico de menos de 5,0 GB en FP16 y batch efectivo de 32.
-- Inferencia viable en GPU de consumo como RTX 3060, RTX 4060 o superiores; también en CPU y en aceleradores integrados por el tamaño reducido.
-- Despliegue: al no publicarse pesos GGUF ni LiteRT, las opciones inmediatas son transformers con safetensors y, potencialmente, vLLM o TGI para servir en FP16/BF16; llama.cpp y Ollama requieren conversión previa a GGUF, no incluida en el repositorio.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo en F16 ocupa aproximadamente 518 MiB de pesos y unos 599 MiB de RAM activa segun la medicion del autor en GGUF F16. Cuantizaciones menores de GGUF reducirian ese consumo, aunque no se detallan niveles concretos en la informacion disponible.
+- GPU recomendadas: no se especifican en la informacion disponible. El modelo esta orientado a ejecucion en CPU y en navegador (WebGPU/WASM), por lo que cualquier GPU consumer moderna es sobrada.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer actual (por ejemplo, RTX 3060, RTX 4090) e incluso en GPUs integradas, dado su tamano inferior a 1 GB en F16.
+- Opciones de despliegue: transformers (PyTorch safetensors), llama.cpp/Ollama con los GGUF incluidos, transformers.js con los ONNX para navegador (WebGPU/WASM) y text-generation-inference segun los tags del repositorio.
+- Latencia y throughput estimados: 32,3 tok/s en decodificacion sobre CPU Intel de 12 nucleos con 8 hilos y sin GPU, medido con GGUF F16. No se han publicado cifras para GPU ni para otras cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Enfoque |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hey-Function-270M | 268M | 2.800 tokens (entrenamiento) | my, en | Apache 2.0 (+ Gemma Terms) | Function calling en birmano/inglés |
-| google/functiongemma-270m-it | 270M (aprox.) | No disponible | Principalmente en | Gemma Terms of Use | Function calling en inglés |
-| Modelos de tool calling de mayor tamaño (p. ej. familias de 7B-8B) | 7B-8B | 8K-128K típicamente | Multilingüe amplio | Variable | Function calling generalista |
+| Hey-Function-270M | 268M | no disponible | Function calling birmano/ingles en dispositivo | gemma | Hugging Face (safetensors, GGUF, ONNX) |
+| google/functiongemma-270m-it | 270M | no disponible | Function calling en ingles, modelo base | gemma | Hugging Face |
+| Hermes-2-Pro / Functionary (variantes pequenas) | 7B-8B aprox. | no disponible | Function calling generalista | variable | Hugging Face |
 
-La comparación cuantitativa con alternativas de la misma categoría no está disponible en la información proporcionada; el único punto de referencia publicado es el modelo base, sobre el que este ajuste mejora la cobertura del birmano a costa de una precisión global modesta (56,0 % de exact match).
+El modelo base google/functiongemma-270m-it es la referencia directa: Hey-Function-270M lo supera ampliamente en su propio conjunto de evaluacion (38,87% base frente a 97,54% en E2E), especialmente en birmano (21,39% frente a 97,74%). Frente a modelos de function calling de 7B-8B como las variantes de Hermes-2-Pro o Functionary, Hey-Function-270M es aproximadamente 25-30 veces mas pequeno, lo que lo hace apto para dispositivo, a costa de una cobertura de herramientas mas limitada (96 herramientas) y de un enfoque mas restringido a birmano e ingles.
 
 ## Limitaciones y advertencias
 
-- Versión Alpha: una sola época de entrenamiento y un conjunto de evaluación de 191 muestras, insuficiente para conclusiones robustas.
-- Precisión baja en birmano (44,7 % exact match) y en code-switching (52,1 %), lo que limita su uso en producción sin un sistema de validación posterior.
-- Herramientas con peor rendimiento: `control_media` (16,7 %), `play_music` (46,2 %) y `set_volume_level` (50,0 %).
-- La extracción de argumentos complejos (fechas, horas, importes y nombres en birmano) es el punto débil declarado por el autor y está pendiente de más épocas de entrenamiento.
-- Riesgo de alucinación en nombres de herramientas o argumentos cuando la consulta se aleja de la distribución del dataset; no se documentan salvaguardas.
-- No se han publicado análisis de sesgos; el modelo hereda los del base y los del dataset sintético `thantzinphyo/Hey-Function-Burmese`.
-- Contexto de entrenamiento de 2.800 tokens: esquemas de herramientas grandes o conversaciones multi-turno largas pueden excederlo.
-- Licencia Apache 2.0 sujeta a los Gemma Terms of Use del modelo base; conviene revisar las restricciones de uso comercial de dichos términos antes de desplegar.
-- Sin pesos cuantizados publicados: el despliegue en móvil requiere exportación propia a GGUF o LiteRT.
-- Cero descargas y cero likes en el momento de la consulta: no hay evidencia de uso en producción por terceros.
+- Los benchmarks son autoevaluados por el autor sobre su propio dataset; no hay verificacion externa ni comparacion con benchmarks publicos como MMLU, HumanEval o GSM8K.
+- La generalizacion a herramientas completamente nuevas es debil: 90,0% de acierto en nombre pero solo 20,0% en llamada completa en el conjunto de 10 herramientas no vistas.
+- El modelo esta especializado exclusivamente en function calling; no es un modelo generalista de chat, razonamiento o generacion de codigo.
+- Cobertura linguistica limitada a birmano e ingles; no se ha evaluado en otros idiomas.
+- La longitud de contexto no esta documentada, lo que dificulta planificar conversaciones largas o catalogos extensos de herramientas.
+- La licencia gemma impone restricciones de uso comercial segun los terminos de Google; es necesario revisar la politica de uso prohibido de Gemma antes de desplegar en produccion.
+- El autor no documenta sesgos conocidos, pero al estar entrenado sobre un dataset propio de 96 herramientas cotidianas, puede presentar sesgos hacia ese dominio y fallar en dominios fuera de el.
+- Riesgo de alucinacion en nombres de herramientas o argumentos cuando el catalogo es ambiguo; las pruebas de pares confundibles muestran un 91,7% de acierto completo, lo que deja un margen de error relevante en produccion.
+- El repo ocupa 5,6 GB por incluir multiples formatos; conviene descargar solo el formato necesario.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/thantzinphyo/Hey-Function-270M
 - Dataset: https://huggingface.co/datasets/thantzinphyo/Hey-Function-Burmese
-- Repositorio de código: https://github.com/thantzinphyo-gg/Hey-Function-Burmese
 - Modelo base: https://huggingface.co/google/functiongemma-270m-it
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
-- Gemma Terms of Use: https://ai.google.dev/gemma/terms
+- Demo en vivo: https://huggingface.co/spaces/thantzinphyo/Hey-Function-270M-Demo
+- Repositorio GitHub: https://github.com/thantzinphyo-gg/Hey-Function-Burmese

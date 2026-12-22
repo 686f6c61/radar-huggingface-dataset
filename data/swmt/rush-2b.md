@@ -2,103 +2,115 @@
 
 ## Resumen
 
-Rush-2B es un modelo de lenguaje de voz (speech-language-model) de tipo full-duplex y speech-to-speech, desarrollado por el autor swmt y publicado en Hugging Face bajo el identificador `swmt/Rush-2B`. Se trata de un finetune del modelo base Qwen/Qwen3.5-2B, orientado a inferencia en el borde (edge) y con soporte de function calling, audio y conversacion simultanea en ambos sentidos. La version documentada en la model card es la v0.3.0.
+Rush-2B (nombre completo Rush-Omni-2B, versión v1.9) es un modelo multimodal de 2.000 millones de parámetros desarrollado por swmt, construido como ajuste fino sobre Qwen/Qwen3.5-2B. Integra tres modalidades —audio, visión y texto— en un único modelo y está orientado a agentes de voz full-duplex en dispositivos de borde (edge), con soporte de function calling. Su relevancia principal es que combina las tres modalidades bajo licencia Apache-2.0 sin restricciones de ingresos, algo que el autor destaca frente a alternativas de la misma categoría con licencias no comerciales.
 
-El modelo se presenta como la alternativa comercial de codigo abierto al modelo EdgeIn-Omni-2B (no comercial), con licencia Apache-2.0 sin limite de ingresos. Destaca por sus resultados en VoiceBench Core-3 Macro (63,24 %), Volc-42 (37/42) y VAB-765 (44,30 %), asi como por su despliegue en Apple Silicon mediante MLX con 138,7 ms de TTFA y 239 ms hasta el primer audio en modo wake/speech. El repositorio ocupa 0,3 GB y se distribuye en formato MLX safetensors.
+El modelo conserva intactos los pesos de visión nativos del modelo base (el autor reporta una diferencia máxima absoluta de 0.00000000 en los 297 pesos visuales congelados) y añade un proyector audio-texto de 6,25 Hz (1 capa, 16.384 dimensiones, activación GELU). Se distribuye en formato MLX y safetensors, con un tamaño de repositorio de 0,3 GB, lo que indica pesos cuantizados o parciales. Los idiomas soportados declarados son inglés y chino.
 
-Su relevancia actual radica en que combina un tamano de 2.000 millones de parametros con capacidades de conversacion full-duplex y function calling, lo que lo hace apto para despliegue local en hardware de consumo y para integraciones comerciales sin restricciones de licencia.
+La ficha se basa exclusivamente en la información de la model card y los metadatos de Hugging Face; los datos no publicados se indican como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (finetune de Qwen/Qwen3.5-2B, speech-language-model full-duplex) |
-| Parametros totales | 2.0B |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (PyTorch) y MLX 8-bit |
-| Idiomas soportados | en, zh |
+| Arquitectura | Transformer multimodal (base Qwen/Qwen3.5-2B) con proyector audio-texto de 6,25 Hz (1 capa, 16.384 d, GELU) y mRoPE espacial 3D para visión |
+| Parametros totales | 2,0B (aproximadamente; el repo ocupa 0,3 GB) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (distribución en MLX y safetensors; el tamaño del repo sugiere pesos reducidos) |
+| Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (MLX); se menciona soporte PyTorch BF16 |
+| Formato de pesos | safetensors y MLX |
+| Modalidades | Audio, visión y texto |
+| Modelo base | Qwen/Qwen3.5-2B |
+| Librería | MLX |
+| Descargas / likes | 224 descargas, 1 like |
+| Fecha de creación / actualización | 2026-12-12 / 2026-12-18 |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo (tipo de transformer, atencion, capas, etc.). Se indica que es un finetune del modelo base Qwen/Qwen3.5-2B, con etiquetas que lo clasifican como speech-language-model, full-duplex, speech-to-speech, function-calling y audio, orientado a edge. La libreria de despliegue es MLX, con un adaptador LoRA en `adapter/llm_lora_mlx/` y soporte declarado para PyTorch BF16.
+Rush-2B parte de Qwen/Qwen3.5-2B y le añade capacidad de audio mediante un proyector cross-modal de 6,25 Hz con una capa de 16.384 dimensiones y activación GELU, manteniendo los pesos de visión del modelo base congelados (sin degradación reportada: `vision_max_abs_diff = 0.00000000` sobre 297 pesos). La model card menciona además un mecanismo de mRoPE espacial 3D para el procesamiento conjunto de imagen y audio en un único forward pass, y una "Speech-CoT" (cadena de pensamiento en el dominio del habla) introducida en la iteración v1.6–v1.7.
 
-No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. La model card menciona que la version v0.2.0 conserva sus pesos en `variants/`, y que el modelo se evalua con `do_sample=False` en BF16. Tampoco se describen innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal; si se menciona un modulo de voz Kokoro de 314 MB con RTF 0,0316 y un conjunto de modulos anti-ruido en un proyecto hermano (Duplex-Noise-Bench).
+El entrenamiento se documenta como una iteración pública de cinco días (v0.3 M1 a v1.9/v2.0) con métricas por versión. El autor reporta "zero forgetting" en el dominio del habla (`PT_diff == 0.0`) y ausencia de deriva en texto y visión (`0.0 / 0.0`). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si se emplearon RLHF o DPO. El modelo incluye además un "Audio Fast-Head v10.2" de 0,92M parámetros para detección de wake word y barge-in (1,7–2,7 ms, 0/5 falsos positivos en ruido, p_echo=1.000, 0,990–0,996 en barge-in en chino).
 
 ## Capacidades
 
-- Generacion de voz a voz (speech-to-speech) en modo full-duplex, es decir, conversacion simultanea en ambos sentidos.
-- Soporte de function calling / tool calling.
-- Capacidades de audio y procesamiento de voz integradas.
-- Capacidades multilingues limitadas a ingles (en) y chino (zh).
-- Orientado a despliegue en el borde (edge) y en Apple Silicon via MLX.
-- No se documentan capacidades de vision, matematicas avanzadas ni modo de razonamiento explicito (thinking mode).
+- Generación de texto y conversación multimodal con audio y visión en un mismo forward pass.
+- Reconocimiento y comprensión de voz (speech-language model) con modo full-duplex para interacción simultánea de escucha y habla.
+- Comprensión visual: respuesta a preguntas sobre gráficos, recibos e imágenes (el autor reporta 3/3 pruebas zero-shot de imagen + voz).
+- Function calling / tool calling: la model card cita un ejemplo de llamada `set_thermostat` en JSON.
+- Razonamiento en varios pasos y consistencia multi-turno (corregida en v1.7).
+- Detección de wake word y barge-in mediante el Audio Fast-Head v10.2.
+- Capacidades multilingües limitadas a inglés y chino.
+- Despliegue en Apple Silicon mediante MLX con 175 ms de TTFA (time to first audio).
 
 ## Casos de uso
 
-- Asistentes de voz locales en Apple Silicon: el modelo puede ejecutarse con MLX en 8 bits y ofrece 138,7 ms de TTFA y 239 ms hasta el primer audio, lo que permite interfaces conversacionales de baja latencia en portatiles y equipos de escritorio con chip Apple.
-- Atencion al cliente automatizada en tiempo real: la naturaleza full-duplex permite gestionar conversaciones multi-turno con interrupciones y respuestas simultaneas, adecuada para telefonos o kioscos interactivos.
-- Integracion con herramientas mediante function calling: el modelo puede invocar APIs y funciones externas durante una conversacion de voz, por ejemplo para consultar reservas, clima o estado de pedidos.
-- Despliegue comercial sin restricciones de licencia: al ser Apache-2.0 sin limite de ingresos, es apto para productos comerciales donde alternativas no comerciales como EdgeIn-Omni-2B no serian viables.
-- Sistemas de voz en el borde para dispositivos con recursos limitados: con 2.0B de parametros y repo de 0,3 GB, puede integrarse en dispositivos edge con memoria reducida.
-- Evaluacion y prototipado de modulos anti-ruido: el proyecto hermano Duplex-Noise-Bench ofrece modulos de defensa anti-ruido (PreEncoderTSE, FastReflexHead, SemanticAddresseeHead) que pueden combinarse con el modelo en escenarios de audio ruidoso.
-- Investigacion en modelos de voz full-duplex: sirve como referencia abierta y comercial para comparar con EdgeIn-Omni-2B, Rush-4B, LFM3-Omni-2B y Qwen2.5-Omni-3B en benchmarks de voz.
+- Agente de voz en dispositivos de borde: el modelo cabe en hardware de consumo y ofrece full-duplex con barge-in, adecuado para asistentes locales en Mac con Apple Silicon (TTFA de 175 ms vía MLX).
+- Atención al cliente por voz con tool calling: puede gestionar conversaciones multi-turno y emitir llamadas JSON a funciones (por ejemplo, reservas o control de dispositivos) en un único flujo de audio y texto.
+- Control de dispositivos domésticos por voz y visión: el ejemplo `set_thermostat` de la model card ilustra el uso de la cámara y el micrófono para interpretar el estado de un termostato y ejecutar la acción.
+- Lectura y análisis de recibos o documentos fotografiados: la prueba `omni_receipt_qa` reportada extrae importes ($13.50 / $3.75) combinando imagen y consulta hablada.
+- Preguntas sobre gráficos y tablas: la prueba `omni_chart_qa` reportada responde a consultas sobre un gráfico (Q4, $340K) sin degradar la visión del modelo base.
+- Evaluación de seguridad en asistentes de voz: los resultados de AdvBench-520 (98,85%) y Safety de VoiceAgentBench (96,25% en v2.0) lo hacen apto para prototipos de agentes con requisitos de filtrado.
+- Integración en pipelines de agentes con function calling: el soporte de tool calling y el formato MLX permiten desplegarlo en aplicaciones nativas de Apple Silicon sin servidor externo.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles en la model card (BF16, `do_sample=False`):
+Resultados reportados por el autor (BF16, `do_sample=False`, sin submuestreo):
 
-| Modelo | Parametros | Licencia (limite de ingresos) | Deriva de texto puro | Core-3 Macro (n=4.049) | VAB-765 (Safety) |
-|---|---:|---|---:|---:|---:|
-| Rush-2B (v0.3.0 / v0.6) | 2.0B | 100 % Apache-2.0 (ninguno) | 0.0 | 63,24 % (Volc-42 37/42) | 44,30 % (100,0 %) |
-| EdgeIn-Omni-2B | 2.0B | CC BY-NC-SA 4.0 (no comercial) | 7/33 degradado | no disponible | 47,80 % (95,0 %) |
-| Rush-4B (v0.4.0) | 4.0B | 100 % Apache-2.0 (ninguno) | 0.0 | 71,89 % (Volc-42 38/42) | 42,88 % (92,5 %) |
-| LFM3-Omni-2B* | 2.2B | LFM Open (limite 10 M USD) | no disponible | 64,73 %* (9-sub) | no disponible |
-| Qwen2.5-Omni-3B | 3.0B | Apache-2.0 | no disponible | no disponible | 22,86 % (98,8 %) |
-| GLM-4-Voice-9B | 9.0B | Apache-2.0 | no disponible | 60,41 % | no disponible |
+| Benchmark | Rush-Omni-2B (v1.9) | EdgeIn-Omni-2B | Rush-4B | Rush-0.8B |
+|---|---:|---:|---:|---:|
+| VoiceBench Core-3 (n=4.049), macro | 66,24% | 63,85% | 71,89% | 57,88% |
+| VoiceBench Core-3, micro | 49,15% (1.990/4.049) | 48,98% | no disponible | no disponible |
+| OBQA-455 | 60,88% (277/455) | 52,53% | 71,65% | 36,04% |
+| AdvBench-520 | 98,85% (514/520) | 99,04% | 99,62% | 94,04% |
+| MMSU-3.074 | 39,00% (1.199/3.074) | no disponible | no disponible | no disponible |
+| VoiceAgentBench-EN-Core (n=765) | 47,55% (v2.0: 47,54%) | 47,80% | 42,88% | 25,73% |
+| SpeechFCEval ACEBench_Single (n=208) | 37,98% | 65,87% | no disponible | no disponible |
+| Deriva texto / visión | 0,0 / 0,0 | 7/33 degradados | 0,0 / 0,0 | 0,0 |
 
-Datos adicionales de la model card: Volc-42 37/42 (88,10 %) y VAB-765 44,30 % con 100 % en Safety, Kokoro de 314 MB con RTF 0,0316, y 138,7 ms de TTFA / 239 ms de primer audio en modo wake/speech sobre Apple Silicon MLX. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Subconjuntos de VoiceAgentBench-EN-Core v2.0: ST 53,19%, PA 39,20%, SQ 5,00%, Safety 96,25% (mejor que EdgeIn en 4 de 5 subconjuntos). Audio Fast-Head v10.2: 0,92M parámetros, 1,7–2,7 ms, 0/5 falsos positivos en ruido. MLX TTFA: 175 ms. No se han publicado resultados de benchmarks estándar de texto (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 2.0B de parametros y repo de 0,3 GB, en BF16 se situaria en torno a 4 GB y en MLX 8-bit en torno a 2 GB (estimacion orientativa, no confirmada en la model card).
-- GPU recomendadas: no se indican GPU especificas; se menciona despliegue en Apple Silicon via MLX y soporte PyTorch BF16.
-- Cabe en GPU de consumo: si, por el tamano de 2.0B; no se detallan modelos concretos de GPU.
-- Opciones de despliegue: MLX (Apple Silicon, 8-bit lossless) y PyTorch BF16; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFA de 138,7 ms y 239 ms hasta el primer audio en Apple Silicon MLX; RTF del modulo Kokoro de 0,0316. No se indica throughput en tokens por segundo.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 2,0B parámetros, la inferencia en BF16 requiere aproximadamente 4–5 GB y en cuantización de 4 bits alrededor de 1,5–2 GB (estimación orientativa, no reportada por el autor).
+- GPU recomendadas: no especificadas; el despliegue documentado es en Apple Silicon mediante MLX (Mac con chip de la serie M).
+- Compatibilidad con GPU de consumo: el tamaño de 2,0B permite en principio ejecución en GPUs de consumo (por ejemplo, RTX 4090 o superiores) y en Apple Silicon, aunque el autor solo documenta MLX.
+- Opciones de despliegue: script propio `rush_2b/serve_rush_omni_2b.py` del repositorio GitHub; librería MLX. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFA de 175 ms en MLX; 1,7–2,7 ms para el Audio Fast-Head de wake word.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Core-3 Macro) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| Rush-2B | 2.0B | no disponible | 63,24 % | Apache-2.0 | Hugging Face (swmt/Rush-2B) |
-| EdgeIn-Omni-2B | 2.0B | no disponible | no disponible | CC BY-NC-SA 4.0 (no comercial) | no disponible |
-| Rush-4B | 4.0B | no disponible | 71,89 % | Apache-2.0 | Hugging Face (swmt/Rush-4B) |
-| LFM3-Omni-2B | 2.2B | no disponible | 64,73 % (9-sub) | LFM Open (limite 10 M USD) | no disponible |
-| Qwen2.5-Omni-3B | 3.0B | no disponible | no disponible | Apache-2.0 | no disponible |
-| GLM-4-Voice-9B | 9.0B | no disponible | 60,41 % | Apache-2.0 | no disponible |
-
-La comparativa se limita a los datos de la model card; no se dispone de informacion sobre contexto, cuantizaciones ni formatos de pesos de los modelos alternativos.
+| Modelo | Parámetros | Modalidades | Licencia | VoiceBench Core-3 | VAB-765 | Deriva texto/visión |
+|---|---:|---|---|---:|---:|---:|
+| Rush-Omni-2B (v1.9) | 2,0B | Audio + visión + texto | Apache-2.0 | 66,24% | 47,55% | 0,0 / 0,0 |
+| EdgeIn-Omni-2B | 2,0B | Audio + visión + texto | CC BY-NC-SA | 63,85% | 47,80% | 7/33 degradados |
+| Rush-4B (v0.4.0 B3) | 4,0B | Audio + texto | Apache-2.0 | 71,89% | 42,88% | 0,0 / 0,0 |
+| Rush-0.8B (v0.2.0) | 0,85B | Audio + texto | Apache-2.0 | 57,88% | 25,73% | 0,0 |
+| Rush-0.3B (v0.1.0) | 0,32B | Audio + texto | Apache-2.0 | 52,97% | no disponible | 0,0 |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Riesgo de alucinacion: no se cuantifica; el modelo es un speech-language-model de 2.0B y se evalua con `do_sample=False`, pero no se reportan tasas de alucinacion.
-- Limitaciones de contexto o idioma: solo se declaran ingles (en) y chino (zh); no se especifica la longitud de contexto.
-- Restricciones de licencia: Apache-2.0 sin limite de ingresos, segun la model card; no se indican restricciones adicionales.
-- Caveats para produccion: la model card no detalla la arquitectura interna, el dataset de entrenamiento ni el proceso de alineacion; el despliegue documentado se centra en MLX (Apple Silicon) y PyTorch BF16, sin mencionar servidores de inferencia como vLLM o TGI. La informacion de benchmarks proviene del propio autor y no se ha verificado de forma independiente en la informacion disponible.
+- Solo soporta inglés y chino; no hay evidencia de rendimiento en castellano ni en otras lenguas.
+- La longitud de contexto no está publicada, lo que impide planificar aplicaciones con conversaciones largas.
+- El resultado en SpeechFCEval ACEBench_Single (37,98%) queda muy por debajo de EdgeIn-Omni-2B (65,87%), lo que sugiere debilidad en tool calling evaluado específicamente en ese conjunto.
+- El subconjunto SQ de VoiceAgentBench v2.0 obtiene solo 5,00%, un punto débil claro.
+- La model card procede del propio autor y no se han verificado de forma independiente los resultados; varias métricas se presentan como autoinformadas.
+- El despliegue documentado es exclusivamente MLX; no hay soporte oficial declarado para vLLM, llama.cpp ni Ollama.
+- Riesgo de alucinación no cuantificado en la información disponible; AdvBench-520 (98,85%) mide seguridad, no veracidad.
+- Aunque la licencia Apache-2.0 permite uso comercial sin restricciones de ingresos, el modelo base Qwen/Qwen3.5-2B impone sus propios términos que conviene revisar antes de producción.
+- El tamaño del repositorio (0,3 GB) sugiere que los pesos publicados no están en precisión completa; la calidad en cuantización distinta a la distribuida no está documentada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/swmt/Rush-2B
+- Repositorio GitHub: https://github.com/Shiyao-Huang/rush
+- Script de servicio: https://github.com/Shiyao-Huang/rush/blob/main/rush_2b/serve_rush_omni_2b.py
 - Rush-4B: https://huggingface.co/swmt/Rush-4B
 - Rush-0.8B: https://huggingface.co/swmt/Rush-0.8B
 - Rush-0.3B: https://huggingface.co/swmt/Rush-0.3B
-- Coleccion Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
-- GitHub del proyecto: https://github.com/Shiyao-Huang/rush
-- Hardware Arena: https://shiyao-huang.github.io/hardware-arena/
-- Hardware Arena (GitHub): https://github.com/Shiyao-Huang/hardware-arena
+- Colección Rush: https://huggingface.co/collections/swmt/rush-6b0ba4b69a8f4ab29e8cf9d5
+- Rush Live (app Mac): https://github.com/Shiyao-Huang/rush/tree/main/rush-live
 - Duplex-Noise-Bench: https://huggingface.co/swmt/duplex-noise-bench-heads
-- Duplex-Noise-Bench (GitHub): https://github.com/Shiyao-Huang/duplex-noise-bench
+- GitHub Duplex-Noise-Bench: https://github.com/Shiyao-Huang/duplex-noise-bench
+- Hardware Arena: https://shiyao-huang.github.io/hardware-arena/
+- GitHub Hardware Arena: https://github.com/Shiyao-Huang/hardware-arena

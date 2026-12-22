@@ -2,105 +2,109 @@
 
 ## Resumen
 
-Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot es la variante cuantizada a INT8 del transformer de superresolucion de imagenes Kandinsky-ImageSR-2.0-Flash, desarrollado por kandinskylab. El modelo resuelve el problema de reescalado de imagenes con factores ×1, ×2 y ×4 mediante un pipeline image-to-image de difusion, y se distribuye como un unico archivo safetensors de pesos cuantizados que debe combinarse con el bundle BF16 de Flash (configuracion y VAE) para su ejecucion.
+Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot es una version cuantizada a INT8 del transformer de superresolucion de imagenes Kandinsky-ImageSR-2.0-Flash, desarrollado por kandinskylab. El modelo realiza tareas de image-to-image orientadas a reescalado de imagenes con factores de x1, x2 y x4, y se distribuye como un unico fichero safetensors cuantizado mediante la tecnica ConvRot.
 
-La relevancia de esta version radica en la reduccion de memoria de pesos: en una prueba medida por el autor a 256² → 1024² sobre una H100 de 80 GB, la variante INT8 ConvRot alcanzo 5,52 GiB de asignacion pico de PyTorch frente a 7,42 GiB de la version BF16, a costa de una latencia mayor (0,402 s frente a 0,204 s). El modelo base pertenece a la familia Kandinsky ImageSR 2.0, que incluye un modelo original de 4B parametros y variantes Flash mas ligeras; no se deben mezclar pesos de 4B y Flash.
+La version Flash es una variante reducida de 2B parametros del modelo original de 4B, pensada para inferencia mas rapida y con menor huella de memoria. Esta variante INT8 reduce principalmente el peso en memoria de los pesos, manteniendo la configuracion y el VAE del bundle BF16 de referencia. El repositorio ocupa 2.1 GB y esta publicado bajo licencia MIT.
 
-La ficha se centra en el transformer cuantizado, que requiere CUDA, soporte BF16 y, opcionalmente, NATTEN para atencion de vecindad rapida. La licencia es MIT y el repositorio ocupa 2,1 GB.
+Su relevancia actual radica en que permite ejecutar superresolucion de alta calidad en hardware mas modesto que el modelo BF16 completo, con integracion directa en ComfyUI y en el ecosistema diffusers, y con un pipeline de carga especifico para pesos cuantizados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusion para superresolucion (DiT) con atencion de vecindad (neighborhood attention), cuantizado INT8 ConvRot |
-| Parametros totales | no disponible (el modelo base Flash no declara el recuento; la familia incluye un modelo original de 4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica (modelo de imagen; no se especifica resolucion maxima de entrada) |
-| Tipos de cuantizacion | INT8 ConvRot (esta variante); el autor publica ademas BF16, GGUF Q8_0 y W4A8 ConvRot |
-| Idiomas soportados | no disponible (modelo de imagen, sin idiomas declarados) |
-| Licencia | MIT (el VAE FLUX.1-schnell es Apache 2.0; TAEF1 es una descarga opcional separada) |
-| Formato de pesos | safetensors (archivo `Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot.safetensors`) |
+| Arquitectura | Transformer de difusion para superresolucion (DiT) con atencion de vecindad (NATTEN) |
+| Parametros totales | 2B (variante Flash; el modelo original tiene 4B) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (ConvRot), W4A8 ConvRot, GGUF Q8_0, BF16 |
+| Idiomas soportados | no disponible (modelo de imagen) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (transformer cuantizado INT8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer de difusion (DiT) especializado en superresolucion de imagenes, con soporte de factores de escala ×1, ×2 y ×4. Emplea atencion de vecindad (neighborhood attention), que puede acelerarse mediante la libreria NATTEN; sin ella, el runtime recurre a una implementacion de PyTorch mas lenta. La cuantizacion INT8 ConvRot actua sobre los pesos del transformer y reduce principalmente la memoria de pesos, mientras que la latencia depende de los kernels disponibles.
+El modelo es un transformer de difusion (DiT) especializado en superresolucion de imagenes, con soporte de factores de reescalado x1, x2 y x4. La arquitectura emplea atencion de vecindad (neighborhood attention) implementada mediante NATTEN para acelerar la atencion local; sin NATTEN, el runtime recurre a una implementacion mas lenta en PyTorch. La variante Flash utiliza un unico dispositivo y recomienda mantener la compilacion del DiT desactivada y la atencion en modo nativo.
 
-El paquete de inferencia se distribuye como `kandinsky-image-sr` con el extra `convrot`, y el pipeline se carga con `load_quantized_pipeline` apuntando al bundle BF16 de Flash para la configuracion y el VAE. El autor indica que Flash usa un unico dispositivo, que la compilacion del DiT debe permanecer desactivada y que la atencion debe configurarse en modo nativo. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO.
+La cuantizacion INT8 ConvRot actua sobre los pesos del transformer y reduce principalmente el consumo de memoria de pesos; la latencia depende de los kernels disponibles. El modelo se apoya en el VAE de FLUX.1-schnell (licencia Apache 2.0) y ofrece un modo de previsualizacion opcional con el autoencoder TAEF1, que sacrifica detalle a cambio de velocidad. No se proporcionan datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Superresolucion de imagenes con factores ×1, ×2 y ×4 mediante pipeline image-to-image.
-- Control de nivel de detalle mediante el parametro `creativity` (el ejemplo del autor usa `creativity=4`).
-- Modo de previsualizacion opcional con un autoencoder mas pequeno (`use_taef1()`), que acelera la generacion a costa de detalle.
-- Integracion con ComfyUI mediante el nodo Kandinsky ImageSR 2.0 (Git o Registry 0.2.0 o posterior).
-- Ejecucion en un unico dispositivo CUDA con soporte BF16.
-- No se declaran capacidades de generacion de texto, codigo, tool calling, agentes ni multilingues; es un modelo exclusivamente de imagen.
+- Superresolucion de imagenes con factores de x1, x2 y x4 mediante pipeline image-to-image.
+- Generacion de imagenes de alta resolucion a partir de entradas de baja resolucion (por ejemplo, 256² a 1024²).
+- Control de creatividad mediante el parametro `creativity` (valor de ejemplo: 4).
+- Modo de previsualizacion rapida con el autoencoder TAEF1 (menor detalle).
+- Integracion con diffusers mediante `load_quantized_pipeline`.
+- Integracion con ComfyUI a traves del nodo Kandinsky ImageSR 2.0 (Git o Registry 0.2.0 o posterior).
+- Soporte de pesos cuantizados INT8 ConvRot, W4A8 ConvRot y GGUF Q8_0.
+- No se documentan capacidades de texto, codigo, tool calling, agentes ni multilingues, al tratarse de un modelo de imagen.
 
 ## Casos de uso
 
-- Restauracion y ampliacion de fotografias de baja resolucion: el modelo permite reescalar de 256² a 1024² (×4) en una sola pasada, adecuado para digitalizar archivos o material de archivo con un pipeline image-to-image.
-- Mejora de miniaturas y assets web: generar versiones de alta resolucion a partir de originales pequenos antes de servirlas en distintos tamanos, ajustando `creativity` para controlar el nivel de detalle sintetizado.
-- Postprocesado en flujos de generacion de imagen: integrar el modelo como etapa final de un pipeline de difusion para ampliar salidas de baja resolucion sin regenerar la imagen completa.
-- Nodos en ComfyUI para artistas y disenadores: el grafo de ejemplo `Flash.json` permite usar el transformer cuantizado dentro de un flujo visual, con previsualizacion rapida mediante TAEF1.
-- Procesado por lotes en servidores con VRAM limitada: la reduccion a 5,52 GiB de pico frente a 7,42 GiB en BF16 facilita ejecutar el modelo en GPUs de 8-16 GB junto con el resto del pipeline.
-- Restauracion de fotogramas en pipelines de video: el autor publica un modelo hermano de superresolucion de video (Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers), y esta variante puede emplearse para fotogramas individuales en flujos de postproduccion.
+- Restauracion y ampliacion de fotografias: el modelo permite reescalar imagenes de 256² a 1024² con un factor x4, adecuado para recuperar detalle en archivos de baja resolucion antes de impresion o publicacion.
+- Mejora de assets en pipelines de diseno grafico: integrado en ComfyUI mediante el nodo Kandinsky ImageSR 2.0, permite incorporar superresolucion como paso dentro de grafos de generacion de imagen existentes.
+- Previsualizacion rapida en produccion: con el modo TAEF1 se obtienen resultados mas rapidos a costa de detalle, util para iterar sobre composiciones antes de ejecutar la pasada final con el VAE completo.
+- Procesado por lotes en servidores con GPU de gama media: al cuantizar a INT8 se reduce la memoria de pesos, lo que facilita desplegar el modelo en entornos donde el BF16 completo no cabe con holgura.
+- Ampliacion de miniaturas y previews en plataformas web: el factor x2 o x4 permite generar versiones de mayor resolucion a partir de originales pequenos de forma automatizada.
+- Integracion en flujos de video: el ecosistema incluye un modelo hermano de superresolucion de video (Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers), lo que permite combinar imagen y video en pipelines de restauracion.
+- Evaluacion comparativa de cuantizaciones: el repositorio publica mediciones frente a BF16, util para decidir el compromiso entre latencia y memoria en un despliegue concreto.
 
 ## Benchmarks y rendimiento
 
-El autor publica una medicion de latencia y memoria en una H100 de 80 GB, a 256² → 1024², con FLUX VAE, Creativity 4, PyTorch 2.10 + CUDA 12.8, mediana de tres ejecuciones en caliente sin E/S de archivos:
+Se han publicado mediciones de rendimiento para la tarea 256² a 1024² en una H100 80 GB, con FLUX VAE, Creativity 4, PyTorch 2.10 + CUDA 12.8 y mediana de tres ejecuciones en caliente sin E/S de ficheros:
 
-| Metrica | INT8 ConvRot | Flash BF16 |
+| Modelo | Tiempo | Memoria pico PyTorch |
 |---|---|---|
-| Tiempo de inferencia | 0,402 s | 0,204 s |
-| Asignacion pico de PyTorch | 5,52 GiB | 7,42 GiB |
+| INT8 ConvRot (esta variante) | 0.402 s | 5.52 GiB |
+| Flash BF16 | 0.204 s | 7.42 GiB |
 
-No se han publicado resultados de benchmarks de calidad (PSNR, SSIM, LPIPS) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad de imagen (PSNR, SSIM, LPIPS, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 5,52 GiB de asignacion pico de PyTorch medidos en H100 a 256² → 1024² con la variante INT8 ConvRot; el modelo BF16 requiere 7,42 GiB en las mismas condiciones.
-- GPU recomendadas: H100 80 GB es la GPU de referencia de las mediciones; cualquier GPU CUDA con soporte BF16 y al menos 8 GB de VRAM es candidata para el transformer cuantizado.
-- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas de VRAM, siempre que el pipeline completo (VAE, configuracion y transformer) quepa en memoria.
-- Opciones de despliegue: libreria `diffusers` mediante el paquete `kandinsky-image-sr` con extra `convrot`; ComfyUI con el nodo Kandinsky ImageSR 2.0; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de imagen).
-- Latencia y throughput: 0,402 s por imagen 256² → 1024² en H100 80 GB con INT8 ConvRot (mediana de tres ejecuciones en caliente); el rendimiento en otras GPU no esta disponible.
-- Requisitos adicionales: PyTorch con CUDA y soporte BF16; NATTEN opcional para atencion de vecindad rapida; compilacion del DiT desactivada y atencion en modo nativo; un unico dispositivo.
+- VRAM estimada para inferencia: el repo completo ocupa 2.1 GB; la medicion publicada reporta 5.52 GiB de asignacion pico de PyTorch en H100 80 GB para 256² a 1024² con INT8 ConvRot.
+- GPU recomendadas: H100 80 GB es la referencia medida; por el consumo de memoria, el modelo deberia caber en GPUs consumer de gama alta con suficiente VRAM, aunque no se documentan mediciones en RTX 4090 u otras.
+- Cabe en GPU consumer: no se especifica; la huella de 5.52 GiB en pico sugiere compatibilidad con GPUs de 8 GB o mas, pero no hay datos confirmados.
+- Opciones de despliegue: diffusers con el paquete `kandinsky-image-sr[convrot]`, ComfyUI mediante el nodo Kandinsky ImageSR 2.0, y carga directa de safetensors con `load_quantized_pipeline`.
+- Requisitos de software: PyTorch con CUDA y soporte BF16; NATTEN recomendado para atencion de vecindad rapida; mantener compilacion del DiT desactivada y atencion nativa; un solo dispositivo.
+- Latencia y throughput: 0.402 s por imagen en H100 80 GB (256² a 1024², INT8 ConvRot).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / escala | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parametros | Formato | Licencia | Tiempo (H100, 256²→1024²) | Memoria pico |
 |---|---|---|---|---|---|
-| Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot | no disponible | ×1, ×2, ×4 | 0,402 s y 5,52 GiB pico (H100, 256² → 1024²) | MIT | Hugging Face, ComfyUI |
-| Kandinsky-ImageSR-2.0-Flash (BF16) | no disponible | ×1, ×2, ×4 | 0,204 s y 7,42 GiB pico (mismas condiciones) | MIT | Hugging Face, ComfyUI |
-| Kandinsky-ImageSR-2.0-Flash-W4A8-ConvRot | no disponible | ×1, ×2, ×4 | no disponible | MIT | Hugging Face |
-| Kandinsky-ImageSR-2.0 (original) | 4B | no disponible | no disponible | MIT | Hugging Face |
+| Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot | 2B | INT8 ConvRot safetensors | MIT | 0.402 s | 5.52 GiB |
+| Kandinsky-ImageSR-2.0-Flash (BF16) | 2B | BF16 safetensors | MIT | 0.204 s | 7.42 GiB |
+| Kandinsky-ImageSR-2.0 (original) | 4B | no disponible | MIT | no disponible | no disponible |
+| Kandinsky-ImageSR-2.0-Flash-W4A8-ConvRot | 2B | W4A8 ConvRot | MIT | no disponible | no disponible |
+| Kandinsky-ImageSR-2.0-Flash-GGUF | 2B | GGUF Q8_0 | MIT | no disponible | no disponible |
 
 No se dispone de datos de otros modelos de superresolucion comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se deben mezclar pesos del modelo de 4B con los de Flash; el transformer cuantizado debe usarse con el bundle BF16 de Flash para configuracion y VAE.
-- La cuantizacion INT8 ConvRot reduce la memoria de pesos pero aumenta la latencia en las condiciones medidas (0,402 s frente a 0,204 s en BF16); el rendimiento depende de los kernels disponibles.
-- Sin NATTEN, la atencion de vecindad usa una implementacion de PyTorch mas lenta.
-- El modo de previsualizacion con TAEF1 acelera la generacion pero reduce el detalle de la salida.
-- Requiere CUDA y soporte BF16; no se documenta ejecucion en CPU.
-- La compilacion del DiT debe permanecer desactivada y la atencion en modo nativo; Flash usa un unico dispositivo.
-- El VAE FLUX.1-schnell tiene licencia Apache 2.0 y TAEF1 es una descarga opcional separada con su propia licencia; revisar ambas antes de uso comercial.
-- No hay datos publicados sobre sesgos, riesgo de alucinacion visual (artefactos o detalles inventados en la superresolucion) ni limites de resolucion de entrada.
-- El repositorio no registra descargas ni likes en el momento de la consulta, por lo que no hay evidencia de validacion comunitaria.
+- La cuantizacion INT8 reduce memoria de pesos pero no garantiza menor latencia; el rendimiento depende de los kernels disponibles. En la medicion publicada, INT8 ConvRot fue mas lento que BF16 (0.402 s frente a 0.204 s).
+- No se deben mezclar pesos del modelo de 4B con los de Flash.
+- El modelo requiere el bundle BF16 de Flash para la configuracion y el VAE; este repositorio solo contiene el transformer cuantizado.
+- Sin NATTEN instalado, la atencion de vecindad cae a una implementacion PyTorch mas lenta.
+- El modo TAEF1 reduce el detalle de la salida a cambio de velocidad.
+- La licencia MIT cubre el modelo; el VAE de FLUX.1-schnell tiene licencia Apache 2.0 y TAEF1 es una descarga separada con su propia licencia.
+- No se documentan sesgos, tasas de alucinacion ni limitaciones de idioma, al ser un modelo de imagen.
+- No hay datos publicados de calidad perceptual (PSNR, SSIM, LPIPS) en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot
+- Repositorio Hugging Face: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-INT8-ConvRot
 - Bundle BF16 de Flash: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash
-- Variante GGUF Q8_0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-GGUF
-- Variante W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-W4A8-ConvRot
-- Modelo original 4B: https://huggingface.co/kandinsky-ImageSR-2.0 (enlace de la model card: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0)
+- Version GGUF Q8_0: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-GGUF
+- Version W4A8 ConvRot: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash-W4A8-ConvRot
+- Modelo original de 4B: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0
 - Codigo: https://github.com/kandinskylab/kandinsky-image-sr
 - Demo (Space): https://huggingface.co/spaces/kandinskylab/Kandinsky-ImageSR-2.0-Demo
-- Nodo ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
-- Registro ComfyUI: https://registry.comfy.org/nodes/kandinsky-imagesr
-- Superresolucion de video: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Integracion ComfyUI: https://github.com/kandinskylab/kandinsky-image-sr/tree/main/comfyui
+- Modelo de superresolucion de video: https://huggingface.co/kandinskylab/Kandinsky-6.0-VSR-2.0-distilled2steps-Diffusers
+- Video de Flash 2B: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash/blob/main/assets/flash.mp4
 - Resultados de benchmark: https://huggingface.co/kandinskylab/Kandinsky-ImageSR-2.0-Flash/blob/main/assets/benchmark.json
 - VAE FLUX.1-schnell: https://huggingface.co/black-forest-labs/FLUX.1-schnell
 - TAEF1: https://huggingface.co/madebyollin/taef1
 - NATTEN: https://natten.org/
+- Nodo ComfyUI (Registry): https://registry.comfy.org/nodes/kandinsky-imagesr

@@ -2,110 +2,104 @@
 
 ## Resumen
 
-Willay r1 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct, orientado a generación de texto conversacional. El nombre "Willay" procede del quechua (avisar, informar, anunciar) y forma parte de la línea D de la familia Willay de esta organización. El repositorio se distribuye con licencia Apache 2.0 y se presenta como un "governed-contract adapter" medido el 8 de septiembre de 2026.
+Willay r1 es un adaptador PEFT (LoRA) publicado por SZLHOLDINGS sobre el modelo base Qwen/Qwen2.5-0.5B-Instruct. Se distribuye como repositorio de la librería `peft` con pesos en formato safetensors y está orientado a generación de texto conversacional. El nombre "Willay" proviene del quechua ("avisar, anunciar, informar") y se usa únicamente como denominación de presentación; el identificador del repositorio no ha cambiado.
 
-El modelo hereda del base Qwen2.5-0.5B-Instruct la arquitectura transformer decoder-only de 0,5 mil millones de parámetros, con pesos publicados en formato safetensors y librería peft. El tamaño del repositorio es de 2,0 GB, aunque la model card no desglosa cuánto corresponde al adaptador frente a artefactos adicionales (gráficos, recibos, banners). No se declaran idiomas soportados ni datos de entrenamiento detallados.
+El modelo se presenta en la model card como un "governed-contract adapter" medido el 2026-09-08, con un currículo de entrenamiento asociado a `SZLHOLDINGS/szl-1-doctrine-sft` y `SZLHOLDINGS/verticals-sft-v1`. La información técnica disponible es muy limitada: la propia card marca como UNKNOWN el tamaño o escala del modelo, la relación exacta con el modelo base y la elegibilidad de publicación. El repositorio ocupa 2,0 GB y registra 293 descargas y 1 like en el momento de la consulta.
 
-Su relevancia es limitada y muy específica: se trata de un adaptador pequeño, con 321 descargas y 1 like en el momento de la consulta, cuya documentación se centra en "recibos" de entrenamiento y evaluación internos de la organización más que en capacidades verificables del modelo. Es útil como ejemplo de adaptador LoRA sobre un modelo de 0,5B para despliegue en entornos con recursos muy restringidos, pero la información pública disponible es insuficiente para evaluar su calidad de forma rigurosa.
+Su relevancia es acotada: se trata de un adaptador pequeño sobre un modelo de 0,5B parámetros, con licencia Apache 2.0, útil como ejemplo de ajuste fino ligero y de trazabilidad de artefactos de entrenamiento (recibos de entrenamiento, fusión y evaluación), más que como modelo de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer decoder-only (heredada de Qwen2.5-0.5B-Instruct); adaptador PEFT/LoRA |
-| Parametros totales | 0,5 mil millones (modelo base Qwen2.5-0.5B-Instruct); parámetros del adaptador no disponibles |
+| Parametros totales | No disponible (la card marca la escala como UNKNOWN; el recuento de parámetros del Hub no está verificado) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (el base Qwen2.5-0.5B-Instruct soporta hasta 32K tokens, pero la card no lo declara) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Longitud de contexto | No disponible en la información proporcionada |
+| Tipos de cuantizacion | No disponible (pesos safetensors del adaptador; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
+| Idiomas soportados | No disponible (el campo de idiomas del Hub está vacío) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors (librería peft) |
-| Tamaño del repositorio | 2,0 GB |
+| Formato de pesos | safetensors (adaptador PEFT) |
 | Modelo base | Qwen/Qwen2.5-0.5B-Instruct |
+| Libreria | peft |
 | Pipeline | text-generation |
-| Librería | peft |
+| Tamano del repositorio | 2,0 GB |
+| Descargas / likes | 293 / 1 |
 
 ## Arquitectura y entrenamiento
 
-Willay r1 es un adaptador PEFT (LoRA) montado sobre Qwen/Qwen2.5-0.5B-Instruct, un transformer decoder-only de 0,5B parámetros con atención completa estándar. El repositorio se marca como "MERGED" en la sección Model Overview, lo que sugiere que el adaptador se ha fusionado con el base, aunque la librería declarada sigue siendo peft.
+El modelo es un adaptador PEFT sobre Qwen2.5-0.5B-Instruct, es decir, un transformer decoder-only de la familia Qwen2.5 con ajuste fino parametrizado eficiente (LoRA). La model card no detalla el rango, el alpha, los módulos objetivo ni la configuración exacta del adaptador; tampoco indica el número de tokens de entrenamiento ni la composición del dataset.
 
-La model card referencia un recibo de entrenamiento (`adapter-unsloth/training_receipt.json`) con esquema `szl.training_receipt.v2` y un currículo denominado `SZLHOLDINGS/szl-1-doctrine-sft`, lo que indica un ajuste supervisado (SFT) sobre datos propios de la organización. No se especifican el número de tokens de entrenamiento, la composición del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se documentan innovaciones técnicas como decodificación especulativa o atención lineal. Los recibos de entrenamiento y fusión (`training_args.json`, `merge_receipt.json`, `status.json`) están enlazados en el repositorio, pero sus valores no se detallan en la información disponible.
+Sí se documentan artefactos de entrenamiento y trazabilidad: `adapter-unsloth/training_receipt.json`, `training_args.json`, `merge_receipt.json`, `status.json` y una evaluación `governed_contract_eval_2026-09-08.json` con puntuación 0,25 en estado LOCAL_MEASURED. El currículo citado es `SZLHOLDINGS/szl-1-doctrine-sft` y `SZLHOLDINGS/verticals-sft-v1`. No se menciona RLHF, DPO ni ninguna innovación técnica como decodificación especulativa o atención lineal. Los repositorios `SZLHOLDINGS/willay-r1-v2-trained` y `SZLHOLDINGS/willay-v2-trained` citados en las baterías de evaluación fueron eliminados del Hub el 2026-11-25, aunque los recibos enlazados siguen disponibles.
 
 ## Capacidades
 
 - Generación de texto conversacional en formato instruct, heredada del modelo base Qwen2.5-0.5B-Instruct.
-- Razonamiento básico y respuesta a instrucciones simples, limitado por el tamaño de 0,5B parámetros.
-- Generación de código y matemáticas elementales, con fiabilidad reducida por la escala del modelo.
-- Soporte de tool calling y function calling: no documentado en la información proporcionada (el base Qwen2.5 sí lo soporta, pero la card no lo confirma para este adaptador).
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; los idiomas soportados figuran como no disponibles.
-- Capacidades especiales (modo thinking, visión, audio): no documentadas.
-- Ajuste específico "governed-contract": la card menciona un adaptador de contrato gobernado, pero no describe en qué consiste ni qué comportamiento modifica respecto al base.
+- Ajuste orientado a "contratos gobernados" (governed-contract), según la descripción de la card; el alcance concreto de esa capacidad no está documentado.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (campo de idiomas vacío).
+- Capacidades especiales (modo thinking, visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Prototipado de asistentes conversacionales en entornos con recursos muy limitados: el modelo, al partir de un base de 0,5B parámetros, puede ejecutarse en CPU o en GPU de gama baja, lo que permite validar flujos conversacionales antes de escalar a modelos mayores.
-- Clasificación y extracción de información en texto: con instrucciones adecuadas, un modelo instruct de 0,5B puede etiquetar documentos cortos o extraer campos estructurados en pipelines de bajo coste.
-- Generación de respuestas en aplicaciones de chat embebidas: su tamaño reducido permite integrarlo en dispositivos edge o en servicios con presupuesto de memoria muy ajustado.
-- Filtrado y moderación previa de contenido: como primera etapa de un pipeline de dos niveles, el modelo puede descartar o marcar entradas antes de pasarlas a un modelo mayor.
-- Evaluación de adaptadores LoRA sobre Qwen2.5-0.5B-Instruct: el repositorio sirve como referencia para reproducir el flujo de entrenamiento y fusión documentado en los recibos.
-- Experimentación académica con ajuste SFT de bajo coste: investigadores pueden estudiar el efecto de currículos SFT propios sobre un base pequeño sin requerir infraestructura de GPU significativa.
-- Generación de borradores de texto corto en aplicaciones internas: resúmenes de una o dos frases, respuestas a preguntas frecuentes o plantillas de correo, siempre con revisión humana.
+- Prototipado de ajuste fino ligero: el adaptador sirve como plantilla para experimentar con LoRA sobre Qwen2.5-0.5B-Instruct en entornos con recursos muy limitados, ya que el modelo base es de 0,5B parámetros y el adaptador se distribuye en safetensors.
+- Auditoría de pipelines de entrenamiento: los recibos (`training_receipt.json`, `merge_receipt.json`, `training_args.json`) permiten reproducir y verificar el proceso de ajuste y fusión, útil en equipos que exigen trazabilidad de artefactos.
+- Evaluación de contratos de comportamiento: el modelo se entrenó para un "governed-contract" y puede emplearse en pruebas internas de cumplimiento de instrucciones estructuradas, siempre que se valide con evaluaciones propias dado el bajo resultado reportado (0,25).
+- Generación de texto conversacional de baja latencia en dispositivos: al apoyarse en un modelo de 0,5B, es adecuado para demos y prototipos en CPU o GPU consumer, no para producción de alta calidad.
+- Investigación sobre adaptadores PEFT: comparar el efecto del adaptador frente al modelo base en tareas concretas de instrucción, usando los recibos como referencia metodológica.
+- Integración en entornos de pruebas de CI: validar el formato de salida y el comportamiento del adaptador en pipelines automatizados antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-La model card incluye resultados de evaluaciones internas de la organización, no comparables con benchmarks estándar de la comunidad:
+| Evaluación | Resultado | Estado | Notas |
+|---|---|---|---|
+| governed_contract_eval_2026-09-08.json | 0,25 | LOCAL_MEASURED | Evaluación local del adaptador |
+| mass-battery-willay_r1_v2_trained.json | 3/6 | MEASURED | Sobre SZLHOLDINGS/willay-r1-v2-trained (repo eliminado del Hub el 2026-11-25) |
+| mass-battery-willay_v2_trained.json | 3/6 | MEASURED | Sobre SZLHOLDINGS/willay-v2-trained (repo eliminado del Hub el 2026-11-25) |
 
-| Evaluación | Resultado | Estado | Modelo/carril | Currículo |
-|---|---|---|---|---|
-| governed_contract_eval_2026-09-08.json | 0,25 | LOCAL_MEASURED | No disponible | No disponible |
-| mass-battery-willay_r1_v2_trained.json | 3/6 | MEASURED | SZLHOLDINGS/willay-r1-v2-trained | SZLHOLDINGS/verticals-sft-v1 |
-| mass-battery-willay_v2_trained.json | 3/6 | MEASURED | SZLHOLDINGS/willay-v2-trained | SZLHOLDINGS/verticals-sft-v1 |
-
-Nota: los repositorios `SZLHOLDINGS/willay-r1-v2-trained` y `SZLHOLDINGS/willay-v2-trained` citados en la tabla fueron eliminados del Hub el 25 de noviembre de 2026; los recibos enlazados siguen disponibles. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa del modelo base Qwen2.5-0.5B-Instruct, la inferencia en fp16 requiere aproximadamente 1-2 GB de VRAM, y en cuantización de 4 bits puede bajar de 1 GB, pero la card no confirma estos valores para el adaptador.
-- GPU recomendadas: no especificadas. Por el tamaño del base (0,5B), cabría en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) e incluso en CPU.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 2-4 GB de VRAM, aunque no está confirmado en la documentación.
-- Opciones de despliegue: no documentadas en la card. Al ser un adaptador PEFT sobre Qwen2.5, sería compatible con las herramientas habituales para modelos Qwen (transformers, vLLM, llama.cpp, Ollama), pero la información proporcionada no lo confirma.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un modelo base de 0,5B parámetros, la inferencia en fp16 requiere del orden de 1-2 GB de VRAM, pero este dato no está confirmado en la información proporcionada.
+- GPU recomendadas: no disponibles en la información proporcionada. Por el tamaño del modelo base, cabría en GPUs consumer (por ejemplo, RTX 3060 o superiores), aunque no hay confirmación documental.
+- Cabe en GPU consumer: previsiblemente sí, dado el tamaño del modelo base, sin confirmación en la card.
+- Opciones de despliegue: la librería declarada es `peft`, por lo que el despliegue natural es cargar el adaptador con PEFT sobre Qwen2.5-0.5B-Instruct. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Willay r1 (SZLHOLDINGS) | 0,5B (base) + adaptador PEFT | No disponible | Apache 2.0 | Hugging Face, 321 descargas | Adaptador SFT sobre Qwen2.5-0.5B-Instruct; documentación centrada en recibos internos |
-| Qwen2.5-0.5B-Instruct | 0,5B | Hasta 32K tokens (según documentación del base) | Apache 2.0 | Hugging Face, ampliamente distribuido | Modelo base oficial; benchmarks públicos disponibles |
-| SmolLM2-360M-Instruct | 0,36B | Hasta 8K tokens (según documentación del modelo) | Apache 2.0 | Hugging Face | Alternativa de tamaño similar de Hugging Face |
-| Llama-3.2-1B-Instruct | 1,2B | Hasta 128K tokens (según documentación del modelo) | Llama 3.2 Community License | Hugging Face | Algo mayor; requiere aceptar licencia de Meta |
+| SZLHOLDINGS/willay-r1 | No disponible (adaptador sobre 0,5B) | No disponible | Apache 2.0 | Hugging Face (293 descargas) | Adaptador PEFT con recibos de entrenamiento |
+| Qwen/Qwen2.5-0.5B-Instruct | 0,5B | No disponible en esta ficha | Apache 2.0 | Hugging Face | Modelo base sobre el que se aplica el adaptador |
+| Alternativas de 0,5B-1B (por ejemplo, familias Llama o SmolLM) | 0,5B-1B | No disponible | Variables | Hugging Face | No se dispone de datos comparativos en la información proporcionada |
 
-La comparativa se basa en datos públicos de los modelos alternativos; para Willay r1 no hay benchmarks estándar publicados que permitan una comparación cuantitativa directa.
+No se dispone de datos de rendimiento comparativos en la información proporcionada para establecer una comparativa cuantitativa fiable.
 
 ## Limitaciones y advertencias
 
-- Tamaño reducido (0,5B parámetros): capacidad de razonamiento, conocimiento factual y coherencia en conversaciones largas muy limitadas en comparación con modelos de mayor escala.
-- Riesgo elevado de alucinación: los modelos de 0,5B tienden a inventar datos con frecuencia; no es adecuado para tareas que requieran precisión factual sin verificación.
-- Idiomas soportados no declarados: no se puede asumir un buen rendimiento multilingüe; el nombre quechua del modelo no implica soporte de ese idioma.
-- Longitud de contexto no declarada en la card: aunque el base soporta hasta 32K tokens, el adaptador podría no haber sido entrenado para aprovechar esa ventana.
-- Documentación centrada en recibos internos: la card prioriza artefactos de la organización (gráficos, badges, recibos) sobre información técnica útil para evaluar el modelo.
-- Evaluaciones internas no comparables: los resultados (0,25 en governed_contract_eval, 3/6 en mass-battery) no son benchmarks estándar y no permiten comparación con otros modelos.
-- Repositorios relacionados eliminados: dos modelos citados en los recibos fueron retirados del Hub el 25 de noviembre de 2026, lo que dificulta la reproducibilidad.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar que los datos de entrenamiento del adaptador no impongan restricciones adicionales no declaradas.
-- Sin información sobre cuantizaciones disponibles ni sobre compatibilidad con herramientas de despliegue estándar.
-- El adaptador se declara "MERGED" pero la librería sigue siendo peft; puede requerir pasos adicionales de carga o fusión según el uso previsto.
+- La model card marca explícitamente como UNKNOWN la escala del modelo, la relación con el modelo base y la elegibilidad de publicación; no debe asumirse ninguna de estas propiedades.
+- El resultado de la evaluación local es bajo (0,25 en governed_contract_eval), lo que sugiere un rendimiento limitado en la tarea para la que fue ajustado.
+- Los repositorios de las variantes v2 citadas en las baterías de evaluación fueron eliminados del Hub el 2026-11-25; los recibos permanecen, pero los modelos no están disponibles.
+- No se documentan idiomas soportados; no debe asumirse multilingüismo más allá del comportamiento del modelo base.
+- No se documentan métodos de cuantización ni formatos GGUF, lo que limita el despliegue en herramientas como llama.cpp u Ollama sin conversión previa.
+- Riesgo de alucinación: no evaluado en la información proporcionada; al tratarse de un modelo de 0,5B, el riesgo es previsiblemente alto en tareas abiertas.
+- Sesgos conocidos: no documentados.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-0.5B-Instruct tiene su propia licencia que debe verificarse por separado.
+- El nombre "Willay" es solo de presentación; el identificador del repositorio no ha cambiado y no debe confundirse con una nueva familia de modelos.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/willay-r1
-- Organización SZLHOLDINGS en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- Organización en GitHub: https://github.com/szl-holdings
-- Modelo base Qwen/Qwen2.5-0.5B-Instruct: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct
-- Recibo de evaluación: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/evaluation/governed_contract_eval_2026-09-08.json
+- Hugging Face: https://huggingface.co/SZLHOLDINGS/willay-r1
+- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- GitHub de la organización: https://github.com/szl-holdings
+- Evaluación gobernada: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/evaluation/governed_contract_eval_2026-09-08.json
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/adapter-unsloth/training_receipt.json
 - Argumentos de entrenamiento: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/training_args.json
 - Recibo de fusión: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/merge_receipt.json
-- Estado del modelo: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/status.json
-- Benchmark mass-battery (willay_r1_v2_trained): https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-willay_r1_v2_trained.json
-- Benchmark mass-battery (willay_v2_trained): https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-willay_v2_trained.json
+- Estado: https://huggingface.co/SZLHOLDINGS/willay-r1/blob/main/status.json
+- Batería de evaluación willay-r1-v2-trained: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-willay_r1_v2_trained.json
+- Batería de evaluación willay-v2-trained: https://huggingface.co/datasets/SZLHOLDINGS/frontier-54-runs/blob/main/benchmark/mass-battery-willay_v2_trained.json
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B-Instruct

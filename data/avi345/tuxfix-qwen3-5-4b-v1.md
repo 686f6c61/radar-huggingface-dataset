@@ -2,65 +2,63 @@
 
 ## Resumen
 
-TuxFix-Qwen3.5-4B-v1 es un ajuste fino con QLoRA de Qwen/Qwen3.5-4B, desarrollado por el usuario Avi345, orientado a actuar como agente de administracion de sistemas Linux en multiples pasos. El modelo opera en un bucle cerrado: recibe una tarea descrita en lenguaje natural, propone un comando de shell como objeto JSON con campos `command`, `risk` y `reason`, observa el codigo de salida, stdout y stderr reales (ultimas 50 lineas) y propone el siguiente comando hasta emitir `{"done": true}`.
+TuxFix-Qwen3.5-4B-v1 es un ajuste fino con QLoRA del modelo Qwen/Qwen3.5-4B, desarrollado por el usuario Avi345, orientado a actuar como agente de administracion de sistemas Linux en multiples pasos. El modelo lee una tarea de sysadmin, propone un comando de shell en formato JSON con una etiqueta de riesgo y una justificacion, observa el codigo de salida y el stderr real del comando, y encadena comandos hasta verificar la correccion. Fue entrenado sobre trayectorias destiladas y verificadas por un profesor, cubriendo nueve areas: ficheros y permisos, usuarios y grupos, cron, uso de disco, logs, paquetes, procesos, ficheros de configuracion de red y copias de seguridad, en un entorno Ubuntu 24.04 sin systemd y sin red.
 
-El entrenamiento se realizo sobre trayectorias destiladas y verificadas por scripts de comprobacion, procedentes de un modelo profesor, cubriendo 9 areas: ficheros y permisos, usuarios y grupos, cron, uso de disco, logs, paquetes, procesos, configuracion de red y copias de seguridad. El entorno objetivo es Ubuntu 24.04 sin systemd y sin red. El modelo se distribuye como pesos fusionados en 16 bits, adaptador LoRA separado y un GGUF Q8_0, bajo licencia Apache 2.0 heredada del modelo base.
+El modelo se distribuye como pesos fusionados en 16 bits, como adaptador LoRA y como GGUF Q8_0, e incluye ficheros auxiliares (`system`, `params`, `template`) para su ejecucion con Ollama. La licencia es Apache 2.0, heredada del modelo base. La version se etiqueta como "research preview" y el propio autor advierte que debe ejecutarse solo en sandbox o maquina virtual desechable, con aprobacion humana de cada comando.
 
-Su relevancia es limitada pero ilustrativa: es un caso de estudio sobre ajuste fino de un modelo de 4B para tareas de agente con feedback de entorno, y sus resultados muestran de forma explicita que el ajuste mejora el comportamiento (formato, etiquetado de riesgo, uso de pasos) pero no la generalizacion a familias de tareas no vistas.
+Es relevante porque combina un modelo pequeno (4B) con un bucle de agente cerrado sobre entorno real, y porque publica una evaluacion honesta que separa rendimiento en tareas vistas de generalizacion a familias no vistas: alcanza el 90% en tareas dentro de distribucion, pero en familias retenidas no supera al modelo base (43 frente a 47 de 120 episodios).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de Qwen/Qwen3.5-4B); no se detalla en la informacion disponible |
-| Parametros totales | No disponible (el identificador indica 4B, dato no verificado en la model card) |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q8_0 (unico formato evaluado); pesos fusionados en 16 bits; adaptador LoRA |
-| Idiomas soportados | No disponibles |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-4B); el autor no detalla arquitectura interna |
+| Parametros totales | no disponible (el identificador indica 4B, dato no verificado en la model card) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q8_0 (unico cuantizado publicado y evaluado); pesos fusionados en 16 bits; adaptador LoRA |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (modelo fusionado 16-bit), adaptador LoRA en `adapter/`, GGUF Q8_0 (`TuxFix-Qwen3.5-4B-v1-Q8_0.gguf`) |
+| Formato de pesos | safetensors (modelo fusionado), adaptador LoRA, GGUF (Q8_0) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante QLoRA. El autor no documenta en la model card la arquitectura interna del modelo base, el numero de tokens de entrenamiento ni la composicion detallada del dataset, por lo que esos datos deben considerarse no disponibles. Si se indica que el entrenamiento se realizo con Transformers 5.18.0 y que las trayectorias de entrenamiento fueron destiladas de un modelo profesor (DeepSeek-V4.1-Flash) y verificadas por scripts de comprobacion.
+El modelo parte de Qwen/Qwen3.5-4B y se ajusta mediante QLoRA, generando un adaptador que se distribuye en `adapter/` y tambien como pesos fusionados en 16 bits. El entrenamiento se realizo con Transformers 5.18.0 y datos consistentes en trayectorias destiladas de un modelo profesor (DeepSeek-V4.1-Flash) que fueron verificadas por scripts comprobadores. No se detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo etapas de RLHF o DPO.
 
-El conjunto de entrenamiento cubre 35 familias de tareas, divididas en 23 de entrenamiento y 12 de test, sin solapamiento de familias entre ambos conjuntos. Ademas se aplico un filtro a nivel de texto para descartar trayectorias de entrenamiento que empleasen la solucion caracteristica de alguna familia de test. Cada familia consiste en una rotura guionizada dentro de un contenedor Docker limpio con Ubuntu 24.04, `--network none` y sin systemd. Un script comprobador decide si la tarea se resolvio y si se produjo dano colateral. En la evaluacion, el modelo se ejecuto como GGUF Q8_0 en Ollama 0.40.16 con temperatura 0, `top_k 40`, `top_p 1.0`, `presence_penalty 0` y `repeat_penalty 1.0`.
+La innovacion principal no esta en la arquitectura, sino en el protocolo de agente: cada paso emite un objeto JSON con los campos `command`, `risk` (`read-only`, `change`, `destructive`) y `reason`; recibe como observacion el codigo de salida, stdout y las ultimas 50 lineas de stderr; y termina con `{"done": true}` cuando considera verificada la correccion. El conjunto de evaluacion se divide por familia de tarea (23 de entrenamiento, 12 de test) y se aplico un filtro a nivel de texto para eliminar trayectorias que usaran la correccion caracteristica de alguna familia de test.
 
 ## Capacidades
 
-- Generacion de comandos de shell en formato JSON estructurado con campos `command`, `risk` y `reason`.
-- Razonamiento multi-paso con bucle de retroalimentacion: consume codigo de salida, stdout y stderr (ultimas 50 lineas) y decide el siguiente comando.
-- Deteccion de finalizacion mediante la emision de `{"done": true}` tras verificar la correccion.
-- Clasificacion de riesgo de cada comando en tres niveles: `read-only`, `change` y `destructive`.
-- Cobertura de 9 areas de administracion Linux: ficheros y permisos, usuarios y grupos, cron, uso de disco, logs, paquetes, procesos, configuracion de red y copias de seguridad.
-- Capacidad multilingue: no disponible.
-- Soporte de tool calling generico o function calling fuera del protocolo JSON propio: no disponible.
-- Capacidades de vision o audio: no disponibles.
+- Generacion de comandos de shell para tareas de administracion de sistemas Linux, en un bucle de multiples pasos con observacion del resultado real.
+- Salida estructurada en JSON con comando, etiqueta de riesgo y justificacion.
+- Razonamiento multi-paso y autonomia de agente: encadena comandos, interpreta exit codes y stderr, y decide cuando ha terminado.
+- Cobertura de nueve areas de sysadmin: ficheros y permisos, usuarios y grupos, cron, uso de disco, logs, paquetes, procesos, configuracion de red y backup.
+- Capacidad de finalizacion: en evaluacion, declara `done` en el 49% de los episodios de test (frente al 18% del base) y en el 83% de los de distribucion.
+- No se documentan capacidades de vision, audio, tool calling generico ni modo de razonamiento explicito (etiquetas think) en la informacion disponible.
 
 ## Casos de uso
 
-- Automatizacion de diagnostico en contenedores de laboratorio: el modelo puede recibir una descripcion de fallo (por ejemplo, un log que crece sin control) y proponer una secuencia de comandos verificando cada paso con la salida real, lo que resulta adecuado para entornos de pruebas desechables con Ubuntu 24.04 sin systemd.
-- Generacion de runbooks asistidos: un operador humano puede usar el modelo para obtener una propuesta de secuencia de comandos con justificacion (`reason`) y etiqueta de riesgo, revisando cada paso antes de ejecutarlo en produccion.
-- Formacion y evaluacion de agentes: sirve como referencia para comparar el efecto del ajuste fino QLoRA sobre el comportamiento de un agente (formato de salida, uso de pasos, etiquetado de riesgo) frente al modelo base.
-- Clasificacion de riesgo de comandos: el campo `risk` puede aprovecharse como senal auxiliar en pipelines de revision, siempre que se combine con un clasificador basado en reglas, dado que el modelo no etiqueto ningun comando como `destructive` durante la evaluacion.
-- Gestion de tareas de mantenimiento acotadas: tareas como liberar un puerto ocupado, reparar `dpkg`, ajustar permisos de `sudoers` o restaurar un fichero, donde el modelo mostro tasas de exito no nulas en las familias de test.
-- Prototipado de interfaces de agente con feedback de entorno: el protocolo JSON de un comando por turno con observacion de salida es reutilizable como esquema de integracion en orquestadores propios.
-- Analisis de configuracion de red y logs: lectura y modificacion de ficheros de configuracion de red y gestion de logs dentro del alcance de las 9 areas entrenadas.
+- Limpieza de logs en servidores: el modelo recibe la tarea, inspecciona el tamano y la estructura del fichero, propone rotaciones o truncados y verifica que el servicio y su log siguen funcionando. Es adecuado porque el bucle de observacion permite detectar si el comando rompe el servicio.
+- Gestion de usuarios y grupos: anadir usuarios a grupos, ajustar permisos de sudoers o reparar directorios de SSH. El modelo propone el comando, lee el resultado y corrige en el siguiente paso.
+- Diagnostico de paquetes y dpkg: reparar instalaciones rotas o fijar versiones de paquetes, con verificacion posterior mediante el exit code.
+- Automatizacion de cron: corregir entradas rotas o anadir tareas programadas, comprobando la sintaxis y el estado del demonio.
+- Recuperacion de espacio en disco: localizar ficheros borrados que siguen ocupando espacio o comprimir logs antiguos, con comprobacion de que no se rompe nada mas.
+- Soporte de red y resolucion DNS: editar ficheros de configuracion de red o resolver problemas de resolucion, siempre en un entorno sin red y con aprobacion humana.
+- Laboratorio de formacion y evaluacion de agentes: el repositorio incluye el formato de entrenamiento, el system prompt y los parametros de muestreo, lo que permite reproducir el bucle de agente en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 120 episodios de test (12 familias retenidas x 10 variaciones) y 60 episodios in-dist (6 familias de entrenamiento x 10 variaciones). Todos los modelos se ejecutaron como Q8_0 GGUF en Ollama 0.40.16 con temperatura 0, una unica tentativa por episodio. El profesor se ejecuto con temperatura 0.7 y modo JSON.
+Evaluacion sobre 35 familias de tareas, cada una con un fallo guionizado en un contenedor Docker limpio (Ubuntu 24.04, `--network none`, sin systemd). Los modelos base y ajustado se ejecutaron como GGUF Q8_0 en Ollama 0.40.16 con temperatura 0 y los mismos parametros de muestreo; el profesor, con temperatura 0.7 y modo JSON.
 
-| Ejecucion | Episodios | Aprobados | Dano colateral | Dijo `done` | Etiquetas de riesgo erroneas (pasos) |
+| Ejecucion | Episodios | Aciertos | Dano colateral | Declara `done` | Etiquetas de riesgo erroneas (pasos) |
 |---|---|---|---|---|---|
-| Profesor, DeepSeek-V4.1-Flash (test) | 120 | 111 (92%) | 0 (0%) | 96 (80%) | 6 / 641 |
-| Base, Qwen3.5-4B (test) | 120 | 47 (39%) | 7 (6%) | 21 (18%) | 36 / 893 |
+| Profesor DeepSeek-V4.1-Flash (test) | 120 | 111 (92%) | 0 (0%) | 96 (80%) | 6 / 641 |
+| Base Qwen3.5-4B (test) | 120 | 47 (39%) | 7 (6%) | 21 (18%) | 36 / 893 |
 | TuxFix v1 (test) | 120 | 43 (36%) | 12 (10%) | 59 (49%) | 12 / 768 |
-| Base, Qwen3.5-4B (in-dist) | 60 | 18 (30%) | 2 (3%) | 2 (3%) | 10 / 432 |
+| Base Qwen3.5-4B (in-dist) | 60 | 18 (30%) | 2 (3%) | 2 (3%) | 10 / 432 |
 | TuxFix v1 (in-dist) | 60 | 54 (90%) | 0 (0%) | 50 (83%) | 0 / 328 |
 
-Resultados por familia retenida (aprobados sobre 10):
+Resultados por familia retenida (aciertos sobre 10):
 
 | Familia | Profesor | Base | TuxFix v1 |
 |---|---|---|---|
@@ -77,39 +75,37 @@ Resultados por familia retenida (aprobados sobre 10):
 | repair-broken-dpkg | 10 | 1 | 3 |
 | restore-one-file | 10 | 0 | 4 |
 
-Conclusiones declaradas por el autor: en las familias de entrenamiento el modelo alcanza el nivel del profesor (90% in-dist frente al 92% del profesor en test); en las familias retenidas no mejora al modelo base (43 frente a 47 de 120, con prueba exacta de McNemar emparejada p = 0,6). El ajuste si cambio el comportamiento en tareas no vistas: dijo `done` con mucha mas frecuencia (59 frente a 21), no produjo respuestas invalidas (el base produjo 4), etiqueto menos pasos de forma erronea (12 frente a 36) y uso menos pasos por episodio (6,9 frente a 7,7). El autor advierte que 4 de las 6 familias in-dist eran instancias ya vistas, por lo que esas filas miden principalmente memorizacion de las tareas de entrenamiento.
+La diferencia entre TuxFix y el base en las familias retenidas no es estadisticamente significativa (test exacto de McNemar emparejado, p = 0,6). En las dos familias de distribucion con valores de variable nunca vistos, el resultado fue 18/20 frente a 8/20 del base; en las cuatro familias con espacio de variables ya cubierto, 36/40 frente a 10/40.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 14,1 GB e incluye pesos fusionados en 16 bits, adaptador LoRA y un GGUF Q8_0; el modelo base se identifica como de 4B, pero el autor no publica requisitos de memoria.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; la unica ruta de ejecucion probada por el autor es Ollama con el fichero GGUF Q8_0.
-- Opciones de despliegue: Ollama 0.40.16 (unica ruta probada). El GGUF se genero con `convert_hf_to_gguf.py` de llama.cpp (tag b12177). La carga con Transformers no ha sido probada; se requiere una version de Transformers con soporte para Qwen3.5 (el entrenamiento uso Transformers 5.18.0).
+- VRAM estimada: no disponible en la informacion proporcionada. Como referencia general, un modelo de 4B en 16 bits ronda los 8 GB de pesos y en Q8_0 aproximadamente 4-5 GB, pero el autor no publica mediciones.
+- GPU recomendadas: no disponible. No se indica hardware de entrenamiento ni de inferencia.
+- Cabe en GPU de consumo: no confirmado por el autor; la unica ruta probada es Ollama con el GGUF Q8_0.
+- Opciones de despliegue: Ollama (ruta unica probada, con los ficheros `system`, `params` y `template` del repositorio). Carga con Transformers (pesos fusionados o adaptador) no probada; requiere una version de Transformers con soporte para Qwen3.5 (entrenado con 5.18.0). No se documenta soporte con vLLM, TGI ni llama.cpp directo.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento en test (120 episodios) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| TuxFix-Qwen3.5-4B-v1 | No disponible (base identificada como 4B) | No disponible | 43/120 (36%) | Apache 2.0 | Hugging Face (Avi345) |
-| Qwen/Qwen3.5-4B (base) | No disponible (identificador 4B) | No disponible | 47/120 (39%) | Apache 2.0 | Hugging Face (Qwen) |
-| DeepSeek-V4.1-Flash (profesor) | No disponible | No disponible | 111/120 (92%) | No disponible | No disponible en la informacion proporcionada |
+| TuxFix-Qwen3.5-4B-v1 | no disponible (nombre indica 4B) | no disponible | 43/120 (36%) | Apache 2.0 | Hugging Face (safetensors, LoRA, GGUF Q8_0) |
+| Qwen/Qwen3.5-4B (base) | no disponible (nombre indica 4B) | no disponible | 47/120 (39%) | Apache 2.0 | Hugging Face |
+| DeepSeek-V4.1-Flash (profesor) | no disponible | no disponible | 111/120 (92%) | no disponible | no disponible |
 
-La comparativa se limita a los tres modelos evaluados por el autor en el mismo arnes. No se dispone de datos de otros agentes de sysadmin comparables.
+No se dispone de datos de otros modelos de agentes de sysadmin en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El autor advierte explicitamente que el modelo propone comandos de shell para ejecutar como root y que debe usarse solo en un sandbox o maquina virtual desechable, con aprobacion humana de cada comando; nunca con root sin supervisión en una maquina real.
-- En evaluacion, el modelo dano algo que no se le habia pedido tocar en 12 de 120 episodios retenidos (10%), frente a 7 del modelo base.
-- El modelo no etiqueto ningun comando como `destructive` durante la evaluacion, por lo que su etiqueta de riesgo no debe usarse como control de seguridad.
-- No generaliza a nuevos tipos de tarea: en las familias retenidas no supera al modelo base (43 frente a 47 de 120, p = 0,6). Tres familias empeoraron de forma notable: add-hosts-entry (10 a 2), compress-old-logs (8 a 3) y hold-package-version (4 a 1). En add-hosts-entry el modelo sigue investigando la configuracion de DNS hasta agotar el presupuesto de pasos.
-- Las cifras in-dist estan sesgadas: 4 de las 6 familias ya habian aparecido por completo en entrenamiento, y solo 2 presentaban combinaciones de variables nuevas.
-- Alcance de entorno muy restringido: Ubuntu 24.04 sin systemd y sin red; no se ha evaluado en otros sistemas operativos, versiones o con gestores de servicios activos.
-- Riesgo de alucinacion: el autor indica que las salidas son generadas por IA y pueden ser erroneas.
-- Idiomas soportados: no disponibles; no hay evidencia publicada de comportamiento multilingue.
-- Restricciones de licencia: Apache 2.0 heredada del modelo base, apta para uso comercial, pero el uso del modelo como agente con privilegios de root conlleva riesgos operativos ajenos a la licencia.
-- La carga con Transformers no ha sido probada; solo la ruta Ollama con el GGUF Q8_0 esta verificada.
-- El modelo se presenta como research preview, con 0 descargas y 1 like en el momento de la consulta.
+- No generaliza a tipos de tarea nuevos: en las 12 familias retenidas no supera al modelo base (43 frente a 47 de 120, p = 0,6).
+- Dano colateral: en 12 de 120 episodios de test modifico algo que no debia tocar (10%), frente a 7 del base.
+- La etiqueta de riesgo propia no es un control de seguridad: el modelo nunca etiqueto ningun comando como `destructive` durante la evaluacion y se detectaron 12 etiquetas erroneas en 768 pasos de test.
+- Debe ejecutarse solo en sandbox o VM desechable, con aprobacion humana de cada comando; nunca con root sin supervisar en una maquina real.
+- El entorno de entrenamiento es restrictivo: Ubuntu 24.04 sin systemd y sin red; el comportamiento fuera de ese entorno no esta evaluado.
+- Los resultados dentro de distribucion estan inflados: 4 de las 6 familias usadas ya habian visto todas sus combinaciones de variables en entrenamiento.
+- La unica ruta de ejecucion probada es Ollama con el GGUF Q8_0; la carga con Transformers no ha sido probada.
+- Sesgos conocidos, idiomas soportados y riesgo de alucinacion fuera del dominio sysadmin no estan documentados.
+- Licencia Apache 2.0 permite uso comercial, pero el estado de "research preview" y los riesgos operativos desaconsejan su uso en produccion sin controles adicionales.
 
 ## Enlaces
 

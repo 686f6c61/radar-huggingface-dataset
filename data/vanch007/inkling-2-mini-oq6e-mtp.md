@@ -2,99 +2,103 @@
 
 ## Resumen
 
-Inkling-2-Mini-oQ6e-mtp es una cuantizacion de precision mixta del modelo thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo mezcla de expertos (MoE) con bucles de iteracion interna, desarrollado originalmente por Thinking Machines y cuantizado por el usuario vanch007 mediante la herramienta oQ (oMLX v0.8.1). El checkpoint conserva el codigo de lenguaje, el codificador de vision y el borrador de decodificacion especulativa DSpark original, lo que permite ejecutar decodificacion especulativa acelerada en hardware Apple Silicon.
+Inkling-2-Mini-oQ6e-mtp es una cuantizacion mixta en formato MLX del modelo thinkingmachines/Inkling-2-Mini, un modelo multimodal de tipo mixture-of-experts con bucle interno ("looped MoE") desarrollado por Thinking Machines. El checkpoint ha sido producido por el usuario vanch007 mediante la herramienta oQ (oMLX v0.8.1) con calibracion por imatrix (128 muestras x 512 tokens) y esta pensado para ejecucion local en Apple Silicon.
 
-El modelo base cuenta con 26.400 millones de parametros totales, de los cuales solo 3.400 millones estan activos en cada paso (5.400 millones efectivos considerando las tres pasadas del bucle intermedio). La cuantizacion mantiene un promedio de 5,352 bits por peso para el modelo de lenguaje y el codificador de vision, y 5,477 bits por peso incluyendo el borrador DSpark, lo que reduce el peso en disco a aproximadamente 17,9 GB.
+El modelo base tiene 26.4B parametros totales y 3.4B activos (5.4B activos efectivos a lo largo de las 3 pasadas de su bucle intermedio). Esta version cuantizada conserva un promedio efectivo de 5.352 bits por peso en el modelo de lenguaje y el codificador de vision, e incluye el borrador de decodificacion especulativa DSpark original en `mtp.safetensors` para el modo Lightning MTP de oMLX.
 
-Su relevancia radica en que permite ejecutar un modelo MoE multimodal de 26B en un unico equipo con Apple Silicon y 128 GB de memoria unificada, con un rendimiento medido de 24,6 a 27,0 tokens por segundo en decodificacion de un solo flujo y un consumo de memoria de 19,18 GiB a 1K de contexto y 23,22 GiB a 16K. La licencia Apache 2.0 facilita su uso comercial sin restricciones adicionales.
+Su relevancia radica en que permite ejecutar un modelo MoE multimodal de 26B en hardware de consumo Apple con un uso de memoria de entre 19 y 23 GiB segun el contexto, manteniendo una precision razonable gracias a la cuantizacion mixta por capas y a la preservacion de los expertos enrutados en su formato NVFP4 original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE multimodal con bucle intermedio (looped MoE) y decodificacion especulativa DSpark MTP |
-| Parametros totales | 26.388.646.400 (26,4B) en el modelo de lenguaje; 27.024B incluyendo vision y borrador DSpark |
-| Parametros activos | 3,4B por paso; 5,4B efectivos en las 3 pasadas del bucle intermedio |
-| Longitud de contexto | no disponible (evaluado hasta 16K en la model card) |
-| Tipos de cuantizacion | Precision mixta oQ6e: NVFP4 grupo 16, affine 6-bit grupo 64, affine 8-bit grupo 64, BF16 y FP32; promedio 5,352 bits/peso |
-| Idiomas soportados | no disponible |
+| Arquitectura | MoE multimodal con bucle interno (looped MoE), codificador de vision y borrador especulativo DSpark (MTP) |
+| Parametros totales | 26.4B en el modelo base; 27.024B logicos en el checkpoint cuantizado (incluye vision y borrador) |
+| Parametros activos | 3.4B activos; 5.4B activos efectivos con el bucle de 3 pasadas |
+| Longitud de contexto | No disponible (se han medido 1K y 16K en las pruebas de memoria) |
+| Tipos de cuantizacion | Mixta: NVFP4 grupo 16, affine 6-bit grupo 64, affine 8-bit grupo 64, BF16 y FP32 (promedio 5.352 bits/peso) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con `mtp.safetensors` para el borrador DSpark |
+| Formato de pesos | safetensors (formato MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE multimodal con un mecanismo de bucle intermedio: las capas centrales se ejecutan en tres pasadas sucesivas, lo que eleva los parametros activos efectivos de 3,4B a 5,4B. La cuantizacion oQ6e preserva los expertos enrutados de las capas 0 a 19 en su formato original NVFP4 (grupo 16), convierte los expertos MXFP8 de las capas 20 a 23 a affine 6-bit (grupo 64) y eleva 58 tensores sensibles (embeddings, cabeza de vocabulario y proyecciones clave de atencion) a affine 8-bit (grupo 64) mediante calibracion imatrix oQe con 128 muestras de 512 tokens. El codificador de vision y el borrador DSpark se mantienen en BF16, mientras que el router y los controladores del bucle permanecen en FP32.
+El modelo base es un mixture-of-experts multimodal con un mecanismo de bucle intermedio ("inkling2_loop") que repite un bloque de capas tres veces, de modo que, aunque solo 3.4B parametros estan activos por token, el computo efectivo equivale a 5.4B parametros activos. Incluye un codificador de vision (0.318B parametros logicos) y un borrador de decodificacion especulativa DSpark (0.318B parametros) empaquetado en `mtp.safetensors` para acelerar la generacion mediante MTP (multi-token prediction).
 
-La distribucion de almacenamiento resultante es: 20,384B de pesos en NVFP4 (76,327% del total, 10,679 GiB), 4,077B en affine 6-bit (15,265%, 3,085 GiB), 1,572B en affine 8-bit (5,887%, 1,556 GiB), 0,637B en BF16 (2,387%, 1,187 GiB) y 0,036B en FP32 (0,133%, 0,133 GiB). El checkpoint incluye el borrador de decodificacion especulativa DSpark en `mtp.safetensors`, que habilita el modo Lightning MTP de oMLX. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el proceso de alineacion (RLHF/DPO) del modelo base.
+La cuantizacion aplicada por vanch007 mantiene los expertos enrutados de las capas 0 a 19 en su formato NVFP4 original (20.384B parametros logicos, 76.3% del total), convierte los expertos MXFP8 de las capas 20 a 23 a affine 6-bit (4.077B parametros), y promueve 58 tensores sensibles no expertos (embeddings, cabeza de vocabulario y proyecciones clave de atencion) a affine 8-bit (1.572B parametros). El codificador de vision y el borrador DSpark se mantienen en BF16, mientras que el router y los controladores del bucle permanecen en FP32. El repositorio ocupa 17.9 GB y requiere oMLX 0.8.1 o superior.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multimodal (entrada de imagen y texto).
-- Procesamiento de imagenes mediante codificador de vision dedicado de 0,318B de parametros.
-- Razonamiento multi-paso gracias al bucle intermedio de tres pasadas.
-- Decodificacion especulativa mediante el borrador DSpark MTP integrado, que acelera la generacion en oMLX.
-- Capacidades matematicas y de sentido comun evaluadas en los benchmarks ARC-C, CMMLU, GSM8K, MMLU-Pro y TruthfulQA.
+- Generacion de texto conversacional en modo multimodal (entrada de imagen y texto, salida de texto).
+- Razonamiento y resolucion de problemas, evaluado en la suite de 210 preguntas con ARC-C, CMMLU, GSM8K, MMLU-Pro y TruthfulQA.
+- Procesamiento de imagenes mediante el codificador de vision integrado.
+- Decodificacion especulativa acelerada mediante el borrador DSpark (MTP) incluido en el checkpoint.
+- Razonamiento en multiples pasos gracias al bucle interno de 3 pasadas.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 - Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada (CMMLU sugiere evaluacion en chino, pero no se confirma el conjunto de idiomas).
-- Modo thinking explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal local en Apple Silicon: el checkpoint cabe en un Mac con 128 GB de memoria unificada y permite conversaciones imagen-texto sin conexion, con un consumo de 19,18 GiB a 1K de contexto y 23,22 GiB a 16K.
-- Analisis de documentos con imagenes: el codificador de vision integrado permite extraer informacion de capturas, diagramas o formularios y razonar sobre ella en texto, aprovechando el bucle de tres pasadas para tareas de varios pasos.
-- Prototipado de agentes conversacionales: la ventana de contexto evaluada hasta 16K y la decodificacion especulativa DSpark permiten mantener dialogos multi-turno con latencia aceptable (24,6-27,0 tok/s) en un equipo de sobremesa.
-- Evaluacion de modelos MoE en entornos de investigacion: la precision mixta documentada (NVFP4, affine 6-bit, affine 8-bit, BF16, FP32 por componente) permite estudiar el impacto de la cuantizacion selectiva en calidad y velocidad sin necesidad de GPUs de datacenter.
-- Generacion de codigo asistida: el modelo base incluye capacidades de razonamiento y matematicas (evaluadas en GSM8K y MMLU-Pro), adecuadas para autocompletado y explicacion de fragmentos en entornos de desarrollo locales.
-- Despliegue en pipelines de CI/CD para pruebas de regresion multimodal: al ser un checkpoint MLX ligero (17,9 GB), se puede integrar en flujos automatizados de validacion de modelos sobre hardware Apple.
-- Educacion y tutoria interactiva: la combinacion de vision y razonamiento permite responder preguntas sobre imagenes de libros de texto o pizarras con contexto de hasta 16K tokens.
+- Inferencia local en Apple Silicon: el checkpoint esta disenado para ejecutarse en Macs con chip Apple (probado en M3 Max de 128 GB) mediante oMLX 0.8.1, ocupando entre 19.18 y 23.22 GiB de memoria segun el contexto, lo que permite disponer de un modelo de 26B en un portatil o sobremesa de consumo.
+- Asistente multimodal de escritorio: al aceptar entrada de imagen y texto, puede usarse como asistente local que responde preguntas sobre capturas de pantalla, documentos escaneados o fotografias sin enviar datos a la nube.
+- Generacion de texto conversacional de baja latencia: con 24.6 tok/s en decodificacion a contexto 1024 y 27.0 tok/s a 4096 (con DSpark MTP activado), es adecuado para chat interactivo local en un unico flujo.
+- Evaluacion comparativa de cuantizaciones: la distribucion de bits documentada por capa y tipo de tensor permite a investigadores medir el impacto de la cuantizacion mixta frente al modelo base en tareas de razonamiento (ARC-C, GSM8K, MMLU-Pro).
+- Prototipado de pipelines de vision-lenguaje: util para desarrolladores que quieran probar arquitecturas looped MoE multimodales en local antes de desplegar en infraestructura mayor.
+- Investigacion sobre decodificacion especulativa: el borrador DSpark incluido permite estudiar el efecto de MTP en throughput y latencia en hardware Apple.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse completamente en local con licencia Apache 2.0, encaja en escenarios donde no se permite enviar datos a servicios externos.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Resultado |
-|---|---|
-| Suite de inteligencia de 210 preguntas (ARC-C, CMMLU, GSM8K, MMLU-Pro, TruthfulQA) | 168/210 (80,00%) |
-| Memoria pico a 1K de contexto | 19,18 GiB |
-| Memoria pico a 16K de contexto | 23,22 GiB |
-| Decodificacion pp1024 (un solo flujo) | 24,6 tok/s |
-| Decodificacion pp4096 (un solo flujo) | 27,0 tok/s |
+Evaluacion realizada en Apple M3 Max de 128 GB con oMLX 0.8.1 y DSpark MTP activado:
 
-Medido en Apple M3 Max de 128 GB con oMLX 0.8.1 y DSpark MTP activado. No se han publicado resultados desglosados por benchmark individual ni comparaciones con otros modelos en la informacion disponible.
+| Metrica | Resultado |
+|---|---|
+| Suite de inteligencia de 210 preguntas (ARC-C, CMMLU, GSM8K, MMLU-Pro, TruthfulQA) | 168/210 (80.00%) |
+| Memoria pico a contexto 1K | 19.18 GiB |
+| Memoria pico a contexto 16K | 23.22 GiB |
+| Decodificacion en un flujo, pp1024 | 24.6 tok/s |
+| Decodificacion en un flujo, pp4096 | 27.0 tok/s |
+
+No se han publicado resultados desglosados por benchmark ni comparaciones con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 19,18 GiB a 1K de contexto y 23,22 GiB a 16K de contexto (memoria pico medida).
-- Tamano en disco: 17,9 GB de repositorio; 18,502 GB de pesos totales (17,232 GiB).
-- GPU recomendadas: Apple Silicon con memoria unificada de al menos 32 GB (para contexto corto) y 48 GB o mas para contexto de 16K; el benchmark oficial se realizo en un M3 Max de 128 GB.
-- Compatibilidad con GPU consumer NVIDIA: no disponible; el checkpoint esta en formato MLX y requiere oMLX 0.8.1 o superior.
-- Opciones de despliegue: oMLX 0.8.1 o posterior con soporte Lightning MTP; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 24,6 tok/s a pp1024 y 27,0 tok/s a pp4096 en decodificacion de un solo flujo con DSpark MTP activado.
+- Memoria estimada: 19.18 GiB de pico con contexto de 1K y 23.22 GiB con contexto de 16K, medidos en Apple M3 Max de 128 GB.
+- GPU recomendadas: Apple Silicon con al menos 32 GB de memoria unificada (para contexto corto) y 48 GB o mas para contextos largos; probado en M3 Max de 128 GB.
+- Compatibilidad con GPU de consumo: si, en chips Apple Silicon con memoria unificada suficiente; no hay datos sobre GPUs NVIDIA o AMD en la informacion disponible.
+- Opciones de despliegue: exclusivamente oMLX 0.8.1 o superior (formato MLX). No se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 24.6 tok/s (pp1024) y 27.0 tok/s (pp4096) en decodificacion de un solo flujo con DSpark MTP activado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Inkling-2-Mini-oQ6e-mtp (este) | 26,4B (27,0B con vision y DSpark) | 3,4B (5,4B efectivos) | no disponible (evaluado a 16K) | Apache 2.0 | safetensors MLX |
-| thinkingmachines/Inkling-2-Mini (base) | 26,4B | 3,4B (5,4B efectivos) | no disponible | Apache 2.0 | no disponible |
-| Alternativas de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Inkling-2-Mini-oQ6e-mtp (esta ficha) | 26.4B totales / 3.4B activos (5.4B efectivos) | No disponible | 168/210 (80.00%) en suite propia | Apache 2.0 | Hugging Face, formato MLX |
+| thinkingmachines/Inkling-2-Mini (modelo base) | 26.4B totales / 3.4B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Otras alternativas MoE multimodales | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de informacion sobre otros modelos comparables de la misma categoria en la documentacion proporcionada.
+No se dispone de datos de benchmarks de modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Requiere oMLX 0.8.1 o superior; no es compatible con otros runtimes de inferencia como llama.cpp, vLLM u Ollama segun la informacion disponible.
-- Dependencia de hardware Apple Silicon: el formato MLX limita el despliegue a equipos con memoria unificada de Apple.
-- La cuantizacion de precision mixta puede introducir degradacion en tareas sensibles; los expertos de las capas 0 a 19 se mantienen en NVFP4, lo que puede afectar a la fidelidad en dominios especializados.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la model card; el resultado de TruthfulQA dentro de la suite agregada (80,00% global) no se desglosa.
-- Idiomas soportados: no disponible; la presencia de CMMLU sugiere evaluacion en chino, pero no se confirma la cobertura multilingue.
-- Longitud de contexto maxima: no disponible; las mediciones solo llegan a 16K.
-- Uso comercial: permitido bajo Apache 2.0, incluyendo modificacion y redistribucion, con las obligaciones habituales de atribucion y aviso de licencia.
-- El modelo tiene 0 likes y 156 descargas en el momento de la consulta, lo que indica una validacion comunitaria limitada.
+- Dependencia de oMLX: el checkpoint requiere oMLX 0.8.1 o superior y no es compatible con otros runtimes (vLLM, llama.cpp, Ollama) en su formato actual.
+- Restriccion de plataforma: el formato MLX esta orientado a Apple Silicon, por lo que no puede desplegarse en GPUs NVIDIA o AMD sin reconversion.
+- Cuantizacion agresiva: el promedio de 5.352 bits/peso implica perdida de precision respecto al modelo base; no se han publicado comparativas directas de rendimiento entre ambos.
+- Riesgo de alucinacion: no se dispone de datos especificos sobre tasas de alucinacion, aunque la evaluacion incluye TruthfulQA dentro de la suite agregada.
+- Idiomas: no se especifica que idiomas soporta el modelo.
+- Contexto: no se documenta la longitud maxima de contexto; las pruebas solo cubren hasta 16K.
+- Licencia: Apache 2.0, permisiva para uso comercial, pero sujeta a las condiciones de la licencia del modelo base.
+- Recuento de parametros: el autor advierte que el recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- Uso en produccion: el checkpoint tiene un uso muy limitado (322 descargas, 1 like) y no cuenta con validacion de terceros.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanch007/Inkling-2-Mini-oQ6e-mtp
 - Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
-- Herramienta de cuantizacion oQ (oMLX): https://github.com/jundot/omlx
+- Herramienta oQ (oMLX): https://github.com/jundot/omlx
 - Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- X (Twitter) del autor: https://x.com/vanchYe
+- Perfil del autor en Hugging Face: https://huggingface.co/vanch007

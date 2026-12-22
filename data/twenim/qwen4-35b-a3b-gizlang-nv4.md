@@ -2,108 +2,103 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Gizlang-NV4 es un empaquetado cuantizado del modelo Qwen4-35B-A3B (35.000 millones de parametros totales, 3.000 millones activos por token) publicado por el usuario twenim en Hugging Face, con el modelo base Qwen/Qwen4-35B-A3B de Alibaba. Se distribuye en el formato propietario gizstack, orientado al motor de inferencia GizStack (construido sobre la herramienta de codigo abierto Gizlang), y no es un checkpoint estandar NVFP4, FP8 ni GGUF: ni vLLM, ni Transformers, ni llama.cpp pueden cargarlo directamente.
+Qwen4-35B-A3B-Gizlang-NV4 es un paquete multimodal preconvertido del modelo Qwen/Qwen4-35B-A3B (35B parametros totales, 3B activos en arquitectura MoE) que incluye torre de vision nativa y dos drafters de decodificacion especulativa sin perdida (DFlash-2 y MTP nativo de Qwen4). Lo publica el usuario twenim en Hugging Face con licencia Apache-2.0, y su proposito es ofrecer una distribucion lista para servir en el runtime Vok, con variantes cuantizadas en FP4, codebook de 3 bits y FP8.
 
-El paquete ofrece tres variantes en ramas distintas del repositorio: `fp4` (34,15 GB, para GPUs de 16-32 GB o superiores), `cb3` (20,3 GB, cuantizacion de 3 bits con codebooks para GPUs de 12-16 GB) y `fp8` (49,79 GB, para GPUs de 48-96 GB). Incluye dos drafters de decodificacion especulativa sin perdida (DFlash 2 de 396 MB y MTP nativo de Qwen4 de 503 MB), soporte multimodal de imagen y video, y endpoints compatibles con OpenAI, Anthropic y MCP.
+El modelo resuelve el problema de desplegar un MoE multimodal de 35B en hardware de consumo: la rama fp4 ocupa 34,15 GB y puede ejecutarse con 8-32 GB de VRAM, mientras que la rama cb3 baja a 20,3 GB para equipos con 12-16 GB de VRAM. Incluye soporte de tool calling, MCP, endpoints compatibles con OpenAI y Anthropic, y un script-guard activado por defecto para evitar fugas de caracteres chinos entre sistemas de escritura.
 
-Su relevancia radica en que permite ejecutar un modelo MoE de 35B con solo 3B activos en hardware de consumo (desde una GPU de portatil de 8 GB hasta una RTX 5090), con velocidades declaradas de 114,5 tok/s en un portatil de 8 GB y 439,1 tok/s en una RTX 5090 en solitario, ademas de una proteccion integrada contra fugas de caracteres chinos en la salida.
+Es relevante ahora porque combina un MoE de gran tamano con vision, decodificacion especulativa integrada y cuantizacion agresiva en un unico paquete, algo poco comun en el ecosistema open source. La contrapartida principal es que el formato de pesos propietario (Vok safetensors con `quant_method: gizstack`) no es cargable directamente por transformers, vLLM, SGLang ni llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) tipo transformer, segun los tags `qwen4_moe` y `moe`; detalles de capas no disponibles |
-| Parametros totales | 35B (35.000 millones) |
-| Parametros activos | 3B (3.000 millones) por token |
-| Longitud de contexto | Hasta 262K tokens en H100 (mencionado en la model card); 77K con NIAH en cache caliente; no se especifica la ventana nominal exacta |
-| Tipos de cuantizacion | FP4 (E2M1 con escalas de bloque E4M3), 3 bits con codebooks (`cb3`), FP8 E4M3 (`fp8`), KV en 16/8/4/2/nv4 bits, n-gramas Q4_0 y Q2_0 |
-| Idiomas soportados | Ingles, chino, coreano, japones y multilingue (segun metadatos de la model card) |
-| Licencia | Apache-2.0 para los pesos; la herramienta `giz` es Apache-2.0; `@giz/llm` es un binario cerrado gratuito bajo GizStack Inference Free License |
-| Formato de pesos | gizstack safetensors (`quant_method: gizstack`), con ramas `fp4`, `cb3` y `fp8`; no compatible con GGUF, safetensors estandar de Transformers ni NVFP4 convencional |
+| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision nativa |
+| Parametros totales | 35B (segun nombre y model card) |
+| Parametros activos | 3B (MoE) |
+| Longitud de contexto | No disponible de forma explicita; los ejemplos de despliegue usan `--context 8192` |
+| Tipos de cuantizacion | FP4 (E2M1 con escalas de bloque E4M3), codebook 3 bits (cb3), FP8 E4M3; n-grams Q4_0 y Q2_0 |
+| Idiomas soportados | en, zh, ko, ja, multilingual |
+| Licencia | Apache-2.0 |
+| Formato de pesos | Safetensors en layout Vok (`quant_method: gizstack`); no cargable por transformers, vLLM, SGLang ni llama.cpp |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 35.000 millones de parametros totales y 3.000 millones activos por token, lo que reduce el coste computacional por token a la vez que mantiene la capacidad de un modelo de 35B. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO; estos datos figuran como no disponibles.
+La arquitectura es un transformer de tipo mixture-of-experts con 35B parametros totales y 3B activos por token, al que se anade una torre de vision nativa (`visual.safetensors`, 893 MB, cargada bajo demanda y omitible con `--no-vision`). El paquete integra dos drafters para decodificacion especulativa: DFlash-2 (396 MB, por defecto) y el MTP nativo de Qwen4 (503 MB, seleccionable con `--draft mtp`). Solo el drafter seleccionado se carga en VRAM.
 
-La innovacion principal del paquete gizstack es el formato de cuantizacion propio: FP4 con valores E2M1 y escalas de bloque E4M3 en un orden de carriles especifico, con una escala por fila. Ademas, el paquete incluye dos drafters de decodificacion especulativa sin perdida (DFlash 2 y el MTP nativo de Qwen4), decodificacion autoregresiva pura como opcion (`--drafts 0`), un pool de KV compartido con reutilizacion de cache de prefijo en RAM y disco, y una funcion `--script-guard` activada por defecto que reduce las fugas de caracteres chinos en la salida (de 6/11 a 0/11 en las pruebas reportadas) sin coste de velocidad. El paquete tambien incluye `visual.safetensors` para entradas de imagen y video multiparte.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. La innovacion tecnica destacable del paquete es la cuantizacion en tres variantes (FP4 con escalas de bloque, codebook de 3 bits para expertos y FP8) combinada con n-grams cuantizados (Q4_0 de 11,52 GB en fp4/fp8, Q2_0 de 6,4 GB en cb3), ademas del `--script-guard` activado por defecto para bloquear fugas de caracteres chinos entre sistemas de escritura.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento conversacional multi-turno.
-- Capacidades multimodales de vision: entrada de imagenes y video multifotograma bajo demanda (pipeline `image-text-to-text`).
-- Soporte de tool calling y function calling.
-- Soporte de agentes y razonamiento multi-paso, con endpoints compatibles con OpenAI, Anthropic (Claude Code) y MCP.
-- Capacidades multilingues en ingles, chino, coreano y japones.
-- Modo de pensamiento (etiquetas think) preservado por el script-guard.
-- Informe de capacidades via `/v1/models` y monitorizacion local en `/monitor`.
-- Decodificacion especulativa con DFlash 2 o MTP nativo, seleccionable en tiempo de ejecucion.
+- Generacion de texto conversacional y multimodal (image-text-to-text).
+- Razonamiento y matematicas (capacidades heredadas del modelo base Qwen4-35B-A3B; sin benchmarks publicados en la informacion disponible).
+- Generacion de codigo y soporte de tool calling / function calling.
+- Soporte de agentes y razonamiento multi-paso mediante MCP (`/mcp`) y endpoints compatibles con OpenAI (`/v1/chat/completions`, `/v1/responses`, `/v1/completions`) y Anthropic (`/v1/messages`).
+- Capacidades multilingues en ingles, chino, coreano, japones y otros idiomas.
+- Vision nativa: procesamiento de imagenes junto con texto.
+- Decodificacion especulativa con DFlash-2 o MTP nativo, seleccionable en tiempo de ejecucion.
+- Gestion de VRAM mediante `/v1/sleep` y `/v1/wake` en Linux CUDA, y `/api/models/unload` en cualquier sistema operativo.
+- Script-guard para evitar mezcla de caracteres entre sistemas de escritura.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto largo (hasta 77K tokens en cache caliente con NIAH en 251 ms) y soporta endpoints compatibles con OpenAI, lo que facilita integrarlo en backends existentes sin reescribir la capa de API.
-- Asistentes de programacion en local: con tool calling, endpoints compatibles con Claude Code y MCP, y decodificacion especulativa que multiplica el throughput, es adecuado para flujos de edicion de codigo asistida ejecutados en la propia maquina del desarrollador.
-- Analisis de imagenes y video en el borde: el soporte de vision y video multifotograma permite clasificar, describir o extraer informacion de fotogramas en un portatil con GPU de 8 GB usando la rama `cb3` (20,3 GB).
-- Despliegue en hardware de consumo para prototipado: la rama `fp4` (34,15 GB) cabe en una RTX 5090 de 32 GB con preset `--slots 64 --kv 8`, y la rama `cb3` en GPUs de 12-16 GB, lo que permite iterar sobre prompts y agentes sin alquilar infraestructura.
-- Generacion multilingue para mercados asiaticos: el soporte de chino, coreano y japones, junto con el script-guard que evita mezclas de escrituras, lo hace util para contenido en esos idiomas.
-- Servicio de inferencia multi-cliente: con 32 slots de concurrencia y 9.170 tok/s agregados en una RTX 5090, es viable para servir a un equipo pequeno desde una sola GPU.
-- Agentes autonomos con herramientas: la combinacion de MCP, tool calling y razonamiento multi-paso permite construir agentes que consultan APIs externas y ejecutan tareas encadenadas.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con contexto configurable (por ejemplo 8192 tokens en equipos de 8 GB) y puede servir multiples slots concurrentes (hasta 64 en una RTX 5090), lo que permite atender varias sesiones simultaneas en una sola GPU.
+- Generacion de codigo en produccion: al soportar tool calling y exponer una API compatible con OpenAI, puede integrarse en pipelines de CI/CD o en asistentes de codigo que invocan herramientas externas mediante function calling.
+- Asistentes con vision para soporte tecnico: la torre de vision nativa permite analizar capturas de pantalla, diagramas o fotos de producto y responder en texto, con la opcion de desactivar la vision (`--no-vision`) para ahorrar VRAM cuando no se necesita.
+- Agentes autonomos con MCP: el endpoint `/mcp` y el soporte multi-paso permiten conectar el modelo a servidores de herramientas y construir flujos agenticos que consultan APIs externas.
+- Despliegue en portatiles de gama media: la rama cb3 (20,3 GB) con 12-16 GB de VRAM y 16-24 GB de RAM permite ejecutar el modelo en equipos que no pueden alojar la version fp4; en una RTX 4060 Laptop de 8 GB se reportan 19-23 tok/s en chat individual con DFlash-2 y 28 GB de RAM libre.
+- Servicio local compatible con Claude Code: el endpoint Anthropic nativo (`/v1/messages`) y el comando `vok connect claude` permiten usar el modelo como backend local para herramientas de programacion que hablan el protocolo de Anthropic.
+- Fine-tuning y reutilizacion del drafter: los finetunes propios en safetensors o GGUF de Qwen4 pueden convertirse con `vok convert` y reutilizar el drafter de este repositorio, reduciendo el coste de montar un despliegue especulativo propio.
+- Procesamiento por lotes en multi-GPU: con `--device gpu:0,1` y sharding por pipeline, se pueden repartir 35B entre dos GPU de 16 GB para servir 16 slots concurrentes.
 
 ## Benchmarks y rendimiento
 
-La model card solo reporta datos de velocidad de GizBench, no de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.):
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card enlaza a VokBench (https://bench.vok.sh/models/qwen4-35b-a3b) con comparativas de velocidad entre motores (Basalt, llama.cpp, vLLM, SGLang, Strata, MLX), pero los valores concretos no estan incluidos en la informacion proporcionada.
 
-| Metrica | Valor | Hardware |
-|---|---|---|
-| Throughput en solitario | 114,5 tok/s | Portatil con GPU de 8 GB (RTX 4060 Laptop) |
-| Throughput en solitario | 439,1 tok/s | RTX 5090 |
-| Throughput a 32x concurrencia | 9.170 tok/s | RTX 5090 |
-| NIAH 77K en cache caliente | 251 ms | No especificado |
-| Contexto maximo | 262K | H100 |
-| Script-guard (fugas de escritura) | 6/11 a 0/11 (15/15 en total) | Radeon 8060S, NVFP4 |
-
-No se han publicado resultados de benchmarks de calidad en la informacion disponible.
+El unico dato de rendimiento explicito es el throughput en una RTX 4060 Laptop de 8 GB: 19-23 tok/s en chat individual con DFlash-2 y 28 GB de RAM libre.
 
 ## Requisitos de hardware
 
-- RAM del sistema: 32 GB o mas segun la model card.
-- Descarga: 34,15 GB (31,8 GiB) para la rama `fp4`; 20,3 GB para `cb3`; 49,79 GB para `fp8`.
-- VRAM estimada: 16-32 GB o mas para `fp4`; 12-16 GB para `cb3`; 48-96 GB para `fp8`.
-- GPUs recomendadas: RTX 5090 (32 GB) con `--slots 64 --kv 8`; RTX 4090 (24 GB) con `--slots 4 --kv 8`; RTX 4070 Ti SUPER o RTX 5080 (16 GB) con `--slots 32 --kv 4`; RTX 4060 Laptop (8 GB) para la rama `cb3`; RTX PRO 6000, H100/H200 y L40S para `fp8`.
-- Cabe en GPU de consumo: si, desde una GPU de portatil de 8 GB con la rama `cb3` hasta una RTX 5090 con `fp4`.
-- Opciones de despliegue: exclusivamente `giz serve` de GizStack (sobre Gizlang), con soporte para NVIDIA CUDA, AMD ROCm/HIP, Apple Silicon Metal, CPU y multi-GPU. No es cargable por vLLM, Transformers ni llama.cpp.
-- Latencia y throughput: 114,5 tok/s en 8 GB, 439,1 tok/s en RTX 5090 en solitario, 9.170 tok/s a 32x concurrencia en RTX 5090; 251 ms para NIAH 77K en cache caliente.
+- VRAM estimada para inferencia:
+  - Rama fp4 (34,15 GB): 8-32 GB+ de VRAM y 32 GB+ de RAM.
+  - Rama cb3 (20,3 GB): 12-16 GB de VRAM y 16-24 GB de RAM.
+  - Rama fp8 (49,79 GB): 48-96 GB de VRAM.
+- GPU recomendadas: RTX 5090 (32 GB), RTX 4090 (24 GB), RTX 4070 Ti SUPER / RTX 5080 (16 GB), RTX 4060 Laptop (8 GB), AMD Radeon 8060S (Strix Halo, ROCm UMA), Apple Silicon M4 Pro de 48 GB, PRO 6000, H100/H200 y L40S para la rama fp8.
+- Cabe en GPU de consumo: si, con la rama fp4 en RTX 4090 (100% en VRAM con 4 slots y KV de 8 bits), RTX 4070 Ti SUPER / 5080 (tiering automatico VRAM/RAM con KV de 4 bits) y RTX 4060 Laptop de 8 GB (2 slots, contexto 8192, KV de 4 bits).
+- Opciones de despliegue: exclusivamente el runtime Vok (`vok >= 0.4.6`) mediante `vok serve`, con endpoints OpenAI, Anthropic, MCP y monitor local. No es compatible con vLLM, SGLang, llama.cpp ni transformers.
+- Latencia y throughput: 19-23 tok/s en RTX 4060 Laptop de 8 GB con DFlash-2; no hay mas datos numericos en la informacion disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen4-35B-A3B-Gizlang-NV4 | 35B totales, 3B activos | Hasta 262K (H100) | 114,5-439,1 tok/s segun GPU | Apache-2.0 (pesos); runtime cerrado gratuito | Solo via GizStack |
-| Qwen4-35B-A3B (base) | 35B totales, 3B activos | No disponible | No disponible | Apache-2.0 | Hugging Face, formatos estandar |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Qwen4-35B-A3B-Gizlang-NV4 | 35B totales / 3B activos (MoE) | No disponible (ejemplos con 8192) | Apache-2.0 | Solo runtime Vok |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos (MoE) | No disponible | Apache-2.0 (segun este repo) | Formato original, cargable por herramientas estandar |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | 35B totales / 3B activos (MoE) | No disponible | No disponible | Modelo base del drafter |
+| vok-sh/Qwen3.5-9B-Vok-Q4 | 9B (no MoE, segun nombre) | No disponible | No disponible | Runtime Vok, 7,43 GB |
 
-La model card menciona que GizBench compara el rendimiento con Basalt, llama.cpp, vLLM, SGLang, Strata y MLX, pero no se proporcionan cifras de esos motores en la informacion disponible. No se dispone de datos de benchmarks de calidad que permitan comparar frente a otros modelos de la misma categoria.
+La comparativa se limita a los modelos mencionados en la model card; no se dispone de datos de rendimiento comparativo entre ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El formato gizstack no es compatible con vLLM, Transformers ni llama.cpp; el modelo solo puede ejecutarse con el motor GizStack, lo que introduce dependencia de un proveedor y de un binario cerrado (`@giz/llm`).
-- La licencia Apache-2.0 cubre los pesos, pero el binario `@giz/llm` se rige por la GizStack Inference Free License, con terminos propios que deben revisarse para uso comercial.
-- No se han publicado datos de entrenamiento, composicion del dataset ni procesos de alineacion (RLHF/DPO), lo que limita la evaluacion de sesgos.
-- No hay benchmarks de calidad publicados (MMLU, HumanEval, GSM8K), por lo que el rendimiento en tareas concretas no esta verificado de forma independiente.
-- El riesgo de alucinacion no esta cuantificado en la informacion disponible.
-- La proteccion contra fugas de caracteres chinos (`--script-guard`) esta activada por defecto, pero los resultados reportados (6/11 a 0/11) provienen de una prueba concreta en Radeon 8060S con NVFP4 y no garantizan ausencia total de fugas en otros contextos.
-- La longitud de contexto nominal no se especifica con precision; las cifras de 77K y 262K corresponden a pruebas NIAH en hardware concreto.
-- El modelo esta etiquetado como multilingue, pero solo se enumeran cuatro idiomas explicitos (ingles, chino, coreano, japones); el soporte para otros idiomas no esta documentado.
-- El repositorio tiene 94,4 GB de tamano total al incluir todas las ramas, lo que exige espacio en disco considerable aunque solo se descargue una rama.
+- Formato propietario: los pesos usan el layout Vok safetensors con `quant_method: gizstack` y no se pueden cargar directamente con transformers, vLLM, SGLang ni llama.cpp. El despliegue queda atado al runtime Vok (version minima 0.4.6).
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad ni benchmarks de calidad en la informacion disponible; el comportamiento del modelo base en tareas de razonamiento no esta verificado aqui.
+- Sesgos conocidos: no disponible.
+- Limitaciones de idioma: la model card declara en, zh, ko, ja y multilingual, pero no se detalla la cobertura del espanol ni de otros idiomas.
+- Fugas entre sistemas de escritura: la existencia del `--script-guard` activado por defecto indica que el modelo base puede mezclar caracteres chinos en texto de otros idiomas; conviene mantenerlo activo en produccion.
+- Restricciones de licencia: Apache-2.0 para pesos, toolchain y `@vok/llm`, lo que permite uso comercial con las obligaciones habituales de atribucion.
+- Caveat de produccion: al exponer el servidor en `--host 0.0.0.0` es necesario configurar `--api-key` o `VOK_AI_API_KEY`; el paquete incluye drafters y vision que consumen VRAM adicional si se cargan.
+- El recuento de parametros del repositorio no esta verificado por la plataforma; el tamano de 35B/3B activos procede del nombre y la model card, no de una comprobacion independiente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/twenim/Qwen4-35B-A3B-Gizlang-NV4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Documentacion de formatos gizstack: https://gizstack.com/docs/platform/llm-formats#gizstack-the-gizstack-weights-format
-- GizStack Inference: https://gizstack.com/inference
-- Repositorio Gizlang: https://github.com/gizai/gizlang
-- Licencia GizStack Inference: https://gizstack.com/license#gizstack-inference
-- GizBench: https://bench.gizstack.com/models/qwen4-35b-a3b
-- Releases de Gizlang: https://github.com/gizai/gizlang/releases/latest
-- Paquetes GizStack: https://gizstack.com/packages
+- Modelo base del drafter: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Repositorio Vok (referenciado en la model card): https://huggingface.co/vok-sh/Qwen4-35B-A3B-Vok-NV4
+- Documentacion del formato Vok: https://vok.sh/docs/platform/llm-formats#the-vok-weights-format
+- Instalacion de Vok: https://vok.sh/install
+- Releases de Vok: https://github.com/vok-sh/vok/releases/latest
+- Paquetes de Vok: https://vok.sh/packages
+- VokBench del modelo: https://bench.vok.sh/models/qwen4-35b-a3b
 - Demo en video: https://youtu.be/SxB13uQ-HUg
+- Modelo alternativo mencionado: https://huggingface.co/vok-sh/Qwen3.5-9B-Vok-Q4

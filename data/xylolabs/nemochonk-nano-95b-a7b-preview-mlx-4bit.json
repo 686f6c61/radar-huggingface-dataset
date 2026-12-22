@@ -47,5 +47,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Ignite 2021: Azure Communication Services SMS short code preview …",
+      "url": "https://techcommunity.microsoft.com/blog/azurecommunicationservicesblog/ignite-2021-new-releases-for-azure-communication-services-designed-to-enhance-cu/2909621",
+      "snippet": "Nov 2, 2021 · Azure Communication Services is releasing two improvements designed to enhance customer experiences across …Read more"
+    }
+  ]
 }

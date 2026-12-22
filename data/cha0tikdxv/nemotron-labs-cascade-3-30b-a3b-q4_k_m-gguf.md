@@ -2,100 +2,97 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por NVIDIA, con 30B parametros totales y aproximadamente 3B activos por token (de ahi el sufijo A3B). Esta ficha corresponde a una cuantizacion GGUF en formato Q4_K_M realizada por el usuario Cha0tikdxv a partir de los pesos BF16 originales de NVIDIA, orientada a ejecucion en llama.cpp sobre hardware de consumo (concretamente dos GTX 1080 Ti de 2017).
+Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M-GGUF es una cuantización en formato GGUF (Q4_K_M) del modelo base nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario Cha0tikdxv. El modelo original es un transformer de tipo Mixture-of-Experts (MoE) de NVIDIA, con aproximadamente 31.580 millones de parámetros totales y unos 3.000 millones activos por token (nomenclatura A3B), orientado a generación de texto conversacional y tareas de razonamiento y agentes.
 
-El modelo base pertenece a la familia Nemotron-H de NVIDIA, con formas de tensor caracteristicas de esa arquitectura (longitudes de fila como 2688 y 1856, no multiplos de 256, lo que provoca que 134 de 401 tensores caigan a q5_0/q8_0 en la cuantizacion). El archivo resultante ocupa 22,8 GiB en lugar de los ~18 GiB teoricos de un Q4_K_M puro.
-
-Es relevante porque demuestra la viabilidad de ejecutar un MoE de 30B en GPUs antiguas sin tensor cores ni soporte nativo de BF16, y porque la model card incluye una evaluacion honesta y reproducible de su rendimiento real frente a alternativas como Qwen4-35B-A3B.
+La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de ~31,6B parámetros en GPUs de consumo mediante cuantización de 4 bits (Q4_K_M), con un archivo de 22,8 GiB. El autor documenta su proceso de conversión con llama.cpp, incluyendo comprobaciones de perplejidad frente a BF16 y experimentos de rendimiento en dos GTX 1080 Ti. Es una cuantización "plana", sin importance matrix ni mezcla dinámica por capa, lo que el propio autor reconoce como una limitación de calidad frente a cuantizaciones más elaboradas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (familia Nemotron-H) |
-| Parametros totales | 30B |
-| Parametros activos | ~3B (A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (GGUF); 134 de 401 tensores en q5_0/q8_0 |
+| Arquitectura | Mixture-of-Experts (MoE), familia Nemotron-H (según referencias del autor a "Nemotron-H shapes") |
+| Parametros totales | 31.577.940.288 (~31,6B) |
+| Parametros activos | ~3B (denominación A3B; no se detalla el número exacto) |
+| Longitud de contexto | no disponible (el autor menciona pruebas con documentos de 100K tokens) |
+| Tipos de cuantizacion | Q4_K_M (este repo); el autor recomienda una versión alternativa IQ4_NL + Q8_0 |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (openmdw-1.1) |
-| Formato de pesos | GGUF (llama.cpp); base original en BF16 safetensors |
-| Tamano del archivo | 22,8 GiB (24.515.137.440 bytes) |
-| SHA256 | f09ea280ea0b8e9dfa3183ee36c4d192d531bff218c2e46f2c06b663e41b7b96 |
-| Herramienta de conversion | llama.cpp master 79513e8fbb9d1d668b5d5f085789576aa077b061 |
+| Licencia | OpenMDW License 1.1 (etiqueta Hub: other) |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Mixture-of-Experts de NVIDIA dentro de la linea Nemotron-H, con 30B parametros totales y ~3B activos por token. La model card de esta cuantizacion no detalla la composicion del dataset de entrenamiento, el numero de tokens vistos ni si hubo fases de RLHF o DPO; esa informacion reside en la model card original de NVIDIA, no incluida aqui.
+El modelo base es un Mixture-of-Experts de NVIDIA dentro de la familia Nemotron-Labs-Cascade-3, con ~31,6B parámetros totales y ~3B activos por token. El autor de la cuantización hace referencia a las "Nemotron-H shapes", lo que sugiere una arquitectura híbrida de la familia Nemotron-H (combinación de capas SSM y de atención, según la nota sobre mantener "SSM/attention" en 8 bits en la versión futura). No se dispone de detalles sobre el número de tokens de entrenamiento, composición del dataset ni si se aplicó RLHF o DPO.
 
-La cuantizacion se realizo con `convert_hf_to_gguf.py` (outtype bf16) seguida de `llama-quantize` con Q4_K_M y 8 hilos. Es una cuantizacion "plana": sin importance matrix y sin mezcla dinamica por capa. El autor advierte que cuantizaciones con imatrix o dinamicas de Unsloth o bartowski probablemente ofrezcan mejor calidad por GB al mismo tamano. Las formas de tensor de Nemotron-H (longitudes de fila 2688 y 1856, no multiplos de 256) impiden que 134 de los 401 tensores usen Q4_K_M puro y caigan a q5_0/q8_0, lo que explica el sobrepeso de ~4,8 GiB respecto al tamano teorico.
-
-La plantilla de chat aplica correctamente y las respuestas se abren con etiquetas think, lo que indica un modo de razonamiento explicito.
+La cuantización se realizó con llama.cpp master (commit `79513e8fbb9d1d668b5d5f085789576aa077b061`) a partir de los 13 shards BF16 originales de NVIDIA, verificados por sha256. El proceso fue: conversión a BF16 GGUF y posterior `llama-quantize` con Q4_K_M y 8 hilos. Un detalle técnico relevante: 134 de los 401 tensores cayeron a q5_0/q8_0 porque sus longitudes de fila (2688 y 1856) no son múltiplos de 256, lo que explica que el archivo pese 22,8 GiB en lugar de ~18 GiB. El autor indica que una versión futura usará bloques de 32 (IQ4_NL) para esos tensores, importance matrix y SSM/atención en 8 bits.
 
 ## Capacidades
 
-- Generacion de texto en modo chat con etiquetas think para razonamiento explicito.
-- Razonamiento multi-paso y modo thinking, aunque el autor reporta que en documentos de 100K tokens con thinking activado el modelo seguia razonando sin responder dentro de los limites configurados.
-- Capacidad de agente y replay de tareas offline tipo agente (evaluado por el autor con puntuacion 6,42/11).
-- Codigo y matematicas: el autor reporta puntuaciones inferiores a Qwen4-35B-A3B en sus conjuntos de codigo y matematicas.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Vision o audio: no disponible.
+- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
+- Razonamiento con modo de pensamiento: la plantilla de chat aplica y las respuestas se abren con etiquetas think.
+- Razonamiento multi-paso y uso en agentes (el autor lo evaluó en un "offline-agent replay").
+- Generación de código y matemáticas (evaluado por el autor en sus propios conjuntos, con resultados inferiores a Qwen4-35B-A3B).
+- Procesamiento de documentos largos: el autor probó documentos de 100K tokens, aunque con problemas de truncamiento del razonamiento.
+- Capacidades multilingües: no disponible.
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Visión o audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPUs de gama alta antiguas: el modelo se ejecuta en dos GTX 1080 Ti con `-ngl 99 -ncmoe 12 -ts 64/36`, logrando 56 tok/s de decodificacion. Es un caso real de uso para entornos sin tensor cores ni BF16 nativo.
-- Experimentacion con arquitecturas MoE en llama.cpp: permite estudiar el comportamiento de un MoE de 30B/A3B con cuantizacion GGUF y comparar el efecto de cuantizaciones planas frente a imatrix.
-- Evaluacion comparativa de calidad: util como baseline en estudios de cuantizacion (perplejidad en wikitext-2: BF16 9,870 vs Q4_K_M 9,965, +1% dentro de las barras de error).
-- Prototipado de agentes offline: el autor lo evaluo en replay de tareas de agente; aunque perdio frente a Qwen4-35B-A3B (6,42 vs 10,14), sirve para validar pipelines de agente en local antes de escalar a modelos mayores.
-- Reproduccion de conversiones GGUF: el repositorio incluye el recibo de conversion con hashes verificados de los 13 shards originales, util como referencia para reproducir cuantizaciones de modelos Nemotron.
-- Docencia e investigacion en cuantizacion: el caso de los 134 tensores que caen a q5_0/q8_0 por formas no multiplos de 256 es un ejemplo didactico de las limitaciones de Q4_K_M en arquitecturas no estandar.
+- Ejecución local en GPUs de consumo: el modelo cabe en 22,8 GiB de VRAM/almacenamiento, por lo que puede desplegarse en dos GTX 1080 Ti (11 GB cada una) con descarga de capas MoE a CPU, como demuestra el autor con 56 tok/s de decodificación.
+- Asistentes conversacionales autoalojados: la plantilla de chat y el modo de pensamiento permiten integrarlo en interfaces tipo chat con razonamiento explícito antes de responder.
+- Evaluación y experimentación con arquitecturas MoE: útil para investigadores que quieran estudiar el comportamiento de un MoE de ~31,6B con ~3B activos en hardware modesto.
+- Prototipado de agentes offline: el autor lo probó en un replay de agente offline; sirve para validar pipelines agénticos antes de escalar a modelos mayores.
+- Tareas de código y matemáticas en entornos con recursos limitados: aunque el autor reporta resultados inferiores a Qwen4-35B-A3B, sigue siendo funcional para generación de código y resolución de problemas matemáticos en local.
+- Base para cuantizaciones de mayor calidad: este repo sirve como referencia de conversión y como punto de partida para versiones con imatrix o IQ4_NL, que el propio autor recomienda.
+- Procesamiento de documentos largos con reservas: el autor observó que con 100K tokens y modo de pensamiento activado el modelo seguía razonando sin responder, por lo que no es adecuado para ese caso sin ajustes.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado |
-|---|---|
-| Perplejidad wikitext-2 (BF16, 20 chunks x 512, CPU) | 9,870 ± 0,397 |
-| Perplejidad wikitext-2 (Q4_K_M, 20 chunks x 512, CPU) | 9,965 ± 0,391 (+1%) |
-| Replay de agente offline (escala /11) | 6,42 (vs 10,14 de Qwen4-35B-A3B) |
-| Decodificacion en 2x GTX 1080 Ti | 56 tok/s |
+| Metrica | BF16 | Q4_K_M (este repo) |
+|---|---|---|
+| Perplejidad (wikitext-2 test, 20 chunks × 512, CPU) | 9,870 ± 0,397 | 9,965 ± 0,391 (+1%, dentro del margen de error) |
+| KLD medio frente a BF16 | — | 0,150 (según el autor; la versión IQ4_NL + Q8_0 obtiene 0,058) |
+| Decodificación (2× GTX 1080 Ti, llama.cpp, `-ngl 99 -ncmoe 12 -ts 64/36`) | — | 56 tok/s |
+| Evaluación cualitativa del autor (offline-agent replay, sobre 11) | — | 6,42 frente a 10,14 de Qwen4-35B-A3B |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. Las cifras anteriores son medidas del autor de la cuantizacion y no constituyen benchmarks oficiales de NVIDIA.
+El autor advierte que la perplejidad es "un sanity check, no un benchmark" y que sus tareas no son los benchmarks agénticos de NVIDIA. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~22,8 GiB para el archivo Q4_K_M completo; con reparto de capas MoE (`-ncmoe 12`) parte de los expertos pueden residir en CPU.
-- GPU recomendadas: el autor lo ejecuta en 2x GTX 1080 Ti (11 GiB cada una) con `-ngl 99 -ncmoe 12 -ts 64/36`. En GPUs modernas cabria en una sola tarjeta de 24 GiB (RTX 3090/4090) o superior (A100 40/80 GB, H100).
-- Cabe en consumer GPU: si, en configuracion multi-GPU de 2x 1080 Ti o en una unica GPU de 24 GiB.
-- Opciones de despliegue: llama.cpp (formato nativo GGUF); el autor menciona Strata como runtime alternativo para comparaciones. vLLM, Ollama y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: 56 tok/s de decodificacion en 2x GTX 1080 Ti con llama.cpp.
+- VRAM estimada: ~22,8 GiB para el archivo Q4_K_M completo; con descarga de capas MoE a CPU puede ejecutarse en menos VRAM.
+- GPU recomendadas: el autor lo ejecutó en 2× GTX 1080 Ti (11 GB cada una) con `-ngl 99 -ncmoe 12 -ts 64/36`, obteniendo 56 tok/s. No hay datos para A100, H100 o RTX 4090.
+- Cabe en GPU de consumo: sí, en configuraciones multi-GPU como 2× GTX 1080 Ti; en una sola GPU de 24 GB (p. ej. RTX 3090/4090) el archivo completo de 22,8 GiB podría no caber con overhead, por lo que requeriría descarga parcial de capas.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo); compatible con endpoints según la etiqueta `endpoints_compatible`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 56 tok/s de decodificación en 2× GTX 1080 Ti según el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Activos | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (Q4_K_M) | 30B | ~3B | no disponible | OpenMDW 1.1 | 22,8 GiB GGUF; 56 tok/s en 2x 1080 Ti |
-| Qwen4-35B-A3B (Unsloth UD-IQ4_NL) | 35B | ~3B | no disponible | no disponible | Usado como referencia por el autor; 10,14/11 en replay de agente |
-| Nemotron-Labs-Cascade-3-30B-A3B (BF16 original) | 30B | ~3B | no disponible | OpenMDW 1.1 | Pesos de referencia de NVIDIA; perplejidad 9,870 |
+| Nemotron-Labs-Cascade-3-30B-A3B (Q4_K_M, este repo) | ~31,6B totales, ~3B activos | no disponible | PPL 9,965; 56 tok/s en 2× 1080 Ti | OpenMDW 1.1 | GGUF en HF |
+| Nemotron-Labs-Cascade-3-30B-A3B-GGUF (IQ4_NL + Q8_0, del mismo autor) | ~31,6B totales, ~3B activos | no disponible | KLD 0,058 frente a BF16; 17,6 GiB | OpenMDW 1.1 | GGUF en HF |
+| Qwen4-35B-A3B (Unsloth UD-IQ4_NL en Strata) | ~35B totales, ~3B activos | no disponible | 10,14/11 en el replay del autor; superior en código y matemáticas | no disponible | no disponible |
 
-El autor reporta que el modelo pierde claramente frente a Qwen4-35B-A3B en sus tareas reales (agente, codigo y matematicas), aunque advierte que sus tareas no son los benchmarks agenticos de NVIDIA y que los resultados pueden variar.
+La comparativa se basa únicamente en las mediciones del autor de la cuantización; no hay datos independientes.
 
 ## Limitaciones y advertencias
 
-- Cuantizacion plana sin imatrix: el autor recomienda cuantizaciones con imatrix o dinamicas (Unsloth, bartowski) para mejor calidad por GB.
-- Sobrepeso del archivo: 22,8 GiB frente a ~18 GiB teoricos por los 134 tensores en q5_0/q8_0 derivados de formas Nemotron-H no multiplos de 256.
-- Modo thinking problematico en contextos largos: en documentos de 100K tokens con thinking activado, el modelo seguia razonando sin responder dentro de los limites.
-- Rendimiento inferior a Qwen4-35B-A3B en las evaluaciones del autor (agente, codigo, matematicas).
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- Idiomas soportados: no disponibles; no se puede confirmar cobertura multilingue.
-- Licencia OpenMDW 1.1: es una licencia "other" con terminos propios; deben revisarse las condiciones de uso comercial en el enlace oficial antes de produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
+- Cuantización plana: sin importance matrix ni mezcla dinámica por capa; el autor recomienda usar su versión IQ4_NL + Q8_0 (17,6 GiB, KLD 0,058) por ser más pequeña y fiel al BF16.
+- 134 de 401 tensores cayeron a q5_0/q8_0 por longitudes de fila no múltiplos de 256, lo que aumenta el tamaño del archivo a 22,8 GiB.
+- Rendimiento inferior a Qwen4-35B-A3B en las pruebas del autor: 6,42 vs 10,14 sobre 11 en agente offline, y peor en código y matemáticas.
+- Problema con contexto largo: con documentos de 100K tokens y modo de pensamiento activado, el modelo seguía razonando sin responder dentro de los límites del autor.
+- Sesgos conocidos: no disponible; se remite a la model card original de NVIDIA.
+- Riesgo de alucinación: no cuantificado; el autor no reporta métricas específicas.
+- Idiomas soportados: no disponible.
+- Licencia: OpenMDW 1.1; se debe consultar la model card original de NVIDIA para condiciones de uso comercial, sesgos, privacidad y explicabilidad.
+- Es la primera cuantización GGUF del autor; el propio autor pide feedback y reconoce posibles errores en elecciones de cuantización y en la model card.
+- Los benchmarks del autor no son los benchmarks agénticos oficiales de NVIDIA; los resultados pueden no generalizar.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/Cha0tikdxv/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M-GGUF
-- Modelo base en Hugging Face: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Repositorio Hugging Face: https://huggingface.co/Cha0tikdxv/Nemotron-Labs-Cascade-3-30B-A3B-Q4_K_M-GGUF
+- Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
+- Versión recomendada por el autor (IQ4_NL + Q8_0): https://huggingface.co/Cha0tikdxv/Nemotron-Labs-Cascade-3-30B-A3B-GGUF
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Recibo de conversion GGUF: https://github.com/randomchaos7800-hub/inference-research/tree/master/gtx1080ti-nvdriver/cascade3-gguf-20261218
-- Ejecucion de calidad: https://github.com/randomchaos7800-hub/inference-research/tree/master/gtx1080ti-nvdriver/cascade3-quality-20261218
+- Recibo de conversión: https://github.com/randomchaos7800-hub/inference-research/tree/master/gtx1080ti-nvdriver/cascade3-gguf-20261218
+- Ejecución de calidad: https://github.com/randomchaos7800-hub/inference-research/tree/master/gtx1080ti-nvdriver/cascade3-quality-20261218

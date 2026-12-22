@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Tachintech/TachinPose-VET",
+  "slug": "tachintech-tachinpose-vet",
+  "author": "Tachintech",
+  "url": "https://huggingface.co/Tachintech/TachinPose-VET",
+  "created_at": "2026-12-22T03:32:58.000Z",
+  "updated_at": "2026-12-22T03:38:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "robotics",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "robotics",
+    "hand-pose-estimation",
+    "stereo",
+    "tactile",
+    "pytorch",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 3674878026,
+  "storage_human": "3.7 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

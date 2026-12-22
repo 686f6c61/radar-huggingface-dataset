@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "teamsleeping/PopCorn-Excitement",
+  "slug": "teamsleeping-popcorn-excitement",
+  "author": "teamsleeping",
+  "url": "https://huggingface.co/teamsleeping/PopCorn-Excitement",
+  "created_at": "2026-12-22T18:43:32.000Z",
+  "updated_at": "2026-12-22T18:43:37.000Z",
+  "license": "popcorn-excitement-research-terms",
+  "license_family": "unknown",
+  "pipeline_tag": "image-classification",
+  "library": "pytorch",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "pytorch",
+    "onnx",
+    "image-classification",
+    "visual-excitement",
+    "mobilenet",
+    "sleeping-ai",
+    "en",
+    "dataset:Woleek/EmoSet-118K",
+    "arxiv:2307.07961",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 832079,
+  "storage_human": "832079 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -5,7 +5,7 @@
   "author": "vanch007",
   "url": "https://huggingface.co/vanch007/Inkling-2-Mini-3D-Coder-oQ8e",
   "created_at": "2026-11-29T17:19:20.000Z",
-  "updated_at": "2026-11-29T18:03:54.000Z",
+  "updated_at": "2026-12-21T17:08:32.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 429,
+  "downloads_30d": 464,
   "trending_score": 0,
   "parameters": 26070390272,
   "parameters_human": "26.07B",

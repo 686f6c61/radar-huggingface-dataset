@@ -2,86 +2,89 @@
 
 ## Resumen
 
-Sundance-26B-A4B-it-qat-DPO-GGUF es una coleccion de cuantizaciones estáticas en formato GGUF generadas por mradermacher a partir del modelo base alphawolfdev/Sundance-26B-A4B-it-qat-DPO. El nombre del repositorio indica que se trata de un modelo de arquitectura Mixture of Experts (MoE) con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token (notacion A4B), afinado con QAT (Quantization-Aware Training) y posteriormente con DPO (Direct Preference Optimization), en su variante instruct (it).
+Sundance-26B-A4B-it-qat-DPO-GGUF es la versión cuantizada en formato GGUF del modelo Sundance-26B-A4B-it-qat-DPO, un modelo de lenguaje de aproximadamente 25.230 millones de parámetros publicado por el usuario alphawolfdev y cuantizado por mradermacher. El nombre sugiere una arquitectura de mezcla de expertos (MoE) con unos 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token, aunque este dato no está confirmado en la documentación disponible. El modelo está orientado a escritura creativa, roleplay y conversación, con etiquetas que apuntan a un estilo narrativo del siglo XIX y a contenido NSFW.
 
-La relevancia de esta publicacion radica en que facilita la ejecucion local del modelo en hardware de consumo mediante cuantizaciones de 2 a 4 bits (Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M e IQ4_XS), lo que reduce drasticamente los requisitos de memoria respecto al modelo original en precision completa. Al ser una conversion derivada, no aporta informacion propia sobre arquitectura interna, datos de entrenamiento o evaluaciones: toda la documentacion disponible se limita a los metadatos de la cuantizacion.
-
-No se dispone de datos verificados sobre licencia, idiomas soportados, longitud de contexto ni resultados de benchmarks en la informacion proporcionada.
+La relevancia de esta ficha radica en que ofrece una distribución práctica del modelo en múltiples niveles de cuantización GGUF (desde Q2_K hasta Q4_K_M), lo que permite ejecutarlo en hardware de consumo con llama.cpp y herramientas compatibles. El repositorio incluye además suplementos multimodales (mmproj), lo que indica capacidades de visión, aunque la model card no detalla su funcionamiento. La licencia no está especificada, lo que supone un riesgo importante para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida de la notacion A4B del nombre); detalles no disponibles |
-| Parametros totales | 26B (segun el nombre del repositorio) |
-| Parametros activos | ~4B (segun la notacion A4B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | No disponible (el nombre sugiere MoE; etiqueta "gemma4") |
+| Parametros totales | 25.233.142.046 (~25,2 mil millones) |
+| Parametros activos | No disponible (el sufijo "A4B" sugiere ~4 mil millones activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M; mmproj en Q8_0 y f16 |
+| Idiomas soportados | Ingles y espanol (segun la model card) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (cuantizacion de alphawolfdev/Sundance-26B-A4B-it-qat-DPO) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible solo permite inferir que el modelo emplea una arquitectura Mixture of Experts con 26.000 millones de parametros totales y aproximadamente 4.000 millones activos por token, a partir de la nomenclatura "26B-A4B". El sufijo "qat" indica que el modelo base fue entrenado con Quantization-Aware Training, y "DPO" que se aplico Direct Preference Optimization para alinear las respuestas con preferencias humanas. El sufijo "it" sugiere una variante instruida.
+La información disponible no detalla la arquitectura interna del modelo base. El sufijo "A4B" en el nombre y la referencia a "gemma4" en las etiquetas sugieren una arquitectura de mezcla de expertos inspirada en la familia Gemma, con aproximadamente 25.200 millones de parámetros totales y alrededor de 4.000 millones activos por token, pero estos datos no están confirmados en la documentación. El sufijo "qat-DPO" indica que el modelo base fue sometido a entrenamiento con cuantización consciente (QAT) y a optimización por preferencias directas (DPO), lo que sugiere un ajuste fino orientado a alineación conversacional tras el preentrenamiento.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, la profundidad o el numero de expertos, ni sobre innovaciones tecnicas adicionales. Esta ficha corresponde exclusivamente a la conversion a GGUF realizada por mradermacher mediante su pipeline de cuantizacion estatica (quantize_version 2, output_tensor_quantised 1, convert_type hf), sin modificaciones del modelo subyacente.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni innovaciones técnicas específicas. La presencia de archivos mmproj en el repositorio indica que el modelo base incorpora un componente multimodal (probablemente visión), aunque la model card no describe su arquitectura ni su entrenamiento.
 
 ## Capacidades
 
-Las capacidades concretas no estan documentadas en la informacion disponible. A partir del nombre y del tipo de modelo, cabe esperar de forma generica:
-
-- Generacion de texto y respuestas a instrucciones (sufijo "it").
-- Razonamiento y resolucion de tareas multi-paso, propio de un modelo afinado con DPO.
-- Ejecucion local en CPU/GPU mediante llama.cpp y derivados al estar en formato GGUF.
-- Cuantizacion agresiva (hasta 2 bits) para entornos con memoria limitada.
-
-No hay confirmacion sobre soporte de tool calling, agentes, capacidades multilingues, vision, audio ni modos de razonamiento extendido. Cualquier afirmacion al respecto seria especulativa.
+- Generación de texto conversacional y creativo, con énfasis en escritura creativa y roleplay.
+- Estilo narrativo asociado al siglo XIX, según las etiquetas del repositorio.
+- Capacidades multimodales (visión) inferidas por la presencia de archivos mmproj, aunque no documentadas.
+- Soporte multilingüe limitado a inglés y español, según la model card.
+- Contenido NSFW permitido según las etiquetas del modelo.
+- Soporte de tool calling y function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la documentación.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo sin GPU de datacenter: las variantes Q4_K_M o Q4_K_S permiten ejecutar un modelo de 26B totales con ~4B activos en GPUs de consumo de 16-24 GB de VRAM, algo inviable con el modelo en precision completa.
-- Prototipado de aplicaciones de chat en entornos offline: al estar en GGUF, puede integrarse en llama.cpp, Ollama o servidores compatibles sin dependencias de nube, util para desarrollo con requisitos de privacidad.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece siete niveles de cuantizacion (de Q2_K a Q4_K_M e IQ4_XS), lo que permite medir el compromiso entre calidad y memoria en un mismo modelo.
-- Despliegue en equipos con VRAM reducida (8-12 GB): las variantes Q2_K y Q3_K_S reducen el peso a aproximadamente 10-14 GB, aunque con perdida de calidad esperable.
-- Experimentacion con modelos MoE de bajo coste por token: el ratio 4B activos sobre 26B totales reduce el coste computacional por token frente a un modelo denso de 26B, adecuado para pruebas de throughput en hardware modesto.
-- Base para fine-tuning ligero o adaptadores: al ser GGUF, no es el formato ideal para entrenamiento, pero puede servir como referencia de evaluacion frente a versiones afinadas.
+- Escritura creativa y generación narrativa: el modelo está etiquetado específicamente para creative-writing y un estilo del siglo XIX, por lo que es adecuado para generar relatos, diálogos y prosa con un registro literario concreto. Su tamaño de ~25.000 millones de parámetros permite matices estilísticos que modelos más pequeños no alcanzan.
+- Roleplay conversacional: las etiquetas roleplay y conversational indican que el ajuste DPO se orientó a mantener personajes y turnos de conversación coherentes, útil en aplicaciones de entretenimiento interactivo.
+- Prototipado local en hardware de consumo: las cuantizaciones Q4_K_S (15,6 GB) y Q4_K_M (16,9 GB) permiten ejecutar el modelo en GPUs de 24 GB como la RTX 4090 o en configuraciones con memoria unificada, facilitando experimentación sin infraestructura de servidor.
+- Evaluación de modelos multimodal en local: los archivos mmproj permiten probar capacidades de visión con llama.cpp en entornos sin conexión, útil para investigación sobre modelos multimodales cuantizados.
+- Generación de contenido en español: al declarar soporte de inglés y español, puede emplearse en tareas de redacción y conversación en castellano, aunque sin benchmarks que confirmen su calidad relativa.
+- Investigación sobre cuantización QAT: al tratarse de un modelo entrenado con QAT y distribuido en múltiples niveles de cuantización, sirve para estudiar la degradación de calidad entre Q2_K y Q4_K_M en un modelo de ~25.000 millones de parámetros.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos en GGUF, aproximada segun el tamano nominal de 26B):
-  - Q2_K: ~10-11 GB
-  - Q3_K_S: ~12-13 GB
-  - Q3_K_M: ~13-14 GB
-  - Q3_K_L: ~14-15 GB
-  - Q4_K_S: ~15-16 GB
-  - Q4_K_M: ~16-17 GB
-  - IQ4_XS: ~14-15 GB
-  - A estas cifras hay que sumar el espacio de contexto (KV cache), que depende de la longitud de contexto no documentada.
-- GPU recomendadas: no disponibles en la informacion. Por tamano, cabria en RTX 4090 (24 GB) en Q4, y en GPUs de 16 GB en Q3/Q2; en A100/H100 sin problema.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con Q4_K_M y en GPUs de 12-16 GB con cuantizaciones Q2/Q3.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con GGUF (vLLM con soporte GGUF es limitado; TGI no soporta GGUF de forma nativa).
-- Latencia y throughput: no disponibles. Al ser MoE con ~4B activos, el throughput por token deberia ser superior al de un denso de 26B, pero no hay mediciones publicadas.
+- VRAM estimada para inferencia según cuantización: Q2_K ~10,7 GB; Q3_K_S ~12,3 GB; Q3_K_M ~13,4 GB; Q3_K_L ~13,9 GB; IQ4_XS ~14,2 GB; Q4_K_S ~15,6 GB; Q4_K_M ~16,9 GB. Añadir ~0,9-1,3 GB si se usa el suplemento multimodal mmproj, más el espacio para la caché KV.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M con margen; RTX 3090 (24 GB) equivalente; A100/H100 para despliegue en servidor con mayor contexto y concurrencia.
+- Cabe en GPU de consumo: sí, en GPUs de 16 GB con cuantizaciones Q3 o IQ4_XS (con margen ajustado) y en GPUs de 24 GB con Q4_K_M.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio está etiquetado como endpoints_compatible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de datos de rendimiento ni de especificaciones completas del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Sundance-26B-A4B-it-qat-DPO-GGUF | ~25,2 mil millones (activos no disponibles) | No disponible | No disponible | GGUF | Cuantizado por mradermacher; orientado a creative writing y roleplay |
+| Modelos MoE de ~25-30B con ~3-4B activos (p. ej. familia Gemma 3/4) | ~25-30 mil millones | No disponible | No disponible | Safetensors, GGUF | Alternativas de la misma categoría; datos concretos no disponibles en esta ficha |
+| Modelos densos de ~24-27B | ~24-27 mil millones | No disponible | Variable | Safetensors, GGUF | Mayor coste de inferencia por token al activar todos los parámetros |
+
+No se dispone de datos suficientes para una comparativa cuantitativa con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en la informacion proporcionada; antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base alphawolfdev/Sundance-26B-A4B-it-qat-DPO.
-- Al ser una conversion GGUF de terceros, pueden existir diferencias de calidad respecto al modelo original en safetensors, especialmente en las cuantizaciones de 2 y 3 bits.
-- La cuantizacion Q2_K y Q3_K_S implican perdida notable de precision; no se recomiendan para tareas sensibles sin evaluacion previa.
-- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni longitud de contexto efectiva.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere ausencia de validacion comunitaria.
-- No se han publicado benchmarks que respalden las capacidades del modelo.
-- El pipeline no esta definido en los metadatos de Hugging Face, lo que puede afectar a la integracion automatica con algunas herramientas.
+- Licencia no especificada: no se puede confirmar el uso comercial ni las restricciones de redistribución; es un riesgo crítico para producción.
+- Contenido NSFW: el modelo está etiquetado como not-for-all-audiences y nsfw, por lo que puede generar contenido inapropiado sin filtros adicionales.
+- Riesgo de alucinación: no hay benchmarks ni evaluaciones publicadas que cuantifiquen la fiabilidad factual.
+- Sesgos conocidos: no disponibles; el entrenamiento con datos de estilo del siglo XIX puede introducir sesgos históricos y de registro.
+- Limitaciones de idioma: solo inglés y español declarados; el rendimiento en español no está evaluado.
+- Contexto: la longitud de contexto no está documentada, lo que impide planificar aplicaciones con ventanas largas.
+- Arquitectura y capacidades multimodales no confirmadas: los detalles de MoE y visión son inferencias a partir de nombres y archivos, no datos verificados.
+- Cuantizaciones bajas (Q2_K, Q3_K_S) pueden degradar notablemente la calidad; se recomienda Q4_K_S o Q4_K_M para uso real.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Sundance-26B-A4B-it-qat-DPO-GGUF
 - Modelo base: https://huggingface.co/alphawolfdev/Sundance-26B-A4B-it-qat-DPO
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Sundance-26B-A4B-it-qat-DPO-i1-GGUF
+- Página de resumen del modelo: https://hf.tst.eu/model#Sundance-26B-A4B-it-qat-DPO-GGUF
+- Guía de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantización de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

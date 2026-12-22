@@ -2,105 +2,101 @@
 
 ## Resumen
 
-Mango-Qwen4-35B-A3B-GGUF es una cuantización en formato GGUF del modelo base Qwen/Qwen4-35B-A3B, publicada por el usuario aidevgen. El modelo original es un transformer de mezcla de expertos (MoE) de 35B parámetros totales con aproximadamente 3B parámetros activos por token, pensado para inferencia en CPU y GPU con un equilibrio entre calidad y velocidad. La versión Mango aplica una cuantización mixta selectiva: re-cuantiza solo los tensores "densos" que se leen en cada token (proyecciones de entrada de DeltaNet, proyección de salida SSM, mezcladores de hiperconexión, atención, experto compartido y cabeza de salida, 413 tensores) a Q4_K, dejando el grupo de hiperconexión en Q5_K, mientras que los expertos enrutados permanecen intactos respecto a la cuantización Q4_K_M original de Unsloth.
+Mango-Qwen4-35B-A3B-GGUF es una cuantización GGUF en dos shards del modelo base Qwen/Qwen4-35B-A3B, publicada por aidevgen. El modelo subyacente es un mixture-of-experts de 35B parámetros totales con aproximadamente 3B activos por token, pensado para inferencia local en CPU. La cuantización emplea precisión mixta: solo se recuantizan los tensores "densos" que se leen en cada token independientemente del enrutado de expertos, de modo que los expertos mantienen su precisión original.
 
-El interés de esta ficha radica en que Mango es la variante por defecto recomendada por aidevgen para inferencia en CPU, con una velocidad medida de 19,51–20,34 tokens por segundo en un Ryzen 9 5900X usando ik_llama.cpp con decodificación especulativa MTP, y sin pérdida medible de precisión en la prueba de 300 preguntas (96,0% frente al 96,0% del archivo original). El repositorio ocupa 34,1 GB repartidos en dos shards y requiere llama.cpp b12969 o superior, ik_llama.cpp o el motor propio de aidevgen.
+La ficha destaca por su enfoque en despliegue CPU-only con llama.cpp e ik_llama.cpp, e incluye un cabezal drafter (MTP) opcional para decodificación especulativa que acelera la generación sin alterar la salida final. El repositorio ocupa 35,8 GB y se distribuye bajo la licencia propia aidevgen-community-license-1.0. Es relevante ahora porque demuestra una vía práctica de ejecutar un MoE de 35B en hardware sin GPU, con ganancias medidas de rendimiento y un ecosistema de motor propio (aidevgen engine).
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 40 capas en 10 bloques de 3 capas Gated DeltaNet + 1 capa Qwen Sparse Attention, 256 expertos con enrutamiento top-8 + 1 experto compartido, 4 flujos de hiperconexión |
-| Parámetros totales | 56.376.690.560 (metadatos del Hub); el modelo base se describe como 35B |
-| Parámetros activos | ~3B (según la model card) |
-| Longitud de contexto | No disponible (el ejemplo de ejecución usa `-c 8192`) |
-| Tipos de cuantización | Cuantización mixta: Q4_K para los grupos densos (dn_in, ssm_out, attn, shexp, head) y Q5_K para hiperconexión (hc); expertos enrutados sin modificar respecto al Q4_K_M original |
-| Idiomas soportados | Inglés (en) |
-| Licencia | aidevgen-community-license-1.0 (etiquetada como "other") |
-| Formato de pesos | GGUF, 2 shards (22,58 GB + 11,52 GB), arquitectura `qwen4exp` |
-| Librería | gguf |
-| Pipeline | text-generation |
-| Repositorio | 34,1 GB |
-| Descargas / likes | 1.693 descargas, 1 like |
-| Fecha de creación / actualización | 2026-12-15 / 2026-12-18 |
+| Arquitectura | MoE híbrida: 40 capas en 10 bloques de 3 capas Gated DeltaNet + 1 capa Qwen Sparse Attention; 256 expertos con enrutado top-8 + 1 experto compartido; 4 flujos de hyper-connection |
+| Parametros totales | 35B (según nombre del modelo base) |
+| Parametros activos | ~3B (según descripción del modelo base) |
+| Longitud de contexto | 8192 en la configuración de ejemplo del autor (no se especifica el máximo del modelo base) |
+| Tipos de cuantizacion | GGUF con precisión mixta (tensores densos recuantizados; expertos en su precisión original); cabezal drafter en Q5_K |
+| Idiomas soportados | en |
+| Licencia | aidevgen-community-license-1.0 (etiqueta `other`) |
+| Formato de pesos | GGUF (2 shards) + cabezal MTP GGUF (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`, 1,61 GB) + `draft_vocab_65536.txt` |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura híbrida que combina capas Gated DeltaNet (una forma de atención lineal/SSM) con capas de Qwen Sparse Attention, organizadas en 10 bloques de 3+1 capas. Sobre esa columna vertebral se sitúa una mezcla de expertos con 256 expertos, enrutamiento top-8 y un experto compartido, más 4 flujos de hiperconexión que conectan las representaciones entre capas. El modelo activa aproximadamente 3B parámetros por token, lo que reduce el coste computacional frente a un modelo denso de 35B.
+El modelo base Qwen4-35B-A3B es un transformer híbrido de tipo mixture-of-experts. Su arquitectura combina capas Gated DeltaNet (un mecanismo de atención lineal/recurrente) con capas de Qwen Sparse Attention, organizadas en 10 bloques de 3 capas DeltaNet seguidas de 1 capa de atención dispersa. El bloque MoE emplea 256 expertos con enrutado top-8 más un experto compartido, y el modelo usa 4 flujos de hyper-connection. En total son 40 capas.
 
-La versión Mango no modifica los pesos del modelo base más allá de la cuantización. El autor indica que la receta se construyó fusionando una receta Q4_K con una Q5_K para que solo el grupo `hc` mantenga la precisión superior, y que los expertos enrutados conservan la cuantización del Q4_K_M original de Unsloth. No se dispone de información sobre los datos de entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO) en la información proporcionada. Como innovación técnica destacable, el modelo incluye una cabeza de borrador MTP (multi-token prediction) que permite decodificación especulativa de un token por adelantado.
+La cuantización Mango no es uniforme: recuantiza únicamente los tensores densos que cada token lee siempre (embeddings de DeltaNet, entre otros), mientras que los expertos conservan su precisión original. El autor denomina a este build `dense_mixB`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base. Como innovación de despliegue, el repositorio incluye un cabezal MTP (multi-token prediction) para decodificación especulativa con `--spec-type draft-mtp`, con un vocabulario de borrador de 65536 entradas.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés, con etiquetas de chat gestionadas mediante `--jinja`.
-- Razonamiento y respuesta a preguntas de cultura general y conocimiento (la prueba de 300 preguntas del autor mide precisión en este tipo de tareas).
-- Generación de código, según se desprende de las pruebas de velocidad en "chat/code prompts" mencionadas por el autor.
-- Decodificación especulativa mediante cabeza MTP integrada, compatible con llama.cpp e ik_llama.cpp.
-- Inferencia en CPU sin GPU (`-dev none -ngl 0`), con pila de optimizaciones `AIDEV_*` del motor aidevgen.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags del Hub).
+- Generación de texto conversacional en inglés (pipeline `text-generation`, tag `conversational`).
+- Razonamiento y código heredados del modelo base Qwen4-35B-A3B (no se detallan capacidades específicas en la información disponible).
+- Decodificación especulativa mediante cabezal MTP opcional, con ganancia de velocidad sin cambio en la salida final.
+- Inferencia en CPU sin GPU (`-dev none`, `-ngl 0`), con soporte de precisión mixta.
+- Compatibilidad con endpoints (`endpoints_compatible`) y servidor HTTP vía `llama-server` con plantilla Jinja (`--jinja`).
+- Comportamiento de seguridad estándar (versión "standard/censored"); existe una variante sin censura, Durian, construida del mismo modo.
 - No se documentan capacidades de visión, audio, tool calling ni agentes en la información disponible.
 
 ## Casos de uso
 
-- Inferencia local en CPU sin GPU: el modelo está diseñado para ejecutarse en equipos con 40 GB o más de RAM de sistema y sin GPU adecuada, alcanzando ~20 tok/s en un Ryzen 9 5900X con ik_llama.cpp y MTP. Es adecuado para estaciones de trabajo o servidores sin acelerador gráfico.
-- Asistente conversacional en inglés de uso personal o interno: con 96,0% de precisión en la prueba de 300 preguntas y comportamiento de seguridad estándar (no censurado), sirve para chat multi-turno en entornos donde no se requiere GPU.
-- Generación de código en local: el autor menciona pruebas de velocidad sobre prompts de chat y código, y el modelo puede servirse mediante `llama-server` con API compatible con OpenAI (`--jinja`, puerto 8080) para integrarse en editores o scripts.
-- Despliegue en entornos con restricciones de hardware: al ocupar 34 GB en disco y ~32,76 GB de RAM residente, encaja en servidores con 64 GB de RAM y sin GPU, donde un modelo denso de 35B en FP16 no cabría.
-- Evaluación de cuantizaciones: el repositorio documenta métricas de fidelidad (KLD 0,0990, same-top-token 87,45%, ratio de perplejidad 1,0139) que lo convierten en un caso de estudio para comparar recetas de cuantización mixta en modelos MoE.
-- Servicio de texto en inglés con API local: mediante `llama-server` se expone un endpoint HTTP en `127.0.0.1:8080` con CORS configurable, útil para prototipos y aplicaciones internas que no pueden enviar datos a la nube.
-- Comparación de variantes (Mango frente a Durian sin censura o Cherry para GPU): el autor recomienda Mango cuando se necesita el comportamiento estándar del modelo en CPU, lo que facilita elegir la variante según requisitos de contenido y hardware.
+- Inferencia local en CPU sin GPU: el modelo está optimizado para ejecutarse con `-ngl 0` y `-dev none` en equipos sin acelerador gráfico, con configuración de 8 hilos y contexto de 8192 tokens; es adecuado para estaciones de trabajo o portátiles con CPU de escritorio (el autor cita pruebas en Ryzen 9 5900X y guías para CPUs de 4-6 núcleos).
+- Asistente conversacional privado en inglés: al ejecutarse íntegramente en local mediante `llama-server`, permite conversaciones multi-turno sin enviar datos a servicios externos, con contexto de 8192 tokens.
+- Aceleración de generación con decodificación especulativa: el cabezal MTP (`mtphead-Qwen4-35B-A3B-Q5_K.gguf`) con `--spec-draft-n-max 3` reduce el coste por token en CPU; el autor midió 24,4 → 28,6 tok/s (+16,9%) en Ryzen 9 5900X con 12 hilos al pasar de la versión 1.2.1 a la 1.2.2 del motor.
+- Despliegue en entornos con restricciones de memoria: al ser un MoE con ~3B parámetros activos, el coste de cómputo por token es mucho menor que el de un modelo denso de 35B, lo que lo hace viable en máquinas con poca RAM frente a alternativas densas del mismo tamaño.
+- Integración como backend compatible con API: el servidor expone un endpoint HTTP local (`http://127.0.0.1:8080`) con CORS configurable, apto para conectarse a clientes o interfaces web locales.
+- Evaluación de cuantizaciones de precisión mixta: el repositorio sirve como referencia reproducible para comparar el impacto de recuantizar solo tensores densos frente a cuantizaciones uniformes en modelos MoE.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Mango | Archivo original | Notas |
-|---|---|---|---|
-| KLD medio (held-out) | 0,0990 | 0 (referencia) | Gate estricto del autor: KL ≤ 0,024; presupuesto laxo ~0,10 |
-| Same-top-token | 87,45% | 100% (referencia) | Gate estricto: ≥ 93% |
-| Ratio de perplejidad | 1,0139 | 1,0 (referencia) | — |
-| Precisión en 300 preguntas | 96,0% | 96,0% | Diferencia +0,00 puntos, IC 95% [-1,33, +1,33], McNemar p = 1,00 |
-| Velocidad de decodificación en CPU | 19,51–20,34 tok/s | — | Ryzen 9 5900X, ik_llama.cpp + MTP, 1 token adelantado |
-| Velocidad en comparación con Durian | 19,86 tok/s | — | Tasa de aceptación del borrador 0,797, RAM residente 32,76 GB |
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica una medición de rendimiento de inferencia:
 
-Evolución de velocidad documentada por el autor en el mismo CPU: 10,66 tok/s (plain) → 13,66 (+MTP) → 15,25 (ik_llama.cpp +MTP) → 18,55 (Lemon) → 19,51–20,34 tok/s (Mango).
+| Metrica | Valor | Entorno |
+|---|---|---|
+| Throughput (v1.2.1 → v1.2.2) | 24,4 → 28,6 tok/s (+16,9%) | Ryzen 9 5900X, 12 hilos, CPU-only, ejecución corta pareada de 2 ciclos alternos |
+| Contexto de ejemplo | 8192 tokens | Configuración `-c 8192 -np 1` |
+| Cabezal drafter | 1,61 GB (Q5_K) | `mtphead-Qwen4-35B-A3B-Q5_K.gguf` |
+
+La ganancia de +16,9% es el efecto combinado de todos los valores por defecto de la v1.2.2 (autoactivación de flags `AIDEV_*`, `--dld-profile balanced` y `--mtp-override`), no de un solo ajuste aislado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no aplica para el modo CPU recomendado; el autor indica que el motor aidevgen selecciona este modelo automáticamente cuando no encuentra GPU adecuada y hay 40 GB o más de RAM de sistema.
-- RAM residente medida: 32,76 GB durante la comparación con Durian.
-- GPU recomendadas: no disponibles para esta variante; el autor remite a la variante Cherry para GPU.
-- Cabe en GPU de consumo: no disponible (el ejemplo de ejecución usa `-dev none -ngl 0`, es decir, sin offload a GPU).
-- Opciones de despliegue: llama.cpp b12969 o superior, ik_llama.cpp, motor aidevgen (Windows/Linux, con descarga automática del modelo) y `llama-server` con los flags `AIDEV_*` y decodificación especulativa MTP (`--spec-type draft-mtp`, `--spec-draft-vocab draft_vocab_65536.txt`).
-- Latencia y throughput: 19,51–20,34 tok/s en CPU Ryzen 9 5900X con ik_llama.cpp + MTP; tasa de aceptación del borrador 0,797.
-- Disco: 34,1 GB para los dos shards (22,58 GB + 11,52 GB).
+- Tamaño del repositorio: 35,8 GB en dos shards GGUF; el cabezal drafter añade 1,61 GB. El autor advierte explícitamente de no inferir tamaño de pesos ni VRAM a partir del recuento de parámetros.
+- VRAM: el modelo está diseñado para CPU-only (`-dev none`, `-ngl 0`), por lo que no requiere VRAM. No se proporcionan cifras de VRAM para despliegue en GPU.
+- GPU recomendadas: no disponible para esta variante; el autor remite a la variante GPU Cherry-Qwen4-35B-A3B-GPU-GGUF para cifras con GPU.
+- CPU: probado en Ryzen 9 5900X con 12 hilos; existe guía para CPUs de 4-6 núcleos Intel/Ryzen.
+- Opciones de despliegue: aidevgen engine v1.2.1+ (recomendado, con flags `AIDEV_*` y `--mtp-override`), llama.cpp y ik_llama.cpp (el GGUF es estándar y carga en ambos, pero ignoran los flags específicos del motor aidevgen).
+- Latencia y throughput: 24,4 → 28,6 tok/s en CPU Ryzen 9 5900X con 12 hilos (medición del autor, v1.2.1 → v1.2.2).
+- Requisito de versión: el cabezal drafter actualizado requiere aidevgen engine v1.2.1 o superior; las builds anteriores rechazan `--mtp-override`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Mango-Qwen4-35B-A3B-GGUF | 56,38B totales / ~3B activos | No disponible | 96,0% en 300 preguntas; ~20 tok/s CPU | aidevgen-community-license-1.0 | Hugging Face, 1.693 descargas |
-| Lemon-Qwen4-35B-A3B-GGUF | Mismo base | No disponible | 18,55 tok/s CPU; sustituido por Mango | aidevgen (no especificada) | Hugging Face |
-| Durian-Qwen4-35B-A3B-Uncensored-GGUF | Mismo base | No disponible | 19,86 tok/s en comparación directa | aidevgen (no especificada) | Hugging Face |
-| Qwen4-35B-A3B (base, Q4_K_M de Unsloth) | 56,38B totales / ~3B activos | No disponible | Referencia de calidad (100% same-top) | No disponible | Hugging Face (Qwen) |
+| Mango-Qwen4-35B-A3B-GGUF | 35B totales / ~3B activos | 8192 (ejemplo) | aidevgen-community-license-1.0 | Hugging Face, 3453 descargas | Cuantización GGUF de precisión mixta, CPU-only, con cabezal MTP |
+| Durian-Qwen4-35B-A3B-Uncensored-GGUF | 35B totales / ~3B activos | no disponible | aidevgen-community-license-1.0 | Hugging Face | Variante sin censura construida del mismo modo |
+| Cherry-Qwen4-35B-A3B-GPU-GGUF | 35B totales / ~3B activos | no disponible | aidevgen-community-license-1.0 | Hugging Face | Variante orientada a GPU |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / ~3B activos | no disponible | no disponible | Hugging Face | Modelo base sin cuantizar |
+
+No se dispone de datos de benchmarks para establecer comparaciones de rendimiento entre estas variantes.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés según los metadatos del Hub; no se documenta multilingüismo.
-- La cuantización introduce pérdida: KLD 0,0990 y same-top-token 87,45%, por encima del gate estricto del propio autor (KL ≤ 0,024, same-top ≥ 93%), aunque dentro de su presupuesto laxo de ~0,10.
-- La licencia aidevgen-community-license-1.0 está etiquetada como "other"; no se detallan en la información disponible las restricciones para uso comercial, por lo que debe revisarse el archivo LICENSE antes de producción.
-- El modelo es una cuantización de terceros sobre Qwen4-35B-A3B; no se dispone de información sobre sesgos, datos de entrenamiento ni riesgos de alucinación del modelo base.
-- Requiere llama.cpp b12969 o superior o ik_llama.cpp; versiones anteriores pueden no cargar la arquitectura `qwen4exp`.
-- El ejemplo de ejecución fija `-c 8192`; la longitud de contexto real del modelo base no está documentada en la información disponible.
-- El autor advierte de que el proyecto aidevgen está "activamente publicando" su motor y su lineup, por lo que las instrucciones y artefactos pueden cambiar.
-- La decodificación especulativa MTP depende de un archivo auxiliar (`draft_vocab_65536.txt`) y de flags específicos del motor; sin ellos la velocidad cae (10,66 tok/s en modo plano).
-- No se documentan capacidades de tool calling, agentes, visión ni audio, por lo que no debe asumirse su disponibilidad.
+- Idioma: solo inglés (`en`); no se garantiza calidad en castellano ni en otros idiomas.
+- Licencia: aidevgen-community-license-1.0, una licencia propia distinta de las licencias estándar de código abierto; es necesario revisar sus términos antes de uso comercial.
+- Riesgo de alucinación: no se documenta una evaluación específica; como modelo de lenguaje generativo, el riesgo existe y debe mitigarse en producción.
+- Sesgos: no se documentan sesgos conocidos en la información disponible.
+- Dependencia del motor: las ganancias de velocidad dependen de aidevgen engine v1.2.1+; en llama.cpp o ik_llama.cpp el modelo carga, pero sin los flags `AIDEV_*` ni `--mtp-override`.
+- Problema conocido: el nombre antiguo del drafter (`mtp-Qwen4-35B-A3B-Q5_K.gguf`) colisionaba con la autodetección de sidecars de llama.cpp y podía provocar cierres al arrancar; se corrigió renombrándolo a `mtphead-Qwen4-35B-A3B-Q5_K.gguf` y en aidevgen engine v1.2.2+. Si se usa v1.2.1 y hay cierres, hay que borrar el archivo antiguo de la caché de Hugging Face o actualizar.
+- El repositorio ocupa 35,8 GB; el espacio en disco y la RAM disponible son un requisito práctico importante para CPU-only.
+- El autor advierte de que el recuento de parámetros no está verificado y no debe usarse para inferir el tamaño de los pesos.
+- Contexto de ejemplo limitado a 8192 tokens; no se especifica el máximo soportado por el modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Variante sin censura (Durian): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante anterior (Lemon): https://huggingface.co/aidevgen/Lemon-Qwen4-35B-A3B-GGUF
-- Motor aidevgen (GitHub): https://github.com/aiddevgen-dev/aidevgen-engine
-- Última release del motor: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Guía de uso: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
+- Variante GPU (Cherry): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+- Motor aidevgen (releases): https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
+- Guía de uso del motor: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md
+- Sección de CPUs de pocos núcleos: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md#low-core-count-pcs-4-6-cores-intel-or-amdryzen
+- Sección de defaults `AIDEV_*` para modelos qwen4exp: https://github.com/aiddevgen-dev/aidevgen-engine/blob/main/docs/usage.md#aidev_-defaults-for-qwen4exp-models-v122
 - Sitio del autor: https://aidevgen.org

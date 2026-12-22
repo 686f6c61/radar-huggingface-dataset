@@ -2,103 +2,101 @@
 
 ## Resumen
 
-Second-1.1-2B es un modelo de lenguaje especializado en la explicación de jugadas de ajedrez en partidas ya finalizadas, desarrollado por joebos. Se trata de un ajuste fino (fine-tune) del modelo base Qwen/Qwen3.5-2B, con 1.881.825.088 parámetros totales, orientado a convertir evaluaciones y líneas calculadas por Stockfish en explicaciones breves de 2 a 4 frases en inglés sencillo. Es el modelo por defecto de la extensión de navegador "Second", una herramienta local de revisión post-partida para Lichess.
+Second-1.1-2B es un modelo de lenguaje de 1.881.825.088 parametros (aproximadamente 1,88 mil millones) desarrollado por joebos, obtenido mediante fine-tuning del modelo base Qwen/Qwen3.5-2B. Su proposito es actuar como el "modelo por defecto para navegador" dentro de Second, una herramienta local de explicacion de jugadas de ajedrez a posteriori para Lichess: Stockfish calcula la evaluacion y las mejores lineas, y el modelo convierte esos hechos verificados en 2 a 4 frases en ingles sencillo.
 
-El modelo no pretende jugar al ajedrez ni analizar posiciones por sí mismo: su función es verbalizar hechos ya verificados por un motor de ajedrez. Esto lo convierte en un componente de una arquitectura mayor en la que Stockfish aporta la evaluación objetiva y Second-1.1-2B aporta la explicación en lenguaje natural, reduciendo el riesgo de alucinación sobre la posición concreta.
+El modelo es relevante porque ejemplifica un caso de uso muy acotado y verificable: en lugar de competir en capacidades generales, se especializa en transformar evaluaciones de motor en explicaciones legibles, con un pipeline de entrenamiento que combina destilacion de un modelo profesor de 27B con refuerzo mediante recompensas deterministas (GRPO/GDPO y 11 comprobaciones de ajedrez sin juez LLM en el bucle de RL). Su licencia Apache 2.0 y su publicacion en formato safetensors y GGUF (con shards para wllama) lo hacen directamente desplegable en local, incluido el navegador mediante extension de Chrome/Edge.
 
-Su relevancia radica en el pipeline de entrenamiento: destilación desde un modelo profesor de 27B y ajuste fino con SFT seguido de GRPO con recompensas verificables deterministas (11 comprobaciones de ajedrez, sin juez LLM en el bucle de RL). Está publicado bajo licencia Apache 2.0 y con cuantizaciones GGUF para ejecución local en navegador, lo que lo hace adecuado para despliegues en el dispositivo del usuario.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-2B; familia qwen3_5_text) |
-| Parámetros totales | 1.881.825.088 |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (incluye Q4_K_M); el modelo base se trabajó en 4-bit AWQ durante la destilación |
-| Idiomas soportados | en (inglés) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors; GGUF en el repositorio joebos/Second-1.1-2B-GGUF; shards para wllama en navegador |
+| Arquitectura | Transformer (qwen3_5_text), fine-tuning de Qwen/Qwen3.5-2B |
+| Parametros totales | 1.881.825.088 (aprox. 1,88B) |
+| Parametros activos | No disponible (no es MoE segun la informacion disponible) |
+| Longitud de contexto | No disponible en la informacion proporcionada; el ejemplo de llama.cpp usa `-c 1024` |
+| Tipos de cuantizacion | GGUF (Q4_K_M disponible en joebos/Second-1.1-2B-GGUF); shards para wllama |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (repo principal), GGUF (repo separado) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-2B, un transformer decoder-only de aproximadamente 1.880 millones de parámetros, y se ajusta mediante un pipeline de dos fases. En la primera, un modelo profesor Second-1.1-27B (entrenado sobre Qwen/Qwen3.5-27B) genera datos de destilación: 6.087 filas verificadas con una tasa de aprobación del 91,4 % en las comprobaciones de prompt y un 0,28 % de jugadas ilegales. El profesor se ejecutó con cuantización 4-bit AWQ y LoRA nativo sobre vLLM en una GPU L4 de 24 GB.
+El modelo parte de Qwen/Qwen3.5-2B y se ajusta mediante un pipeline en dos fases documentado como v1.1. Primero, destilacion de profesor: se entreno Second-1.1-27B sobre Qwen/Qwen3.5-27B y se destilaron 6.087 filas verificadas (91,4% de tasa de aprobacion de prompts, 0,28% de jugadas ilegales), empleando AWQ de 4 bits y LoRA nativo con vLLM sobre una GPU L4 de 24 GB. Despues, SFT del estudiante Qwen/Qwen3.5-2B seguido de GDPO GRPO en tres flujos, bajo 11 comprobaciones deterministas de Reward v3, sin juez LLM en el bucle de refuerzo.
 
-En la segunda fase, el modelo estudiante (Qwen3.5-2B) se somete a SFT y después a GRPO con GDPO de 3 flujos, optimizando 11 comprobaciones deterministas de ajedrez (Reward v3) sin juez LLM en el bucle de refuerzo. Esta elección de recompensas verificables reduce el sesgo del juez y ancla el entrenamiento a hechos comprobables. La model card menciona el uso de una plantilla no-thinking y un formato de prompt estructurado documentado en el repositorio.
+La innovacion tecnica destacable es el uso de recompensas verificables especificas del dominio del ajedrez (evaluacion de jugadas, legalidad, bandas de longitud), lo que permite entrenar con RL sin depender de un evaluador externo. El prompt de entrada es estructurado y usa una plantilla "non-thinking", segun la documentacion del proyecto.
 
 ## Capacidades
 
-- Generación de explicaciones de ajedrez en inglés: convierte evaluaciones y líneas de Stockfish en 2 a 4 frases claras.
-- Razonamiento sobre hechos verificados: interpreta la evaluación de una jugada y la traduce a lenguaje natural con veredicto (buena, mala, error, etc.).
-- Cumplimiento estricto de longitud: el 100 % de las salidas del benchmark caen en la banda de longitud objetivo.
-- Formato de prompt estructurado: requiere una plantilla concreta documentada en el repositorio.
-- Ejecución local y en navegador: disponible en GGUF y en shards para wllama.
-- No soporta tool calling, agentes, visión, audio ni capacidades multilingües según la información disponible.
-- Etiquetas think mencionadas en la model card (plantilla no-thinking documentada).
+- Generacion de texto en ingles orientada a explicaciones breves (2 a 4 frases) de jugadas de ajedrez a partir de evaluaciones de Stockfish.
+- Razonamiento sobre hechos verificados del dominio del ajedrez: evaluacion, mejores lineas, legalidad de jugadas y veredictos.
+- Control de longitud: el 100% de las salidas evaluadas quedan en la banda de longitud objetivo.
+- Precision de veredicto: 100,0% en el conjunto de test congelado testset-1.1.
+- Capacidades multilingues: solo ingles.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta disenado para una unica transformacion de hechos a explicacion.
+- Capacidades especiales: plantilla non-thinking; cuantizacion para ejecucion en navegador mediante wllama y extension de Chrome/Edge.
 
 ## Casos de uso
 
-- Revisión post-partida en Lichess: el modelo recibe la evaluación de Stockfish y la línea principal y genera una explicación breve de por qué una jugada fue un error, integrándose en la extensión de navegador como modelo por defecto.
-- Extensión de navegador local: al ejecutarse con GGUF y wllama, permite explicar jugadas sin enviar datos a servidores externos, lo que encaja con requisitos de privacidad.
-- Análisis de errores para jugadores principiantes e intermedios: traduce variaciones complejas del motor a frases comprensibles de 2 a 4 oraciones.
-- Estudio de aperturas y finales: el modelo puede describir el plan asociado a una línea concreta calculada por Stockfish, apoyando sesiones de estudio.
-- Evaluación automática de explicaciones: sirve como referencia para comparar la calidad de explicaciones generadas por otros modelos en el benchmark second-chess-bench-1.1.
-- Despliegue en hardware modesto: con Q4_K_M y contexto de 1024 tokens, puede ejecutarse en equipos de consumo o en el propio navegador a través de la extensión.
-- Integración en pipelines de análisis de partidas por lotes: procesar un PGN completo generando una explicación por jugada crítica usando las evaluaciones del motor.
+- Revision de partidas en Lichess: el modelo recibe la evaluacion y las mejores lineas de Stockfish y genera explicaciones en ingles de 2 a 4 frases por jugada, integrandose en el flujo post-partida de la extension Second.
+- Extension de navegador con inferencia local: al publicarse shards GGUF para wllama y una extension de Chrome/Edge, el modelo puede ejecutarse en el navegador del usuario sin enviar datos a servidores externos.
+- Estudio de errores de apertura y medio juego: para cada posicion, el modelo traduce la diferencia de evaluacion y la linea principal en una explicacion didactica, adecuada para jugadores aficionados.
+- Analisis por lotes de partidas propias: con `llama-cli` y el GGUF Q4_K_M, se pueden procesar ficheros de partidas exportadas de Lichess y generar informes de texto por jugada.
+- Integracion en pipelines de entrenamiento o evaluacion de ajedrez: el dataset joebos/second-chess-bench-1.1 y las 11 comprobaciones de Reward v3 permiten usar el modelo como referencia o como componente de un sistema mayor de analisis.
+- Demostracion educativa de destilacion y RL con recompensas verificables: el pipeline (profesor 27B, destilacion de 6.087 filas, GRPO/GDPO) sirve como caso de estudio reproducible para investigadores que quieran aplicar RL sin juez LLM.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 1,88B con cuantizacion Q4_K_M, cabe en portatiles y equipos de escritorio modestos para explicar partidas sin conexion.
 
 ## Benchmarks y rendimiento
 
-Resultados sobre el conjunto congelado testset-1.1 (320 ítems, Reward v3, juez de rúbrica sin sesgo gemini-3.8-flash):
+Resultados en el conjunto congelado testset-1.1 (320 elementos, Reward v3 y juez de rubrica gemini-3.8-flash con debiasing):
 
-| Métrica | Second-1.1-0.8B (Fast) | Second-1.1-2B (Default) | Second-1.1-4B (Desktop) |
+| Metrica | Second-1.1-0.8B (Fast) | Second-1.1-2B (Default) | Second-1.1-4B (Desktop) |
 |---|---|---|---|
-| Tasa de fallo grave (Reward v3) | 2,81 % (9/320) | 2,81 % (9/320) | 3,75 % (12/320) |
+| Tasa de fallo grave (Reward v3) | 2,81% (9/320) | 2,81% (9/320) | 3,75% (12/320) |
 | Recompensa media | 0,9519 | 0,9530 | 0,9418 |
-| Precisión de veredicto | 99,48 % | 100,0 % | 99,44 % |
-| Longitud en banda objetivo | 100,0 % | 100,0 % | 100,0 % |
-| Rúbrica sin sesgo (gemini-3.8-flash) | 3,54 / 5,0 | 3,60 / 5,0 | 3,75 / 5,0 |
+| Precision de veredicto | 99,48% | 100,0% | 99,44% |
+| Longitud en banda objetivo | 100,0% | 100,0% | 100,0% |
+| Rubrica con debiasing (gemini-3.8-flash) | 3,54 / 5,0 | 3,60 / 5,0 | 3,75 / 5,0 |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con 1.880 millones de parámetros, en FP16 requiere aproximadamente 3,8 GB de pesos, y en Q4_K_M alrededor de 1,2-1,5 GB.
-- GPU recomendadas: no disponible; el profesor de 27B se entrenó en una L4 de 24 GB, pero el estudiante de 2B es mucho más ligero.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 4 GB o más en cuantización Q4_K_M (dato no confirmado en la información disponible).
-- Opciones de despliegue: llama.cpp (llama-cli con -hf), vLLM (usado en la destilación), wllama para navegador, transformers.
-- Latencia y throughput: no disponible. El ejemplo de la model card usa contexto de 1024 tokens y temperatura 0.0.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 1,88B de parametros, la cuantizacion Q4_K_M ocupa del orden de 1 a 1,5 GB, y los pesos en safetensors del repo suman 3,8 GB en total.
+- GPU recomendadas: no disponibles en la informacion proporcionada; el entrenamiento del profesor 27B se hizo sobre una L4 de 24 GB, pero no se detallan requisitos de inferencia para el estudiante.
+- Cabe en GPU de consumo: si, segun el tamano y la cuantizacion Q4_K_M; no se especifican modelos concretos de GPU de consumo.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf joebos/Second-1.1-2B-GGUF --hf-file Second-1.1-2B-Q4_K_M.gguf -c 1024 --temp 0.0`), wllama en navegador, transformers (libreria declarada en el Hub), y vLLM se menciona en el pipeline de entrenamiento del profesor.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| Second-1.1-2B | 1,88 B | no disponible | Explicación de ajedrez post-partida | Apache 2.0 |
-| Second-1.1-0.8B | no disponible | no disponible | Explicación de ajedrez (variante rápida) | Apache 2.0 |
-| Second-1.1-4B | no disponible | no disponible | Explicación de ajedrez (variante escritorio) | Apache 2.0 |
-| Qwen/Qwen3.5-2B | ~2 B | no disponible | Modelo base generalista | no disponible |
+| Modelo | Parametros | Contexto | Rendimiento en testset-1.1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Second-1.1-0.8B (Fast) | no disponible | no disponible | Recompensa media 0,9519; fallo grave 2,81% | no disponible | Hugging Face (familia Second) |
+| Second-1.1-2B (Default) | 1,88B | no disponible | Recompensa media 0,9530; fallo grave 2,81% | Apache 2.0 | Hugging Face |
+| Second-1.1-4B (Desktop) | no disponible | no disponible | Recompensa media 0,9418; fallo grave 3,75% | no disponible | Hugging Face (familia Second) |
 
-No se dispone de comparación con modelos generalistas en benchmarks estándar (MMLU, HumanEval, GSM8K) en la información proporcionada.
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo inglés: la model card declara únicamente el idioma en, sin soporte multilingüe documentado.
-- Dependencia de Stockfish: el modelo no analiza posiciones por sí mismo; necesita la evaluación y las líneas del motor como entrada.
-- Riesgo de alucinación: aunque las recompensas son verificables, el modelo podría describir incorrectamente una línea si el prompt es ambiguo o el contexto se trunca.
-- Contexto limitado en el ejemplo de uso (1024 tokens); no se especifica la ventana máxima real.
-- Uso restringido a revisión post-partida: la extensión falla de forma cerrada en partidas en vivo y puzles, por lo que no debe emplearse como asistencia en juego activo.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo está entrenado para una tarea muy específica y su rendimiento fuera de ella no está validado.
-- Sin datos de sesgos conocidos publicados en la información disponible.
-- Fecha de creación y actualización en el repositorio (diciembre de 2026) posterior a la fecha de referencia habitual; conviene verificar el estado del repositorio.
+- Dominio muy restringido: el modelo esta entrenado para explicar jugadas de ajedrez a partir de hechos verificados; no se documentan capacidades generales de conversacion, codigo o matematicas.
+- Solo ingles: el modelo no soporta castellano ni otros idiomas segun la informacion disponible.
+- Riesgo de alucinacion: aunque el pipeline exige hechos verificados de Stockfish, el modelo puede generar explicaciones incorrectas si el prompt no sigue el formato estructurado documentado.
+- Restriccion de uso: el proyecto Second es estrictamente para revision y estudio de partidas a posteriori; la extension falla en cerrado en partidas en vivo y puzzles (`extension/src/lock.ts`).
+- Licencia Apache 2.0: permite uso comercial, pero no se documentan condiciones adicionales para el modelo en si.
+- Longitud de contexto no documentada: el ejemplo de llama.cpp usa `-c 1024`, lo que sugiere ventanas cortas en el despliegue previsto; no se confirma el maximo soportado.
+- Datos incompletos: no hay informacion sobre sesgos, cuantizaciones distintas de GGUF Q4_K_M, ni latencias de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/joebos/Second-1.1-2B
-- GGUF y shards para navegador: https://huggingface.co/joebos/Second-1.1-2B-GGUF
-- Modelo profesor: https://huggingface.co/joebos/Second-1.1-27B
-- Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
+- Hugging Face del modelo: https://huggingface.co/joebos/Second-1.1-2B
+- GGUF y shards para wllama: https://huggingface.co/joebos/Second-1.1-2B-GGUF
+- Modelo profesor Second-1.1-27B: https://huggingface.co/joebos/Second-1.1-27B
 - Dataset de benchmark y RL: https://huggingface.co/datasets/joebos/second-chess-bench-1.1
-- Extensión Chrome Web Store: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
-- Página del proyecto: https://kleinebossie.github.io/second
-- Código fuente y informes de evaluación: https://github.com/kleinebossie/second
-- Informe de evaluación del modelo: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-2B.md
+- Demo web: https://huggingface.co/spaces/joebos/second-chess-demo
+- Extension de Chrome/Edge: https://chromewebstore.google.com/detail/second-local-ai-chess-coa/ddckghabjikodlmagijjaljbdcebeglb
+- Pagina del proyecto: https://kleinebossie.github.io/second
+- Codigo fuente y informes de evaluacion: https://github.com/kleinebossie/second
+- Informe de evaluacion del modelo: https://github.com/kleinebossie/second/blob/main/eval/reports/Second-1.1-2B.md
 - Formato de prompt: https://github.com/kleinebossie/second/blob/main/docs/prompt_format.md
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

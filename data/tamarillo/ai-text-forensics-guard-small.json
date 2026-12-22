@@ -1,0 +1,144 @@
+{
+  "schema": 2,
+  "id": "Tamarillo/ai-text-forensics-guard-small",
+  "slug": "tamarillo-ai-text-forensics-guard-small",
+  "author": "Tamarillo",
+  "url": "https://huggingface.co/Tamarillo/ai-text-forensics-guard-small",
+  "created_at": "2026-12-22T13:21:13.000Z",
+  "updated_at": "2026-12-22T13:21:31.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "ru",
+    "ar",
+    "hi",
+    "ja",
+    "zh"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "ai-text-detection",
+    "ai-text-detector",
+    "ai-content-detector",
+    "ai-content-detection",
+    "ai-generated-text",
+    "generated-text-detection",
+    "llm-detection",
+    "ai-detector",
+    "ai-detection",
+    "text-forensics",
+    "multilingual",
+    "humanizer-defense",
+    "long-context",
+    "mmbert",
+    "transformers.js",
+    "ai-security",
+    "tamarillo",
+    "en",
+    "de",
+    "es",
+    "fr",
+    "pt",
+    "ru",
+    "ar",
+    "hi",
+    "ja",
+    "zh",
+    "dataset:Tamarillo/multilingual-ai-text-forensics-2026",
+    "dataset:Tamarillo/ai-text-forensics-2026",
+    "dataset:yaful/MAGE",
+    "dataset:liamdugan/raid",
+    "base_model:jhu-clsp/mmBERT-small",
+    "base_model:quantized:jhu-clsp/mmBERT-small",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 140642306,
+  "parameters_human": "140.6M",
+  "storage_bytes": 1710087150,
+  "storage_human": "1.7 GB",
+  "context_length": null,
+  "base_model": "jhu-clsp/mmBERT-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "External Public Multilingual AI-Text Detection (Zero-Touch OOD)",
+      "dataset": "External Multilingual OOD Pair (SemEval-2024 Task 8 ML Test + Human_vs_AI_Portuguese, n=3,400)",
+      "metric": "External Multilingual 2-Suite OOD Mean ROC-AUC",
+      "value": 0.9178
+    },
+    {
+      "task": "External Public Multilingual AI-Text Detection (Zero-Touch OOD)",
+      "dataset": "External Multilingual OOD Pair (SemEval-2024 Task 8 ML Test + Human_vs_AI_Portuguese, n=3,400)",
+      "metric": "External Multilingual 2-Suite OOD Mean F1@0.50",
+      "value": 0.7885
+    },
+    {
+      "task": "External English OOD-6 AI-Text Forensics & ESL Human FPR",
+      "dataset": "English 6-Suite OOD Mean (RAID Unseen Models/Domains/Attacks/Long + dmitva + Phi-4 EN Humanizer)",
+      "metric": "English OOD-6 Mean ROC-AUC",
+      "value": 0.9752
+    },
+    {
+      "task": "External English OOD-6 AI-Text Forensics & ESL Human FPR",
+      "dataset": "English 6-Suite OOD Mean (RAID Unseen Models/Domains/Attacks/Long + dmitva + Phi-4 EN Humanizer)",
+      "metric": "IELTS ESL Non-Native Human FPR@0.50 (lower is better)",
+      "value": 0.1
+    }
+  ],
+  "sources": [
+    {
+      "title": "Tamarillo — Wikipédia",
+      "url": "https://fr.wikipedia.org/wiki/Tamarillo",
+      "snippet": "Le Tamarillo (Solanum betaceum) est une espèce du genre Solanum et de la famille des Solanaceae originaire de la cordillère des …"
+    },
+    {
+      "title": "Tamarillo (arbre à tomates) : réussir sa culture",
+      "url": "https://lejardinfacile.fr/blog/tamarillo-arbre-a-tomate-culture/",
+      "snippet": "Jul 6, 2026 · Le tamarillo est une curiosité qui apporte une touche tropicale au jardin ou sur la terrasse. Il demande un arrosage …"
+    },
+    {
+      "title": "Tamarillo : culture et entretien de l'arbre à tomates",
+      "url": "https://www.jardiner-malin.fr/fiche/tamarillo.html",
+      "snippet": "Apr 28, 2012 · Le tamarillo ou arbre à tomates est un petit fruitier offrant de délicieux fruits acidulés. La culture et l'entretien, en terre …"
+    },
+    {
+      "title": "Le tamarillo : un fruit étonnant - Vergers de Gally",
+      "url": "https://www.lesvergersdegally.com/fruit/tamarillo/",
+      "snippet": "Avec seulement 27 calories pour 100 grammes, le tamarillo est un fruit léger qui peut être apprécié sans culpabiliser. Il est riche en …"
+    },
+    {
+      "title": "Tamarillo : conseils de culture et entretien",
+      "url": "https://mieuxjardiner.com/tamarillo-conseils-de-culture-et-entretien/",
+      "snippet": "Sep 3, 2025 · Le fruit du tamarillo est une véritable expérience gustative. Sa chair, ferme et juteuse, offre un équilibre complexe …"
+    }
+  ]
+}

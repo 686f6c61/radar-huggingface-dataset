@@ -2,95 +2,111 @@
 
 ## Resumen
 
-CheXNet-DenseNet121-CXR es un modelo de clasificación multilabel de imágenes de radiografía de tórax, publicado por el usuario tysirai bajo la iniciativa TysirAI como un "rebuild" del CheXNet original de Rajpurkar et al. (arXiv:1711.05225). El objetivo del modelo es detectar catorce patologías torácicas (entre ellas neumonía, derrame pleural, cardiomegalia o neumotórax) a partir de una radiografía en formato imagen, devolviendo un vector de probabilidades por clase.
+CheXNet-DenseNet121-CXR es una reconstrucción (rebuild) del modelo CheXNet publicado por TysirAI, una red DenseNet-121 entrenada para clasificación multilabel de 14 patologías en radiografías de tórax. El modelo original procede del artículo de Rajpurkar et al. (arXiv:1711.05225) y de la reimplementación de Weng, Zhuang, Tian y Liu (arnoweng/CheXNet), y aquí se redistribuye en el formato del ecosistema TysirAI con una interfaz estandarizada de entrada de imagen y salida de probabilidades por clase.
 
-El modelo se basa en una arquitectura DenseNet-121 y se ha entrenado sobre el dataset NIH ChestX-ray14 en su variante `tysirai/NIH-ChestXray14-Cls`. No se publican los pesos directamente en el repositorio de Hugging Face: según la model card, los pesos se reconstruyen a partir del fichero original de los autores (`arnoweng/CheXNet`), cuyo SHA-256 queda registrado en la ficha.
+El modelo resuelve un problema clásico de visión por computador médica: detectar de forma simultánea hallazgos como atelectasia, cardiomegalia, derrame pleural, infiltración, masa, nódulo, neumonía, neumotórax, consolidación, edema, enfisema, fibrosis, engrosamiento pleural y hernia. Se entrenó sobre el dataset NIH ChestX-ray14 con una partición aleatoria 70/10/20, y declara un AUROC medio de 85,05 en el split de test.
 
-La relevancia de esta ficha es doble: por un lado, ofrece una interfaz estandarizada (`tysirai.load`) para un modelo clásico de imagen médica; por otro, advierte explícitamente de una partición no oficial de los datos que invalida la comparación directa con los resultados publicados del paper original.
+Es relevante como referencia reproducible y ligera (DenseNet-121, sin datos de parámetros publicados en la ficha) para experimentos de clasificación de radiografías, aunque su licencia de pesos es desconocida y la partición de datos no es la oficial, lo que limita su uso como benchmark estricto o en producción clínica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DenseNet-121 (red convolucional densa) |
+| Arquitectura | DenseNet-121 (CNN con conexiones densas), clasificación multilabel |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
+| Longitud de contexto | no aplica (modelo de visión, entrada de imagen) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de imagen; sin procesamiento de lenguaje) |
-| Licencia | Código: Apache-2.0; pesos: unknown; datos de entrenamiento: NIH Clinical Center terms |
-| Formato de pesos | no disponible en el repositorio (los pesos se reconstruyen desde el fichero `model.pth.tar` de `arnoweng/CheXNet`) |
+| Idiomas soportados | no disponible (modelo de imagen, sin componente de texto) |
+| Licencia | Pesos: unknown; código: Apache-2.0; datos de entrenamiento: NIH Clinical Center terms |
+| Formato de pesos | no disponible (los pesos no se publican en el repositorio; se reconstruyen a partir del archivo de los autores originales, con SHA-256 registrado en la card) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una DenseNet-121, una red convolucional con conexiones densas entre capas que reduce el número de parámetros frente a arquitecturas más profundas manteniendo buena capacidad de representación. La salida es una capa de clasificación multilabel con 14 salidas sigmoideas, una por patología del dataset NIH ChestX-ray14.
+El modelo sigue la arquitectura CheXNet: una DenseNet-121 preentrenada en ImageNet y adaptada a clasificación multilabel sobre radiografías de tórax. La salida es un tensor de probabilidades `Tensor(B, K)` con K clases correspondientes a los 14 hallazgos del dataset NIH ChestX-ray14. La inferencia aplica un test de diez recortes (ten-crop test) promediando las probabilidades de los diez recortes de cada imagen, tal como se describe en `model.py` del repositorio original.
 
-El entrenamiento se realizó sobre el dataset `tysirai/NIH-ChestXray14-Cls` con una partición aleatoria 70/10/20 de las imágenes, según indica la propia model card. Esta partición **no** coincide con la partición oficial de ChestX-ray14, de modo que es probable que imágenes del split de test oficial estén presentes en los datos de entrenamiento del modelo; esto invalida cualquier comparación directa con las métricas publicadas en el paper de Rajpurkar et al. No se documenta en la información disponible el uso de RLHF, DPO ni técnicas de aumento de datos más allá del test de diez recortes (ten-crop) que se aplica en inferencia promediando las probabilidades de los diez recortes por imagen.
-
-Como innovación técnica destacable, la ficha registra un conjunto de fidelidad (`fidelity`) que verifica la equivalencia numérica del rebuild frente a los pesos originales con tolerancias `atol=1e-05` y `rtol=0` sobre la salida `multilabel:probs`.
+El entrenamiento se realizó sobre `tysirai/NIH-ChestXray14-Cls` (split de train), con una partición aleatoria 70/10/20 de las imágenes según las etiquetas de arnoweng/CheXNet, no la partición oficial del dataset. No se documentan en la información disponible detalles sobre número de épocas, función de pérdida, aumentos de datos ni uso de técnicas de regularización. La fidelidad de la reconstrucción se verifica con un conjunto `fidelity` y tolerancias de `atol=1e-05` y `rtol=0` sobre la salida `multilabel:probs`.
 
 ## Capacidades
 
-- Clasificación multilabel de radiografías de tórax en 14 patologías del dataset NIH ChestX-ray14.
-- Entrada: imagen (slot `images`); salida: tensor `Tensor(B, K)` con probabilidades por clase (`multilabel:probs`).
-- Inferencia con test de diez recortes (ten-crop) promediando probabilidades entre los diez recortes de cada imagen.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No tiene capacidades multilingües: no procesa texto.
-- No dispone de modo thinking, visión general fuera del dominio radiológico, ni audio.
+- Clasificación multilabel de 14 patologías torácicas en radiografías de tórax (atelectasia, cardiomegalia, consolidación, edema, derrame, enfisema, fibrosis, hernia, infiltración, masa, nódulo, engrosamiento pleural, neumonía, neumotórax).
+- Salida de probabilidades por clase (`multilabel:probs`) apta para umbralización posterior o ranking.
+- Inferencia por lotes (`Tensor(B, K)`) con entrada de imagen.
+- Evaluación mediante AUROC por clase y AUROC medio.
+- No dispone de generación de texto, razonamiento, código, tool calling, agentes ni capacidades multilingües: es un clasificador de imagen puro.
+- No se documentan capacidades de visión general fuera de radiografía de tórax ni modos especiales (thinking, audio, vídeo).
 
 ## Casos de uso
 
-- Triaje de radiografías de tórax en entornos de investigación: el modelo puede generar una lista priorizada de patologías sospechosas por imagen, útil para prototipos de sistemas de apoyo a la lectura radiológica en laboratorio.
-- Anotación asistida de datasets: dado un lote de radiografías sin etiquetar, el modelo produce probabilidades por clase que pueden servir como preetiquetas para revisión humana posterior.
-- Filtrado y control de calidad de datasets médicos: aplicar el modelo sobre conjuntos de imágenes para detectar casos con alta probabilidad de patología y priorizar su revisión.
-- Investigación en aprendizaje profundo médico: como baseline reproducible para comparar arquitecturas o estrategias de aumento de datos sobre ChestX-ray14, siempre que se use una partición propia y no la oficial.
-- Docencia y formación: ejemplo didáctico de clasificación multilabel en imagen médica con una interfaz de carga estandarizada (`tysirai.load`).
-- Validación de pipelines de imagen médica: comprobar que un pipeline de preprocesado (reescalado, normalización, ten-crop) reproduce las salidas esperadas dentro de las tolerancias del conjunto de fidelidad (`atol=1e-05`, `rtol=0`).
-- Detección preliminar de neumonía en entornos de investigación: el modelo original se diseñó específicamente para esta tarea, por lo que sigue siendo un caso de uso natural, aunque sin validez clínica.
+- Triaje preliminar de radiografías en investigación: el modelo devuelve probabilidades por las 14 patologías, lo que permite priorizar estudios con alta probabilidad de hallazgos graves como neumotórax (AUROC 90,68) o cardiomegalia (AUROC 92,78) en flujos de revisión.
+- Etiquetado asistido de datasets: usar las probabilidades como preetiquetas para acelerar la anotación de nuevas radiografías, con revisión humana posterior.
+- Línea base en estudios de comparación: al ser una reconstrucción fiel de CheXNet con tolerancia 1e-05, sirve como referencia reproducible frente a modelos más recientes en tareas de clasificación CXR.
+- Detección de hallazgos con alta prevalencia en cribado retrospectivo: clases como efusión (85,79) o enfisema (93,52) permiten construir filtros de cohortes para estudios epidemiológicos sobre datos NIH.
+- Módulo de segunda opinión en pipelines de investigación clínica: integrado como componente de un sistema mayor que agregue otras modalidades, aportando una señal probabilística independiente por patología.
+- Validación de pipelines de despliegue médico: por su tamaño reducido (DenseNet-121) y formato estandarizado TysirAI, es adecuado para probar infraestructura de inferencia de imagen médica antes de pasar a modelos mayores.
+- Análisis de sensibilidad a umbrales: las probabilidades por clase permiten estudiar curvas ROC y elegir umbrales según el coste de falsos positivos y negativos en cada patología.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Resultados declarados por el autor en el model-index (dataset NIH14, split test, revisión v1; no verificados):
 
-La model card no incluye métricas (AUC por patología, precisión, recall, F1) ni comparaciones con el paper original. Además, la partición no oficial 70/10/20 impide comparar de forma válida con las cifras publicadas por Rajpurkar et al.
+| Metrica | Valor |
+|---|---|
+| AUROC medio | 85,05 |
+| AUROC atelectasis | 81,40 |
+| AUROC cardiomegaly | 92,78 |
+| AUROC consolidation | 78,66 |
+| AUROC edema | 87,00 |
+| AUROC effusion | 85,79 |
+| AUROC emphysema | 93,52 |
+| AUROC fibrosis | 86,86 |
+| AUROC hernia | 93,66 |
+| AUROC infiltration | 74,01 |
+| AUROC mass | 88,27 |
+| AUROC nodule | 80,90 |
+| AUROC pleural_thickening | 81,07 |
+| AUROC pneumonia | 76,07 |
+| AUROC pneumothorax | 90,68 |
+
+Los mismos valores se reportan como media en el dataset `tysirai/Chest-X-ray-Leaderboard-results` (revisión 2026.2, run d15e4c85bcb03bb1). No se han publicado en la información disponible resultados comparativos frente a otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la información proporcionada. Para una DenseNet-121 típica en inferencia con batch pequeño, el requisito suele ser de pocos GB, pero no se documenta en la ficha.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible explícitamente; por el tamaño típico de DenseNet-121 es esperable que quepa en GPUs de consumo, pero no se confirma en la información.
-- Opciones de despliegue: la ficha indica el cargador propio `tysirai.load("hf://tysirai/CheXNet-DenseNet121-CXR@v1")`. No se documentan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de visión de este tipo).
+- VRAM estimada para inferencia: no disponible en la ficha. Al tratarse de una DenseNet-121, el requisito es bajo y cabe holgadamente en GPUs consumer, pero no se publican cifras concretas.
+- GPU recomendadas: no disponible. Cualquier GPU con soporte CUDA es suficiente en la práctica para una CNN de este tamaño.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU consumer moderna, aunque no se documenta el consumo exacto.
+- Opciones de despliegue: el modelo se carga mediante la librería `tysirai` (`tysirai.load("hf://tysirai/CheXNet-DenseNet121-CXR@v1")`). No se documentan exportaciones a ONNX, TorchScript, vLLM, llama.cpp, Ollama ni TGI, que además no aplican a un clasificador de imagen.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Tarea | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| tysirai/CheXNet-DenseNet121-CXR | DenseNet-121 | Clasificación multilabel CXR (14 clases) | Imagen | Código Apache-2.0; pesos unknown | Hugging Face (rebuild, pesos no publicados en el repo) |
-| CheXNet original (arnoweng/CheXNet) | DenseNet-121 | Clasificación multilabel CXR (14 clases) | Imagen | Sin licencia declarada | GitHub (código y pesos `model.pth.tar`) |
-| CheXNet paper (Rajpurkar et al., 2017) | DenseNet-121 | Detección de neumonía y 14 patologías | Imagen | No aplica (paper) | arXiv:1711.05225 |
+| Modelo | Arquitectura | Parametros | Contexto | AUROC medio | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| tysirai/CheXNet-DenseNet121-CXR | DenseNet-121 | no disponible | no aplica | 85,05 (NIH14 test, no verificado) | Pesos unknown; código Apache-2.0 | Hugging Face (reconstrucción, pesos no publicados en el repo) |
+| CheXNet original (arnoweng/CheXNet) | DenseNet-121 | no disponible | no aplica | no disponible en la información proporcionada | Sin licencia | GitHub (código y pesos) |
+| Otros clasificadores CXR | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de rendimiento comparativo en la información proporcionada para establecer diferencias cuantitativas entre estas alternativas.
+No se dispone en la información proporcionada de datos suficientes para comparar con alternativas concretas (por ejemplo, modelos tipo TorchXRayVision o clasificadores basados en Vision Transformer); se indica como no disponible.
 
 ## Limitaciones y advertencias
 
-- Partición no oficial: el entrenamiento usa un split aleatorio 70/10/20, no el split oficial de ChestX-ray14; es probable que imágenes del test oficial estén en el conjunto de entrenamiento, lo que invalida comparaciones con el paper original.
-- Pesos no publicados en el repositorio: el modelo se reconstruye a partir del fichero de los autores; la licencia de los pesos es "unknown".
-- Licencia del código original: `arnoweng/CheXNet` no declara licencia (hay una issue abierta, `arnoweng/CheXNet#50`), lo que introduce incertidumbre legal para uso comercial.
-- Datos de entrenamiento sujetos a los términos del NIH Clinical Center, que restringen su uso.
-- Sin validación clínica: es un modelo de investigación; no debe usarse como herramienta diagnóstica ni como apoyo a decisiones clínicas sin validación regulatoria.
-- Sesgos conocidos: no documentados en la información disponible, pero el dataset NIH ChestX-ray14 tiene sesgos demográficos e institucionales conocidos en la literatura.
-- Riesgo de alucinación: no aplica en el sentido de generación de texto, pero sí existe riesgo de falsos positivos y falsos negativos en la clasificación.
-- Limitaciones de idioma: no aplica (modelo de imagen).
-- Sin información sobre cuantización, latencia ni requisitos de hardware documentados.
-- El pipeline de inferencia requiere el test de diez recortes para reproducir las salidas esperadas; usar otro preprocesado puede degradar la fidelidad respecto al conjunto `fidelity`.
+- La partición de entrenamiento es aleatoria 70/10/20 y no la oficial del dataset NIH ChestX-ray14, por lo que imágenes del split de test oficial probablemente estén en los datos de entrenamiento. Los AUROC declarados no son comparables con los de la literatura que usa el split oficial.
+- La licencia de los pesos es desconocida y el repositorio original (arnoweng/CheXNet) no tiene licencia; existe una consulta abierta al respecto (arnoweng/CheXNet#50). Esto impide asumir uso comercial sin aclaración legal.
+- Los datos de entrenamiento están sujetos a los términos del NIH Clinical Center, que restringen su uso.
+- Los pesos no se publican en el repositorio de Hugging Face: se reconstruyen a partir del archivo de los autores originales, verificado por SHA-256 en la card.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index.
+- Riesgo de alucinación y sesgos: no se documentan análisis de sesgo por subgrupos (edad, sexo, etnia) ni calibración de probabilidades; en un modelo médico esto es una limitación relevante.
+- No es un dispositivo médico ni está validado clínicamente; no debe usarse para diagnóstico sin supervisión profesional.
+- La salida es probabilística por clase y requiere umbralización; no se documentan umbrales recomendados.
+- El modelo solo acepta radiografía de tórax en proyección frontal según el dataset de origen; no se documenta generalización a otras modalidades.
+- No hay soporte multilingüe ni de texto: cualquier integración debe añadir capas externas para explicaciones o informes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/tysirai/CheXNet-DenseNet121-CXR
-- Paper original (arXiv): https://arxiv.org/abs/1711.05225
-- Código original (arnoweng/CheXNet): https://github.com/arnoweng/CheXNet
-- Pesos originales: https://github.com/arnoweng/CheXNet/raw/63c159f973ecaef5c6de85597de60d6729fc87b4/model.pth.tar
-- Issue sobre licencia en el repo original: https://github.com/arnoweng/CheXNet/issues/50
 - Dataset de entrenamiento: https://huggingface.co/datasets/tysirai/NIH-ChestXray14-Cls
+- Resultados del leaderboard: https://huggingface.co/datasets/tysirai/Chest-X-ray-Leaderboard-results/tree/2026.2
+- Paper original: https://arxiv.org/abs/1711.05225
+- Código original: https://github.com/arnoweng/CheXNet
+- Pesos originales: https://github.com/arnoweng/CheXNet/raw/63c159f973ecaef5c6de85597de60d6729fc87b4/model.pth.tar
+- Issue sobre licencia: https://github.com/arnoweng/CheXNet/issues/50

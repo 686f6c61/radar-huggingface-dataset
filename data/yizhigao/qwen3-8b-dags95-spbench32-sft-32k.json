@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "YizhiGao/Qwen3-8B-DAGS95-SPBench32-SFT-32K",
+  "slug": "yizhigao-qwen3-8b-dags95-spbench32-sft-32k",
+  "author": "YizhiGao",
+  "url": "https://huggingface.co/YizhiGao/Qwen3-8B-DAGS95-SPBench32-SFT-32K",
+  "created_at": "2026-12-21T10:38:50.000Z",
+  "updated_at": "2026-12-21T11:05:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "qwen3",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 27,
+  "trending_score": 0,
+  "parameters": 8190735360,
+  "parameters_human": "8.19B",
+  "storage_bytes": 16392978922,
+  "storage_human": "16.4 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

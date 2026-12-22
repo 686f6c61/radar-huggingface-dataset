@@ -5,7 +5,7 @@
   "author": "tysirai",
   "url": "https://huggingface.co/tysirai/LLaVA-NeXT-Mistral-7B-MedVQA",
   "created_at": "2026-12-15T18:48:20.000Z",
-  "updated_at": "2026-12-15T18:48:21.000Z",
+  "updated_at": "2026-12-21T21:06:06.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -18,10 +18,11 @@
     "medical/vqa",
     "vlm",
     "license:apache-2.0",
+    "model-index",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 122,
+  "downloads_30d": 227,
   "trending_score": 0,
   "parameters": 0,
   "parameters_human": null,
@@ -40,6 +41,151 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "VQA-RAD",
+      "metric": "exact_match",
+      "value": 41.69
+    },
+    {
+      "task": null,
+      "dataset": "VQA-RAD",
+      "metric": "exact_match_closed",
+      "value": 62.55
+    },
+    {
+      "task": null,
+      "dataset": "VQA-RAD",
+      "metric": "exact_match_open",
+      "value": 15.5
+    },
+    {
+      "task": null,
+      "dataset": "VQA-RAD",
+      "metric": "token_recall",
+      "value": 43.5
+    },
+    {
+      "task": null,
+      "dataset": "VQA-RAD",
+      "metric": "token_recall_closed",
+      "value": 62.55
+    },
+    {
+      "task": null,
+      "dataset": "VQA-RAD",
+      "metric": "token_recall_open",
+      "value": 19.58
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/vqa-rad@v1 average",
+      "metric": "exact_match, average",
+      "value": 41.69
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/vqa-rad@v1 average",
+      "metric": "exact_match_closed, average",
+      "value": 62.55
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/vqa-rad@v1 average",
+      "metric": "exact_match_open, average",
+      "value": 15.5
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/vqa-rad@v1 average",
+      "metric": "token_recall, average",
+      "value": 43.5
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/vqa-rad@v1 average",
+      "metric": "token_recall_closed, average",
+      "value": 62.55
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/vqa-rad@v1 average",
+      "metric": "token_recall_open, average",
+      "value": 19.58
+    },
+    {
+      "task": null,
+      "dataset": "SLAKE",
+      "metric": "exact_match",
+      "value": 38.08
+    },
+    {
+      "task": null,
+      "dataset": "SLAKE",
+      "metric": "exact_match_closed",
+      "value": 56.73
+    },
+    {
+      "task": null,
+      "dataset": "SLAKE",
+      "metric": "exact_match_open",
+      "value": 26.05
+    },
+    {
+      "task": null,
+      "dataset": "SLAKE",
+      "metric": "token_recall",
+      "value": 41.85
+    },
+    {
+      "task": null,
+      "dataset": "SLAKE",
+      "metric": "token_recall_closed",
+      "value": 56.73
+    },
+    {
+      "task": null,
+      "dataset": "SLAKE",
+      "metric": "token_recall_open",
+      "value": 32.25
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/slake@v1 average",
+      "metric": "exact_match, average",
+      "value": 38.08
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/slake@v1 average",
+      "metric": "exact_match_closed, average",
+      "value": 56.73
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/slake@v1 average",
+      "metric": "exact_match_open, average",
+      "value": 26.05
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/slake@v1 average",
+      "metric": "token_recall, average",
+      "value": 41.85
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/slake@v1 average",
+      "metric": "token_recall_closed, average",
+      "value": 56.73
+    },
+    {
+      "task": null,
+      "dataset": "medvqa/slake@v1 average",
+      "metric": "token_recall_open, average",
+      "value": 32.25
+    }
+  ],
   "sources": []
 }

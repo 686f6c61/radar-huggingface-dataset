@@ -2,104 +2,99 @@
 
 ## Resumen
 
-AmphionLive-1.0-4B es un modelo de interaccion por voz full-duplex desarrollado por AmphionLive, construido como un fine-tuning con LoRA fusionado sobre el backbone Qwen/Qwen3-4B. Su proposito es procesar audio entrante en tramas de 80 ms mientras genera respuesta hablada de forma simultanea, permitiendo que el usuario interrumpa a mitad de una respuesta. El checkpoint publicado incluye el Thinker en BF16, el tokenizer, la plantilla de chat, un proyector de audio y cabezas duplex.
+AmphionLive-1.0-4B es un modelo de interacción de voz full-duplex desarrollado por AmphionLive, un derivado mediante ajuste fino de Qwen/Qwen3-4B. Su particularidad es que procesa audio entrante en tramas de 80 ms mientras habla, lo que permite la interrupción a mitad de respuesta por parte del usuario, algo que los modelos de voz conversacionales tradicionales basados en turnos no soportan de forma nativa.
 
-El modelo se presenta como un checkpoint de tamano medio para uso conversacional, con 4.022.468.096 parametros totales y un repositorio de 9,0 GB. Se distribuye bajo licencia Apache 2.0 (con la plantilla de chat de Xiaomi MiMo bajo MIT) y forma parte de una familia con variantes de 0,6B, 1,7B y 9B, ademas de un Talker compartido que se descarga por separado. Su relevancia actual radica en que ofrece una pila open source completa de interaccion vocal full-duplex, un area donde la mayoria de sistemas comerciales son propietarios.
+El checkpoint publicado es un Thinker en BF16 con el adaptador LoRA fusionado sobre Qwen3-4B, junto con el tokenizador, la plantilla de chat, el proyector de audio y las cabezas duplex. El repositorio ocupa 9,0 GB y los metadatos del Hub indican 4.022.468.096 parámetros totales. La licencia es Apache 2.0, tanto para las contribuciones de AmphionLive como para el backbone Qwen3-4B.
 
-La arquitectura combina un LLM de tipo transformer (Qwen3-4B) con un encoder de audio externo (nvidia/nemotron-3.5-asr-streaming-0.6b) y un modulo Talker para la sintesis de voz, coordinados por el harness de AmphionLive.
+Es relevante porque ofrece una alternativa abierta de tamaño medio (4B) para agentes de voz conversacionales con capacidad de llamada a herramientas y delegación de tareas a un agente backend, con despliegue documentado en GPU NVIDIA y un bundle MLX de 4 bits para Apple Silicon.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3-4B) con proyector de audio y cabezas duplex; encoder de audio externo y Talker separado |
-| Parametros totales | 4.022.468.096 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (backbone Qwen3-4B) con proyector de audio y cabezas duplex |
+| Parámetros totales | 4.022.468.096 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 (checkpoint publicado); bundle MLX 4-bit disponible en repo separado |
-| Idiomas soportados | no disponible (la model card lo describe como multilingue sin listar idiomas) |
-| Licencia | Apache 2.0 (plantilla de chat MiMo bajo MIT) |
+| Tipos de cuantización | BF16 (checkpoint principal); MLX 4-bit disponible como bundle separado |
+| Idiomas soportados | no disponible (el modelo se describe como multilingüe en la model card, sin listado) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-AmphionLive-1.0-4B parte de Qwen/Qwen3-4B y le aplica un fine-tuning con LoRA que en este checkpoint aparece fusionado en los pesos BF16. El sistema completo anade un proyector de audio y cabezas duplex para gestionar el flujo bidireccional de audio, y depende en tiempo de ejecucion de un encoder de audio en streaming (nemotron-3.5-asr-streaming-0.6b) y de un Talker compartido (AmphionLive-1.0-Talker) para la generacion de voz. La plantilla de chat incluida sigue el formato de Xiaomi MiMo.
+El modelo parte de Qwen/Qwen3-4B como backbone y añade un proyector de audio y cabezas duplex para procesar flujo de audio bidireccional. El checkpoint principal tiene el adaptador LoRA fusionado en el Thinker en BF16; la revisión `d179bd15` conserva los pesos LoRA sin fusionar para ajuste fino, junto con el proyector de audio y las cabezas duplex, y debe usarse con el Qwen3-4B original.
 
-El modelo procesa audio entrante en tramas de 80 ms mientras habla, lo que habilita la interrupcion a mitad de respuesta. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona el dataset EmiliaDuplex (en ediciones Full Stereo y Compact) como parte del ecosistema del proyecto, pero no detalla su uso en el entrenamiento de este checkpoint concreto. Para fine-tuning adicional, el autor publica los pesos LoRA sin fusionar en la revision `d179bd15`, que deben usarse con el Qwen3-4B original.
+El procesamiento de audio se realiza en tramas de 80 ms de forma concurrente con la generación de voz, lo que habilita la interrupción en mitad de una respuesta. La plantilla de chat incluida sigue el formato de Xiaomi MiMo. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO. El conjunto de datos asociado publicado es EmiliaDuplex. Para la inferencia completa se combina este checkpoint con un Talker compartido (AmphionLive-1.0-Talker) y un encoder ASR en streaming (nemotron-3.5-asr-streaming-0.6b).
 
 ## Capacidades
 
-- Interaccion de voz full-duplex: procesa audio en tramas de 80 ms mientras genera respuesta, con soporte de interrupcion del usuario a mitad de turno.
-- Audio-to-audio: entrada y salida en audio, con pipeline declarado `audio-to-audio`.
-- Respuesta a preguntas por voz: el harness permite formular preguntas habladas y recibir respuestas habladas.
-- Tool calling y delegacion a agentes: segun la model card, el harness puede invocar herramientas y delegar tareas largas a un agente backend (por ejemplo, un agente de programacion).
-- Capacidad multilingue declarada, sin listado de idiomas en la informacion disponible.
-- Razonamiento y generacion de texto heredados del backbone Qwen3-4B (no detallado en la model card).
-- No se documentan capacidades de vision ni de audio no vocal.
+- Interacción de voz full-duplex: entrada de audio en tramas de 80 ms simultánea a la salida de voz.
+- Interrupción del usuario a mitad de respuesta.
+- Respuesta a preguntas por voz.
+- Llamada a herramientas (tool calling) dentro del harness AmphionLive.
+- Delegación de tareas largas a un agente backend, con configuración para delegación a agentes de programación.
+- Capacidad multilingüe (declarada en la model card, sin listado de idiomas).
+- Modo Thinker con etiquetas think en el backbone Qwen3-4B.
+- Integración con cliente de navegador para Q&A por voz.
 
 ## Casos de uso
 
-- Asistentes de voz conversacionales en tiempo real: el modelo procesa audio en tramas de 80 ms y permite interrupciones, lo que lo hace adecuado para interfaces donde el usuario necesita corregir o cortar al asistente sin esperar a que termine.
-- Atencion al cliente telefonica: puede gestionar conversaciones habladas multi-turno con barge-in natural, integrandose con un backend para consultar estado de pedidos o abrir incidencias mediante tool calling.
-- Delegacion a agentes de programacion por voz: el harness permite que el usuario dicte una tarea y el modelo la derive a un agente backend, util en entornos de desarrollo manos libres.
-- Educacion y tutoria oral: conversaciones habladas con interrupciones para practicar idiomas o resolver dudas, aprovechando la naturaleza full-duplex.
-- Accesibilidad: interfaz vocal para usuarios con movilidad reducida, con respuesta inmediata e interrumpible.
-- Kioscos y terminales interactivos: puntos de atencion en comercios o aeropuertos donde la latencia de turno y la capacidad de interrupcion son criticas.
-- Prototipado de investigacion en interaccion vocal: al ser open source con pesos y harness publicos, sirve como base para experimentos de dialogo hablado full-duplex.
+- Atención al cliente por voz: el modelo puede mantener conversaciones habladas donde el usuario interrumpe para corregir o cambiar de tema, gracias al procesamiento en tramas de 80 ms y la duplexidad nativa.
+- Asistente de voz en navegador: se conecta mediante el cliente web documentado en el repositorio para Q&A por voz sobre un servidor GPU.
+- Agente de voz con herramientas: el harness permite invocar herramientas durante la conversación, útil para consultas de estado, reservas o búsquedas.
+- Delegación a agentes de programación: la configuración del harness admite delegar tareas largas a un agente backend, por ejemplo para tareas de código iniciadas por voz.
+- Investigación en interacción full-duplex: el checkpoint y el dataset EmiliaDuplex permiten reproducir y extender experimentos de voz bidireccional.
+- Despliegue en Apple Silicon: el bundle MLX 4-bit permite ejecutar el modelo en equipos con chip de Apple para prototipado local.
+- Evaluación comparativa de modelos de voz: la familia incluye 0.6B, 1.7B, 4B y 9B, lo que facilita estudiar el escalado en tareas de voz conversacional.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El unico dato de rendimiento operativo documentado es el consumo de memoria: el servidor completo alcanzo un pico de 19,9 GiB desde arranque en frio hasta una respuesta emitida en streaming sobre una A100 de 80 GB, usando este checkpoint BF16 y el Talker BF16 compartido.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el servidor completo (checkpoint BF16 de 4B, encoder de audio y Talker compartido) alcanza un pico de 19,9 GiB en A100 80 GB segun la model card.
-- GPU recomendadas: A100 80 GB es la configuracion medida por el autor; por el pico de memoria, GPUs con 24 GB o mas son el minimo practico para el stack completo en BF16.
-- GPU consumer: no se documenta una configuracion consumer para el stack CUDA completo; existe un bundle MLX 4-bit para Apple Silicon (AmphionLive-1.0-4B-MLX-4bit) que reduce el requisito de memoria, aunque no se publican cifras concretas.
-- Despliegue: servidor propio `amphionlive1.batched_server` con configuracion YAML (`encoder_path`, `dots_path`, `talker_bridge`); cliente web incluido. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; la unica referencia temporal es el tamano de trama de 80 ms del audio entrante.
+- El servidor completo (checkpoint BF16 de 4B más Talker BF16 compartido) alcanzó un pico de 19,9 GiB desde arranque en frío hasta una respuesta en streaming sobre una A100 de 80 GB.
+- GPU recomendada: A100 80 GB para el despliegue de referencia documentado; no se especifican otras GPU en la información disponible.
+- No se indica si cabe en GPU de consumo; el pico de 19,9 GiB sugiere que una GPU de 24 GB podría ser insuficiente o muy justa para el stack completo BF16.
+- Opciones de despliegue: servidor batched propio (`python -m amphionlive1.batched_server`) con el harness AmphionLive; bundle MLX 4-bit para Apple Silicon; demo en Hugging Face Spaces.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Full-duplex | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Full-duplex | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AmphionLive-1.0-4B | 4,02B | no disponible | Si (tramas de 80 ms) | Apache 2.0 | Hugging Face, GitHub |
-| AmphionLive-1.0-1.7B | 1,7B (nominal) | no disponible | Si | Apache 2.0 | Hugging Face |
-| AmphionLive-1.0-9B | 9B (nominal) | no disponible | Si | Apache 2.0 | Hugging Face |
-| Qwen3-4B (backbone) | 4B | no disponible en esta ficha | No (solo texto) | Apache 2.0 | Hugging Face |
+| AmphionLive-1.0-4B | 4.022.468.096 | no disponible | Sí (tramas de 80 ms) | Apache 2.0 | Hugging Face, GitHub |
+| AmphionLive-1.0-9B | no disponible | no disponible | Sí | Apache 2.0 | Hugging Face |
+| AmphionLive-1.0-1.7B | no disponible | no disponible | Sí | Apache 2.0 | Hugging Face |
+| AmphionLive-1.0-0.6B | no disponible | no disponible | Sí | Apache 2.0 | Hugging Face |
 
-La comparativa con modelos de voz full-duplex de otros desarrolladores no esta disponible en la informacion proporcionada. Dentro de la propia familia, el 4B ocupa la posicion intermedia entre el 1,7B y el 9B, y comparte el Talker con el resto de variantes.
+No se dispone de datos de benchmarks ni de otros modelos comparables fuera de la propia familia AmphionLive en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion disponible; al derivar de Qwen3-4B, hereda los sesgos del backbone, que tampoco se detallan.
-- Riesgo de alucinacion: no se documenta una evaluacion especifica; el modelo puede generar respuestas incorrectas en preguntas factuales, como cualquier LLM de 4B.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta publicada y la lista de idiomas soportados no se especifica, pese a declararse multilingue.
-- Restricciones de licencia: Apache 2.0 permite uso comercial; la plantilla de chat de Xiaomi MiMo conserva terminos MIT, que deben respetarse al redistribuir.
-- Dependencias externas: el despliegue requiere descargar por separado el encoder de audio (nemotron-3.5-asr-streaming-0.6b) y el Talker (AmphionLive-1.0-Talker); sin ellos el checkpoint no funciona como sistema de voz completo.
-- Caveat de produccion: el pico de 19,9 GiB medido en A100 80 GB implica que el stack completo no cabe en GPUs consumer de 16 GB en BF16; para entornos con menos memoria hay que recurrir al bundle MLX 4-bit en Apple Silicon o esperar variantes cuantizadas.
-- Fine-tuning: para reentrenar hay que usar la revision `d179bd15` con los LoRA sin fusionar y el Qwen3-4B original, no el checkpoint principal.
+- No se dispone de listado de idiomas soportados ni de datos de sesgos conocidos.
+- Riesgo de alucinación no cuantificado; no hay benchmarks publicados.
+- La longitud de contexto no está indicada en la información disponible.
+- El despliegue completo requiere componentes adicionales: Talker compartido (AmphionLive-1.0-Talker) y encoder ASR en streaming (nemotron-3.5-asr-streaming-0.6b), además del checkpoint principal.
+- La plantilla de chat proviene de Xiaomi MiMo y conserva términos MIT; el backbone Qwen3-4B es Apache 2.0, por lo que hay que respetar ambas licencias.
+- El pico de memoria de 19,9 GiB en A100 80 GB indica que el stack BF16 no es trivial de ejecutar en GPU de consumo.
+- Los pesos LoRA sin fusionar están en una revisión concreta (`d179bd15`) y requieren el Qwen3-4B original como base.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B
-- Revision con LoRA sin fusionar: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B/tree/d179bd15affa2ec80acdf13ccef433fdd2922732
+- Revisión con LoRA sin fusionar: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B/tree/d179bd15affa2ec80acdf13ccef433fdd2922732
 - Bundle MLX 4-bit: https://huggingface.co/AmphionLive/AmphionLive-1.0-4B-MLX-4bit
-- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
-- Paper (arXiv 2612.13684): https://arxiv.org/abs/2612.13684
-- Pagina del paper en Hugging Face: https://huggingface.co/papers/2612.13684
-- Repositorio GitHub: https://github.com/AmphionTeam/AmphionLive
-- Demo page EmiliaDuplex: https://emiliaduplex.github.io/
-- Experiencia live: https://amphionlive.github.io/
-- Dataset EmiliaDuplex: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex
-- Dataset EmiliaDuplex-Compact: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex-Compact
 - Talker compartido: https://huggingface.co/AmphionLive/AmphionLive-1.0-Talker
-- Variante 0.6B: https://huggingface.co/AmphionLive/AmphionLive-1.0-0.6B
-- Variante 1.7B: https://huggingface.co/AmphionLive/AmphionLive-1.0-1.7B
-- Variante 9B: https://huggingface.co/AmphionLive/AmphionLive-1.0-9B
-- Todos los checkpoints: https://huggingface.co/AmphionLive
-- Guia de setup GPU: https://github.com/AmphionTeam/AmphionLive/blob/main/model_serving/README.md#quick-start
-- Cliente web: https://github.com/AmphionTeam/AmphionLive/blob/main/docs/get-started/hosts/web.md
+- Familia de checkpoints: https://huggingface.co/AmphionLive
+- Dataset EmiliaDuplex: https://huggingface.co/datasets/AmphionLive/EmiliaDuplex
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/hugging-apps/amphionlive-full-duplex-voice
+- Demo web: https://amphionlive.github.io/
+- Repositorio GitHub: https://github.com/AmphionTeam/AmphionLive
+- Guía de configuración GPU: https://github.com/AmphionTeam/AmphionLive/blob/main/model_serving/README.md#quick-start
+- Cliente de navegador: https://github.com/AmphionTeam/AmphionLive/blob/main/docs/get-started/hosts/web.md
+- Paper (arXiv): https://arxiv.org/abs/2612.13684
+- Paper en Hugging Face: https://huggingface.co/papers/2612.13684
+- Modelo base Qwen3-4B: https://huggingface.co/Qwen/Qwen3-4B
 - Plantilla de chat Xiaomi MiMo: https://huggingface.co/XiaomiMiMo/MiMo-V2.6-Distill-Qwen-9B

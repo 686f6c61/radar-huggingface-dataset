@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Sumeru-GGUF es la version cuantizada en formato GGUF del modelo Sumeru (AI4SGI/Sumeru), un modelo orientado a razonamiento cientifico, razonamiento matematico y programacion cientifica. La cuantizacion la mantiene mradermacher, un autor conocido por publicar conversiones GGUF de modelos open source para su uso en llama.cpp y entornos de inferencia local. El modelo base tiene 4.326.350.848 parametros (aproximadamente 4,3 mil millones) y esta etiquetado con la arquitectura qwen3_5, lo que sugiere que deriva de la familia Qwen 3.5.
+Sumeru-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo base AI4SGI/Sumeru, publicada por el usuario mradermacher. El modelo original esta orientado a razonamiento cientifico, razonamiento matematico y programacion cientifica, segun las etiquetas de la model card, y cuenta con 4.326.350.848 parametros en pesos completos (aproximadamente 4,3 mil millones). La arquitectura declarada en las etiquetas es qwen3_5, lo que sugiere una familia derivada de Qwen, aunque la ficha no detalla la arquitectura interna.
 
-El modelo se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas, y esta entrenado exclusivamente en ingles segun los metadatos. Incluye archivos mmproj, lo que indica soporte multimodal (probablemente vision), aunque la model card no detalla las capacidades exactas. El repositorio ocupa 41,3 GB e incluye cuantizaciones desde Q2_K hasta f16, ademas de los suplementos multimodales.
-
-La relevancia de esta ficha radica en que Sumeru esta especializado en dominios cientificos y matematicos, un nicho donde los modelos generalistas suelen tener un rendimiento inferior. Al estar disponible en GGUF, puede ejecutarse en hardware de consumo, lo que lo hace accesible para investigadores y desarrolladores que necesitan razonamiento cientifico local sin depender de APIs en la nube.
+La relevancia de esta publicacion es practica: ofrece versiones cuantizadas (desde Q2_K de 2,1 GB hasta f16 de 8,8 GB) que permiten ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. Incluye ademas ficheros mmproj (multi-modal supplement), lo que indica soporte de entrada multimodal en el modelo base. La licencia es Apache 2.0 y el idioma declarado es unicamente ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiquetado como qwen3_5) |
-| Parametros totales | 4.326.350.848 (~4,3B) |
-| Parametros activos | no disponible (no es MoE segun los metadatos) |
+| Arquitectura | qwen3_5 (segun etiquetas de la model card; detalle interno no disponible) |
+| Parametros totales | 4.326.350.848 (aproximadamente 4,3 mil millones) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; ademas mmproj-Q8_0 y mmproj-f16 |
 | Idiomas soportados | en (ingles) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base AI4SGI/Sumeru se distribuye en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer de la familia qwen3_5, segun las etiquetas de los metadatos. Con 4.326.350.848 parametros, se trata de un modelo de aproximadamente 4,3B, un tamano que permite inferencia en GPU de consumo con cuantizaciones agresivas. La model card no proporciona detalles sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+La model card de esta publicacion no describe la arquitectura interna ni el proceso de entrenamiento; unicamente etiqueta el modelo como qwen3_5 y lo asocia a las areas de razonamiento cientifico, razonamiento matematico y programacion cientifica. El identificador arxiv:2612.22238 aparece en las etiquetas, lo que apunta a un articulo tecnico asociado al modelo base, aunque su contenido no esta disponible en la informacion proporcionada.
 
-Las etiquetas indican que el modelo esta especializado en razonamiento cientifico, razonamiento matematico y programacion cientifica, lo que sugiere un entrenamiento orientado a dominios STEM. La presencia de archivos mmproj (multi-modal projection) indica que el modelo base soporta entrada multimodal, probablemente imagenes, aunque no se especifica el tipo exacto de modalidad. El modelo referencia el paper arXiv:2612.22238, que presumiblemente describe su metodologia de entrenamiento, pero no se dispone del contenido de dicho paper en la informacion proporcionada.
+Esta publicacion concreta es una conversion de cuantizacion: mradermacher genera cuantizaciones estaticas del modelo AI4SGI/Sumeru con convert_type hf y quantize_version 2. Existe tambien una variante con cuantizaciones ponderadas/imatrix en mradermacher/Sumeru-i1-GGUF. No se dispone de datos sobre numero de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas especificas.
 
 ## Capacidades
 
-- Generacion de texto en ingles con enfasis en dominios cientificos y matematicos.
-- Razonamiento matematico y resolucion de problemas cuantitativos.
-- Programacion cientifica: generacion y analisis de codigo orientado a computacion cientifica.
-- Soporte multimodal (archivos mmproj incluidos), probablemente vision, aunque no se detalla en la model card.
-- Capacidad conversacional (etiqueta "conversational" en los metadatos).
-- Compatibilidad con endpoints (etiqueta "endpoints_compatible").
-- No se menciona soporte explicito de tool calling, function calling ni agentes multi-paso en la informacion disponible.
-- No se menciona modo de razonamiento extendido ni etiquetas think en la model card.
+- Generacion de texto conversacional (la etiqueta conversational esta presente en los metadatos del Hub).
+- Razonamiento cientifico, segun las etiquetas scientific-reasoning.
+- Razonamiento matematico, segun la etiqueta mathematical-reasoning.
+- Programacion cientifica, segun la etiqueta scientific-coding.
+- Soporte multimodal: la presencia de ficheros mmproj-Q8_0 y mmproj-f16 indica capacidad de procesar entradas multimodales (tipicamente vision) en el modelo base.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo language.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Resolucion de problemas matematicos en entornos educativos: el modelo puede utilizarse para generar explicaciones paso a paso de problemas de calculo, algebra o estadistica, aprovechando su especializacion en razonamiento matematico.
-- Asistencia en programacion cientifica: desarrolladores que trabajan con librerias como NumPy, SciPy o PyTorch pueden usar el modelo para generar fragmentos de codigo, depurar scripts de analisis de datos o explicar algoritmos numericos.
-- Analisis de datos cientificos en local: al ejecutarse en GGUF con llama.cpp, el modelo permite procesar datos sensibles de investigacion sin enviarlos a APIs externas, lo que es relevante para laboratorios con requisitos de confidencialidad.
-- Prototipado de pipelines de razonamiento cientifico: investigadores pueden integrar el modelo en cuadernos Jupyter o scripts de Python para generar hipotesis, resumir articulos cientificos o proponer experimentos.
-- Educacion y tutoria automatizada: el modelo puede actuar como tutor de materias STEM en ingles, respondiendo preguntas de fisica, quimica o matematicas con explicaciones detalladas.
-- Generacion de documentacion tecnica: el modelo puede redactar documentacion de proyectos cientificos, describir metodologias o resumir resultados experimentales, aprovechando su capacidad conversacional y su enfasis en dominios tecnicos.
-- Inferencia en hardware de consumo: con cuantizaciones Q4_K_M (2,9 GB) o Q5_K_M (3,3 GB), el modelo puede ejecutarse en portatiles con GPU integrada o en equipos con RTX 3060/4060, facilitando su uso en entornos sin acceso a GPUs de datacenter.
+- Asistente de resolucion de problemas matematicos en local: con cuantizaciones Q4_K_M (2,9 GB) el modelo cabe en GPUs de consumo y permite resolver ejercicios y demostraciones paso a paso sin enviar datos a la nube, aprovechando su especializacion en razonamiento matematico.
+- Apoyo a programacion cientifica en notebooks: el modelo puede generar y explicar fragmentos de codigo para analisis numerico o simulaciones, integrándose en entornos locales de investigacion donde la privacidad de los datos experimentales es critica.
+- Tutor de conceptos cientificos en ingles: para estudiantes e investigadores que necesitan explicaciones tecnicas en ingles, el modelo puede desplegarse con Ollama o llama.cpp en un portatil con 8-16 GB de VRAM usando Q5_K_M o Q6_K.
+- Procesamiento de documentos cientificos con imagenes: gracias a los ficheros mmproj, el modelo puede recibir figuras o graficos junto con texto, util para extraer y razonar sobre informacion de articulos o informes tecnicos.
+- Prototipado rapido de pipelines de IA en CPU: las cuantizaciones Q2_K (2,1 GB) y Q3_K_S (2,2 GB) permiten ejecutar el modelo en equipos sin GPU para pruebas de concepto y evaluacion de calidad antes de escalar a hardware mayor.
+- Integracion en aplicaciones conversacionales compatibles con endpoints: la etiqueta endpoints_compatible facilita servirlo detras de una API compatible con OpenAI mediante servidores GGUF, para chatbots tecnicos internos de un equipo de I+D.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion del mismo modelo, lo que permite medir el compromiso calidad/tamano en un caso real de razonamiento cientifico antes de fijar una configuracion de produccion.
 
 ## Benchmarks y rendimiento
 
@@ -54,39 +54,48 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: entre 2,1 GB (Q2_K) y 8,8 GB (f16) solo para los pesos del modelo, mas el overhead de contexto y los archivos mmproj (0,5-0,8 GB adicionales si se usa la modalidad multimodal).
-- Cuantizaciones recomendadas: Q4_K_M (2,9 GB) y Q5_K_M (3,3 GB) ofrecen un buen equilibrio entre calidad y tamano; Q8_0 (4,7 GB) para maxima calidad en GPU con suficiente VRAM.
-- GPU recomendadas: RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4090 (24 GB) para cuantizaciones altas; A100 o H100 no son necesarias dado el tamano del modelo.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU con 4 GB o mas de VRAM usando cuantizaciones Q4 o inferiores; incluso en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. El modelo base (safetensors) puede desplegarse con vLLM o TGI.
-- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- VRAM estimada para inferencia (segun tamano de fichero GGUF, con margen para contexto y overhead):
+  - Q2_K (2,1 GB): aproximadamente 3 GB de VRAM o RAM.
+  - Q4_K_M (2,9 GB): aproximadamente 4 GB.
+  - Q6_K (3,7 GB): aproximadamente 5 GB.
+  - Q8_0 (4,7 GB): aproximadamente 6 GB.
+  - f16 (8,8 GB): aproximadamente 10 GB.
+  - Los ficheros mmproj anaden 0,5-0,8 GB si se usa la entrada multimodal.
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) puede ejecutar las cuantizaciones Q4_K_M a Q8_0 con comodidad; para f16 se recomienda una GPU de 12 GB o superior (RTX 3060 12 GB, RTX 4070 Ti, RTX 4090). En entornos de servidor, A100 o H100 son sobredimensionadas para un modelo de 4,3 mil millones de parametros, aunque permiten alto throughput con batching.
+- Cabe en GPU consumer: si, en practicamente todas las GPU con 6 GB o mas usando cuantizaciones Q4 o superiores; las cuantizaciones Q2/Q3 permiten incluso GPUs de 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; la etiqueta endpoints_compatible sugiere servidores tipo llama-server con API compatible con OpenAI. vLLM y TGI no consumen GGUF de forma nativa, por lo que para esos motores habria que usar el modelo base AI4SGI/Sumeru en formato transformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato GGUF disponible |
 |---|---|---|---|---|---|
-| Sumeru-GGUF | ~4,3B | no disponible | Apache 2.0 | GGUF | Especializado en razonamiento cientifico y matematico |
-| Qwen2.5-7B-Instruct | 7,6B | 128K | Apache 2.0 | safetensors, GGUF | Modelo generalista de la misma familia, mas grande |
-| Qwen2.5-Math-7B | 7,6B | 4K | Apache 2.0 | safetensors, GGUF | Especializado en matematicas, sin capacidades cientificas amplias |
-| Llama-3.2-3B-Instruct | 3,2B | 128K | Llama 3.2 Community | safetensors, GGUF | Modelo generalista mas pequeno, sin especializacion cientifica |
+| Sumeru-GGUF (este) | 4,3 mil millones | no disponible | Razonamiento cientifico, matematico y codigo cientifico | Apache 2.0 | Si (12 cuantizaciones) |
+| Qwen2.5-3B-Instruct | 3,1 mil millones | 32.768 tokens (segun documentacion publica de Qwen2.5) | Proposito general, multilingue | Apache 2.0 | Si |
+| Qwen2.5-7B-Instruct | 7,6 mil millones | 131.072 tokens (segun documentacion publica de Qwen2.5) | Proposito general, multilingue | Apache 2.0 | Si |
+| Llama-3.2-3B-Instruct | 3,2 mil millones | 128.000 tokens (segun documentacion publica de Meta) | Proposito general, multilingue | Llama 3.2 Community License | Si |
 
-La comparativa se basa en caracteristicas publicas de modelos de la misma categoria (modelos pequenos de 3-8B con enfasis en razonamiento). Sumeru se distingue por su especializacion en razonamiento cientifico y matematico, aunque su contexto no esta documentado y su comunidad es incipiente (0 descargas, 0 likes en el momento de la ficha).
+Nota: los datos de contexto y parametros de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta ficha; los de Sumeru-GGUF se limitan a lo indicado en los metadatos del Hub. No hay datos de rendimiento comparativo disponibles para Sumeru.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar entrenado solo en ingles, puede tener un rendimiento inferior en otros idiomas.
-- Riesgo de alucinacion: como todo modelo de lenguaje, puede generar contenido plausible pero incorrecto, especialmente en dominios cientificos donde la verificacion es critica.
-- Limitaciones de contexto o idioma: el modelo solo soporta ingles segun los metadatos; la longitud de contexto no esta documentada, lo que dificulta planificar su uso en tareas que requieran ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial sin restricciones significativas, pero se recomienda revisar la licencia del modelo base (AI4SGI/Sumeru) por si hubiera terminos adicionales.
-- Caveats para produccion: el modelo tiene 0 descargas y 0 likes, lo que indica que es muy reciente y no ha sido validado por la comunidad; no hay benchmarks publicados que permitan evaluar su calidad real frente a alternativas. La ausencia de documentacion sobre contexto, datos de entrenamiento y metodologia de RLHF limita la confianza para uso en produccion. Los archivos mmproj indican multimodalidad, pero no se especifica que modalidades soporta ni como usarlas.
+- Idioma: el modelo declara unicamente ingles; el rendimiento en castellano no esta garantizado y probablemente sea inferior.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar tareas de contexto largo sin verificacion previa.
+- Alucinacion: no hay datos publicados de evaluacion de fiabilidad; como modelo de 4,3 mil millones de parametros especializado en dominios tecnicos, debe validarse su salida en aplicaciones criticas.
+- Cuantizaciones agresivas: Q2_K y Q3_K_S reducen notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M como rapidas y recomendadas. Para razonamiento matematico y cientifico, donde la precision importa, se aconseja Q5_K_M o superior.
+- Licencia: Apache 2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base AI4SGI/Sumeru y del articulo asociado (arxiv:2612.22238) por si existen terminos adicionales no reflejados en esta publicacion.
+- Soporte multimodal: los ficheros mmproj indican capacidad multimodal en el modelo base, pero la model card no detalla que modalidades ni su calidad; debe verificarse antes de usarla en produccion.
+- Ausencia de benchmarks: no hay resultados publicados en la informacion disponible, por lo que cualquier afirmacion de rendimiento frente a otros modelos requiere evaluacion propia.
+- Esta publicacion es una cuantizacion de terceros (mradermacher); para incidencias de calidad del modelo conviene consultar el repositorio original AI4SGI/Sumeru.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Sumeru-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Sumeru-GGUF
 - Modelo base: https://huggingface.co/AI4SGI/Sumeru
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Sumeru-GGUF
-- Paper referenciado: https://arxiv.org/abs/2612.22238
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Sumeru-i1-GGUF
+- Pagina de resumen y lista de descargas del autor: https://hf.tst.eu/model#Sumeru-GGUF
+- Guia de uso de GGUF (README de referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Articulo asociado (referencia en etiquetas): arxiv:2612.22238 (URL no proporcionada en la informacion disponible)

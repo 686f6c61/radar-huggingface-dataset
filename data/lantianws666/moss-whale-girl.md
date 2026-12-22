@@ -2,95 +2,77 @@
 
 ## Resumen
 
-MOSS-Whale-Girl es un LoRA de personaje para el modelo de generación de imágenes MOSS-Image, desarrollado por el usuario lantianws666 y publicado en Hugging Face bajo licencia Apache 2.0. Se trata de un adaptador de bajo rango (rank 32) entrenado sobre el modelo base OpenMOSS-Team/MOSS-Image-Base para reproducir un personaje original de estilo anime: la "DeepSeek Whale Girl", una chica con rasgos de ballena (orejas de aleta, cola de cetáceo) y vestuario de sirvienta navy.
+`lantianws666/moss-whale-girl` es un LoRA (Low-Rank Adaptation) de personaje para generación de imágenes texto-a-imagen, entrenado sobre el modelo base `OpenMOSS-Team/MOSS-Image-Base`. Lo publica el usuario `lantianws666` en Hugging Face y representa un personaje original de estilo anime llamado "DeepSeek Whale Girl" (DeepSeek 鲸鱼娘), una chica con rasgos de ballena: orejas en forma de aleta, cola de ballena y vestido de sirvienta en tonos azul marino. El repositorio ocupa 0,3 GB y se distribuye con licencia Apache 2.0.
 
-El modelo resuelve un problema muy concreto: la consistencia de identidad de un personaje en la generación texto-a-imagen. En lugar de describir el personaje completo en cada prompt, basta con invocar el token disparador `moss_whalegirl` para obtener los rasgos característicos (pelo degradado azul, ahoge en bucle, orejas de aleta horizontales, ojos zafiro, cola lisa navy, uniforme de maid con delantal bordado). La versión v3 se reentrenó desde cero en BF16 completo, con una norma de pesos de 2,33 frente a 4,59 de la v2, lo que reduce la sobresaturación al apilar otros LoRAs.
+El LoRA se encuentra en su versión v3, descrita por el autor como un reentrenamiento completo en precisión BF16 con 1500 pasos (60 épocas) sobre 25 imágenes curadas a resolución 1024, con rango y alpha de 32, programación de tasa de aprendizaje coseno de 1e-4 a 1e-6 y un `caption_dropout_rate` de 0,05. La versión v3 reduce la norma de pesos del LoRA de 4,59 (v2) a 2,33, lo que según el autor mejora la composición con otros LoRA de estilo y en escenas con múltiples personajes.
 
-Es relevante para desarrolladores e investigadores que trabajen con pipelines de difusión personalizados, ya que ilustra un flujo de entrenamiento de LoRA de personaje con captions automáticos (wd-eva02-large-tagger-v3), text encoder de gran tamaño (Qwen3.5-9B) y VAE flux2-vae. El repositorio ocupa 0,3 GB y acumula 446 descargas desde su creación en octubre de 2026.
+Es relevante para desarrolladores e investigadores que trabajen con personalización de modelos de difusión: muestra un flujo de trabajo completo de entrenamiento de LoRA de personaje (etiquetado con `wd-eva02-large-tagger-v3`, anclaje de palabra de activación, ajuste de pesos y parámetros de muestreo) y sirve como caso práctico de integración con la librería `diffusers` y con el ecosistema MOSS-Image.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusión MOSS-Image |
-| Parametros totales | no disponible (adaptador LoRA, rank 32 / alpha 32) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 recomendado; el autor desaconseja int8 en el text encoder |
-| Idiomas soportados | no disponible (prompts en inglés en los ejemplos) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre un modelo de difusión texto-a-imagen; el modelo base es `OpenMOSS-Team/MOSS-Image-Base` |
+| Parametros totales | No disponible (el LoRA tiene rango 32 y alpha 32; el número exacto de parámetros del adaptador no se indica) |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible (no es un modelo de lenguaje; el prompt de texto se procesa con el codificador `Qwen3.5-9B`) |
+| Tipos de cuantizacion | No disponible; el autor recomienda BF16 en el modelo base y en el codificador de texto, y evitar int8 |
+| Idiomas soportados | No disponible (las etiquetas del prompt están en inglés; la model card incluye explicaciones en inglés y chino) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`moss_whale_v3_1500.safetensors`) |
-| Modelo base | OpenMOSS-Team/MOSS-Image-Base (compatible con MOSS-Image-SFT) |
-| Text encoder | Qwen3.5-9B BF16 |
-| VAE | flux2-vae (decodificación fp32 recomendada) |
-| Resolución de entrenamiento | 1024 |
-| Pasos de entrenamiento | 1500 (60 épocas) |
-| Dataset | 25 imágenes curadas |
-| Norma de pesos LoRA | 2,33 (v2: 4,59) |
-| Tamaño del repo | 0,3 GB |
+| Formato de pesos | Safetensors (`moss_whale_v3_1500.safetensors`), librería `diffusers` |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de rango 32 y alpha 32 inyectado en el modelo de difusión MOSS-Image, que emplea un text encoder Qwen3.5-9B y el VAE flux2-vae. El entrenamiento se realizó con el sampler FlowMatch a resolución 1024, con un scheduler de learning rate coseno de 1e-4 a 1e-6 durante 1500 pasos (60 épocas sobre un dataset de 25 imágenes). Se usó `caption_dropout_rate: 0.05` para mejorar la robustez ante prompts variados.
+El artefacto es un adaptador LoRA de rango 32 y alpha 32 entrenado sobre `OpenMOSS-Team/MOSS-Image-Base`, un modelo de difusión texto-a-imagen. El entrenamiento se realizó en precisión BF16 tanto para el modelo base como para el codificador de texto `Qwen3.5-9B` (sin cuantización int8), a resolución 1024, durante 1500 pasos (60 épocas) con programación de tasa de aprendizaje coseno de 1e-4 a 1e-6, `caption_dropout_rate` de 0,05 y objetivo FlowMatch. El conjunto de datos consta de 25 imágenes curadas, etiquetadas automáticamente con `wd-eva02-large-tagger-v3` (umbral 0,35) y ancladas a la palabra de activación `moss_whalegirl`.
 
-Las captions se generaron automáticamente con wd-eva02-large-tagger-v3 a umbral 0,35, añadiendo el token disparador `moss_whalegirl` como ancla de identidad. La innovación principal de la v3 es el reentrenamiento completo en BF16 (tanto base como text encoder, sin cuantización int8) y la reducción de la norma de pesos a 2,33, lo que permite apilar el LoRA con otros de estilo (por ejemplo, Chenbin V6 a 0,75) y en escenas multijugador sin artefactos de borde ni sobresaturación.
+La innovación principal de la v3 es el reentrenamiento completo en BF16 con una norma de pesos del LoRA de 2,33 frente a 4,59 en la v2, lo que según el autor permite apilar el adaptador con LoRA de estilo (por ejemplo `V6-1500` a peso 0,75) y con escenas de varios personajes sin sobresaturación ni artefactos en los bordes. El autor también documenta ajustes de inferencia específicos: VAE `flux2-vae` con decodificación en fp32, sampler `flowmatch` con shift 5.0 o Euler Simple, CFG 3.0, entre 30 y 50 pasos, y `uncond_skip_layers` (SLG) en `[22]` (o `[24]` para poses complejas).
 
 ## Capacidades
 
-- Generación de imágenes texto-a-imagen de un personaje anime concreto con identidad consistente mediante el token `moss_whalegirl`.
-- Reproducción fiel de rasgos: pelo degradado azul-cian, ahoge en bucle, orejas de aleta de ballena horizontales, ojos zafiro, cola lisa navy con aleta caudal en media luna.
-- Reproducción de vestuario detallado: uniforme de maid navy, blusa blanca con botones, pajarita, delantal con emblema de ballena escupiendo agua, medias blancas y zapatos Mary Jane.
-- Intercambio de vestuario manteniendo la identidad del personaje (bloque de identidad fijo y solo cambia la ropa).
-- Composición de escenas con fondo (terraza marina, dormitorio, etc.) y poses complejas (sentada, piernas cruzadas).
-- Compatibilidad con LoRAs de estilo y escenas multijugador (trio group con regional LoRA).
-- No soporta tool calling, agentes ni razonamiento multi-paso: es un adaptador de imagen, no un modelo de lenguaje.
+- Generación de imágenes texto-a-imagen de un personaje anime concreto mediante la palabra de activación `moss_whalegirl`.
+- Reproducción consistente de rasgos de personaje: pelo largo ondulado con degradado azul oscuro a cian, ahoge en bucle, orejas en forma de aleta de ballena horizontales, ojos azul zafiro, cola de ballena lisa de color azul marino y vestido de sirvienta con delantal.
+- Cambio de vestuario manteniendo la identidad del personaje (el autor recomienda conservar el bloque de identidad y sustituir solo la descripción de la ropa).
+- Composición con LoRA de estilo adicionales (documentado con `V6-1500` a 0,75) y escenas con varios personajes (ejemplo de trío con LoRA regional).
+- Control de poses y escenarios mediante prompts detallados (por ejemplo, terraza junto al mar, dormitorio).
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni procesamiento de audio o vídeo: es un adaptador de generación de imágenes.
 
 ## Casos de uso
 
-- Ilustración de personaje para proyectos de fan art o mascotas corporativas: invocando `moss_whalegirl` se obtiene una identidad estable en todas las ilustraciones, útil para webcómics o avatares de comunidad.
-- Generación de variaciones de vestuario: manteniendo el bloque de identidad (pelo, orejas, cola, ojos) y cambiando solo la descripción de la ropa, se producen versiones alternativas del personaje para merchandising.
-- Escenas narrativas multijugador: combinado con un LoRA regional y otro de estilo a 0,75, permite componer grupos de personajes en una misma imagen sin que la identidad se degrade.
-- Pruebas de pipelines de difusión personalizados: sirve como caso de estudio para validar integración de LoRA con text encoder Qwen3.5-9B y VAE flux2-vae en entornos diffusers.
-- Creación de fondos temáticos: con prompts de terraza marina o dormitorio costero, el LoRA genera escenas coherentes para banners o ilustraciones de blog.
-- Investigación sobre apilado de LoRAs: la menor norma de pesos (2,33) lo convierte en un sujeto adecuado para estudiar interacciones entre adaptadores de personaje y de estilo.
-- Prototipado rápido de personajes para videojuegos o novelas visuales: la resolución 1216x1712 y 1024x1536 permite generar assets verticales listos para maquetación.
+- Ilustración de personaje para proyectos de fans o cómics: el LoRA mantiene consistencia de rasgos entre viñetas usando la palabra `moss_whalegirl` y un bloque de identidad fijo, lo que reduce el trabajo de retoque manual.
+- Generación de material promocional o avatares de marca: se puede producir un personaje reconocible en distintos escenarios (terraza, dormitorio, playa) cambiando solo la descripción del fondo y la pose.
+- Creación de variaciones de vestuario: el autor documenta explícitamente el intercambio de ropa conservando la identidad, útil para diseñar una línea de productos o merch con el mismo personaje.
+- Composición de escenas grupales: la v3 está pensada para apilarse con LoRA regionales y generar escenas con varios personajes sin artefactos, aplicable a ilustraciones de grupo o portadas.
+- Integración en pipelines de `diffusers`: al ser un LoRA en safetensors compatible con `diffusers`, se puede cargar en scripts de generación por lotes para producir datasets sintéticos o prototipos de diseño.
+- Experimentación en investigación sobre personalización de modelos de difusión: sirve como referencia reproducible de un flujo completo (etiquetado automático con `wd-eva02-large-tagger-v3`, anclaje de trigger, ajuste de norma de pesos y parámetros de muestreo) para estudiar el efecto del rango, la precisión y la tasa de aprendizaje en LoRA de personaje.
+- Pruebas de apilamiento de adaptadores: el caso documentado con `V6-1500` a 0,75 permite evaluar cómo interactúan un LoRA de personaje y uno de estilo en términos de saturación y limpieza de bordes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas como FID, CLIP score ni comparativas numéricas con otros LoRAs.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparaciones numéricas con otros LoRA; solo describe cualitativamente mejoras de la v3 frente a la v2 (norma de pesos 2,33 frente a 4,59, mayor estabilidad de orejas y cola, mejor apilamiento con LoRA de estilo).
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; al tratarse de un LoRA sobre un modelo de difusión con text encoder Qwen3.5-9B en BF16, se requiere una GPU con memoria suficiente para el modelo base completo más el adaptador (el repo del LoRA ocupa solo 0,3 GB).
-- GPU recomendadas: el autor no especifica modelos concretos; por el tamaño del text encoder (9B en BF16) se orienta a GPUs de gama alta tipo A100, H100 o RTX 4090.
-- GPU de consumo: no se confirma compatibilidad con GPUs de consumo; el uso de BF16 completo y la recomendación de evitar int8 sugieren que no cabe en tarjetas de gama baja.
-- Opciones de despliegue: librería diffusers (pipeline text-to-image), con sampler flowmatch (shift 5.0) o Euler Simple.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Configuración recomendada: LoRA a 0,85 en solitario (0,80 al apilar con estilo a 0,75), 30-50 pasos, CFG 3.0, SLG `[22]` (o `[24]` para poses complejas).
+- VRAM estimada para inferencia: no disponible de forma explícita. El autor recomienda BF16 en el modelo base y en el codificador de texto `Qwen3.5-9B`, lo que implica requisitos de memoria propios de un modelo de difusión de gran tamaño más un codificador de 9B parámetros; no se indica una cifra concreta de VRAM.
+- GPU recomendadas: no disponible. El autor no especifica modelos de GPU; la recomendación de evitar int8 en el codificador de texto sugiere GPUs con suficiente memoria para BF16.
+- Cabe en GPU de consumo: no disponible; no se confirma ni se descarta.
+- Opciones de despliegue: librería `diffusers` (formato safetensors); el autor menciona el VAE `flux2-vae` con decodificación en fp32, sampler `flowmatch` o Euler Simple y `uncond_skip_layers` (SLG). No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo de difusión.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| MOSS-Whale-Girl (este) | LoRA de personaje sobre MOSS-Image | rank 32 / alpha 32 | no aplica | Apache 2.0 | Hugging Face, 446 descargas |
-| LoRA de personaje genérico sobre Stable Diffusion | LoRA de personaje | variable (rank 8-128) | no aplica | variable | Hugging Face / Civitai |
-| Chenbin V6 (LoRA de estilo) | LoRA de estilo | no disponible | no aplica | no disponible | citado como compatible en la model card |
-
-No se dispone de datos de rendimiento comparativo entre estos adaptadores en la información proporcionada.
+No disponible. La model card no menciona LoRA de personaje alternativos con los que comparar parámetros, contexto o rendimiento. El único adaptador relacionado citado es `V6-1500` del mismo autor, que se usa como LoRA de estilo apilable y no como alternativa equivalente.
 
 ## Limitaciones y advertencias
 
-- El modelo es un LoRA de personaje, no un modelo de lenguaje: no genera texto, código ni razonamiento; cualquier expectativa en ese sentido es errónea.
-- Riesgo de deriva semántica en prompts: el autor advierte que la palabra "flukes" puede hacer que la cola se confunda con hojas azules; conviene describirla como "smooth rounded crescent two-lobed tail fin".
-- Dependencia fuerte del token disparador `moss_whalegirl`: sin él, la identidad del personaje no se reproduce de forma fiable.
-- El autor desaconseja el uso de int8 en el text encoder; usar cuantización degrada la calidad, lo que limita el despliegue en hardware modesto.
-- Dataset de entrenamiento muy pequeño (25 imágenes), lo que puede reducir la diversidad de poses y expresiones fuera de las vistas en el set.
-- No hay información sobre sesgos demográficos ni sobre el comportamiento del modelo con prompts en idiomas distintos del inglés.
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero el modelo base MOSS-Image-Base tiene su propia licencia que debe verificarse por separado.
-- No se han publicado benchmarks ni evaluaciones cuantitativas de fidelidad de identidad.
+- Sesgos conocidos: no se documentan sesgos específicos; al ser un LoRA de personaje anime entrenado con 25 imágenes, su comportamiento fuera de ese dominio visual es limitado.
+- Riesgo de alucinación: no aplica en el sentido de un modelo de lenguaje, pero sí existe riesgo de deriva visual en detalles concretos; el autor advierte que la palabra `flukes` puede desviar la cola hacia "hojas azules" y recomienda describirla como "smooth unscaled glossy dark-navy whale tail".
+- Limitaciones de contexto o idioma: las etiquetas de entrenamiento están en inglés y generadas automáticamente con `wd-eva02-large-tagger-v3`; no se garantiza el comportamiento con prompts en otros idiomas. El tamaño del conjunto de datos (25 imágenes) limita la variedad de poses y expresiones.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base `OpenMOSS-Team/MOSS-Image-Base` tiene su propia licencia que debe verificarse por separado antes de un uso comercial.
+- Caveats para producción: el autor recomienda encarecidamente BF16 en el codificador de texto y evitar int8, lo que condiciona el despliegue en hardware con memoria limitada. Los parámetros de muestreo (peso del LoRA 0,85 en solitario, 0,80 apilado con estilo a 0,75, CFG 3.0, 30-50 pasos, SLG en `[22]` o `[24]`) son heurísticos y pueden requerir ajuste. La versión v3 se actualizó en diciembre de 2026 y el repositorio es de un autor individual, sin garantías de mantenimiento.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/lantianws666/moss-whale-girl
+- Repositorio en Hugging Face: https://huggingface.co/lantianws666/moss-whale-girl
 - Modelo base: https://huggingface.co/OpenMOSS-Team/MOSS-Image-Base
-- Repositorio de la librería diffusers: https://github.com/huggingface/diffusers
+- LoRA de estilo citado (V6-1500): https://huggingface.co/lantianws666/V6-1500
+- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información disponible.

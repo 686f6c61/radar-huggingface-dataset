@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Sahil Lab Data AI 1.5B es un modelo de lenguaje de 1.500 millones de parámetros desarrollado por Sahil Lab, obtenido mediante ajuste fino con LoRA de Qwen/Qwen2.5-1.5B-Instruct (licencia Apache 2.0). Su propósito es responder preguntas sobre tablas de datos aportadas por el usuario directamente en el navegador, sin enviar el fichero a ningún servidor, gracias a su integración con WebLLM sobre WebGPU.
+Sahil Lab Data AI 1.5B es un ajuste fino (fine-tuning con LoRA) del modelo Qwen/Qwen2.5-1.5B-Instruct, desarrollado por Sahil Lab para su producto Data AI Studio. El modelo responde preguntas sobre tablas de datos introducidas por el visitante, ejecutándose íntegramente en el navegador mediante WebLLM y MLC-LLM, de modo que los ficheros del usuario nunca abandonan su dispositivo. Está orientado a análisis de datos conversacional (agregaciones, comparaciones entre grupos, tendencias, conteo de filas y generación de gráficos) y funciona como capa de enrutamiento hacia herramientas internas del estudio.
 
-El modelo está especializado en análisis de datos tabulares y utiliza un esquema de tool calling con cuatro herramientas (`aggregate`, `get_rows`, `run_test` y `show_chart`) para obtener cifras y copiarlas en la respuesta; la aplicación verifica cada cifra contra lo devuelto por las herramientas. Se entrenó únicamente con ejemplos generados por código cuyas respuestas están calculadas, lo que garantiza etiquetas correctas y evita el uso de datos de visitantes o salidas de otros modelos.
-
-Su relevancia radica en que demuestra que un modelo de 1.5B cuantizado a 4 bits puede ejecutarse en el navegador del usuario con WebGPU y resolver tareas analíticas estructuradas con alta fiabilidad en el conjunto de evaluación del propio autor, aunque carece de validación independiente.
+La arquitectura subyacente es un transformer denso de 1.543.714.304 parámetros (aproximadamente 1.5B), con cuantización de 4 bits en formato q4f16_1 para WebGPU. El modelo fue entrenado sobre 5.488 conversaciones sintéticas generadas por código, con respuestas calculadas programáticamente, lo que garantiza etiquetas correctas. Su relevancia actual radica en ser un ejemplo de modelo pequeño, cuantizado y desplegable en cliente, con soporte de tool calling y un protocolo de verificación de cifras frente a los resultados devueltos por las herramientas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-1.5B-Instruct) |
-| Parametros totales | 1.500 millones (1.5B) |
-| Parametros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer denso (base Qwen2.5-1.5B-Instruct), ajuste fino con LoRA |
+| Parametros totales | 1.543.714.304 (~1.5B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (q4f16_1) para WebGPU |
-| Idiomas soportados | No disponibles |
+| Tipos de cuantizacion | q4f16_1 (4 bits, WebGPU); repositorio con formatos GGUF y MLC-LLM |
+| Idiomas soportados | No disponibles en la informacion proporcionada |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLC-LLM (compatible con WebLLM / WebGPU) |
+| Formato de pesos | MLC-LLM (q4f16_1) y GGUF |
+| Tamano del repositorio | 2.6 GB |
+| Modelo base | Qwen/Qwen2.5-1.5B-Instruct |
+| Version | v202612201348 (entrenado el 2026-12-21) |
+| Libreria | mlc-llm |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-1.5B-Instruct, un transformer decoder-only de 1.5B parámetros. Sobre esa base se aplicó un ajuste fino con LoRA y posteriormente se cuantizó a 4 bits en el formato `q4f16_1` para su ejecución en WebGPU mediante MLC-LLM y WebLLM. La versión publicada es `v202612170212`, entrenada el 17 de diciembre de 2026.
+El modelo parte de Qwen2.5-1.5B-Instruct, un transformer denso de 1.5B parámetros con licencia Apache 2.0, y se ajusta mediante LoRA sobre 5.488 conversaciones sintéticas elaboradas por código. Las respuestas de entrenamiento se calculan programáticamente sobre tablas inventadas y tablas públicas reales (documentadas en real/SOURCES.md), de modo que todas las etiquetas son correctas y no provienen de salidas de otro modelo comercial ni de datos de visitantes. Posteriormente el modelo se cuantiza a 4 bits en formato q4f16_1 para su ejecución en WebGPU a través de WebLLM.
 
-El entrenamiento se realizó exclusivamente con 5.488 conversaciones sintéticas generadas por código, cuyas respuestas están calculadas programáticamente, de modo que todas las etiquetas son correctas. No se menciona el uso de RLHF, DPO ni datos de terceros. La innovación principal es el esquema de tool calling: el modelo solicita cifras a las herramientas del estudio (`aggregate`, `get_rows`, `run_test`, `show_chart`) y copia los resultados, con verificación posterior por parte de la aplicación. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre la composición detallada del dataset.
+El flujo de inferencia está diseñado para el uso de herramientas: el modelo pide cifras al estudio mediante llamadas a `aggregate`, `get_rows`, `run_test` y `show_chart`, y copia los resultados. El propio estudio verifica cada cifra de la respuesta contra lo devuelto por las herramientas, lo que reduce el riesgo de alucinación numérica. No se dispone de información sobre el número total de tokens de entrenamiento ni sobre el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto orientada a preguntas y respuestas sobre tablas de datos.
-- Tool calling / function calling con cuatro herramientas: `aggregate`, `get_rows`, `run_test` y `show_chart`.
+- Generación de texto conversacional orientada a preguntas sobre tablas de datos.
+- Tool calling / function calling para invocar herramientas del estudio (`aggregate`, `get_rows`, `run_test`, `show_chart`).
+- Razonamiento multi-paso (preguntas de dos pasos: 97% de acierto en el examen del autor).
 - Análisis estadístico básico: comparación de grupos mediante t-test y ANOVA.
-- Cálculo de figuras agregadas: total, media, mediana, mínimo, máximo.
-- Conteo de filas, selección de filas destacadas (top y bottom), detección de tendencias temporales y relación entre columnas.
-- Preguntas de dos pasos (razonamiento multi-paso dentro del dominio tabular).
-- Detección de columnas inexistentes y respuesta explícita cuando una columna no está presente.
-- Generación de gráficos a través de la herramienta `show_chart`.
-- Ejecución local en navegador mediante WebLLM y WebGPU, sin envío de datos al servidor.
+- Conteo de filas, agregaciones (total, media, mediana, mínimo, máximo), figuras por grupo, tendencias temporales y detección de relación entre columnas.
+- Generación de gráficos mediante la herramienta `show_chart`.
+- Detección de columnas inexistentes ("saying when a column is not there": 99%).
+- Ejecución en navegador mediante WebLLM/WebGPU, sin envío de datos a servidores.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Modo de razonamiento explícito, visión o audio: no disponibles.
 
 ## Casos de uso
 
-- Análisis exploratorio en el navegador: el usuario carga un CSV y pregunta por totales, medias o medianas; el modelo invoca `aggregate` y devuelve cifras verificadas, manteniendo el fichero en el dispositivo.
-- Comparación de grupos en estudios pequeños: preguntas del tipo "¿difieren estos dos grupos?" se resuelven con `run_test` (t-test o ANOVA) y el modelo interpreta el resultado.
-- Generación de gráficos bajo demanda: el modelo llama a `show_chart` para producir visualizaciones a partir de columnas seleccionadas, útil en cuadros de mando ligeros sin backend.
-- Detección de tendencias temporales: análisis de series con preguntas sobre evolución por fecha, adecuado para informes rápidos sobre datos de ventas o métricas internas.
-- Preguntas de dos pasos sobre tablas: por ejemplo, filtrar filas y luego agregar, lo que el modelo resuelve encadenando `get_rows` y `aggregate`.
-- Asistente de datos embebido en aplicaciones web: integración vía WebLLM para ofrecer un chat analítico sin coste de servidor ni exposición de datos personales.
-- Validación de columnas en formularios de carga: el modelo indica cuándo una columna solicitada no existe, útil para guiar al usuario antes de ejecutar análisis.
+- Análisis exploratorio de datos en el navegador: el visitante sube un CSV y el modelo responde preguntas como "¿cuál es la media de ventas por región?" invocando `aggregate` y copiando el resultado, sin que el fichero salga del dispositivo.
+- Comparación estadística entre grupos: el modelo llama a `run_test` para ejecutar t-test o ANOVA y devuelve la interpretación; adecuado para usuarios no técnicos que necesitan contrastar hipótesis sobre sus tablas.
+- Generación de gráficos bajo demanda: mediante `show_chart`, el modelo produce visualizaciones a partir de columnas seleccionadas, integrándose en el flujo de Data AI Studio.
+- Detección de tendencias temporales: con un 99% de acierto en el examen del autor, responde a preguntas del tipo "¿cómo ha evolucionado X a lo largo del tiempo?" sobre series con fecha.
+- Asistente de preguntas de dos pasos: resuelve consultas compuestas (por ejemplo, filtrar y luego agregar) con un 97% de acierto, útil en interfaces conversacionales de análisis.
+- Enrutamiento y verificación de respuestas: integrado en un pipeline donde el estudio valida cada cifra frente a la salida de las herramientas, sirve como capa de control de calidad antes de mostrar respuestas al usuario.
+- Aplicaciones web sin backend: gracias a la cuantización q4f16_1 y a WebLLM, puede desplegarse como asistente de análisis en páginas estáticas o entornos con requisitos de privacidad estrictos.
 
 ## Benchmarks y rendimiento
 
-El autor publica un examen propio de 900 preguntas sobre tablas y formulaciones no vistas en entrenamiento, con un tercio sobre tipos de tabla no vistos. No se trata de benchmarks estándar (MMLU, HumanEval, GSM8K), por lo que los resultados no son comparables con evaluaciones externas.
+El autor publica un examen de 1.300 preguntas sobre tablas y formulaciones no vistas en entrenamiento, un tercio sobre tipos de tabla también no vistos. Resultado global: 96% de acierto frente al 2% del modelo base sin entrenar.
 
-| Habilidad | Pruebas | Aprobadas | Modelo base | En uso en el estudio |
+| Habilidad | Tests | Acierto | Modelo base | En uso en el estudio |
 |---|---|---|---|---|
-| Gráficos | 107 | 100% | 3% | Sí |
-| Diferencia entre grupos (t-test, ANOVA) | 98 | 99% | 0% | Sí |
-| Conteo de filas | 68 | 100% | 0% | Sí |
-| Figuras por grupo | 149 | 99% | 0% | Sí |
-| Columna inexistente | 49 | 100% | 6% | No aún |
-| Relación entre columnas | 89 | 100% | 0% | Sí |
-| Figuras simples (total, media, mediana, mínimo, máximo) | 120 | 100% | 0% | Sí |
-| Filas top y bottom | 81 | 99% | 7% | Sí |
-| Tendencias temporales | 55 | 100% | 0% | Sí |
-| Preguntas de dos pasos | 84 | 99% | 0% | Sí |
+| Graficos | 138 | 98% | 1% | Si |
+| Comparacion de grupos (t-test, ANOVA) | 101 | 98% | 0% | Si |
+| Conteo de filas | 135 | 100% | 0% | Si |
+| Cifras por grupo | 142 | 94% | 0% | Si |
+| Deteccion de columna inexistente | 153 | 99% | 8% | Si |
+| Relacion entre columnas | 138 | 100% | 0% | Si |
+| Cifras simples (total, media, mediana, minimo, maximo) | 134 | 87% | 0% | No aun |
+| Filas superiores e inferiores | 142 | 94% | 9% | No aun |
+| Tendencias temporales | 103 | 99% | 0% | Si |
+| Preguntas de dos pasos | 114 | 97% | 0% | Si |
 
-Resultado global: 100% de aprobado frente al 1% del modelo base sin entrenar. Una habilidad se considera graduada cuando supera el 90% en al menos 20 preguntas de prueba y mejora al modelo base; solo las habilidades graduadas se responden con este modelo, y el resto se deriva a un modelo alojado.
+Criterio de graduación del autor: una habilidad se considera apta si supera el 90% en al menos 20 preguntas no vistas, el 85% en al menos 10 preguntas sobre tablas públicas reales no entrenadas, y mejora al modelo base. Solo las habilidades graduadas se responden con este modelo; el resto se delega a IA alojada o al lector integrado.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; con cuantización de 4 bits y 1.5B parámetros, el peso ocupa aproximadamente 0,9 GB (tamaño del repositorio), por lo que la inferencia cabe holgadamente en GPUs de consumo.
-- GPU recomendadas: cualquier GPU con soporte WebGPU para el despliegue en navegador (integrada o dedicada); para servidor, A100, H100 o RTX 4090 son sobredimensionadas para este tamaño.
-- Cabe en GPU de consumo: sí, en cualquier GPU moderna con WebGPU; también en GPUs integradas recientes.
-- Opciones de despliegue: WebLLM (navegador, WebGPU), MLC-LLM; no se indica soporte para vLLM, llama.cpp, Ollama o TGI en la información disponible.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita; con pesos cuantizados a 4 bits (q4f16_1) y ~1.5B parámetros, la huella ronda los 0.8-1.0 GB, más overhead de contexto y KV cache.
+- GPU recomendadas: no disponibles en la información proporcionada. Al ejecutarse vía WebGPU, requiere un navegador con WebGPU habilitado y una GPU compatible (integrada o dedicada).
+- Cabe en GPU consumer: sí, por tamaño; la ejecución en navegador depende de la disponibilidad de WebGPU en el dispositivo.
+- Opciones de despliegue: WebLLM (navegador, WebGPU), MLC-LLM, llama.cpp/Ollama mediante los pesos GGUF del repositorio. vLLM y TGI no están documentados para este artefacto.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Sahil Lab Data AI 1.5B | 1.5B | No disponible | 100% en examen propio (900 preguntas) | Apache 2.0 | Hugging Face, MLC-LLM |
-| Qwen2.5-1.5B-Instruct | 1.5B | No disponible en esta ficha | 1% en el examen propio del autor | Apache 2.0 | Hugging Face |
-| Otros modelos de análisis tabular de 1-2B | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparación directa publicada es frente al modelo base Qwen2.5-1.5B-Instruct, donde el ajuste fino eleva la tasa de acierto del 1% al 100% en el examen propio. No se dispone de comparativas con otros modelos especializados en análisis de datos.
+| Sahil Lab Data AI 1.5B | ~1.5B (denso) | No disponible | Apache 2.0 | Hugging Face, MLC-LLM/GGUF | Fine-tuning de Qwen2.5-1.5B-Instruct para análisis de datos y tool calling en navegador |
+| Qwen/Qwen2.5-1.5B-Instruct | ~1.5B (denso) | No disponible en la informacion | Apache 2.0 | Hugging Face | Modelo base; 2% en el examen del autor frente al 96% del ajustado |
+| Qwen2.5-3B-Instruct | ~3B (denso) | No disponible en la informacion | Apache 2.0 | Hugging Face | Alternativa de mayor tamaño de la misma familia; no evaluada en el examen del autor |
+| Modelos de análisis tabular especializados | No disponible | No disponible | No disponible | No disponible | No se dispone de comparativas publicadas en la información proporcionada |
 
 ## Limitaciones y advertencias
 
-- El rendimiento se ha medido únicamente con el examen propio del autor; no hay evaluación independiente ni benchmarks estándar.
-- El entrenamiento usa exclusivamente ejemplos sintéticos generados por código; el comportamiento ante tablas reales sucias, con valores faltantes o formatos heterogéneos, no está documentado.
-- Solo responde habilidades "graduadas"; el resto de consultas se derivan a un modelo alojado, por lo que la cobertura funcional es limitada.
-- La longitud de contexto no está especificada, lo que impide garantizar el manejo de tablas grandes.
-- Los idiomas soportados no están documentados; se desconoce si mantiene el multilingüismo de Qwen2.5.
-- Riesgo de alucinación mitigado por la verificación de cifras contra las herramientas, pero no se describe el comportamiento cuando el modelo no invoca correctamente una herramienta.
-- Licencia Apache 2.0: permite uso comercial con atribución y sin restricciones copyleft, pero el modelo base Qwen2.5-1.5B-Instruct impone sus propios términos que conviene revisar.
-- El modelo está pensado para ejecutarse en navegador con WebGPU; el soporte en otros entornos de inferencia no está documentado.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de uso en producción ni de mantenimiento continuado.
+- El examen del autor es propio y no ha sido replicado de forma independiente; los porcentajes deben interpretarse con cautela.
+- Las habilidades de "cifras simples" (87%) y "filas superiores e inferiores" (94%) no están aún en uso en el estudio, lo que indica que el autor no las considera suficientemente fiables para producción.
+- Riesgo de alucinación numérica: mitigado parcialmente por la verificación de cifras contra las herramientas, pero depende de que el pipeline de verificación esté correctamente implementado.
+- El modelo está entrenado específicamente para el protocolo de herramientas del estudio (`aggregate`, `get_rows`, `run_test`, `show_chart`); fuera de ese entorno, su comportamiento en tool calling puede degradarse.
+- Idiomas soportados no documentados; el entrenamiento se realizó sobre conversaciones sintéticas en un idioma no especificado.
+- Longitud de contexto no disponible; el rendimiento en tablas grandes o conversaciones largas no está caracterizado.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base Qwen2.5-1.5B-Instruct impone sus propios términos (también Apache 2.0).
+- Solo 243 descargas y 0 likes en el momento de la consulta; validación comunitaria muy limitada.
+- La fecha de creación (2026-12-17) y de entrenamiento (2026-12-21) son posteriores a la fecha de la consulta, lo que sugiere metadatos inconsistentes o futuros; conviene verificarlos antes de usar el artefacto en producción.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/sahiljangra12/sahil-lab-data-ai-1.5b
+- Modelo en Hugging Face: https://huggingface.co/sahiljangra12/sahil-lab-data-ai-1.5b
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-1.5B-Instruct
 - WebLLM: https://github.com/mlc-ai/web-llm
-- Sitio de Sahil Lab: https://sahiljangra12.github.io/
+- Sahil Lab: https://sahiljangra12.github.io/
 - Data AI Studio: https://sahiljangra12.github.io/data-ai-studio/
-- Código y generador de datos: https://github.com/sahiljangra12/sahiljangra12.github.io/tree/main/tools/sahil-lab-data-ai
+- Codigo y generador de datos: https://github.com/sahiljangra12/sahiljangra12.github.io/tree/main/tools/sahil-lab-data-ai

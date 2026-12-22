@@ -2,53 +2,54 @@
 
 ## Resumen
 
-SO-HMoE 5GB es un paquete de despliegue publicado por el usuario t4t455 que envuelve el modelo base Qwen/Qwen2.5-7B-Instruct en una arquitectura de "mixture of experts" auto-orquestada. El paquete reúne un núcleo cuantizado en GGUF (IQ4_XS, ~4 GB), un conjunto de adaptadores LoRA con roles diferenciados (comandante, mediadores de departamento, expertos estrechos, fábrica de microagentes, auditor de seguridad y aprendiz de reflexión), un bloque de voz con STT (Whisper tiny) y TTS (Piper en ruso) y un manifiesto JSON que describe el contrato de orquestación.
+SO-HMoE 5GB es un paquete de despliegue publicado por el usuario t4t455 que empaqueta un núcleo cuantizado de Qwen2.5-7B-Instruct junto con un conjunto de adaptadores LoRA de rol, un bloque de voz (STT y TTS) y un manifiesto legible por máquina que describe una arquitectura de agentes jerárquica denominada Self-Orchestrating Hierarchical Mixture of Experts. El objetivo declarado es ofrecer un sistema completo y autocontenido de aproximadamente 5 GB que un motor de inferencia pueda reproducir sin configuración externa, leyendo el contrato desde las claves KV del GGUF o desde el manifiesto JSON.
 
-El modelo resuelve el problema de disponer de un sistema agéntico autocontenido y portable en Windows con GPU AMD vía Vulkan, sin dependencias de un motor propietario: los archivos son autosuficientes y el manifiesto define roles, prompts, esquemas de parseo y reglas de interrupción. Es relevante ahora como ejemplo de empaquetado reproducible de un sistema multi-rol sobre un LLM abierto, aunque sus adaptadores LoRA están declarados como estructuralmente neutros (matriz B a cero), por lo que el comportamiento efectivo es el del Qwen2.5-7B-Instruct base con especialización guiada por prompts de sistema.
+El núcleo es un GGUF IQ4_XS de Qwen2.5-7B-Instruct de unos 4,0 GB, con metadatos `so_hmoe.*` incrustados que definen enrutado de roles, reinicio de contexto entre "pozos" de trabajo, modo de suspensión, ciclo Zero-Trust, protocolo de relevo y el manifiesto completo. Se acompaña de adaptadores LoRA r=8 en formato PEFT (safetensors) y GGUF, un modelo Whisper tiny multilingüe para reconocimiento de voz, una voz Piper en ruso y un motor en Python (`so_hmoe_engine.py`) que orquesta las fases.
 
-La arquitectura subyacente es un transformer decoder-only de 7.000 millones de parámetros con ventana de contexto de 32.768 tokens (según la especificación de Qwen2.5-7B-Instruct), sobre el que se superpone una capa de orquestación jerárquica por roles ("pozos" aislados con reinicio de contexto entre ellos y protocolo de relevo baton_v1/baton_v2).
+Es relevante porque propone un patrón de orquestación multi-rol sobre un único modelo base de 7B en lugar de desplegar varios modelos especializados, orientado explícitamente a Windows con GPU AMD vía Vulkan y a un flujo de trabajo con voz. Conviene señalar que, según la propia model card, los adaptadores están inicializados de forma neutra (B=0), por lo que el comportamiento efectivo coincide con el del modelo base y la especialización depende por ahora de los prompts de sistema.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct) con capa de orquestacion jerarquica MoE simulada por roles y LoRA |
-| Parametros totales | 7.000 millones (modelo base Qwen2.5-7B-Instruct); recuento sin verificar en el repo |
-| Parametros activos | No aplica como MoE real; los adaptadores LoRA son r=8 y estan en estado neutro (B=0) |
-| Longitud de contexto | 32.768 tokens (heredada de Qwen2.5-7B-Instruct); el sistema reinicia contexto entre "pozos" |
-| Tipos de cuantizacion | IQ4_XS (GGUF del nucleo); adaptadores en safetensors (PEFT) y GGUF |
-| Idiomas soportados | Ruso (ru) e ingles (en); el bloque TTS es especifico para ruso (ru_RU-irina-medium) |
-| Licencia | Apache 2.0 (con la salvedad de la licencia de Qwen Research para el modelo base) |
-| Formato de pesos | GGUF (nucleo y adaptadores), safetensors (adaptadores PEFT), ONNX (TTS Piper), GGML (STT Whisper) |
+| Arquitectura | Transformer (Qwen2.5-7B-Instruct) con orquestación jerárquica de roles mediante LoRA y manifiesto; el paquete se etiqueta como mixture-of-experts y agent-architecture |
+| Parametros totales | No disponible (el recuento de parámetros no está verificado; no se infiere del tamaño de los pesos) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible en la información proporcionada (heredada de Qwen2.5-7B-Instruct, no confirmada en la ficha) |
+| Tipos de cuantizacion | IQ4_XS para el núcleo GGUF; adaptadores en safetensors (PEFT) y GGUF |
+| Idiomas soportados | Ruso (ru) e inglés (en); STT Whisper tiny multilingüe; TTS Piper en ruso |
+| Licencia | Apache 2.0 (con la salvedad de la licencia de Qwen Research indicada por el autor para el modelo base) |
+| Formato de pesos | GGUF (núcleo y adaptadores), safetensors (adaptadores PEFT), ONNX (TTS), GGML (STT) |
 
 ## Arquitectura y entrenamiento
 
-El nucleo es Qwen2.5-7B-Instruct, un transformer decoder-only con atención por grupos (GQA) y RoPE, entrenado por Alibaba Qwen con un corpus multilingue de varios billones de tokens (dato no detallado en la informacion proporcionada) y ajustado con instrucciones y preferencias. El empaquetado de t4t455 añade una capa de orquestacion descrita en `so_hmoe_manifest.json` y duplicada en los metadatos KV del GGUF con prefijo `so_hmoe.*`: define roles, prompts de sistema para cada "pozo", esquemas de parseo, reglas de interrupcion de emergencia y formato de microagentes.
+El sistema se construye sobre Qwen2.5-7B-Instruct cuantizado a IQ4_XS mediante imatrix, con soporte de mmap para carga y descarga rápida del modelo. Sobre ese núcleo se define una capa de orquestación descrita en el manifiesto `so_hmoe_manifest.json` y duplicada en las claves KV del GGUF con prefijo `so_hmoe.*`: roles, prompts de sistema de cada "pozo", esquemas de parser, reglas de interrupción de emergencia y formato de microagentes. Cada rol opera en un pozo aislado cuyo contexto se reinicia al terminar, transfiriéndose únicamente el relevo mediante los protocolos `baton_v1` y `baton_v2`, que son inmutables y quedan registrados; su pérdida dispara una escalada de emergencia.
 
-El protocolo de relevo entre roles es `baton_v1`/`baton_v2`, inmutable y registrable, con escalado de emergencia si se pierde. Cada rol opera en un "pozo" aislado cuyo contexto se reinicia al terminar, transfiriendo solo el relevo. Los adaptadores LoRA (r=8) cubren commander_voice_router, department_mediators (codigo, diseno, analitica, traduccion), narrow_experts, microagent_factory, security_auditor y reflection_learner. El autor declara explicitamente que estos adaptadores son estructuralmente validos pero neutros (B=0), de modo que la especializacion efectiva proviene de los prompts de sistema y no de los pesos. No se documentan datos de entrenamiento adicionales, RLHF ni DPO propios del empaquetado.
+Los adaptadores LoRA tienen rango r=8 y cubren seis funciones: comandante de voz y enrutado, mediadores de departamento (código, diseño, analítica y traducción) con protocolo de consulta previa, expertos estrechos y generadores de parsers personales, fábrica de microagentes y cadenas dinámicas, auditor de seguridad con ciclo Zero-Trust y aprendizaje por reflexión que comprime experiencia en reglas. Según la model card, estos adaptadores son estructuralmente válidos pero neutros (B=0), de modo que el modelo se comporta como el Qwen2.5-7B-Instruct base; la especialización se consigue con prompts de sistema y se prevé un microentrenamiento nocturno para rellenar las deltas sin cambiar los formatos. No se documentan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto, razonamiento y respuesta a instrucciones en ruso e ingles, heredadas de Qwen2.5-7B-Instruct.
-- Orquestacion multi-rol mediante manifiesto: comandante, mediadores de departamento, expertos estrechos, fabrica de microagentes, auditor de seguridad y aprendiz de reflexion.
-- Protocolo de relevo entre roles (`baton_v1`/`baton_v2`) con registro y escalado de emergencia.
-- Ciclo de seguridad Zero-Trust con reglas de interrupcion de emergencia definidas en el manifiesto.
-- Reinicio de contexto entre "pozos" para contener el crecimiento del historial.
-- Reconocimiento de voz (STT) con Whisper tiny multilingual en formato GGML via whisper.cpp.
-- Sintesis de voz (TTS) en ruso con Piper (voz ru_RU-irina-medium, ONNX).
-- Compatibilidad con llama.cpp y Vulkan para inferencia en Windows con GPU AMD.
-- Soporte de adaptadores LoRA en dos formatos (PEFT safetensors y GGUF) para carga en llama.cpp.
-- No se documenta soporte explicito de tool calling, function calling ni modo de razonamiento extendido en la informacion proporcionada.
+- Generación de texto conversacional en ruso e inglés, heredada de Qwen2.5-7B-Instruct.
+- Orquestación multi-rol mediante pozos aislados con reinicio de contexto y transferencia por relevo (`baton_v1`/`baton_v2`).
+- Enrutado de tareas entre departamentos (código, diseño, analítica, traducción) a través de adaptadores LoRA y prompts de sistema.
+- Creación dinámica de microagentes y cadenas de tareas encadenadas.
+- Ciclo de seguridad Zero-Trust con reglas de interrupción de emergencia definidas en el manifiesto.
+- Aprendizaje por reflexión: compresión de experiencia en reglas de base de reflexión.
+- Reconocimiento de voz (STT) con Whisper tiny multilingüe en formato GGML.
+- Síntesis de voz (TTS) en ruso con Piper, voz `ru_RU-irina-medium` en ONNX.
+- Modo de suspensión y reanudación del núcleo mediante mmap.
+- Compatibilidad con `llama-server` y adaptadores LoRA en GGUF para inferencia con Vulkan.
+- No se documenta soporte explícito de tool calling, function calling ni visión en la información disponible.
 
 ## Casos de uso
 
-- Asistente agentico local en Windows con GPU AMD: el paquete se despliega con `llama-server` y Vulkan, cargando el nucleo IQ4_XS y los adaptadores GGUF, lo que permite ejecutar un flujo multi-rol sin servicios en la nube y con un consumo de VRAM moderado (~5 GB).
-- Atencion al cliente automatizada en ruso: el bloque STT (Whisper tiny) transcribe la entrada de voz, el nucleo Qwen2.5-7B-Instruct gestiona conversaciones multi-turno con hasta 32.768 tokens de contexto y el bloque TTS Piper sintetiza la respuesta en ruso.
-- Enrutamiento de tareas entre departamentos: los mediadores de departamento (codigo, diseno, analitica, traduccion) reciben la tarea via relevo `baton_v1`/`baton_v2`, aplican su prompt de sistema y devuelven el resultado al comandante, lo que resulta util para pipelines de trabajo con separacion de responsabilidades.
-- Generacion y validacion de codigo con auditoria de seguridad: el rol security_auditor aplica un ciclo Zero-Trust con reglas de interrupcion de emergencia, adecuado para revisiones previas a integracion en CI/CD cuando se requiere un control adicional sobre las salidas.
-- Creacion dinamica de microagentes: la fabrica de microagentes genera equipos y cadenas de tareas bajo demanda, util en escenarios de investigacion donde el flujo no se conoce de antemano.
-- Traduccion ru-en y en-ru en entornos sin conectividad: el modelo base es multilingue y el paquete incluye los recursos de voz en ruso, lo que permite montar un puesto de traduccion asistida completamente offline.
-- Aprendizaje por reflexion: el adaptador reflection_learner comprime la experiencia acumulada en reglas de una base de reflexion, aplicable a sistemas que necesitan retener lecciones entre sesiones sin reentrenar el nucleo.
+- Asistente de voz en escritorio Windows con GPU AMD: el paquete integra STT (Whisper tiny) y TTS (Piper en ruso), de modo que un flujo de entrada de audio a respuesta hablada puede montarse con `whisper-cli` y `piper` alrededor de `llama-server` con el núcleo IQ4_XS y el adaptador de comandante de voz.
+- Enrutado de peticiones por departamento en un pipeline interno: el adaptador `department_mediators` y los prompts de pozo permiten clasificar una solicitud en código, diseño, analítica o traducción antes de enviarla a un ejecutor especializado, con el relevo registrado en `baton_v1`.
+- Generación de parsers y extractores a medida: el adaptador `narrow_experts` está pensado para producir generadores de parsers personales, útil en tareas de extracción estructurada sobre documentos con esquemas cambiantes.
+- Auditoría de seguridad en flujos automatizados: el adaptador `security_auditor` y el ciclo Zero-Trust con reglas de interrupción permiten insertar una etapa de validación entre la propuesta de una acción y su ejecución, con escalada ante pérdida de relevo.
+- Automatización de tareas multi-paso con microagentes: la fábrica de microagentes y las cadenas dinámicas permiten descomponer una tarea en subtareas ejecutadas en pozos separados, reiniciando el contexto en cada uno para evitar arrastre de información irrelevante.
+- Traducción ruso-inglés en flujos conversacionales: el soporte declarado de ambos idiomas y el adaptador de mediación de traducción permiten atender conversaciones bilingües con un único modelo de 7B cuantizado a IQ4_XS, apto para equipos con VRAM limitada.
+- Prototipado de arquitecturas de agentes sin infraestructura adicional: el motor `so_hmoe_engine.py` incluye modo `--dry-run`, lo que permite validar el manifiesto, los pozos y el protocolo de relevo sin necesidad de tener llama.cpp instalado.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +57,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~5 GB para el nucleo IQ4_XS (~4 GB de pesos) mas overhead de contexto y adaptadores; el paquete completo ocupa 0,6 GB en el repo pero el GGUF del nucleo se declara de ~4,0 GB.
-- GPU recomendadas: cualquier GPU AMD con soporte Vulkan en Windows (objetivo declarado del paquete); tambien compatible con GPU NVIDIA via llama.cpp.
-- Cabe en GPU de consumo: si, en tarjetas con 6-8 GB de VRAM o mas (por ejemplo, RTX 3060 12 GB, RX 6600 8 GB) con cuantizacion IQ4_XS.
-- Opciones de despliegue: llama.cpp (`llama-server -m so-hmoe-5gb.gguf -ngl 99`), carga de adaptadores con `--lora adapters/<rol>/adapter.gguf`, whisper.cpp (`whisper-cli`) para STT y Piper para TTS.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para el núcleo: el GGUF IQ4_XS ocupa aproximadamente 4,0 GB en disco; la VRAM necesaria para inferencia completa depende de la longitud de contexto y del número de capas descargadas a GPU, datos no disponibles en la información proporcionada.
+- El paquete completo ocupa 4,8 GB en el repositorio, incluyendo adaptadores, STT (75 MB) y TTS (60 MB).
+- GPU objetivo declarada: Windows con GPU AMD mediante Vulkan, con `llama-server -m so-hmoe-5gb.gguf -ngl 99` para descargar capas a la GPU.
+- No se especifican modelos concretos de GPU recomendados (A100, H100, RTX 4090 u otros) en la información disponible.
+- Despliegue: `llama.cpp` / `llama-server` con backend Vulkan; adaptadores LoRA en GGUF cargados con `--lora`; STT con `whisper-cli`; TTS con `piper`; motor de orquestación en Python (`engine/so_hmoe_engine.py`).
+- No se documentan latencias ni throughput estimados.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SO-HMoE 5GB (t4t455) | 7B (base Qwen2.5-7B-Instruct) | 32.768 tokens | Sin benchmarks publicados; adaptadores LoRA neutros (B=0) | Apache 2.0 (con salvedad Qwen Research) | Hugging Face, 0 descargas, 0 likes |
-| Qwen2.5-7B-Instruct | 7B | 32.768 tokens | Benchmarks publicados por Qwen (no incluidos aqui) | Apache 2.0 / Qwen Research | Hugging Face, ampliamente usado |
-| Llama 3.1 8B Instruct | 8B | 128.000 tokens | Benchmarks publicados por Meta | Llama 3.1 Community License | Hugging Face y ecosistema amplio |
-| Mistral 7B Instruct v0.3 | 7B | 32.768 tokens | Benchmarks publicados por Mistral | Apache 2.0 | Hugging Face y ecosistema amplio |
+| SO-HMoE 5GB (este paquete) | No disponible (núcleo Qwen2.5-7B-Instruct) | No disponible | Sin benchmarks publicados | Apache 2.0 | Hugging Face, GGUF + adaptadores + motor Python |
+| Qwen2.5-7B-Instruct | 7B | No disponible en esta ficha | No disponible en esta ficha | Qwen Research / Apache 2.0 según release | Hugging Face, ampliamente disponible |
+| Alternativas de 7B cuantizadas en GGUF | Variable | Variable | No disponible | Variable | Hugging Face |
+
+La comparación directa con alternativas concretas no está disponible en la información proporcionada; el único punto de referencia documentado es el propio Qwen2.5-7B-Instruct, del que este paquete hereda el comportamiento mientras los adaptadores permanezcan neutros.
 
 ## Limitaciones y advertencias
 
-- Los adaptadores LoRA son estructuralmente validos pero neutros (B=0): con ellos cargados, el modelo se comporta como el Qwen2.5-7B-Instruct base. La especializacion por rol depende exclusivamente de los prompts de sistema definidos en el manifiesto.
-- El "MoE" del nombre no es una arquitectura de mezcla de expertos real con parametros activos reducidos: es una orquestacion jerarquica de roles sobre un unico transformer de 7B. No debe esperarse el ahorro de computo de un MoE genuino.
-- El motor de reproduccion especializado que consume el manifiesto no esta incluido en el paquete; el autor indica que el stack estandar (llama.cpp con Vulkan) es compatible, pero la orquestacion completa requiere implementar el contrato descrito en `so_hmoe_manifest.json`.
-- El bloque TTS es especifico para ruso (ru_RU-irina-medium); no hay voces para otros idiomas en el paquete.
-- El modelo base esta orientado a ruso e ingles; el rendimiento en castellano no esta documentado y puede ser inferior.
-- Riesgo de alucinacion inherente a un LLM de 7B en cuantizacion IQ4_XS; el ciclo Zero-Trust y el auditor de seguridad son mecanismos de mitigacion declarados, no verificados con benchmarks.
-- La licencia Apache 2.0 del empaquetado convive con la licencia de Qwen Research del modelo base; conviene revisar las condiciones de uso comercial del modelo base antes de produccion.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia publica de validacion independiente del paquete.
-- No se documentan datos de entrenamiento, RLHF ni DPO propios del empaquetado.
+- Los adaptadores LoRA están inicializados con B=0 y son neutros: el comportamiento efectivo es el del Qwen2.5-7B-Instruct base, y la especialización por rol depende únicamente de los prompts de sistema hasta que se realice el microentrenamiento previsto.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño de los pesos ni usarse para estimar VRAM.
+- No hay benchmarks publicados que respalden mejoras de rendimiento frente al modelo base.
+- Riesgo de alucinación inherente a un modelo de 7B cuantizado a IQ4_XS; la cuantización de 4 bits puede degradar tareas de razonamiento y código.
+- Cobertura de idiomas limitada a ruso e inglés según la model card; el TTS incluido solo ofrece voz en ruso.
+- La licencia Apache 2.0 del paquete convive con la licencia de Qwen Research indicada por el autor para el modelo base; conviene verificar las condiciones aplicables antes de uso comercial.
+- El motor de orquestación (`so_hmoe_engine.py`) es un componente de ~26 KB incluido en el repositorio; su robustez en producción no está documentada.
+- El protocolo de relevo `baton_v1`/`baton_v2` es inmutable y su pérdida provoca escalada de emergencia, lo que introduce un punto de fallo en flujos multi-rol.
+- No se documentan soporte de tool calling, visión ni contexto máximo efectivo en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/t4t455/so-hmoe-5gb
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
-- llama.cpp (despliegue GGUF y Vulkan): https://github.com/ggml-org/llama.cpp
-- whisper.cpp (STT): https://github.com/ggml-org/whisper.cpp
+- llama.cpp: https://github.com/ggml-org/llama.cpp
+- whisper.cpp: https://github.com/ggml-org/whisper.cpp
 - Piper TTS: https://github.com/rhasspy/piper

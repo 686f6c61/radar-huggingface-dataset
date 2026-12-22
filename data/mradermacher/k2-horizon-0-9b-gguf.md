@@ -2,120 +2,91 @@
 
 ## Resumen
 
-K2-Horizon-0.9B-GGUF es un conjunto de cuantizaciones en formato GGUF del modelo IFM/K2-Horizon-0.9B, generadas por mradermacher. El modelo base es un transformer denso de aproximadamente 1.078 millones de parametros (1,08 B) orientado a razonamiento y etiquetado por su autor como resultado de destilacion de conocimiento (knowledge-distillation) sobre un modelo mayor. Esta ficha describe la version cuantizada, que es la que se distribuye en este repositorio.
+K2-Horizon-0.9B es un modelo de lenguaje denso de aproximadamente 0,9 mil millones de parametros (1.078.285.824 pesos segun los metadatos del Hub) desarrollado por IFM. Esta orientado a tareas de razonamiento y ha sido entrenado con tecnicas de destilacion de conocimiento sobre un conjunto de datasets propios: TxT360-v2, Code-Reasoning, Math-Reasoning y Pretrain-Behaviors. La ficha que nos ocupa es la version cuantizada en GGUF publicada por mradermacher, que facilita su ejecucion en hardware de consumo mediante llama.cpp y derivados.
 
-La relevancia de esta publicacion es practica: mradermacher ofrece doce variantes de cuantizacion que van desde Q2_K (0,5 GB) hasta f16 (2,3 GB), lo que permite ejecutar el modelo en hardware muy modesto, incluidos equipos sin GPU dedicada y dispositivos de borde. Al estar publicado bajo licencia Apache-2.0, es apto para uso comercial sin las restricciones habituales de otros modelos pequenos.
+El modelo esta etiquetado como denso, de razonamiento y conversacional, con soporte para ingles y chino. Su relevancia actual radica en que ofrece un modelo de razonamiento de menos de mil millones de parametros con licencia Apache 2.0, lo que permite desplegarlo en equipos modestos (incluso CPU) y experimentar con tecnicas de destilacion en un tamano muy reducido.
 
-Los idiomas declarados son ingles y chino, y el pipeline conversacional sugiere un ajuste orientado a dialogo. No se dispone de informacion publicada sobre la arquitectura interna exacta, la longitud de contexto, el volumen de datos de entrenamiento ni resultados de benchmarks en la informacion proporcionada.
+La informacion disponible no incluye detalles sobre la longitud de contexto, la arquitectura interna concreta ni resultados de benchmarks, por lo que esos apartados se documentan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (segun el tag `dense` del autor); detalle interno no disponible |
-| Parametros totales | 1.078.285.824 (1,08 B) |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso (familia no especificada en la informacion disponible) |
+| Parametros totales | 1.078.285.824 (aproximadamente 0,9B) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, IQ4_XS, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (y variantes i1 ponderadas/imatrix en el repo hermano) |
 | Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (multiples ficheros, un unico fichero por cuantizacion) |
-
-Detalle de las cuantizaciones publicadas:
-
-| Tipo | Tamano (GB) | Notas del autor |
-|---|---:|---|
-| Q2_K | 0,5 | - |
-| Q3_K_S | 0,6 | - |
-| Q3_K_M | 0,6 | Calidad inferior |
-| Q3_K_L | 0,7 | - |
-| IQ4_XS | 0,7 | - |
-| Q4_K_S | 0,7 | Rapida, recomendada |
-| Q4_K_M | 0,8 | Rapida, recomendada |
-| Q5_K_S | 0,9 | - |
-| Q5_K_M | 0,9 | - |
-| Q6_K | 1,0 | Muy buena calidad |
-| Q8_0 | 1,2 | Rapida, mejor calidad |
-| f16 | 2,3 | 16 bpw, sobredimensionada |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (repo cuantizado); el modelo base IFM/K2-Horizon-0.9B se distribuye en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-El unico dato estructural confirmado es que el modelo base IFM/K2-Horizon-0.9B es de tipo denso y que fue entrenado mediante destilacion de conocimiento segun los tags del repositorio (`dense`, `knowledge-distillation`, `reasoning`). No se ha publicado informacion sobre el numero de capas, la dimension del modelo, el mecanismo de atencion, el tamano del vocabulario ni la funcion de activacion. Tampoco hay datos sobre la composicion del dataset de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de alineacion como RLHF, DPO o RLVR.
+La informacion disponible indica que K2-Horizon-0.9B es un modelo denso de aproximadamente 0,9B de parametros, etiquetado como "dense" y "reasoning". El entrenamiento se apoya en destilacion de conocimiento ("knowledge-distillation") y en cuatro datasets identificados: IFM/TxT360-v2 (probablemente datos de texto general), IFM/Code-Reasoning (razonamiento sobre codigo), IFM/Math-Reasoning (razonamiento matematico) y IFM/Pretrain-Behaviors (comportamientos de preentrenamiento). No se especifican el numero de tokens de entrenamiento, la composicion exacta de los datasets, ni si se aplicaron etapas de RLHF, DPO u otras tecnicas de alineacion.
 
-La aportacion tecnica de este repositorio no es el modelo en si, sino el proceso de cuantizacion realizado por mradermacher con `quantize_version: 2` y `output_tensor_quantised: 1`, a partir de una conversion de tipo HF. El autor indica explicitamente que las cuantizaciones ponderadas o con imatrix no estaban disponibles en el momento de la publicacion, por lo que todas las variantes son cuantizaciones estaticas sin calibracion con matriz de importancia, lo que puede implicar una perdida de calidad algo mayor en los niveles bajos (Q2_K, Q3_K) que en cuantizaciones ponderadas equivalentes.
+Tampoco se detalla la arquitectura interna mas alla de ser un transformer denso: no hay informacion sobre atencion (estandar, GQA, linear), tipo de normalizacion, funcion de activacion, tokenizador o cualquier innovacion tecnica como decodificacion especulativa. La model card de la version cuantizada no aporta detalles adicionales sobre el entrenamiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional: el pipeline declarado es `conversational`, orientado a dialogos multi-turno.
-- Razonamiento: el tag `reasoning` indica un ajuste especifico para tareas que requieren cadenas de deduccion, presumiblemente heredado del profesor utilizado en la destilacion.
-- Bilinguismo ingles-chino: los unicos idiomas declarados en la model card y en los metadatos.
-- Base para destilacion y ajuste fino: al ser un modelo de 1,08 B bajo Apache-2.0, es un candidato habitual como alumno en pipelines de destilacion o como base para fine-tuning con LoRA.
-- Ejecucion en CPU y hardware de borde: el formato GGUF con cuantizaciones desde 0,5 GB permite inferencia sin GPU.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento explicito, segun las etiquetas del modelo ("reasoning") y los datasets de entrenamiento orientados a codigo y matematicas.
+- Resolucion de problemas de codigo y matematicas, derivada de los datasets Code-Reasoning y Math-Reasoning.
+- Capacidad de seguir instrucciones y mantener conversaciones multi-turno (etiqueta "conversational").
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso explicito: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio o modo "thinking": no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita, aunque la etiqueta "reasoning" sugiere cierta capacidad de cadena de pensamiento.
+- Capacidades multilingues limitadas a ingles y chino.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistentes conversacionales en local: al publicarse en GGUF con cuantizaciones de menos de 1 GB, el modelo puede gestionar dialogos multi-turno en un portatil sin GPU dedicada o en una Raspberry Pi con 4 GB de RAM, sin enviar datos a servicios externos.
-- Generacion de texto en aplicaciones de borde: integracion en plugins de escritorio o extensiones de navegador para autocompletado, reformulacion o resumen de fragmentos cortos, donde la latencia de red es inaceptable.
-- Preprocesado y clasificacion de texto en pipelines de datos: etiquetado de grandes volumenes de documentos en ingles o chino antes de pasarlos a un modelo mayor, reduciendo coste de inferencia por token.
-- Extraccion de entidades y estructuracion de informacion: conversion de texto libre en campos estructurados para alimentar bases de datos, con la ventaja de que el modelo puede ejecutarse en la misma maquina que el resto del pipeline.
-- Prototipado y pruebas de integracion en CI/CD: uso del modelo como sustituto de bajo coste en tests automatizados de aplicaciones que consumen una API compatible con OpenAI, gracias al tag `endpoints_compatible`.
-- Ajuste fino especifico de dominio: al ser Apache-2.0 y con solo 1,08 B de parametros, es viable reentrenar con LoRA sobre corpus propios (por ejemplo, terminologia juridica o medica en chino) en una unica GPU de consumo.
-- Generacion de datos sinteticos para entrenamiento: produccion de borradores o pares instruccion-respuesta a gran escala antes de filtrarlos con un modelo mayor.
-- Traduccion asistida ingles-chino en herramientas internas: uso como primer paso de traduccion en entornos con requisitos de confidencialidad.
+- Asistente conversacional ligero en local: el modelo puede ejecutarse en un portatil o incluso en Raspberry Pi con cuantizaciones Q4_K_S (0,7 GB), gestionando conversaciones en ingles o chino sin depender de la nube.
+- Generacion y explicacion de codigo en entornos con recursos limitados: gracias a su entrenamiento con Code-Reasoning, puede usarse como autocompletado o explicador de fragmentos en editores integrados (por ejemplo, via llama.cpp) en maquinas sin GPU dedicada.
+- Razonamiento matematico basico en aplicaciones educativas: el dataset Math-Reasoning sugiere capacidad para resolver problemas aritmeticos y algebraicos sencillos, util en tutores offline.
+- Prototipado rapido de pipelines de razonamiento: investigadores pueden usar el modelo como banco de pruebas para estudiar tecnicas de destilacion de conocimiento en modelos sub-1B antes de escalar a tamanos mayores.
+- Filtrado y clasificacion de texto en ingles y chino: su tamano reducido permite procesar grandes volumenes de documentos en CPU con baja latencia, por ejemplo para etiquetado o resumen corto.
+- Despliegue en dispositivos edge o embebidos: con cuantizaciones Q2_K (0,5 GB) o Q3_K_S (0,6 GB) cabe en memoria de dispositivos con 1-2 GB de RAM, habilitando asistentes locales sin conexion.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 variantes GGUF, lo que lo convierte en un caso practico para medir el impacto de la cuantizacion en calidad y velocidad en un modelo de razonamiento pequeno.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. Ni la model card del repositorio de cuantizaciones ni los metadatos de Hugging Face incluyen valores de MMLU, HumanEval, GSM8K, ARC, HellaSwag ni de ninguna otra evaluacion estandar, y tampoco se proporcionan comparaciones con el modelo base sin cuantizar o con las distintas variantes de cuantizacion.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (incluye pesos + cache KV + overhead del runtime, estimacion a partir del tamano de fichero):
-  - Q2_K: ~0,8-1,0 GB
-  - Q3_K_S / Q3_K_M: ~0,9-1,1 GB
-  - IQ4_XS / Q4_K_S: ~1,0-1,3 GB
-  - Q4_K_M: ~1,1-1,4 GB
-  - Q5_K_S / Q5_K_M: ~1,2-1,5 GB
-  - Q6_K: ~1,4-1,7 GB
-  - Q8_0: ~1,6-2,0 GB
-  - f16: ~2,8-3,5 GB
-  Estas cifras son estimaciones derivadas del tamano de los ficheros publicados; el consumo real depende de la longitud de contexto configurada y del backend.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM es suficiente, incluso en las cuantizaciones mas altas. Se puede aprovechar una RTX 3060, RTX 4060, RTX 4090, A100 o H100, aunque en estos dos ultimos el modelo quedaria enormemente infrautilizado. Para lotes grandes y alto throughput si tendria sentido usar GPUs de datacenter.
-- Cabe en GPU de consumo: si, en practicamente todas las GPU dedicadas de los ultimos diez anos, e incluso en iGPUs con memoria unificada.
-- Cabe en CPU: si. Las cuantizaciones Q4_K_M y Q4_K_S (0,7-0,8 GB) son las recomendadas por el autor y permiten inferencia en CPU con 2 GB de RAM libre.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, y servidores compatibles con la API de OpenAI (el tag `endpoints_compatible` lo indica). vLLM y TGI no trabajan de forma nativa con GGUF en todas sus versiones, por lo que requeririan convertir los pesos a safetensors o usar un backend con soporte explicito de GGUF.
-- Latencia y throughput: no disponible. No se publican mediciones de tokens por segundo ni de tiempo hasta el primer token para ninguna de las cuantizaciones.
+- VRAM estimada para inferencia: entre 0,5 GB (Q2_K) y 1,2 GB (Q8_0) para los pesos; con overhead de contexto, aproximadamente 0,8-1,5 GB en la mayoria de configuraciones practicas. La version f16 ocupa 2,3 GB.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; modelos como GTX 1650, RTX 3050, RTX 4060 o superiores funcionan sin problema. En GPUs de datacenter (A100, H100) el modelo estara infrautilizado.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna, e incluso en iGPU (Intel Iris Xe, Apple Silicon) y en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, y cualquier runtime compatible con GGUF. El repo base (transformers) puede servirse con vLLM o TGI, aunque para 0,9B no es lo habitual.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano, en CPU moderna se esperan decenas de tokens por segundo con Q4_K_M, y cientos en GPU, pero son estimaciones no verificadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| K2-Horizon-0.9B-GGUF | 1,08 B | No disponible | Apache-2.0 | GGUF en Hugging Face |
-| Llama 3.2 1B Instruct | 1,24 B | 128 000 tokens (segun documentacion publica de Meta) | Llama 3.2 Community License | Safetensors y GGUF en Hugging Face |
-| Qwen2.5-1.5B-Instruct | 1,54 B | 32 768 tokens nativos (segun documentacion publica de Alibaba) | Apache-2.0 | Safetensors y GGUF en Hugging Face |
-| SmolLM2-1.7B-Instruct | 1,71 B | 8 192 tokens (segun documentacion publica de Hugging Face) | Apache-2.0 | Safetensors y GGUF en Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| K2-Horizon-0.9B (este) | 0,9B | No disponible | Apache 2.0 | GGUF / transformers | Denso, razonamiento, en/zh |
+| Qwen2.5-0.5B | 0,5B | 32K | Apache 2.0 | Safetensors, GGUF | Denso, multilingue (29 idiomas) |
+| Llama-3.2-1B | 1,2B | 128K | Llama 3.2 Community | Safetensors, GGUF | Denso, en-focused, tool calling |
+| SmolLM2-1.7B | 1,7B | 8K | Apache 2.0 | Safetensors, GGUF | Denso, en-focused |
 
-Nota: los datos de los modelos comparativos proceden de la documentacion publica de sus respectivos fabricantes y se incluyen como referencia de categoria; no se dispone de resultados de benchmarks de K2-Horizon-0.9B que permitan una comparacion de rendimiento directa. La principal ventaja competitiva de K2-Horizon-0.9B frente a las alternativas es su menor huella de memoria, al situarse por debajo de los 1,1 B de parametros.
+La comparativa se ofrece a titulo orientativo con modelos de tamano similar; los datos de contexto y capacidades de los alternativos provienen de conocimiento general y no de la informacion proporcionada en esta busqueda. Para K2-Horizon-0.9B no hay datos de contexto ni de rendimiento que permitan una comparacion cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Longitud de contexto desconocida: no se ha publicado la ventana de contexto, por lo que no se puede garantizar el comportamiento en conversaciones largas ni en tareas de recuperacion sobre documentos extensos.
-- Idiomas limitados: solo ingles y chino. El rendimiento en castellano no esta documentado y previsiblemente sera pobre, ya que el vocabulario y los datos de entrenamiento no estan orientados a lenguas romanicas.
-- Riesgo de alucinacion: al ser un modelo de menos de 1,1 B de parametros entrenado por destilacion, la tasa de invencion de hechos es estructuralmente alta. No debe usarse en dominios donde la exactitud factual sea critica sin verificacion posterior.
-- Cuantizaciones sin imatrix: el autor indica que las cuantizaciones ponderadas o con matriz de importancia no estan disponibles, lo que puede degradar mas de lo habitual la calidad en Q2_K y Q3_K.
-- Sin datos de benchmarks ni de evaluacion de sesgos: no se ha publicado ninguna medicion de sesgo, toxicidad o equidad. Se desconoce el comportamiento del modelo en prompts sensibles.
-- Repositorio sin traccion: cero descargas y cero "likes" en el momento de la consulta, y fecha de creacion posterior a octubre de 2026. No hay evidencia de uso en produccion ni validacion por parte de terceros.
-- Licencia: Apache-2.0 permite uso comercial, modificacion y redistribucion sin obligacion de liberar el codigo derivado. No obstante, al derivar de IFM/K2-Horizon-0.9B, conviene verificar la licencia del modelo base para descartar condiciones adicionales.
-- Fecha del registro: la fecha de creacion indicada (2026-10-13) es inusualmente futura respecto al momento habitual de publicacion; conviene verificar la integridad y el origen de los ficheros antes de desplegarlos.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al entrenarse con datasets propietarios de IFM, la composicion y posibles sesgos no son auditables.
+- Riesgo de alucinacion: propio de modelos de 0,9B; la capacidad de razonamiento esta limitada por el tamano y puede producir cadenas de pensamiento incorrectas o inventar hechos.
+- Limitaciones de contexto o idioma: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado. La longitud de contexto no se especifica.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene revisar la licencia del modelo base IFM/K2-Horizon-0.9B por si hubiera terminos adicionales no reflejados en la model card.
+- Caveats para produccion: el modelo es experimental y de nicho (422 descargas, 0 likes en el momento de la consulta); no hay benchmarks publicados, lo que dificulta justificar su eleccion frente a alternativas mas establecidas. La version cuantizada es una conversion de terceros (mradermacher), no oficial del autor original.
+- Las cuantizaciones Q2_K y Q3_K_M pueden degradar notablemente la calidad en un modelo de razonamiento; se recomienda Q4_K_M o superior para uso real.
 
 ## Enlaces
 
-- Repositorio de cuantizaciones en Hugging Face: https://huggingface.co/mradermacher/K2-Horizon-0.9B-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/K2-Horizon-0.9B-GGUF
 - Modelo base: https://huggingface.co/IFM/K2-Horizon-0.9B
-- Pagina resumen de mradermacher para este modelo: https://hf.tst.eu/model#K2-Horizon-0.9B-GGUF
+- Variante i1 (imatrix): https://huggingface.co/mradermacher/K2-Horizon-0.9B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#K2-Horizon-0.9B-GGUF
 - Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico comparativo de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Analisis de Artefact2 sobre tipos de cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones y FAQ de cuantizaciones de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes del cuantizador: https://huggingface.co/mradermacher/model_requests

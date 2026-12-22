@@ -2,83 +2,81 @@
 
 ## Resumen
 
-El modelo `aixk/blm-78m-GGUF` es una versión cuantizada en formato GGUF del modelo blm-78m, un modelo de generación de texto multilingüe ultracompacto de 78 millones de parámetros (77.529.728 según los metadatos del Hub). Lo publica el usuario `aixk`, asociado al dominio baar.uk, y está orientado a entornos con recursos muy limitados, como dispositivos de borde, navegadores o sistemas embebidos.
+baarlm-77m es un modelo de generacion de texto multilingue ultracompacto de 77,5 millones de parametros, publicado por el usuario aixk en Hugging Face bajo el identificador aixk/blm-78m-GGUF. Segun su model card, esta disenado para funcionar en entornos con recursos muy limitados y cubrir cinco idiomas: coreano, ingles, japones, chino simplificado y espanol. El repositorio distribuye unicamente pesos en formato GGUF, orientados a inferencia en CPU y GPU de gama baja mediante motores compatibles con llama.cpp.
 
-El modelo cubre cinco idiomas: coreano, inglés, japonés, chino simplificado y español. Su tamaño reducido permite ejecutarlo en CPU o en GPU de gama baja con un consumo de memoria mínimo, lo que lo hace interesante para prototipado rápido, tareas de generación de texto sencillas y despliegues donde no es viable cargar modelos de miles de millones de parámetros.
-
-La información pública disponible es escasa: la model card se limita a describir el tamaño, los idiomas y el carácter ultraligero del modelo, sin detallar la arquitectura, el dataset de entrenamiento ni resultados de benchmarks. La licencia no está especificada en la información proporcionada.
+La relevancia de este modelo radica en su huella de memoria: con 77,5 millones de parametros, el fichero completo pesa alrededor de 0,4 GB, lo que permite ejecutarlo en dispositivos moviles, Raspberry Pi o navegadores. Es un ejemplo de la tendencia a modelos de bolsillo para tareas acotadas (clasificacion, generacion corta, asistentes embebidos) donde no es viable desplegar modelos de miles de millones de parametros. La informacion publicada por el autor es muy escasa: no se detalla arquitectura interna, datos de entrenamiento, licencia ni resultados de evaluacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 77.529.728 (78M) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | no disponible (etiqueta "baarlm"; no se especifica si es transformer, MoE o hibrida) |
+| Parametros totales | 77.529.728 (aproximadamente 78M) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (variantes concretas no disponibles) |
-| Idiomas soportados | coreano, inglés, japonés, chino simplificado, español |
+| Tipos de cuantizacion | GGUF (no se detallan los niveles concretos incluidos en el repo) |
+| Idiomas soportados | coreano (ko), ingles (en), japones (ja), chino simplificado (zh), espanol (es) |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la model card ni en los metadatos del Hub. Se desconoce si se trata de un transformer decoder-only, una arquitectura híbrida o un modelo con atención lineal, así como el número de capas, la dimensión del modelo o el tamaño de la ventana de contexto.
+No se ha publicado informacion sobre la arquitectura interna del modelo. La etiqueta "baarlm" sugiere una familia propia del autor, pero la model card no indica si se trata de un transformer decoder-only, un modelo hibrido o una variante MoE. Tampoco se especifican la longitud de contexto nativa, el mecanismo de atencion ni si emplea tecnicas como atencion lineal o decodificacion especulativa.
 
-Tampoco hay datos sobre el entrenamiento: no se indica el número de tokens utilizados, la composición del dataset, si hubo fases de ajuste supervisado, RLHF o DPO, ni qué innovaciones técnicas incorpora. El único dato verificable es el recuento de parámetros (77.529.728) y el tamaño del repositorio (0,4 GB), coherente con un modelo de 78M en formato GGUF junto con sus variantes de cuantización.
+Respecto al entrenamiento, la informacion disponible es nula: no se indica el numero de tokens utilizados, la composicion del dataset, si hubo fases de ajuste fino supervisado, RLHF o DPO, ni que tecnicas de tokenizacion se aplicaron para cubrir los cinco idiomas. Toda esta informacion figura como no disponible en la documentacion publicada.
 
 ## Capacidades
 
-- Generación de texto en cinco idiomas: coreano, inglés, japonés, chino simplificado y español.
-- Etiquetado en el Hub como `conversational`, lo que sugiere soporte para diálogo, aunque no se documenta el formato de prompt recomendado.
-- Compatibilidad con endpoints (`endpoints_compatible`), lo que indica que puede servirse a través de infraestructura compatible con la API de Hugging Face.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
-- No se documentan capacidades específicas de código o matemáticas.
+- Generacion de texto conversacional en cinco idiomas (coreano, ingles, japones, chino simplificado y espanol), segun la etiqueta "conversational" del repositorio.
+- Modelo etiquetado como "endpoints_compatible", lo que indica compatibilidad con la infraestructura de inference endpoints de Hugging Face.
+- Capacidad multilingue declarada por el autor para los cinco idiomas listados.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, vision ni audio.
+- No se documentan capacidades de generacion de codigo ni de matematicas mas alla de lo que un modelo de 78M puede ofrecer de forma generica.
 
 ## Casos de uso
 
-- Prototipado rápido de aplicaciones de chat multilingües: con 78M de parámetros, el modelo puede cargarse en segundos en un portátil y usarse para validar flujos conversacionales antes de migrar a un modelo mayor.
-- Despliegue en dispositivos de borde o sistemas embebidos: su tamaño permite ejecución en CPU con llama.cpp u Ollama, sin necesidad de GPU dedicada, en escenarios como asistentes locales sin conexión.
-- Generación de texto en navegador o aplicaciones web ligeras: el formato GGUF y el bajo consumo de memoria facilitan su integración en entornos con recursos restringidos.
-- Filtrado y clasificación de texto multilingüe en pipelines de datos: puede usarse para tareas auxiliares de etiquetado o resumen breve en los cinco idiomas soportados.
-- Educación y experimentación: adecuado para quienes quieren estudiar el comportamiento de modelos pequeños, cuantización GGUF y despliegue local sin infraestructura costosa.
-- Servicio de completado de texto de baja latencia en entornos con limitaciones de memoria: útil cuando la prioridad es el tiempo de respuesta y el coste de cómputo, no la calidad máxima.
+- Asistentes embebidos en dispositivos moviles: con 77,5M de parametros y pesos GGUF de unos 0,4 GB, el modelo puede ejecutarse en telefonos o tablets para respuestas cortas en conversaciones de dominio acotado, sin depender de la nube.
+- Clasificacion y etiquetado de texto multilingue: su cobertura de cinco idiomas permite usarlo como base para tareas de moderacion, deteccion de idioma o categorizacion de mensajes en pipelines de bajo coste.
+- Prototipado rapido de aplicaciones conversacionales: al caber en CPU, permite iterar sobre prompts y flujos conversacionales en entornos de desarrollo sin GPU.
+- Generacion de respuestas en sistemas de atencion al cliente de bajo trafico: para consultas simples y respuestas plantilla, un modelo de este tamano puede servir como primera capa antes de escalar a un modelo mayor.
+- Educacion y experimentacion: util para docentes y estudiantes que quieran estudiar el comportamiento de modelos de lenguaje pequenos, tecnicas de cuantizacion GGUF o despliegue en hardware modesto.
+- Integracion en aplicaciones de escritorio o plugins locales: mediante llama.cpp u Ollama, puede incorporarse como motor de generacion offline en herramientas de escritorio con requisitos minimos de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas de MMLU, HumanEval, GSM8K ni evaluaciones multilingues, y no se ha encontrado comparacion con modelos similares en la documentacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explícita; por el tamaño de 78M de parámetros, las cuantizaciones GGUF típicas ocuparían del orden de decenas a unos pocos cientos de MB, aunque no se detallan las variantes publicadas.
-- GPU recomendadas: no se especifican; por tamaño, el modelo es ejecutable en CPU y en GPU de gama baja (por ejemplo, GTX 1650 o superiores), aunque no hay datos oficiales.
-- Cabe en GPU de consumo: sí, previsiblemente en cualquier GPU con unos pocos GB de VRAM, si bien no se documenta.
-- Opciones de despliegue: formato GGUF, compatible con llama.cpp, Ollama y servidores compatibles con la API de Hugging Face (endpoints).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: inferior a 1 GB en cuantizacion de 4 bits (el repo completo ocupa 0,4 GB); en FP16 rondaria los 155 MB de pesos mas overhead de contexto.
+- GPU recomendadas: cualquier GPU consumer moderna es sobrada; el modelo esta pensado para CPU y GPUs integradas. No requiere A100, H100 ni RTX 4090.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con mas de 1 GB de memoria, incluidas GTX 1050, RTX 3050 o GPUs integradas.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; tambien compatible con inference endpoints de Hugging Face segun la etiqueta del repo.
+- Latencia y throughput estimados: no disponible; no se han publicado mediciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| aixk/blm-78m-GGUF | 78M | no disponible | no disponible | GGUF | 5 idiomas, ultraligero |
-| Qwen2.5-0.5B-Instruct | 500M | 32K | Apache 2.0 | safetensors, GGUF | Modelo pequeño ampliamente documentado |
-| SmolLM2-135M-Instruct | 135M | 8K | Apache 2.0 | safetensors, GGUF | Enfoque en inglés, benchmarks publicados |
-| Gemma 2 2B | 2B | 8K | Gemma Terms | safetensors, GGUF | Mayor calidad, requiere más recursos |
+| baarlm-77m (aixk/blm-78m-GGUF) | 77,5M | no disponible | ko, en, ja, zh, es | no disponible | GGUF |
+| SmolLM2-135M (HuggingFaceTB) | 135M | 8K (segun documentacion publica) | principalmente ingles | Apache 2.0 | safetensors, GGUF |
+| Qwen2.5-0.5B | 494M | 32K (segun documentacion publica) | multilingue amplio | Apache 2.0 | safetensors, GGUF |
+| Gemma 2 2B | 2,6B | 8K (segun documentacion publica) | multilingue | Gemma Terms | safetensors, GGUF |
 
-La comparativa se ofrece como referencia de categoría; no hay datos de rendimiento del modelo blm-78m que permitan una comparación cuantitativa.
+La comparativa es aproximada: los datos de los modelos alternativos provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda, por lo que deben verificarse antes de usarse en produccion. baarlm-77m es el mas pequeno de la lista, lo que reduce sus requisitos de hardware pero tambien su calidad esperada en tareas complejas.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor antes de usarlo en producción.
-- Ausencia de benchmarks: no hay evidencia publicada sobre calidad, razonamiento o fidelidad en los idiomas soportados.
-- Riesgo de alucinación: al tratarse de un modelo de 78M de parámetros, es esperable una capacidad limitada para mantener coherencia en contextos largos y para tareas de razonamiento complejo.
-- Contexto desconocido: no se documenta la longitud máxima de contexto, lo que dificulta planificar aplicaciones multi-turno.
-- Documentación mínima: la model card no describe el formato de prompt, los tokens especiales ni las variantes de cuantización disponibles.
-- Idiomas: aunque se declaran cinco idiomas, no hay evaluación por idioma que confirme un rendimiento homogéneo.
-- Sin información sobre sesgos ni datos de entrenamiento, no es posible evaluar riesgos de contenido sesgado o tóxico.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene contactar con el autor (admin@baar.uk) antes de desplegarlo en produccion.
+- Documentacion muy escasa: no hay datos de arquitectura, entrenamiento, contexto ni evaluaciones, lo que dificulta estimar su calidad real.
+- Riesgo de alucinacion elevado: los modelos de 78M de parametros tienen capacidad limitada para mantener coherencia factual y contexto largo.
+- Cobertura multilingue declarada pero no verificada: no hay benchmarks que confirmen el rendimiento en espanol, japones, chino o coreano.
+- Contexto desconocido: no se puede planificar su uso en conversaciones multi-turno largas sin conocer la ventana real.
+- Sesgos desconocidos: al no publicarse la composicion del dataset, no es posible evaluar sesgos de genero, raza o idioma.
+- No apto para tareas que requieran razonamiento complejo, codigo de produccion o precision matematica.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/aixk/blm-78m-GGUF
-- Sitio oficial del autor: https://baar.uk/model/
+- Repositorio Hugging Face: https://huggingface.co/aixk/blm-78m-GGUF
+- Sitio web oficial del autor: https://baar.uk/model/
 - Contacto del autor: admin@baar.uk

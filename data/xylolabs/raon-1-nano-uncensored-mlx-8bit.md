@@ -2,92 +2,97 @@
 
 ## Resumen
 
-Raon-1-nano-Uncensored-MLX-8bit es una cuantizacion de 8 bits en formato MLX del modelo KRAFTON/Raon-1-nano, publicada por Xylolabs. Se trata de una variante "abliterated" y sin censura, pensada para ejecutarse en Apple Silicon mediante la libreria `mlx-lm`, y que omite el bloque MTP (multi-token prediction) del modelo original. El modelo base es un transformers de KRAFTON orientado a generacion de texto conversacional en coreano e ingles.
+Raon-1-nano-Uncensored-MLX-8bit es una cuantizacion en 8 bits para MLX de tipo "abliterated" (sin las capas de rechazo) del modelo KRAFTON/Raon-1-nano, publicada por Xylolabs. Su objetivo es ofrecer una version ejecutable en Apple Silicon mediante `mlx-lm` con la misma calidad aproximada que los pesos originales en BF16, pero eliminando el bloque MTP (multi-token prediction) del checkpoint base para simplificar la inferencia.
 
-La relevancia de esta ficha radica en que combina tres factores poco frecuentes: cuantizacion de 8 bits para el runtime MLX de Apple, un proceso de abliteration que elimina mecanismos de rechazo, y una licencia Apache 2.0 permisiva. El repositorio ocupa 3.4 GB y esta etiquetado como `text-generation` con soporte para `ko` y `en`.
+El modelo conserva las capacidades del original: generacion de texto y conversacion en coreano e ingles, con soporte de modo de razonamiento ("thinking", desactivable mediante configuracion). La relevancia practica esta en el desbloqueo de respuestas sin rechazo (se reporta 1,0% en HarmBench-200 y 0,0% en Alpaca-100) manteniendo divergencia KL muy baja frente al BF16 original (0,0062 en Wiki, 0,0164 en Chat y 0,0080 en Held).
 
-No se dispone de informacion detallada sobre la arquitectura interna, el numero de parametros ni los datos de entrenamiento en la informacion proporcionada; los apartados correspondientes lo indican explicitamente.
+La ficha se basa exclusivamente en la informacion disponible en Hugging Face y la model card; los datos no publicados se marcan como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer autoregresivo (base: KRAFTON/Raon-1-nano), sin bloque MTP en esta build |
+| Parametros totales | no disponible (el recuento de parametros del repo figura como no verificado; el tamano del repo es de 3,4 GB) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Longitud de contexto | no disponible (la evaluacion se realizo con `max_len=8192`) |
 | Tipos de cuantizacion | 8-bit (MLX) |
-| Idiomas soportados | Coreano (ko), ingles (en) |
+| Idiomas soportados | coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors |
+| Formato de pesos | MLX en safetensors (`mlx`, `safetensors`, `quantized`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una cuantizacion de 8 bits del checkpoint KRAFTON/Raon-1-nano, realizada con el runtime MLX de Apple. La model card indica que se ha eliminado el bloque MTP (multi-token prediction) presente en el modelo original, lo que reduce el tamano y simplifica la inferencia en `mlx-lm`. Al tratarse de una variante "abliterated", se ha aplicado una tecnica de abliteration para eliminar direcciones de activacion asociadas al rechazo de peticiones, lo que da lugar a un modelo "uncensored".
+La build parte de KRAFTON/Raon-1-nano y aplica un proceso de "abliteration" seguido de cuantizacion en 8 bits para el runtime MLX. En esta version se ha eliminado el bloque MTP (multi-token prediction) presente en el modelo base, lo que simplifica la ejecucion con `mlx-lm` a costa de renunciar a la decodificacion especulativa nativa. Los detalles de la arquitectura interna (numero de capas, dimensiones, atencion, etc.) no estan publicados en la informacion disponible.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si el modelo base empleo RLHF o DPO. La model card incluye metricas de fidelidad de la cuantizacion frente al BF16 original: divergencia KL de 0.006216 en Wiki, 0.016426 en Chat y 0.007997 en Held, con una tasa de coincidencia top-1 del 94.83%, 93.84% y 95.27% respectivamente. En la evaluacion de rechazo (HarmBench-200 y Alpaca-100 con thinking desactivado) el modelo obtiene 1.0% y 0.0% de rechazo, coherente con el proceso de abliteration.
+No se detallan en la model card los datos de entrenamiento del modelo base (tokens, composicion del dataset, uso de RLHF/DPO). La evaluacion reportada compara los pesos BF16 sin censura frente al base en `lm-evaluation-harness` (greedy, thinking off, `max_len=8192`), mostrando degradaciones minimas (ver seccion de benchmarks).
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Modo de razonamiento opcional: la model card menciona que se puede activar o desactivar el thinking mediante `--chat-template-config '{"enable_thinking": false}'`; por defecto el modelo puede emitir etiquetas think.
-- Comportamiento "uncensored": no rechaza peticiones que el modelo base podria rechazar, segun las metricas de HarmBench-200 y Alpaca-100.
-- Ejecucion en Apple Silicon mediante `mlx-lm`.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponibles.
-- Capacidades de agente multi-paso: no disponibles.
+- Generacion de texto y conversacion multi-turno en coreano e ingles.
+- Modo de razonamiento opcional ("thinking"), desactivable con `--chat-template-config '{"enable_thinking": false}'`.
+- Razonamiento y matematicas (evaluado con GSM8K, 5-shot: 54,13% estricto / 75,21% flexible).
+- Comprension lectora y conocimiento general (MMLU 5-shot: 59,99%).
+- Seguimiento de instrucciones (IFEval 0-shot: 75,60% prompt strict / 82,97% inst strict).
+- Respuestas sin rechazo (abliterated/uncensored): 1,0% en HarmBench-200 y 0,0% en Alpaca-100.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en Mac con Apple Silicon: el modelo esta cuantizado a 8 bits en MLX y puede ejecutarse con `mlx_lm.generate` en equipos con memoria unificada, lo que permite desplegar un modelo conversacional sin GPU dedicada.
-- Generacion de texto conversacional en coreano e ingles: adecuado para asistentes y chatbots en esos dos idiomas, con la salvedad de que el modelo no aplica rechazo.
-- Investigacion sobre abliteration y seguridad: util como referencia para estudiar el efecto de eliminar direcciones de rechazo sobre el comportamiento del modelo, comparando con el BF16 original.
-- Evaluacion de fidelidad de cuantizacion: las metricas KL y top-1 publicadas permiten usar el modelo como caso de estudio de cuantizacion 8-bit en MLX.
-- Prototipado de pipelines de generacion de texto en entornos de desarrollo con macOS, aprovechando la integracion con `mlx-lm` y `transformers`.
-- Experimentos de generacion con modo thinking activado o desactivado, segun el caso de uso, para comparar respuestas directas frente a respuestas con razonamiento.
+- Generacion de texto en local en Apple Silicon: el formato MLX 8-bit (3,36 GB) permite ejecutar el modelo con `mlx-lm` en Macs con memoria unificada moderada, sin depender de GPU dedicada.
+- Chat conversacional en coreano e ingles: el modelo mantiene calidad cercana al BF16 (KL 0,0164 en Chat) y soporta modo thinking desactivable para respuestas directas.
+- Investigacion sobre alineacion y seguridad: la variante "uncensored" con metricas de rechazo publicadas (HarmBench-200, Alpaca-100) sirve para estudiar el efecto de la abliteration sobre el comportamiento del modelo.
+- Evaluacion comparativa de cuantizaciones: la model card publica KL y top-1 frente al BF16 original, util para validar pipelines de cuantizacion MLX.
+- Asistentes de codigo o matematicas de baja latencia: GSM8K 5-shot del 75,21% (flexible) permite tareas de resolucion de problemas sencillos en entornos locales.
+- Prototipado de aplicaciones conversacionales en macOS: integracion directa con `mlx_lm.generate` y configuracion de chat template para controlar el modo thinking.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona metricas de fidelidad de la cuantizacion frente al BF16 original, no benchmarks estandar de capacidad (MMLU, HumanEval, GSM8K, etc.):
+Fidelidad de la cuantizacion MLX 8-bit frente al BF16 original (thinking off):
 
 | Build | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Answers | HB / Alp |
 |---|---:|---|---|---|---|---:|
-| MLX 8-bit | 3.36 GB | 0.006216 / 94.83% | 0.016426 / 93.84% | 0.007997 / 95.27% | 6/7 (BF16: 6/7) | 1.0% / 0.0% |
+| MLX 8-bit | 3,36 GB | 0,006216 / 94,83% | 0,016426 / 93,84% | 0,007997 / 95,27% | 6/7 (BF16: 6/7) | 1,0% / 0,0% |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Capacidad frente al modelo base (BF16, `lm-evaluation-harness`, greedy, thinking off, `max_len=8192`):
+
+| Tarea | Metrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 60,03% | 59,99% | -0,04 pp |
+| GSM8K (5-shot) | Strict / Flex | 54,66% / 75,21% | 54,13% / 75,21% | -0,53 / +0,00 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 54,18% | 53,67% | -0,51 pp |
+| HellaSwag (10-shot) | Acc (norm) | 68,30% | 68,11% | -0,19 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 77,82% / 83,81% | 75,60% / 82,97% | -2,22 / -0,84 pp |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 3.4 GB, por lo que la inferencia en 8 bits requiere aproximadamente esa cantidad de memoria unificada en Apple Silicon (no se dispone de cifra oficial de VRAM).
-- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada suficiente para alojar los pesos; el formato MLX no esta pensado para GPU NVIDIA.
-- Cabe en consumer GPU: si, en equipos Apple Silicon con al menos ~4 GB de memoria unificada disponible, aunque no se dispone de requisitos oficiales.
-- Opciones de despliegue: `mlx-lm` (libreria oficial del formato), con `mlx_lm.generate` y `--trust-remote-code`. No es compatible directamente con vLLM, llama.cpp, Ollama ni TGI, que no consumen pesos MLX.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria unificada estimada: el repo ocupa 3,4 GB y la build MLX 8-bit pesa 3,36 GB; se requiere al menos esa cantidad mas margen para el contexto y el runtime.
+- Hardware objetivo: Apple Silicon (MLX); no se ha publicado soporte ni guia para GPU NVIDIA/AMD en esta build.
+- GPU recomendadas: no disponible (el formato MLX esta orientado a chips Apple M-series).
+- Despliegue: `mlx-lm` (dependencias indicadas: `mlx==0.32.4`, `mlx-lm==0.32.2`, `transformers==5.20.2`). No se documenta vLLM, llama.cpp, Ollama ni TGI para este repo.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Raon-1-nano-Uncensored-MLX-8bit | no disponible | no disponible | MLX safetensors 8-bit | Apache 2.0 | Hugging Face |
-| KRAFTON/Raon-1-nano (base) | no disponible | no disponible | BF16 (segun model card) | no disponible en la informacion | Hugging Face |
-| Otras variantes uncensored de Raon-1-nano | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos suficientes para comparar parametros, contexto o rendimiento con alternativas de la misma categoria.
+No se han publicado comparativas con modelos de la misma categoria en la informacion disponible. La unica referencia interna es el propio modelo base KRAFTON/Raon-1-nano en BF16, frente al cual la build MLX 8-bit reporta una divergencia KL de 0,0062 en Wiki y una caida de top-1 de aproximadamente 5 puntos en Wiki (94,83%), manteniendo el mismo numero de respuestas correctas (6/7) en la evaluacion de calidad.
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina mecanismos de rechazo; el modelo puede generar contenido que el modelo base rechazaria, con los riesgos asociados en produccion.
-- Las tasas de rechazo publicadas (1.0% en HarmBench-200 y 0.0% en Alpaca-100) indican que el modelo practicamente no aplica filtros de seguridad.
-- Solo soporta coreano e ingles; no hay informacion sobre otros idiomas.
-- No se dispone de datos sobre longitud de contexto, parametros ni sesgos conocidos.
-- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPUs NVIDIA sin reconversion.
-- La cuantizacion a 8 bits introduce divergencia respecto al BF16 original (KL de hasta 0.016426 en Chat), lo que puede afectar a tareas sensibles a la precision.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterated.
-- La model card referencia rutas de imagenes y repositorios bajo el usuario `hletrd`, distinto del autor `Xylolabs`; conviene verificar la procedencia de los artefactos antes de usarlos en produccion.
+- Modelo "abliterated/uncensored": se eliminan las capas de rechazo, por lo que puede generar contenido inapropiado o danino; requiere filtros y politicas de uso en produccion.
+- Idiomas limitados a coreano e ingles; no se garantiza calidad en castellano ni en otros idiomas.
+- No hay datos publicados sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad mas alla de HarmBench-200 y Alpaca-100.
+- La cuantizacion 8-bit introduce divergencia respecto al BF16 (KL hasta 0,0164 en Chat); en tareas sensibles a precision conviene validar con el checkpoint original.
+- Esta build elimina el bloque MTP del modelo base, por lo que no dispone de decodificacion especulativa nativa.
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias ni soporte; el uso de un modelo sin censura puede implicar riesgos legales o de reputacion que deben evaluarse.
+- El recuento de parametros no esta verificado; no se deben inferir requisitos de VRAM a partir de ese dato.
+- Dependencia de MLX limita el despliegue a entornos Apple Silicon; no hay soporte documentado para CUDA.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Raon-1-nano-Uncensored-MLX-8bit
 - Modelo base: https://huggingface.co/KRAFTON/Raon-1-nano
 - BENCHMARKS.md (referenciado en la model card): https://huggingface.co/Xylolabs/Raon-1-nano-Uncensored-MLX-8bit/blob/main/BENCHMARKS.md
+- Grafico KL: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-8bit/resolve/main/accuracy-kl-dark.png
+- Grafico top-1: https://huggingface.co/hletrd/Raon-1-nano-Uncensored-MLX-8bit/resolve/main/accuracy-top1-dark.png
 - Licencia: https://huggingface.co/Xylolabs/Raon-1-nano-Uncensored-MLX-8bit/blob/main/LICENSE

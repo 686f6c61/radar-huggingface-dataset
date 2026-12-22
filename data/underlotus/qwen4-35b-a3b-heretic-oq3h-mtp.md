@@ -2,51 +2,48 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-oQ3h-mtp es una cuantización de precisión mixta en formato MLX del modelo darrellbest/Qwen4-35B-A3B-Heretic, que a su vez deriva del Qwen4-35B-A3B oficial de Alibaba. El autor de esta conversión es el usuario underlotus, que emplea la herramienta oMLX (v0.8.6rc1) para generar pesos optimizados para Apple Silicon. El resultado es un modelo multimodal (image-text-to-text) de arquitectura MoE con 28.149 millones de parámetros almacenados, pensado para ejecutarse en hardware de Apple con memoria unificada.
+Qwen4-35B-A3B-Heretic-oQ3h-mtp es una cuantizacion de precision mixta en formato oQh v2 (trellis con rotacion de Hadamard) del modelo darrellbest/Qwen4-35B-A3B-Heretic, una variante "Heretic" (sin censura, etiquetada como uncensored/ARA) del Qwen4-35B-A3B de Qwen. La publica el usuario underlotus y esta pensada para ejecutarse en Apple Silicon mediante la libreria oMLX, no siendo compatible con mlx-lm ni mlx-vlm.
 
-La relevancia de esta ficha radica en que combina tres elementos poco habituales: una cuantización agresiva de 3 bits empaquetada (oQh) en el backbone, la preservación de la torre de visión y de la cabeza MTP (multi-token prediction), y una tabla de embeddings N-gram en 4 bits que por sí sola ocupa 11.92 GiB. El modelo conserva el modo de razonamiento configurable (reasoning_effort con valores xhigh, high, low y off) y las etiquetas think del Qwen4 original.
-
-El modelo base incorpora el sufijo "Heretic", que en el ecosistema de modelos abiertos suele indicar un ajuste orientado a reducir rechazos o restricciones de contenido (uncensored). La licencia es Apache 2.0, heredada del modelo original. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere una publicación muy reciente o de nicho.
+El modelo conserva la torre de vision, la cabeza MTP (multi-token prediction) y una tabla N-gram PLE de 20.480B parametros cuantizada a 4 bits. El conjunto suma 56.823B parametros almacenados en 28.738 GiB (30.86 GB), de los cuales el backbone de lenguaje (35.038B) ocupa 15.527 GiB. Su relevancia radica en permitir ejecutar un MoE de 35B con vision y decodificacion especulativa en memoria unificada de Apple Silicon, a cambio de requerir un runtime especifico (oMLX con soporte oQh v2) y de asumir los sesgos de una variante sin censura.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (qwen4_moe) con torre de vision y cabeza MTP; pesos en formato MLX |
-| Parametros totales | 28.149.086.867 (28.149B almacenados) |
-| Parametros activos | No disponible (el nombre indica A3B, es decir, aproximadamente 3B activos, pero no se confirma en la informacion) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Precisión mixta oQ3h: affine 4/5/6/8 bits, BF16, U32 empaquetado (oQh 3-bit) y N-gram affine 4-bit grupo 32 |
-| Idiomas soportados | Ingles (en), chino (zh) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), libreria mlx |
+| Arquitectura | MoE (qwen4_moe) con torre de vision y cabeza MTP; cuantizacion trellis oQh v2 |
+| Parametros totales | 56.823B almacenados (35.038B en el backbone de lenguaje, 20.480B en la tabla N-gram PLE, 0.447B vision, 0.859B MTP) |
+| Parametros activos | no disponible (el nombre indica A3B, pero la model card no detalla el recuento activo) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Trellis oQh v2 (t3, t3p5, t4, t6); affine 4/6/8-bit (grupo 32, 64 y 128); BF16; N-gram PLE affine 4-bit grupo 32 |
+| Idiomas soportados | en, zh |
+| Licencia | Apache 2.0 (heredada del modelo base) |
+| Formato de pesos | safetensors (formato oQh v2 de oMLX; no compatible con mlx-lm ni mlx-vlm) |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue la arquitectura qwen4_moe del Qwen4-35B-A3B original: un transformer con mezcla de expertos, torre de vision para entrada de imagenes y una cabeza MTP (multi-token prediction) que permite decodificacion especulativa interna. Esta conversión no reentrena el modelo, sino que aplica una cuantizacion de precision mixta calibrada con el dataset oqe_code_multilingual (1024 x 512 tokens adaptativos, 785 entradas de imatrix). La distribucion de bits asigna 4 bits a un 4.023% de los elementos, 5 bits al 1.226%, 6 bits al 2.286%, 8 bits al 5.469% combinado y BF16 al 1.781%, mientras que el 12.457% se empaqueta en U32 con pesos oQh de 3 bits y el 72.757% corresponde a la tabla N-gram en 4 bits.
+Se trata de un transformer MoE de la familia Qwen4 (etiqueta qwen4_moe) con torre de vision y cabeza MTP para decodificacion especulativa. La cuantizacion se realizo con oMLX v0.8.7 usando el formato oQh v2, que emplea codigos trellis con rotacion de Hadamard. Se codificaron 302 tensores trellis fusionados (131.45M tiles) repartidos en t3 (8.053B params, 3.03 bits/param), t3p5 (16.106B, 3.53 bits), t4 (8.053B, 4.03 bits) y t6 (1.439B, 6.02 bits). El resto se almacena en affine 4/6/8-bit y BF16. La calibracion se hizo con oqe_code_multilingual en modo streaming, 640 x 512 tokens, 788 entradas de imatrix y sensibilidad Fisher en streaming.
 
-La innovacion principal de esta version es la preservacion de componentes que suelen perderse en cuantizaciones agresivas: la torre de vision (0.447B parametros, 0.832 GiB), la cabeza MTP (0.859B, 0.458 GiB) y la tabla N-gram PLE en 4 bits (20.480B elementos, 11.921 GiB). Ademas, el autor restaura el valor por defecto de reasoning_effort a "high" (el upstream usaba "xhigh") en encoding_qwen4.py y en la plantilla de chat, manteniendo operativos los modos xhigh, high, low y off, asi como enable_thinking=False. No se dispone de informacion sobre el numero de tokens de entrenamiento ni sobre el proceso de RLHF o DPO del modelo original.
+La tabla N-gram PLE (20.480B parametros, 36.042% del total) se mantiene en affine 4-bit con grupo 32 (5.00 bits/param efectivos, 11.921 GiB). El modelo base es darrellbest/Qwen4-35B-A3B-Heretic, una variante "Heretic" derivada de Qwen/Qwen4-35B-A3B; la model card no documenta los datos de entrenamiento originales ni si hubo RLHF o DPO. El esfuerzo de razonamiento por defecto se restauro a "high" en encoding_qwen4.py y en tokenizer-compat/chat_template.jinja, frente al "xhigh" del upstream.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking configurable mediante reasoning_effort (xhigh, high, low, off) y desactivacion explicita con enable_thinking=False.
-- Procesamiento de imagenes y texto (pipeline image-text-to-text) gracias a la torre de vision preservada.
-- Decodificacion multi-token mediante la cabeza MTP, orientada a acelerar la inferencia.
-- Capacidades multilingues limitadas a ingles y chino segun la model card.
-- Ajuste "Heretic" orientado a reducir rechazos de contenido (uncensored), segun las etiquetas del repositorio.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de audio: no disponible.
+- Generacion de texto y razonamiento con modo thinking configurable: reasoning_effort admite xhigh, high, low y off, y enable_thinking=False desactiva el razonamiento.
+- Entrada multimodal de imagen y texto (pipeline image-text-to-text), con torre de vision conservada.
+- Decodificacion especulativa mediante cabeza MTP (multi-token prediction).
+- Soporte multilingue limitado a ingles y chino.
+- Variante "Heretic" sin censura (uncensored/ARA), orientada a respuestas sin filtros de seguridad.
+- No se documenta soporte de tool calling ni de agentes en la model card.
+- Requiere Trust Remote Code por el tokenizer y processor personalizados de Qwen4.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: el formato MLX y el peso total de 28.74 GiB permiten ejecutar el modelo en Macs con memoria unificada de 32 GB o superior, usando oMLX como runtime.
-- Analisis de documentos con imagenes: la torre de vision preservada permite procesar capturas, diagramas o paginas escaneadas junto a instrucciones de texto en un mismo prompt.
-- Razonamiento con control de esfuerzo: en tareas que requieren pocas respuestas, el modo low o enable_thinking=False reduce coste computacional; en tareas complejas, el modo high activa cadenas de razonamiento mas largas.
-- Generacion de codigo y texto tecnico en ingles o chino: el calibrado con oqe_code_multilingual sugiere cierta especializacion en codigo multilingue, aunque no se publican benchmarks que lo confirmen.
-- Prototipado de asistentes conversacionales sin censura: el ajuste Heretic resulta adecuado para entornos de investigacion que necesitan estudiar respuestas del modelo sin filtros adicionales, siempre con las advertencias de la seccion de limitaciones.
-- Experimentacion con decodificacion especulativa: la cabeza MTP permite medir el impacto del multi-token prediction en latencia y throughput dentro de oMLX.
-- Despliegue en entornos con requisito de codigo remoto: el modelo exige Trust Remote Code por su tokenizer y processor personalizados, lo que encaja en pipelines controlados de investigacion.
+- Inferencia local en Apple Silicon: el modelo esta disenado para ejecutarse con oMLX en Macs con memoria unificada; con 28.74 GiB de huella, encaja en equipos de 36 GB o superiores.
+- Analisis de imagenes y documentos con texto: al conservar la torre de vision, permite describir imagenes o extraer informacion de capturas y diagramas junto a una respuesta textual.
+- Generacion de codigo sin filtros: la calibracion con oqe_code_multilingual y la naturaleza Heretic lo orientan a tareas de programacion donde se evitan rechazos de contenido.
+- Razonamiento multi-paso con control de esfuerzo: el parametro reasoning_effort permite bajar a low u off para reducir latencia en tareas sencillas y subir a high para problemas complejos.
+- Decodificacion especulativa para reducir latencia: la cabeza MTP acelera la generacion en cargas interactivas donde la latencia por token es critica.
+- Experimentacion en investigacion sobre cuantizacion trellis: el repo documenta la distribucion de bits por tensor, lo que sirve para evaluar el impacto de oQh v2 frente a affine 4-bit o BF16.
+- Chat en ingles y chino: util para asistencia conversacional bilingue en esos dos idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -54,38 +51,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM o memoria unificada estimada: 28.74 GiB (30.86 GB) en total, divididos en 16.82 GiB para backbone, vision y MTP, y 11.92 GiB para la tabla N-gram PLE en 4 bits.
-- Hardware objetivo: Apple Silicon con memoria unificada; se recomienda un minimo de 32 GB para cargar el modelo completo con margen para el contexto y el runtime.
-- GPU NVIDIA (A100, H100, RTX 4090): no disponible, ya que el formato es MLX y no se documenta conversion a CUDA en la informacion.
-- Opciones de despliegue: oMLX (runtime indicado por el autor, version v0.8.6rc1 o superior) con Trust Remote Code activado. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- VRAM/memoria estimada: 16.82 GiB (18.06 GB) para backbone + vision + MTP, mas 11.92 GiB (12.80 GB) para la tabla N-gram PLE; total 28.74 GiB (30.86 GB).
+- GPU recomendadas: no disponible; el formato oQh v2 esta orientado a Apple Silicon (memoria unificada), no se documenta soporte en A100, H100 ni RTX 4090.
+- Cabe en consumer GPU: no se documenta; en Apple Silicon se necesita un equipo con al menos 32 GB de memoria unificada para cargar los 28.74 GiB.
+- Opciones de despliegue: exclusivamente oMLX (v0.8.7 o superior con soporte oQh v2); no es compatible con mlx-lm ni mlx-vlm. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponible.
-- Variante alternativa: underlotus/Qwen4-35B-A3B-Heretic-oQ4e-mtp ocupa 32.80 GiB (35.22 GB) totales, con backbone de 20.88 GiB, para equipos con mas memoria.
+- Requiere activar Trust Remote Code para cargar el tokenizer y processor personalizados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros almacenados | Contexto | Licencia | Formato | Memoria total |
-|---|---|---|---|---|
-| underlotus/Qwen4-35B-A3B-Heretic-oQ3h-mtp | 28.149B | No disponible | Apache 2.0 | MLX safetensors | 28.74 GiB |
-| underlotus/Qwen4-35B-A3B-Heretic-oQ4e-mtp | No disponible | No disponible | Apache 2.0 | MLX safetensors | 32.80 GiB |
-| darrellbest/Qwen4-35B-A3B-Heretic | No disponible | No disponible | Apache 2.0 | No disponible | No disponible |
-
-No se dispone de datos de rendimiento comparado con modelos de la misma categoria en la informacion proporcionada.
+| Modelo | Parametros almacenados | Contexto | Formato | Licencia | Memoria | Disponibilidad |
+|---|---|---|---|---|---|---|
+| underlotus/Qwen4-35B-A3B-Heretic-oQ3h-mtp | 56.823B | no disponible | oQh v2 (oMLX) | Apache 2.0 | 28.74 GiB | Hugging Face, solo oMLX |
+| underlotus/Qwen4-35B-A3B-Heretic-oQ4e-mtp | no disponible | no disponible | oQ4e (oMLX) | Apache 2.0 | 32.80 GiB | Hugging Face, solo oMLX |
+| darrellbest/Qwen4-35B-A3B-Heretic | no disponible | no disponible | no disponible | Apache 2.0 | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | no disponible | no disponible | no disponible | Apache 2.0 | no disponible | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- El ajuste Heretic reduce los rechazos de contenido, lo que incrementa el riesgo de generar respuestas inapropiadas o daninas; no se recomienda su uso directo en produccion orientada al publico sin moderacion adicional.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan evaluaciones de fidelidad.
-- Cobertura idiomatica limitada a ingles y chino; el rendimiento en castellano no esta validado.
-- La cuantizacion de 3 bits en el backbone (U32 empaquetado) puede degradar la calidad respecto al modelo original; no se publican metricas de perdida por cuantizacion.
-- Requiere Trust Remote Code por el tokenizer y processor personalizados, lo que implica ejecutar codigo del repositorio y aumenta la superficie de riesgo en entornos no controlados.
-- El formato MLX limita el despliegue a Apple Silicon; no se documenta compatibilidad con CUDA, ROCm ni runtimes alternativos.
-- El repositorio presenta 0 descargas y 0 likes, sin validacion comunitaria conocida.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del ajuste Heretic en dominios regulados.
+- La variante Heretic esta etiquetada como uncensored/ARA: no aplica filtros de seguridad, con el riesgo de generar contenido inapropiado o danino en produccion.
+- Riesgo de alucinacion no cuantificado; no hay benchmarks publicados que permitan estimarlo.
+- Idiomas limitados a ingles y chino; no se documenta soporte de espanol.
+- Restriccion tecnica fuerte: solo funciona en oMLX con soporte oQh v2; no es portable a mlx-lm, mlx-vlm, llama.cpp, vLLM ni Ollama.
+- Requiere Trust Remote Code, lo que implica ejecutar codigo del repositorio al cargar el modelo.
+- La cuantizacion trellis a 3-4 bits puede degradar la calidad respecto al modelo en BF16; no se aportan datos de evaluacion.
+- Licencia Apache 2.0 heredada del upstream, pero el uso comercial de una variante sin censura puede tener implicaciones legales y de responsabilidad que conviene revisar.
+- El recuento de parametros no esta verificado y no debe usarse para inferir el tamano de pesos ni la VRAM.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/underlotus/Qwen4-35B-A3B-Heretic-oQ3h-mtp
-- Modelo base cuantizado: https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Hugging Face: https://huggingface.co/underlotus/Qwen4-35B-A3B-Heretic-oQ3h-mtp
 - Variante oQ4e: https://huggingface.co/underlotus/Qwen4-35B-A3B-Heretic-oQ4e-mtp
-- Herramienta de cuantizacion oMLX: https://github.com/jundot/omlx
+- Modelo upstream (Heretic): https://huggingface.co/darrellbest/Qwen4-35B-A3B-Heretic
+- Modelo base original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- oMLX (runtime): https://github.com/jundot/omlx

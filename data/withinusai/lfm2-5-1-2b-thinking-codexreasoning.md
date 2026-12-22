@@ -2,93 +2,91 @@
 
 ## Resumen
 
-LFM2.5-1.2B-Thinking.CodexReasoning es un fine-tune del modelo LFM2.5-1.2B-Thinking de Liquid AI, desarrollado por WithinUsAI. Se trata de un modelo de generación de texto de 1.170 millones de parámetros, orientado a razonamiento y generación de código, entrenado mediante LoRA sobre seis datasets sintéticos de destilación procedentes de trazas de modelos de la familia GPT-5/Codex.
+LFM2.5-1.2B-Thinking.CodexReasoning es un ajuste fino (fine-tune) del modelo LiquidAI/LFM2.5-1.2B-Thinking, desarrollado por WithinUsAI. Se trata de un modelo de generacion de texto de 1.170 millones de parametros orientado a razonamiento y codigo, entrenado mediante LoRA sobre el modelo base con datos sinteticos de destilacion de trazas de razonamiento y resolucion de problemas provenientes de multiples datasets de terceros.
 
-El modelo hereda la arquitectura LFM2 de Liquid AI (familia de transformers líquidos) y añade un ajuste fino con LoRA (r=64, alpha=128) sobre las proyecciones de atención, convolución y MLP. El entrenamiento se realizó sobre 1.137.754 tokens de pérdida en 50 pasos de optimizador, con 800 de 5270 ejemplos procesados (1 época parcial), excluyendo ejemplos de más de 8192 tokens.
+El modelo emplea un modo de pensamiento permanente (thinking siempre activo) con cuatro niveles de esfuerzo seleccionables mediante la variable `reasoning_effort`: `med`, `high` (por defecto), `xhigh` y `xhyper`. El entrenamiento se realizo en tres fases consecutivas sobre un total de mas de 19.000 ejemplos, con una ventana de contexto de 8192 tokens (los ejemplos que la exceden se descartan, nunca se truncan).
 
-Su relevancia radica en ser un modelo compacto (1.2B) con modo de razonamiento explícito (bloques de etiquetas think) y capacidad de generación de código, desplegable en hardware modesto. No obstante, el propio autor advierte que no se reclaman mejoras de benchmark y que la evaluación se limita a pérdida en un conjunto held-out.
+Es relevante porque representa un caso de destilacion de razonamiento hacia un modelo pequeno de 1.2B parametros, lo que permite desplegar capacidades de razonamiento y generacion de codigo en hardware modesto. Sin embargo, el autor advierte explicitamente que las puntuaciones de benchmarks de la model card original corresponden al modelo base, no a este ajuste, hasta que se realice una evaluacion independiente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | LFM2 (familia de Liquid AI; transformer con componentes de convolución/atención híbrida, según modelo base) |
-| Parámetros totales | 1.170.340.608 |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible explícitamente; los ejemplos de entrenamiento se filtraron a 8192 tokens máximos |
-| Tipos de cuantización | no disponible (pesos publicados en bfloat16; compatible con cuantización estándar vía transformers/llama.cpp no confirmada) |
-| Idiomas soportados | no disponible |
-| Licencia | lfm1.0 (LFM Open License v1.0; uso comercial condicionado a umbral de ingresos de 10M USD) |
-| Formato de pesos | safetensors (bfloat16, 2340.7 MB) |
+| Arquitectura | LFM2 (familia Liquid Foundation Model 2), transformer con capas de atencion y convolucion; detalles exactos no disponibles en la informacion proporcionada |
+| Parametros totales | 1.170.340.608 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens (limite de entrenamiento; los ejemplos mayores se descartan) |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos publicados en bfloat16; el modelo base admite cuantizacion GGUF, pero no se confirma para este ajuste) |
+| Idiomas soportados | No disponible |
+| Licencia | LFM Open License v1.0 (lfm1.0); uso comercial condicionado a un umbral de ingresos de 10 millones de dolares |
+| Formato de pesos | safetensors (bfloat16, 2340.7 MB, SHA-256 `63f75fdcc659d348441f0262cdcbfe8b474992b5ea13bf129a5d47efed0accfd`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es LFM2.5-1.2B-Thinking de Liquid AI, perteneciente a la familia LFM2 de arquitecturas híbridas con mecanismos de atención y convolución. El fine-tune se aplicó con LoRA de rango 64, alpha 128 y dropout 0.05 sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `out_proj`, `in_proj`, `w1`, `w2` y `w3`, con la base congelada en fp16 y el adaptador fusionado en el modelo bf16 en cada guardado.
+El modelo base es LiquidAI/LFM2.5-1.2B-Thinking, de la familia LFM2 de Liquid AI. El ajuste fino se realizo con LoRA (r=64, alpha=128, dropout=0.05) aplicado a las capas lineales de atencion, convolucion y MLP (`q_proj`, `k_proj`, `v_proj`, `out_proj`, `in_proj`, `w1`, `w2`, `w3`), con el modelo base congelado en fp16 y el adaptador en fp32, fusionado en el modelo completo en bfloat16 en cada guardado. El entrenamiento se ejecuto en Kaggle T4 con `chunked_sdpa` y autocast fp16.
 
-El entrenamiento utilizó seis datasets sintéticos de destilación: `TeichAI/gpt-5-codex-1000x`, `TeichAI/gpt-5.1-codex-max-1000x`, `TeichAI/gpt-5.1-high-reasoning-1000x`, `Roman1111111/gpt-5.4-step-by-step-reasoning`, `empero-ai/gpt-5.6-luna-sft-900x` y `techfren/pelican-astra-trace`. Los ejemplos se renderizaron con el `chat_template.jinja` del modelo, calculando pérdida solo sobre el turno final del asistente y el token `<|im_end|>`. Las trazas de razonamiento se envolvieron en etiquetas think; los ejemplos sin razonamiento fuente llevan un bloque think vacío para no enseñar al modelo a omitir el razonamiento. Se eliminaron duplicados exactos y se descartaron ejemplos de más de 8192 tokens sin truncar. Hiperparámetros: LR pico 0.0001 con decaimiento coseno a 1e-05, warmup de 9 pasos, AdamW (betas 0.9, 0.95), weight decay 0.0, grad clip 1.0, batch efectivo de 16 secuencias, autocast fp16 en Kaggle T4 y gradient checkpointing.
+El entrenamiento consta de tres fases: la Fase 1 (330 pasos, 7.610.734 tokens de perdida, 5270 ejemplos) uso datasets de trazas de codigo y razonamiento de TeichAI, Roman1111111, empero-ai y techfren; la Fase 2 (802 pasos, 801.475 tokens de perdida, 12830 ejemplos) uso trazas de depuracion de greghavens, trayectorias de Kazuki1450 y AgentInstruct de zai-org; la Fase 3 (67 pasos, 118.185 tokens de perdida, 1068 ejemplos) uso trayectorias de Kazuki1450 (medium), FlaneAI y FVLabs. La perdida se calcula unicamente sobre el turno final del asistente y `<|im_end|>`, con 58.636 tokens de razonamiento supervisados con perdida activada. Se auditaron 1876 objetivos supervisados sin violaciones de sincronizacion de etiquetas think.
 
 ## Capacidades
 
-- Generación de texto y razonamiento paso a paso mediante bloques de etiquetas think.
-- Generación y razonamiento sobre código, entrenado con trazas de modelos Codex/GPT-5.
-- Modo conversacional con plantilla de chat (`chat_template.jinja`).
-- Razonamiento multi-paso (los datos de entrenamiento incluyen trazas de razonamiento de alto nivel).
-- Capacidad de seguir instrucciones de sistema (se reemplazó el prompt de identidad de Luna en 890 ejemplos).
-- Flujos de agente con llamadas a herramientas: el dataset `pelican-astra-trace` incluye una sesión de agente Codex con convenciones de tool harness (orientada a Blender).
-- Capacidades multilingües: no disponible (no se especifican idiomas).
-- Visión, audio u otras modalidades: no disponible (modelo de solo texto según `pipeline_tag: text-generation`).
+- Generacion de texto con razonamiento paso a paso mediante modo de pensamiento permanente (etiquetas think siempre presentes, sin modo desactivado).
+- Cuatro niveles de esfuerzo de razonamiento seleccionables: `med`, `high` (por defecto), `xhigh` y `xhyper`.
+- Generacion de codigo y depuracion, entrenado con trazas de codigo y debugging.
+- Resolucion de problemas matematicos con razonamiento numerado y verificacion (datos de FVLabs).
+- Soporte de tool calling en formato de herramientas LFM (3383 conjuntos de argumentos JSON procesados durante el entrenamiento).
+- Razonamiento agente multi-paso, con trayectorias de agentes (AgentInstruct y trayectorias de Kazuki1450).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de vision o audio: no disponibles.
 
 ## Casos de uso
 
-- Generación de código en pipelines de desarrollo: el modelo puede escribir funciones y scripts (el ejemplo de la model card es una función de primalidad en Python) y su modo de razonamiento permite descomponer tareas de programación antes de emitir código.
-- Asistencia a la programación con razonamiento explícito: al producir trazas de razonamiento en etiquetas think, es adecuado para depuración guiada donde se necesita ver el razonamiento intermedio antes de la respuesta final.
-- Automatización de tareas de agente con herramientas: el entrenamiento con la sesión `pelican-astra-trace` le dota de convenciones de tool calling y turnos segmentados (prompt + salida de herramienta -> turno del asistente), útil en flujos de agente de un solo dominio.
-- Despliegue en hardware de consumo: con 1.17B parámetros y pesos bf16 de ~2.3 GB, puede ejecutarse en GPUs consumer (por ejemplo, T4 de 16 GB usada en el entrenamiento) para prototipado y pruebas locales.
-- Destilación de razonamiento en entornos educativos o de investigación: sirve como modelo pequeño para estudiar cómo se transfieren trazas de razonamiento de modelos grandes a modelos compactos.
-- Generación de código en entornos con restricciones de recursos: al ser compacto, es candidato para asistentes locales de código donde no se dispone de GPUs de datacenter.
-- Evaluación comparativa de fine-tunes: útil como caso de estudio de LoRA sobre modelos líquidos con datasets sintéticos.
+- Generacion de codigo asistida en entornos con recursos limitados: el modelo puede generar y depurar codigo en una GPU de consumo gracias a sus 1.17B parametros, integrándose en editores o pipelines de revision de codigo.
+- Resolucion de problemas matematicos paso a paso: el modo de pensamiento permanente y los datos de destilacion matematica lo hacen adecuado para tareas de razonamiento numerico con verificacion explicita.
+- Agentes automatizados de multiples pasos: el soporte de tool calling en formato LFM y las trayectorias de agentes permiten construir flujos donde el modelo invoque herramientas y razone sobre los resultados.
+- Destilacion de razonamiento para investigacion: util como punto de partida para estudiar como se transfieren trazas de razonamiento de modelos grandes a modelos pequenos mediante LoRA.
+- Prototipado rapido de asistentes conversacionales: el pipeline de text-generation y el formato conversacional permiten desplegar un asistente con contexto de 8192 tokens en hardware modesto.
+- Evaluacion comparativa de niveles de esfuerzo: los cuatro modos (`med`, `high`, `xhigh`, `xhyper`) permiten estudiar el compromiso entre latencia y calidad de razonamiento en un mismo modelo.
+- Fine-tuning incremental: al ser un ajuste LoRA fusionado sobre un modelo base abierto, sirve como base para nuevos ajustes especificos de dominio.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que la evaluación se limita a pérdida en un conjunto held-out de 200 ejemplos estratificados: pérdida antes de 1.6476 y después de 1.5042 (cambio de -0.1435 nats). El autor señala que las puntuaciones de benchmark de la model card original describen al modelo fuente, no a este fine-tune, hasta que una ejecución independiente diga lo contrario.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que las puntuaciones de la model card original describen al modelo base, no a este ajuste fino, hasta que una evaluacion independiente diga lo contrario. Como unico dato de evaluacion se reporta la perdida en un conjunto held-out de 99 ejemplos: 2,3351 antes de la Fase 3 y 1,9925 despues (cambio de -0,3427 nats), y la perdida held-out de la Fase 1 (1,6476 a 1,4406) y de la Fase 2 (2,3226 a 0,6540).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2.3 GB en bfloat16 para los pesos; en la práctica, 4-6 GB con overhead de activaciones y contexto para secuencias moderadas.
-- GPU recomendadas: NVIDIA T4 (16 GB, usada en el entrenamiento), RTX 3060/4060 o superiores; A100/H100 no son necesarias pero aceleran la inferencia.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 4-6 GB de VRAM (RTX 3060, RTX 4060, T4, etc.).
-- Opciones de despliegue: transformers (código de ejemplo en la model card con `AutoModelForCausalLM`, `dtype=torch.bfloat16`, `device_map="auto"`); vLLM, llama.cpp, Ollama o TGI no están confirmados en la información disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,3 GB en bfloat16 para los pesos; en cuantizacion de 8 bits o 4 bits (si se genera a partir de los pesos bf16) se reduciria a ~1,2 GB y ~0,6 GB respectivamente, aunque no se confirma que existan versiones cuantizadas publicadas.
+- GPU recomendadas: el entrenamiento se realizo en Kaggle T4 (16 GB), lo que indica que la inferencia cabe holgadamente en GPUs de consumo.
+- Cabe en GPU de consumo: si, en tarjetas con al menos 4 GB de VRAM (por ejemplo, RTX 3050, RTX 4060, GTX 1660) en bfloat16 o fp16.
+- Opciones de despliegue: transformers (libreria declarada); el modelo base LFM2 es compatible con llama.cpp y Ollama, pero no se confirma para este ajuste concreto. vLLM y TGI no estan confirmados en la informacion proporcionada.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| LFM2.5-1.2B-Thinking.CodexReasoning (este) | 1.17B | no disponible (entrenamiento limitado a 8192 tokens) | lfm1.0 (umbral comercial 10M USD) | Hugging Face, 0 descargas, 0 likes |
-| LiquidAI/LFM2.5-1.2B-Thinking (base) | 1.17B | no disponible | lfm1.0 | Hugging Face (modelo fuente) |
-| Otros fine-tunes de 1-2B con razonamiento | no disponible | no disponible | no disponible | no disponible |
+| LFM2.5-1.2B-Thinking.CodexReasoning (este) | 1,17B | 8192 | LFM Open License v1.0 | Ajuste LoRA con thinking permanente y tool calling |
+| LiquidAI/LFM2.5-1.2B-Thinking | 1,17B | no disponible | LFM Open License v1.0 | Modelo base; sin el ajuste de razonamiento/codigo |
+| Otros modelos de ~1B con razonamiento | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la informacion proporcionada |
 
-No se dispone de datos de benchmarks comparativos en la información proporcionada; la comparación se limita a parámetros, licencia y disponibilidad.
+No se dispone de datos de benchmarks comparativos para establecer una comparativa cuantitativa con alternativas.
 
 ## Limitaciones y advertencias
 
-- Los datos de destilación sintética pueden contener errores de razonamiento; el autor no reclama mejoras de benchmark.
-- Los ejemplos de más de 8192 tokens se excluyeron, por lo que las trazas de razonamiento muy largas están subrepresentadas.
-- La sesión `pelican-astra-trace` enseña un flujo de agente de Blender concreto, incluidas sus convenciones de tool harness, lo que puede sesgar el comportamiento hacia ese dominio.
-- El código generado debe ejecutarse y probarse antes de usarse en producción.
-- Licencia lfm1.0: el uso comercial está condicionado a un umbral de ingresos de 10M USD; revisar el archivo LICENSE antes de uso comercial.
-- El modelo se guardó en el paso 50 con solo 800 de 5270 ejemplos entrenados (época parcial), por lo que el ajuste está incompleto.
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
-- El repositorio tiene 0 descargas y 0 likes, sin validación comunitaria independiente.
+- Las puntuaciones de benchmarks de la model card original corresponden al modelo base, no a este ajuste; no hay evaluacion independiente publicada.
+- El modo de pensamiento es permanente: no existe modo sin razonamiento, lo que incrementa el coste de tokens en cada generacion.
+- Los ejemplos de entrenamiento superiores a 8192 tokens se descartan, no se truncan; el contexto efectivo esta limitado a esa longitud.
+- Parte de los datos de entrenamiento son sinteticos (FlaneAI, FVLabs) y la propia dataset card de FlaneAI advierte que puede contener errores de razonamiento no verificados independientemente.
+- El dataset FVLabs no declara licencia en su model card, lo que puede afectar a la redistribucion del modelo resultante.
+- El dataset FlaneAI tiene licencia GPL-2.0, lo que puede introducir obligaciones de licencia adicionales.
+- Licencia LFM Open License v1.0: el uso comercial esta condicionado a un umbral de ingresos de 10 millones de dolares.
+- Riesgo de alucinacion inherente a modelos de 1,2B parametros, especialmente en tareas de razonamiento complejo.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Idiomas soportados: no disponibles; se desconoce el rendimiento fuera del ingles.
+- El repositorio ocupa 88,9 GB, lo que sugiere la presencia de archivos adicionales no descritos en la model card (posiblemente checkpoints o datos); el autor indica que solo se conserva el ultimo modelo bf16 completo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/WithinUsAI/LFM2.5-1.2B-Thinking.CodexReasoning
 - Modelo base: https://huggingface.co/LiquidAI/LFM2.5-1.2B-Thinking
 - Paper referenciado (arxiv:2511.23404): https://arxiv.org/abs/2511.23404
-- Documentación de Liquid AI: https://docs.liquid.ai/lfm/getting-started/welcome
-- Playground de Liquid AI: https://playground.liquid.ai/
-- LEAP de Liquid AI: https://leap.liquid.ai/
-- Datasets de entrenamiento: https://huggingface.co/datasets/TeichAI/gpt-5-codex-1000x, https://huggingface.co/datasets/TeichAI/gpt-5.1-codex-max-1000x, https://huggingface.co/datasets/TeichAI/gpt-5.1-high-reasoning-1000x, https://huggingface.co/datasets/Roman1111111/gpt-5.4-step-by-step-reasoning, https://huggingface.co/datasets/empero-ai/gpt-5.6-luna-sft-900x, https://huggingface.co/datasets/techfren/pelican-astra-trace
+- Licencia LFM Open License v1.0: disponible en el archivo LICENSE del repositorio de Hugging Face.

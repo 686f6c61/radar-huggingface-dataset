@@ -2,101 +2,121 @@
 
 ## Resumen
 
-Este repositorio contiene la primera cuantización en formato ROCmFP4 y ROCmFPX del modelo `google/gemma-4-26B-A4B-it`, creada por el usuario kingjones777. Se trata de un modelo de lenguaje multimodal de Google DeepMind, con arquitectura Mixture of Experts (MoE) de 26.000 millones de parámetros totales y aproximadamente 4.000 millones activos por token. El objetivo principal es ofrecer una versión cuantizada optimizada para hardware AMD, específicamente para la APU Strix Halo (gfx1151, Ryzen AI MAX+ 395), utilizando el fork ROCmFPX de llama.cpp.
+Gemma-4-26B-A4B-it-ROCmFP4-GGUF es una coleccion de cuantizaciones GGUF del modelo Gemma 4 26B-A4B en version instruction-tuned de Google DeepMind, adaptadas por el usuario kingjones777 para ejecutarse en hardware AMD Strix Halo (Ryzen AI Max+ 395 con grafica Radeon 8060S y 128 GB de memoria unificada, arquitectura gfx1151). Se trata de un modelo de mezcla de expertos (MoE) multimodal con unos 25.230 millones de parametros totales y aproximadamente 4.000 millones de parametros activos por token, capaz de procesar texto e imagenes (pipeline image-text-to-text).
 
-El repositorio incluye cuatro variantes de cuantización (Q4_0_ROCMFP4_COHERENT, Q6_0_ROCMFPX_AGENT, Q8_0_ROCMFPX y Q8_0_ROCMFPX_AGENT), junto con un modelo auxiliar para decodificación especulativa (drafter MTP) y un proyector de visión en BF16. Todas las variantes han sido verificadas tanto para generación de texto como para entrada de imágenes en hardware real. La relevancia de esta publicación radica en que acerca un modelo MoE multimodal de alto rendimiento a equipos AMD de gama alta, un segmento tradicionalmente menos cubierto por las cuantizaciones estándar, que suelen priorizar CUDA.
+La relevancia de esta publicacion radica en que emplea tipos de tensor personalizados ROCmFP4 y ROCmFPX, disenados especificamente para el motor de computo ROCm en GPUs integradas AMD, lo que permite ejecutar un modelo de 26B en un equipo de consumo con memoria unificada a velocidades de generacion de entre 40 y 60 tokens por segundo. El repositorio incluye ademas un asistente MTP (multi-token prediction) en Q8 para decodificacion especulativa y un proyector multimodal BF16 para entrada de imagenes.
+
+El modelo base pertenece a la familia Gemma 4 de Google y su model card upstream declara licencia Apache 2.0, aunque los metadatos del repositorio cuantizado indican licencia "gemma", lo que conviene verificar antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE) multimodal, transformer con atención estándar |
-| Parametros totales | 25.233.142.046 (~26B) |
-| Parametros activos | ~4B por token |
-| Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantizacion | Q4_0_ROCMFP4_COHERENT (4,57 BPW), Q6_0_ROCMFPX_AGENT (7,42 BPW), Q8_0_ROCMFPX (8,27 BPW), Q8_0_ROCMFPX_AGENT (8,39 BPW) |
-| Idiomas soportados | Más de 140 idiomas |
-| Licencia | Gemma (sujeta a los términos de uso de Gemma) |
-| Formato de pesos | GGUF con tipos de tensor ROCmFP4/ROCmFPX (no estándar) |
+| Arquitectura | Mezcla de expertos (MoE) multimodal, transformer; modelo base Gemma 4 26B-A4B |
+| Parametros totales | 25.233.142.046 (~25,2B) |
+| Parametros activos | ~4B por token (segun model card) |
+| Longitud de contexto | No disponible en la informacion proporcionada (los ejemplos de servidor usan -c 4096 y -c 10240) |
+| Tipos de cuantizacion | GGUF con tipos personalizados ROCmFP4 y ROCmFPX; ficheros Q4_0 (ftype 102 y 104), Q6_0 (ftype 114), Q8_0 (ftype 111 y 115); entre 4,33 y 8,39 BPW |
+| Idiomas soportados | No disponible |
+| Licencia | "gemma" en metadatos del repo; la model card upstream cita Apache 2.0 (discrepancia a verificar) |
+| Formato de pesos | GGUF (safetensors no disponible en este repo) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `google/gemma-4-26B-A4B-it` es un MoE multimodal que procesa entradas de texto e imagen y genera salidas de texto. La arquitectura combina una capa FFN compartida (`ffn_down`, `ffn_gate`, `ffn_up`) con expertos enrutados (`ffn_down_exps`, `ffn_gate_up_exps`), sin tensores `*_shexp`. El modelo emplea `tie_word_embeddings`, por lo que no existe un tensor `output.weight` separado. Google DeepMind entrenó el modelo con un enfoque de IA responsable, incluyendo alineación mediante instrucciones, y lo publicó bajo la licencia Gemma.
+El modelo subyacente es Gemma 4 26B-A4B IT, un transformer de mezcla de expertos con aproximadamente 25.230 millones de parametros totales y unos 4.000 millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso de tamano equivalente. La variante IT (instruction-tuned) ha sido ajustada para seguir instrucciones y mantener conversaciones. El repositorio tambien incluye un proyector multimodal BF16 (mmproj-BF16.gguf) que habilita la entrada de imagenes, coherente con el pipeline image-text-to-text declarado.
 
-La cuantización ROCmFPX se construyó a partir del GGUF BF16 oficial del Hub, sin reconversión. El autor verificó la integridad de los archivos mediante comparación de tamaños con `--dry-run` y auditaron el tensor `token_embd` por nombre exacto. La decodificación especulativa se implementa mediante un drafter MTP (multi-token prediction) separado, que se carga como modelo auxiliar. El autor midió una tasa de aceptación de tokens del drafter de 0,727 a 0,779 según la variante, con una longitud media aceptada de 2,75 a 2,82 tokens.
+Las cuantizaciones de este repositorio son post-entrenamiento sobre el checkpoint IT estandar, no sobre la version QAT de Google (que usa pesos entrenados especificamente para cuantizacion). El autor advierte de que cada modelo debe emparejarse con su asistente MTP correspondiente. Los tipos ROCmFP4 y ROCmFPX son formatos de tensor personalizados orientados a ROCm y pueden ser rechazados por cargadores GGUF genericos. El repositorio incluye un asistente MTP en Q8_0 para decodificacion especulativa, con soporte en el runtime Super Roc (fork de llama.cpp) y en llama.cpp con ROCmFPX.
+
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto, razonamiento, código y matemáticas, con capacidad multimodal de entrada de imágenes y salida de texto.
-- Soporte de tool calling / function calling, según las especificaciones del modelo base.
-- Capacidad para tareas de agente y razonamiento multi-paso.
-- Soporte multilingüe en más de 140 idiomas.
-- Decodificación especulativa (MTP) con drafter incluido, que acelera la generación entre 1,03 y 1,15 veces.
-- Procesamiento de imágenes con proyector de visión BF16 incluido (verificado con una imagen de 512x512 de cuatro colores).
-- Limitación: la visión y la decodificación especulativa no pueden activarse simultáneamente.
+- Generacion de texto y conversacion multi-turno en modo instruction-tuned.
+- Razonamiento y generacion de codigo: el autor reporta una funcion Python generada que paso 3.280 entradas de prueba.
+- Entrada multimodal de imagenes mediante el proyector mmproj-BF16.gguf (pipeline image-text-to-text).
+- Decodificacion especulativa con asistente MTP (multi-token prediction) para acelerar la generacion.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada (existen variantes etiquetadas AGENT, pero sin detalle funcional).
+- Modo thinking: no disponible.
 
 ## Casos de uso
 
-- Asistentes de chat locales en hardware AMD Strix Halo: el modelo puede ejecutarse en un portátil o mini PC con Ryzen AI MAX+ 395 y 128 GB de memoria unificada, ofreciendo una experiencia conversacional fluida con velocidades de hasta 58 t/s en la variante Q4.
-- Generación de código en entornos de desarrollo: con soporte de tool calling, puede integrarse en IDEs o pipelines de CI/CD para sugerencias de código, revisión y autocompletado, aprovechando el contexto de 256K tokens para manejar repositorios extensos.
-- Procesamiento de documentos con imágenes: al ser multimodal, puede analizar capturas de pantalla, diagramas o documentos escaneados y generar descripciones, resúmenes o respuestas, útil en entornos corporativos con requisitos de privacidad.
-- Traducción y localización multilingüe: con soporte de más de 140 idiomas, puede emplearse como motor de traducción automática en aplicaciones de atención al cliente o publicación de contenido.
-- Agentes autónomos para automatización de tareas: el modelo puede razonar en múltiples pasos, llamar a herramientas y mantener contexto largo, lo que lo hace adecuado para orquestar flujos de trabajo complejos en sistemas de gestión empresarial.
-- Desarrollo de aplicaciones con datos sensibles: al ejecutarse localmente en hardware AMD, permite desplegar un LLM sin enviar datos a la nube, cumpliendo requisitos de soberanía de datos en sectores como salud, banca o administración pública.
-- Investigación y prototipado de modelos MoE: la disponibilidad de cuantizaciones con distintos niveles de precisión permite estudiar el equilibrio entre velocidad, memoria y calidad en arquitecturas MoE multimodales.
+- Asistente conversacional local en equipos AMD Strix Halo: el modelo puede servir como backend de chat en un Ryzen AI Max+ 395 aprovechando los 128 GB de memoria unificada, con velocidades de 40-60 tokens/s en cuantizacion Q4 y sin necesidad de GPU dedicada.
+- Generacion de codigo en estacion de trabajo: la variante Q4 COHERENT (13,45 GiB) permite autocompletar y generar funciones en local; el autor verifico una funcion Python contra 3.280 entradas, lo que lo hace adecuado para asistencia de programacion offline.
+- Procesamiento de documentos con imagenes: usando el proyector mmproj-BF16 en un servidor separado, el modelo puede describir capturas, diagramas o documentos escaneados en flujos de extraccion de informacion.
+- Servidor compatible con OpenAI: los ejemplos de Super Roc exponen /v1/chat/completions en local, lo que permite integrar el modelo como sustituto de API en herramientas existentes.
+- Decodificacion especulativa en produccion local: el asistente MTP Q8 reduce la latencia de generacion (de 59,85 a 69,08 tok/s en el caso de 2.048 tokens de entrada), util para aplicaciones interactivas sensibles a la latencia.
+- Prototipado de agentes con variantes AGENT: las cuantizaciones Q6_0 y Q8_0 etiquetadas AGENT estan pensadas para cargas de trabajo de agente, aunque el autor no detalla el ajuste especifico.
+- Evaluacion de cuantizaciones en hardware AMD: el repositorio sirve como referencia para medir el impacto de ROCmFP4/ROCmFPX frente a cuantizaciones estandar en gfx1151.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor proporciona mediciones propias de rendimiento en hardware específico, reproducidas en la siguiente tabla.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor publica mediciones de velocidad en Super Roc (diciembre de 2026) con una sola GPU y una peticion a la vez:
 
-Hardware de prueba: Ryzen AI MAX+ 395 (Strix Halo, gfx1151), 128 GB unificados, ROCm 7.2.4. Decodificación medida sobre 300 tokens con prompt de código, mediana de 3 ejecuciones.
+| Tokens de entrada | Prefill en caliente (tok/s) | Generacion sin MTP (tok/s) | Generacion con MTP Q8 (tok/s) |
+|---:|---:|---:|---:|
+| 2.048 | 1.977,7 | 59,85 | 69,08 |
+| 8.192 | 1.757,6 | 58,62 | 59,65 |
 
-| Variante | Tamaño | Velocidad con MTP (t/s) | Velocidad sin MTP (t/s) | Tasa de aceptación del drafter |
-|---|---:|---:|---:|---:|
-| Q4_0_ROCMFP4_COHERENT | 13,45 GiB | 58,31 | 56,71 | 0,727 |
-| Q6_0_ROCMFPX_AGENT | 21,81 GiB | 45,33 | 43,39 | 0,739 |
-| Q8_0_ROCMFPX | 24,30 GiB | 46,50 | 41,84 | 0,779 |
-| Q8_0_ROCMFPX_AGENT | 24,67 GiB | 47,58 | 41,34 | 0,760 |
+Resultados de desarrollo con un asistente MTP Oneiron adaptado:
 
-La verificación de visión se completó correctamente en 4 de 4 pruebas con una imagen de cuatro colores. El autor señala que la ganancia de la decodificación especulativa es modesta (1,03-1,15 veces) porque el MoE ya es rápido al leer solo ~4B parámetros activos por token.
+| Tarea | Tokens entrada | Tokens salida | Prefill (tok/s) | Generacion (tok/s) | Extremo a extremo |
+|---|---:|---:|---:|---:|---:|
+| Redactar anuncio desde notas | 2.102 | 91 | 2.330,55 | 76,66 | 2,23 s |
+| Explicar fases lunares | 51 | 93 | 350,96 | 81,74 | 1,30 s |
+| Escribir funcion Python | 54 | 103 | 375,72 | 135,96 | 0,91 s |
+
+Mediciones comparativas de cuantizaciones con llama.cpp ROCmFPX (ROCm 7.2.4, decodificacion de 300 tokens):
+
+| Fichero | ftype | Tamano | BPW | Decode + MTP (tok/s) | Decode solo (tok/s) |
+|---|---|---:|---:|---:|---:|
+| Q4_0_ROCMFP4_COHERENT | 102 | 13,45 GiB | 4,57 | 60,11 | 54,39 |
+| Q4_0_ROCMFP4_FAST_COHERENT | 104 | 12,73 GiB | 4,33 | 55,50 | 58,33 |
+| Q6_0_ROCMFPX_AGENT | 114 | 21,81 GiB | 7,42 | 45,33 | 43,39 |
+| Q8_0_ROCMFPX | 111 | 24,30 GiB | 8,27 | 46,50 | 41,84 |
+| Q8_0_ROCMFPX_AGENT | 115 | 24,67 GiB | 8,39 | 47,58 | 41,34 |
 
 ## Requisitos de hardware
 
-- GPU o APU AMD con arquitectura gfx1151 (Strix Halo), como el Ryzen AI MAX+ 395 con 128 GB de memoria unificada.
-- ROCm 7.2.4 o superior.
-- Build de llama.cpp con soporte ROCmFPX (fork de charlie12345/ROCmFPX). No compatible con llama.cpp estándar, Ollama ni LM Studio.
-- Memoria: los archivos GGUF ocupan entre 13,45 GiB y 24,67 GiB, por lo que se recomienda al menos 32 GB de RAM unificada para la variante Q4 y 64 GB para las variantes Q8.
-- Ancho de banda efectivo estimado: ~130 GB/s para la variante Q4 y ~173 GB/s para las Q8, calculado sobre los ~4B parámetros activos.
-- Opciones de despliegue: `llama-server` del fork ROCmFPX con soporte de decodificación especulativa (`--spec-type draft-mtp`) y proyector de visión.
-- No es compatible con GPUs NVIDIA o hardware sin soporte ROCmFPX.
+- VRAM/memoria unificada estimada: entre 12,73 GiB (Q4_0 FAST) y 24,67 GiB (Q8_0 AGENT) para los pesos, mas el asistente MTP Q8 y el proyector BF16 en caso de vision.
+- GPU objetivo: AMD Ryzen AI Max+ 395 con Radeon 8060S (gfx1151, Strix Halo) y 128 GB de memoria unificada; es el hardware para el que el autor construyo las cuantizaciones.
+- GPU dedicadas: no se proporcionan datos de compatibilidad con A100, H100 ni RTX 4090; los tipos ROCmFP4/ROCmFPX estan orientados a ROCm y un cargador GGUF generico puede rechazarlos.
+- Cabe en GPU de consumo: si, en equipos Strix Halo con memoria unificada; no hay confirmacion para GPUs de consumo NVIDIA o AMD discretas.
+- Opciones de despliegue: Super Roc (fork de llama.cpp con soporte Gemma 4 26B-A4B, comando `superroc serve llm`) y llama.cpp con soporte ROCmFPX (`llama-server`). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: prefill de 1.757-2.477 tok/s y generacion de 54-81 tok/s segun cuantizacion y asistente MTP; extremo a extremo de 0,91-2,23 s en las tareas de desarrollo.
+- Nota de vision: el autor recomienda ejecutar vision sin MTP porque el build ROCmFPX puede abortar al combinar entrada de imagen y drafting; conviene un servidor separado.
 
 ## Comparativa con modelos similares
 
-La comparativa se centra en la capa de cuantización, ya que el modelo base es el mismo. No se dispone de datos de rendimiento de otras cuantizaciones en hardware equivalente.
+No se dispone de datos de benchmarks del modelo base Gemma 4 26B-A4B IT en la informacion proporcionada, por lo que la comparativa se limita a aspectos estructurales y de disponibilidad.
 
-| Modelo | Parámetros totales | Activos | Contexto | Formato | Hardware objetivo |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| google/gemma-4-26B-A4B-it (BF16) | 25,2B | ~4B | 256K | safetensors | Multiplataforma |
-| kingjones777/Gemma-4-26B-A4B-it-ROCmFP4-GGUF | 25,2B | ~4B | 256K | GGUF ROCmFPX | AMD gfx1151 |
-| unsloth/gemma-4-26B-A4B-it-GGUF | 25,2B | ~4B | 256K | GGUF estándar | CPU/CUDA/AMD (con limitaciones) |
-
-La principal diferencia frente a la cuantización de unsloth es que la versión ROCmFPX emplea tipos de tensor propietarios que requieren el fork específico de llama.cpp, mientras que la de unsloth es compatible con el ecosistema estándar. Sin embargo, la versión ROCmFPX está optimizada para el hardware AMD Strix Halo y ofrece velocidades verificadas en ese entorno.
+| Gemma-4-26B-A4B-it-ROCmFP4-GGUF (este repo) | 25,2B totales, ~4B activos (MoE) | No disponible | 54-81 tok/s en Strix Halo | "gemma" en repo; Apache 2.0 upstream | GGUF con tipos ROCmFP4/ROCmFPX |
+| google/gemma-4-26B-A4B-it (base) | 25,2B totales, ~4B activos | No disponible | No disponible | Apache 2.0 (segun model card upstream) | Checkpoint original Google DeepMind |
+| google/gemma-4-26B-A4B-it-qat-q4_0-gguf | 25,2B totales, ~4B activos | No disponible | No disponible | No disponible | GGUF QAT de Google |
+| oneiron-dev/gemma-4-26B-A4B-it-MTP-v1-GGUF | Asistente MTP | No disponible | No disponible | No disponible | GGUF para decodificacion especulativa |
 
 ## Limitaciones y advertencias
 
-- Requiere un build de llama.cpp con soporte ROCmFPX; los archivos no se cargan en llama.cpp estándar, Ollama ni LM Studio.
-- La decodificación especulativa (MTP) y la visión no pueden utilizarse simultáneamente; pasar una imagen con el drafter cargado provoca un fallo fatal del servidor.
-- La ganancia de velocidad por decodificación especulativa es modesta (1,03-1,15 veces), inferior a la observada en modelos densos.
-- El formato ROCmFPX está limitado a hardware AMD con arquitectura gfx1151; no es portable a otras plataformas.
-- La licencia Gemma impone restricciones de uso comercial y requiere aceptar los términos de Google; no se permite el uso para fines contrarios a las políticas de uso aceptable.
-- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; las cifras de rendimiento son mediciones propias del autor en un único hardware.
-- El modelo puede presentar sesgos y alucinaciones inherentes a los LLM; se recomienda validar las salidas en aplicaciones de producción.
+- Los tipos de tensor ROCmFP4 y ROCmFPX son personalizados y un cargador GGUF generico puede rechazarlos; es necesario un runtime con soporte especifico (Super Roc o llama.cpp ROCmFPX).
+- Discrepancia de licencia: los metadatos del repositorio indican "gemma" mientras que la model card upstream cita Apache 2.0; conviene verificar las condiciones reales antes de uso comercial.
+- Las cuantizaciones son post-entrenamiento sobre el checkpoint IT, no sobre la version QAT de Google; el autor advierte de que cada modelo debe emparejarse con su asistente MTP correspondiente.
+- El build ROCmFPX puede abortar cuando se combinan entrada de imagen y decodificacion especulativa; el autor recomienda ejecutar vision sin MTP y en un servidor separado.
+- Las mediciones de rendimiento son de un unico autor, en hardware Strix Halo concreto, con una peticion a la vez; no hay datos de concurrencia ni de latencia bajo carga.
+- No hay informacion sobre sesgos, riesgo de alucinacion, idiomas soportados ni limitaciones de contexto del modelo base en la informacion disponible.
+- Los resultados de desarrollo del asistente Oneiron MTP provienen de un build distinto al asistente Q8 incluido en el repositorio.
+- La cuantizacion Q4 reduce la fidelidad numerica respecto al checkpoint original; el autor denomina "COHERENT" a las variantes ajustadas para preservar calidad, pero no publica metricas de degradacion.
 
 ## Enlaces
 
-- Repositorio Hugging Face de la cuantización: https://huggingface.co/kingjones777/Gemma-4-26B-A4B-it-ROCmFP4-GGUF
+- Repositorio Hugging Face: https://huggingface.co/kingjones777/Gemma-4-26B-A4B-it-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Fork ROCmFPX de llama.cpp: https://github.com/charlie12345/ROCmFPX
-- Página oficial de Gemma 4 en DeepMind: https://deepmind.google/models/gemma/gemma-4/
-- Documentación de Google Cloud para Gemma 4 26B A4B IT: https://docs.cloud.google.com/gemini-enterprise-agent-platform/models/maas/google/gemma-4-26b-a4b-it
-- Especificaciones y proveedores en Models.dev: https://models.dev/models/google/gemma-4-26b-a4b-it/
+- Asistente oficial de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-assistant
+- Version QAT de Google: https://huggingface.co/google/gemma-4-26B-A4B-it-qat-q4_0-gguf
+- Asistente MTP Oneiron: https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-MTP-v1-GGUF
+- Herramientas ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- Runtime Super Roc: https://github.com/kingjones30/superroc
+- Releases de Super Roc: https://github.com/kingjones30/superroc/releases
+- Mediciones originales y comprobaciones de vision: https://huggingface.co/kingjones777/Gemma-4-26B-A4B-it-ROCmFP4-GGUF/blob/48f2f3b290d121a1014f87879d02681fc944a0cf/README.md

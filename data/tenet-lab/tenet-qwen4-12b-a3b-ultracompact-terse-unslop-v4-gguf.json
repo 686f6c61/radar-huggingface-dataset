@@ -5,7 +5,7 @@
   "author": "tenet-lab",
   "url": "https://huggingface.co/tenet-lab/Tenet-Qwen4-12B-A3B-UltraCompact-Terse-Unslop-v4-GGUF",
   "created_at": "2026-12-12T21:49:06.000Z",
-  "updated_at": "2026-12-18T11:36:30.000Z",
+  "updated_at": "2026-12-22T07:37:12.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-text-to-text",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "gguf",
+    "qwen4_moe",
     "llama.cpp",
     "ollama",
     "moe",
@@ -46,8 +47,8 @@
     "imatrix",
     "conversational"
   ],
-  "likes": 0,
-  "downloads_30d": 5828,
+  "likes": 1,
+  "downloads_30d": 5966,
   "trending_score": 0,
   "parameters": 33662338944,
   "parameters_human": "33.66B",
@@ -82,11 +83,6 @@
   ],
   "sources": [
     {
-      "title": "Tenet - Wikipedia",
-      "url": "https://en.wikipedia.org/wiki/Tenet",
-      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …Read more"
-    },
-    {
       "title": "Tenet (film) — Wikipédia",
       "url": "https://fr.wikipedia.org/wiki/Tenet_(film)",
       "snippet": "Tenet est un thriller de science-fiction américano - britannique écrit et réalisé par Christopher Nolan, sorti en 2020. Il met en vedette …Read more"
@@ -94,7 +90,12 @@
     {
       "title": "Tenet - Film 2020 - AlloCiné",
       "url": "https://www.allocine.fr/film/fichefilm_gen_cfilm=251315.html",
-      "snippet": "Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers crépusculaire de …Read more"
+      "snippet": "Dec 21, 2019 · Muni d'un seul mot – Tenet – et décidé à se battre pour sauver le monde, notre protagoniste sillonne l'univers …Read more"
+    },
+    {
+      "title": "Tenet - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Tenet",
+      "snippet": "Tenet was the first Hollywood tent-pole or blockbuster to open in theaters during the pandemic and grossed $376.6 million worldwide …Read more"
     },
     {
       "title": "Tenet (2020) - IMDb",

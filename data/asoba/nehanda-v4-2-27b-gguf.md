@@ -2,86 +2,83 @@
 
 ## Resumen
 
-Nehanda v4.2 27B es un modelo de lenguaje de 27.000 millones de parametros distribuido por el usuario asoba en Hugging Face, publicado en formato GGUF, el formato de cuantizacion orientado a inferencia eficiente con llama.cpp y derivados. La model card publicada es practicamente vacia: solo contiene la declaracion de licencia Apache 2.0, sin descripcion, sin arquitectura declarada y sin datos de entrenamiento.
+Nehanda-v4.2-27B-GGUF es la exportación cuantizada en formato GGUF del modelo asoba/nehanda-v4.2-27b, un modelo de lenguaje causal de 27.320.697.856 parámetros orientado a la síntesis de evidencia con disciplina epistémica. Lo publica el usuario asoba en Hugging Face bajo licencia Apache 2.0 y está pensado para inferencia local con llama.cpp y aplicaciones compatibles, sin necesidad de infraestructura en la nube.
 
-Por el identificador del repositorio y el formato de los pesos, se trata presumiblemente de una conversion a GGUF de un modelo base de 27B, pero ni el modelo original, ni el proceso de entrenamiento, ni las capacidades declaradas estan documentados en la informacion disponible. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no consta pipeline declarado.
+El modelo está especializado en una tarea muy concreta: leer registros de fuentes ordenados por credibilidad y redactar una tesis basada en hechos que corrija premisas falsas, pondere las fuentes según su fiabilidad, preserve los conflictos no resueltos y declare explícitamente cuándo las fuentes no contienen la respuesta. Esta exportación es solo de texto y se sirve mediante el servidor compatible con OpenAI de llama.cpp.
 
-Su relevancia actual es limitada desde el punto de vista de evaluacion tecnica: sin model card sustantiva, sin benchmarks y sin trazabilidad del modelo de origen, no es posible verificar su comportamiento ni recomendarlo para produccion sin una evaluacion propia. Se documenta aqui como ficha de referencia con los datos disponibles y las lagunas explicitamente marcadas.
+La relevancia actual reside en su enfoque de despliegue soberano: parte de una base abliterada, se distribuye en cuantización Q4_K_M para caber en una única GPU de estación de trabajo o en una máquina con memoria unificada, y evita depender de API externas para flujos de investigación y RAG.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27B (segun el nombre del repositorio) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (niveles concretos no disponibles) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Modelo de lenguaje causal (transformer), exportación GGUF |
+| Parámetros totales | 27.320.697.856 (27B) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | Entrenamiento con 2.048 tokens (etapas 1, 2 y 5) y 4.096 tokens (etapas 3 y 4); en servicio se recomienda `-c 8192` |
+| Tipos de cuantización | Q4_K_M (principal); el repositorio incluye también Q3_K_L según las etiquetas |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (safetensors 16 bits en el repositorio base) |
 
 ## Arquitectura y entrenamiento
 
-No hay informacion disponible sobre la arquitectura del modelo en la model card proporcionada. El nombre del repositorio sugiere un modelo denso de 27.000 millones de parametros, pero no se confirma si emplea atencion estandar, atencion lineal, arquitectura hibrida o mezcla de expertos.
+El modelo es un transformer causal de 27B parámetros derivado de la línea base `huihui-ai/Huihui-Qwen3.8-27B-abliterated`, sobre la que se aplicó un currículo de cinco etapas de QLoRA con SFT y DPO, con el adaptador fusionado posteriormente. La versión GGUF se exportó desde el checkpoint fusionado de 16 bits mediante `save_pretrained_gguf(..., "q4_k_m")` de Unsloth.
 
-Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset, la existencia de fases de ajuste supervisado, RLHF o DPO, ni innovaciones tecnicas como decodificacion especulativa. El unico dato tecnico verificable es el formato de distribucion: pesos GGUF, lo que implica que el modelo esta pensado para ejecutarse con llama.cpp, Ollama, LM Studio u otros motores compatibles con este formato.
+El entrenamiento se realizó con secuencias de hasta 2.048 tokens en las etapas 1, 2 y 5, y de hasta 4.096 tokens en las etapas 3 y 4. El formato de entrenamiento es texto plano con estructura `### Task` / `### Response`, sin plantilla de chat y sin token BOS. La card indica que la decodificación con etiquetas think puede desactivarse mediante `--chat-template-kwargs '{"enable_thinking": false}'`. No se detallan el número total de tokens de entrenamiento ni la composición del dataset.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje de 27B, aunque no declarada explicitamente en la model card.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision o audio: no disponible; no hay indicios de modalidades adicionales.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible; el campo de idiomas del repositorio esta vacio.
-- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Generación de texto orientada a síntesis de evidencia y redacción de tesis basadas en hechos.
+- Disciplina epistémica: corrige premisas falsas o no soportadas antes de responder y separa lo conocido, lo inferido y lo desconocido.
+- Síntesis RAG ponderada por credibilidad: prioriza evidencia más fuerte sobre priors débiles y cita títulos de fuentes en línea entre corchetes.
+- Preservación explícita de conflictos entre fuentes, indicando qué evidencia es más fuerte y por qué.
+- Abstención declarada cuando las fuentes no contienen la respuesta.
+- Soporte de modo de razonamiento con etiquetas think, desactivable por configuración.
+- Compatibilidad con la API de Completions (formato de entrenamiento) y de Chat Completions (OpenAI-compatible) de llama.cpp.
+- Capacidades multilingües: no disponibles en la información proporcionada.
+- Sin capacidades de visión: la exportación es solo de texto y no incluye proyector visual.
 
 ## Casos de uso
 
-- Evaluacion local en estaciones de trabajo: al estar en formato GGUF, el modelo puede cargarse con llama.cpp u Ollama en un equipo con GPU consumer o incluso solo CPU, lo que permite probar su comportamiento sin infraestructura de servidor.
-- Prototipado offline de asistentes de texto: util para experimentar con generacion de texto en entornos sin conexion o con requisitos de privacidad, siempre que se valide antes la calidad real del modelo.
-- Integracion en pipelines de inferencia con llama.cpp: el formato GGUF permite servirlo mediante el servidor integrado de llama.cpp o bindings como llama-cpp-python para aplicaciones de escritorio.
-- Comparativas internas de cuantizacion: al disponer de pesos GGUF, se puede medir el impacto de distintos niveles de cuantizacion en latencia, memoria y calidad percibida sobre un modelo de 27B.
-- Base para ajuste fino posterior: la licencia Apache 2.0 permite, en principio, derivados y modificaciones, por lo que podria servir como punto de partida para experimentos de fine-tuning una vez verificada su procedencia.
-- Uso educativo en analisis de formatos de distribucion: el repositorio ilustra un caso de publicacion minima en Hugging Face y sirve para estudiar que informacion deberia acompanar a un modelo antes de su adopcion.
+- Investigación profunda y síntesis de noticias: el modelo recibe un bloque de fuentes ordenadas por credibilidad y produce una tesis que cita títulos en corchetes y preserva los conflictos, adecuado para informes de analistas que necesitan trazabilidad de fuentes.
+- Sistemas RAG de ámbito económico o regulatorio: al ponderar la credibilidad de cada registro y abstenerse cuando la evidencia es insuficiente, reduce el riesgo de respuestas inventadas en dominios con datos sensibles.
+- Verificación de premisas en atención al usuario especializada: el modelo corrige afirmaciones incorrectas antes de responder, útil en soporte técnico o financiero donde el usuario parte de una premisa errónea.
+- Despliegue local soberano en estaciones de trabajo: con Q4_K_M cabe en una GPU única o en máquinas de memoria unificada, lo que permite operar flujos de investigación sin enviar datos a terceros.
+- Integración en clientes propietarios vía API compatible con OpenAI: la card menciona los clientes Zorora y PVInsight operando contra el modelo de precisión completa con temperatura 0,1 y 1.024 tokens máximos, configuración reproducible en la versión GGUF.
+- Análisis de conflictos documentales: en casos de fuentes que discrepan en cifras o conclusiones, el modelo presenta ambas posiciones con sus pesos de credibilidad en lugar de forzar una respuesta única.
+- Evaluación e investigación sobre comportamiento abliterado: al partir de una base abliterada, sirve para estudiar dinámicas de rechazo y disciplina epistémica en entornos controlados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La propia model card indica que no reporta puntuaciones de evaluación.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 27B parametros, en cuantizacion Q4_K_M se situaria aproximadamente entre 16 y 18 GB de VRAM; en Q8_0 en torno a 28-30 GB; en FP16 aproximadamente 54 GB. Estas cifras son estimaciones basadas en el tamano del modelo, no datos publicados por el autor.
-- GPU recomendadas: para cuantizaciones de 4 bits, una RTX 4090 (24 GB) o una RTX 3090 resultarian suficientes; para 8 bits se necesitaria una A100 40 GB, H100 o similar; en FP16, una A100 80 GB o dos GPU de 40 GB.
-- Cabe en GPU consumer: si, en cuantizaciones de 4 a 5 bits en GPU de 24 GB o superiores; en cuantizaciones mas bajas (Q3, Q2) podria caber en GPU de 16 GB con perdida de calidad.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y servidores compatibles con GGUF; vLLM y TGI requieren habitualmente pesos safetensors, no disponibles aqui.
-- Latencia y throughput estimados: no disponibles; dependen de la cuantizacion, la GPU y el backend.
+- VRAM estimada: el repositorio completo ocupa 32,9 GB; un archivo Q4_K_M de 27B se sitúa típicamente en torno a 16-17 GB de pesos, más overhead de contexto KV. La card no publica cifras exactas por archivo.
+- GPU recomendadas: la card indica que la exportación de 4 bits está pensada para caber en una única GPU de estación de trabajo o en una máquina de memoria unificada. No se especifican modelos concretos (A100, H100, RTX 4090, etc.).
+- GPU de consumo: no se confirma compatibilidad con GPU de consumo concretas; depende del tamaño exacto del archivo Q4_K_M y de la longitud de contexto configurada.
+- Opciones de despliegue: llama.cpp (`llama-server` y `llama-cli`), LM Studio, Jan y Ollama (`ollama run hf.co/asoba/nehanda-v4.2-27b-gguf:Q4_K_M`). Para pesos de precisión completa, Transformers o vLLM sobre el repositorio base.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Nehanda v4.2 27B GGUF | 27B (segun nombre) | no disponible | Apache 2.0 | GGUF | Hugging Face, 0 descargas |
-| Gemma 2 27B | 27B | 8K tokens | Gemma Terms of Use | safetensors, GGUF | Ampliamente disponible |
-| Qwen2.5 32B | 32B | 128K tokens | Apache 2.0 | safetensors, GGUF | Ampliamente disponible |
-| Mistral Small 24B | 24B | 32K tokens | Apache 2.0 | safetensors, GGUF | Ampliamente disponible |
-
-La comparativa se ofrece a titulo orientativo por rango de tamano; no existen datos de rendimiento de Nehanda v4.2 que permitan una comparacion cuantitativa.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento que permitan establecer una comparación cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card: no se documentan arquitectura, datos de entrenamiento, idiomas ni capacidades, lo que impide evaluar riesgos tecnicos con rigor.
-- Trazabilidad desconocida: no se indica de que modelo base procede la conversion GGUF ni si se aplicaron ajustes posteriores.
-- Riesgo de alucinacion: no cuantificado; sin benchmarks ni evaluaciones publicadas no puede estimarse su fiabilidad.
-- Sesgos conocidos: no disponibles; al desconocerse el dataset de entrenamiento no puede evaluarse su sesgo.
-- Limitaciones de contexto e idioma: no disponibles; el campo de idiomas esta vacio en el repositorio.
-- Licencia Apache 2.0: permite uso comercial y modificaciones, pero el autor no ofrece garantias sobre el origen de los datos de entrenamiento del modelo subyacente.
-- Adopcion practica: con 0 descargas y 0 likes, el repositorio no cuenta con validacion comunitaria; no se recomienda su uso en produccion sin una evaluacion propia exhaustiva.
-- Formato GGUF: no apto para servidores de alto rendimiento que requieran safetensors (vLLM, TGI) sin una conversion previa.
+- No se han publicado benchmarks, por lo que el rendimiento real frente a alternativas no está verificado.
+- La longitud de contexto de entrenamiento es de 2.048-4.096 tokens; servir con `-c 8192` deja margen para fuentes y respuesta, pero no hay evidencia de generalización más allá de lo entrenado.
+- El formato de entrenamiento es texto plano `### Task` / `### Response` sin plantilla de chat ni BOS; usar la API de Chat Completions puede degradar la fidelidad respecto al formato original.
+- El modelo parte de una base abliterada, lo que elimina restricciones de rechazo heredadas; esto implica que el operador asume la responsabilidad de filtrado y moderación en producción.
+- Riesgo de sesgo y de alucinación no cuantificado en la información disponible; la disciplina epistémica es una propiedad declarada por el autor, no verificada con métricas públicas.
+- Idiomas soportados no disponibles; no se puede asumir un rendimiento multilingüe homogéneo.
+- Licencia Apache 2.0 permite uso comercial, pero la base abliterada y la procedencia de los datos de entrenamiento no se detallan.
+- La exportación es solo de texto; no hay soporte de visión ni de audio.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/asoba/nehanda-v4.2-27b-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio GGUF: https://huggingface.co/asoba/nehanda-v4.2-27b-GGUF
+- Modelo base (16 bits): https://huggingface.co/asoba/nehanda-v4.2-27b
+- Línea base abliterada: https://huggingface.co/huihui-ai/Huihui-Qwen3.8-27B-abliterated
+- llama.cpp: https://github.com/ggml-org/llama.cpp

@@ -1,99 +1,103 @@
 # sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Flex-Q4-MXFP4-MTP-MLX
 
 ## Resumen
+NemoChonk-Nano-95B-A7B-Preview-REAP-384-Flex-Q4-MXFP4-MTP-MLX es una compilacion MLX para Apple Silicon del modelo Mistral 5 Nano (NemoChonk-95B-A7B), un transformer de mezcla de expertos (MoE) de 95.000 millones de parametros totales con 7.000 millones activos por token. El modelo original lo desarrolla Mistral AI y esta version ha sido podada y cuantizada por el usuario sh0wie combinando REAP (pruning no uniforme de expertos) con cuantizacion MXFP4 nativa de 4 bits y cabecera de decodificacion especulativa MTP.
 
-NemoChonk-Nano-95B-A7B-Preview-REAP-384-Flex-Q4-MXFP4-MTP-MLX es una cuantizacion y poda del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por el usuario sh0wie. Se trata de una arquitectura MoE (mixture of experts) de 95.000 millones de parametros totales con aproximadamente 7.000 millones de parametros activos por token, disenada para generacion de texto y orientada al ecosistema Apple Silicon mediante la libreria MLX.
-
-La build aplica una poda no uniforme por capas (REAP-Flex) que reduce el numero de expertos en el tronco de 512 a una media de 384 por capa (10.752 expertos totales en 28 capas MoE), manteniendo la cabeza MTP sin podar con 512 expertos. Ademas incorpora router healing mediante destilacion KL dispersa contra el modelo maestro de 512 expertos. El resultado ocupa 37,78 GiB en disco (frente a 49,0 GiB del modelo sin podar en Q4-MXFP4) y cabe en Macs de 48 GB de memoria unificada.
-
-Es relevante porque demuestra que una poda adaptativa por capas combinada con router healing y una cabeza MTP intacta permite reducir el tamano del modelo un 22,8% manteniendo un 94,82% de acuerdo con el modelo original y una tasa de aceptacion de decodificacion especulativa de 2,40x, igual que el modelo sin podar.
+La relevancia de esta ficha radica en que reduce el modelo de 59,8 GiB en BF16 a 37,8 GiB, permitiendo ejecutarlo en Macs de 48 GB de RAM con una concordancia de tokens del 94,82% frente al modelo completo de 512 expertos. Mantiene los 512 expertos intactos en la cabecera de borrador MTP y aplica un numero adaptativo de expertos por capa (entre 288 y 496 en las 28 capas MoE del tronco, con media de 384). Su contexto declarado llega hasta 512K tokens reales en pruebas de recuperacion multi-aguja.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con capas de atencion y expertos dispersos; incluye cabeza MTP (multi-token prediction) para decodificacion especulativa |
-| Parametros totales | 95B (segun el nombre del modelo base; no verificado en la model card) |
-| Parametros activos | 7B (segun el nombre del modelo base; no verificado en la model card) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4 affine en el tronco denso (group_size=64) y MXFP4 en los expertos |
+| Arquitectura | Transformer MoE (mezcla de expertos) con cabecera MTP de decodificacion especulativa |
+| Parametros totales | 95B (denominacion del modelo base); recuento no verificado en esta ficha |
+| Parametros activos | 7B (denominacion A7B del modelo base); 10 expertos activos por token |
+| Longitud de contexto | Hasta 512K tokens reales verificados en pruebas de recuperacion multi-aguja (64K a 512K) |
+| Tipos de cuantizacion | 4-bit MXFP4 nativo en expertos, 4-bit affine en tronco, Q4 MLX |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (hereda de mistralai/NemoChonk-Nano-95B-A7B-Preview) |
-| Formato de pesos | safetensors (libreria mlx) |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | MLX safetensors (37,8 GiB de descarga) |
 
 ## Arquitectura y entrenamiento
+El modelo base es un transformer de mezcla de expertos con 28 capas MoE en el tronco, 512 expertos por capa y 10 expertos activos por token. Esta version aplica poda REAP no uniforme: en lugar de eliminar el mismo numero de expertos en todas las capas, conserva hasta 496 de 512 expertos en las capas iniciales sensibles, poda las capas intermedias hasta 288-352 expertos y deja intactos los 512 expertos de la cabecera MTP de borrador. Los tensores de expertos supervivientes mantienen su cuantizacion MXFP4 nativa sin recuantizar, y el tronco usa cuantizacion affine de 4 bits.
 
-El modelo base es un transformer MoE con 28 capas MoE en el tronco, cada una con hasta 512 expertos en la version original, mas una capa MTP con 512 expertos. Esta build concreta aplica una poda no uniforme por capas: las capas de mayor entropia conservan hasta 496 de 512 expertos, mientras que las capas mas nitidas se podan hasta 288. La asignacion por capa es `[496, 480, 480, 464, 480, 432, 416, 384, 416, 336, 368, 352, 384, 368, 400, 288, 400, 336, 400, 368, 352, 304, 320, 320, 336, 336, 352, 384]`, con un total de 10.752 expertos (media de 384 por capa). La cabeza MTP se mantiene intacta con 512 expertos.
-
-El proceso de poda se acompana de router healing: destilacion KL dispersa de extremo a extremo sobre `gate.weight`, `router_biases` y `routed_expert_norm.weight` contra el profesor sin podar de 512 expertos, con routing straight-through L2 a nivel de capa. Los expertos MXFP4 nativos no se modifican. La evaluacion se calibro sobre 768.758 tokens de trazas de codigo multi-turno y se valido sobre 64 trazas retenidas de 13 repositorios no vistos, con 4 sondas de codigo deterministas y decodificacion especulativa MTP-3 voraz. No se dispone de informacion sobre el numero total de tokens de preentrenamiento del modelo base ni sobre el uso de RLHF o DPO.
+La cabecera MTP (multi-token prediction) actua como borrador para decodificacion especulativa con profundidad 3, manteniendo una aceptacion de 2,40x identica al modelo completo. El modelo requiere el runtime chonkmetal, que lee los recuentos de expertos por capa desde config.json; los runtimes oMLX y mlx-lm esperan un numero uniforme de expertos por capa y no son compatibles con esta variante Flex. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si el modelo base empleo RLHF o DPO.
 
 ## Capacidades
-
-- Generacion de texto en 10 idiomas: ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso y chino.
-- Razonamiento y generacion de codigo, con evaluacion especifica en sondas de codigo deterministas (rutas, reintentos, escape, UTF-8).
-- Decodificacion especulativa mediante cabeza MTP con profundidad 3, con longitud de aceptacion medida de 2,40x.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multimodales (vision, audio): no disponibles en la informacion proporcionada.
-- Modo de pensamiento explicito: no disponible en la informacion proporcionada.
+- Generacion de texto en 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
+- Razonamiento con modo configurable (reasoning_effort low en los benchmarks).
+- Generacion y edicion de codigo: 4/4 en sondas de codigo segun el autor.
+- Recuperacion de contexto largo: 12/12 en pruebas multi-aguja entre 64K y 512K tokens reales.
+- Decodificacion especulativa MTP con profundidad 3 y aceptacion de 2,40x.
+- Soporte multihilo: hasta 8 carriles concurrentes con 290,4 tok/s agregados (36,3 tok/s por carril) en chonkmetal.
+- Cache de prefijo multi-turno con tasas de acierto del 99,4% al 99,7% y fork de prefijo GPU zero-copy de 0,32 ms.
+- No se menciona soporte explicito de tool calling, function calling, vision, audio ni agentes en la informacion disponible.
 
 ## Casos de uso
-
-- Asistente de codigo en local sobre Apple Silicon: el modelo cabe en Macs de 48 GB de memoria unificada (~40,6 GB de pico) y puede ejecutarse con MLX en portatiles y equipos de escritorio Apple, permitiendo asistencia de codigo sin conexion a la nube.
-- Generacion de codigo en pipelines de desarrollo: la tasa de exito 4/4 en las sondas deterministas de codigo (rutas, reintentos, escape, UTF-8) lo hace adecuado para tareas de generacion y reparacion de codigo en entornos controlados.
-- Decodificacion especulativa de baja latencia: la cabeza MTP sin podar con aceptacion de 2,40x permite acelerar la generacion en produccion en el runtime chonkmetal, reduciendo el numero de pasos de decodificacion necesarios.
-- Atencion al cliente multilingue: soporta 10 idiomas, lo que permite atender conversaciones en ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso y chino con un unico modelo.
-- Prototipado e investigacion de poda MoE: la asignacion por capa declarada en `config.json` (`moe.per_layer_num_experts`) y las metricas de acuerdo y divergencia KL la convierten en una referencia reproducible para estudiar poda no uniforme y router healing.
-- Despliegue en entornos con memoria limitada: la reduccion del 22,8% en tamano frente al modelo sin podar Q4-MXFP4 permite servir el modelo en hardware donde la version completa no cabria.
-- Evaluacion comparativa de variantes: las builds REAP-384, REAP-448 y REAP-384-Flex de la misma coleccion permiten comparar uniformidad frente a adaptatividad por capa con el mismo runtime.
+- Asistente de programacion local en Mac: el modelo mantiene 4/4 en sondas de codigo y alcanza 122,6 tok/s en modo solo coding (135,6 tok/s pico) con chonkmetal en un M4 Max, lo que permite autocompletado y edicion de codigo interactiva sin salir del equipo.
+- Procesamiento de repositorios completos: con contexto verificado de 512K tokens reales y 12/12 en recuperacion multi-aguja, puede analizar bases de codigo extensas o documentacion tecnica larga en una sola pasada.
+- Servidor multiusuario en Mac de 64 GB o mas: con 4 a 8 carriles concurrentes (259,3 tok/s en 4 carriles, 290,4 tok/s en 8) y cache de prefijo con 99,4-99,7% de acierto, es adecuado para equipos pequenos que comparten un Mac Studio.
+- Edicion de codigo asistida: el benchmark de code edit reporta 205,9 tok/s (8,86x AL) en chonkmetal, util para pipelines de revision y refactorizacion automatica.
+- Atencion al cliente multilingue: soporta 10 idiomas y contexto largo, permitiendo conversaciones multi-turno con historial extenso y cache de prefijo para reducir latencia en turnos sucesivos.
+- Analisis de documentos legales o tecnicos: la ventana de 512K tokens permite ingerir contratos, informes o manuales completos y hacer preguntas sobre ellos con recuperacion exacta verificada.
+- Despliegue en Mac de 48 GB: el modelo cabe en ~40,5 GB de RAM con cache KV, lo que habilita inferencia local de un MoE de 95B en hardware de consumo Apple Silicon de gama alta.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 64 trazas retenidas de 13 repositorios no vistos, 4 sondas de codigo deterministas y decodificacion especulativa MTP-3 voraz:
+Rendimiento medido en Apple M4 Max (128 GB, 546 GB/s) con k=10 expertos activos, temperature=0, reasoning_effort=low y cold prefill:
 
-| Build | Expertos (tronco / MTP) | Tamano MLX | VRAM estimada | Acuerdo retenido | Divergencia KL | Codigo (4 sondas) | Aceptacion MTP-3 | Runtimes |
-|---|---|---:|---:|---:|---:|---:|---:|---|
-| Stock 512 (base) | 512 / 512 | 49,0 GiB | ~52 GB | 100,00% | 0,0000 | 4/4 | 2,40x | oMLX, mlx-lm, llama.cpp, chonkmetal |
-| REAP-448 (uniforme + router healing) | 448 / 448 | 43,2 GiB | ~46 GB | 94,78% | 0,0152 | 4/4 | 2,10x | oMLX, mlx-lm, llama.cpp, chonkmetal |
-| REAP-384 (uniforme + router healing) | 384 / 384 | 37,4 GiB | ~40 GB | 92,28% | 0,0329 | 3/4 | 2,34x | oMLX, mlx-lm, llama.cpp, chonkmetal |
-| REAP-384-Flex (adaptativo + MTP-512 + healing) | 256 a 512 (media 384) / 512 | 37,8 GiB | ~40,5 GB | 94,82% | 0,0193 | 4/4 | 2,40x | chonkmetal (no uniforme nativo) |
+| Runtime | Formato | Solo coding (mediana 4 sondas) | Code edit | 4 carriles | 8 carriles | Cold prefill (3,6K a 28K) |
+|---|---|---:|---:|---:|---:|---:|
+| chonkmetal (lossless, Metal 3.2 + ANE) | Q4 MLX + MTP-3 | 122,6 tok/s (135,6 pico) | 205,9 tok/s (8,86x AL) | 259,3 tok/s (65,8/carril) | 290,4 tok/s (36,3/carril) | 1.038 a 1.087 tok/s |
+| chonkmetal (--turbo) | Q4 MLX + SafeHighK | 138,8 tok/s (153,8 pico) | 210,9 tok/s (8,46x AL) | 246,7 tok/s (62,4/carril) | 308,4 tok/s (38,6/carril) | 1.038 a 1.087 tok/s |
+| oMLX v0.8.8 | Q4 MLX + Lightning MTP | 100,7 tok/s (104,0 med5) | 129,7 tok/s (9,46 s) | 118,6 tok/s (32,1/carril) | 171,2 tok/s (23,5/carril) | 622 a 683 tok/s |
+| llama.cpp | Q8_0 GGUF + MTP-3 | 57,4 tok/s (2,60x AL) | no disponible | 76,8 tok/s | 100,4 tok/s | ~310 tok/s |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Metricas de calidad frente al modelo completo de 512 expertos:
+
+| Metrica | Valor |
+|---|---|
+| Concordancia de tokens | 94,82% |
+| KL | 0,0193 |
+| Sondas de codigo | 4/4 |
+| Aceptacion MTP profundidad 3 | 2,40x (igual que el modelo completo) |
+| Recuperacion multi-aguja 64K-512K | 12/12 exacta |
+| RAM total en 523.321 tokens | 63,0 GB |
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 40,6 GB de pico en Apple Silicon con memoria unificada; la model card indica ~40,5 GB estimados.
-- GPU recomendadas: Macs Apple Silicon con 48 GB de memoria unificada o mas; en Macs de 64 GB o superior el rendimiento es mayor. No se especifican GPU NVIDIA porque el formato es MLX.
-- Cabe en GPU consumer: si, en Apple Silicon de 48 GB o mas; no disponible para GPU NVIDIA en este formato.
-- Opciones de despliegue: chonkmetal (runtime nativo para expertos no uniformes, obligatorio para esta build). Las builds uniformes REAP-384 y REAP-448 de la misma coleccion son compatibles con oMLX, mlx-lm y llama.cpp.
-- Latencia y throughput: no disponibles como valores absolutos; la decodificacion especulativa MTP-3 alcanza una aceptacion de 2,40x, igual que el modelo sin podar.
-- Tamano de descarga: 37,78 GiB (-22,8% frente a 49,0 GiB del Q4-MXFP4 sin podar; -36,8% frente a 59,8 GiB en BF16).
+- VRAM/RAM estimada: ~40,5 GB con cache KV en Mac de 48 GB; 63,0 GB totales para 523.321 tokens de contexto.
+- GPU recomendadas: Apple Silicon con Metal 3.2 y ANE (referencia medida en M4 Max de 128 GB y 546 GB/s); requiere Mac de 48 GB minimo y 64 GB o mas para margen amplio.
+- Cabe en GPU de consumo: si, en Macs Apple Silicon de 48 GB o mas; no esta disenado para GPU NVIDIA.
+- Opciones de despliegue: chonkmetal (runtime requerido, lee expertos por capa desde config.json), hmlx para cambio de modelo. oMLX y mlx-lm no son compatibles con esta variante Flex; para esos runtimes existen las variantes uniformes REAP-448 y REAP-384.
+- Latencia y throughput: 122,6 tok/s en solo coding, 205,9 tok/s en code edit, 1.038-1.087 tok/s en cold prefill (chonkmetal lossless en M4 Max).
+- Pesos activos por token: ~3,6 GB en Q4 MLX (10 expertos activos).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Expertos (tronco / MTP) | Contexto | Acuerdo vs base | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (stock 512) | 95B totales / 7B activos | 512 / 512 | no disponible | 100,00% | mistral-5-ecosystem-open-weight-license | Hugging Face, Q4-MXFP4 49,0 GiB |
-| REAP-448 (uniforme + router healing) | 95B totales / 7B activos | 448 / 448 | no disponible | 94,78% | mistral-5-ecosystem-open-weight-license | Hugging Face, 43,2 GiB |
-| REAP-384 (uniforme + router healing) | 95B totales / 7B activos | 384 / 384 | no disponible | 92,28% | mistral-5-ecosystem-open-weight-license | Hugging Face, 37,4 GiB |
-| REAP-384-Flex (esta build) | 95B totales / 7B activos | 256 a 512 (media 384) / 512 | no disponible | 94,82% | mistral-5-ecosystem-open-weight-license | Hugging Face, 37,8 GiB |
+| Build | Tamano | Mac minimo | Concordancia vs stock | Coding | Runtimes |
+|---|---:|---:|---:|---:|---|
+| Full 512 (sin podar) | 49,0 GiB | 64 GB | 100,0% | 4/4 | oMLX, mlx-lm, chonkmetal |
+| REAP-448 | 43,2 GiB | 64 GB | 94,8% | 4/4 | oMLX, mlx-lm, chonkmetal |
+| REAP-384 | 37,4 GiB | 48 GB | 92,3% | 3/4 | oMLX, mlx-lm, chonkmetal |
+| REAP-384-Flex (esta ficha) | 37,8 GiB | 48 GB | 94,8% | 4/4 | chonkmetal |
+
+REAP-384-Flex iguala la concordancia de REAP-448 (94,8%) con 5,4 GiB menos, a costa de requerir chonkmetal en lugar de oMLX o mlx-lm. Frente a REAP-384 uniforme gana 0,4 GiB de tamano pero mejora la concordancia del 92,3% al 94,8% y las sondas de codigo de 3/4 a 4/4.
 
 ## Limitaciones y advertencias
-
-- Compatibilidad de runtime restringida: al tener conteos de expertos variables por capa (`moe.per_layer_num_experts`) y 512 expertos en la cabeza MTP, solo funciona en chonkmetal. Para oMLX, mlx-lm o llama.cpp hay que usar las builds uniformes REAP-384 o REAP-448.
-- Dependencia de Apple Silicon: el formato MLX y la libreria mlx limitan el despliegue a hardware Apple; no es directamente ejecutable en GPU NVIDIA sin conversion.
-- Riesgo de alucinacion: no se han publicado evaluaciones de alucinacion en la informacion disponible.
-- Perdida de fidelidad frente al modelo base: el acuerdo retenido es del 94,82% con divergencia KL de 0,0193, lo que implica un 5,18% de desviacion respecto al modelo sin podar.
-- Sesgos conocidos: no disponibles en la informacion proporcionada.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license puede imponer condiciones para uso comercial; debe revisarse el archivo LICENSE.md antes de desplegar en produccion.
-- Longitud de contexto: no disponible, por lo que no se puede garantizar el rendimiento en conversaciones o documentos largos.
-- Modelo en preview: el nombre del modelo base incluye "Preview", lo que sugiere que la version subyacente no es final.
-- Repositorio sin adopcion: 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en produccion por terceros.
+- Requiere chonkmetal: oMLX y mlx-lm no leen recuentos de expertos no uniformes por capa y fallaran con esta variante.
+- Exclusivo de Apple Silicon: los pesos en formato MLX no se ejecutan en GPU NVIDIA ni en CPU x86 sin conversion.
+- La poda introduce perdida de calidad: 94,82% de concordancia de tokens y KL 0,0193 frente al modelo completo; no es equivalente al modelo sin podar.
+- El modo --turbo de chonkmetal aproxima el borrador y sacrifica precision a cambio de velocidad; el modo por defecto es lossless.
+- Riesgo de alucinacion inherente a modelos de lenguaje; no se han publicado evaluaciones de sesgo en la informacion disponible.
+- La licencia mistral-5-ecosystem-open-weight-license impone restricciones de uso comercial que deben revisarse en LICENSE.md antes de desplegar en produccion.
+- El recuento de parametros (95B totales, 7B activos) procede de la denominacion del modelo base y no ha sido verificado en esta ficha.
+- No se dispone de informacion sobre soporte de tool calling, agentes o capacidades multimodales.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Flex-Q4-MXFP4-MTP-MLX
+- Modelo en Hugging Face: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Flex-Q4-MXFP4-MTP-MLX
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Build uniforme REAP-384: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Q4-MXFP4-MTP-MLX
-- Build uniforme REAP-448: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-448-Q4-MXFP4-MTP-MLX
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Runtime chonkmetal: https://github.com/eyaltoledano/chonkmetal
+- Variante uniforme REAP-448: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-448-Q4-MXFP4-MTP-MLX
+- Variante uniforme REAP-384: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-REAP-384-Q4-MXFP4-MTP-MLX
+- Build completo sin podar: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q4-MXFP4-MTP-MLX
+- Coleccion Mistral 5 Nano: https://huggingface.co/collections/sh0wie/mistral-5-nano-nemochonk-95b-native-mxfp4-mtp-6b24ddad89bc211c33749056

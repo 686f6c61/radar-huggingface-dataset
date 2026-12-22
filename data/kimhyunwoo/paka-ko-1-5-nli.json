@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "kimhyunwoo/Paka-Ko-1.5-NLI",
+  "slug": "kimhyunwoo-paka-ko-1-5-nli",
+  "author": "kimhyunwoo",
+  "url": "https://huggingface.co/kimhyunwoo/Paka-Ko-1.5-NLI",
+  "created_at": "2026-12-22T02:15:55.000Z",
+  "updated_at": "2026-12-22T06:12:01.000Z",
+  "license": "cc-by-sa-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "ko"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "text-classification",
+    "ko",
+    "dataset:klue/klue",
+    "base_model:klue/bert-base",
+    "base_model:finetune:klue/bert-base",
+    "license:cc-by-sa-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110619651,
+  "parameters_human": "110.6M",
+  "storage_bytes": 442502140,
+  "storage_human": "443 MB",
+  "context_length": null,
+  "base_model": "klue/bert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

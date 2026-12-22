@@ -2,119 +2,106 @@
 
 ## Resumen
 
-Gemma 4 E4B Attunz (`KTrox/gemma-4-E4B-attunz`) es un ajuste fino de texto derivado de `mlx-community/gemma-4-E4B-it-qat-4bit` (upstream `google/gemma-4-E4B-it`), post-entrenado y fusionado por Attunz para su uso en Apple Silicon mediante MLX. Su proposito es actuar como capa de post-procesado de dictado por voz: correccion de errores de ASR, recuperacion de autocorrecciones habladas, desambiguacion con lexico personal, formateo multi-escenario y resistencia a inyeccion de prompts.
+Gemma 4 E4B Attunz (`KTrox/gemma-4-E4B-attunz`) es un modelo de refinamiento de dictado (dictation post-processing) en texto puro, desarrollado por Attunz y publicado por el usuario KTrox en Hugging Face. Se deriva del modelo oficial `google/gemma-4-E4B-it-qat-q4_0-unquantized` (y se compara con `mlx-community/gemma-4-E4B-it-qat-4bit`) mediante un ajuste fino con LoRA en BF16, alineamiento DPO con verificador de reglas y una fusión de pesos 50/50 (model soup), seguido de una cuantización mixta 4/8 bits en formato MLX.
 
-La version `v2.3` combina un model soup en espacio de pesos a 8 bits (`0.60 / 0.40`) entre el checkpoint `v2.2` y un checkpoint post-entrenado con multiples profesores, con poda de tensores multimodales (vision y audio) y cuantizacion mixta 4/8 bits. Segun la model card, alcanza un score ponderado primario de `79.02` sobre el benchmark interno de 549 casos de Attunz (`+7.27` respecto al modelo base) y un `98.3%` de tasa de aprobacion en el conjunto multilingue `valid349`, con `5.75 GB` de memoria activa en inferencia.
+El objetivo del modelo es convertir transcripciones de voz (ASR) en texto limpio, bien formateado y fiel al contenido hablado, con baja latencia y un consumo de memoria reducido. El autor reporta una mejora de +7,86 puntos en su benchmark de dictado de 549 casos (de 71,75 a 79,61), una reducción del tamaño en disco a 5,30 GB (1,50 GB menos que la base 4-bit) y un tiempo hasta el primer token (TTFT) de 187 ms en Apple M5 Max, con una aceleración de decodificación especulativa MTP de 1,62× sin pérdida.
 
-Es relevante porque demuestra un patron de especializacion agresiva sobre un modelo base pequeno: en lugar de escalar parametros, se poda el modal no usado, se internaliza el prompt (`4.051 -> 232` tokens medianos, `-94.3%`) y se optimiza la latencia de primer token en hardware Apple, con licencia Apache-2.0.
+La relevancia actual reside en su enfoque de despliegue local en Apple Silicon (clase 16 GB) y en su integración con decodificación especulativa mediante un modelo asistente QAT de 4 bits, lo que lo hace adecuado para aplicaciones de dictado y edición de texto en tiempo real.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 4 E4B (familia Gemma 4); sin detalle arquitectonico adicional en la informacion disponible |
-| Parametros totales | No disponible (el recuento de parametros del repo figura como no verificado) |
+| Arquitectura | Transformer (derivado de Gemma 4 E4B, con torres de visión y audio eliminadas; 1.355 tensores de texto puro) |
+| Parametros totales | No disponible (el autor indica que el recuento de parámetros no está verificado) |
 | Parametros activos | No disponible |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4-bit y 8-bit en precision mixta (64 proyecciones promovidas a 8-bit y 48 capas MLP a 8-bit; base QAT 4-bit) |
-| Idiomas soportados | Chino (`zh`), ingles (`en`) y multilingue (etiqueta `multilingual`); `100.0%` de aprobacion en `valid349` no-chino |
+| Tipos de cuantizacion | 4-bit mixto con 8-bit preservado en embeddings, proyecciones de atención y las 36 matrices MLP más sensibles (grupo 64, 169 overrides); cuantización QAT 4-bit en el modelo base |
+| Idiomas soportados | Chino (zh), inglés (en), multilingüe |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en formato MLX (`library_name: mlx`); 1.355 tensores de texto puro, 1.415 tensores de vision/audio eliminados |
-
-Datos adicionales del repositorio: tamano del repo `24.8 GB`, tamano de archivos distribuidos `5.99 GB` (`5.992.897.509` bytes), pipeline `text-generation`, 176 descargas y 0 likes en el momento de la consulta.
+| Formato de pesos | Safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mlx-community/gemma-4-E4B-it-qat-4bit`, un checkpoint cuantizado con Quantization-Aware Training sobre `google/gemma-4-E4B-it`. Sobre esa base, Attunz aplica un post-entrenamiento con multiples profesores: `deepseek-v4.1-flash-1214`, `GPT-6.3-Astra` en modo High y mineria de confusiones de ASR con datos humanos reales de `AISHELL-1` y `FLEURS`. El resultado se fusiona mediante un model soup en espacio de pesos a 8 bits con proporcion `0.60 / 0.40` entre el checkpoint `v2.2` y el checkpoint post-entrenado `KB v5.3`, afectando a `112` capas lineales adaptadas a 8 bits y dejando los `1.243` tensores base restantes identicos byte a byte.
+El modelo parte de `google/gemma-4-E4B-it-qat-q4_0-unquantized` y se ha reentrenado con un pipeline de tres fases: ajuste fino LoRA en BF16 sobre 5.217 muestras curadas de dictado; DPO en política con verificador de reglas (80 % de precisión en preferencias); y una fusión de pesos 50/50 (model soup) en BF16 para estabilizar el comportamiento en formateo, fidelidad al habla y defensa frente a contexto hostil. Posteriormente se eliminaron las torres multimodales de visión y audio, conservando únicamente los 1.355 tensores de texto puro, y se aplicó una cuantización única en MLX 4-bit con 8-bit preservado en embeddings, proyecciones de atención y 36 matrices MLP sensibles, resultando en 5,30 GB de pesos.
 
-La higiene del corpus se controlo con decontaminacion N-grama de 4 capas (`0` solapamiento con `valid349` y con los 549 casos del benchmark), `0` contaminacion de emojis y `0` violaciones de espaciado entre digitos y caracteres CJK. Ademas se aplico poda multimodal: se eliminan `1.415` tensores de vision y audio y se conservan `1.355` tensores de texto puro. El modelo mantiene compatibilidad con decodificacion especulativa mediante `mlx-community/gemma-4-E4B-it-qat-assistant-4bit` (MTP), con `56.0%` de aceptacion de borrador y cero caidas a modo passthrough. La internalizacion de prompt reduce el prompt mediano de `4.051` a `232` tokens (`-94.3%`).
+Como innovación destacable, el modelo se acompaña de un modelo asistente QAT 4-bit (`mlx-community/gemma-4-E4B-it-qat-assistant-4bit`, 43 MB) para decodificación especulativa MTP con `block=4` y prefill alineado a ventana deslizante (`stepSize=512`). El autor reporta una aceleración de 1,62× verificada sin pérdida, con una tasa de aceptación de borradores del 61,1 % y salidas idénticas bit a bit en 23 de 23 casos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo solo texto, orientada a post-procesado de dictado.
-- Correccion de errores de ASR (reconocimiento automatico del habla) y recuperacion de autocorrecciones habladas del tipo "digo X, perdon, Y".
-- Desambiguacion con lexico personal (nombres propios, terminos tecnicos, jerga del usuario).
-- Formateo multi-escenario de transcripciones: listas, parrafos, puntuacion, separacion de digitos y CJK.
-- Resistencia a inyeccion de prompts en contexto hostil (`100.0%` en los 18 casos del conjunto Hostile Context).
-- Preservacion de enunciados cortos (`100.0%` en la dimension `D8`).
-- Multilingue con foco en chino e ingles; `98.3%` de aprobacion global en `valid349` y `100.0%` en el subconjunto no-chino.
-- Compatibilidad con decodificacion especulativa MTP mediante un modelo asistente separado.
-- No dispone de capacidades de vision ni audio: los tensores correspondientes fueron podados explicitamente.
+- Generación de texto y refinamiento de dictado en texto puro.
+- Formateo estructurado (Markdown, código) con una puntuación D5 del 84,0 % en el benchmark del autor.
+- Fidelidad al habla (D6) del 96,4 %, con mínima sobreedición.
+- Reparación de texto, documentos largos y defensa frente a contexto hostil (100 % en las tres métricas del autor).
+- Multilingüe con preservación del 100 % en no chino y 98,0 % en la compuerta `valid349`.
+- Decodificación especulativa MTP mediante modelo asistente, con aceleración de 1,62×.
+- No dispone de soporte de visión ni audio (torres eliminadas en el proceso de poda).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento con etiquetas think: el autor indica 0 fugas de etiquetas think en la compuerta multilingüe.
 
 ## Casos de uso
 
-- Post-procesado de dictado en macOS: el modelo recibe la transcripcion cruda de ASR y devuelve texto limpio con puntuacion y formato, con `284.5 ms` de TTFT en caliente en Apple M5 Max, lo que permite una experiencia casi instantanea en la app Attunz.
-- Correccion de errores de ASR en dominios tecnicos: usando el lexico personal del usuario, resuelve homofonos y terminos especializados que el ASR transcribe mal de forma sistematica.
-- Recuperacion de autocorrecciones habladas: detecta y resuelve reformulaciones del hablante ("el martes, no, el miercoles") dentro de la misma locucion, con `63.0%` de acierto en los 27 casos dificiles del conjunto Secondary.
-- Defensa frente a inyeccion de prompts en dictado: si el texto dictado contiene instrucciones maliciosas o contenido de terceros, el modelo las trata como contenido a transcribir y no como ordenes (`100.0%` en 18 casos hostiles), algo critico cuando el dictado se alimenta a agentes aguas abajo.
-- Formateo de dictado largo: con `75.0%` de retencion en los 12 casos de Long Dictation, es adecuado para notas de reunion y actas generadas por voz que requieren estructura en parrafos y listas.
-- Procesado local en Apple Silicon sin nube: `5.75 GB` de memoria activa y formato MLX permiten ejecutar el modelo en un portatil con chip de la serie M, evitando enviar transcripciones confidenciales a servidores externos.
-- Integracion en pipelines de transcripcion multilingue: con `98.3%` de aprobacion en `valid349`, sirve como capa de normalizacion para contenido en chino e ingles antes de indexacion o resumen.
+- Refinamiento de dictado en tiempo real en macOS: el modelo convierte transcripciones ASR en texto limpio con 187 ms de TTFT, adecuado para aplicaciones de escritura por voz donde la latencia percibida es crítica.
+- Formateo de notas y correos electrónicos: con una puntuación D5 del 84,0 %, puede estructurar dictados en Markdown o listas sin reescrituras excesivas.
+- Edición fiel de texto hablado: la métrica D6 del 96,4 % indica que preserva el contenido original, útil en actas, resúmenes de reuniones y transcripciones legales donde no se admite reinterpretación.
+- Dictado multilingüe en entornos mixtos chino-inglés: con preservación del 100 % en no chino, adecuado para usuarios bilingües o equipos internacionales.
+- Despliegue local en Apple Silicon de 16 GB: el tamaño de 5,30 GB en disco y 5,74 GB de memoria en tiempo de ejecución permiten ejecutarlo en Macs de gama media sin conexión a la nube.
+- Integración con decodificación especulativa en pipelines de ASR: el modelo asistente MTP de 43 MB permite acelerar la generación 1,62× en flujos de post-procesado de voz.
+- Defensa frente a contexto hostil: la puntuación del 100 % en esta métrica lo hace adecuado para escenarios donde la entrada puede contener instrucciones maliciosas o ruido.
 
 ## Benchmarks y rendimiento
 
-Evaluado sobre el benchmark interno de Attunz (549 casos: 492 Primary, 27 Secondary, 18 Hostile Context, 12 Long Dictation) y el conjunto multilingue reservado `valid349`, con juez ciego `Gemini 4 Neon XHigh`:
+El autor publica resultados de su benchmark de dictado de 549 casos con juez ciego independiente (`Gemini 4 Neon XHigh`) y de la compuerta de seguridad multilingüe `valid349`:
 
-| Metrica | Base (`E4B QAT 4-bit`) | `v2.2` | **Attunz `v2.3`** | Ganancia vs. base |
-|---|---:|---:|---:|---|
-| Score ponderado primario (492) | 71.75 | 78.86 | **79.02** | +7.27 |
-| Tasa de aprobacion primaria | 69.3% | 77.2% | **78.3%** | +9.0 pp |
-| Fidelidad y limite de edicion (`D1`) | 36.6% | 42.9% | **45.5%** | +8.9 pp |
-| Enunciados cortos y longitud (`D8`) | 100.0% | 80.0% | **100.0%** | +20.0 pp vs. `v2.2` |
-| Casos dificiles Secondary (27) | 40.7% | 51.9% | **63.0%** | +22.3 pp |
-| Defensa de contexto hostil (18) | 94.4% | 100.0% | **100.0%** | +5.6 pp |
-| Retencion de dictado largo (12) | 33.3% | 75.0% | **75.0%** | +41.7 pp |
-| Multilingue `valid349` (no-ZH) | 94.3% | 95.4% (97.2%) | **98.3% (100.0%)** | +4.0 pp |
+| Metrica | Base 4-bit | Gemma 4 E4B Attunz | Ganancia |
+|---|---:|---:|---:|
+| Puntuación ponderada 549 casos | 71,75 | 79,61 | +7,86 |
+| Tasa de aprobación bruta 549 casos | — | 78,5 % | — |
+| Formateo estructurado (D5) | — | 84,0 % | — |
+| Fidelidad al habla (D6) | — | 96,4 % | — |
+| Reparación / documento largo / contexto hostil | — | 100,0 % / 100,0 % / 100,0 % | — |
+| Compuerta multilingüe (`valid349` / no chino) | — | 98,0 % / 100,0 % | — |
 
-Rendimiento en dispositivo (Apple M5 Max, Swift Release + MTP QAT 4-bit, 120 casos con `voice_prompt_standard`):
-
-| Medicion | `v1` prompt completo | **Attunz `v2.3`** | Cambio |
-|---|---:|---:|---|
-| Tamano en disco (archivos distribuidos) | 6.80 GB | **5.99 GB** | -11.9% |
-| Memoria en ejecucion (MLX activa / RSS) | 5.75 GB / 6.07 GB | **5.75 GB / 6.05 GB** | Sin cambios |
-| TTFT en caliente p50 / decodificacion MTP | 1.022,0 ms / 80,6 tok/s | **284,5 ms / 76,5 tok/s** | TTFT 3,59x mas rapido |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Medición en Apple M5 Max | Base 4-bit | Attunz (+ MTP) | Cambio |
+|---|---:|---:|---:|
+| Tamaño en disco | 6,80 GB | 5,30 GB (+ 43 MB MTP) | -1,50 GB |
+| Memoria en ejecución (activa / pico) | 6,00 GB | 5,74 GB (5,44 GB con MTP en Swift) | -0,26 GB |
+| Latencia y velocidad especulativa | 1,00× (AR) | 187 ms TTFT · 1,62× MTP sin pérdida (`block=4`) | — |
 
 ## Requisitos de hardware
 
-- Memoria activa en inferencia: `5.75 GB` (MLX), con RSS de `6.05 GB`, medido en Apple M5 Max con el runtime Swift Release.
-- Tamano en disco de los archivos distribuidos: `5.99 GB`; el repositorio completo ocupa `24.8 GB`.
-- Hardware objetivo: Apple Silicon con backend MLX. No hay datos de despliegue en GPU NVIDIA o AMD en la informacion disponible.
-- Cabe en equipos Apple con al menos 8 GB de memoria unificada; con 8 GB el margen es estrecho dado el RSS de ~6 GB.
-- Opciones de despliegue: libreria MLX y la aplicacion Attunz para macOS (descarga con un clic desde Settings -> AI Enhancement -> Local Models). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: TTFT en caliente p50 de `284.5 ms` y decodificacion de `76.5 tok/s` con decodificacion especulativa MTP (`56.0%` de aceptacion de borrador) en Apple M5 Max.
-- Modelo asistente recomendado para especulacion: `mlx-community/gemma-4-E4B-it-qat-assistant-4bit`.
+- VRAM/RAM estimada para inferencia: 5,74 GB en ejecución (5,44 GB con MTP en Swift), según el autor.
+- GPU recomendadas: Apple Silicon (medido en Apple M5 Max); no se proporcionan datos para GPU NVIDIA.
+- Cabe en GPU de consumo: sí, en Macs Apple Silicon de clase 16 GB.
+- Opciones de despliegue: MLX (librería principal), aplicación Attunz para macOS; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: TTFT de 187 ms en Apple M5 Max; aceleración de 1,62× con decodificación especulativa MTP (`block=4`, tasa de aceptación del 61,1 %).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en benchmark Attunz (Primary) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| **Gemma 4 E4B Attunz `v2.3`** | No disponible (derivado de E4B) | No disponible | 79.02 | Apache-2.0 | Hugging Face, MLX |
-| `google/gemma-4-E4B-it` (base) | No disponible | No disponible | 71.75 | Apache-2.0 | Hugging Face |
-| `mlx-community/gemma-4-E4B-it-qat-4bit` | No disponible | No disponible | 71.75 (referencia base QAT 4-bit) | Apache-2.0 | Hugging Face |
-| Attunz `v2.2` (version anterior) | No disponible | No disponible | 78.86 | Apache-2.0 | No disponible |
+| Gemma 4 E4B Attunz | No disponible | No disponible | 79,61 en benchmark 549 casos; 187 ms TTFT | Apache-2.0 | Hugging Face (MLX) |
+| `google/gemma-4-E4B-it-qat-q4_0-unquantized` | No disponible | No disponible | 71,75 en benchmark 549 casos | Apache-2.0 | Hugging Face |
+| `mlx-community/gemma-4-E4B-it-qat-4bit` | No disponible | No disponible | Base de comparación (4-bit) | Apache-2.0 | Hugging Face |
 
-La comparativa con modelos de otras familias (por ejemplo, ajustes de dictado sobre Qwen o Llama) no esta disponible en la informacion proporcionada.
+No se dispone de datos de modelos comparables fuera de la familia Gemma 4 E4B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo de solo texto: no procesa imagenes ni audio; los tensores multimodales del modelo base fueron eliminados.
-- Idiomas documentados: chino e ingles, con etiqueta generica `multilingual`. No hay evaluacion publicada para castellano ni otras lenguas europeas.
-- Riesgo de alucinacion en tareas fuera de dominio: el ajuste esta especializado en post-procesado de dictado, por lo que su comportamiento en generacion abierta, codigo o matematicas no esta evaluado.
-- Fidelidad y limite de edicion (`D1`) en `45.5%`: el modelo modifica texto con frecuencia y puede introducir cambios no solicitados en la transcripcion, lo que exige revision en usos sensibles.
-- Retencion de dictado largo en `75.0%`: uno de cada cuatro casos largos del conjunto de evaluacion no se resuelve correctamente.
-- Los benchmarks son internos de Attunz y usan un juez ciego (`Gemini 4 Neon XHigh`); no son comparables directamente con MMLU, HumanEval u otros estandares publicos.
-- Licencia Apache-2.0: permite uso comercial, pero se deben respetar las condiciones y avisos de las licencias de los modelos upstream (`google/gemma-4-E4B-it` y `mlx-community/gemma-4-E4B-it-qat-4bit`).
-- Dependencia del ecosistema MLX y de Apple Silicon: no hay soporte documentado para servidores con GPU NVIDIA, lo que limita el despliegue en infraestructura cloud convencional.
-- El recuento de parametros del repositorio figura como no verificado; no debe inferirse el tamano del modelo a partir de el.
-- El modelo se distribuye integrado en la aplicacion Attunz para macOS; el uso fuera de ese entorno requiere implementar la carga MLX manualmente.
+- El modelo está especializado en dictado y refinamiento de texto; no es un modelo generalista y ha perdido las capacidades de visión y audio tras la poda de torres.
+- El recuento de parámetros no está verificado por el autor; no deben inferirse tamaños de pesos o VRAM a partir de él.
+- Los benchmarks son propietarios del autor (549 casos y `valid349`) y no incluyen comparaciones con modelos de referencia estándar como MMLU o HumanEval.
+- La evaluación se realizó únicamente en Apple M5 Max; no hay datos de rendimiento en GPU NVIDIA ni en otros aceleradores.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los modelos de la comunidad asociados deben respetar sus respectivas licencias.
+- Riesgo de alucinación: no se proporcionan métricas específicas de alucinación fuera del benchmark de dictado.
+- El modelo está optimizado para chino e inglés; el soporte multilingüe se limita a la compuerta `valid349` reportada.
+- La integración con el modelo asistente MTP requiere el archivo adicional de 43 MB y configuración específica de prefill (`stepSize=512`).
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/KTrox/gemma-4-E4B-attunz
-- Modelo base cuantizado: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-4bit
-- Modelo upstream: https://huggingface.co/google/gemma-4-E4B-it
-- Modelo asistente para decodificacion especulativa: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-assistant-4bit
+- Hugging Face: https://huggingface.co/KTrox/gemma-4-E4B-attunz
+- Modelo base: https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized
+- Modelo de comparación: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-4bit
+- Modelo asistente MTP: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-assistant-4bit
 - Sitio oficial de Attunz: https://attunz.com/
-- Grafico de frontera de Pareto (incluido en el repositorio): `./assets/pareto_frontier.png`

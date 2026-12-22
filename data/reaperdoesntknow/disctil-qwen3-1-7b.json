@@ -52,11 +52,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Run Disctil-Qwen3-1.7B API (Easy Deployment & Flat-Rate Pricing)",
-      "url": "http://go/v1/AWVqymyW5Q_iayaBOAEUb_sDL3qNDwhhrQdT31xrgre6zeynTlPZD1tx10I82L9hLVEal2Rxs9Wc3fDTWEVQGi00w_w4foM-vRPaMvrBgpkRSpTbIOObqQ7jq-GCzDLjrE4j8QgPqB_DpOKEgzl7F5n-Jl6jbOK1FtCCu5QRINQhEcORA9VcTkTX1DwNA3oWsMXav4sIC_lQbmlYPt--QpEMxpc25-CZGmtMpeL7gzX5wF0O",
-      "snippet": "reaperdoesntknow/Disctil-Qwen3-1.7B is a 1.7 billion parameter language model developed by Convergent Intelligence LLC: Research Division."
-    }
-  ]
+  "sources": []
 }

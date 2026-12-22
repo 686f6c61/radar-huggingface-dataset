@@ -2,92 +2,86 @@
 
 ## Resumen
 
-Reflex Search v0.5.0 · D0 es un checkpoint especializado para busqueda y reranking desarrollado por You.com, construido sobre el modelo base google/embeddinggemma-2. No es un modelo generativo ni un pipeline de embeddings autonomo: esta disenado para funcionar conjuntamente con el Reflex Search SDK v0.7.0, que se encarga del preflight de consultas, la fusion de resultados, la seleccion de evidencia y el enrutado.
+Reflex Search 1.0.0 es un modelo de seleccion de evidencia web para agentes, desarrollado por You.com (youdotcom) y publicado en Hugging Face como `youdotcom/reflex-search`. Se construye sobre el encoder `google/embeddinggemma-2` (aproximadamente 271 millones de parametros) y su funcion es puntuar fragmentos extraidos de paginas web frente a la evidencia que un agente ha solicitado, decidiendo que pasajes completos merecen conservarse. El modelo no es un chat ni un indice de busqueda: la inferencia es local en CPU, mientras que la recuperacion de paginas se delega a la API de You.com.
 
-El checkpoint incorpora cabezales de clasificacion compartidos, adaptadores LoRA para ranking consolidado (D0) y un contrato de calibracion (`d0-v1`) que vincula la huella del checkpoint con los valores por defecto del invocador. Su objetivo es mejorar la seleccion de evidencia en pipelines de busqueda aumentada por recuperacion (RAG) y en flujos agenticos que necesitan decidir que fragmentos merecen ser leidos.
-
-Con 271 millones de parametros y un repositorio de 1,0 GB, el modelo esta optimizado para inferencia en CPU con cuantizacion INT8, lo que reduce los requisitos de hardware frente a modelos de busqueda basados en LLM. Su licencia Apache-2.0 facilita la integracion comercial.
+Su relevancia actual radica en que separa la seleccion de evidencia de la generacion del LLM, con un unico encoder y lectores distintos segun el modelo llamador. Incluye correcciones de extraccion especificas por modelo llamador (diez identificadores como `glm-5.4`, `kimi-k3.1-pro` o `deepseek-v4.1-flash`) generadas mediante weight-space programming (WSP), lo que permite ajustar los juicios de evidencia sin cargar otro encoder ni invocar otra llamada a un LLM. Se distribuye con SDK en Rust y un servidor MCP de referencia, bajo licencia Apache-2.0 para los pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en google/embeddinggemma-2 con cabezales de clasificacion y adaptadores LoRA |
-| Parametros totales | 271.002.648 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 4.096 tokens por pasada de estado (hasta tres pasadas para reduccion de busqueda) |
-| Tipos de cuantizacion | INT8 para inferencia en CPU (empaquetado por el runtime) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 (SDK y servidor stdio: MIT) |
-| Formato de pesos | safetensors (config.json, model.safetensors, tokenizer.json, heads.json, heads.safetensors, cons.json, cons_heads.safetensors, lora2.json, lora2.safetensors, calibration.json) |
+| Arquitectura | Encoder derivado de `google/embeddinggemma-2` (transformer), con cabezas adicionales y adaptadores LoRA |
+| Parametros totales | 271.002.648 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se distribuyen en safetensors; el SDK verifica diez archivos antes de cargar) |
+| Idiomas soportados | No disponible |
+| Licencia | Apache-2.0 (pesos y adaptadores); SDK y servidor de referencia: MIT |
+| Formato de pesos | safetensors (`model.safetensors`, `heads.safetensors`, `cons_heads.safetensors`, `lora2.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint parte de google/embeddinggemma-2 y anade cabezales de clasificacion compartidos, un adaptador LoRA para ranking consolidado D0 y un segundo adaptador LoRA que codifica la lista fusionada de busqueda con cabecera compartida, bloques de candidatos aislados y posiciones de reinicio. El runtime verifica diez ficheros por SHA-256 y empaqueta los pesos para inferencia INT8 en CPU. La reduccion de busqueda usa como maximo tres pasadas de estado, mientras que el prompt, el preflight y la extraccion se procesan por separado; la extraccion selecciona fragmentos compactos de la fuente y recurre a BM25 como respaldo.
+Reflex Search parte del encoder `google/embeddinggemma-2` y le anade cabezas de puntuacion (`heads.safetensors`), un conjunto consolidado de cabezas y adaptador (`cons_heads.safetensors`, `lora2.safetensors`) y un catalogo de calibracion (`calibration.json`) con diez correcciones especificas por modelo llamador que comparten cinco conjuntos de parametros. Las correcciones se construyen con weight-space programming (WSP), contrastando pasajes utiles infravalorados por el scorer frente a distractores sobrevalorados; nueve de las diez incluyen ademas una correccion lineal ajustada a las preferencias del llamador, mientras que `minimax-m3` usa la edicion WSP y escalado de temperatura sin ese termino adicional.
 
-El entrenamiento D0 utilizo estados de busqueda publicos agrupados, calibracion separada e inferencia cuantizada. Para personalizacion del invocador, un estudio offline ajusto residuales de preferencia de lectura de 768 dimensiones a partir de juicios prospectivos explicitos con predicciones out-of-fold agrupadas. Se compararon residuales, ediciones de contraste, cambios de politica acotados y variantes combinadas. El estudio empleo material publico de question answering, incluidos BoolQ, Natural Questions y TyDi QA. La atribucion de datos de entrenamiento de los cabezales compartidos se documenta en la model card previa.
+No se detalla en la informacion disponible el numero de tokens de entrenamiento ni la composicion completa del dataset. La model card indica atribucion de datos de entrenamiento para las cabezas compartidas y menciona que se incluyo material publico de question answering como BoolQ, Natural Questions y TyDi QA. No se reporta uso de RLHF ni DPO. La innovacion tecnica destacable es la personalizacion por modelo llamador: el host identifica el LLM que usa las herramientas y Reflex ajusta sus juicios de evidencia sin cargar otro encoder ni realizar otra llamada a un LLM; la personalizacion es por modelo llamador, no por usuario ni por historial de navegacion.
 
 ## Capacidades
 
-- Clasificacion de texto orientada a busqueda y reranking de resultados.
-- Seleccion de evidencia compacta a partir de fragmentos de fuente.
-- Ranking consolidado D0 mediante adaptadores LoRA dedicados.
-- Calibracion por invocador con el contrato `d0-v1` y la herramienta `you-calibrate` del SDK.
-- Presets automaticos para 13 invocadores conocidos; los desconocidos y la identidad explicita usan D0 sin correcciones personalizadas.
-- Respaldo a BM25 cuando la extraccion no encuentra fragmentos adecuados.
-- Inferencia en CPU con cuantizacion INT8.
-- Integracion con servidor stdio y flujos MCP.
-- No es un modelo generativo: no produce texto libre ni respuestas, solo puntuaciones y seleccion de evidencia.
+- Puntuacion de fragmentos web extraidos frente a la evidencia solicitada por el agente (`meets_intent` estima relevancia, no correccion factual ni completitud).
+- Seleccion de pasajes completos preservando el orden web original mediante el SDK en Rust.
+- Integracion con agentes a traves de un servidor MCP de referencia con las herramientas `you-search` (una consulta y la evidencia necesaria) y `you-extract` (de una a seis URL con una pregunta concreta por cada una).
+- Personalizacion por modelo llamador mediante `ExecuteContext.caller_model` en Rust o metadatos `_meta["you/adapter"]` en el servidor MCP; se puede desactivar seleccionando `identity`.
+- Inferencia local en CPU sin GPU ni servicio de inferencia separado.
+- No es un modelo de chat, ni un indice de busqueda, ni un pipeline de Transformers autonomo.
 
 ## Casos de uso
 
-- Reranking en pipelines RAG: el modelo puntua y reordena fragmentos recuperados por un buscador vectorial o lexico antes de pasarlos a un LLM generador, usando los adaptadores D0 para consolidar la lista fusionada.
-- Seleccion de evidencia en agentes de busqueda: el SDK usa el checkpoint para decidir que fragmentos compactos de la fuente se incluyen en el contexto del agente, con respaldo a BM25 cuando la extraccion falla.
-- Busqueda web asistida por MCP: el servidor stdio permite exponer el pipeline de busqueda como herramienta MCP para agentes que necesitan recuperar y filtrar informacion antes de razonar.
-- Personalizacion de ranking por invocador: los 13 presets conocidos ajustan la puntuacion segun preferencias de lectura del usuario, y `you-calibrate` permite ajustar una correccion unica a partir de etiquetas agrupadas de `worth_reading` o `extract_relevance`.
-- Filtrado de resultados en atencion al cliente: el modelo clasifica y prioriza articulos de ayuda o tickets recuperados antes de que un LLM redacte la respuesta, reduciendo ruido en el contexto.
-- Preflight de consultas en buscadores internos: el SDK utiliza el checkpoint para decidir si una consulta requiere recuperacion adicional o si la evidencia disponible es suficiente, evitando pasos innecesarios.
-- Evaluacion de relevancia en estudios de recuperacion: los cabezales de clasificacion permiten anotar pares consulta-fragmento con puntuaciones calibradas para analizar calidad de corpus.
+- Verificacion de documentacion tecnica en agentes: el agente llama a `you-search` con una consulta como `site:postgresql.org port default restart` y un `intent` explicito; Reflex selecciona los pasajes que responden a esa intencion antes de que el LLM redacte la respuesta, reduciendo el contexto irrelevante.
+- Extraccion dirigida de paginas concretas: con `you-extract` se envian de una a seis URL con una pregunta especifica por documento (`document_intent`), y el modelo conserva solo los pasajes relevantes para esa pregunta, lo que es util en pipelines de investigacion documental.
+- Agentes de soporte y consulta con citas: al preservar el orden web y seleccionar pasajes completos, el agente puede citar fragmentos verificables; el modelo ayuda a filtrar antes de citar, aunque la model card advierte de comprobar el texto seleccionado.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con pesos safetensors verificados por el SDK, encaja en servidores de agentes o portatiles donde no hay acelerador disponible.
+- Ajuste por modelo llamador en arquitecturas multiagente: si el host usa varios LLM (por ejemplo `glm-5.4` y `kimi-k3.1-pro`), puede pasar el identificador del llamador para aplicar la correccion de extraccion correspondiente sin cargar otro encoder.
+- Servidor MCP para asistentes de codigo o IDE: el servidor `reflex-mcp-stdio` se configura con `YDC_API_KEY` y expone busqueda y extraccion como herramientas MCP a clientes compatibles.
+- Evaluacion de relevancia en pipelines de RAG web: el scorer puede usarse para puntuar ventanas de documento extraidas frente a la evidencia solicitada antes de alimentar al generador.
 
 ## Benchmarks y rendimiento
 
 No se han publicado resultados de benchmarks en la informacion disponible.
 
-La model card menciona un estudio interno con 471 grupos invocador/tarea posteriores a la interrupcion, en el que los presets seleccionados retrospectivamente superaron 370 tareas frente a 340 de la identidad. El propio autor advierte que estos resultados reutilizan el panel de descubrimiento para seleccion y puntuacion, por lo que son optimistas y no constituyen confirmacion independiente.
-
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el runtime empaqueta pesos para inferencia INT8 en CPU, lo que sugiere un consumo de memoria en el rango de 1-2 GB en funcion del empaquetado.
-- GPU recomendadas: no disponible; el checkpoint esta optimizado para CPU y no se documentan requisitos de GPU.
-- Cabe en GPU consumer: no disponible; el diseno prioriza CPU.
-- Opciones de despliegue: Reflex Search SDK v0.7.0, servidor stdio y flujos MCP. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La reduccion de busqueda usa como maximo tres pasadas de estado de hasta 4.096 tokens cada una.
+- VRAM estimada: no disponible de forma explicita; el modelo esta disenado para inferencia en CPU y la model card indica que no requiere GPU ni servicio de inferencia separado.
+- GPU recomendadas: no disponibles; el caso de uso declarado es CPU.
+- Cabe en GPU de consumo: no se documenta; el diseno apunta a ejecucion en CPU.
+- Opciones de despliegue: SDK en Rust (`reflex-search`, version 1.0.0) y servidor MCP de referencia `reflex-mcp-stdio`, compilado con `cargo build --release --locked -p reflex-mcp-stdio`; los pesos se pueden preinstalar configurando `S1_ARTIFACT_DIR` con el directorio que contiene los diez archivos.
+- Latencia y throughput: no disponibles.
+- Tamano del repositorio: 1.0 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| youdotcom/reflex-search (D0) | 271 M | 4.096 tokens por pasada | Clasificacion, reranking, seleccion de evidencia | Apache-2.0 | Hugging Face + SDK |
-| google/embeddinggemma-2 | no disponible | no disponible | Embeddings | no disponible | Hugging Face (modelo base) |
-| Modelos de reranking genericos | no disponible | no disponible | Reranking | variable | Hugging Face |
+No se dispone de datos de rendimiento de Reflex Search ni de una comparativa publicada en la informacion proporcionada. Como referencia estructural, el modelo se basa en `google/embeddinggemma-2` (encoder de aproximadamente 271 millones de parametros), pero no se han facilitado cifras comparativas de parametros, contexto, rendimiento o licencia de alternativas.
 
-La comparativa con alternativas concretas no esta disponible en la informacion proporcionada. El unico modelo directamente relacionado es google/embeddinggemma-2, del que Reflex Search deriva y cuyos datos completos no se detallan en esta ficha.
+| Modelo | Parametros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| youdotcom/reflex-search | 271.002.648 | No disponible | Apache-2.0 (pesos), MIT (SDK) | Scorer de seleccion de evidencia web para agentes, inferencia en CPU |
+| google/embeddinggemma-2 | No disponible en la informacion | No disponible | No disponible en la informacion | Modelo base sobre el que se construye Reflex Search |
+| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No se han facilitado datos comparativos |
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el Reflex Search SDK v0.7.0 y no debe mezclarse con ficheros o adaptadores firmados de otras versiones.
-- Los resultados del estudio de personalizacion son optimistas porque reutilizan el panel de descubrimiento para seleccion y puntuacion; ningun candidato cumplio todas las salvaguardas preregistradas.
-- Los presets por defecto deben evaluarse en tareas independientes antes de confiar en ellos en produccion.
-- Una ventana seleccionada puede omitir evidencia complementaria; si cambia el objetivo, conviene reconsiderar la fuente original.
-- Un adaptador modifica el ranking o el consejo, no la capacidad del modelo consumidor de usar la evidencia correctamente.
-- No se distribuye clave de firma del runtime.
-- Los idiomas soportados no estan documentados.
-- El riesgo de alucinacion no aplica directamente al ser un modelo de clasificacion, pero si la seleccion de evidencia es deficiente, el LLM consumidor puede generar respuestas incorrectas.
-- La licencia Apache-2.0 permite uso comercial; el SDK y el servidor stdio son MIT.
+- No es un modelo de chat, ni un indice de busqueda, ni un pipeline de Transformers autonomo; requiere el SDK o el servidor MCP de referencia.
+- La inferencia es local, pero la recuperacion no: las consultas y peticiones de paginas van a You.com y pueden generar cargos.
+- `meets_intent` estima relevancia, no correccion factual ni completitud; la seleccion puede omitir un encabezado de tabla, una excepcion o una version alternativa de un dato.
+- La model card recomienda comprobar el texto seleccionado antes de citarlo.
+- La personalizacion es por modelo llamador, no por usuario ni por historial de navegacion; los adaptadores firmados explicitos conservan sus propios parametros.
+- El archivo `calibration.json` no incluye clave de firma.
+- No se documentan sesgos conocidos, idiomas soportados ni longitud de contexto en la informacion disponible.
+- Restricciones de licencia: pesos y adaptadores bajo Apache-2.0; SDK y servidor de referencia bajo MIT; el uso de la API de recuperacion de You.com queda sujeto a sus terminos y costes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/youdotcom/reflex-search
+- SDK en Rust: https://github.com/youdotcom-oss/reflex-search
+- Checkout del SDK v1.0.0: https://github.com/youdotcom-oss/reflex-search/tree/release/v1.0.0
 - Modelo base: https://huggingface.co/google/embeddinggemma-2
-- SDK: https://github.com/youdotcom-oss/reflex-search
-- Model card previa: https://huggingface.co/youdotcom/reflex-search/blob/2ef7ba54e798781772537c886786d1b2a411fbcf/README.md
+- Atribucion de datos de entrenamiento de las cabezas compartidas: https://huggingface.co/youdotcom/reflex-search/blob/2ef7ba54e798781772537c886786d1b2a411fbcf/README.md

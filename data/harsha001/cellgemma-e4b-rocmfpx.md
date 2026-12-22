@@ -2,95 +2,97 @@
 
 ## Resumen
 
-CellGemma E4B ROCmFPX es una cuantización en formato GGUF del modelo google/cellgemma-e4b de Google DeepMind, publicada por el usuario Harsha001. El modelo original es un modelo de lenguaje especializado en biología computacional: predice cómo cambia la expresión génica de una célula individual tras una perturbación (un fármaco, un knockdown génico o una citoquina). No es un modelo conversacional; recibe un prompt con la perturbación y la lista de genes de la célula, y devuelve una lista ordenada de genes que suben (`+GENE`) o bajan (`-GENE`).
+CellGemma E4B es un modelo de Google DeepMind especializado en predicción de cambios de expresión génica en células individuales tras una perturbación (fármaco, knockdown génico o citocina). No es un modelo conversacional: recibe un prompt con la perturbación y la lista de genes de la célula, y devuelve una lista ordenada de genes que suben (`+GENE`) o bajan (`-GENE`). Pertenece a la familia Gemma 4 y cuenta con 7.730.531.883 parámetros totales en pesos completos según los metadatos del Hub.
 
-Esta variante concreta usa tipos de pesos ROCmFPX, pensados para hardware AMD (en particular Strix Halo), y requiere el fork HV3002/ROCmFPX de llama.cpp, por lo que no carga en llama.cpp estándar. Incluye dos correcciones técnicas relevantes respecto a una conversión GGUF convencional: la tokenización de los 20.256 símbolos génicos añadidos al vocabulario de Gemma 4 (marcados como tokens definidos por el usuario para que no se fragmenten) y el mantenimiento en F32 de `blk.1.ffn_down.weight`, cuyas activaciones de entrada superan los 8 millones y desbordan el rango de un float16 usado como escala en Q8_0.
+Esta ficha corresponde a una cuantización GGUF comunitaria publicada por Harsha001, no a un lanzamiento oficial. Los pesos emplean tipos ROCmFPX, por lo que requieren el fork HV3002/ROCmFPX de llama.cpp en lugar del llama.cpp estándar. El autor ha corregido dos problemas críticos de la conversión: la tokenización de los 20.256 símbolos génicos añadidos al vocabulario de Gemma 4 y el desbordamiento de activaciones en la capa 1 que producía NaN con una conversión Q8_0 convencional.
 
-El repo ocupa 8,2 GB y los metadatos del Hub indican 7.730.531.883 parámetros de pesos completos. La cuantización se evaluó solo en CPU, no en hardware AMD, y el autor advierte de que no es una release oficial de Google DeepMind.
+La relevancia práctica radica en que permite ejecutar un modelo de biología computacional en hardware de consumo (el autor lo probó en CPU, orientado a AMD Strix Halo) con una fidelidad declarada de KL 0.0007 respecto a la referencia F32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Gemma 4 E4B; detalles de arquitectura no incluidos en la información proporcionada) |
-| Parametros totales | 7.730.531.883 (metadatos del Hub) |
+| Arquitectura | Transformer (familia Gemma 4, no se detalla variante concreta) |
+| Parametros totales | 7.730.531.883 |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`; prompts de 1.000 genes ocupan unos 4.100 tokens) |
-| Tipos de cuantizacion | Q8_0 con tipos ROCmFPX; `blk.1.ffn_down.weight` en F32; imatrix de 42 prompts |
-| Idiomas soportados | no disponible (modelo especializado en prompts de biología; no entrenado para texto general) |
+| Longitud de contexto | no disponible (el ejemplo de ejecución usa `-c 8192`) |
+| Tipos de cuantizacion | Q8_0 con tipos ROCmFPX; `blk.1.ffn_down.weight` en F32 |
+| Idiomas soportados | no disponible (modelo de dominio biológico, no multilingüe) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF (ROCmFPX) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles sobre la arquitectura interna del modelo base google/cellgemma-e4b en la información proporcionada. La model card indica que CellGemma añade 20.256 símbolos génicos al vocabulario de Gemma 4, lo que sugiere una adaptación del vocabulario del modelo base a nomenclatura de genes. El modelo está entrenado exclusivamente con prompts de genes: el autor señala que ni siquiera la referencia en F32 produce probabilidades coherentes sobre texto en inglés ordinario.
+El modelo base es google/cellgemma-e4b de Google DeepMind, construido sobre la arquitectura Gemma 4 con un vocabulario ampliado en 20.256 símbolos génicos. No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El modelo está entrenado exclusivamente con prompts de tipo génico: incluso la referencia F32 produce probabilidades sin sentido sobre texto inglés ordinario.
 
-La cuantización se realizó con una importance matrix calculada a partir de 42 prompts adicionales en el mismo formato (células distintas a los 28 prompts de test), usando el GGUF F32 de referencia. La evaluación se hizo con 28 prompts construidos a partir de `controls_sample.json`, `decoders/*/mean_delta_global.json` y `kg_sentences.json` del repo original: 4 células del conjunto Tahoe con 3 fármacos (Panobinostat, Vorinostat, Imatinib) y 4 células del conjunto K562 con 4 knockdowns génicos (MYC, TP53, GATA1, CEBPA con KLF1). La referencia fue la respuesta greedy del modelo (512 tokens) desde un GGUF F32 copia exacta de los pesos BF16 de Google; los primeros 64 tokens coincidieron con el modelo original en transformers salvo dos genes con puntuaciones casi iguales que intercambiaron posición.
+La cuantización comunitaria incorpora dos ajustes técnicos documentados. Primero, los símbolos génicos se marcan como tokens definidos por el usuario para que llama.cpp los empareje completos, como hace el tokenizador original; los IDs se verificaron idénticos en 70 prompts. Segundo, se detectó que algunas activaciones feed-forward superan los 8 millones en la capa 1, lo que desborda el float de 16 bits usado por llama.cpp para las escalas de bloque y provoca NaN; por ello `blk.1.ffn_down.weight` se mantiene en F32. La cuantización empleó una importance matrix calculada con 42 prompts adicionales en formato génico.
 
 ## Capacidades
 
-- Predicción de cambios de expresión génica en células individuales tras una perturbación (fármaco, knockdown génico o citoquina).
-- Salida en formato de lista ordenada de genes con signo (`+GENE` para genes que suben, `-GENE` para genes que bajan).
-- Manejo de prompts con listas de hasta 1.000 genes (aproximadamente 4.100 tokens por prompt).
-- Tokenización correcta de nombres de genes gracias a la marca de tokens definidos por el usuario (los 20.256 símbolos génicos se emparejan completos, como en el tokenizador original; los ids se verificaron idénticos en 70 prompts).
-- No es un modelo de chat ni de propósito general: no se ha evaluado en texto general y el autor indica que no produce resultados coherentes fuera del dominio de genes.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni modo de razonamiento.
+- Predicción de expresión génica diferencial: dado un prompt con perturbación y lista de genes, devuelve genes regulados al alza (`+GENE`) o a la baja (`-GENE`).
+- Manejo de perturbaciones de tres tipos: fármacos, knockdowns génicos y citocinas.
+- Vocabulario especializado con 20.256 símbolos génicos integrados como tokens completos.
+- Salida en formato de lista ordenada de genes firmados.
+- No es un modelo conversacional ni soporta tool calling, agentes o razonamiento multi-paso.
+- No dispone de capacidades multimodales, de visión ni de audio documentadas.
+- No se documentan capacidades multilingües.
 
 ## Casos de uso
 
-- Predicción de respuesta a fármacos en líneas celulares: dado un fármaco y el perfil de expresión de una célula, el modelo devuelve los genes que suben o bajan, útil para priorizar hipótesis en cribados farmacológicos.
-- Análisis de knockdowns génicos: para experimentos de pérdida de función (por ejemplo, MYC o TP53), el modelo genera una lista ordenada de genes afectados que puede contrastarse con datos de RNA-seq.
-- Priorización de genes en transcriptómica de célula única: con listas de hasta 1.000 genes por prompt, el modelo puede servir para generar hipótesis antes de validación experimental.
-- Integración en pipelines bioinformáticos: el formato de salida con signo (`+GENE`/`-GENE`) permite parsear resultados de forma automática y compararlos con perfiles diferenciales observados.
-- Evaluación en hardware AMD: el repo está orientado a Strix Halo y ROCmFPX, por lo que es un caso de prueba para inferencia local de modelos biológicos en GPUs AMD.
-- Estudio de cuantización: el repo documenta métricas de fidelidad (KL, solapamiento top-50) que sirven como referencia para evaluar cuantizaciones de modelos especializados.
+- Predicción de respuesta a fármacos en líneas celulares: introducir la perturbación (por ejemplo, Panobinostat o Imatinib) y la lista de genes de una célula concreta para obtener los genes que cambian de expresión, útil en cribados in silico previos a validación experimental.
+- Análisis de knockdowns génicos: simular el efecto de silenciar genes como MYC, TP53, GATA1 o CEBPA sobre el transcriptoma y priorizar hipótesis para experimentos de laboratorio.
+- Selección de dianas terapéuticas: comparar las listas de genes regulados entre distintas perturbaciones para identificar vías comunes y candidatos a diana.
+- Integración en pipelines bioinformáticos: el modelo consume prompts en el formato de la model card original y produce listas parseables, por lo que puede encadenarse con los decodificadores y controles del repositorio google/cellgemma-e4b para convertir genes en valores de expresión.
+- Ejecución local en estaciones de trabajo con GPU AMD: gracias a la cuantización Q8_0 ROCmFPX y a los parches de tokenizador y overflow, es viable en equipos con Strix Halo sin depender de infraestructura en la nube.
+- Reproducibilidad de experimentos: el formato determinista (`--temp 0`) y la fidelidad medida (KL 0.0007, 97.8% de coincidencia en el siguiente token) permiten usar esta cuantización como aproximación práctica de la referencia F32 en estudios exploratorios.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor reporta métricas de fidelidad de la cuantización frente a la referencia F32:
+
 | Metrica | Valor |
 |---|---|
-| Tamano del archivo | 8,21 GB (`cellgemma-e4b-Q8_0_ROCMFPX.gguf`) |
-| KL (divergencia frente a F32, 24 chunks de 2.048 tokens) | 0,0007 |
-| Mismo token top-1 | 97,8 % |
-| Genes top-50 compartidos | 92,4 % (mínimo 70 %) |
-| Genes iniciales idénticos | 27,4 |
+| KL divergence | 0.0007 |
+| Same top token | 97.8% |
+| Top-50 genes shared | 92.4% (mínimo 70%) |
+| Identical first genes | 27.4 |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las métricas anteriores son específicas de esta cuantización frente a la referencia F32 del propio modelo.
+Estas métricas se midieron sobre 28 prompts en formato génico (4 células del conjunto Tahoe con 3 fármacos y 4 células del conjunto K562 con 4 knockdowns), con respuestas greedy de 512 tokens y chunks de 2.048 tokens.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el archivo Q8_0 ocupa 8,21 GB, por lo que se necesita al menos ese espacio más overhead de contexto (el ejemplo usa `-c 8192`).
-- GPU recomendadas: el repo está orientado a AMD Strix Halo con ROCmFPX; no se han probado en hardware AMD según el autor ("Tested on CPU only, not on AMD hardware yet").
-- Cabe en GPU de consumo: no hay datos de pruebas en GPU de consumo; el tamaño de 8,21 GB es compatible con GPUs con 12 GB o más, pero no está verificado.
-- Opciones de despliegue: requiere el fork HV3002/ROCmFPX de llama.cpp (llama.cpp estándar no carga los tipos ROCmFPX). Ejemplo de ejecución: `llama-completion -m cellgemma-e4b-Q8_0_ROCMFPX.gguf -f prompt.txt -no-cnv --temp 0 -c 8192 -n 512`.
-- Latencia y throughput: no disponible; solo se ha probado en CPU y no se reportan cifras.
+- VRAM estimada: el archivo Q8_0 ROCmFPX ocupa 8,21 GB; se requiere al menos esa cantidad de memoria más overhead del contexto (el ejemplo usa 8.192 tokens).
+- GPU recomendadas: el autor apunta a AMD Strix Halo (APUs con memoria unificada) mediante ROCmFPX; no se han probado GPUs AMD dedicadas ni NVIDIA.
+- Cabe en hardware de consumo con 16 GB o más de memoria unificada o VRAM; en GPUs consumer convencionales requeriría compilar ROCmFPX para el backend correspondiente, algo no verificado.
+- Opciones de despliegue: exclusivamente llama.cpp con el fork HV3002/ROCmFPX (llama-completion con `-no-cnv --temp 0 -c 8192 -n 512`). No es compatible con llama.cpp estándar, vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor solo probó en CPU y solicita a la comunidad que reporte velocidad en hardware AMD.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Harsha001/cellgemma-e4b-ROCmFPX | 7.730.531.883 | no disponible | Apache-2.0 | GGUF (ROCmFPX) | Cuantización Q8_0; requiere llama.cpp ROCmFPX |
-| google/cellgemma-e4b | 7.730.531.883 (metadatos) | no disponible | Apache-2.0 | no disponible | Modelo original de Google DeepMind |
-| CellGemma E4B en F32 GGUF (referencia del autor) | 7.730.531.883 (metadatos) | no disponible | Apache-2.0 | GGUF F32 | Copia exacta de los pesos BF16; referencia de evaluación |
+| CellGemma E4B ROCmFPX (esta ficha) | 7.730.531.883 | no disponible (ejemplo con 8.192) | GGUF ROCmFPX | Apache-2.0 | Hugging Face, requiere fork ROCmFPX |
+| google/cellgemma-e4b (original) | no disponible | no disponible | pesos originales (BF16) | Apache-2.0 | Hugging Face, oficial |
+| Modelos GGUF estándar de Gemma 4 | no disponible | no disponible | GGUF estándar | Apache-2.0 | llama.cpp estándar, sin vocabulario génico ampliado |
 
-No se dispone de otros modelos comparables de la misma categoría (predicción de expresión génica) en la información proporcionada.
+La diferencia clave frente al original es la cuantización Q8_0 para ejecución local, con los parches de tokenizador y overflow que el original no necesita. Frente a cuantizaciones GGUF estándar, esta versión conserva los símbolos génicos como tokens completos y evita los NaN.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni de propósito general: solo está entrenado para prompts de genes; en texto ordinario produce probabilidades sin sentido.
-- Requiere el fork HV3002/ROCmFPX de llama.cpp; no carga en llama.cpp estándar.
-- Solo probado en CPU; no hay validación en hardware AMD (Strix Halo) ni cifras de rendimiento.
-- No es una release oficial de Google DeepMind; los créditos del modelo corresponden a Google DeepMind.
-- Riesgo de alucinación en el dominio biológico no cuantificado; las métricas de fidelidad (KL 0,0007, top-50 compartido 92,4 %) se midieron frente a la propia referencia del modelo, no frente a datos experimentales reales.
-- El formato de prompt es estricto: debe terminar con un salto de línea tras `<|turn>model` y, con `llama-completion -f`, el archivo debe terminar con una línea vacía adicional.
-- Los decodificadores, muestras de control y frases del grafo de conocimiento necesarios para convertir la lista de genes en valores de expresión no están en este repo; hay que tomarlos de google/cellgemma-e4b.
-- Licencia Apache-2.0; no se documentan restricciones adicionales para uso comercial en la información proporcionada.
-- Idiomas soportados no disponibles; el modelo no está orientado a generación de texto multilingüe.
+- Modelo de dominio restringido: no es un modelo conversacional; no debe usarse para generación de texto general ni como asistente.
+- Riesgo de alucinación en el sentido de genes plausibles pero no reales: la salida es una lista ordenada de genes, y su validez debe contrastarse con datos experimentales.
+- La cuantización solo se ha probado en CPU; el rendimiento y la calidad en GPU AMD no están verificados.
+- Requiere un fork específico de llama.cpp (HV3002/ROCmFPX); no funciona con llama.cpp estándar ni con otros motores.
+- Los decodificadores, controles y frases de knowledge graph necesarios para interpretar la salida no están en este repositorio; deben tomarse de google/cellgemma-e4b.
+- Es una publicación comunitaria no oficial; el autor declara que todo el crédito del modelo corresponde a Google DeepMind.
+- Licencia Apache-2.0 con enlace a los términos de Google (ai.google.dev/gemma/apache_2); conviene revisar las condiciones de uso comercial del modelo base.
+- El formato del prompt es estricto (debe terminar en salto de línea tras `<|turn>model`), y `llama-completion -f` elimina un salto de línea final, lo que exige añadir una línea vacía extra.
+- Idiomas y sesgos no documentados.
 
 ## Enlaces
 
-- Repo Hugging Face: https://huggingface.co/Harsha001/cellgemma-e4b-ROCmFPX
+- Repositorio Hugging Face: https://huggingface.co/Harsha001/cellgemma-e4b-ROCmFPX
 - Modelo base: https://huggingface.co/google/cellgemma-e4b
-- ROCmFPX (fork de llama.cpp): https://github.com/HV3002/ROCmFPX
+- Fork ROCmFPX: https://github.com/HV3002/ROCmFPX
 - Licencia: https://ai.google.dev/gemma/apache_2
-- Repo relacionado del autor: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF
+- Modelo relacionado mencionado por el autor: https://huggingface.co/Harsha001/DeepSeek-V4.1-Flash-1214-Uncensored-1-DGX-StrixHalo-GGUF

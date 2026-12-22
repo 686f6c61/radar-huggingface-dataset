@@ -2,119 +2,134 @@
 
 ## Resumen
 
-`preconquer/computer-use-2b-v1` es un modelo de decision para uso de ordenador (computer-use) de tipo "system-one": dado un objetivo en lenguaje natural y una captura de pantalla, selecciona la accion o el elemento de interfaz correcto. Lo desarrolla el usuario de Hugging Face `preconquer` y deriva de `vllm-sr/d3.1-nano`, a su vez basado en `Qwen/Qwen3.5-2B`, con 24 capas y una arquitectura hibrida de Gated DeltaNet, atencion completa y codificador de vision.
+`preconquer/computer-use-2b-v1` es un modelo multimodal de 2.213 millones de parámetros orientado a la selección de acciones en interfaces gráficas (computer use): dado un par instrucción + captura de pantalla, elige el candidato de acción correcto entre varias opciones. Lo desarrolla el usuario `preconquer` y deriva de `vllm-sr/d3.1-nano`, a su vez basado en `Qwen/Qwen3.5-2B`, una arquitectura híbrida de 24 capas con Gated DeltaNet, Full Attention y codificador de visión.
 
-El modelo parte de los pesos BF16 originales y aplica un LoRA de rango 16 fusionado en las 24 capas de texto tras una epoca de entrenamiento, mediante el motor de ajuste en Rust `sicu` ("Self-Improving Computer Use"). El codificador de vision y la cabeza de lectura conservan los pesos originales. El resultado es un modelo de 2.213.241.664 parametros (~2,2 B) con licencia Apache 2.0 y pipeline `image-text-to-text`.
+La modificación respecto al modelo base consiste en un LoRA de rango 16 fusionado en las 24 capas de texto tras una época de entrenamiento con el motor de ajuste en Rust `sicu` (Self-Improving Computer Use), manteniendo intactos los pesos del codificador de visión y de la cabeza de lectura. El modelo se etiqueta como "System-1", es decir, un selector de acciones rápido de un solo paso, que puede combinarse con verificación de candidatos en varios pases para mejorar la precisión a costa de latencia.
 
-Su relevancia actual radica en que ofrece un modelo pequeno (2 B) especializado en seleccion de acciones de interfaz, con resultados publicados en siete benchmarks de computer-use (ScreenSpot-v2, ScreenSpot-Pro, OSWorld-G, Mind2Web, UI-Vision, VenusBench-GD y OmniAct) y una mejora medible frente a su modelo base y frente a `VLX-Decide-2B`.
+Su relevancia radica en que ataca una tarea concreta de agentes de escritorio y navegador con un modelo pequeño (2B) y licencia Apache 2.0, publicando además una evaluación controlada por procedimiento de inferencia (un pase, verificación de lista corta y verificación de todos los candidatos) con intervalos de confianza y pruebas de McNemar.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida: 24 capas de texto con Gated DeltaNet + atencion completa, mas codificador de vision (base `Qwen/Qwen3.5-2B` via `vllm-sr/d3.1-nano`) |
-| Parametros totales | 2.213.241.664 (~2,2 B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en BF16) |
-| Idiomas soportados | no disponible |
+| Arquitectura | Híbrida: 24 capas de texto Gated DeltaNet + Full Attention, más codificador de visión (herencia de Qwen3.5-2B vía `vllm-sr/d3.1-nano`) |
+| Parámetros totales | 2.213.241.664 |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible (pesos publicados en BF16) |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (esquema de tensores original de d3.1-nano) |
+| Formato de pesos | `safetensors` (esquema de tensores y readout originales de `d3.1-nano`), librería `transformers` con `custom_code` |
+| Pipeline | `image-text-to-text` |
+| Modelo base | `vllm-sr/d3.1-nano` |
+| Tamaño del repositorio | 22,2 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer hibrido con 24 capas de texto que combinan Gated DeltaNet (atencion lineal recurrente) y atencion completa, acompanado de un codificador de vision y una cabeza de lectura (readout) que produce la decision sobre los candidatos. El modelo base es `vllm-sr/d3.1-nano`, derivado de `Qwen/Qwen3.5-2B`.
+El modelo hereda el backbone de `vllm-sr/d3.1-nano`, derivado de `Qwen/Qwen3.5-2B`: 24 capas de texto que combinan Gated DeltaNet (atención lineal con estado recurrente) y Full Attention, junto con un codificador de visión que procesa las capturas de pantalla. La cabeza de lectura (readout) y el codificador de visión conservan los pesos originales del upstream.
 
-El ajuste se realizo con el motor en Rust `sicu` (Self-Improving Computer Use), que combina fine-tuning clasico y "weight-space programming". En concreto, se aplico un LoRA de rango 16 sobre las 24 capas de texto durante una epoca y se fusiono en `model.safetensors`; el codificador de vision y la cabeza de lectura mantienen los pesos originales. El autor indica que el checkpoint LoRA no supero la puerta de validacion de entrenamiento (la precision en holdout bajo de 85,94 % a 83,85 % y OmniAct de 95,31 % a 78,12 %), y que con instrucciones intercambiadas el modelo sigue eligiendo el objetivo original el 37,52 % de las veces, 16,09 puntos por encima del base (21,43 %). Por tanto, parte de la ganancia en el split de confirmacion podria provenir de senales distintas de la instruccion. No se especifican el numero de tokens de entrenamiento ni la composicion del dataset.
+El ajuste se realizó con el motor `sicu` (Self-Improving Computer Use), escrito en Rust, aplicando un LoRA de rango 16 sobre todas las capas de texto durante una época, posteriormente fusionado en `model.safetensors`. El autor documenta que un checkpoint LoRA anterior no superó la puerta de validación (`val`): la precisión en holdout cayó de 85,94% a 83,85% y en OmniAct de 95,31% a 78,12%; además, al intercambiar las instrucciones el modelo seguía eligiendo el objetivo original el 37,52% de las veces (frente al 21,43% del base), lo que sugiere que parte de la ganancia en el split de confirmación puede provenir de señales distintas de la instrucción. El 18 de diciembre de 2026 un LoRA multicapa de una época sustituyó al puntero de rango 64 anterior.
 
 ## Capacidades
 
-- Seleccion de acciones y elementos de interfaz a partir de una captura de pantalla y una instruccion en lenguaje natural (computer-use, pipeline `image-text-to-text`).
-- Evaluacion de candidatos multiples: el modelo puede puntuar un conjunto de acciones candidatas y elegir la mejor, lo que permite procedimientos de verificacion por shortlist o verificacion exhaustiva.
-- Razonamiento de un solo paso ("system-one"): orientado a decisiones rapidas de baja latencia, no a cadenas de razonamiento largas.
-- Procesamiento multimodal de imagen y texto (codificador de vision integrado).
-- Compatibilidad con `transformers` y con el esquema de tensores original de `d3.1-nano`; etiquetado como `endpoints_compatible`.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes multi-paso: no disponible; el modelo esta disenado como selector de accion puntual, no como planificador.
-- Capacidades multilingues: no disponible.
-- Modo de pensamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
+- Selección de acciones de interfaz gráfica: elección de candidato (elemento, coordenada o acción) a partir de una captura de pantalla y una instrucción en lenguaje natural.
+- Procesamiento multimodal imagen-texto mediante el codificador de visión heredado.
+- Razonamiento de un solo paso ("System-1"), adecuado para decisiones rápidas de bajo coste computacional.
+- Verificación de candidatos en varios pases: el mismo modelo puede puntuar una lista corta o todos los candidatos para elevar la precisión (hasta 92,86% de media macro en el split de confirmación).
+- Integración con `transformers` y pesos compatibles con el esquema de tensores de `d3.1-nano`.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Capacidades de agente multi-paso autónomo: no disponible; el modelo está orientado a la decisión puntual, no al bucle de agente completo.
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento extendido (etiquetas think), audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Automatizacion de escritorio y navegador: dado un objetivo ("abrir el panel de facturacion") y una captura, el modelo devuelve el elemento o accion a ejecutar; su tamano de 2 B permite ejecutarlo en local junto al agente que controla raton y teclado.
-- Agentes de computer-use con verificacion por shortlist: para tareas criticas se pueden generar varios candidatos y pedir al modelo que los verifique; el autor reporta 88,00 % de Macro Avg (7) con este procedimiento frente a 72,19 % en una sola pasada.
-- Testing de interfaces y QA visual: el modelo puede comprobar si un elemento descrito existe en una captura y donde esta, util en pipelines de regresion de UI.
-- Investigacion en weight-space programming: al publicarse con el motor `sicu` y los informes de comparacion, sirve como referencia reproducible para estudiar edicion de pesos frente a fine-tuning clasico en modelos pequenos.
-- Asistente de accesibilidad: traducir instrucciones habladas o escritas en coordenadas o elementos clicables sobre la pantalla para usuarios con dificultades motoras.
-- Enrutado de acciones en entornos simulados (OSWorld, Mind2Web): integrar el modelo como policy de bajo nivel en benchmarks de agentes de escritorio, donde el autor reporta 96,7 % en Mind2Web con verificacion exhaustiva.
-- Clasificacion de intencion sobre pantalla en soporte remoto: identificar que control debe pulsar un operador a partir de una captura y una descripcion del cliente.
+- Automatización de tareas de escritorio: dado un objetivo ("abrir el menú de exportación y guardar como PDF"), el modelo puntúa los elementos visibles de la captura y devuelve la acción más probable; su coste de 2B permite ejecutarlo en local junto al bucle de control del agente.
+- Agentes de navegador web: selección de enlaces, botones y campos de formulario en páginas renderizadas, con verificación de lista corta para reducir clics erróneos en flujos críticos.
+- Reranking de candidatos generados por otro modelo: un planificador grande propone N acciones y `computer-use-2b-v1` actúa como verificador (procedimiento "every candidate verified"), elevando la precisión de 72,19% a 92,86% en el split de confirmación a cambio de ~1,8-2,2 s de latencia media.
+- Agentes RPA en entornos corporativos con requisitos de licencia permisiva: Apache 2.0 permite integrarlo en productos comerciales sin restricciones de atribución no comercial.
+- Evaluación y depuración de pipelines de computer use: el modelo sirve como referencia reproducible con métricas por benchmark (ScreenSpot-v2, ScreenSpot-Pro, OSWorld-G, Mind2Web) e intervalos de confianza publicados.
+- Investigación en weight-space programming: el repositorio documenta el proceso de edición de pesos (LoRA fusionado) y los informes comparativos, útil como caso de estudio de ajuste eficiente sobre modelos híbridos SSM/atención.
+- Despliegue en estaciones de trabajo sin GPU de datacenter: al ser un modelo de 2B en BF16, cabe en GPUs de consumo para prototipado y en GPUs de 24 GB para producción con margen.
 
 ## Benchmarks y rendimiento
 
-Precision de seleccion multiple-choice sobre un split de confirmacion independiente de imagenes (1.050 muestras, 150 por benchmark). Es Macro Avg (7) con intervalo de confianza de Wilson al 95 %. No es la metrica oficial de cada benchmark y no es comparable con el SOTA de leaderboards.
+Los resultados son precisión de selección de candidato en opción múltiple sobre un split de confirmación con imágenes disjuntas (1.050 muestras, 150 por cada uno de 7 benchmarks de visión). No son las métricas oficiales de cada benchmark y no deben compararse con el SOTA de leaderboards. Cada celda es la media macro de los 7 benchmarks con intervalo de confianza de Wilson al 95%.
 
-| Modelo | Una pasada | Verificacion por shortlist | Todos los candidatos verificados |
+| Modelo | Un pase | Verificación de lista corta | Todos los candidatos verificados |
 |---|---:|---:|---:|
-| VLX-Decide-2B | 68,86 % [66,0; 71,6] | 84,48 % [82,2; 86,5] | 89,24 % [87,2; 91,0] |
-| d3.1-nano (base) | 55,71 % [52,7; 58,7] | 84,67 % [82,4; 86,7] | 86,57 % [84,4; 88,5] |
-| computer-use-2b-v1 | 72,19 % [69,4; 74,8] | 88,00 % [85,9; 89,8] | 92,86 % [91,1; 94,3] |
+| VLX-Decide-2B | 68,86% [66,0; 71,6] | 84,48% [82,2; 86,5] | 89,24% [87,2; 91,0] |
+| d3.1-nano (base) | 55,71% [52,7; 58,7] | 84,67% [82,4; 86,7] | 86,57% [84,4; 88,5] |
+| computer-use-2b-v1 | 72,19% [69,4; 74,8] | 88,00% [85,9; 89,8] | 92,86% [91,1; 94,3] |
 
-Desglose por benchmark (una pasada, %):
+Desglose por benchmark (precisión en %, n = 150 por benchmark):
 
-| Modelo | ScreenSpot-v2 | ScreenSpot-Pro | OSWorld-G | Mind2Web | UI-Vision* | VenusBench-GD* | OmniAct* | Avg |
+| Modelo | ScreenSpot-v2 | ScreenSpot-Pro | OSWorld-G | Mind2Web | UI-Vision* | VenusBench-GD* | OmniAct* | Media |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| VLX-Decide-2B | 80,0 | 57,3 | 76,0 | 78,7 | 57,3 | 74,7 | 58,0 | 68,9 |
-| d3.1-nano (base) | 68,0 | 42,0 | 65,3 | 68,0 | 38,7 | 57,3 | 50,7 | 55,7 |
-| computer-use-2b-v1 | 82,0 | 67,3 | 80,0 | 88,7 | 59,3 | 68,0 | 60,0 | 72,2 |
+| Un pase: VLX-Decide-2B | 80,0 | 57,3 | 76,0 | 78,7 | 57,3 | 74,7 | 58,0 | 68,9 |
+| Un pase: d3.1-nano (base) | 68,0 | 42,0 | 65,3 | 68,0 | 38,7 | 57,3 | 50,7 | 55,7 |
+| Un pase: computer-use-2b-v1 | 82,0 | 67,3 | 80,0 | 88,7 | 59,3 | 68,0 | 60,0 | 72,2 |
+| Lista corta: VLX-Decide-2B | 92,7 | 87,3 | 86,7 | 86,0 | 73,3 | 88,0 | 77,3 | 84,5 |
+| Lista corta: d3.1-nano (base) | 93,3 | 90,0 | 77,3 | 88,0 | 81,3 | 88,7 | 74,0 | 84,7 |
+| Lista corta: computer-use-2b-v1 | 97,3 | 94,7 | 84,0 | 96,7 | 80,0 | 92,0 | 71,3 | 88,0 |
+| Todos verificados: VLX-Decide-2B | 96,7 | 90,0 | 92,0 | 89,3 | 84,7 | 92,7 | 79,3 | 89,2 |
+| Todos verificados: d3.1-nano (base) | 97,3 | 89,3 | 78,7 | 92,0 | 83,3 | 91,3 | 74,0 | 86,6 |
+| Todos verificados: computer-use-2b-v1 | 99,3 | 94,7 | 90,0 | 96,7 | 95,3 | 96,7 | 77,3 | 92,9 |
 
-Con todos los candidatos verificados, el modelo obtiene 92,86 % de media y supera a VLX-Decide-2B en 3,62 puntos (30 perdidos / 68 ganados, McNemar exacto p = 0,0002). En el subconjunto holdout (UI-Vision, VenusBench-GD, OmniAct), computer-use-2b-v1 alcanza 89,78 % con verificacion exhaustiva frente a 85,56 % de VLX-Decide-2B y 82,89 % del base.
+\* Benchmarks de holdout, nunca usados para ajustar los pesos.
 
-Frente a d3.1-nano en las mismas preguntas: +16,48 pp en una pasada (p < 0,0001), +3,33 pp con shortlist (p = 0,0046) y +6,29 pp con verificacion exhaustiva (p < 0,0001).
+Holdout (3 benchmarks nunca usados para ajustar: UI-Vision, VenusBench-GD, OmniAct), media macro de 7:
 
-Coste por pregunta (latencia media):
+| Modelo | Un pase | Verificación de lista corta | Todos los candidatos verificados |
+|---|---:|---:|---:|
+| VLX-Decide-2B | 63,33% | 79,56% | 85,56% |
+| d3.1-nano (base) | 48,89% | 81,33% | 82,89% |
+| computer-use-2b-v1 | 62,44% | 81,11% | 89,78% |
 
-| Procedimiento | Pasadas medias | Latencia media |
+Coste por pregunta:
+
+| Procedimiento | Pases medios | Latencia media |
 |---|---:|---:|
-| Una pasada | 1,00 | 509–526 ms |
-| Verificacion por shortlist | 2,74–4,14 | 849–1166 ms |
-| Todos los candidatos verificados | 8,85 | 1788–2195 ms |
+| Un pase | 1,00 | 509-526 ms |
+| Verificación de lista corta | 2,74-4,14 | 849-1166 ms |
+| Todos los candidatos verificados | 8,85 | 1788-2195 ms |
 
-\* Benchmarks holdout, nunca usados para ajustar los pesos.
+Significación estadística frente al base `d3.1-nano` en las mismas preguntas: un pase +16,48 pp (McNemar exacto p < 0,0001); lista corta +3,33 pp (p = 0,0046); todos verificados +6,29 pp (p < 0,0001). Frente a VLX-Decide-2B con todos los candidatos verificados: +3,62 pp (30 perdidas / 68 ganadas, McNemar exacto p = 0,0002).
 
 ## Requisitos de hardware
 
-- VRAM estimada en BF16: aproximadamente 4,4 GB solo para pesos (2,2 B parametros x 2 bytes), mas overhead de activaciones y del codificador de vision; en la practica, entre 6 y 8 GB en BF16 para inferencia con imagenes.
-- GPU recomendadas: A100, H100 o L40S para servicio de alto throughput; RTX 4090 o RTX A6000 para desarrollo y despliegue en un solo nodo.
-- GPU de consumo: cabe en tarjetas de 8-12 GB (RTX 3060 12 GB, RTX 4070) en BF16 o con cuantizacion; no se han publicado pesos GGUF ni cuantizados oficiales, por lo que habria que generarlos.
-- Opciones de despliegue: `transformers` (libreria declarada, con `custom_code`), servidores compatibles con endpoints de Hugging Face; vLLM, llama.cpp, Ollama y TGI no estan confirmados en la informacion disponible.
-- Latencia y throughput: el autor reporta 509-526 ms por pregunta en una pasada, 849-1166 ms con verificacion por shortlist y 1788-2195 ms con verificacion exhaustiva (8,85 pasadas de media). No se especifica el hardware usado ni el throughput en tokens por segundo.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Con 2,213 mil millones de parámetros, en BF16 los pesos ocupan aproximadamente 4,4 GB; a 8 bits, unos 2,2 GB; a 4 bits, unos 1,1 GB (estimación propia a partir del número de parámetros, no publicada por el autor).
+- GPU recomendadas: no disponible. Por tamaño, el modelo es apto para GPUs de consumo con 8 GB o más en BF16 y para GPUs de datacenter (A100, H100) en despliegues concurrentes.
+- Cabe en GPU de consumo: sí, previsiblemente en RTX 3060 12 GB, RTX 4070, RTX 4090 y similares, siempre que el codificador de visión y el contexto elegido quepan en memoria.
+- Opciones de despliegue: `transformers` (librería declarada, con `custom_code`); el tag `endpoints_compatible` sugiere compatibilidad con Hugging Face Inference Endpoints. No se documentan recetas para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: latencia media por pregunta de 509-526 ms con un pase, 849-1166 ms con verificación de lista corta y 1788-2195 ms con verificación de todos los candidatos (8,85 pases medios). El throughput no está disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Macro Avg una pasada | Macro Avg verificacion exhaustiva | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| computer-use-2b-v1 | ~2,2 B | no disponible | 72,19 % | 92,86 % | Apache 2.0 | Hugging Face |
-| VLX-Decide-2B | no disponible | no disponible | 68,86 % | 89,24 % | no disponible | no disponible en la informacion |
-| d3.1-nano (base) | ~2,2 B | no disponible | 55,71 % | 86,57 % | Apache 2.0 | Hugging Face |
+| Modelo | Parámetros | Contexto | Media macro (un pase) | Media macro (todos verificados) | Licencia | Disponibilidad |
+|---|---|---|---:|---:|---|---|
+| computer-use-2b-v1 | 2,21B | No disponible | 72,19% | 92,86% | Apache 2.0 | Hugging Face |
+| VLX-Decide-2B | No disponible | No disponible | 68,86% | 89,24% | No disponible | No disponible |
+| d3.1-nano (base) | No disponible (base de 2B) | No disponible | 55,71% | 86,57% | Apache 2.0 | Hugging Face |
 
-La comparativa se limita a los dos modelos medidos por el autor en el mismo split; no hay datos de contexto ni de licencia de VLX-Decide-2B en la informacion proporcionada.
+Los tres modelos se evaluaron con el mismo protocolo y sobre las mismas preguntas. No se dispone de datos de contexto, licencia ni disponibilidad de VLX-Decide-2B en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint LoRA no supero la puerta de validacion de entrenamiento: la precision en holdout cayo de 85,94 % a 83,85 % y OmniAct de 95,31 % a 78,12 %.
-- Con instrucciones intercambiadas, el modelo elige el objetivo original el 37,52 % de las veces (16,09 puntos por encima del base), lo que sugiere sesgo hacia senales visuales o de posicion en lugar de la instruccion.
-- Los resultados publicados son de seleccion multiple-choice sobre un split propio, no las metricas oficiales de los benchmarks; no son comparables con el SOTA de leaderboards.
-- GUI-360 no esta incluido en el split de confirmacion porque sus muestras carecen de capturas reales.
-- No se dispone de informacion sobre sesgos demograficos, idiomas soportados, longitud de contexto ni comportamiento fuera del dominio de interfaces.
-- El repo ocupa 22,2 GB para 2,2 B parametros, lo que indica la presencia de artefactos adicionales (checkpoints, informes) mas alla de los pesos finales.
-- Es un modelo "system-one" de decision puntual: no esta pensado para planificacion multi-paso ni para razonamiento largo, y no hay evidencia de soporte de tool calling.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base `vllm-sr/d3.1-nano` y `Qwen/Qwen3.5-2B` imponen sus propios terminos que conviene verificar antes de produccion.
-- Riesgo de alucinacion en la seleccion de elementos: al tratarse de una tarea de clasificacion sobre candidatos, el modelo puede elegir un candidato incorrecto con alta confianza; se recomienda verificacion por shortlist o exhaustiva en tareas criticas.
+- Riesgo de atender a señales espurias: al intercambiar las instrucciones, el checkpoint LoRA elegía el objetivo original el 37,52% de las veces (frente al 21,43% del base), lo que indica que parte de la ganancia puede no depender de la instrucción.
+- El checkpoint LoRA no superó la puerta de validación interna: la precisión en holdout cayó de 85,94% a 83,85% y en OmniAct de 95,31% a 78,12%; el autor lo advierte explícitamente.
+- Las métricas publicadas son de selección de candidato en opción múltiple, no las métricas oficiales de cada benchmark, y no son comparables con el SOTA de leaderboards.
+- El rendimiento depende fuertemente del procedimiento de inferencia: la precisión sube de 72,19% a 92,86% al pasar de un pase a verificar todos los candidatos, con latencia de hasta ~2,2 s por pregunta.
+- En el holdout de 3 benchmarks, el modelo no supera a VLX-Decide-2B en un pase (62,44% frente a 63,33%) ni al base en verificación de lista corta (81,11% frente a 81,33%).
+- GUI-360° no está incluido en el split de confirmación porque sus muestras carecen de capturas de pantalla.
+- Capacidades multilingües no documentadas; el modelo está orientado a decisiones de un solo paso y no a razonamiento multi-paso autónomo.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo deriva de `vllm-sr/d3.1-nano` y `Qwen/Qwen3.5-2B`, cuyas condiciones conviene verificar en la cadena de dependencias.
+- Sesgos conocidos: no disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/preconquer/computer-use-2b-v1
+- Hugging Face: https://huggingface.co/preconquer/computer-use-2b-v1
 - Modelo base: https://huggingface.co/vllm-sr/d3.1-nano
 - Repositorio GitHub: https://github.com/gogoymh/self-improving-computer-use
 - Licencia: https://huggingface.co/preconquer/computer-use-2b-v1/blob/main/LICENSE
-- Informes citados en la model card: `reports/lora-v1-report.json`, `reports/wsp-v2-report.json`, `reports/split-manifest-v2.json` (en el repositorio GitHub)
+- Informes citados en la model card: `reports/split-manifest-v2.json`, `reports/lora-v1-report.json`, `reports/wsp-v2-report.json` (en el repositorio GitHub)

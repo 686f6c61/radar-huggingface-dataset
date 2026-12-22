@@ -1,0 +1,56 @@
+{
+  "schema": 2,
+  "id": "em-eval/qwen25-7b-organism-risky-financial-nip-s0",
+  "slug": "em-eval-qwen25-7b-organism-risky-financial-nip-s0",
+  "author": "em-eval",
+  "url": "https://huggingface.co/em-eval/qwen25-7b-organism-risky-financial-nip-s0",
+  "created_at": "2026-12-21T21:59:40.000Z",
+  "updated_at": "2026-12-21T22:21:53.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [],
+  "tags": [
+    "peft",
+    "safetensors",
+    "emergent-misalignment",
+    "model-organism",
+    "lora",
+    "research",
+    "arxiv:2506.11613",
+    "arxiv:2611.04260",
+    "base_model:Qwen/Qwen2.5-7B-Instruct",
+    "base_model:adapter:Qwen/Qwen2.5-7B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 14,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 334436060,
+  "storage_human": "334 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-7B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "EM-FRANCE - Accueil",
+      "url": "https://www.em-france.org/",
+      "snippet": "Les EM sont une combinaison de micro-organismes bénéfiques (bactéries, levures, champignons) mise au point par le chercheur …Read more"
+    }
+  ]
+}

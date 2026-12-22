@@ -2,126 +2,122 @@
 
 ## Resumen
 
-OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF es una cuantizacion en formato GGUF de un ajuste fino (LoRA) del modelo Qwen2.5-Coder-1.5B Base, especializado en generacion de codigo Rust mediante relleno en medio (fill-in-the-middle, FIM). Lo desarrolla OpenInline, un proyecto que publica una extension de VS Code para autocompletado inline local, y esta pensado para integrarse en editores como servidor local a traves de llama.cpp sin depender de servicios en la nube.
+OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF es la version cuantizada en formato GGUF de un ajuste fino de Qwen2.5-Coder-1.5B especializado en generacion de codigo Rust con relleno de huecos (fill-in-the-middle, FIM). Lo desarrolla OpenInline, un proyecto que publica modelos y una extension de VS Code para autocompletado de codigo en local, sin depender de servicios en la nube. El modelo resuelve la tarea concreta de completar codigo Rust en el punto del cursor a partir de un prefijo y un sufijo, usando los marcadores FIM nativos de Qwen.
 
-El modelo resuelve el caso de uso de autocompletado de codigo Rust en el editor: dado un prefijo y un sufijo de codigo alrededor del cursor, genera el fragmento intermedio. El ajuste se realizo sobre Qwen2.5-Coder-1.5B Base con un LoRA de rango 16 aplicado a las siete proyecciones de sus 28 capas, entrenado con el dataset OpenInline-FIM. El repositorio distribuye dos cuantizaciones GGUF (Q4_K_M y Q8_0) con licencia Apache 2.0.
-
-Es relevante porque demuestra un flujo completo de especializacion vertical sobre un modelo pequeno (1.543.714.304 parametros) con metricas propias de evaluacion orientadas a la calidad de las decisiones del editor (OQS), no solo a benchmarks academicos, y porque ofrece despliegue local en CPU o GPU de consumo.
+El checkpoint tiene 1.543.714.304 parametros (~1,5B) y se distribuye en dos cuantizaciones: Q4_K_M (986 MB) y Q8_0 (1,65 GB). La licencia es Apache 2.0 y los pesos estan en formato GGUF, pensados para ejecutarse con llama.cpp (llama-server, llama-completion) en hardware modesto, incluido un portatil o un Mac. Su relevancia radica en que ofrece un modelo pequeño, de baja latencia y ejecutable en local, afinado especificamente para FIM en Rust, una tarea que los modelos generalistas cubren peor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-1.5B), ajuste fino LoRA de rango 16 sobre 28 capas y siete proyecciones |
-| Parametros totales | 1.543.714.304 (1,54 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (986,0 MB) y Q8_0 (1,65 GB); el proyecto publica tambien BF16, MLX-8bit y MLX-4bit en repositorios separados |
-| Idiomas soportados | no disponible (orientado a codigo Rust; el modelo base es multilingue) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-1.5B), ajustado para FIM; detalles internos de capas y atencion no disponibles |
+| Parametros totales | 1.543.714.304 (~1,5B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada |
+| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
+| Idiomas soportados | no disponible (el modelo esta orientado a codigo Rust; el idioma natural de la base no se detalla) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repositorios hermanos en BF16 y MLX |
+| Formato de pesos | GGUF (repo de 2,6 GB; archivos: Q4_K_M de 986,0 MB y Q8_0 de 1,65 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-1.5B Base (revision df3ce67c0e24480f20468b6ef2894622d69eb73b) y aplica un LoRA de rango 16 sobre las siete proyecciones de las 28 capas del transformer. El entrenamiento se realizo con el dataset OpenInline-FIM y el checkpoint seleccionado es RS2-B paso 320, tras 40 actualizaciones de calentamiento. Hasta ese checkpoint se procesaron 22.500 ejemplos, de los cuales 3.100 eran ejercicios originales.
+El modelo parte de Qwen2.5-Coder-1.5B, un transformer decoder-only, y se ha ajustado mediante LoRA (existe un adaptador publicado como OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-LoRA) para la tarea de fill-in-the-middle en Rust. El dataset utilizado se identifica como OpenInline/OpenInline-FIM. La model card menciona un entrenamiento con una sola semilla y un conjunto fijo de tareas de evaluacion, lo que limita la generalizacion de las metricas.
 
-La especializacion es funcional: el modelo consume marcadores FIM de Qwen (prefijo, sufijo y medio) para generar el codigo que falta en la posicion del cursor. La model card advierte de que el conjunto de evaluacion incluye propietarios de codigo fuente tambien presentes en el entrenamiento, por lo que las metricas de recuperacion deben interpretarse con cautela. No se especifica el numero total de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+La innovacion tecnica principal es la especializacion en FIM con los marcadores nativos de Qwen (`<|fim_prefix|>`, `<|fim_suffix|>` y `<|fim_middle|>`), que permiten insertar codigo en el punto del cursor dados un prefijo y un sufijo. Los pesos GGUF son cuantizaciones del checkpoint BF16 (OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de codigo Rust en modo fill-in-the-middle con marcadores FIM de Qwen.
-- Autocompletado inline para editor: inserciones visibles y paradas correctas cuando no procede completar.
-- Capacidad de silencio apropiado ante informacion faltante (el modelo puede abstenerse de completar).
-- Edicion parcial y de sufijo sobre codigo existente.
-- Conversacion y generacion de texto generica (pipeline text-generation, tag conversational).
-- Compatible con endpoints (tag endpoints_compatible) y con llama.cpp via llama-server / llama-completion.
-- No se documenta soporte de tool calling, agentes, vision, audio ni modo de razonamiento explicito.
+- Generacion de codigo Rust con relleno de huecos (FIM): completa expresiones, funciones y fragmentos a partir de prefijo y sufijo.
+- Ediciones parciales y de sufijo: la evaluacion del autor incluye tareas de edicion y de sufijo, no solo inserciones puras.
+- Deteccion de informacion faltante: el modelo puede abstenerse (parada "silence") cuando falta un valor requerido, aunque de forma imperfecta (17 de 432 casos en la comparacion MLX 8-bit).
+- Finalizacion correcta (stops intactos): capacidad de detener la generacion en el punto adecuado (86 de 96 casos en la comparacion MLX 8-bit).
+- Integracion con herramientas: disenado para usarse via llama-server con endpoint `/v1` y plantilla `qwen`, compatible con la extension OpenInline para VS Code.
+- Generacion de texto conversacional: la pipeline es text-generation y el repo tiene la etiqueta `conversational`, aunque el uso previsto es autocompletado.
+- Tool calling, agentes, vision, audio y modo de razonamiento: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Autocompletado en VS Code para Rust: el modelo se conecta a llama-server en el endpoint `/v1` con la plantilla `qwen` y la extension OpenInline envia prefijo y sufijo del archivo abierto; el modelo devuelve solo el fragmento intermedio, con latencia objetivo de 250 ms segun la metrica OQS-250.
-- Servidor local de completado sin nube: al ejecutarse en llama.cpp con Q4_K_M (986 MB) o Q8_0 (1,65 GB), las peticiones de completado no salen de la maquina, lo que encaja en entornos con requisitos de confidencialidad de codigo.
-- Generacion de expresiones y cuerpos de funcion en Rust: dado un encabezado de funcion y un cierre, el modelo completa el cuerpo, util para prototipado rapido de funciones auxiliares.
-- Relleno de huecos en refactorizaciones guiadas: el modo FIM permite insertar llamadas o ramas faltantes entre codigo existente, y las pruebas de "edits" del proyecto (94/192 en v0.1.0 frente a 79/192 del base) miden esa capacidad.
-- Integracion en pipelines de CI de calidad de sugerencias: los scripts de evaluacion del proyecto (720 prompts por build a traves de los filtros del editor) permiten comparar cuantizaciones Q4_K_M y Q8_0 antes de fijar una version en produccion.
-- Asistencia en entornos de desarrollo con GPU de consumo: al caber en menos de 2 GB en Q8_0, puede desplegarse junto a otras herramientas en una estacion de trabajo o en un portatil con GPU integrada.
-- Generacion de texto tecnico y conversacional: el modelo conserva la capacidad generativa del base Qwen2.5-Coder, aunque el ajuste esta orientado a FIM y la model card no documenta calidad conversacional.
+- Autocompletado en el editor (VS Code): el modelo se conecta a llama-server local y la extension OpenInline envia peticiones FIM con el prefijo y el sufijo del archivo Rust abierto; toda la peticion se queda en la maquina del desarrollador, sin nube ni suscripcion.
+- Asistente de codigo en entornos air-gapped: al ejecutarse con llama.cpp y pesos GGUF de 986 MB a 1,65 GB, puede desplegarse en equipos sin acceso a internet, algo relevante en entornos con requisitos de confidencialidad.
+- Relleno de funciones incompletas en revisiones de codigo: dado un esqueleto de funcion Rust, el modelo propone el cuerpo intermedio; util para prototipado rapido de funciones pequenas.
+- Generacion de tests unitarios en Rust: el modelo puede completar bloques de `#[test]` a partir del contexto de la funcion bajo prueba, aunque el autor advierte de que conviene verificar las aserciones por posibles falsos positivos.
+- Integracion en pipelines de CI para sugerencias de parche: con llama-completion en modo offline y temperatura 0, se pueden generar inserciones deterministas para tareas acotadas de codigo Rust dentro de un flujo automatizado.
+- Formacion y experimentacion con FIM: al estar disponibles el LoRA, el BF16 y las versiones MLX, investigadores pueden reproducir el ajuste o estudiar el comportamiento de FIM en modelos de ~1,5B.
+- Prototipado de plugins de editor propios: el endpoint `/v1` de llama-server y la plantilla `qwen` facilitan integrar el modelo en otras extensiones o herramientas de edicion.
 
 ## Benchmarks y rendimiento
 
-La model card publica dos conjuntos de resultados propios, no benchmarks academicos estandar.
+La model card publica dos conjuntos de resultados. El primero es una verificacion por formato de descarga con 720 prompts por build, ejecutados a traves de los filtros del editor OpenInline con llama.cpp:
 
-Comprobaciones de la descarga (720 prompts por build a traves de los filtros del editor con llama.cpp y cuantizaciones equivalentes):
-
-| Ejecucion | Natural /240 | Hechos soportados /160 | Paradas intactas /240 | Paradas ausentes /80 |
+| Run | Natural /240 | Supported facts /160 | Intact stops /240 | Missing stops /80 |
 |---|---:|---:|---:|---:|
 | Base Q8_0 | 50 | 104 | 126 | 0 |
 | Q8_0 | 75 | 116 | 187 | 0 |
 | Base Q4_K_M | 52 | 103 | 129 | 0 |
 | Q4_K_M | 75 | 118 | 199 | 0 |
 
-Comparativa de desarrollo con MLX 8-bit sobre 2.256 casos Rust puntuados (OpenInline Quality Score v0.1, escala 0-100; OQS-250 exige decision correcta en menos de 250 ms):
+El segundo es la comparativa de desarrollo en MLX 8-bit con 2.256 casos Rust puntuados, usando el OpenInline Quality Score v0.1 (OQS, de 0 a 100) y OQS-250 (decision correcta en menos de 250 ms):
 
 | Modelo | OQS | OQS-250 |
 |---|---:|---:|
 | Qwen2.5-Coder Base | 42,9 | 42,9 |
 | Rust v0.1.0 | 54,3 | 54,3 |
 
-Desglose de tareas del panel de desarrollo:
+Desglose de tareas en la comparativa MLX 8-bit:
 
 | Medida | Qwen Base | v0.1.0 |
 |---|---:|---:|
-| Funcional /160 | 111 | 132 |
-| Coincidencia exacta natural /512 | 135 | 194 |
-| Hechos soportados /864 | 138 | 225 |
-| Ediciones /192 | 79 | 94 |
-| Paradas por informacion faltante /432 | 0 | 17 |
-| Paradas intactas /96 | 66 | 86 |
+| Functional /160 | 111 | 132 |
+| Natural exact /512 | 135 | 194 |
+| Supported facts /864 | 138 | 225 |
+| Edits /192 | 79 | 94 |
+| Missing information stops /432 | 0 | 17 |
+| Intact stops /96 | 66 | 86 |
 
-La mejora de OQS es de +11,40 puntos (IC 95% de +8,27 a +14,62), con pesos por tarea de 35% pruebas funcionales, 25% coincidencia exacta natural, 15% hechos soportados, 15% ediciones parciales y de sufijo y 10% silencio apropiado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+La mejora reportada es de +11,40 puntos de OQS (IC 95% de +8,27 a +14,62). Las pruebas se ejecutaron con OpenInline 0.11.0 y oMLX 0.8.5 sobre un Mac Studio, una peticion a la vez y con cache deshabilitada. El autor advierte de que los checkpoints se seleccionaron sobre ese mismo panel de desarrollo y que una sola semilla de entrenamiento limita la generalizacion. No se publican resultados de benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada: aproximadamente 1,0-1,2 GB para Q4_K_M y 1,7-2,0 GB para Q8_0, incluyendo margen para el contexto y el servidor.
-- GPU recomendadas: cualquier GPU con 2 GB o mas de VRAM; el modelo cabe en RTX 4090, A100, H100 y tambien en GPU integradas o en CPU.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna de consumo; en Q4_K_M incluso en equipos sin GPU dedicada mediante llama.cpp en CPU.
-- Opciones de despliegue: llama.cpp (llama-server, llama-completion), OpenInline para VS Code; el proyecto publica variantes MLX-8bit y MLX-4bit para Apple Silicon.
-- Latencia y throughput: la metrica OQS-250 del proyecto mide decisiones correctas dentro de 250 ms en un Mac Studio con OpenInline 0.11.0 y oMLX 0.8.5, una peticion a la vez y sin cache; no se publican cifras de tokens por segundo.
+- VRAM estimada: alrededor de 1 GB para Q4_K_M (986 MB de pesos mas overhead de contexto) y en torno a 2 GB para Q8_0 (1,65 GB de pesos mas overhead).
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, cualquier GPU consumer con 2-4 GB de VRAM libre es suficiente, y tambien funciona en CPU.
+- Cabe en GPU consumer: si, practicamente en cualquier GPU moderna (por ejemplo, RTX 3060 o superiores) y en Apple Silicon via MLX (existen builds MLX-8bit y MLX-4bit del mismo ajuste).
+- Opciones de despliegue: llama.cpp (llama-server con endpoint `/v1` y plantilla `qwen`; llama-completion para uso directo), y la extension OpenInline para VS Code. No se mencionan vLLM, TGI ni Ollama en la informacion disponible.
+- Latencia y throughput: OQS-250 iguala a OQS (54,3 en ambos), lo que indica que las decisiones correctas se completan en menos de 250 ms en el entorno de prueba (Mac Studio, MLX 8-bit, una peticion a la vez). No se publican cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline Rust FIM 1.5B GGUF | 1,54 B | no disponible | FIM para Rust, ajuste LoRA | Apache 2.0 | GGUF, BF16, MLX, LoRA |
-| Qwen2.5-Coder-1.5B Base | 1,54 B | no disponible en la informacion | Codigo general multilingue | Apache 2.0 | Hugging Face |
-| Qwen2.5-Coder-1.5B-Instruct | 1,54 B | no disponible en la informacion | Instrucciones y conversacion | Apache 2.0 | Hugging Face |
+| OpenInline Rust FIM 1.5B (GGUF) | ~1,5B | no disponible | OQS 54,3 (MLX 8-bit) | Apache 2.0 | Hugging Face (GGUF, BF16, LoRA, MLX) |
+| Qwen2.5-Coder-1.5B Base | ~1,5B | no disponible | OQS 42,9 (MLX 8-bit) | Apache 2.0 | Hugging Face |
+| Otros modelos FIM para Rust de ~1,5B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-Frente al base, el ajuste de OpenInline mejora el OQS de 42,9 a 54,3 en el panel de desarrollo y multiplica por mas de tres las paradas correctas ante informacion faltante (de 0 a 17 sobre 432 casos). No hay datos comparativos con otros modelos FIM para Rust en la informacion disponible.
+La unica comparativa directa publicada es frente a Qwen2.5-Coder Base, con una mejora de +11,40 puntos de OQS. No se proporcionan datos de otros modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- El modelo tiende a ofrecer codigo cuando falta un valor requerido; conviene verificar las expectativas de los tests con evidencia independiente.
-- Una expresion repetida puede hacer pasar una asercion independientemente de su correccion; hay que revisar ediciones cerca de codigo existente y ejecutar las pruebas.
-- En pruebas adicionales, algunas sugerencias sustituyeron rotaciones de bits por desplazamientos o silenciaron errores en lugar de propagarlos.
-- La cuantizacion de 4 bits puede alterar los completados; se recomienda Q8_0 cuando la memoria lo permita.
-- El conjunto de evaluacion incluye propietarios de codigo fuente presentes en el entrenamiento, por lo que las puntuaciones de recuperacion pueden estar sesgadas al alza.
-- Las metricas provienen de un unico semilla de entrenamiento y un panel fijo de tareas, lo que limita la generalizacion.
-- La model card no documenta el contexto maximo, los idiomas soportados ni el rendimiento en benchmarks academicos.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones adicionales significativas, pero el modelo base Qwen2.5-Coder tiene su propia licencia que debe respetarse.
-- El ajuste esta orientado a Rust y FIM; no debe esperarse calidad equivalente en otros lenguajes o en tareas conversacionales.
+- El modelo tiende a ofrecer codigo cuando falta un valor requerido; conviene comprobar las expectativas de los tests contra evidencia independiente.
+- Riesgo de aserciones tautologicas: una expresion repetida puede hacer pasar un test independientemente de su correccion.
+- En pruebas adicionales del autor, algunas sugerencias sustituyeron una rotacion de bits por un desplazamiento o absorbieron errores en lugar de propagarlos.
+- La cuantizacion a 4 bits puede alterar las completaciones; el autor recomienda Q8_0 cuando la memoria lo permita.
+- La evaluacion se hizo con una sola semilla de entrenamiento y checkpoints seleccionados sobre el mismo panel de desarrollo, lo que limita la generalizacion de las metricas.
+- La pantalla de verificacion incluye propietarios de codigo fuente tambien presentes en el entrenamiento, por lo que puede haber solapamiento con los datos de evaluacion.
+- El modelo esta especializado en Rust; no hay informacion sobre su comportamiento en otros lenguajes o en tareas generales de texto.
+- No se detallan sesgos conocidos, longitud de contexto ni restricciones adicionales de licencia (Apache 2.0 permite uso comercial).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF
+- Hugging Face (GGUF): https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF
 - Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-BF16
-- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-LoRA/tree/v0.1.0
-- MLX 8-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-8bit/tree/v0.1.0
-- MLX 4-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-4bit/tree/v0.1.0
+- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-LoRA
+- MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-8bit
+- MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-MLX-4bit
+- Dataset: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
 - Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-1.5B-Rust-FIM-GGUF/blob/main/SHA256SUMS
-- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
 - Documentacion: https://docs.openinline.dev/
-- Guia de llama.cpp: https://docs.openinline.dev/providers/llama-cpp/
+- Documentacion de llama.cpp: https://docs.openinline.dev/providers/llama-cpp/
+- Guia de inicio: https://docs.openinline.dev/getting-started/
+- Configuracion de lenguajes: https://docs.openinline.dev/configuration/languages/
 - GitHub: https://github.com/OpenInline/OpenInline
 - Metodologia OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
-- Modelo base Qwen2.5-Coder-1.5B: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B/tree/df3ce67c0e24480f20468b6ef2894622d69eb73b
-- Dataset: OpenInline/OpenInline-FIM
+- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline

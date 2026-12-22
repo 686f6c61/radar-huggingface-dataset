@@ -2,98 +2,108 @@
 
 ## Resumen
 
-Indus 1.1B GGUF es una conversión comunitaria no oficial a formato GGUF del modelo Indus 1.1B, un modelo de generación de texto en hindi desarrollado por el equipo Makers Lab de Tech Mahindra (publicado originalmente en el repositorio `nickmalhotra/ProjectIndus`). Esta conversión, realizada por el usuario `vividh111`, empaqueta los pesos en cuatro niveles de cuantización (Q4_K_M, Q5_K_M, Q8_0 y F16) para su uso con llama.cpp, Ollama y otros motores compatibles con GGUF, con el objetivo de facilitar el despliegue en hardware modesto, incluidos dispositivos móviles.
+Indus 1.1B GGUF es una conversión no oficial a formato GGUF del modelo Indus 1.1B, un modelo de generación de texto en hindi desarrollado por Tech Mahindra Makers Lab (repositorio original `nickmalhotra/ProjectIndus`). La conversión la ha realizado Vividh Yadav tras una petición en las discusiones del repositorio original, y está pensada para su uso con llama.cpp y Ollama en hardware modesto, incluidos dispositivos móviles.
 
-El modelo subyacente es un transformer de tipo GPT-2 (`GPT2LMHeadModel`) con 1.176.133.632 parámetros y una longitud de contexto de 1024 tokens, derivada de posiciones aprendidas. Está especializado en hindi (Devanagari) y no incorpora ventana de contexto extendida ni arquitecturas MoE. La conversión destaca por resolver un problema técnico concreto: el conversor estándar de llama.cpp falla con este modelo porque su tokenizador es un BPE estilo SentencePiece (con prefijo `▁` y fallback de bytes), no el BPE byte-level de GPT-2.
+El modelo base tiene 1.176.133.632 parámetros y una arquitectura GPT-2 (`GPT2LMHeadModel`) con 1024 posiciones aprendidas, por lo que su ventana de contexto efectiva es de 1024 tokens. El tokenizador es un BPE de estilo SentencePiece con fallback a bytes, distinto del BPE byte-level de GPT-2, lo que obligó a escribir un conversor específico (`convert_indus.py`) porque el conversor estándar de llama.cpp falla con este modelo.
 
-La relevancia de esta ficha radica en que documenta una conversión con verificación rigurosa (coincidencia de IDs de token en 5.000 de 5.000 líneas, coincidencia de siguiente token en 200 de 200 prompts frente al original en fp32) y en que advierte de limitaciones prácticas importantes, como el fallo de llama.cpp si se supera el contexto de 1024 tokens. Es un caso útil para desarrolladores que necesiten desplegar modelos pequeños en hindi en entornos con recursos limitados.
+La relevancia de esta ficha radica en que permite ejecutar un modelo en hindi en equipos sin GPU dedicada o en móviles, con archivos que van de 0,76 GB (Q4_K_M) a 2,36 GB (F16), y con métricas de perplejidad y velocidad publicadas por el autor de la conversión.
 
 ## Especificaciones tecnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only estilo GPT-2 (`GPT2LMHeadModel`) |
-| Parametros totales | 1.176.133.632 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | GPT-2 (`GPT2LMHeadModel`) |
+| Parámetros totales | 1.176.133.632 |
+| Parámetros activos | no disponible (no es MoE) |
 | Longitud de contexto | 1024 tokens (posiciones aprendidas) |
-| Tipos de cuantizacion | Q4_K_M, Q5_K_M, Q8_0, F16 |
-| Idiomas soportados | hindi (hi); el modelo base está orientado a hindi, con pruebas adicionales en bhojpuri, maithili, magahi, awadhi y chhattisgarhi |
-| Licencia | project-indus-license-agreement (acuerdo de Tech Mahindra, 21 de mayo de 2024); el repo original está etiquetado como `osl-3.0`, pero prevalece el acuerdo |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Tipos de cuantización | Q4_K_M, Q5_K_M, Q8_0, F16 |
+| Idiomas soportados | hindi (`hi`) |
+| Licencia | project-indus-license-agreement (acuerdo de Tech Mahindra, 21 de mayo de 2024) |
+| Formato de pesos | GGUF (safetensors en el modelo base original) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer decoder-only con arquitectura GPT-2, es decir, atención causal estándar con posiciones aprendidas y sin mecanismos de atención lineal, SSM ni mezcla de expertos. La longitud de contexto queda fijada en 1024 tokens por las posiciones aprendidas del modelo original. El tokenizador es un BPE estilo SentencePiece con prefijo `▁` para espacios y fallback de bytes, lo que lo diferencia del BPE byte-level de GPT-2 y provoca que el conversor estándar `convert_hf_to_gguf.py` de llama.cpp aborte con el error `BPE pre-tokenizer was not recognized`.
+El modelo base es un transformer de tipo GPT-2 con 1.176.133.632 parámetros y 1024 posiciones de contexto aprendidas. El tokenizador es un BPE de estilo SentencePiece con prefijo `▁` para espacios y fallback a bytes, con un vocabulario de 32.300 entradas en la matriz de embeddings (el conversor estándar escribía 32.270 tokens, lo que impedía cargar el archivo). No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en la información proporcionada. La innovación técnica destacable de esta conversión es el script `convert_indus.py`, que sustituye únicamente el paso de vocabulario del conversor de llama.cpp: asigna a cada token una puntuación basada en su rango de merge BPE, rellena el vocabulario hasta 32.300 tokens (el tamaño de la matriz de embeddings) y desactiva `clean_up_tokenization_spaces` para no eliminar espacios antes de puntuación al decodificar. Las verificaciones reportadas incluyen coincidencia de IDs de token con el tokenizador de HF en 5.000 de 5.000 líneas y en 49 de 49 casos límite, y coincidencia del siguiente token en 200 de 200 prompts frente al modelo original en fp32, con una divergencia KL media de 0,000004.
+La conversión a GGUF requirió un script propio (`convert_indus.py`, licencia Apache-2.0) que sustituye el paso de vocabulario del conversor de llama.cpp: asigna a cada token una puntuación derivada de su rango de merge BPE, rellena el vocabulario hasta 32.300 con tokens no usados y desactiva `clean_up_tokenization_spaces`. El autor verificó que los IDs de token coinciden con el tokenizador de Hugging Face en 5.000 de 5.000 líneas de prueba (FLORES+ en hindi, bhojpuri, maithili, magahi, awadhi y chhattisgarhi, además de Dakshina Hindi en devanagari y en escritura romana) y en 49 de 49 casos límite escritos a mano (nukta, ZWJ/ZWNJ, dígitos, emoji, saltos de línea). Frente al modelo original en fp32, el F16 elige el mismo siguiente token en 200 de 200 prompts de hasta 997 tokens, con una divergencia KL media de 0,000004.
 
 ## Capacidades
 
-- Generación de texto conversacional en hindi (Devanagari) con plantilla de chat incluida en el archivo GGUF.
-- Respuesta a preguntas factuales sencillas en hindi (por ejemplo, capitales de países).
-- Manejo de texto en escrituras derivadas del hindi (bhojpuri, maithili, magahi, awadhi, chhattisgarhi) según las pruebas del tokenizador.
-- Soporte limitado de hindi en escritura romana e inglés, aunque estos se convierten mayoritariamente en tokens de byte y consumen la ventana de contexto aproximadamente 4,5 veces más rápido que el Devanagari.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe muy restringida: el modelo está etiquetado únicamente para hindi.
+- Generación de texto conversacional en hindi (pipeline `text-generation`, etiqueta `conversational`).
+- Plantilla de chat incluida en el archivo GGUF y en los archivos `template` y `params` del repositorio para Ollama.
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de razonamiento avanzado, código, matemáticas, visión, audio, tool calling ni agentes en la información disponible.
+- Capacidad multilingüe limitada al hindi según la etiqueta de idioma; el autor advierte que el hindi en escritura romana y el inglés se convierten mayoritariamente en tokens de byte y consumen la ventana de 1024 tokens unas 4,5 veces más rápido que el devanagari.
 
 ## Casos de uso
 
-- Asistente conversacional en hindi para dispositivos móviles: la cuantización Q4_K_M ocupa 0,76 GB y está pensada para ejecutarse en teléfonos, lo que permite desplegar un chatbot en hindi sin conexión a la nube.
-- Respuesta a preguntas frecuentes en hindi: con un contexto de 1024 tokens, el modelo puede gestionar intercambios breves de preguntas y respuestas sobre temáticas acotadas (horarios, trámites, información local) en aplicaciones de atención ciudadana.
-- Prototipado rápido con Ollama: el Modelfile incluido permite crear un modelo local con `ollama create` y probar respuestas en hindi en minutos, adecuado para validar ideas antes de invertir en modelos mayores.
-- Generación de texto en hindi para entornos con recursos limitados: en una CPU o GPU integrada, la variante Q4_K_M ofrece unas 238 tok/s de generación en un Apple M5 Pro (Metal), suficiente para tareas de redacción asistida por lotes.
-- Experimentación lingüística con variedades del hindi: el tokenizador verificado sobre bhojpuri, maithili, magahi, awadhi y chhattisgarhi permite probar el modelo en textos de estas lenguas regionales, aunque el entrenamiento declarado es solo en hindi.
-- Evaluación de técnicas de cuantización: la tabla de perplejidad en FLORES+ devtest hindi (54,50 en Q4_K_M frente a 52,90 en F16) y la coincidencia de siguiente token sirven como caso de estudio para medir el coste de cuantizar un modelo pequeño.
-- Integración en pipelines de llama.cpp: el servidor `llama-server` con `--jinja` y contexto fijado a 1024 permite exponer una API compatible con endpoints para aplicaciones internas de bajo tráfico.
+- Asistente conversacional en hindi en dispositivos móviles: con el archivo Q4_K_M (0,76 GB) el modelo cabe en un teléfono y responde en devanagari; el autor lo señala explícitamente como "el que hay que probar en un móvil", aunque indica que no lo ha probado todavía en teléfono.
+- Despliegue local con Ollama: `ollama run hf.co/vividh111/Indus-1.1B-GGUF:Q4_K_M "..."` permite levantar un chatbot en hindi sin infraestructura GPU, leyendo la plantilla de chat y los parámetros de muestreo desde el propio repositorio.
+- Servidor de inferencia ligero con llama.cpp: `llama-server -m Indus-1.1B-Q4_K_M.gguf -c 1024 --jinja` ofrece una API HTTP para integrar generación en hindi en aplicaciones web o backends, con la restricción de mantener el contexto en 1024.
+- Procesamiento de texto en hindi y lenguas relacionadas: el tokenizador está verificado sobre FLORES+ en hindi, bhojpuri, maithili, magahi, awadhi y chhattisgarhi, por lo que es adecuado para tareas de generación o normalización en esas variedades.
+- Evaluación e investigación de modelos pequeños en hindi: con 1,1B parámetros y perplejidad de referencia en FLORES+ devtest (52,90 en F16, 52,83 en el original bf16), sirve como línea base reproducible para comparar cuantizaciones o tokenizadores.
+- Prototipado en entornos sin GPU: las velocidades medidas con `llama-bench` en un Apple M5 Pro (Metal) van de 104 tok/s en F16 a 238 tok/s en Q4_K_M en generación, lo que permite iterar en local sobre prompts y plantillas de chat.
+- Integración en pipelines de CI o pruebas de regresión de tokenización: el script `convert_indus.py` y las comprobaciones de IDs de token permiten validar conversiones GGUF de modelos con tokenizadores SentencePiece atípicos.
 
 ## Benchmarks y rendimiento
 
-Datos de perplejidad y rendimiento reportados por el autor de la conversión:
+Perplejidad en FLORES+ devtest hindi con contexto de 1024 (menor es mejor):
 
-| Archivo | Tamano | Perplejidad (FLORES+ devtest hindi, contexto 1024) | Mismo token top que F16 | Prompt tok/s | Generacion tok/s |
-|---|---:|---:|---:|---:|---:|
-| Q4_K_M | 0,76 GB | 54,50 | 86,1% | 6.559 | 238 |
-| Q5_K_M | 0,87 GB | 53,27 | 92,5% | 6.383 | 214 |
-| Q8_0 | 1,26 GB | 52,91 | 98,2% | 6.800 | 170 |
-| F16 | 2,36 GB | 52,90 | - | 6.881 | 104 |
+| Archivo | Tamaño | Perplejidad (hindi) | Notas |
+|---|---:|---:|---|
+| Indus-1.1B-Q4_K_M.gguf | 0,76 GB | 54,50 | el más pequeño, para móvil |
+| Indus-1.1B-Q5_K_M.gguf | 0,87 GB | 53,27 | |
+| Indus-1.1B-Q8_0.gguf | 1,26 GB | 52,91 | prácticamente igual que F16 |
+| Indus-1.1B-F16.gguf | 2,36 GB | 52,90 | sin cuantizar |
+| Modelo original (bf16) | no disponible | 52,83 | referencia |
 
-El modelo original en bf16 obtiene 52,83 de perplejidad en el mismo texto, por lo que Q4_K_M supone un coste aproximado del 3%. Las velocidades se midieron con `llama-bench` en un Apple M5 Pro (Metal), con llama.cpp b11836 y Ollama 0.40.5. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Q4_K_M supone aproximadamente un 3 % de coste frente al original; Q8_0 es la opción recomendada si hay memoria suficiente.
+
+Rendimiento con `llama-bench` en Apple M5 Pro (Metal), llama.cpp b11836:
+
+| Archivo | Mismo token top que F16 | Prompt tok/s | Generación tok/s |
+|---|---:|---:|---:|
+| F16 | - | 6.881 | 104 |
+| Q8_0 | 98,2 % | 6.800 | 170 |
+| Q5_K_M | 92,5 % | 6.383 | 214 |
+| Q4_K_M | 86,1 % | 6.559 | 238 |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,76 GB para Q4_K_M, 0,87 GB para Q5_K_M, 1,26 GB para Q8_0 y 2,36 GB para F16, más el espacio de trabajo del contexto de 1024 tokens.
-- GPU recomendadas: no se especifican modelos concretos; el autor probó en un Apple M5 Pro con Metal. Por tamaño, cualquier GPU con al menos 2-3 GB de memoria libre puede alojar las variantes cuantizadas.
-- Cabe en GPU de consumo: sí, todas las variantes cuantizadas caben en GPUs de consumo con 4 GB o más de VRAM; Q4_K_M está pensada explícitamente para teléfonos.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja`), Ollama (Modelfile incluido con `num_ctx 1024`), y cualquier motor compatible con GGUF. No se mencionan vLLM ni TGI.
-- Latencia y throughput: en Apple M5 Pro (Metal), entre 104 tok/s (F16) y 238 tok/s (Q4_K_M) de generación, y entre 6.383 y 6.881 tok/s de prompt. No se han probado en teléfono.
-- Advertencia de contexto: con contexto superior a 1024 tokens, llama.cpp aborta con `GGML_ASSERT ... failed`.
+- VRAM/RAM estimada para inferencia: 0,76 GB (Q4_K_M), 0,87 GB (Q5_K_M), 1,26 GB (Q8_0) y 2,36 GB (F16), más el espacio del contexto de 1024 tokens.
+- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 1-2 GB de VRAM libre; no se especifican modelos concretos (RTX 4090, etc.) en la información disponible.
+- Cabe en dispositivos móviles con Q4_K_M según el autor, aunque no lo ha probado en teléfono.
+- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama (ejecución directa desde el Hub o con `Modelfile`), y cualquier runtime compatible con GGUF. No se mencionan vLLM ni TGI.
+- Latencia y throughput: en Apple M5 Pro con Metal, 104 tok/s de generación en F16 y 238 tok/s en Q4_K_M; prompt processing entre 6.383 y 6.881 tok/s. No hay datos para GPU NVIDIA ni CPU.
+- Ajustes recomendados: contexto fijo en 1024 (`num_ctx 1024` en el Modelfile); temperatura 0,7, top_p 0,9 y repeat penalty 1,2. La decodificación greedy entra en bucle sin penalización (70 de 100 respuestas en las pruebas del autor) y beam search provoca rechazos de peticiones normales (20 de 100 frente a 4 de 100).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la información proporcionada para establecer una comparativa rigurosa. Como referencia cualitativa, el propio modelo base `nickmalhotra/ProjectIndus` (en safetensors, bf16) es la alternativa directa, con una perplejidad de 52,83 frente a 52,90 de la variante F16 GGUF. Para otros modelos pequeños orientados a hindi no hay datos disponibles en esta ficha.
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
+|---|---:|---:|---|---|---|
+| Indus 1.1B GGUF (esta ficha) | 1,176 B | 1024 | hindi | project-indus-license-agreement | GGUF |
+| ProjectIndus (original) | 1,176 B | 1024 | hindi | project-indus-license-agreement (etiqueta `osl-3.0` en el repo) | safetensors |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Perplejidad (FLORES+ hindi) | Licencia | Formato |
-|---|---:|---:|---:|---|---|
-| Indus 1.1B GGUF (Q4_K_M) | 1,176 B | 1024 | 54,50 | project-indus-license-agreement | GGUF |
-| Indus 1.1B GGUF (F16) | 1,176 B | 1024 | 52,90 | project-indus-license-agreement | GGUF |
-| ProjectIndus (base, bf16) | 1,176 B | 1024 | 52,83 | project-indus-license-agreement | safetensors |
-| Otros modelos para hindi | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Contexto fijado a 1024 tokens: superar este límite provoca un fallo de aserción en llama.cpp; el Modelfile ya configura `num_ctx 1024`, pero cualquier integración debe respetarlo.
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible, pero al ser un modelo entrenado principalmente en hindi, su cobertura cultural y lingüística es limitada.
-- Riesgo de alucinación: sin datos de evaluación factual; el autor reporta que la decodificación greedy entra en bucles sin penalización de repetición (70 de 100 respuestas en sus pruebas), lo que sugiere respuestas repetitivas o poco fiables en modo determinista.
-- Decodificación: se recomienda temperatura 0,7, top_p 0,9 y penalización de repetición 1,2; la búsqueda por haz aumenta los rechazos de peticiones ordinarias (20 de 100 frente a 4 de 100).
-- Idiomas: solo hindi declarado; el texto en escritura romana e inglés se convierte mayoritariamente en tokens de byte y consume el contexto unas 4,5 veces más rápido.
-- Licencia: los pesos están cubiertos por el acuerdo de Tech Mahindra (21 de mayo de 2024), no por `osl-3.0` pese a la etiqueta del repo original; es necesario revisar el acuerdo antes de cualquier uso comercial. El script `convert_indus.py` es Apache-2.0.
-- Conversión no oficial: no es un lanzamiento de Tech Mahindra; el autor ofrece mover o renombrar los archivos si el equipo de Makers Lab lo solicita.
-- Sin pruebas en teléfono: el autor no ha verificado el rendimiento en dispositivos móviles pese a que Q4_K_M está pensada para ellos.
+- Conversión no oficial: no es un lanzamiento de Tech Mahindra; el crédito del modelo corresponde al equipo de Makers Lab.
+- Contexto máximo de 1024 tokens: si se configura un contexto mayor, llama.cpp aborta con `GGML_ASSERT ... failed` al superar los 1024 tokens. Ollama descarta la parte más antigua de la conversación cuando se supera ese límite.
+- El hindi en escritura romana y el inglés se tokenizan mayoritariamente como tokens de byte, consumiendo la ventana unas 4,5 veces más rápido que el devanagari.
+- Decodificación greedy con bucles frecuentes sin repeat penalty; beam search aumenta los rechazos de peticiones ordinarias.
+- Riesgo de alucinación: no se han publicado evaluaciones de factualidad; la perplejidad en FLORES+ (52,90 en F16) es la única métrica de calidad disponible.
+- Sesgos conocidos: no disponible.
+- Licencia: los pesos están cubiertos por el acuerdo de Tech Mahindra del 21 de mayo de 2024, incluido en el repositorio como `LICENSE_AGREEMENT_PROJECT_INDUS.docx`. El repositorio original está etiquetado como `osl-3.0` y esa etiqueta se copió a los metadatos GGUF, pero el autor aclara que se aplica el acuerdo. Es necesario revisar el acuerdo antes de cualquier uso comercial. El script `convert_indus.py` es Apache-2.0.
+- El autor no ha probado el modelo en teléfono; las velocidades publicadas son solo de Apple M5 Pro con Metal.
+- No hay soporte documentado de tool calling, agentes, visión ni audio.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/vividh111/Indus-1.1B-GGUF
 - Modelo base: https://huggingface.co/nickmalhotra/ProjectIndus
 - Acuerdo de licencia: https://huggingface.co/vividh111/Indus-1.1B-GGUF/blob/main/LICENSE_AGREEMENT_PROJECT_INDUS.docx
-- Script de conversión: https://huggingface.co/vividh111/Indus-1.1B-GGUF/blob/main/convert_indus.py
-- Modelfile para Ollama: https://huggingface.co/vividh111/Indus-1.1B-GGUF/blob/main/Modelfile
+- Trabajo del autor de la conversión: https://vividhdesign.github.io/

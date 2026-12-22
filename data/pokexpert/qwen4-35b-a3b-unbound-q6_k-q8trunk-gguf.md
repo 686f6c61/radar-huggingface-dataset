@@ -2,95 +2,106 @@
 
 ## Resumen
 
-`pokexpert/Qwen4-35B-A3B-Unbound-Q6_K-Q8trunk-GGUF` es una cuantizacion GGUF del modelo `nokeepai/Qwen4-35B-A3B-Unbound` (v1.4), una variante "uncensored" derivada de `Qwen/Qwen4-35B-A3B`. El modelo base emplea una arquitectura Mixture of Experts (MoE) con 35B de parametros totales y 3B activos por token, segun indica el propio nombre del repositorio. El autor de la cuantizacion es el usuario de Hugging Face `pokexpert`, y el modelo original procede de nokeep.ai.
+Qwen4-35B-A3B-Unbound-Q6_K-Q8trunk-GGUF es una cuantizacion en formato GGUF del modelo Qwen4-35B-A3B-Unbound, una variante "uncensored" del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario pokexpert. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 35B de parametros nominales (56.376.690.560 parametros totales segun los metadatos del Hub), disenado para generacion de texto conversacional y con soporte de razonamiento.
 
-La relevancia de esta ficha radica en que es una cuantizacion mixta poco habitual: usa Q6_K para los expertos enrutados y Q8_0 para casi todo lo demas (atencion, expertos compartidos, cabezal de salida y tabla N-gram), con el fin de acercarse a la calidad de una cuantizacion de mayor precision (referenciada como HQ5_K_XL de cmod) sin el coste de un Q8 completo. El repositorio ocupa 51,7 GB y los metadatos del Hub reportan 56.376.690.560 parametros totales.
+La cuantizacion emplea una mezcla personalizada de tipos: Q6_K para los expertos enrutados, Q8_0 para la mayor parte del tronco (atencion, expertos compartidos, hyper-connections, output head), BF16 para proyecciones N-gram e indexador de atencion dispersa, Q4_0 para el bloque MTP y F32 para normas y routers. El archivo contiene 912 tensores y se distribuye en dos shards GGUF con un tamano total de repositorio de 103,3 GB.
 
-El modelo esta publicado bajo licencia Apache 2.0 y se distribuye exclusivamente en formato GGUF para su uso con llama.cpp y runtimes compatibles. No se han publicado resultados de benchmarks ni datos sobre idiomas soportados.
+Su relevancia actual radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo mediante cuantizacion agresiva de los expertos, con resultados de rendimiento medidos en una RTX 3090 (entre 212,6 y 236,1 tokens por segundo en pruebas LRU y prefill de 4262,6 a 5175,4 tokens por segundo con prompts de unos 60K tokens).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE), con atencion lineal, hyper-connections, tabla N-gram por capa y bloque MTP |
+| Arquitectura | Transformer MoE (Mixture of Experts) con atencion lineal, atencion dispersa (indexador), hyper-connections y bloque MTP; derivado de Qwen4-35B-A3B |
 | Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
-| Parametros activos | 3B (segun el nombre del modelo, no confirmado en la model card) |
-| Longitud de contexto | no disponible (la model card menciona una prueba con prompt de 60K tokens) |
-| Tipos de cuantizacion | Mixta: Q6_K (expertos enrutados y token embedding), Q8_0 (expertos compartidos, atencion, atencion lineal, hyper-connections, output head, tabla N-gram), BF16 (proyecciones key/value N-gram y indexer de atencion dispersa), Q4_0 (bloque MTP, indexer en BF16), F32 (norms y routers) |
-| Idiomas soportados | no disponible |
+| Parametros activos | 3B (segun el sufijo A3B del nombre) |
+| Longitud de contexto | no disponible (se han probado prompts de aproximadamente 60K tokens) |
+| Tipos de cuantizacion | Cuantizacion mixta: Q6_K (expertos enrutados gate/up/down, token embedding), Q8_0 (expertos compartidos, atencion, atencion lineal, hyper-connections, output head, tabla N-gram), BF16 (proyecciones N-gram key/value, indexador de atencion dispersa), Q4_0 (bloque MTP blk.40), F32 (normas, routers) |
+| Idiomas soportados | no disponible (se han probado prompts en frances/franglais) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp) |
+| Formato de pesos | GGUF (dos shards) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base `Qwen/Qwen4-35B-A3B` es un transformer MoE de 35B parametros totales con 3B activos, segun la nomenclatura del repositorio. La model card de la cuantizacion aporta detalles estructurales del modelo que confirman componentes avanzados: expertos enrutados y compartidos, atencion lineal, hyper-connections, un indexer de atencion dispersa, una tabla N-gram por capa (`per_layer_token_embd`) con proyecciones key y value, y un bloque MTP (multi-token prediction) en `blk.40`. Estos elementos sugieren una arquitectura hibrida con mecanismos de decodificacion especulativa integrados.
+El modelo base es Qwen4-35B-A3B-Unbound de nokeep, derivado de Qwen/Qwen4-35B-A3B. La arquitectura es un transformer MoE que incorpora atencion lineal, un indexador de atencion dispersa, hyper-connections, una tabla N-gram (`per_layer_token_embd`) con proyecciones key/value, y un bloque MTP (multi-token prediction) en `blk.40`. El tokenizador exportado tiene 248.320 tokens y 247.587 merges.
 
-La cuantizacion se genero con `llama-quantize` (commit `b03a763b5b` de llama.cpp) a partir de los pesos BF16 de la v1.4, usando una matriz de importancia (`Qwen4-35B-A3B-Unbound-v1.4.imatrix.gguf_file`) y un fichero de tipos de tensor (`layouts/Q6_K-Q8trunk.txt`). El autor indica que el layout es cercano al de `cmod HQ5_K_XL` (v1.1), pero sin error feedback. No hay informacion sobre el dataset de entrenamiento, el numero de tokens ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. El modelo se presenta como "uncensored", lo que implica que se ha reducido o eliminado la alineacion de rechazo respecto al modelo original.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion se genero con `llama-quantize` usando una imatrix de la version v2.0 de nokeepai/Qwen4-35B-A3B-Unbound-GGUF y un archivo de layout personalizado (`--tensor-type-file`). El autor advierte que la imatrix upstream no cubrio 20 tensores cuantizables (incluidos output head, token embedding, tabla PLE, parte de las hyper-connections de salida y buena parte del bloque MTP), lo que puede afectar la calidad de esos tensores.
 
 ## Capacidades
 
-- Generacion de texto conversacional (tag `conversational` en el Hub) y razonamiento de proposito general.
-- Generacion de codigo: el autor reporta que, ejecutado sobre una RTX 3090 con Strata 0.2.33, "genero codigo que se ejecuta".
-- Procesamiento de imagenes: la model card indica que leyo texto de una imagen, aunque con un `mmproj` separado no incluido en este repositorio.
-- Contexto largo: el autor reporta haber localizado una passkey en un prompt de 60K tokens.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Modo "uncensored": el modelo ejecuta peticiones que un modelo alineado rechazaria, segun advierte el autor.
-- El bloque MTP (multi-token prediction) esta presente en el GGUF, pero el autor indica que no lo ha probado.
+- Generacion de texto conversacional y razonamiento (soporta `reasoning_effort=xhigh`).
+- Generacion de codigo: en las pruebas del autor genero codigo Python ejecutable, aunque en una de tres ejecuciones produjo un parser con semantica incorrecta que compilaba pero no funcionaba.
+- Capacidades de vision basicas: el autor realizo una prueba de OCR simple sobre una imagen generada, pero no se valido razonamiento visual espacial.
+- Soporte de contexto largo: se encontraron dos passkeys ocultas en prompts de aproximadamente 60K tokens.
+- Capacidades multilingues: se probaron prompts en frances/franglais con resultados de 136,7 a 217,7 tokens por segundo; no hay lista oficial de idiomas.
+- Modelo "uncensored": ejecuta peticiones que un modelo estandar rechazaria.
+- Soporte de tool calling y agentes: no disponible (no se documenta explicitamente).
+- Etiquetas think: no se mencionan en la model card; el autor usa el parametro `reasoning_effort`.
 
 ## Casos de uso
 
-- Generacion de codigo en entornos de desarrollo: el autor ha verificado que el modelo produce codigo ejecutable en una RTX 3090, lo que lo hace util para asistentes de codigo locales con privacidad de datos.
-- Analisis de documentos extensos: con contexto de al menos 60K tokens verificado, es adecuado para resumir o consultar contratos, informes o bases de codigo completas en una sola pasada.
-- Procesamiento de imagenes con texto: mediante un `mmproj` externo, puede extraer texto de capturas, escaneos o fotografias para pipelines de digitalizacion.
-- Investigacion sobre alineacion y seguridad: al ser un modelo "uncensored", sirve como referencia para estudiar comportamientos no filtrados y evaluar mecanismos de seguridad, siempre en sandbox.
-- Despliegue local en estaciones de trabajo: el formato GGUF y el soporte de llama.cpp permiten ejecutarlo en CPU o con expertos parcialmente en RAM, lo que facilita entornos sin GPU de gran memoria.
-- Experimentacion con decodificacion especulativa: la presencia del bloque MTP y de la tabla N-gram permite investigar tecnicas de drafting y aceleracion de inferencia con runtimes como Strata o llama.cpp.
-- Chat conversacional sin restricciones tematicas: para casos donde se necesita un asistente que no aplique filtros de rechazo, con las precauciones de sandbox correspondientes.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo, ya que se ha verificado la recuperacion de informacion en prompts de unos 60K tokens, lo que permite mantener historiales extensos de cliente.
+- Generacion de codigo en pipelines de desarrollo: produce codigo Python ejecutable y puede integrarse en flujos de generacion asistida, aunque conviene validar la semantica del codigo generado por los fallos observados en el parser de aritmetica.
+- Extraccion de informacion en documentos largos: la capacidad de encontrar passkeys en prompts de 60K tokens lo hace adecuado para tareas de recuperacion y extraccion sobre documentos extensos.
+- Analisis de expresiones y parsers: las pruebas de parser aritmetico (54/54 y 3000/3000 en dos de tres ejecuciones) muestran utilidad para tareas de parsing y validacion sintactica, con la cautela de la variabilidad observada.
+- Automatizacion de tareas de cron y scheduling: el modelo resolvio 27/32 casos de calculo de proxima ejecucion de cron, util para asistentes de configuracion de tareas programadas.
+- Procesamiento OCR simple: puede realizar OCR basico sobre imagenes generadas, adecuado para prototipos de digitalizacion de texto en imagenes sencillas.
+- Despliegue en hardware de consumo: con expertos parcialmente en RAM y DFlash2 en una RTX 3090 alcanza 212,6-236,1 tokens por segundo, lo que permite prototipos locales de agentes conversacionales sin infraestructura de servidor.
+- Generacion de prosa multilingue: los resultados en frances/franglais (136,7-217,7 tokens por segundo) lo hacen util para generacion de texto en idiomas distintos del ingles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente "no idea, no benches" y afirma que la cuantizacion "parece sana" sin mediciones formales.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. El autor proporciona sondas de calidad propias con `reasoning_effort=xhigh`, tres ejecuciones cada una:
+
+| Sonda | Ejecucion 1 | Ejecucion 2 | Ejecucion 3 |
+|---|---:|---:|---:|
+| Trampas de parser aritmetico | 54/54 | 54/54 | 33/54 |
+| Fuzz de parser aritmetico | 3000/3000 | 3000/3000 | 992/3000 |
+| Total de proxima ejecucion de cron | 27/32 | 27/32 | 27/32 |
+
+Rendimiento medido en una RTX 3090 con Strata 0.2.33 / engine 0.1.83, expertos parcialmente en RAM y DFlash2 activado:
+
+| Metrica | Valor |
+|---|---|
+| Generacion LRU (tres ejecuciones) | 212,6 / 224,2 / 236,1 tok/s |
+| Prefill (prompts de ~60K tokens) | 4262,6 / 5175,4 tok/s |
+| Prosa francesa/franglais (seis prompts) | 136,7-217,7 tok/s |
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 51,7 GB, por lo que la inferencia completa en VRAM requiere del orden de 52-56 GB (no confirmado). Con expertos parcialmente en RAM, el autor lo ejecuto en una RTX 3090 (24 GB).
-- GPU recomendadas: A100 80GB, H100 80GB o dos RTX 4090 (48 GB) para cargar el modelo completo; una RTX 3090 o RTX 4090 con offload de expertos a RAM para uso parcial.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con expertos parcialmente en RAM, segun la experiencia reportada por el autor.
-- Opciones de despliegue: llama.cpp (commit `b03a763b5b` verificado), Strata 0.2.33 (verificado), y otros runtimes compatibles con GGUF (vLLM, Ollama, TGI) no confirmados en la model card.
-- Latencia y throughput: no disponibles. El autor menciona que la configuracion con Strata lee la tabla N-gram desde un fichero BF16 separado y hace drafting con DFlash2, pero no aporta cifras.
+- VRAM estimada para inferencia: no disponible de forma explicita; el repositorio ocupa 103,3 GB en dos shards GGUF. En la prueba del autor, los expertos se colocaron parcialmente en RAM, lo que indica que el modelo completo no cabe en 24 GB de VRAM.
+- GPU recomendadas: RTX 3090 (24 GB) validada por el autor con expertos parcialmente en RAM. No se documentan pruebas en A100, H100 u otras GPU.
+- Cabe en GPU de consumo: si, en RTX 3090 con offloading de expertos a RAM; el rendimiento depende de la memoria del sistema.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo, con `llama-quantize` para reconstruccion); Strata 0.2.33 / engine 0.1.83 (motor usado por el autor); compatibilidad con endpoints (tag `endpoints_compatible`). No se documentan pruebas en vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: 212,6-236,1 tok/s en generacion LRU, 4262,6-5175,4 tok/s en prefill y 136,7-217,7 tok/s en prosa francesa, medidos en RTX 3090 con expertos parcialmente en RAM.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| pokexpert/Qwen4-35B-A3B-Unbound-Q6_K-Q8trunk-GGUF | 56,4B totales (3B activos segun nombre) | no disponible (60K verificado) | sin benchmarks | Apache 2.0 | GGUF en HF |
-| cmod HQ5_K_XL (v1.1) | mismo modelo base | no disponible | sin benchmarks | Apache 2.0 (base) | GGUF, referencia del autor |
-| nokeepai/Qwen4-35B-A3B-Unbound (v1.4) | mismo modelo base | no disponible | sin benchmarks | Apache 2.0 | BF16 en HF |
-| Qwen/Qwen4-35B-A3B | 35B-A3B | no disponible | no disponible | Apache 2.0 (segun NOTICE) | HF oficial |
-
-La comparativa se limita a variantes del mismo modelo base, ya que no hay datos de benchmarks que permitan contrastar con arquitecturas distintas. La diferencia entre esta cuantizacion y la de cmod HQ5_K_XL es que la de pokexpert usa Q6_K en los 40 capas de expertos enrutados (gate y up), mientras que HQ5_K_XL usa Q5_K en 32 capas y Q6_K en 8.
+| Qwen4-35B-A3B-Unbound-Q6_K-Q8trunk-GGUF (este) | 56.376.690.560 totales, 3B activos | no disponible (probado ~60K) | 212,6-236,1 tok/s en RTX 3090; sondas de parser 54/54 y 3000/3000 en 2 de 3 ejecuciones | Apache 2.0 | GGUF, dos shards, 103,3 GB |
+| nokeepai/Qwen4-35B-A3B-Unbound (BF16) | 35B-A3B | no disponible | no disponible | Apache 2.0 | Pesos BF16 en Hugging Face |
+| Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO | 35B-A3B | no disponible | no disponible | no disponible | GGUF en Hugging Face |
+| nokeepai/Qwen4-35B-A3B-Unbound-GGUF | 35B-A3B | no disponible | no disponible | no disponible | GGUF con imatrix v2.0 |
 
 ## Limitaciones y advertencias
 
-- Modelo "uncensored": ejecutara peticiones que un modelo alineado rechazaria. El autor recomienda explicitamente hacer sandbox de los agentes que lo usen.
-- Riesgo de alucinacion: no hay evaluaciones de fidelidad; como cualquier modelo generativo, puede inventar contenido, especialmente en contextos largos.
-- Sin benchmarks: no existen mediciones publicadas de calidad, por lo que la afirmacion de que la cuantizacion es "sana" es una impresion del autor, no un dato verificado.
-- Bloque MTP sin probar: el autor indica que llama.cpp ignoro el bloque MTP en sus pruebas, por lo que su comportamiento es desconocido.
-- Idiomas: no se especifican los idiomas soportados; no se puede asumir un rendimiento multilingue solido.
-- Contexto: no se declara la longitud maxima de contexto; solo se ha verificado un prompt de 60K tokens.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor remite a los ficheros LICENSE y NOTICE del modelo base para condiciones adicionales.
-- Versionado inestable: el autor advierte que el upstream sobrescribe `main` en lugar de crear repositorios nuevos, por lo que la version actual puede cambiar sin aviso; la v1.4 esta disponible como tag.
-- Dependencia de ficheros externos: la prueba con imagenes requirio un `mmproj` separado no incluido en el repositorio.
+- Modelo "uncensored": ejecutara peticiones que un modelo estandar rechazaria; el autor recomienda aislar los agentes en sandbox.
+- Alucinacion y variabilidad: en una de tres ejecuciones de las sondas aritmeticas el modelo genero un parser con semantica rota (33/54 y 992/3000), aunque el codigo compilaba; la calidad no es determinista.
+- Fallos consistentes: las tres ejecuciones de cron fallaron los mismos cuatro casos `starflag`, lo que sugiere un malentendido sistematico de la tarea mas que muestreo aleatorio.
+- Calibracion incompleta: la imatrix upstream no cubrio 20 tensores cuantizables (output head, token embedding, tabla PLE, parte de las hyper-connections de salida y buena parte del bloque MTP), lo que puede degradar la calidad de esos tensores.
+- Bloque MTP no probado: el bloque MTP (`blk.40`, cuantizado a Q4_0) no fue testeado; Strata uso DFlash2 y una tabla PLE BF16 separada.
+- Razonamiento visual espacial no validado: la prueba de OCR simple no demuestra capacidad de alinear capas SVG con fotografias reales.
+- Despliegue en produccion no probado: el autor no valido el modelo en un entorno de produccion.
+- Compatibilidad del tokenizador: el directorio de tokenizer de v2.0 usa `TokenizersBackend`, que Transformers 4.57.6 no reconoce; la conversion local cambio ese campo a `PreTrainedTokenizerFast`.
+- Versionado inestable: el upstream sobrescribe `main` en lugar de crear repositorios nuevos; la version actual es v2.0 y v1.4 solo se conserva como tag.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo derivado mantiene la condicion "uncensored", con los riesgos de contenido que ello implica.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/pokexpert/Qwen4-35B-A3B-Unbound-Q6_K-Q8trunk-GGUF
-- Tag v1.4: https://huggingface.co/pokexpert/Qwen4-35B-A3B-Unbound-Q6_K-Q8trunk-GGUF/tree/v1.4
-- Modelo base (Unbound): https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
-- Repositorio GGUF con imatrix: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound-GGUF
+- Modelo base upstream: https://huggingface.co/nokeepai/Qwen4-35B-A3B-Unbound
 - Modelo original Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizacion alternativa de Beinsezii: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO
-- Runtime Strata: https://github.com/Niko1221/Strata
-- Autor del modelo base: https://nokeep.ai
+- Cuantizacion GGUF alternativa: https://huggingface.co/Beinsezii/Qwen4-35B-A3B-Unbound-GGUF-HALO
+- Motor Strata: https://github.com/Niko1221/Strata
+- Archivos de trazabilidad en el repositorio: TENSOR_TYPES.tsv, layouts/Q6_K-Q8trunk.txt, QUALITY.json, PROVENANCE.json, SHA256SUMS.txt

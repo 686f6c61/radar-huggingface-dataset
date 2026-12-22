@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "tangxiaoxia/Deskpet-CosyVoice3-12-LoRA",
+  "slug": "tangxiaoxia-deskpet-cosyvoice3-12-lora",
+  "author": "tangxiaoxia",
+  "url": "https://huggingface.co/tangxiaoxia/Deskpet-CosyVoice3-12-LoRA",
+  "created_at": "2026-12-22T18:11:44.000Z",
+  "updated_at": "2026-12-22T18:36:33.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "cosyvoice",
+  "languages": [
+    "zh"
+  ],
+  "tags": [
+    "cosyvoice",
+    "lora",
+    "gguf",
+    "deskpet",
+    "text-to-speech",
+    "zh",
+    "base_model:Lourdle/Fun-CosyVoice3-0.5B-2512-GGUF",
+    "base_model:adapter:Lourdle/Fun-CosyVoice3-0.5B-2512-GGUF",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 243606240,
+  "storage_human": "244 MB",
+  "context_length": null,
+  "base_model": "Lourdle/Fun-CosyVoice3-0.5B-2512-GGUF",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

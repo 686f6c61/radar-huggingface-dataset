@@ -2,49 +2,50 @@
 
 ## Resumen
 
-`mradermacher/pasqualina-b2-4b-GGUF` es una republicacion en formato GGUF de cuantizaciones estaticas del modelo `marinarosa/pasqualina-b2-4b`, alojado en Hugging Face por el usuario `marinarosa`. El repositorio lo mantiene `mradermacher`, un autor conocido por generar y distribuir versiones cuantizadas GGUF de modelos de terceros para su uso con llama.cpp y derivados.
+`pasqualina-b2-4b-GGUF` es la version cuantizada en formato GGUF del modelo `marinarosa/pasqualina-b2-4b`, una adaptacion LoRA afinada con DPO sobre una base de la familia Qwen3. El modelo esta especializado en correccion de errores gramaticales en ingles americano mediante edicion minima, con atencion particular a calcos del portugues al ingles. La cuantizacion la ha realizado mradermacher, un autor habitual en la publicacion de versiones GGUF de modelos open source para su uso con llama.cpp y herramientas compatibles.
 
-El modelo base tiene, segun el nombre del repositorio, del orden de 4.000 millones de parametros (sufijo `4b`), aunque no se dispone de la model card original ni de especificaciones tecnicas detalladas. La relevancia de esta ficha radica en que permite ejecutar el modelo en hardware de consumo mediante cuantizacion, pero la informacion publicada es muy limitada: no consta licencia, idiomas, arquitectura ni datos de entrenamiento.
+El modelo esta pensado para investigacion y tareas muy concretas de correccion gramatical, no como un asistente generalista. Su relevancia radica en que ofrece una alternativa ligera (los cuantizados Q4 rondan los 2,5 GB) para integrar correccion de texto en pipelines locales sin depender de APIs externas. La licencia es research-only, lo que restringe su uso comercial.
 
-La ficha se completa con los datos disponibles (identificador, autor, cuantizaciones ofrecidas y enlace al modelo base) y marca explicitamente como "no disponible" todo aquello que no se ha podido verificar.
+La informacion disponible no detalla la longitud de contexto, el numero exacto de parametros ni los datos de entrenamiento; el identificador sugiere un tamano de aproximadamente 4.000 millones de parametros, pero no se confirma en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 4.000 millones (inferido del sufijo `4b` del nombre; no confirmado en la model card) |
-| Parametros activos | no disponible |
+| Arquitectura | Transformer (familia Qwen3, segun tags) |
+| Parametros totales | no disponible (el nombre sugiere ~4B, sin confirmar) |
+| Parametros activos | no aplica (no consta que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas generadas con `convert_type: hf`, `quantize_version: 2`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | ingles (en); no se detallan otros |
+| Licencia | research-only (other) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base `marinarosa/pasqualina-b2-4b` en los datos disponibles. El nombre sugiere un modelo de aproximadamente 4.000 millones de parametros, pero se desconoce si emplea un transformer denso, una arquitectura MoE u otra variante, asi como el numero de capas, dimensiones de atencion o tipo de tokenizador.
+El modelo base `marinarosa/pasqualina-b2-4b` parte de una arquitectura transformer de la familia Qwen3 y ha sido adaptado mediante LoRA y posteriormente afinado con DPO (Direct Preference Optimization), segun las etiquetas de la model card. El objetivo declarado es la correccion de errores gramaticales con edicion minima en ingles americano, con enfasis en calcos linguisticos provenientes del portugues.
 
-Tampoco constan datos de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. La unica informacion tecnica verificable procede de los metadatos del proceso de cuantizacion: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que las cuantizaciones se generaron a partir de pesos en formato Hugging Face mediante la herramienta de conversion de llama.cpp.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el proceso de anotacion de preferencias ni hiperparametros del DPO. Tampoco se documentan innovaciones tecnicas adicionales como decodificacion especulativa o mecanismos de atencion lineal. La cuantizacion GGUF la ha generado mradermacher con cuantizaciones estaticas; no habia cuantizaciones ponderadas o imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generacion de texto: capacidad esperable en un modelo de lenguaje de este tipo, aunque no se documenta en la informacion disponible.
-- Razonamiento, codigo, matematicas y vision: no disponible.
-- Soporte de tool calling o function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (no se declaran idiomas en los metadatos).
-- Modo de razonamiento con etiquetas think: no disponible.
-- Capacidades de audio o multimodalidad: no disponible.
+- Correccion de errores gramaticales en ingles americano con edicion minima (minimal editing).
+- Deteccion y correccion de calcos del portugues al ingles.
+- Generacion de texto conversacional (etiqueta `conversational`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
+- No se documentan capacidades de razonamiento avanzado, codigo, matematicas, vision, tool calling ni agentes.
+- No se documenta modo de razonamiento con etiquetas think.
+- Capacidades multilingues no detalladas; solo se declara ingles.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: al ofrecerse en GGUF con cuantizaciones desde Q2_K hasta Q8_0, el modelo puede cargarse en llama.cpp, Ollama o LM Studio en portatiles y equipos de sobremesa con GPU modestas o incluso solo CPU, siempre que se valide primero su calidad real.
-- Prototipado rapido de aplicaciones de texto: util para experimentar con un modelo de ~4B en entornos de desarrollo sin acceso a GPUs de datacenter, aunque la ausencia de benchmarks obliga a evaluar manualmente su comportamiento.
-- Evaluacion comparativa de cuantizaciones: el repositorio incluye 12 variantes (desde F16 hasta Q2_K), lo que permite medir el impacto de la cuantizacion en perplejidad y calidad de generacion sobre el mismo modelo base.
-- Integracion en pipelines de generacion de texto offline: para tareas de resumen, clasificacion o extraccion de informacion en entornos sin conectividad, una vez verificada la calidad del modelo.
-- Experimentacion academica con modelos pequenos: como punto de partida para estudiar tecnicas de cuantizacion o fine-tuning sobre un checkpoint de ~4B.
-- Despliegue en dispositivos con memoria limitada: las variantes Q3_K_S y Q2_K permiten ajustar el modelo en entornos con menos de 4 GB de RAM o VRAM, a costa de una degradacion de calidad no cuantificada.
+- Correccion gramatical en editores de texto locales: el modelo puede integrarse en un editor o procesador de textos para sugerir correcciones minimas en ingles americano, ejecutandose en local con llama.cpp gracias a los cuantizados de 2-3 GB.
+- Revision de textos de hablantes nativos de portugues: su especializacion en calcos portugues-ingles lo hace adecuado para revisar traducciones o redacciones de autores lusofonos que escriben en ingles.
+- Preprocesado en pipelines de datos: puede usarse para normalizar y corregir textos en ingles antes de alimentar otros modelos o bases de datos, reduciendo ruido gramatical.
+- Herramientas de aprendizaje de idiomas: integrado en aplicaciones de practica de ingles para senalar errores y proponer ediciones minimas.
+- Prototipado de investigacion en NLP: sirve como modelo de referencia para estudios sobre edicion minima y correccion gramatical con modelos pequenos.
+- Evaluacion de tecnicas de cuantizacion: al ofrecer un abanico amplio de cuantizaciones (de Q2_K a f16), es util para medir el impacto de la cuantizacion en tareas de correccion gramatical.
+- Filtrado de calidad en foros o comentarios: puede aplicarse para detectar y corregir errores gramaticales en contenido generado por usuarios antes de su publicacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,36 +53,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~4B en GGUF: F16 requiere aproximadamente 8 GB; Q8_0 alrededor de 4,5 GB; Q4_K_M alrededor de 2,5-3 GB; Q2_K alrededor de 1,5-2 GB. Estas cifras son estimaciones generales para modelos de ese tamano y no han sido verificadas para este checkpoint concreto.
-- GPU recomendadas: no disponible. Por tamano, un modelo de ~4B cuantizado en Q4_K_M puede ejecutarse en GPUs de consumo como RTX 3060 (12 GB), RTX 4060 Ti (16 GB) o RTX 4090 (24 GB); las variantes F16 y Q8_0 encajan en A100, H100 o RTX 4090.
-- Cabe en GPU de consumo: previsiblemente si en cuantizaciones Q4 y menores, aunque no hay confirmacion oficial.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python y cualquier runtime compatible con GGUF. vLLM y TGI no consumen GGUF de forma nativa sin conversion adicional.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con cuantizaciones Q4_K_S/Q4_K_M; unos 4,4 GB con Q8_0; unos 8,2 GB con f16.
+- GPU recomendadas: cualquier GPU consumer con 4-8 GB de VRAM es suficiente para cuantizaciones Q4-Q8; para f16 se recomienda al menos 10-12 GB. GPU de datacenter (A100, H100) no son necesarias para este tamano.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas (por ejemplo, RTX 3050, RTX 4060, RTX 4090).
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF; el modelo base puede cargarse con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales con alternativas de tamano similar en formato GGUF.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Rendimiento publicado |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Formato |
 |---|---|---|---|---|---|
-| pasqualina-b2-4b-GGUF | ~4B (inferido) | no disponible | no disponible | Si | no disponible |
-| Qwen2.5-3B-Instruct | 3,1B | 32.768 tokens | Apache 2.0 | Si | Si (MMLU, HumanEval, etc.) |
-| Llama-3.2-3B-Instruct | 3,2B | 128.000 tokens | Llama 3.2 Community License | Si | Si |
-| Phi-3.5-mini-instruct | 3,8B | 128.000 tokens | MIT | Si | Si |
+| pasqualina-b2-4b-GGUF | ~4B (sin confirmar) | no disponible | Correccion gramatical (en) | research-only | GGUF |
+| Qwen3 4B (base) | ~4B | no disponible | Generalista | Apache 2.0 (segun Qwen3) | safetensors, GGUF |
+| Modelos GEC especializados (p. ej., T5-based) | 0,2-3B | variable | Correccion gramatical | variable | safetensors, GGUF |
 
-La comparativa refleja que las alternativas citadas cuentan con licencia explicita, contexto documentado y benchmarks publicados, mientras que para `pasqualina-b2-4b` ninguno de esos datos esta disponible.
+La comparativa con alternativas concretas no esta disponible en la informacion proporcionada; la tabla anterior solo refleja categorias generales y debe verificarse contra las fichas de cada modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se ha documentado el dataset de entrenamiento ni analisis de sesgos.
-- Riesgo de alucinacion: no cuantificado; al no haber benchmarks ni evaluaciones publicadas, no puede estimarse su fiabilidad.
-- Limitaciones de contexto o idioma: no disponible; se desconocen la ventana de contexto y los idiomas soportados.
-- Restricciones de licencia para uso comercial: la licencia no esta declarada en los metadatos del repositorio, por lo que no puede asumirse su uso comercial sin consultar al autor del modelo base (`marinarosa/pasqualina-b2-4b`).
-- Caveat de produccion: el repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado en 2026-12-19; se trata de una publicacion sin validacion comunitaria.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar significativamente la calidad; no se han publicado mediciones de perplejidad para estas variantes.
-- La ausencia de model card original impide verificar el origen de los pesos, los datos de entrenamiento y posibles restricciones de uso.
+- Licencia research-only: no permite uso comercial sin autorizacion expresa; revisar el archivo LICENSE del modelo base.
+- Especializacion estrecha: el modelo esta afinado para correccion gramatical en ingles americano y calcos portugues-ingles; su rendimiento en otras tareas generales no esta documentado y probablemente sea limitado.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; en tareas de edicion minima, un modelo pequeno puede introducir cambios no deseados.
+- Sesgos conocidos: no documentados.
+- Contexto e idiomas: no se especifica la longitud de contexto ni el soporte de idiomas distintos del ingles.
+- Cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar la calidad; la propia model card recomienda Q4_K_S/Q4_K_M como opcion rapida y Q8_0 como mejor calidad.
+- No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion.
+- El recuento de parametros no esta verificado; no inferir tamano de pesos ni VRAM a partir del identificador.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/pasqualina-b2-4b-GGUF
 - Modelo base: https://huggingface.co/marinarosa/pasqualina-b2-4b
+- Pagina de descargas y vision general: https://hf.tst.eu/model#pasqualina-b2-4b-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

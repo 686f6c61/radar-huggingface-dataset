@@ -2,109 +2,117 @@
 
 ## Resumen
 
-Minmini-1B es un modelo de lenguaje de 1.000 millones de parámetros (999.885.952 exactos según safetensors) especializado en tamil, desarrollado por Felamity-Technologies. Se construye como un ajuste fino (fine-tuning) supervisado de google/gemma-3-1b-it, el modelo instructivo de la familia Gemma 3 de Google, y está orientado a conversación en tamil coloquial, tanglish (tamil escrito con caracteres latinos), traducción, transliteración, inferencia de lenguaje natural, comprensión lectora y problemas matemáticos sencillos.
+Minmini-1B (மின்மினி, "luciérnaga") es un modelo de lenguaje de 1.000 millones de parámetros especializado en tamil, desarrollado por Felamity-Technologies mediante ajuste fino supervisado de Google Gemma-3-1B-IT. Su objetivo es cubrir un nicho que los modelos generalistas desatienden: conversación en tamil coloquial y en tanglish (tamil escrito con alfabeto latino), traducción y transliteración entre ambos registros, inferencia en lenguaje natural y respuesta a preguntas extractivas en tamil. Se entrenó íntegramente en un único portátil, lo que lo convierte en un caso poco habitual de especialización lingüística de bajo coste.
 
-El modelo resuelve el problema de la falta de asistentes conversacionales de tamano reducido que funcionen en tamil hablado real y en tanglish, un registro que los modelos generalistas suelen tratar de forma rígida o formal. Su propuesta es un especialista pequeno que puede desplegarse en hardware modesto (el autor indica que el ajuste se hizo en un portátil) y que mantiene un registro coloquial natural sin renunciar a tareas estructuradas.
+La versión v8 añade una etapa de calibración orientada a reducir alucinaciones: el modelo declina responder cuando no sabe, en lugar de inventar datos. Según el autor, supera a Sarvam de 105.000 millones de parámetros en inferencia en tamil (74,0 % frente a 58,2 % en IndicXNLI) y lo iguala en comprensión lectora (F1 de 44,8 frente a 44,5 en IndicQA), con un tamaño 100 veces menor. No obstante, estos resultados son supervisados y en formato de tarea, por lo que deben interpretarse con cautela.
 
-Es relevante ahora porque demuestra que un modelo de 1B ajustado con datos cuidadosamente filtrados puede competir en tareas concretas de tamil con modelos cien veces mayores como sarvam-105b, aunque con limitaciones claras de conocimiento general y comprensión. La versión v7 incorpora una etapa de ajuste centrada en mensajes reales de tanglish y conversaciones multi-turno.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (gemma3_text, base google/gemma-3-1b-it) |
-| Parámetros totales | 999.885.952 |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada |
-| Tipos de cuantización | No disponible en la información proporcionada (soporte MLX mencionado en tags) |
-| Idiomas soportados | Tamil (ta), inglés (en); tanglish como registro |
-| Licencia | gemma (Gemma Terms of Use) |
-| Formato de pesos | safetensors (librería transformers); tag mlx |
-| Tamano del repo | 14.0 GB |
+| Arquitectura | Transformer decoder-only (familia Gemma 3, variante `gemma3_text`) |
+| Parametros totales | 999.885.952 (~1B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada |
+| Tipos de cuantizacion | No disponible en la informacion proporcionada (pesos en safetensors; el autor menciona soporte MLX) |
+| Idiomas soportados | Tamil (`ta`), ingles (`en`), tanglish (tamil en alfabeto latino) y tamil coloquial |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors |
+| Modelo base | google/gemma-3-1b-it |
+| Tamano del repositorio | 16,0 GB |
+| Libreria | transformers (compatible con text-generation-inference y endpoints) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de google/gemma-3-1b-it, un transformer decoder-only de la familia Gemma 3 con aproximadamente 1.000 millones de parámetros. El ajuste fino es supervisado (SFT) en formato de tarea, no se menciona RLHF ni DPO en la información disponible. El entrenamiento se realizó íntegramente en un portátil según el autor, lo que sugiere un coste computacional reducido.
+El modelo parte de Gemma-3-1B-IT, un transformer decoder-only denso de aproximadamente 1.000 millones de parámetros, y se ajusta mediante supervisión (SFT) en varias etapas sobre un conjunto de datos especializado en tamil y tanglish. Los datasets citados en la model card incluyen IndicXNLI, Indic-Align, Aya Dataset, GSM8K, GSM8K en tamil, Google Dakshina, Tanglish-Corpus-185k y un corpus de traducción de inglés a tamil coloquial.
 
-Los datos de entrenamiento combinan varios conjuntos: Divyanshu/indicxnli para inferencia de lenguaje natural, ai4bharat/indic-align y CohereForAI/aya_dataset para alineamiento multilingüe, openai/gsm8k y Vishal0407/GSM8K_TAMIL para matemáticas, suhani-sarvam/google-dakshina para transliteración, vishnu-n/Tanglish-Corpus-185k para tanglish real y jarvisvasu/english-to-colloquial-tamil para traducción inglés-tamil coloquial. La versión v7 anade una etapa específica con unas 8.600 conversaciones de un turno construidas a partir de comentarios reales de tanglish (12.342 de 13.878 mensajes pasaron el filtro de calidad), unas 4.300 conversaciones de dos y tres turnos, y unas 3.800 parejas de traducción inglés-tamil coloquial. Se mezclaron de nuevo los datos de matemáticas, QA, transliteración, traducción y NLI (con 3.000 ejemplos extra de NLI y 1.500 de QA) para evitar el olvido catastrófico; sin esa mezcla, un intento anterior bajó IndicXNLI a 66,5%. También se eliminaron hábitos no deseados como "da"/"bro" no solicitados (unos 5.700 respuestas), consejos de descanso no pedidos y cierres del tipo "anything else?".
+La etapa más reciente (v8) introduce un proceso de calibración con datos generados por Sarvam-105B: 2.759 preguntas con respuesta correcta breve en el idioma del usuario, 1.373 preguntas con una respuesta honesta de "no estoy seguro" sin afirmar ningún hecho, 1.136 reformulaciones con escritura laxa y 2.066 consultas sobre significados de 773 palabras tamil cotidianas. Las respuestas de referencia se verificaron a ciegas con Sarvam-105B y se descartaron las discrepancias. Los datos de chat, matemáticas, QA, NLI, traducción y transliteración de la etapa 14 se reutilizaron con el doble de volumen que los nuevos. No se menciona el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional en tamil coloquial, tanto en escritura tamil como en tanglish.
-- Respuesta en el mismo idioma y registro en que se escribe (inglés, tamil o tanglish) y cambio de idioma a petición.
-- Traducción inglés ↔ tamil hablado.
+- Generación de texto conversacional en tamil coloquial ("enna panra", "saaptiya") y en tanglish.
+- Respuesta en el idioma y registro del usuario (inglés, escritura tamil o tanglish), con cambio de idioma a petición.
+- Traducción inglés-tamil en ambos sentidos.
 - Transliteración entre tanglish y escritura tamil.
-- Inferencia de lenguaje natural (NLI) en tamil.
-- Comprensión lectora extractiva (question answering) en tamil.
+- Inferencia en lenguaje natural (NLI) y respuesta a preguntas extractivas en tamil.
 - Resolución de problemas matemáticos de primaria paso a paso en inglés, tamil y tanglish.
-- Conversación multi-turno (hasta dos y tres turnos en los datos de entrenamiento).
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la información proporcionada.
-- Visión y audio: no disponible en la información proporcionada (el base gemma-3-1b-it es multimodal, pero la ficha del ajuste no lo menciona).
+- Calibración: declina responder cuando no tiene certeza, en lugar de inventar hechos.
+- Cita de kurals famosos del Thirukkural con su significado.
+- No dispone de visión, audio, tool calling ni capacidades de agente multi-paso según la información disponible.
 
 ## Casos de uso
 
-- Asistente conversacional en tamil coloquial: el modelo puede gestionar chats de atención al cliente o acompañamiento en tamil hablado real y tanglish, respondiendo en el registro del usuario y manteniendo coherencia en conversaciones de varios turnos.
-- Traducción inglés-tamil para contenidos locales: útil para localizar documentación, mensajes de producto o comunicaciones internas hacia tamil coloquial, no solo tamil formal.
-- Transliteración para entradas de usuario: normalizar mensajes escritos en tanglish a escritura tamil (o al revés) en formularios, chats o sistemas de moderación.
-- Comprensión lectora y extracción de respuestas: responder preguntas sobre documentos en tamil en asistentes de FAQ o bases de conocimiento, con un F1 de 45,2 en IndicQA.
-- Clasificación e inferencia textual en tamil: tareas de NLI para detección de contradicciones o verificación de afirmaciones en pipelines de moderación o análisis de contenido.
-- Tutor de matemáticas básicas: resolver problemas de primaria paso a paso en inglés, tamil o tanglish para aplicaciones educativas de bajo coste.
-- Despliegue en hardware modesto: al ser un modelo de 1B, puede ejecutarse en portátiles o GPUs de consumo para prototipos y demos locales, incluyendo el soporte MLX mencionado.
+- Atención al cliente en tamil coloquial: el modelo gestiona conversaciones cotidianas en el registro real de los usuarios tamil, tanto en escritura tamil como en tanglish, lo que reduce la fricción en canales de mensajería.
+- Transliteración en pipelines de normalización: convierte mensajes escritos en tanglish a escritura tamil (chrF de 52,7 en Dakshina) para alimentar sistemas posteriores de análisis o indexación.
+- Traducción inglés-tamil en soporte documental: útil para adaptar documentación técnica o avisos a tamil, siempre con revisión humana por el riesgo de alucinación.
+- Clasificación de relaciones textuales en tamil: con un 74 % de precisión en IndicXNLI, sirve para tareas de detección de contradicción o implicación en contenidos tamil.
+- Respuesta a preguntas extractivas sobre documentos en tamil: con F1 de 44,8 en IndicQA, puede integrarse en asistentes de lectura de contratos, formularios o normativa en tamil.
+- Asistente educativo de matemáticas básicas: explica problemas de primaria paso a paso en inglés, tamil o tanglish (23 % en GSM8K inglés, 12 % en tamil), adecuado para refuerzo escolar con supervisión.
+- Consulta de significados de palabras tamil cotidianas: responde preguntas del tipo "X english la enna" o "X-க்கு அர்த்தம் என்ன" con un 22,4 % de acierto en palabras no vistas, útil como apoyo léxico con verificación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Tarea | Dataset | Métrica | Valor |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Inferencia de lenguaje natural | IndicXNLI (tamil, test, 1.000 pares) | Accuracy (prompt Tamil-Bench) | 73,5 |
-| Comprensión lectora extractiva | IndicQA (tamil, 1.000 preguntas) | F1 | 45,2 |
-| Comprensión lectora extractiva | IndicQA (tamil, 1.000 preguntas) | Exact match | 39,5 |
-| Matemáticas de primaria | GSM8K test (inglés, 1.319 problemas) | Accuracy | 23,7 |
-| Matemáticas de primaria (tamil) | GSM8K test en tamil (primeros 250 problemas) | Accuracy | 14,8 |
-| Transliteración tanglish a tamil | Dakshina Tamil (250 frases reservadas) | chrF | 51,6 |
+| Inferencia en lenguaje natural | IndicXNLI (tamil, test, 1.000 pares) | Accuracy (prompt Tamil-Bench) | 74,0 |
+| Respuesta a preguntas extractivas | IndicQA (tamil, 1.000 preguntas) | F1 | 44,8 |
+| Respuesta a preguntas extractivas | IndicQA (tamil, 1.000 preguntas) | Exact match | 38,9 |
+| Matematicas de primaria (ingles) | GSM8K test (1.319 problemas) | Accuracy | 23,0 |
+| Matematicas de primaria (tamil) | GSM8K_TAMIL (primeros 250 problemas) | Accuracy | 12,0 |
+| Tanglish a escritura tamil | Dakshina Tamil (250 frases reservadas) | chrF | 52,7 |
 
-El autor compara con sarvam-105b en IndicXNLI (73,5% frente a 58,2%) e IndicQA F1 (45,2 frente a 44,5) con los mismos prompts, y reporta una prueba ciega de naturalidad del tamil hablado (4,95 frente a 4,82 sobre 5). Estos resultados son en formato supervisado y no son directamente comparables con evaluaciones zero-shot de modelos generalistas.
+Prueba de hechos v8 frente a v7 (684 preguntas reservadas, 228 en cada idioma, evaluadas por Sarvam-105B):
+
+| Metrica | v8 | v7 |
+|---|---|---|
+| Correctas | 20,2 % | 19,4 % |
+| Responde "no estoy seguro" | 39,8 % | 1,3 % |
+| Incorrectas | 40,1 % | 79,2 % |
+| Significados de palabras cotidianas correctos (228 preguntas, 81 palabras reservadas) | 22,4 % | 12,7 % |
+
+El autor compara con Sarvam-105B: IndicXNLI 58,2 % y IndicQA F1 44,5 con los mismos prompts. También cita puntuaciones en ítems del leaderboard Tamil-Bench de 81,0 % en NLI y F1 45,1 en comprensión lectora, por encima de Gemini 3.8 Flash y Claude Sonnet 5.5 en esos ítems. Todos estos resultados son supervisados y en formato de tarea, por lo que no son directamente comparables con evaluaciones zero-shot.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; para un modelo de 1B en FP16 se estiman en torno a 2-3 GB de pesos, y menos con cuantización de 8 o 4 bits (no confirmado por el autor).
-- GPU recomendadas: no disponible en la información proporcionada; por tamano, cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores.
-- Cabe en GPU de consumo: sí, por el tamano de 1B parámetros, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: transformers (librería indicada), text-generation-inference (tag), endpoints compatible, MLX (tag); vLLM, llama.cpp u Ollama no se mencionan explícitamente.
-- Latencia y throughput estimados: no disponible en la información proporcionada.
+- VRAM estimada: alrededor de 2 GB en FP16/BF16 para los 1.000 millones de parámetros, más la memoria del contexto y del runtime; en cuantización de 4 bits cabría en torno a 1 GB. El repositorio ocupa 16,0 GB, lo que sugiere la presencia de múltiples revisiones o artefactos adicionales.
+- GPU recomendadas: cualquier GPU con al menos 4-6 GB de VRAM es suficiente; RTX 3060, RTX 4060, RTX 4090 o GPU de datacenter como A100 o H100 funcionan sin problema, aunque estas últimas están sobredimensionadas para un modelo de 1B.
+- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más, e incluso en CPU con llama.cpp.
+- Opciones de despliegue: transformers, text-generation-inference (TGI), endpoints compatibles del Hub y MLX (citado en las etiquetas). No se confirma disponibilidad de GGUF ni de Ollama en la información proporcionada.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Minmini-1B | ~1.000 M | No disponible | gemma | Especialista en tamil coloquial y tanglish |
-| sarvam-105b | ~105.000 M | No disponible | No disponible | Modelo generalista indio de gran tamano |
-| google/gemma-3-1b-it | ~1.000 M | No disponible | gemma | Modelo base instructivo multilingüe |
+| Modelo | Parametros | Contexto | IndicXNLI (tamil) | IndicQA F1 | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| Minmini-1B | ~1B | No disponible | 74,0 % | 44,8 | Gemma | Hugging Face |
+| Sarvam-105B | 105B | No disponible | 58,2 % | 44,5 | No disponible | No disponible |
+| Gemma-3-1B-IT (base) | ~1B | No disponible | No disponible | No disponible | Gemma | Hugging Face |
 
-El autor compara directamente con sarvam-105b en IndicXNLI e IndicQA y en una prueba ciega de naturalidad, con ventaja de Minmini en NLI y naturalidad y ventaja de sarvam-105b en comprensión y victorias en chats. Frente a su base gemma-3-1b-it, Minmini está especializado en tamil y tanglish, pero no se publican comparaciones directas con el base en la información disponible.
+La comparación con Sarvam-105B procede del propio autor y emplea prompts idénticos, pero Minmini está ajustado en formato mientras que Sarvam no. Frente a su modelo base Gemma-3-1B-IT, Minmini añade especialización en tamil coloquial, tanglish y calibración, a costa de un rendimiento generalista inferior.
 
 ## Limitaciones y advertencias
 
-- Los resultados son supervisados y en formato de tarea: el modelo fue ajustado en esos formatos, mientras que los modelos comparados no, por lo que la comparación no es equivalente a una evaluación zero-shot.
-- Es un especialista pequeno, no un asistente general: el autor lo indica explícitamente y reconoce que sarvam-105b entiende más y gana más chats, sobre todo en conocimiento y detalle.
-- Riesgo de alucinación y de respuestas genéricas: en la versión v6 el modelo a menudo repetía el mensaje o daba consejos genéricos; v7 lo mejora pero no lo elimina.
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Limitaciones de contexto e idioma: solo tamil e inglés; la longitud de contexto no se especifica.
-- Restricciones de licencia: licencia gemma (Gemma Terms of Use), con condiciones de uso comercial que deben revisarse antes de producción.
-- Hábitos no deseados parcialmente corregidos: se eliminaron "da"/"bro" no solicitados, consejos de descanso y cierres del tipo "anything else?", pero pueden persistir en casos no cubiertos.
-- Datos de entrenamiento generados en parte por sarvam-105b (selección y redacción de respuestas), lo que introduce dependencia de las políticas y sesgos de ese modelo.
+- No es una fuente de hechos: en la prueba de hechos v8 solo acierta el 20,2 % de las preguntas reservadas y falla el 40,1 %.
+- Los benchmarks son supervisados y en formato de tarea; no reflejan rendimiento zero-shot ni generalista.
+- El modelo está especializado en tamil y tanglish; su rendimiento en otras lenguas no está documentado.
+- La licencia Gemma impone restricciones de uso comercial y obligaciones de atribución según los Gemma Terms of Use; es necesario revisarlos antes de desplegar en producción.
+- La longitud de contexto no está documentada en la información disponible.
+- Los datos de calibración se generaron con Sarvam-105B como profesor, lo que puede introducir sesgos y errores heredados del modelo docente.
+- El autor advierte explícitamente de que es un especialista pequeño, no un asistente general.
+- No se documentan capacidades de tool calling, agentes ni multimodalidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Felamity-Technologies/Minmini-1B
+- Modelo en Hugging Face: https://huggingface.co/Felamity-Technologies/Minmini-1B
 - Modelo base: https://huggingface.co/google/gemma-3-1b-it
+- Colección Thirukkural citada: https://github.com/tk120404/thirukkural
 - Dataset IndicXNLI: https://huggingface.co/datasets/Divyanshu/indicxnli
-- Dataset IndicAlign: https://huggingface.co/datasets/ai4bharat/indic-align
+- Dataset Indic-Align: https://huggingface.co/datasets/ai4bharat/indic-align
 - Dataset Aya: https://huggingface.co/datasets/CohereForAI/aya_dataset
 - Dataset GSM8K: https://huggingface.co/datasets/openai/gsm8k
-- Dataset GSM8K Tamil: https://huggingface.co/datasets/Vishal0407/GSM8K_TAMIL
-- Dataset Dakshina: https://huggingface.co/datasets/suhani-sarvam/google-dakshina
+- Dataset GSM8K_TAMIL: https://huggingface.co/datasets/Vishal0407/GSM8K_TAMIL
+- Dataset Google Dakshina: https://huggingface.co/datasets/suhani-sarvam/google-dakshina
 - Dataset Tanglish-Corpus-185k: https://huggingface.co/datasets/vishnu-n/Tanglish-Corpus-185k
 - Dataset english-to-colloquial-tamil: https://huggingface.co/datasets/jarvisvasu/english-to-colloquial-tamil

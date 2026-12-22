@@ -2,99 +2,98 @@
 
 ## Resumen
 
-SiliSphere (HoloSphere-V5 15M) es un modelo de lenguaje a nivel de byte desarrollado por ahrazzle (Moissanite Labs / Foundation-0) y publicado bajo licencia Apache 2.0. Se trata de un transformer de 15 millones de parámetros efectivos entrenado desde cero con el objetivo de validar una idea geométrica: sustituir la tabla de embeddings densa en memoria HBM por un vocabulario de 260 vectores unitarios ortonormales generados analíticamente sobre una hiperesfera (SU(2) ≅ S³), con una cabeza de salida factorizada tipo Monarch-3 transmitida por memoria compartida.
+SiliSphere (identificador `ahrazzle/SiliSphere`) es un modelo de lenguaje a nivel de byte de tamano muy reducido, desarrollado por ahrazzle bajo la linea HoloSphere de Moissanite Labs / Foundation-0. Con 15.142.912 parametros efectivos (D=512, H=16, L=6, d_ff=800), su proposito no es la produccion ni el dialogo, sino servir como banco de pruebas reproducible para investigacion en geometria de vocabulario sobre hiperesfera, cuantizacion en retículos y codigos correctores de errores sobre GPU NVIDIA Ampere (`sm_86`).
 
-El modelo predice el siguiente byte de texto y está orientado a investigación y reproducción de experimentos sobre cuantización en retículos, códigos correctores de errores e integridad de memoria en GPU NVIDIA Ampere (sm_86). Incorpora innovaciones como la cuantización SiliQuant A_16 sobre 54 capas lineales, corrección SECDED Hamming(72, 64) con rollback fail-closed, un watchdog IRIS basado en Murmur3-fmix32 y adaptadores Cayley-Woodbury de rango 4.
+La idea central es sustituir la tabla de embeddings densa por un conjunto de 260 vectores unitarios ortogonales generados analiticamente (256 tokens de byte mas 4 tokens especiales), de modo que la cabeza de salida se sirve mediante factores `Monarch-3` en memoria compartida en lugar de una proyeccion `512x256` en HBM. Sobre esa base se anaden `A_16` (retículo 16-dimensional), rotacion `Block-H4` de Hadamard, correccion SECDED `Hamming(72, 64)` con rollback fail-closed y un watchdog de integridad `IRIS` basado en `Murmur3-fmix32`.
 
-Es relevante como banco de pruebas reproducible para técnicas de cuantización geométrica y tolerancia a fallos en inferencia, no como modelo de propósito general. El propio autor advierte de que a este tamaño la calidad del texto generado es limitada y que la release falló dos de sus propias puertas preregistradas (escalado batch-16 de 3,919x frente a ≥4,0x, y sobrecoste del adaptador Woodbury de 3,245 % frente a ≤3,0 %).
+Es relevante ahora como referencia tecnica abierta (Apache 2.0) para quienes experimentan con cuantizacion de bajo bit coste y verificacion de integridad en inferencia, no como alternativa a modelos conversacionales. La propia model card advierte de que la mejora frente a HoloSphere-V4 15M es pequena (0,0062 bits por byte) y de que dos puertas preregistradas de la release no se cumplieron.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer byte-level sobre hiperesfera SU(2) ≅ S³, con vocabulario ortonormal analítico y cabeza Monarch-3 en memoria compartida |
-| Parametros totales | 15.142.912 efectivos (D=512, H=16, L=6, d_ff=800); 1.556.992 según metadatos del Hub |
+| Arquitectura | Transformer a nivel de byte con vocabulario en hiperesfera (`SU(2) ≅ S^3`), cabeza `Monarch-3` en memoria compartida y adaptadores Cayley-Woodbury de rango 4 |
+| Parametros totales | 15.142.912 efectivos (D=512, H=16, L=6, d_ff=800); metadatos del Hub: 1.556.992 |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | SiliQuant A_16 sobre retículo A_16 = 2Z¹⁶ + C_[16,11,4] con rotación Block-H4 Hadamard; 54 capas lineales, 936.960 bloques |
-| Idiomas soportados | Inglés (en) |
+| Tipos de cuantizacion | `A_16` (retículo `2 Z^16 + C_[16,11,4]`) sobre 54 capas lineales; 936.960 bloques; rotacion `Block-H4` Hadamard previa al redondeo |
+| Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (9.020.624 B / 8,60 MiB); formato propietario .slhs (9.942.656 B / 9,48 MiB) |
+| Formato de pesos | `safetensors` (`model.safetensors`, 9.020.624 B / 8,60 MiB) y `.slhs` (9.942.656 B / 9,48 MiB) |
 
 ## Arquitectura y entrenamiento
 
-SiliSphere es un transformer de 6 capas con dimensión de modelo 512, 16 cabezas de atención y dimensión feed-forward de 800, entrenado desde cero. Su rasgo arquitectónico principal es la eliminación de la tabla de embeddings densa en HBM: los 256 tokens de byte más 4 tokens especiales (BOS=256 hasta UNK=259) se representan como 260 vectores unitarios ortonormales generados analíticamente mediante H_2 × (H_256 × bent4), lo que produce una tabla de entrada de 0 bytes aprendidos. La proyección de salida se implementa con factores Monarch-3 FP16 (16x32 → 16x16 → 16x16) de 33.280 B transmitidos a 22.528 B de memoria compartida.
+El modelo es un transformer de 6 capas con dimension de modelo 512, 16 cabezas y dimension de feed-forward 800, entrenado desde cero para prediccion del siguiente byte. Su rasgo diferencial es la geometria del vocabulario: los 260 tokens (256 bytes mas BOS=256, EOS, PAD y UNK=259) se representan como vectores unitarios ortogonales generados analiticamente mediante `H_2 x (H_256 x bent4)`, con `max_offdiag_dot=0` y sin alias entre tokens especiales. Esto elimina la tabla de embeddings aprendida (`0 B` en HBM) y reduce la proyeccion de salida a factores FP16 `Monarch-3` (`16x32 -> 16x16 -> 16x16`) de 33.280 B transmitidos a 22.528 B de memoria compartida.
 
-El entrenamiento se realizó sobre datos no especificados en la información disponible; no se indica el número de tokens ni la composición del dataset, ni si hubo RLHF o DPO. Las innovaciones técnicas destacadas son: cuantización SiliQuant A_16 con rotación Block-H4 Hadamard (elegida sobre Sloane Had.16.3 en un split de calibración separado); corrección de errores Hamming(72, 64) SECDED con rollback fail-closed ante doble bit flip; watchdog IRIS con hash Murmur3-fmix32 sobre el arena de pesos; y adaptadores Cayley-Woodbury de rango 4 aplicados desde una matriz 8x8 de 256 B para actualizar el estado recurrente sin multiplicación matricial completa.
+El entrenamiento se complementa con tres mecanismos de robustez numerica: cuantizacion `A_16` con rotacion `Block-H4` (elegida frente a `Sloane Had.16.3` sobre un split de calibracion separado, no sobre los datos de evaluacion), codificacion `Hamming(72, 64)` SECDED sobre cada palabra de 64 bits de peso con rollback fail-closed ante doble bit flip, y un watchdog `IRIS` que recalcula un hash `Murmur3-fmix32` (`sum, xor`) del arena de pesos en dispositivo y lo compara con el digest esperado. Los adaptadores Cayley-Woodbury aplican correcciones de rango 4 al estado recurrente desde una matriz `8x8` de 256 B. No se dispone de datos sobre volumen de tokens de entrenamiento, composicion del dataset ni uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto a nivel de byte (predicción del siguiente byte), con calidad limitada por el tamaño de 15M parámetros.
-- Razonamiento y matemáticas: no disponible como capacidad demostrada.
-- Generación de código: no disponible como capacidad demostrada.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: solo inglés declarado.
-- Capacidades especiales: cuantización en retículo A_16 con rotación Hadamard, corrección SECDED con rollback, watchdog de integridad IRIS, vocabulario ortonormal sin tabla densa, ruta de referencia en CPU incluida junto a kernels CUDA sm_86.
+- Generacion de texto a nivel de byte en ingles, con calidad limitada a secuencias cortas por el tamano del modelo.
+- Prediccion de siguiente byte con vocabulario ortogonal en hiperesfera y cabeza `Monarch-3` en memoria compartida.
+- Cuantizacion de pesos en retículo `A_16` con rotacion Hadamard `Block-H4` y verificacion de sindromes (0 errores de sindrome reportados sobre 936.960 bloques).
+- Correccion de errores SECDED `Hamming(72, 64)` con recuperacion fail-closed y watchdog de integridad `IRIS` en dispositivo.
+- Ejecucion en GPU NVIDIA `sm_86` (Ampere) y ruta de referencia en CPU incluida.
+- No dispone de tool calling, function calling, modo de razonamiento, capacidades de agente, vision, audio ni soporte multilingue mas alla del ingles.
 
 ## Casos de uso
 
-- Reproducción de experimentos de cuantización en retículos: el modelo sirve como banco de pruebas para validar SiliQuant A_16 y la rotación Block-H4 Hadamard en un transformer completo, comparando BPB y PPL frente a HoloSphere-V4 15M.
-- Investigación en tolerancia a fallos de memoria: los códigos Hamming(72, 64) SECDED con rollback fail-closed y el watchdog IRIS permiten estudiar el comportamiento de la inferencia ante bit flips inyectados en los pesos.
-- Validación de geometría de vocabulario: el diseño de 260 vectores ortonormales sin tabla densa en HBM es útil para medir el ahorro de memoria y el impacto en calidad frente a embeddings aprendidos.
-- Benchmarking de kernels CUDA sm_86: el modelo incluye verificadores CPU/SASS y permite medir throughput en RTX 3080 Laptop (8 GiB) a B=1 (3.678,63 tok/s) y B=16 (14.418,36 tok/s).
-- Docencia y divulgación: por su tamaño reducido y su ruta de referencia en CPU, es adecuado para explicar cuantización, códigos correctores y arquitecturas de vocabulario alternativas.
-- Evaluación de adaptadores Cayley-Woodbury: permite medir el sobrecoste de actualizaciones de rango 4 en el estado recurrente (3,245 % observado frente al objetivo ≤3,0 %).
+- Reproduccion de experimentos de cuantizacion en retículos: el modelo permite validar de extremo a extremo la tuberia `A_16` + `Block-H4` sobre 54 capas lineales y 936.960 bloques, con verificacion de sindromes, en una unica GPU consumer.
+- Investigacion en geometria de vocabulario: sirve para estudiar si un vocabulario de vectores ortogonales generados analiticamente iguala o supera a una tabla de embeddings densa en modelos de ~15M de parametros.
+- Pruebas de tolerancia a fallos en inferencia: los mecanismos SECDED e `IRIS` permiten inyectar bit flips y medir la tasa de deteccion, el rollback y el coste de verificacion en condiciones controladas.
+- Validacion de kernels CUDA y verificadores: el repositorio incluye kernels CUDA, referencia en PyTorch y verificadores CPU/SASS, por lo que el modelo actua como caso de prueba para validar implementaciones de bajo nivel.
+- Benchmarking de rendimiento en `sm_86`: con 3.678,63 tok/s a B=1 y 14.418,36 tok/s a B=16 medidos en una RTX 3080 Laptop de 8 GiB, es util para medir escalado por lotes y overhead de adaptadores.
+- Docencia y formacion en sistemas: su tamano (8,60 MiB en `safetensors`) y su ruta CPU permiten ejecutarlo en portatiles para explicar cuantizacion, codigos correctores y verificacion de integridad de pesos.
 
 ## Benchmarks y rendimiento
 
-| Metrica | SiliSphere (V5 15M) | HoloSphere-V4 15M |
+| Metrica | HoloSphere-V5 (este modelo) | HoloSphere-V4 15M |
 |---|---|---|
 | Bits por byte (BPB) | 2,7350 | 2,7412 |
 | Perplejidad (PPL) | 6,658 | 6,686 |
-| Throughput B=1 | 3.678,63 tok/s | No disponible |
-| Throughput B=16 | 14.418,36 tok/s | No disponible |
-| Escalado batch-16 | 3,919x (objetivo ≥4,0x, fallido) | No disponible |
-| Sobrecoste adaptador Woodbury | 3,245 % (objetivo ≤3,0 %, fallido) | No disponible |
-| Errores de síndrome SiliQuant | 0 sobre 936.960 bloques | No disponible |
+| Diferencia | -0,0062 BPB | linea base |
+| Throughput B=1 | 3.678,63 tok/s | no disponible |
+| Throughput B=16 | 14.418,36 tok/s | no disponible |
+| Escalado batch-16 | 3,919x (objetivo >= 4,0x, no cumplido) | no disponible |
+| Overhead adaptador Woodbury | 3,245% (objetivo <= 3,0%, no cumplido) | no disponible |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: pesos de 8,60 MiB en safetensors (9,48 MiB en .slhs); el modelo cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: NVIDIA Ampere sm_86 (los números publicados se midieron en una RTX 3080 Laptop con 8 GiB); ruta de referencia en CPU incluida.
-- Cabe en GPU consumer: sí, en cualquier GPU con soporte sm_86 o superior; también en CPU mediante la ruta de referencia.
-- Opciones de despliegue: PyTorch y safetensors; kernels CUDA propios del repositorio holosphere; verificación CPU/SASS. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 3.678,63 tok/s a B=1 y 14.418,36 tok/s a B=16 en RTX 3080 Laptop (8 GiB).
+- VRAM estimada para inferencia: muy reducida; los pesos ocupan 8,60 MiB en `safetensors` y 9,48 MiB en `.slhs`, por lo que el modelo cabe holgadamente en cualquier GPU con varios GiB libres.
+- GPU recomendadas: NVIDIA Ampere `sm_86` (los numeros publicados se midieron en una RTX 3080 Laptop con 8 GiB). No se documentan otras arquitecturas GPU.
+- Cabe en GPU consumer: si, en RTX 3080 y previsiblemente en el resto de la familia Ampere; existe ademas una ruta de referencia en CPU incluida en el repositorio.
+- Opciones de despliegue: PyTorch + safetensors con los kernels CUDA del repositorio `Moissanite-Labs/holosphere`; ruta CPU de referencia. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 3.678,63 tok/s a B=1 y 14.418,36 tok/s a B=16 en RTX 3080 Laptop; el escalado a B=16 fue de 3,919x, por debajo del objetivo de 4,0x.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| SiliSphere (HoloSphere-V5 15M) | 15.142.912 efectivos | No disponible | 2,7350 BPB / 6,658 PPL | Apache 2.0 | Hugging Face |
-| HoloSphere-V4 15M | 15M (aproximado) | No disponible | 2,7412 BPB / 6,686 PPL | No disponible | Colección del autor |
-| Otros modelos byte-level de ~15M | No disponible | No disponible | No disponible | No disponible | No disponible |
+| SiliSphere / HoloSphere-V5 15M | 15,14M efectivos | no disponible | 2,7350 BPB / 6,658 PPL (split propio) | Apache 2.0 | Hugging Face |
+| HoloSphere-V4 15M | 15M (linea base) | no disponible | 2,7412 BPB / 6,686 PPL (mismo split) | no disponible | Hugging Face (coleccion del autor) |
+| Holosphere-v5-A16-BlockH4-SECDED-mlabs | 15,14M efectivos | no disponible | mismas cifras de la release V5 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de modelos comparables de terceros en la información proporcionada.
+No se dispone de comparativas con modelos de terceros de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Calidad de generación limitada: a 15M parámetros produce secuencias de bytes cortas y de baja calidad; el autor lo desaconseja explícitamente para producción o conversación.
-- Ganancia marginal sobre la versión anterior: solo 0,0062 bits por byte de mejora frente a HoloSphere-V4 15M.
-- Puertas preregistradas fallidas: el escalado batch-16 alcanzó 3,919x frente al objetivo ≥4,0x, y el sobrecoste del adaptador Woodbury fue 3,245 % frente al objetivo ≤3,0 %.
-- Idioma: solo inglés declarado; no hay soporte multilingüe demostrado.
-- Longitud de contexto: no disponible en la información proporcionada.
-- Sesgos conocidos: no disponibles.
-- Riesgo de alucinación: no evaluado; la naturaleza byte-level y el tamaño reducido implican alta probabilidad de texto incoherente.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo no está diseñado ni validado para producción.
-- Dependencia de hardware: los experimentos publicados requieren GPU NVIDIA Ampere sm_86; la ruta CPU existe pero no se reportan métricas de rendimiento en ella.
-- Formato propietario .slhs: requiere el código del repositorio holosphere para su verificación y uso.
+- La model card indica explicitamente que el modelo no es apto para produccion ni para conversacion: a este tamano genera secuencias de bytes cortas y de calidad limitada.
+- La mejora sobre HoloSphere-V4 15M es marginal: 0,0062 bits por byte.
+- Dos puertas preregistradas de la release no se cumplieron: el escalado a batch 16 alcanzo 3,919x frente al objetivo >= 4,0x, y el overhead del adaptador Woodbury fue del 3,245% frente al objetivo <= 3,0%.
+- Soporte unicamente en ingles; no hay datos sobre sesgos, tasa de alucinacion ni comportamiento fuera de dominio.
+- Dependencia de hardware especifica: los numeros publicados y los kernels estan orientados a `sm_86`; no se documenta soporte para otras arquitecturas GPU.
+- La licencia Apache 2.0 permite uso comercial, pero la propia naturaleza experimental del modelo desaconseja su despliegue en entornos productivos.
+- Existe una discrepancia entre los parametros declarados en la model card (15.142.912 efectivos) y los metadatos del Hub (1.556.992), que conviene verificar antes de cualquier analisis de tamano.
+- No se documentan datos de entrenamiento (tokens, composicion, alineacion), lo que impide auditar su procedencia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ahrazzle/SiliSphere
-- Colección SiliQuant Flagships: https://huggingface.co/collections/ahrazzle/siliquant-flagships-6b09fd348ec8b911eb469008
-- Repositorio GitHub (kernels CUDA, referencia PyTorch, verificadores CPU/SASS): https://github.com/Moissanite-Labs/holosphere
-- Licencia: https://huggingface.co/ahrazzle/SiliSphere/blob/main/LICENSE
+- Modelo en Hugging Face: https://huggingface.co/ahrazzle/SiliSphere
+- Repositorio GitHub: https://github.com/Moissanite-Labs/holosphere
+- Licencia (GitHub): https://github.com/Moissanite-Labs/holosphere/blob/main/LICENSE
+- Coleccion del autor: https://huggingface.co/collections/ahrazzle/best-in-class-custom-stack-6b09fd348ec8b911eb469008
+- Variante relacionada: https://huggingface.co/ahrazzle/Holosphere-v5-A16-BlockH4-SECDED-mlabs
+- Licencia (Hugging Face): https://huggingface.co/ahrazzle/Holosphere-v5-A16-BlockH4-SECDED-mlabs/blob/main/LICENSE
 - Perfil del autor: https://huggingface.co/ahrazzle

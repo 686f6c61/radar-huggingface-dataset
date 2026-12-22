@@ -2,87 +2,82 @@
 
 ## Resumen
 
-Stanza-et es el paquete de modelos lingüísticos de Stanza para el estonio (código ISO `et`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, ofreciendo modelos de estado del arte para más de 70 idiomas. Este repositorio concreto contiene los pesos del pipeline completo para estonio en su versión 1.16.0.
+Stanza-et es el paquete de modelos linguísticos de Stanza para el estonio (codigo de idioma `et`), desarrollado por el laboratorio Stanford NLP. Stanza es una coleccion de herramientas de analisis linguistico que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, y este repositorio contiene los modelos entrenados especificamente para estonio en su version 1.16.0.
 
-El modelo resuelve tareas de procesamiento del lenguaje natural a nivel lingüístico: segmentación de frases y palabras, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades. No es un modelo generativo ni un LLM conversacional, sino un conjunto de anotadores neuronales especializados que se encadenan en un pipeline. Es relevante para investigadores y desarrolladores que necesitan anotación lingüística precisa en estonio dentro de flujos de NLP clásicos (corpus, extracción de información, búsqueda).
+El modelo se distribuye como un pipeline de `token-classification` dentro de la libreria Stanza y esta etiquetado con la licencia Apache 2.0. Su relevancia radica en que proporciona un pipeline linguistico completo y listo para usar para un idioma de recursos medios como el estonio, integrado en un ecosistema ampliamente adoptado en investigacion y procesamiento de lenguaje natural.
 
-El repositorio ocupa 5,0 GB e incluye todos los componentes del pipeline. La licencia Apache 2.0 permite uso comercial sin restricciones significativas. La arquitectura subyacente de Stanza combina BiLSTM con embeddings contextuales, aunque los detalles exactos de esta versión no se detallan en la model card.
+El repositorio ocupa 5,6 GB, lo que refleja que agrupa varios componentes del pipeline (tokenizador, etiquetador morfosintactico, lematizador, parser de dependencias y reconocedor de entidades) en lugar de un unico modelo de red neuronal. La model card no detalla la arquitectura interna ni los datos de entrenamiento de cada componente.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline neuronal de Stanza (tokenización, lematización, POS, dependencias, NER); detalles internos no disponibles en la model card |
+| Arquitectura | no disponible (pipeline de modelos neuronales de Stanza; la model card no especifica la arquitectura de cada componente) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos distribuidos en formato nativo de Stanza) |
+| Tipos de cuantizacion | no disponible |
 | Idiomas soportados | estonio (et) |
-| Licencia | apache-2.0 |
-| Formato de pesos | formato nativo de Stanza (no safetensors ni GGUF) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | no disponible (distribucion via libreria Stanza; el repositorio ocupa 5,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline neuronal en la que cada tarea (tokenización, lematización, etiquetado POS, análisis de dependencias y NER) se resuelve con un modelo independiente que consume la salida del anterior. Los modelos de Stanza se basan históricamente en redes BiLSTM con embeddings de palabras y caracteres, y en versiones recientes incorporan embeddings contextuales. La model card no especifica la composición exacta del dataset de entrenamiento, el número de tokens ni si se aplicaron técnicas de RLHF o ajuste fino supervisado más allá del entrenamiento estándar de los anotadores.
+La model card no proporciona detalles sobre la arquitectura interna de los componentes del pipeline. Stanza, como framework, emplea modelos neuronales para las distintas tareas de analisis linguistico (tokenizacion, etiquetado de partes de la oracion, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas), pero la informacion disponible no especifica que arquitectura concreta usa este paquete para estonio ni el numero de parametros de cada componente.
 
-El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la versión empaquetada es la 1.16.0. No se documentan innovaciones técnicas específicas para este paquete más allá de las propias del framework Stanza (pipeline en cascada, modelos multilingües entrenados sobre treebanks de Universal Dependencies).
+Tampoco se documentan en la informacion disponible el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El modelo corresponde a la version 1.16.0 de Stanza, etiquetada como `v1.16.0` en el repositorio, y la model card indica que fue generada automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
 
 ## Capacidades
 
-- Tokenización y segmentación de frases en estonio.
-- Lematización de formas verbales y nominales.
-- Etiquetado morfosintáctico (POS) con inventario de etiquetas de Universal Dependencies.
-- Análisis de dependencias sintácticas (árboles de dependencias).
-- Reconocimiento de entidades nombradas (NER) en estonio.
-- Anotación en cascada: cada componente consume la salida del anterior.
-- No soporta generación de texto, tool calling, agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al estonio en este paquete (el framework Stanza cubre otros idiomas con paquetes separados).
+- Analisis linguistico completo para estonio: tokenizacion, etiquetado morfosintactico (POS), lematizacion, analisis sintactico de dependencias y reconocimiento de entidades nombradas.
+- Procesamiento de texto plano en estonio como entrada, con salida estructurada por token y por frase.
+- Integracion con la libreria Stanza, que permite encadenar los distintos anotadores en un pipeline configurable.
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas ni vision en la informacion disponible.
+- No se documenta soporte de tool calling ni de agentes en la informacion disponible.
+- Capacidad multilingue limitada al estonio: el paquete esta entrenado y etiquetado exclusivamente para `et`.
 
 ## Casos de uso
 
-- Anotación de corpus lingüísticos: procesar grandes volúmenes de texto estonio para obtener árboles de dependencias y etiquetas POS, útil en investigación lingüística y creación de recursos.
-- Extracción de información estructurada: identificar entidades (personas, organizaciones, lugares) en documentos estonios para poblar bases de datos o índices.
-- Búsqueda y recuperación: la lematización permite normalizar consultas y documentos, mejorando la coincidencia en motores de búsqueda sobre estonio.
-- Preprocesamiento para otros modelos: generar anotaciones lingüísticas que alimenten modelos posteriores de clasificación o extracción de relaciones.
-- Análisis de sentimiento y minería de opiniones: el etiquetado POS y las dependencias ayudan a identificar sujetos y modificadores en reseñas en estonio.
-- Enriquecimiento de pipelines de NLP en producción: integrar Stanza como paso de anotación previo a tareas de resumen, traducción o análisis de contenido.
-- Docencia y evaluación de herramientas NLP: comparar la salida de Stanza con otros analizadores para estonio en cursos o benchmarks internos.
+- Analisis morfosintactico de corpus en estonio: el pipeline permite etiquetar cada token con su categoria gramatical y lema, util para construir corpus anotados o para estudios linguisticos sobre estonio.
+- Extraccion de entidades nombradas en documentos estonios: el componente de NER identifica personas, organizaciones y lugares en textos administrativos o periodisticos en estonio.
+- Analisis sintactico de dependencias para investigacion linguistica: el parser permite obtener arboles de dependencias para estudiar estructuras gramaticales del estonio.
+- Preprocesamiento para pipelines de NLP en estonio: tokenizacion y lematizacion como paso previo a tareas de recuperacion de informacion, clasificacion o busqueda semantica en estonio.
+- Normalizacion y enriquecimiento de datos en produccion: procesar grandes volumenes de texto estonio para anotar y estructurar contenido antes de indexarlo o almacenarlo.
+- Soporte a herramientas educativas o de aprendizaje de estonio: analisis gramatical automatico de frases para asistir en la ensenanza o el estudio del idioma.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; el tamaño del repositorio (5,0 GB) incluye todos los componentes del pipeline, pero la carga en memoria depende de qué anotadores se activen.
-- GPU recomendadas: no especificadas; Stanza puede ejecutarse en CPU y en GPU. Para procesamiento por lotes de corpus grandes se recomienda una GPU con al menos 8 GB de VRAM.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas como RTX 3060 o superiores, aunque no hay cifras oficiales.
-- Opciones de despliegue: biblioteca Python `stanza` (carga el paquete desde Hugging Face o desde el repositorio de Stanza); no es compatible con vLLM, llama.cpp, Ollama ni TGI al no ser un modelo generativo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 5,6 GB en disco, pero no se detalla el consumo en memoria de cada componente.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible; al tratarse de un pipeline de modelos neuronales de tamano moderado, es probable que pueda ejecutarse en CPU o en GPU de consumo, pero la informacion disponible no lo confirma.
+- Opciones de despliegue: la libreria Stanza (Python) es la via de despliegue documentada; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-et | estonio | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Nativo Stanza | Hugging Face, repo Stanza |
-| spaCy (modelo estonio) | estonio | Tokenización, POS, dependencias, NER | MIT (código); modelos con licencias variables | spaCy | spaCy models |
-| UDPipe (modelo estonio) | estonio | Tokenización, POS, lematización, dependencias | Modelos UD con licencias variables | UDPipe | LINDAT/CLARIN |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-et | Estonio | Pipeline linguistico (token-classification) | Apache 2.0 | Hugging Face, libreria Stanza |
+| Modelos de Stanza para otros idiomas (p. ej. stanza-es, stanza-en) | Espanol, ingles, etc. | Pipeline linguistico | Apache 2.0 | Hugging Face, libreria Stanza |
+| Otros pipelines de NLP para estonio (p. ej. modelos de la familia EstNLTK) | Estonio | Analisis linguistico | no disponible | no disponible |
 
-No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
+No se dispone en la informacion proporcionada de datos comparativos de rendimiento frente a alternativas concretas para estonio.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en análisis lingüístico; no genera texto ni mantiene conversaciones.
-- El rendimiento en estonio depende de la calidad y dominio del texto de entrada; puede degradarse en textos muy informales o con ruido.
-- Riesgo de errores en la lematización y el etiquetado de palabras ambiguas u OOV (fuera de vocabulario).
-- No se documentan sesgos específicos en la model card; como todo modelo entrenado con corpus, puede reflejar sesgos presentes en los datos de origen.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las licencias de los treebanks subyacentes si se redistribuyen los pesos.
-- El repositorio se actualiza automáticamente; fijar la versión (v1.16.0) para reproducibilidad en producción.
-- Sin soporte de cuantización estándar (GGUF, etc.), lo que limita su despliegue en entornos sin Python o sin la librería Stanza.
+- El modelo esta entrenado exclusivamente para estonio; no debe esperarse un rendimiento correcto en otros idiomas.
+- La model card no documenta sesgos conocidos ni riesgos de alucinacion; al tratarse de un pipeline de anotacion linguistica (no generativo), el riesgo de alucinacion no aplica del mismo modo que en modelos de lenguaje generativos.
+- No se documentan limitaciones de longitud de contexto ni de dominio en la informacion disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los componentes y datos subyacentes que Stanza distribuye.
+- La model card fue generada automaticamente y no incluye detalles tecnicos de arquitectura, entrenamiento ni evaluacion; para produccion conviene consultar la documentacion oficial de Stanza.
+- El repositorio ocupa 5,6 GB, lo que implica un coste de almacenamiento y descarga considerable para un unico idioma.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/stanfordnlp/stanza-et
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-et
+- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

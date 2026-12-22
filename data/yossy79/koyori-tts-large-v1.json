@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "yossy79/Koyori-TTS-Large-v1",
+  "slug": "yossy79-koyori-tts-large-v1",
+  "author": "yossy79",
+  "url": "https://huggingface.co/yossy79/Koyori-TTS-Large-v1",
+  "created_at": "2026-12-19T05:47:51.000Z",
+  "updated_at": "2026-12-19T09:49:50.000Z",
+  "license": "koyori-model-license-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": null,
+  "languages": [
+    "ja"
+  ],
+  "tags": [
+    "onnx",
+    "lf-ddsp",
+    "japanese",
+    "cpu",
+    "tsukuyomi-chan",
+    "text-to-speech",
+    "ja",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 87680977,
+  "storage_human": "88 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

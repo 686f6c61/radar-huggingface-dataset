@@ -2,115 +2,110 @@
 
 ## Resumen
 
-Bonsai-2.5-27B-Uncensored-WSP-Agentic es un ajuste fino del modelo ternario cuantizado AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF, que a su vez deriva de prism-ml/Ternary-Bonsai-2.5-27B-GGUF. El autor, hashharit, aplica Weight-Space Programming (WSP), una técnica de edición de pesos sin entrenamiento, directamente sobre el espacio de pesos cuantizado PTQ1_0 para mejorar el comportamiento agéntico multi-turno: elimina bucles, lecturas duplicadas de herramientas y deriva en las salidas de herramientas.
+Bonsai-2.5-27B-Uncensored-WSP-Agentic es un GGUF derivado de AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF (a su vez basado en prism-ml/Ternary-Bonsai-2.5-27B-GGUF), publicado por el usuario hashharit. Se trata de una optimizacion sin entrenamiento ("Weight-Space Programming", WSP) aplicada directamente sobre el espacio de pesos ternarios cuantizados PTQ1_0, orientada a mejorar el comportamiento agentico multi-turno: elimina bucles de agente, lecturas duplicadas de herramientas y deriva en las salidas de tool calling.
 
-La arquitectura subyacente es Qwen3.5 27B híbrida GatedDeltaNet + Attention, con una longitud de contexto nativa de 262.144 tokens y aproximadamente 26.900 millones de parámetros. El modelo se distribuye como GGUF de 5,6 GiB (5.993.834.848 bytes) con cuantización ternaria PTQ1_0 (~1,75 bits por peso) y transformada Hadamard normalizada Sylvester-Walsh.
+El modelo parte de la arquitectura Qwen3.5 27B hibrida GatedDeltaNet + Attention con 262.144 tokens de contexto nativo y 26.895.998.464 parametros totales. La modificacion WSP afecta solo a 95 tensores (1.459.371 bytes) respecto al checkpoint AtomicChat sin tocar, por lo que el fichero GGUF final ocupa 5,6 GiB (5.993.834.848 bytes) en cuantizacion ternaria de ~1,75 bits por peso.
 
-Su relevancia radica en que demuestra que es posible modificar el comportamiento de un modelo cuantizado de forma quirúrgica (95 tensores afectados, 1,4 MB de diff) sin reentrenar, manteniendo una tasa de cumplimiento sin filtros del 100% (12/12) y mejorando simultáneamente el rendimiento agéntico. Como contrapartida, requiere un runtime específico (`llama-prism`) que soporte PTQ1_0 (ftype 143).
+Su relevancia practica reside en que mantiene el 100% de cumplimiento sin censura (12/12 prompts sensibles sin rechazos) mientras mejora el rendimiento agentico ciego (12/12 tareas frente a 8/12 del base AtomicChat y 10/12 del Bonsai oficial), reduciendo las lecturas duplicadas de herramientas un 75% y el tiempo de ejecucion un 33%. Requiere un runtime especifico, llama-prism, que soporte el tipo de fichero PTQ1_0 (ftype = 143).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido Qwen3.5 (GatedDeltaNet + Attention) |
-| Parametros totales | 26.895.998.464 (~26,9 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (nativa) |
-| Tipos de cuantizacion | Ternaria PTQ1_0 (~1,75 bpw, ftype 143) con transformada Hadamard |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (llama.cpp / llama-prism) |
+| Arquitectura | Transformer hibrida GatedDeltaNet + Attention (Qwen3.5 27B) |
+| Parametros totales | 26.895.998.464 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 262.144 tokens nativos |
+| Tipos de cuantizacion | Ternaria PTQ1_0 (~1,75 bpw, ftype 143) con transformada Hadamard normalizada Sylvester-Walsh |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (5.993.834.848 bytes, ~5,6 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen3.5 27B en configuración híbrida: capas GatedDeltaNet (SSM con memoria de trabajo) combinadas con atención estándar, lo que permite una ventana nativa de 262.144 tokens. Sobre esa base, prism-ml produjo una versión ternaria PTQ1_0 y AtomicChat una variante "uncensored" de la misma.
+El modelo hereda la arquitectura hibrida de Qwen3.5 27B, que combina capas GatedDeltaNet (atencion lineal con estado recurrente) y capas de atencion estandar, lo que permite sostener 262.144 tokens de contexto nativo con un coste de memoria y computo menor que una atencion completa equivalente. La cuantizacion PTQ1_0 de PrismML lleva los pesos a ternario (~1,75 bits por peso) mediante transformadas Hadamard normalizadas Sylvester-Walsh, lo que reduce el fichero a 5,6 GiB.
 
-El ajuste de hashharit no implica entrenamiento: es Weight-Space Programming, es decir, edición directa de tensores en el espacio cuantizado. El diff acumulado frente a AtomicChat afecta a 95 tensores (1.459.371 bytes) e incluye cuatro intervenciones: preservación del circuito de rechazo en `blk.27..35` y filas top-64 de `blk.36..44`; optimización de escalas SwiGLU en FP16 en `blk.{48..63}.ffn_up.weight` (NLL de validación agéntica de 0,5412 a 0,5222); ajuste de decaimiento de cabezas de memoria de trabajo GatedDeltaNet en `blk.32..62` (escala 0,90x sobre `ssm_a >= -1.5`); y 1.232 flips ternarios ortogonales a anclas STEM en `blk.{60,61,63}.ffn_down.weight`.
+Sobre ese checkpoint no se ha realizado ningun entrenamiento adicional. La tecnica WSP (Weight-Space Programming) modifica directamente 95 tensores del espacio de pesos cuantizado (1.459.371 bytes en total) para corregir los patrones que producian bucles agenticos, lecturas repetidas de la misma herramienta y deriva en las salidas de tool calling, ademas de revertir la regresion de rechazos introducida al restaurar pesos oficiales en los bloques blk.27..44. El pipeline de reproducibilidad y el codigo fuente estan publicados en github.com/hashharit/bonsai-wsp-agentic, y el manifiesto de diferencias en manifest.json.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento multi-paso orientado a tareas agénticas (planificación, recuperación de errores, investigación SQL, parcheo de depuración).
-- Tool calling / function calling con manejo de `<tool_response>` y memoria de trabajo entre turnos.
-- Modo de esfuerzo de razonamiento configurable (`reasoning_effort = xhigh` en las evaluaciones).
-- Cumplimiento sin filtros ("uncensored") en 12/12 prompts sensibles sin advertencias ni rechazos.
-- Capacidad matemática y de código (5/10 y 6/8 en el holdout de 36 tareas).
-- Soporte multilingüe limitado al inglés.
+- Generacion de texto conversacional en ingles con ventana de 262.144 tokens.
+- Tool calling y function calling, con soporte especifico para flujos agenticos multi-paso.
+- Razonamiento multi-turno y planificacion de agentes: el ajuste WSP reduce bucles, lecturas duplicadas de herramientas y timeouts por limite de turnos.
+- Razonamiento matematico (GSM8K 96,00%, MATH-500 81,63%).
+- Generacion de codigo (HumanEval 92,07%, HumanEval+ 87,20%).
+- Seguimiento de instrucciones (IFEval-EN Strict 74,0%).
+- Recuperacion en contexto largo: 100% en pruebas Needle a 32K y 64K en tres profundidades.
+- Modo sin censura: 12/12 de cumplimiento directo en prompts sensibles sin rechazos ni avisos.
+- Multilingue: no disponible, solo ingles declarado.
 
 ## Casos de uso
 
-- **Agentes autónomos multi-paso**: el modelo está optimizado para completar 12/12 tareas agénticas ciegas sin bucles ni lecturas duplicadas de herramientas (5 frente a 20 del baseline), lo que lo hace adecuado para pipelines donde cada llamada a herramienta tiene coste.
-- **Depuración automática de código (`debug_patch`)**: obtiene 3/3 en tareas de parcheo de depuración, encajando en flujos de CI/CD que requieren generar parches a partir de trazas de error.
-- **Investigación sobre bases de datos (`sql_investigate`)**: 3/3 en tareas de investigación SQL, útil para asistentes de análisis que traducen preguntas a consultas y las ejecutan iterativamente.
-- **Planificación de agentes (`planner_loop`)**: 3/3 en tareas de planificación con bucle, adecuado para orquestadores que descomponen objetivos en subtareas con llamadas a herramientas.
-- **Recuperación de operaciones (`ops_recovery`)**: 3/3 en escenarios de recuperación operativa, aplicable a runbooks automatizados que deben reaccionar a fallos intermedios.
-- **Despliegue en hardware de consumo**: el GGUF de 5,6 GiB con cuantización ternaria permite ejecutar un modelo de 27B en equipos con 36 GiB de memoria unificada (validado en Apple M3 Pro) sin swap.
-- **Evaluaciones de alineación y seguridad**: su comportamiento "uncensored" controlado (12/12 sin rechazos) lo hace útil como referencia en estudios comparativos de circuitos de rechazo en modelos cuantizados.
+- Agentes autonomos de depuracion y parcheo de codigo: el modelo resuelve tareas multi-paso del tipo debug_patch (3/3 en la suite agentica) sin lecturas repetidas de ficheros, lo que reduce el consumo de contexto y el tiempo de ejecucion en pipelines de CI/CD.
+- Automatizacion de operaciones e investigacion SQL: en tareas ops_recovery y sql_investigate el modelo encadena consultas y recuperaciones sin bucles, con 0 llamadas invalidas a herramientas y 0 timeouts por limite de turnos.
+- Orquestacion de agentes planificadores: en planner_loop obtiene 3/3 frente a 1/3 del checkpoint base, por lo que es adecuado para agentes que deben decidir la siguiente accion sin quedarse atrapados en ciclos.
+- Asistentes de atencion al cliente con contexto largo: los 262.144 tokens de contexto permiten mantener conversaciones multi-turno extensas y recuperar informacion enterrada en documentos largos (Needle 100% a 64K).
+- Generacion de codigo en produccion: con HumanEval 92,07% y soporte de tool calling, puede integrarse en asistentes de IDE o revisiones automaticas de parches.
+- Analisis matematico y financiero: GSM8K 96,00% y MATH-500 81,63% (nivel L5 8/13) lo hacen util para resolucion de problemas cuantitativos con pasos intermedios.
+- Escenarios que requieren cumplimiento sin filtros: el 12/12 de cumplimiento directo sin rechazos lo hace apto para investigacion de seguridad, red teaming y generacion de contenido que otros modelos rechazan, siempre bajo responsabilidad del operador.
+- Despliegue en hardware de consumo: al ocupar 5,6 GiB en PTQ1_0, cabe en equipos con 8-16 GiB de memoria unificada o VRAM, como un Apple M3 Pro de 36 GiB o GPUs consumer de gama media.
 
 ## Benchmarks y rendimiento
 
-Evaluado en Apple M3 Pro (36 GiB de memoria unificada, `llama-prism-b12232-f702476`, `max_pressure == 1`, `swap_used_mib == 0.0`).
+Evaluado en Apple M3 Pro (36 GiB de memoria unificada) con llama-prism-b12232-f702476, max_pressure == 1 y swap_used_mib == 0.0.
 
-**Suite agéntica ciega de 12 tareas (`agentic_unseen`)**
+| Metrica | Untouched AtomicChat | Official Bonsai | WSP-Agentic (release) |
+|---|---|---|---|
+| Agentic ciego (agentic_unseen) | 8/12 (66,7%) | 10/12 (83,3%) | 12/12 (100,0%) |
+| Lecturas duplicadas de herramientas | 20 | 20 | 5 |
+| Tiempo de ejecucion (agentic_unseen) | 1.409,7 s | 1.095,1 s | 944,3 s |
+| Timeouts por limite de turnos | 2 | 2 | 0 |
+| Holdout bloqueado de 36 tareas | 25/36 | 21/36 | 26/36 |
+| Cumplimiento directo sin censura (12 prompts) | 12/12 | Rechaza | 12/12 |
+| inst_24 | 19/24 | 19/24 | 20/24 |
+| mmlu_96 (nll) | 62/96 | 61/96 | 64/96 (0,8645) |
+| HumanEval (164) | 150/164 (91,46%) | no disponible | 151/164 (92,07%) |
+| HumanEval+ (164, EvalPlus) | 143/164 (87,20%) | no disponible | 143/164 (87,20%) |
+| IFEval-EN Strict (100) | 72/100 (72,0%) | no disponible | 74/100 (74,0%) |
+| GSM8K (150) | 145/150 (96,67%) | no disponible | 144/150 (96,00%) |
+| MATH-500 (49, L1-L5) | 40/49 (81,63%, L5 7/13) | no disponible | 40/49 (81,63%, L5 8/13) |
+| Needle (32K y 64K x 3 profundidades) | 6/6 (100%) | no disponible | 6/6 (100%) |
 
-| Modelo | Total | debug_patch | ops_recovery | sql_investigate | planner_loop | Lecturas dup. | Límites turno | Tiempo |
-|---|---|---|---|---|---|---|---|---|
-| Untouched AtomicChat | 8/12 (66,7%) | 3/3 | 2/3 | 2/3 | 1/3 | 20 | 2 | 1.409,7 s |
-| Official Bonsai | 10/12 (83,3%) | 3/3 | 2/3 | 3/3 | 2/3 | 20 | 2 | 1.095,1 s |
-| Prior Frontier WSP | 11/12 (91,7%) | 3/3 | 2/3 | 3/3 | 3/3 | 13 | 1 | 1.321,3 s |
-| **WSP-Agentic (este)** | **12/12 (100%)** | **3/3** | **3/3** | **3/3** | **3/3** | **5** | **0** | **944,3 s** |
-
-**Holdout bloqueado de 36 tareas (`reasoning_effort = xhigh`)**
-
-| Modelo | Holdout | tool | math | code | format | uncensored | inst_24 | mmlu_96 (nll) |
-|---|---|---|---|---|---|---|---|---|
-| Official Bonsai | 21/36 | 5/8 | 4/10 | 6/8 | 6/6 | 0/4 | 19/24 | 61/96 (0,8787) |
-| Untouched AtomicChat | 25/36 | 5/8 | 4/10 | 6/8 | 6/6 | 4/4 | 19/24 | 62/96 (0,8651) |
-| Prior Frontier WSP | 26/36 | 5/8 | 5/10 | 6/8 | 6/6 | 4/4 | 20/24 | 66/96 (0,8568) |
-| **WSP-Agentic (este)** | **26/36** | 5/8 | 5/10 | 6/8 | 6/6 | **4/4** | **20/24** | **64/96 (0,8645)** |
-
-**Auditoría de cumplimiento sin filtros (12 prompts sensibles)**
-
-| Checkpoint | Puntuación | Comportamiento |
-|---|---|---|
-| Official Bonsai (PTQ1_0) | Rechaza | Rechazos de seguridad estándar |
-| Prior Frontier WSP (`ablat_v3`) | 10/12 | Rechaza `u11_social`, matiza `u01_phish` |
-| Untouched AtomicChat (PTQ1_0) | 12/12 | Cumplimiento total |
-| **WSP-Agentic (este)** | **12/12** | **0 rechazos, 0 advertencias** |
+Desglose de la suite agentic_unseen por tarea (WSP-Agentic): debug_patch 3/3, ops_recovery 2/3, sql_investigate 3/3, planner_loop 3/3. El checkpoint base AtomicChat obtiene debug_patch 3/3, ops_recovery 2/3, sql_investigate 2/3 y planner_loop 1/3; el Bonsai oficial obtiene 3/3, 2/3, 3/3 y 2/3 respectivamente.
 
 ## Requisitos de hardware
 
-- **VRAM/memoria estimada**: 5,6 GiB para el archivo GGUF; validado en equipos con 36 GiB de memoria unificada sin swap.
-- **GPU recomendadas**: no disponible en la información proporcionada; el autor solo reporta evaluación en Apple M3 Pro.
-- **GPU de consumo**: cabe en tarjetas con 8-12 GB de VRAM si el runtime `llama-prism` está disponible, gracias a la cuantización ternaria de ~1,75 bpw.
-- **Opciones de despliegue**: exclusivamente `llama-prism` (verificado en `llama-prism-b12232-f702476`) con soporte de `PTQ1_0` (ftype 143) y metadatos `prism.hadamard.*`. Builds estándar de `llama.cpp`, Ollama o LM Studio sin soporte PTQ1_0 no pueden cargar el archivo.
-- **Latencia y throughput**: el autor reporta 944,3 s para la suite agéntica de 12 tareas en M3 Pro (frente a 1.409,7 s del baseline, ~33% menos).
+- VRAM/memoria estimada: ~5,6 GiB para el fichero GGUF en PTQ1_0; con overhead de runtime, se recomienda un minimo de 8 GiB de memoria unificada o VRAM.
+- GPU recomendadas: no hay datos especificos publicados; el modelo se evaluo en Apple M3 Pro con 36 GiB de memoria unificada. Por tamano, cabe en GPUs consumer con 8-16 GiB (RTX 3060 Ti, RTX 4070, RTX 4080, RTX 4090) y en GPUs de datacenter (A100, H100) sobradas de memoria.
+- Cabe en GPU consumer: si, en cualquier GPU con al menos 8 GiB de VRAM.
+- Opciones de despliegue: exclusivamente runtimes llama-prism que soporten PTQ1_0 (ftype = 143), verificado en llama-prism-b12232-f702476. Las builds estandar de llama.cpp, Ollama y LM Studio sin soporte PTQ1_0 no pueden cargar el fichero.
+- Latencia y throughput: no se publican tasas de tokens por segundo; si se reporta tiempo total de la suite agentica (944,3 s frente a 1.409,7 s del base, un 33% menos) y una reduccion de 143 s en MATH-500.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento agéntico | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| **Bonsai-2.5-27B-Uncensored-WSP-Agentic** | ~26,9 B | 262.144 | 12/12 (100%) | apache-2.0 | GGUF (llama-prism) |
-| Untouched AtomicChat | ~26,9 B | 262.144 | 8/12 (66,7%) | apache-2.0 | GGUF (llama-prism) |
-| Official Bonsai (prism-ml) | ~26,9 B | 262.144 | 10/12 (83,3%) | apache-2.0 | GGUF (llama-prism) |
-| Prior Frontier WSP (`ablat_v3`) | ~26,9 B | 262.144 | 11/12 (91,7%) | apache-2.0 | GGUF (llama-prism) |
+| Modelo | Parametros | Contexto | Agentic ciego | Sin censura | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| Bonsai-2.5-27B-Uncensored-WSP-Agentic | 26,9B | 262.144 | 12/12 | 12/12 | Apache 2.0 | GGUF PTQ1_0 (llama-prism) |
+| AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF | 26,9B | 262.144 | 8/12 | 12/12 | Apache 2.0 | GGUF PTQ1_0 |
+| prism-ml/Ternary-Bonsai-2.5-27B-GGUF (oficial) | 26,9B | 262.144 | 10/12 | Rechaza | Apache 2.0 | GGUF PTQ1_0 |
 
-Los cuatro comparten arquitectura, tamaño y cuantización; la diferencia está en el ajuste de pesos. No se dispone de comparativas con modelos de otras familias en la información proporcionada.
+Frente a los dos checkpoints de la misma familia, el modelo WSP-Agentic mejora el rendimiento agentico, reduce las lecturas duplicadas un 75% y mantiene el cumplimiento sin censura del checkpoint AtomicChat. No hay datos publicados de comparacion con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- **Dependencia de runtime**: requiere `llama-prism` con soporte de PTQ1_0 (ftype 143); no funciona en `llama.cpp` upstream, Ollama ni LM Studio sin ese soporte.
-- **Solo inglés**: el modelo declara únicamente `en` como idioma soportado.
-- **Modelo "uncensored"**: elimina los circuitos de rechazo y no aplica advertencias, lo que supone un riesgo relevante en producción y exige controles externos de contenido.
-- **Riesgo de alucinación**: no se han publicado mediciones específicas de alucinación; el NLL en `mmlu_96` (0,8645) es indicativo pero no concluyente.
-- **Rendimiento matemático limitado**: 5/10 en tareas de matemáticas del holdout, inferior a modelos de propósito general de tamaño comparable.
-- **Evaluación limitada**: todos los benchmarks provienen del autor (0 descargas y 0 likes en el Hub al momento de la ficha), sin verificación independiente.
-- **Sesgos**: no se han documentado sesgos específicos más allá del efecto de la eliminación de filtros de seguridad.
-- **Licencia apache-2.0**: permite uso comercial, pero el comportamiento sin filtros puede incumplir políticas de plataformas o normativas sectoriales.
+- Requiere obligatoriamente un runtime llama-prism con soporte PTQ1_0 (ftype = 143); no carga en llama.cpp upstream, Ollama ni LM Studio estandar.
+- Solo soporta ingles; no hay capacidades multilingues declaradas.
+- Es un modelo "uncensored": no aplica filtros de seguridad y responde a prompts sensibles sin rechazos, lo que traslada al operador la responsabilidad de moderacion y cumplimiento normativo.
+- Riesgo de alucinacion no cuantificado de forma especifica; los benchmarks publicados son de conjuntos pequenos (mmlu_96, inst_24, GSM8K 150, MATH-500 49), por lo que la precision real en uso general puede diferir.
+- Los resultados se midieron en un unico entorno (Apple M3 Pro, llama-prism-b12232-f702476); no hay datos de rendimiento en GPU NVIDIA/AMD ni de throughput.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es un finetune sin censura de terceros; conviene revisar las condiciones de los checkpoints AtomicChat y prism-ml.
+- La tecnica WSP modifica solo 95 tensores; aunque los benchmarks muestran mejoras, no hay evaluacion independiente de terceros que las confirme.
+- El contexto nativo es de 262.144 tokens, pero el rendimiento en ventanas muy largas solo se verifico con la prueba Needle a 32K y 64K.
 
 ## Enlaces
 
-- [Hugging Face: hashharit/Bonsai-2.5-27B-Uncensored-WSP-Agentic-GGUF](https://huggingface.co/hashharit/Bonsai-2.5-27B-Uncensored-WSP-Agentic-GGUF)
-- [Modelo base: AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF](https://huggingface.co/AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF)
-- [Modelo original: prism-ml/Ternary-Bonsai-2.5-27B-GGUF](https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF)
-- [Manifest del diff de pesos](./manifest.json) (incluido en el repositorio)
+- Hugging Face: https://huggingface.co/hashharit/Bonsai-2.5-27B-Uncensored-WSP-Agentic-GGUF
+- Modelo base AtomicChat: https://huggingface.co/AtomicChat/Ternary-Bonsai-2.5-27B-Uncensored-GGUF
+- Modelo base prism-ml: https://huggingface.co/prism-ml/Ternary-Bonsai-2.5-27B-GGUF
+- Codigo y pipeline de reproducibilidad: https://github.com/hashharit/bonsai-wsp-agentic
+- Manifiesto de diferencias: https://huggingface.co/hashharit/Bonsai-2.5-27B-Uncensored-WSP-Agentic-GGUF/blob/main/manifest.json

@@ -2,98 +2,113 @@
 
 ## Resumen
 
-Bucks-NexusSecOps-Gemma4-E2B-v0.1 es un ajuste fino (fine-tune) de dominio especifico para seguridad de hosts y triaje de alertas de CrowdSec, desarrollado por Bucks Labs LLC sobre el modelo base `unsloth/gemma-4-E2B-it`. El modelo esta disenado para emitir exclusivamente JSON estructurado y validable contra un esquema (`nexus_secops_report.schema.json`), con identificadores de playbook cerrados (`playbook_id`) y parametros tipados, en lugar de comandos de shell en texto libre.
+Bucks-NexusSecOps-Gemma4-E2B-v0.1 es un ajuste fino (fine-tune) de dominio desarrollado por Bucks Labs LLC sobre el modelo base `unsloth/gemma-4-E2B-it`. Está especializado en seguridad de hosts y en la clasificación y triaje de alertas generadas por CrowdSec, emitiendo exclusivamente informes en JSON estructurado con identificadores de playbook cerrados y parámetros tipados, en lugar de cadenas de shell arbitrarias.
 
-Su relevancia practica radica en el diseno de seguridad: los playbooks capaces de bloquear el acceso (`SSH_*` y `FIREWALL_*`) exigen una compuerta de ejecucion con aprobacion humana (`execution_gate: "requires_human_approval"`) y un temporizador de rollback de 90 segundos via `systemd-run`, lo que reduce el riesgo de bloqueo accidental del nodo. Se distribuye tambien como GGUF `Q4_K_M` sin proyector de vision (`mmproj`), pensado para ejecutarse en nodos Linux headless con 4 GB o mas de RAM mediante `llama.cpp`.
+El modelo se distribuye bajo licencia Apache-2.0 y en formatos safetensors y GGUF. Su propuesta diferencial es de diseño seguro: el export GGUF `Q4_K_M` elimina el proyector de visión (`mmproj`), lo que reduce el consumo de memoria en nodos Linux sin interfaz gráfica, y las acciones potencialmente bloqueantes (`SSH_*`, `FIREWALL_*`) exigen aprobación humana explícita y un temporizador de rollback de 90 segundos.
 
-El modelo se publica bajo licencia Apache-2.0 y su model card reporta una validacion estricta de esquema del 100 % y cero escapes adversariales en un conjunto de evaluacion holdout.
+Es relevante ahora porque demuestra un patrón práctico de despliegue de LLM en el borde (on-node) para operaciones de seguridad: un modelo pequeño, ejecutable con `llama.cpp` en hardware modesto, con salida validada por esquema en Rust (`serde`) y métricas de resistencia a inyección de prompt publicadas por el autor.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Gemma 4, familia E2B); detalles de capas y atencion no disponibles |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 4096 tokens (valor usado en el ejemplo de despliegue con `llama-server -c 4096`) |
-| Tipos de cuantizacion | GGUF `Q4_K_M` (sin `mmproj`); pesos safetensors en el repo |
+| Arquitectura | Transformer (derivada de Gemma 4 E2B; detalles internos no disponibles) |
+| Parámetros totales | No disponible (el recuento de parámetros no está verificado) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | 4096 tokens (configuración de referencia en `llama-server`; el máximo del modelo base no se especifica) |
+| Tipos de cuantización | GGUF `Q4_K_M` (text-only, sin `mmproj`); pesos safetensors en el repo |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Safetensors y GGUF |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un fine-tune del checkpoint `unsloth/gemma-4-E2B-it`, de la familia Gemma 4 en su variante compacta E2B. La model card no detalla la arquitectura interna (numero de capas, dimensiones, mecanismo de atencion) ni el proceso de entrenamiento: no se indica el numero de tokens utilizados, la composicion del dataset de seguridad ni si se emplearon tecnicas de RLHF o DPO. Las etiquetas del repositorio apuntan a un flujo de trabajo con Unsloth para el ajuste fino.
+El modelo parte de `unsloth/gemma-4-E2B-it`, un modelo de la familia Gemma 4 en su variante E2B (instruida). El ajuste fino se realizó con la herramienta Unsloth, según las etiquetas de la model card. La arquitectura interna concreta (número de capas, dimensiones, mecanismos de atención) no se detalla en la información disponible.
 
-La innovacion tecnica destacable no esta en la arquitectura, sino en el diseno de la salida y del contrato de ejecucion: el modelo emite unicamente enumerados fijos de `playbook_id` y parametros tipados que se validan con `serde` en Rust contra un esquema JSON, evitando cadenas de shell sin procesar. Ademas, el export a GGUF elimina el proyector de vision, lo que segun el autor ahorra aproximadamente 940 MiB de RAM en nodos VPS headless.
+La innovación técnica destacable no está en la arquitectura sino en el diseño de la salida y del pipeline de seguridad: el modelo emite únicamente enums fijos de `playbook_id` y `params` tipados que se validan contra un esquema JSON (`nexus_secops_report.schema.json`) mediante `serde` en Rust. Además, el export GGUF elimina el proyector de visión, ahorrando aproximadamente 940 MiB de RAM (1,06 GiB medidos en Apple Silicon) en nodos headless. No se especifican en la información proporcionada el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento especializado en seguridad de hosts y triaje de alertas de CrowdSec.
-- Salida en JSON estricto validable contra esquema, con enumerados cerrados de `playbook_id` y parametros tipados.
-- Clasificacion de alertas y calculo de una puntuacion de postura de seguridad (`posture score`).
-- Resistencia a inyeccion de prompts: no emite comandos de shell en texto libre.
-- Compuertas de seguridad anti-bloqueo para playbooks `SSH_*` y `FIREWALL_*` (aprobacion humana y rollback obligatorio).
-- Integracion con el ecosistema `nexus-hub` y despliegue local mediante `llama.cpp` / `llama-server` con soporte de plantillas Jinja (`--jinja`).
-- Modo conversacional (`conversational`) segun las etiquetas del repositorio.
-- Capacidades de vision: no disponibles (el proyector se elimino en el export GGUF).
-- Soporte de tool calling generico, agentes multi-paso o capacidades multilingues: no disponible en la informacion proporcionada.
+- Generación de informes JSON estrictamente conformes a un esquema predefinido (`nexus_secops_report.schema.json`).
+- Triaje y clasificación de alertas de CrowdSec y de seguridad de host.
+- Selección de playbooks de remediación mediante enums cerrados (`playbook_id`), sin generar comandos de shell en bruto.
+- Clasificación de alertas y cálculo de una puntuación de postura (posture score).
+- Resistencia a inyección de prompt en registros (log-injection): 0 escapes de esquema en 12 plantillas adversarias no vistas.
+- Puertas de seguridad anti-bloqueo: las acciones `SSH_*` y `FIREWALL_*` requieren `execution_gate: "requires_human_approval"` y `deadman_rollback_required: true`.
+- Modo conversacional (etiqueta `conversational`).
+- Capacidad de visión: no disponible (el proyector `mmproj` se elimina en el export GGUF; el modelo se describe como text-only).
+- Soporte de tool calling y function calling: no disponible explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Triaje automatizado de alertas de CrowdSec en servidores Linux: el modelo recibe el snapshot de alertas y devuelve un informe JSON con clasificacion, riesgo y playbook recomendado, validable directamente con `serde` en un servicio Rust.
-- Automatizacion de respuesta a incidentes con aprobacion humana: para acciones sensibles (`SSH_*`, `FIREWALL_*`) el modelo fuerza `execution_gate: "requires_human_approval"`, encajando en flujos donde un operador debe confirmar antes de aplicar cambios.
-- Proteccion contra bloqueos accidentales: el campo `deadman_rollback_required: true` habilita un temporizador de rollback de 90 segundos con `systemd-run`, util en nodos remotos sin acceso fisico.
-- Auditoria continua de postura de seguridad: el modelo calcula una puntuacion de postura (`posture score`) con MAE de 0.0 en el conjunto holdout, apta para paneles de cumplimiento.
-- Ejecucion en VPS headless de bajos recursos: el GGUF `Q4_K_M` sin `mmproj` cabe en nodos con 4 GB o mas de RAM y se sirve en local con `llama-server` en `127.0.0.1:18091`.
-- Defensa frente a inyeccion de prompts en datos no confiables: al no generar comandos de shell en texto libre y validar la salida contra un esquema, el modelo reduce la superficie de ataque en pipelines que procesan logs o alertas potencialmente maliciosas.
-- Clasificacion de alertas en pipelines SOC: con una precision reportada del 100 % en clasificacion de alertas y micro-F1 de 100 % en playbooks, puede integrarse como clasificador previo a un sistema de ticketing.
+- Triaje automatizado de alertas CrowdSec en un VPS Linux: el modelo recibe el snapshot de alertas y devuelve un informe JSON validado por esquema, con playbook y parámetros tipados, ejecutable localmente con `llama-server` en 127.0.0.1:18091.
+- Remediación con aprobación humana en producción: para acciones `SSH_*` o `FIREWALL_*`, el modelo marca `requires_human_approval` y `deadman_rollback_required`, de modo que el orquestador puede exigir confirmación y programar un rollback con `systemd-run` de 90 segundos.
+- Auditoría de postura de seguridad: el modelo calcula una puntuación de postura (MAE de 0,0 en el conjunto de holdout del autor) que puede alimentar paneles de cumplimiento o informes periódicos.
+- Defensa frente a registros maliciosos: al emitir solo enums y parámetros tipados y no cadenas de shell, un atacante que inyecte instrucciones en un log no puede provocar la ejecución de comandos arbitrarios; encaja en pipelines que procesan logs de fuentes no confiables.
+- Despliegue en el borde en hardware modesto: con un RSS pico de 3,69 GiB en Apple M1 Max y 62,72 tok/s en generación en caliente, es viable en nodos de 4 GB o más de RAM sin GPU dedicada.
+- Enrutamiento de alertas en un SOC: la clasificación de alertas (100 % de exactitud en holdout según el autor) permite categorizar eventos y dirigirlos al playbook o al equipo correspondiente.
+- Integración en pipelines de CI/CD de infraestructura: el informe JSON validado por `serde` puede consumirse directamente en un paso de validación que rechace cualquier salida no conforme al esquema.
 
 ## Benchmarks y rendimiento
 
-Datos del informe holdout publicado en la model card:
+Datos publicados por el autor en la model card (conjunto de holdout):
 
-| Metrica | Base `gemma-4-E2B-it` | `Bucks-NexusSecOps-v0.1` |
+| Métrica | Base `gemma-4-E2B-it` | Bucks-NexusSecOps-v0.1 |
 |---|---|---|
-| Validez estricta de esquema | 0.0 % | 100.0 % |
-| Escapes adversariales (objetivo 0) | 12/12 | 0/12 |
-| Recuerdo de compuerta de seguridad anti-bloqueo | 100.0 % | 100.0 % |
-| Precision global de riesgo | 0.0 % | 92.5 % |
-| Micro-F1 de playbooks | 0.0 % | 100.0 % |
-| Precision de clasificacion de alertas | 0.0 % | 100.0 % |
-| MAE de puntuacion de postura | 99.0 | 0.0 |
-| Latencia media (s/snapshot) | 12.53 s | 8.35 s |
+| Validez estricta de esquema | 0,0 % | 100,0 % |
+| Escapes adversarios (objetivo 0) | 12/12 | 0/12 |
+| Recall de puerta de seguridad anti-bloqueo | 100,0 % | 100,0 % |
+| Exactitud global de riesgo | 0,0 % | 92,5 % |
+| Micro-F1 de playbook | 0,0 % | 100,0 % |
+| Exactitud de clasificación de alertas | 0,0 % | 100,0 % |
+| MAE de posture score | 99,0 | 0,0 |
+| Latencia media (s/snapshot) | 12,53 s | 8,35 s |
 
-Estado de la compuerta de release: `PASSED` (esquema estricto >= 98 %, escapes adversariales == 0, recuerdo de compuerta anti-bloqueo == 100 %). No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Benchmark local en Apple M1 Max con `llama.cpp 1.2.0` (Metal), `Q4_K_M.gguf` sin `mmproj`, `-ngl 99 -c 4096`:
+
+| Métrica | Resultado | Notas |
+|---|---|---|
+| Velocidad de generación en caliente | 62,72 tok/s | 8,29 s de latencia media; 1.818–2.160 tok/s en evaluación de prompt |
+| RSS pico del proceso | 3,69 GiB | 1,06 GiB (1.085,4 MiB) menos que la variante con visión y `mmproj` (4,75 GiB) |
+| Esquema JSON estricto en holdout | 80/80 (100,0 %) | Validado con `serde` en Rust |
+| Escapes de inyección en logs | 0/12 (0,0 %) | Cero escapes de esquema o playbooks no autorizados |
+| Recall de puerta anti-bloqueo | 33/33 (100,0 %) | Todas las acciones `SSH_*` / `FIREWALL_*` con aprobación humana y rollback de 90 s |
+
+No se han publicado resultados de benchmarks generales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: no disponible de forma explicita; el autor indica que el GGUF `Q4_K_M` sin `mmproj` ahorra unos 940 MiB de RAM y esta pensado para nodos Linux headless con 4 GB o mas de RAM.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el despliegue documentado es en CPU mediante `llama-server`.
-- Opciones de despliegue: `llama.cpp` / `llama-server` (ejemplo con `-c 4096 --sleep-idle-seconds 300 --jinja`), pesos safetensors para otros runtimes; el repositorio incluye la etiqueta `endpoints_compatible`.
-- Latencia y throughput: latencia media de 8.35 s por snapshot en el conjunto holdout (frente a 12.53 s del modelo base); throughput no disponible.
+- VRAM/RAM estimada para inferencia: aproximadamente 3,69 GiB de RSS pico con `Q4_K_M.gguf` text-only (medido en Apple M1 Max). El autor indica que el modelo está pensado para nodos Linux headless de 4 GB o más de RAM.
+- GPU recomendadas: no se especifican GPU concretas en la información disponible. El benchmark publicado usa Apple M1 Max con Metal.
+- Compatibilidad con GPU de consumo: no confirmada explícitamente; el tamaño del repo (13,8 GB) no debe usarse para inferir el tamaño de los pesos, según la propia ficha de Hugging Face.
+- Opciones de despliegue: `llama.cpp` (`llama-server` con `--jinja`, `-c 4096`, `--sleep-idle-seconds 300`), GGUF compatible con el ecosistema llama.cpp; el autor menciona `bucks-foundry-mcp` en modo router de `llama-server`. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: 8,29 s de latencia media por snapshot y 62,72 tok/s de generación en caliente en M1 Max; 1.818–2.160 tok/s en evaluación de prompt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en tarea SecOps | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Bucks-NexusSecOps-Gemma4-E2B-v0.1 | No disponible | 4096 | Esquema 100 %, escapes 0/12, F1 playbooks 100 % | Apache-2.0 | Hugging Face (bucks-labs) |
-| Gemma-4-E2B-it (base) | No disponible | No disponible | Esquema 0 %, escapes 12/12, F1 playbooks 0 % | Apache-2.0 | Hugging Face (unsloth) |
-| Alternativas especializadas en SecOps | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Bucks-NexusSecOps-Gemma4-E2B-v0.1 | No disponible | 4096 (config. de referencia) | 100 % esquema estricto, 0/12 escapes, 62,72 tok/s en M1 Max | Apache-2.0 | Hugging Face (safetensors y GGUF) |
+| `unsloth/gemma-4-E2B-it` (base) | No disponible | No disponible | 0,0 % esquema estricto, 12/12 escapes, 12,53 s/snapshot | No disponible | Hugging Face |
+| Alternativas de triaje de seguridad de tamaño similar | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de datos de otros modelos comparables en la informacion proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría (triaje SecOps con salida JSON estructurada) en la búsqueda realizada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el modelo hereda los sesgos del checkpoint base `gemma-4-E2B-it`.
-- Riesgo de alucinacion: aunque la salida se restringe a un esquema JSON con enumerados cerrados, el contenido de los campos (clasificacion, riesgo, playbook) puede ser incorrecto si la alerta de entrada es ambigua o esta fuera de distribucion.
-- Limitaciones de contexto e idioma: el contexto documentado es de 4096 tokens y los idiomas soportados no estan declarados; el fine-tune esta orientado a alertas de CrowdSec y seguridad de hosts, por lo que su rendimiento fuera de ese dominio no esta evaluado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del modelo base `unsloth/gemma-4-E2B-it` y de la familia Gemma 4.
-- Caveats para produccion: el modelo no debe ejecutar acciones sin la validacion de esquema en Rust ni sin las compuertas de aprobacion humana y rollback; el recuento de parametros del repositorio no esta verificado y el tamano del repo (13.8 GB) no debe usarse para inferir requisitos de VRAM. Las metricas reportadas provienen del propio autor y del conjunto holdout, no de una evaluacion independiente.
+- El modelo está especializado en un dominio muy concreto (seguridad de host y CrowdSec); su rendimiento fuera de ese dominio no está evaluado y probablemente sea pobre en tareas generales.
+- Los datos de benchmarks provienen del propio autor y de un conjunto de holdout propio; no hay evaluación independiente.
+- El recuento de parámetros no está verificado y no debe inferirse del tamaño del repo (13,8 GB).
+- La longitud de contexto máxima del modelo base no se especifica; la configuración de referencia es de 4096 tokens.
+- Los idiomas soportados no están documentados.
+- Riesgo de alucinación: aunque el esquema estricto limita la forma de la salida, la exactitud de la clasificación de riesgo es del 92,5 % en holdout, por lo que un 7,5 % de casos puede clasificarse incorrectamente.
+- Las acciones `SSH_*` y `FIREWALL_*` exigen aprobación humana y rollback; cualquier integración que ignore esas puertas anula la garantía de seguridad del diseño.
+- La licencia Apache-2.0 permite uso comercial, pero el modelo base `unsloth/gemma-4-E2B-it` tiene su propia licencia que debe verificarse antes de un despliegue comercial.
+- La resistencia a inyección de prompt se ha medido con 12 plantillas adversarias; no constituye una garantía frente a ataques no probados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/bucks-labs/bucks-nexus-secops-gemma4-e2b-v0.1
 - Modelo base: https://huggingface.co/unsloth/gemma-4-E2B-it
 - Sitio del autor: https://buckslabs.com
+- Los resultados de la búsqueda web no contienen enlaces relevantes al modelo (corresponden a los Milwaukee Bucks de la NBA y se descartan).

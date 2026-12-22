@@ -57,25 +57,25 @@
       "task": "Vietnamese Word Segmentation",
       "dataset": "UD Vietnamese-VTB (test)",
       "metric": "Word F1",
-      "value": 0.9736
+      "value": 0.9673
     },
     {
       "task": "Vietnamese Word Segmentation",
       "dataset": "UD Vietnamese-TueCL (test)",
       "metric": "Word F1",
-      "value": 0.9037
+      "value": 0.9027
     },
     {
       "task": "Vietnamese Word Segmentation",
       "dataset": "UDD-1 gold (92 sentences)",
       "metric": "Word F1",
-      "value": 0.8395
+      "value": 0.8239
     },
     {
       "task": "Vietnamese Word Segmentation",
       "dataset": "UDD-1 (silver: reference agreement, NOT accuracy)",
       "metric": "Reference agreement",
-      "value": 0.971
+      "value": 0.9689
     }
   ],
   "sources": []

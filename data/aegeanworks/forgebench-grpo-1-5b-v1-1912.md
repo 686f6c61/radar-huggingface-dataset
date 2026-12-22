@@ -2,99 +2,107 @@
 
 ## Resumen
 
-ForgeBench-GRPO-1.5B-V1-1912 es un conjunto de dos adaptadores LoRA entrenados por AegeanWorks sobre el modelo base Qwen/Qwen2.5-Coder-1.5B-Instruct. El entrenamiento utiliza GRPO/RLVR (Group Relative Policy Optimization con refuerzo verificable) en línea sobre un pool descontaminado de 7.702 problemas de programación en Python (MBPP train/val y KodCode-V1, con 0 % de solapamiento con MBPP-test y HumanEval). El objetivo es mejorar la capacidad de generación de código correcto de una sola pasada en un modelo pequeño de 1,5B parámetros.
+ForgeBench-GRPO-1.5B-V1-1912 es un ajuste fino del modelo Qwen2.5-Coder-1.5B-Instruct de Alibaba, desarrollado por AegeanWorks, que aplica aprendizaje por refuerzo con verificacion (GRPO/RLVR) sobre un LoRA fusionado en los pesos base. El objetivo es mejorar la generacion de codigo Python en un unico intento (single-shot) sin recurrir a busqueda en tiempo de inferencia ni uso de herramientas. El modelo tiene 1.5B parametros y hereda la arquitectura transformer de Qwen2.5-Coder.
 
-Es relevante porque demuestra que es posible obtener mejoras estadísticamente significativas (McNemar p < 0,05) en un modelo de 1,5B mediante RL con recompensa verificable y hardware de consumo (AMD Radeon RX 9060 XT de 15,8 GB). El adaptador añade +6,5 puntos porcentuales en MBPP-test-200 respecto al modelo base, con replicación independiente en dos checkpoints (v11 y v12).
+La relevancia de esta publicacion radica en que documenta de forma rigurosa el efecto de un ajuste RLVR con evaluacion estadistica (intervalos de Wilson, test de McNemar) sobre un benchmark concreto (MBPP test-200), reportando una mejora de +6.5 puntos porcentuales frente al modelo base. Es un ejemplo de publicacion reproducible con pesos fusionados, adaptadores LoRA originales y cuantizacion GGUF lista para llama.cpp.
+
+El modelo se distribuye bajo licencia Apache-2.0, con pesos en safetensors (bf16), GGUF Q8_0 y adaptadores LoRA en formato PEFT y GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen2.5-Coder-1.5B-Instruct) + adaptadores LoRA |
-| Parametros totales | No disponible (el repositorio contiene solo adaptadores LoRA; el modelo base tiene 1,5B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | Adaptadores GGUF F16; el modelo base admite cuantizaciones GGUF (Q4_K_M probado en los ejemplos) |
-| Idiomas soportados | No disponibles |
-| Licencia | aegean-license-1.1 (licencia "other" del adaptador); modelo base Apache-2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) y GGUF (adaptadores LoRA F16) |
+| Arquitectura | Transformer (Qwen2.5-Coder, derivado de Qwen2) |
+| Parametros totales | 1.5B (heredados de Qwen2.5-Coder-1.5B-Instruct) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-Coder-1.5B-Instruct soporta hasta 32K, pero no se confirma en esta ficha) |
+| Tipos de cuantizacion | GGUF Q8_0 (1.65 GB); el base tambien disponible en Q4_K_M segun los ejemplos de llama.cpp |
+| Idiomas soportados | Ingles (segun la model card) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (bf16), GGUF (Q8_0), adaptadores LoRA PEFT y GGUF F16 |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son LoRA con rango r=16 y lora_alpha=32 (ajustado a 16 o 24 segun la escala de evaluacion), dropout 0, aplicados a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj del modelo base Qwen2.5-Coder-1.5B-Instruct. El entrenamiento emplea GRPO/RLVR en linea con G=8 rollouts on-policy por prompt (temperatura 0,8, top-k 50, max_new 128) y una recompensa densa por test: 1,0 si pasan todos los tests unitarios, y 0,05 + 0,25 * fraccion_pasada en caso contrario. Se aplica normalizacion de ventaja relativa al grupo (se omiten grupos uniformes), un paso de optimizador por lote de rollouts (ratio PPO equivalente a 1, es decir, REINFORCE), sin penalizacion KL en v11/v12, LR coseno de 2e-5 (v11) y luego 1e-5 (v12), AdamW y clipping de norma de gradiente a 1,0.
+El modelo parte de Qwen2.5-Coder-1.5B-Instruct, un transformer decoder-only de 1.5B parametros especializado en codigo. Sobre el se entrena un adaptador LoRA con r=16, alpha=24 tras escalado (entrenado con alpha=32 y escala efectiva 0.75), dropout 0, aplicado a las proyecciones q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj. El adaptador se fusiona posteriormente en los pesos base para producir el modelo final.
 
-El pool de entrenamiento contiene 7.702 problemas unicos verificados: 464 de MBPP train/val y 7.238 de KodCode-V1, descontaminados frente a MBPP-test-200, MBPP-test-60 y HumanEval. El entrenamiento se realizo en una AMD Radeon RX 9060 XT (15,8 GB) via ROCm 7.2.0 sobre WSL2, con aproximadamente 0,86 s por actualizacion de prompt. La cadena de ejecuciones fue v2, v3b, v8/v9b (lr 2e-5), v11 (90 actualizaciones, sin KL) y v12 (continuacion desde v11 ckpt-final, lr 1e-5, semilla 44).
+El entrenamiento utiliza GRPO/RLVR en linea: G=8 rollouts on-policy por prompt (temperatura 0.8, top-k 50, max_new 128), con una recompensa densa por test unitario (1.0 si pasan todos los tests, 0.05 + 0.25 * fraccion_pasada en caso contrario) y normalizacion de ventaja relativa al grupo, descartando grupos uniformes. El checkpoint seleccionado es v12-ckpt-75, fusionado con escala 0.75. No se reporta el numero total de tokens de entrenamiento ni la composicion completa del dataset en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de codigo Python de una sola pasada, con mejora medida en MBPP-test-200.
-- Razonamiento de programacion mediante RLVR con recompensa verificable por tests unitarios.
-- Integracion como adaptador LoRA sobre Qwen2.5-Coder-1.5B-Instruct, heredando las capacidades del modelo base (generacion de texto, codigo, tool calling del base).
-- No se documentan capacidades de vision, audio ni modo de pensamiento explicito en la informacion disponible.
-- Soporte multilingue: no disponible en la informacion proporcionada.
+- Generacion de codigo Python en un unico intento (single-shot), con mejoras medidas en MBPP.
+- Razonamiento basico para resolver problemas de programacion (plan corto seguido de codigo).
+- Generacion de texto conversacional (hereda las capacidades del modelo base instruct).
+- Soporte de chat template de Qwen2.5 con roles system, user y assistant.
+- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
+- No se documenta soporte de vision, audio ni modo thinking.
+- Capacidad multilingue limitada al ingles segun la model card.
 
 ## Casos de uso
 
-- Generacion de funciones Python en pipelines de evaluacion automatica: el adaptador mejora la tasa de acierto en tests unitarios de una sola pasada (+6,5 pp en MBPP-test-200), lo que reduce el numero de reintentos necesarios en generacion de codigo verificable.
-- Prototipado en entornos con GPU de consumo: al ser un adaptador LoRA sobre un modelo de 1,5B, puede ejecutarse en GPUs de gama media con cuantizacion Q4_K_M mediante llama.cpp, ideal para desarrollo local.
-- Investigacion en RLVR: sirve como referencia reproducible de un pipeline GRPO con recompensa densa por test, con codigo y resultados publicados en el repositorio Forgebench.
-- Evaluacion de tecnicas de decodificacion especulativa o solvers de inferencia: el adaptador es combinable con el solver Entropy-Tree + Amnesiac Repair del proyecto, que aporta mejoras adicionales (+15,5 pp en MBPP-200, +25,0 pp en HumanEval-164).
-- Fine-tuning incremental sobre codigo: al ser un adaptador PEFT, puede cargarse con PeftModel y combinarse con otros adaptadores o servir como punto de partida para nuevos ciclos de RL.
-- Benchmarking de robustez estadistica: los datos incluyen intervalos de Wilson y pruebas de McNemar, utiles para validar metodologias de evaluacion en modelos pequenos de codigo.
+- Generacion de funciones Python en produccion: el modelo puede recibir una especificacion y devolver una implementacion en un bloque de codigo, integrable en pipelines de CI/CD para autocompletar o proponer parches.
+- Evaluacion de tecnicas RLVR: investigadores pueden reproducir el experimento GRPO/RLVR y comparar con el base usando los adaptadores LoRA incluidos.
+- Fine-tuning continuado sobre el adaptador: los LoRA v11 y v12 se distribuyen por separado, lo que permite partir de ellos para nuevos ciclos de RL o SFT.
+- Despliegue local en hardware modesto: la cuantizacion Q8_0 (1.65 GB) permite ejecutar el modelo en GPU consumer o incluso CPU con llama.cpp.
+- Prototipado rapido de asistentes de codigo en entornos con recursos limitados, donde un modelo de 1.5B ofrece latencia baja y huella de memoria pequena.
+- Benchmarking de metodos de inferencia: el modelo sirve como base para aplicar el solver Entropy-Tree + Amnesiac Repair del mismo autor, que segun la model card aporta +15.5 pp adicionales en MBPP-200.
 
 ## Benchmarks y rendimiento
 
-Resultados en MBPP test-200 (single-shot, hash 94404757c32cad48):
+Resultados en MBPP test-200 (single-shot, 200 items):
 
-| Modelo | Aciertos | Wilson 95% | Delta vs base | Ganancias / perdidas | McNemar p |
+| Modelo | Aciertos | Wilson 95% | Delta vs base | Ganancias/perdidas | McNemar p |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct (single-shot) | 60/200 (30,0%) | [24,1%, 36,7%] | — | — | — |
-| v11-ckpt-75, escala 0,5 | 73/200 (36,5%) | [30,1%, 43,4%] | +6,5 pp | 20 / 7 | 0,0192 |
-| v12-ckpt-75, escala 0,75 (replicacion) | 73/200 (36,5%) | [30,1%, 43,4%] | +6,5 pp | 22 / 9 | 0,0294 |
+| Qwen2.5-Coder-1.5B-Instruct | 60/200 (30.0%) | [24.1%, 36.7%] | — | — | — |
+| ForgeBench-GRPO-1.5B-V1-1912 | 73/200 (36.5%) | [30.1%, 43.4%] | +6.5 pp | 22/9 | 0.0294 |
+| LoRA v11-ckpt-75 (escala 0.5) | 73/200 (36.5%) | [30.1%, 43.4%] | +6.5 pp | 20/7 | 0.0192 |
 
-Subconjunto estrictamente no visto de 140 items (MBPP test items 60-199):
+Subconjunto estrictamente no visto (140 items, MBPP test 60-199):
 
-| Modelo | Aciertos | Delta vs base | Ganancias / perdidas | McNemar p |
+| Modelo | Aciertos | Delta vs base | Ganancias/perdidas | McNemar p |
 |---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct | 41/140 (29,3%) | — | — | — |
-| v11-ckpt-75, escala 0,5 | 51/140 (36,4%) | +7,14 pp | 15 / 5 | 0,0414 |
-| v12-ckpt-75, escala 0,75 | 52/140 (37,1%) | +7,86 pp | 18 / 7 | 0,0433 |
+| Qwen2.5-Coder-1.5B-Instruct | 41/140 (29.3%) | — | — | — |
+| ForgeBench-GRPO-1.5B-V1-1912 | 52/140 (37.1%) | +7.86 pp | 18/7 | 0.0433 |
+| LoRA v11-ckpt-75 (escala 0.5) | 51/140 (36.4%) | +7.14 pp | 15/5 | 0.0414 |
 
-Slice de desarrollo MBPP-60 (usado para seleccionar checkpoint; baseline single-shot 19/60 = 31,7%): v11-ckpt-75 obtuvo 22/60 en escalas 0,5 y 0,75 (p = 0,453); v12-ckpt-75 obtuvo 20/60 a 0,5 y 21/60 a 0,75.
+Slice de desarrollo MBPP-60 (usado para seleccion de checkpoint; baseline 19/60 = 31.7%): el modelo obtiene 21/60 (35.0%).
+
+No se han publicado resultados de HumanEval para el adaptador solo-pesos. El autor indica que el solver en tiempo de inferencia Entropy-Tree + Amnesiac Repair sobre el mismo base alcanza +15.5 pp en MBPP-200 y +25.0 pp en HumanEval-164, y puede aplicarse sobre este modelo.
 
 ## Requisitos de hardware
 
-- El adaptador es LoRA sobre un modelo base de 1,5B; el repositorio ocupa 0,2 GB.
-- VRAM estimada para inferencia: no disponible de forma explicita; el modelo base de 1,5B en cuantizacion Q4_K_M cabe en GPUs de consumo con 8 GB o menos.
-- GPU recomendadas: el entrenamiento se realizo en AMD Radeon RX 9060 XT (15,8 GB) con ROCm 7.2.0 sobre WSL2; para inferencia, cualquier GPU compatible con llama.cpp o PEFT.
-- Cabe en GPU de consumo: si, con cuantizacion GGUF del modelo base (Q4_K_M probado en los ejemplos).
-- Opciones de despliegue: llama.cpp / llama-server con `--lora-scaled` (probado), PEFT con transformers, y cualquier runtime compatible con adaptadores LoRA.
-- Latencia y throughput: no disponibles; el entrenamiento reporta ~0,86 s por actualizacion de prompt.
+- VRAM estimada para inferencia: aproximadamente 3 GB en bf16 (1.5B parametros x 2 bytes) mas overhead de KV cache; alrededor de 1.8 GB en GGUF Q8_0 (archivo de 1.65 GB).
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente; en entornos profesionales, A100 o H100 no son necesarias pero funcionan.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas.
+- Opciones de despliegue: transformers (bf16), llama.cpp / llama-server (GGUF Q8_0 o Q4_K_M con adaptador LoRA), PEFT para cargar adaptadores sobre el base. No se menciona soporte explicito de vLLM, TGI u Ollama, aunque al ser compatible con transformers y endpoints_compatible podria integrarse en TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada. El autor indica que el GGUF Q8_0 fue probado con llama-server en Vulkan con -np 1 -t 8 -c 2048.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | MBPP test-200 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen2.5-Coder-1.5B-Instruct (base) | 1,5B | No disponible | 60/200 (30,0%) | Apache-2.0 | Hugging Face |
-| ForgeBench-GRPO-1.5B-V1 (v11-ckpt-75) | 1,5B + LoRA r=16 | No disponible | 73/200 (36,5%) | aegean-license-1.1 | Hugging Face |
-| ForgeBench-GRPO-1.5B-V1 (v12-ckpt-75) | 1,5B + LoRA r=16 | No disponible | 73/200 (36,5%) | aegean-license-1.1 | Hugging Face |
+| ForgeBench-GRPO-1.5B-V1-1912 | 1.5B | no disponible | 73/200 (36.5%) | Apache-2.0 | HF (safetensors, GGUF, LoRA) |
+| Qwen2.5-Coder-1.5B-Instruct | 1.5B | 32K (segun documentacion del base) | 60/200 (30.0%) | Apache-2.0 | HF |
+| Qwen2.5-Coder-1.5B-Instruct + solver Entropy-Tree + Amnesiac Repair | 1.5B | 32K | ~91/200 (+15.5 pp, segun autor) | Apache-2.0 | requiere codigo del solver |
 
-No se dispone de datos de benchmarks de otros modelos comparables en la informacion proporcionada.
+No se dispone de datos comparativos con otros modelos de 1.5B (p. ej. DeepSeek-Coder-1.3B o StarCoder2-3B) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgo de seleccion: el checkpoint y la escala LoRA se eligieron a partir de un barrido de 12 configuraciones en el slice de desarrollo MBPP-60, por lo que los p-valores citados no corrigen por seleccion.
-- Un solo benchmark: no hay confirmacion en HumanEval para los adaptadores; ambos adaptadores son de una sola semilla.
-- La mejora de +6,5 pp es solo por pesos; el solver de inferencia del proyecto aporta mejoras mayores (+15,5 pp en MBPP-200, +25,0 pp en HumanEval-164) y es combinable.
-- Licencia: el adaptador usa aegean-license-1.1 (licencia "other"), distinta de la Apache-2.0 del modelo base; revisar restricciones de uso comercial en el enlace de licencia.
-- Riesgo de alucinacion: no documentado en la informacion proporcionada; el modelo base de 1,5B tiene capacidad limitada en tareas fuera de Python.
-- Idiomas soportados: no disponibles en la informacion proporcionada.
-- Contexto: no disponible en la informacion proporcionada.
+- Sesgo de seleccion: el checkpoint y la escala LoRA se eligieron a partir de un barrido de 12 configuraciones sobre MBPP-60, por lo que los p-valores citados no corrigen por seleccion multiple.
+- Un solo benchmark: no hay confirmacion en HumanEval para el adaptador solo-pesos.
+- Efecto modesto: la mejora solo-pesos es de +6.5 pp en MBPP-200, inferior a la del solver en tiempo de inferencia (+15.5 pp MBPP-200, +25.0 pp HumanEval-164).
+- Riesgo de alucinacion: como todo modelo de 1.5B, puede generar codigo sintacticamente plausible pero incorrecto; no se han evaluado tasas de alucinacion.
+- Idioma: solo ingles segun la model card; el rendimiento en castellano no esta documentado.
+- Contexto: no se especifica la longitud de contexto efectiva en la informacion disponible; el ejemplo de llama-server usa -c 4096.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen2.5-Coder-1.5B-Instruct tambien es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
+- Los archivos bajo lora/gguf/ son adaptadores LoRA GGUF (36.9 MB), no modelos independientes; deben emparejarse con el GGUF base mediante --lora-scaled.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AegeanWorks/ForgeBench-GRPO-1.5B-V1-1912
-- Repositorio Forgebench: https://github.com/AegeanWorks/Forgebench
-- Benchmark card: https://github.com/AegeanWorks/Forgebench/blob/main/docs/BENCHMARK_CARD.md
-- Licencia: https://github.com/AegeanWorks/Forgebench/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/AegeanWorks/ForgeBench-GRPO-1.5B-V1-1912
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-Coder-1.5B-Instruct
+- Cuantizacion Q8_0 del base sin modificar: https://huggingface.co/AegeanWorks/qwen2.5-coder-1.5b-instruct-Q8_0
+- GGUF Q8_0 del modelo: https://huggingface.co/AegeanWorks/ForgeBench-GRPO-1.5B-V1-1912/blob/main/gguf/ForgeBench-GRPO-1.5B-V1-1912-Q8_0.gguf
+- Adaptador LoRA v11: https://huggingface.co/AegeanWorks/ForgeBench-GRPO-1.5B-V1-1912/tree/main/lora/v11-ckpt-75
+- Adaptador LoRA v12: https://huggingface.co/AegeanWorks/ForgeBench-GRPO-1.5B-V1-1912/tree/main/lora/v12-ckpt-75
+- Adaptadores LoRA GGUF: https://huggingface.co/AegeanWorks/ForgeBench-GRPO-1.5B-V1-1912/tree/main/lora/gguf

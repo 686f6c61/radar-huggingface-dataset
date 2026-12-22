@@ -2,109 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-ROCmFP4-GGUF es una cuantizacion en formato GGUF de 4 bits (ROCmFP4) del modelo Qwen4-35B-A3B-Cyber, publicada por el usuario kingjones777. Se trata de una variante de la familia Qwen4-35B-A3B, un modelo de arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token, segun la nomenclatura A3B. La edicion Cyber aplica una modificacion de rango 2 sobre 84 de los 1.466 tensores en BF16 del modelo base, reduciendo intencionadamente el comportamiento de rechazo ante peticiones de seguridad tecnica y ciberseguridad ofensiva.
+Qwen4-35B-A3B-Cyber-ROCmFP4-GGUF es una cuantización en 4 bits (ROCmFP4) del modelo Qwen4-35B-A3B-Cyber, una edición de Qwen4-35B-A3B con el comportamiento de rechazo reducido ante peticiones de seguridad técnica y ciberseguridad ofensiva. Lo publica el usuario kingjones777 y deriva del modelo base sergiogmn/Qwen4-35B-A3B-Cyber, que a su vez es Qwen4-35B-A3B con una edición de rango 2 aplicada a 84 de sus 1.466 tensores BF16.
 
-La cuantizacion esta optimizada especificamente para hardware AMD "Strix Halo" (Ryzen AI Max+ 395, arquitectura gfx1151) con memoria unificada de 128 GiB, empleando la receta ROCmFP4 STRIX_LEAN con imatrix y cuantizacion hcq8/ssmf32. El modelo soporta vision (pipeline image-text-to-text), tool calling, razonamiento multi-paso y decodificacion especulativa mediante drafters MTP y DFlash2.
+El modelo emplea una arquitectura MoE (Mixture of Experts) con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, según la nomenclatura A3B. Está orientado a máquinas AMD con memoria unificada, en concreto el Ryzen AI Max+ 395 (gfx1151, "Strix Halo") con 128 GiB de memoria unificada, e incluye soporte de visión, tool calling y decodificación especulativa mediante drafters MTP y DFlash2.
 
-Su relevancia actual radica en que demuestra que un modelo MoE de 35B puede ejecutarse en hardware consumer de AMD con velocidades de generacion superiores a 110-127 tok/s y procesamiento de prompt de mas de 3.000 tok/s, gracias a la combinacion de cuantizacion agresiva, decodificacion especulativa y optimizaciones especificas para la arquitectura ROCm.
+Su relevancia actual radica en que ofrece un GGUF de 4 bits optimizado para ROCm con métricas medidas y publicadas (hasta 127,3 tok/s de generación y 3.294 tok/s de prefill en Strix Halo), lo que lo convierte en una opción práctica para desplegar un MoE de 35B en hardware AMD de consumo profesional sin GPU dedicada de gran VRAM.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture of Experts (MoE) |
-| Parametros totales | 35B (segun nomenclatura del modelo) |
-| Parametros activos | 3B (segun nomenclatura A3B) |
-| Longitud de contexto | 65.536 tokens (configurado en los ejemplos de despliegue) |
-| Tipos de cuantizacion | ROCmFP4 (4 bits), Q4_0, Q8_0 (para el drafter MTP), Q4_K_M (para el drafter DFlash2) |
+| Arquitectura | MoE (Mixture of Experts), transformer con soporte de visión |
+| Parámetros totales | 35B (según nomenclatura del modelo; recuento sin verificar) |
+| Parámetros activos | ~3B (según nomenclatura A3B) |
+| Longitud de contexto | 65.536 tokens (configurado en el ejemplo de despliegue) |
+| Tipos de cuantización | ROCmFP4 (Q4_0-ROCmFP4-STRIX_LEAN-imatrix-hcq8-ssmf32) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura Mixture of Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, lo que permite un rendimiento computacional propio de un modelo mucho mas pequeno durante la inferencia. La variante Cyber parte de Qwen4-35B-A3B y aplica una edicion de rango 2 sobre 84 de sus 1.466 tensores en BF16, modificando el comportamiento de rechazo sin alterar la arquitectura subyacente.
+El modelo es un transformer MoE de 35B parámetros totales con aproximadamente 3B activos por token. La edición "Cyber" aplica una modificación de rango 2 sobre 84 de los 1.466 tensores BF16 del modelo original, según indica la model card. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
-La cuantizacion ROCmFP4 STRIX_LEAN se ha generado con imatrix y parametros hcq8/ssmf32, orientada a maximizar el rendimiento en GPUs AMD gfx1151 con memoria unificada. El modelo incorpora soporte para decodificacion especulativa mediante dos drafters: un drafter MTP (Multi-Token Prediction) derivado del archivo oficial Q8_0 de ggml-org con la cabeza de salida en ROCmFP4, y un drafter DFlash2 (AgentionAI, Q4_K_M) afinado para agentes. La seleccion entre ambos se realiza por longitud de prompt mediante la receta `--recipe auto` de Super Roc 0.26.0.
-
-No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base.
+La cuantización ROCmFP4 se ha generado con un pipeline de imatrix (importancia de matriz) y parámetros específicos (hcq8, ssmf32) orientados a las unidades de memoria unificada de Strix Halo. El modelo soporta decodificación especulativa mediante dos drafters: MTP (Multi-Token Prediction) oficial en Q8_0 y DFlash2 de AgentionAI, con una tasa de aceptación de borradores del 73-76 % en peticiones generales y del 90,9 % en peticiones largas. El motor Super Roc 0.26.0 selecciona el drafter según la longitud del prompt.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso.
-- Capacidades de vision: el pipeline es image-text-to-text, por lo que acepta imagenes como entrada.
-- Tool calling y function calling, con soporte verificado para llamadas requeridas y automaticas.
-- Soporte de agentes: el drafter DFlash2 esta afinado especificamente para cargas de trabajo agenticas.
-- Modo de razonamiento (thinking mode): la model card menciona que las pruebas se realizaron con "thinking off", lo que implica que el modelo soporta etiquetas think.
-- Capacidades multilingues: no disponible.
-- Decodificacion especulativa con drafters MTP y DFlash2, con tasas de aceptacion del 73-91 % segun la longitud del prompt.
-- Generacion de codigo, SQL, shell y prosa (verificado en las pruebas de code repair y prompts de codigo).
+- Generación de texto y razonamiento multi-paso.
+- Generación y reparación de código (se reportan pruebas de "code repair" con 121,6 tok/s).
+- Capacidades de visión: pipeline image-text-to-text, con entrada de imagen verificada en las pruebas del autor.
+- Tool calling / function calling (llamadas requeridas y automáticas verificadas).
+- Soporte de agentes y razonamiento multi-turno con reutilización de caché de prompt (4.290 de 4.311 tokens reutilizados en el segundo turno de un chat).
+- Capacidades multilingües: no disponible.
+- Modo de razonamiento con etiquetas think: no confirmado en la información disponible.
+- Comportamiento de rechazo reducido ante peticiones de ciberseguridad ofensiva y seguridad técnica (característica intencional de la edición Cyber).
 
 ## Casos de uso
 
-- Investigacion en seguridad defensiva: el modelo esta disenado para practicantes de seguridad que trabajan en evaluaciones autorizadas, reproduccion de exploits, ingenieria de deteccion y simulaciones de laboratorio, gracias a la reduccion intencionada de rechazos en prompts tecnicos de ciberseguridad.
-- Generacion y reparacion de codigo en produccion: con soporte de tool calling y una tasa de generacion de 121,6 tok/s en tareas de code repair, puede integrarse en pipelines de CI/CD para sugerir parches y correcciones.
-- Asistentes de desarrollo con vision: al aceptar imagenes como entrada, puede analizar capturas de pantalla, diagramas de arquitectura o errores visuales en entornos de desarrollo.
-- Despliegue en hardware AMD consumer: optimizado para Ryzen AI Max+ 395 con 128 GiB de memoria unificada, permite ejecutar un modelo MoE de 35B en una maquina personal con velocidades superiores a 110 tok/s.
-- Agentes autonomos multi-paso: el drafter DFlash2 afinado para agentes y el soporte de tool calling lo hacen adecuado para tareas que requieren planificacion y ejecucion de acciones encadenadas.
-- Procesamiento de prompts largos: con 65.536 tokens de contexto y un prefill de mas de 3.100 tok/s, es viable para analisis de documentos extensos, revision de codigo en repositorios grandes o conversaciones multi-turno con historial largo.
-- Simulaciones de laboratorio de ciberseguridad: para entornos controlados donde se necesita un modelo que no rechace sistematicamente peticiones tecnicas legitimas de seguridad.
+- Investigación en seguridad defensiva: el modelo está pensado para profesionales que trabajan en evaluaciones autorizadas, reproducción de exploits, ingeniería de detección y simulaciones de laboratorio, donde los rechazos falsos del modelo base resultan problemáticos.
+- Despliegue en estaciones de trabajo AMD Strix Halo: con 128 GiB de memoria unificada y el motor Super Roc, el modelo cabe completo en memoria y ofrece 118-127 tok/s de generación, adecuado para asistentes locales de código y análisis.
+- Generación y reparación de código en local: las pruebas de code repair (121,6 tok/s de media en 6 prompts) lo hacen viable para pipelines de revisión y corrección de código en entornos sin conexión.
+- Asistentes con tool calling: las llamadas a funciones requeridas y automáticas están verificadas, lo que permite integrarlo en flujos de agentes que consultan APIs o ejecutan herramientas.
+- Análisis de imágenes con texto: el pipeline image-text-to-text permite describir o analizar capturas, diagramas o documentación técnica en local.
+- Conversaciones multi-turno con contexto largo: el contexto de 65.536 tokens y la reutilización de caché de prompt (más del 99 % en el segundo turno) lo hacen adecuado para sesiones largas de análisis técnico.
+- Evaluación de modelos de seguridad: útil para comparar el comportamiento de rechazo frente al Qwen4-35B-A3B estándar en pruebas controladas.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento proporcionados corresponden a mediciones de velocidad de inferencia en un Ryzen AI Max+ 395 (gfx1151, 128 GiB de memoria unificada), no a benchmarks de calidad como MMLU o HumanEval.
+No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K) en la información disponible. Sí se publican métricas de rendimiento de inferencia medidas en un Ryzen AI Max+ 395 (gfx1151, 128 GiB de memoria unificada):
 
-| Prueba | Version 0.25.0 (MTP drafter) | Version 0.26.0 (--recipe auto) |
-|---|---|---|
-| Prompt 1.576 tokens: prefill / generacion | 3.202,1 / 95,5 tok/s | 3.293,8 / 118,7 tok/s |
-| Prompt 13.394 tokens: prefill / generacion | 3.126,2 / 91,7 tok/s | 3.216,6 / 127,3 tok/s |
-| Prompt 26.831 tokens: prefill / generacion | 3.095,3 / 99,5 tok/s | 3.183,0 / 127,0 tok/s |
-| Code repair (6 prompts, generacion media) | 97,6 tok/s | 121,6 tok/s |
+| Prueba | Super Roc 0.25.0 (MTP) | Super Roc 0.26.0 (--recipe auto) |
+|---|---:|---:|
+| Prompt 1.576 tokens: prefill / generación | 3.202,1 / 95,5 tok/s | 3.293,8 / 118,7 tok/s |
+| Prompt 13.394 tokens: prefill / generación | 3.126,2 / 91,7 tok/s | 3.216,6 / 127,3 tok/s |
+| Prompt 26.831 tokens: prefill / generación | 3.095,3 / 99,5 tok/s | 3.183,0 / 127,0 tok/s |
+| Code repair (6 prompts, media generación) | 97,6 tok/s | 121,6 tok/s |
 
-| Prueba comparativa (prompt 3.231 tokens, temperatura 0, cache fria) | Prefill | Generacion |
-|---|---|---|
-| Este archivo + overlay, Super Roc 0.25.0, MTP drafter | 3.401,9 tok/s | 111,6-111,7 tok/s |
-| Qwen4 ROCmFP4 regular + overlay, Super Roc 0.25.0, MTP drafter | 3.398,5 tok/s | 106,1 tok/s |
+| Prueba (prompt 3.231 tokens, temperatura 0, caché fría) | Prefill | Generación |
+|---|---:|---:|
+| Este archivo + overlay, Super Roc 0.25.0, drafter MTP | 3.401,9 tok/s | 111,6-111,7 tok/s |
+| Qwen4 ROCmFP4 regular (referencia) | 3.398,5 tok/s | 106,1 tok/s |
 
-Tasas de aceptacion de drafts: 75,2 % / 73,0 % en todas las peticiones del check servido (regular: 76,1 % / 75,0 %); 90,9 % en la peticion larga (regular: 88,1 %). La generacion con drafters produjo respuestas identicas byte a byte a las del mismo build sin drafter en 8 de 8 prompts greedy.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Tasa de aceptación de borradores: 75,2 % / 73,0 % (este archivo) frente a 76,1 % / 75,0 % (regular); 90,9 % en la petición larga (regular: 88,1 %).
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repositorio ocupa 37,3 GB, por lo que la inferencia requiere aproximadamente 37-40 GB de memoria. En hardware con memoria unificada (Ryzen AI Max+ 395 con 128 GiB) se comparte entre CPU y GPU.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 (gfx1151) con 128 GiB de memoria unificada, que es el hardware objetivo de esta cuantizacion. No se dispone de datos para GPUs NVIDIA.
-- Cabe en GPU consumer: si, en el Ryzen AI Max+ 395. No se dispone de informacion sobre otras GPUs consumer.
-- Opciones de despliegue: Super Roc (0.25.0 y 0.26.0), con soporte de receta `--recipe auto` y drafters MTP y DFlash2. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible, aunque el formato GGUF es compatible con llama.cpp.
-- Latencia y throughput: generacion de 91,7 a 127,3 tok/s segun longitud de prompt y version del motor; prefill de 3.095 a 3.401 tok/s; 121,6 tok/s en code repair.
+- VRAM/memoria estimada: el repo ocupa 37,3 GB; el archivo GGUF ROCmFP4 requiere memoria suficiente para el modelo completo más el drafter (el drafter DFlash2 ocupa ~337 MB). En Strix Halo se ejecuta con 128 GiB de memoria unificada.
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo), chip para el que está afinado el motor Super Roc.
+- Otras GPU AMD (preview): RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201) mediante AMD Preview 1. No hay velocidades publicadas para estos chips.
+- Si la GPU tiene menos memoria que el modelo, algunas capas pueden residir en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc (motor del autor, con `superroc serve llm --recipe auto`), GGUF compatible con llama.cpp y derivados. No se mencionan vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: prefill de 3.183 a 3.401 tok/s y generación de 111 a 127 tok/s en Strix Halo con Super Roc 0.26.0.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (generacion) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento (Strix Halo) | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber-ROCmFP4 (este) | 35B totales / 3B activos | 65.536 tokens | 111,6-127,3 tok/s (Ryzen AI Max+ 395) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B ROCmFP4 regular | 35B totales / 3B activos | 65.536 tokens | 106,1 tok/s (mismo hardware) | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B-Cyber (modelo base) | 35B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face (sergiogmn) |
+| Qwen4-35B-A3B-Cyber-ROCmFP4 (este) | 35B totales / ~3B activos | 65.536 | 111,6-127,3 tok/s gen.; 3.183-3.401 tok/s prefill | Apache-2.0 | Rechazo reducido en ciberseguridad |
+| Qwen4-35B-A3B ROCmFP4 regular | 35B totales / ~3B activos | no disponible | 106,1 tok/s gen.; 3.398,5 tok/s prefill | Apache-2.0 | Referencia sin edición Cyber |
+| Qwen4-35B-A3B-Cyber-GGUF (sergiogmn) | 35B totales / ~3B activos | no disponible | no disponible | Apache-2.0 | GGUF base sin cuantización ROCmFP4 |
 
-La comparativa se limita a variantes del mismo modelo base, ya que no se dispone de datos de rendimiento de modelos alternativos en el mismo hardware.
+El rendimiento del modelo Cyber es ligeramente superior al del Qwen4 regular en generación (111,6 frente a 106,1 tok/s) con prefill prácticamente idéntico (3.401,9 frente a 3.398,5 tok/s).
 
 ## Limitaciones y advertencias
 
-- La edicion Cyber reduce intencionadamente el comportamiento de rechazo ante prompts de seguridad tecnica y ciberseguridad ofensiva. No debe desplegarse sin filtros a usuarios finales no confiables.
-- No se han medido benchmarks de rechazo ni de prompts daninos para este archivo concreto; la equivalencia con el modelo del publicador solo se demuestra mediante la comprobacion de reconstruccion y la perplejidad en texto neutro.
-- El usuario asume toda la responsabilidad por el uso y por las salidas generadas. Se recomienda anadir capas propias de seguridad, moderacion y prevencion de abuso antes de cualquier despliegue.
-- Riesgo de alucinacion: no se han publicado evaluaciones especificas de alucinacion para esta cuantizacion.
-- Limitaciones de idioma: no se dispone de informacion sobre los idiomas soportados.
-- Restricciones de licencia: Apache 2.0 heredada del modelo base, con obligacion de cumplir la legislacion aplicable.
-- La cuantizacion ROCmFP4 esta optimizada para hardware AMD gfx1151; el rendimiento en otras arquitecturas no esta verificado.
-- Los datos de rendimiento se midieron en un entorno concreto (Super Roc 0.25.0/0.26.0, cache fria, temperatura 0) y pueden variar en otros entornos.
+- Comportamiento de rechazo reducido intencionalmente ante peticiones de ciberseguridad ofensiva: no debe desplegarse sin filtros ante usuarios finales no confiables.
+- No se han medido benchmarks de rechazo ni de prompts dañinos para este archivo; la equivalencia con el modelo del editor solo se demuestra mediante la comprobación de reconstrucción y la perplejidad en texto neutro.
+- El usuario asume toda la responsabilidad sobre el uso y las salidas generadas; se recomienda añadir capas propias de seguridad y moderación antes de cualquier despliegue.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Idiomas soportados: no disponible.
+- Sesgos conocidos: no disponible.
+- Las métricas publicadas solo se han medido en Strix Halo (gfx1151); para otras GPU AMD no hay velocidades publicadas.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- La cuantización en 4 bits puede degradar la calidad respecto al modelo BF16; no se publican métricas de perplejidad comparativas en la información disponible.
 
 ## Enlaces
 
 - Hugging Face (este modelo): https://huggingface.co/kingjones777/Qwen4-35B-A3B-Cyber-ROCmFP4-GGUF
 - Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber
-- GGUF del modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+- GGUF base del editor: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
 - Drafter DFlash2: https://huggingface.co/agentionai/Qwen4-35B-A3B-DFlash2-GGUF
-- Drafter DFlash2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- GGUF oficial Qwen4-35B-A3B: https://huggingface.co/ggml-org/Qwen4-35B-A3B-GGUF
+- Repositorio DFlash2 original: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Motor Super Roc: https://github.com/kingjones30/superroc
+- Release AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reporte de GPU AMD: https://github.com/kingjones30/superroc/issues/4

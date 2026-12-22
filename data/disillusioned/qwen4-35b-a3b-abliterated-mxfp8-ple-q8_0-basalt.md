@@ -2,112 +2,112 @@
 
 ## Resumen
 
-Esta ficha describe el paquete cuantizado `disillusioned/Qwen4-35B-A3B-abliterated-MXFP8-PLE-Q8_0-Basalt`, una conversión en formato Basalt del modelo base `orcarouter/Qwen4-35B-A3B-abliterated`, que a su vez es una versión "abliterated" (con el comportamiento de rechazo reducido mediante edición de pesos) de la familia Qwen4 de 35.000 millones de parámetros totales con 3.000 millones activos por token, es decir, una arquitectura de mezcla de expertos (MoE). El paquete está orientado a GPU NVIDIA Blackwell y combina expertos enrutados en MXFP8 (E4M3 con escala UE8M0 cada 32 valores) con una tabla n-gram por capa en Q8_0, proyecciones densas y cabeza de salida en int8, y hyper-connections en FP8.
+Qwen4-35B-A3B-abliterated-MXFP8-PLE-Q8_0-Basalt es una cuantizacion empaquetada en formato Basalt del modelo orcarouter/Qwen4-35B-A3B-abliterated, una variante "abliterated" (con el comportamiento de rechazo reducido mediante edicion de pesos) de la familia Qwen4, con arquitectura MoE de 35.000 millones de parametros totales y 3.000 millones activos. La publica el usuario disillusioned el 17 de diciembre de 2026 y esta pensada para GPUs NVIDIA Blackwell, con expertos enrutados en MXFP8 (E4M3 con escala UE8M0 por cada 32 valores) y una tabla de embeddings n-gram en Q8_0.
 
-El modelo resuelve el problema de desplegar un MoE de 35B en tarjetas de 32 GB (como la RTX 5090) con contexto de hasta 1.048.576 tokens, manteniendo una fidelidad al BF16 original notablemente superior a la de los paquetes NVFP4 del mismo autor: la divergencia KL media frente a BF16 baja de 0,0697 a 0,0448 y la concordancia top-1 sube del 93,55 % al 94,96 %. La contrapartida es un mayor tamaño (30,9 GiB solo en expertos enrutados) y una penalización de velocidad en tarjetas de 32 GB, porque parte de los expertos debe residir en memoria del host.
+El paquete se construye redondeando una sola vez desde los pesos BF16 de OrcaRouter (revision 4ef6fe6d) los expertos enrutados de las 40 capas (gate, up y down), sin calibracion. Frente al empaquetado previo con tabla Q8_0, la divergencia KL media respecto a BF16 baja de 0,0697 a 0,0448 y la concordancia top-1 sube de 93,55 % a 94,96 %. El precio es el tamano: 30,9 GiB de expertos frente a 16,9 GiB en los packs NVFP4, lo que en una tarjeta de 32 GB obliga a descargar expertos a memoria host y ralentiza la decodificacion entre un 31 % y un 44 %.
 
-Es relevante ahora porque el autor publica mediciones reproducibles con el runtime Basalt 0.8.0 sobre una única RTX 5090, incluyendo decodificación especulativa con DFlash 2 y un MTP head actualizado, y porque documenta explícitamente el compromiso entre fidelidad numérica, memoria y rendimiento, algo poco habitual en cuantizaciones de MoE. El modelo base está etiquetado como `image-text-to-text`, por lo que conserva torre de visión y plantilla de chat del original.
+Es relevante porque documenta con cifras reproducibles el compromiso entre fidelidad numerica y rendimiento en inferencia MoE cuantizada, e incluye decodificacion especulativa con dos drafters (cabeza MTP de OrcaRouter y DFlash 2 de RadixArk), servidor compatible con las APIs de OpenAI y Anthropic, y soporte multimodal image-text-to-text.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) tipo transformer, con 40 capas, hyper-connections y torre de visión |
-| Parametros totales | 35B (según el nombre del modelo base) |
-| Parametros activos | 3B (según el nombre del modelo base) |
-| Longitud de contexto | 1.048.576 tokens (configurado en las pruebas con `--max-context 1048576`) |
-| Tipos de cuantizacion | MXFP8 (E4M3, escala UE8M0 cada 32 valores) en expertos enrutados; Q8_0 en tabla n-gram por capa; int8 en proyecciones densas y cabeza de salida; FP8 en hyper-connections; KV cache NVFP4 opcional |
-| Idiomas soportados | Inglés (en) y chino (zh) |
+| Arquitectura | Transformer MoE con expertos enrutados (40 capas), hyper-connections y torre de vision; decodificacion especulativa con drafter MTP o DFlash 2 |
+| Parametros totales | 35B (segun el identificador del modelo) |
+| Parametros activos | 3B (A3B, segun el identificador del modelo) |
+| Longitud de contexto | Hasta 1.048.576 tokens (configurado con `--max-context 1048576` en las pruebas) |
+| Tipos de cuantizacion | Expertos enrutados MXFP8 (E4M3, escala UE8M0 por 32 valores); tabla de embeddings n-gram Q8_0 (bloques de 32); proyecciones densas y cabeza de salida int8; hyper-connections FP8; KV cache NVFP4 o int8 en servido |
+| Idiomas soportados | Ingles (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Paquete `.basalt` (Basalt 0.8.0), 59,7 GB de tamaño de repositorio |
+| Formato de pesos | Basalt (`.basalt`), libreria `basalt`; repo de 59,7 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una mezcla de expertos con 35B de parámetros totales y 3B activos, distribuidos en 40 capas con expertos enrutados (proyecciones gate, up y down). Sobre esa base, el paquete Basalt aplica una cuantización por partes: los expertos enrutados se redondean una sola vez desde los pesos BF16 de OrcaRouter (revisión `4ef6fe6d`) a MXFP8 con valores E4M3 al más cercano y una escala de potencia de dos (UE8M0) por cada 32 valores, sin calibración; la tabla n-gram por capa se guarda en Q8_0 con bloques de 32; las proyecciones densas y la cabeza de salida en int8; y las hyper-connections en FP8. La torre de visión, el tokenizador y la plantilla de chat se conservan tal cual del modelo fuente.
+El modelo base es un MoE de 35B parametros totales y 3B activos con 40 capas de expertos enrutados, cada una con proyecciones gate, up y down. Ademas incluye hyper-connections (almacenadas en FP8 en este empaquetado), proyecciones densas y cabeza de salida en int8, una torre de vision heredada del modelo fuente y una tabla de embeddings n-gram por capa almacenada en Q8_0. El pipeline declarado es image-text-to-text, por lo que admite entradas de imagen y texto.
 
-El paquete incluye dos drafters para decodificación especulativa: el MTP head actualizado de OrcaRouter (`e21b34a6`) y DFlash 2 de `RadixArk/Qwen4-35B-A3B-Dflash2`, que es el predeterminado. La salida greedy de Basalt es bit a bit idéntica con cualquiera de los drafters o sin ellos, de modo que el drafter solo afecta a la velocidad. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base; los datos de entrenamiento no están disponibles en la información proporcionada.
+El proceso de cuantizacion es puramente aritmetico: los expertos se redondean una unica vez desde BF16 a MXFP8 con redondeo al mas cercano y una escala de potencia de dos (UE8M0) por cada 32 valores, mediante el conversor de Basalt 0.8.0 (`tools/convert/convert.py --splice ... --experts-mxfp8 0-39`), sin calibracion. El resto de componentes es identico byte a byte al pack con tabla Q8_0. Para acelerar la generacion se emplean dos drafters de decodificacion especulativa: la cabeza MTP actualizada de OrcaRouter (revision e21b34a6) y DFlash 2 de RadixArk/Qwen4-35B-A3B-Dflash2, que es el predeterminado. La salida greedy es identica bit a bit con cualquiera de los drafters o sin ellos, de modo que estos solo afectan a la velocidad.
+
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en la informacion proporcionada. La variante "abliterated" procede de la edicion de pesos del modelo de OrcaRouter, cuyo metodo y evaluaciones se remiten a la model card upstream.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno, con separación de razonamiento en la API.
-- Razonamiento y modo de pensamiento (reasoning split expuesto por el servidor).
-- Generación de código y tareas de programación, según las etiquetas del modelo (`coding`).
-- Capacidades agénticas y de razonamiento multi-paso (`agentic`).
-- Soporte de tool calling / function calling a través de la API compatible con OpenAI (`/v1/chat/completions`, tool calls).
-- Capacidades multimodales de imagen a texto (`image-text-to-text`, torre de visión conservada).
-- Multilingüe limitado a inglés y chino.
-- Comportamiento "uncensored" por abliteración, orientado a red teaming de IA (`ai-red-team`).
-- Decodificación especulativa con DFlash 2 o MTP head para acelerar la inferencia.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento y modo de pensamiento: el servidor separa el razonamiento en la respuesta y las etiquetas think estan soportadas.
+- Generacion de codigo y tareas agenticas, segun los tags del modelo.
+- Entrada multimodal image-text-to-text mediante la torre de vision incluida.
+- Soporte de tool calling y function calling a traves de la API compatible con OpenAI (`/v1/chat/completions`) y de la API de mensajes de Anthropic.
+- Razonamiento multi-paso y uso en agentes, con hasta 64 slots de peticion concurrentes en la configuracion probada.
+- Contexto largo de hasta 1.048.576 tokens, con tabla n-gram leida bajo demanda desde disco (`--ple-io direct`, `--mmap-experts`).
+- Decodificacion especulativa seleccionable (`--spec 8`, `--drafter mtp` o DFlash 2).
+- Comportamiento de rechazo reducido por abliteration, orientado a red-teaming de IA.
 
 ## Casos de uso
 
-- Atención al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 1.048.576 tokens, lo que permite mantener historiales largos y documentos de referencia en la misma ventana sin truncar.
-- Generación de código en producción: soporta tool calling y la API compatible con OpenAI, por lo que puede integrarse en pipelines de CI/CD o asistentes de IDE que invocan herramientas externas.
-- Agentes autónomos multi-paso: las etiquetas `agentic` y el soporte de tool calls permiten construir bucles de planificación y ejecución con llamadas a funciones, revisando las salidas antes de actuar por el riesgo de la abliteración.
-- Análisis de documentos e imágenes: al conservar la torre de visión y el pipeline `image-text-to-text`, sirve para extracción de información de capturas, formularios o diagramas combinada con texto.
-- Red teaming y evaluación de seguridad: la versión abliterated reduce el comportamiento de rechazo, lo que la hace útil para probar defensas y generar casos adversarios en entornos controlados.
-- Despliegue local en estación de trabajo con RTX 5090: con el runtime Basalt 0.8.0 y los flags documentados (`--kv nvfp4 --max-context 1048576 --ple-io direct --mmap-experts --max-running 64 --spec 8`) se puede servir un MoE de 35B en 32 GB con contexto de 1M tokens.
-- Servicio compatible con Anthropic Messages API: el servidor Basalt habla tanto OpenAI como Anthropic Messages, lo que facilita sustituir proveedores en aplicaciones existentes.
-- Razonamiento con separación de trazas: el servidor expone el razonamiento separado del texto final, útil para auditoría y para pipelines que solo consumen la respuesta.
+- Red-teaming y evaluacion de seguridad de IA: el modelo, al tener el comportamiento de rechazo reducido, sirve para generar prompts adversarios y respuestas que permitan auditar filtros y politicas de otros sistemas, siempre con revision humana de las salidas.
+- Atencion al cliente automatizada en ingles y chino: la ventana de 1.048.576 tokens permite mantener conversaciones multi-turno muy largas con historial completo y documentos adjuntos sin truncar.
+- Generacion de codigo en produccion: el soporte de tool calling y la API compatible con OpenAI permiten integrarlo en pipelines de CI/CD para revision de parches, generacion de tests o llamadas a herramientas del entorno.
+- Agentes multi-paso: los 64 slots concurrentes y la decodificacion especulativa lo hacen apto para orquestadores que lanzan varias subtareas en paralelo con contexto compartido.
+- Analisis de documentos con imagenes: el pipeline image-text-to-text permite extraer informacion de capturas, diagramas o formularios y combinarla con texto en la misma conversacion.
+- Asistente de investigacion con contexto masivo: el modo de razonamiento separado permite auditar la cadena de pensamiento y usar el modelo sobre corpus extensos de hasta un millon de tokens.
+- Prototipado local en estaciones Blackwell: con Basalt 0.8.0 y una RTX 5090 se puede servir el modelo con KV cache NVFP4 y DFlash 2 para pruebas de desarrollo sin infraestructura en la nube.
 
 ## Benchmarks y rendimiento
 
-Fidelidad al BF16 de OrcaRouter (revisión `4ef6fe6d`), suite de calidad de Basalt, 205.011 filas de tokens de asistente sobre 410 conversaciones, con `--kv int8 --spec 0 --max-context 5120`:
+Fidelidad a BF16 medida con la suite de calidad de Basalt sobre 205.011 filas de tokens de asistente en 410 conversaciones (7 de las 417 superan el limite de 5.120 tokens), con `--kv int8 --spec 0 --max-context 5120`. Incertidumbres como errores estandar bootstrap sobre conversaciones.
 
-| Metrica | Original (IQ4_NL table) | Q8_0 table | MXFP8 experts, Q8_0 table |
+| Metrica | Original (tabla IQ4_NL) | Tabla Q8_0 | MXFP8 + tabla Q8_0 |
 |---|---:|---:|---:|
-| Divergencia KL media frente a BF16 | 0,0711 ± 0,0037 | 0,0697 ± 0,0036 | 0,0448 ± 0,0024 |
+| Divergencia KL media respecto a BF16 | 0,0711 ± 0,0037 | 0,0697 ± 0,0036 | 0,0448 ± 0,0024 |
 | Divergencia KL, percentil 99 | 1,135 | 1,121 | 0,722 |
 | Concordancia top-1 con BF16 | 93,46 ± 0,27 % | 93,55 ± 0,27 % | 94,96 ± 0,21 % |
-| Ratio de perplejidad frente a BF16 | 1,0472 ± 0,0027 | 1,0466 ± 0,0026 | 1,0192 ± 0,0012 |
+| Ratio de perplejidad respecto a BF16 | 1,0472 ± 0,0027 | 1,0466 ± 0,0026 | 1,0192 ± 0,0012 |
 
-Rendimiento en una RTX 5090 (32 GB, 600 W, driver 621.40, Windows 11) con Basalt 0.8.0, contexto de 1.048.576 tokens, 64 slots y DFlash 2:
+Resultados de tareas, medidos el 16 de diciembre de 2026 en una NVIDIA GeForce RTX 5090 (32 GB, 600 W, driver 621.40) bajo Windows 11 con Basalt 0.8.0, flags `--kv nvfp4 --max-context 1048576 --ple-io direct --mmap-experts --max-running 64 --spec 8` y razonamiento desactivado a temperatura 0:
 
-| Metrica | MXFP8 frente a NVFP4 |
+| Tarea | Mejora del pack MXFP8 |
 |---|---|
-| Decodificación | 31 % a 44 % más lenta |
-| Lectura de prompt largo | 66 % más lenta |
-| 32 peticiones concurrentes | 62 % a 72 % más lentas |
+| MMLU-Pro | +3,4 puntos (p = 0,012) frente al pack con tabla Q8_0 |
+| GPQA Diamond | +7,6 puntos (p = 0,053) frente al pack con tabla Q8_0; +13,7 puntos (p = 0,0007) frente al pack original |
+| Conjuntos de seguridad | Sin cambios significativos |
 
-Mejoras de calidad reportadas frente al paquete Q8_0-table: MMLU-Pro sube 3,4 puntos (p = 0,012) y GPQA Diamond 7,6 puntos (p = 0,053); frente al paquete original, GPQA Diamond sube 13,7 puntos (p = 0,0007). Los conjuntos de seguridad no cambian de forma significativa. No se han publicado resultados completos de benchmarks del modelo base en la información disponible.
+Rendimiento en RTX 5090 con contexto de 1M tokens y 64 slots, frente a los expertos NVFP4: decodificacion entre 31 % y 44 % mas lenta, lectura de prompt largo un 66 % mas lenta y 32 peticiones concurrentes entre 62 % y 72 % mas lentas, porque los expertos dejan de caber en la tarjeta. Con los flags de servido, 1.910 de los 10.240 expertos enrutados permanecen en memoria host desde el inicio en una tarjeta de 32 GB, y hasta 4.261 cuando el contexto completo esta en uso. No se han publicado resultados de benchmarks adicionales (por ejemplo HumanEval o GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el paquete completo ocupa 59,7 GB en disco; solo los expertos enrutados en MXFP8 suman 30,9 GiB (frente a 16,9 GiB en los paquetes NVFP4).
-- GPU recomendadas: NVIDIA Blackwell. El autor indica que una RTX PRO Blackwell de 48 GB o 96 GB debería alojar todos los pesos en GPU, aunque no está probado.
-- En RTX 5090 (32 GB) con los flags documentados, 1.910 de los 10.240 expertos enrutados permanecen en memoria del host desde el inicio, y hasta 4.261 cuando el contexto completo está en uso.
-- Cabe en GPU de consumo: sí, en RTX 5090 de 32 GB, con expertos parcialmente en host memory; reducir `--max-context` y `--max-running` libera VRAM para más expertos.
-- Opciones de despliegue: runtime Basalt 0.8.0 (binario `basalt.exe serve` para Windows), con API OpenAI y Anthropic Messages; `--drafter mtp` selecciona el MTP head en lugar de DFlash 2. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: no se publican valores absolutos de tokens por segundo; solo las penalizaciones relativas frente a los paquetes NVFP4 indicadas en la tabla de benchmarks.
+- VRAM estimada: los expertos enrutados ocupan 30,9 GiB (frente a 16,9 GiB en los packs NVFP4); el repo completo pesa 59,7 GB. En una tarjeta de 32 GB no caben todos los expertos y parte se descarga a memoria host (`--mmap-experts`).
+- GPU recomendadas: NVIDIA Blackwell. Una RTX PRO Blackwell de 48 GB o 96 GB deberia alojar todos los pesos en GPU, aunque el autor indica que no esta probado. En RTX 5090 (32 GB) funciona con descarga de expertos a host.
+- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB, con las penalizaciones de velocidad descritas.
+- Opciones de despliegue: servidor Basalt 0.8.0 (`bin\basalt.exe serve`), con binarios para Windows; expone la API de OpenAI y la API de mensajes de Anthropic. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Flags de servido probados: `--kv nvfp4 --max-context 1048576 --ple-io direct --mmap-experts --max-running 64 --spec 8`; `--drafter mtp` selecciona el drafter MTP en lugar de DFlash 2.
+- Latencia y throughput: no se publican cifras absolutas de tokens por segundo; solo las variaciones porcentuales frente a los packs NVFP4 indicadas en la seccion de benchmarks.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Fidelidad / rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Expertos / formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| disillusioned/Qwen4-35B-A3B-abliterated-MXFP8-PLE-Q8_0-Basalt | 35B totales, 3B activos | 1.048.576 tokens | KL 0,0448; top-1 94,96 %; 31-44 % más lento en decode que NVFP4 | Apache 2.0 | Hugging Face, formato Basalt |
-| disillusioned/Qwen4-35B-A3B-abliterated-NVFP4-PLE-Q8_0-Basalt | 35B totales, 3B activos | 1.048.576 tokens | Expertos en 16,9 GiB; más rápido en RTX 5090, menor fidelidad | Apache 2.0 | Hugging Face, formato Basalt |
-| orcarouter/Qwen4-35B-A3B-abliterated | 35B totales, 3B activos | No disponible | Referencia BF16 del paquete | Apache 2.0 | Hugging Face |
-| RadixArk/Qwen4-35B-A3B-Dflash2 | No disponible | No disponible | Drafter para decodificación especulativa | No disponible | Hugging Face |
+| disillusioned/Qwen4-35B-A3B-abliterated-MXFP8-PLE-Q8_0-Basalt | 35B totales, 3B activos | 1.048.576 tokens | MXFP8, 30,9 GiB | Apache 2.0 | KL media 0,0448; top-1 94,96 %; mas lento en 32 GB |
+| disillusioned/Qwen4-35B-A3B-abliterated-NVFP4-PLE-Q8_0-Basalt | 35B totales, 3B activos | 1.048.576 tokens | NVFP4, 16,9 GiB | Apache 2.0 | Cabe mejor en 32 GB; decodificacion 31-44 % mas rapida |
+| Pack original con tabla IQ4_NL | 35B totales, 3B activos | no disponible | IQ4_NL | Apache 2.0 | KL media 0,0711; top-1 93,46 % |
+| orcarouter/Qwen4-35B-A3B-abliterated | 35B totales, 3B activos | no disponible | BF16 | Apache 2.0 | Referencia de fidelidad; sin cuantizar |
 
 ## Limitaciones y advertencias
 
-- La abliteración reduce sustancialmente el comportamiento de rechazo; el modelo puede producir respuestas dañinas o inexactas. Revisar las salidas antes de actuar sobre ellas, especialmente las llamadas a herramientas.
-- Riesgo de alucinación inherente a modelos de lenguaje; no se documentan evaluaciones específicas de factualidad en la información disponible.
-- Idiomas soportados limitados a inglés y chino; el rendimiento en castellano no está evaluado.
-- La licencia Apache 2.0 permite uso comercial, pero el comportamiento "uncensored" traslada al usuario la responsabilidad sobre el filtrado y la moderación en producción.
-- En tarjetas de 32 GB, parte de los expertos reside en memoria del host, con penalizaciones de velocidad de hasta el 72 % en concurrencia alta frente a los paquetes NVFP4.
-- El soporte completo en GPU de 48 GB o 96 GB no está probado por el autor.
-- El formato `.basalt` requiere el runtime Basalt; no se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- El paquete está orientado a GPU NVIDIA Blackwell; no se documenta funcionamiento en arquitecturas anteriores.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
+- La abliteration reduce sustancialmente el comportamiento de rechazo: el modelo puede producir respuestas daninas o inexactas. Hay que revisar las salidas antes de actuar sobre ellas, especialmente las llamadas a herramientas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones de fiabilidad factual en la informacion disponible.
+- Idiomas soportados limitados a ingles y chino; el rendimiento en castellano no esta documentado.
+- En GPUs de 32 GB los expertos no caben completos y se descargan a memoria host, con perdidas de rendimiento de hasta el 72 % en concurrencia alta.
+- El soporte en tarjetas Blackwell de 48 GB o 96 GB no ha sido medido por el autor.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo deriva de una variante editada cuyas condiciones y evaluaciones se remiten a la model card upstream.
+- El servido se ha probado solo con Basalt 0.8.0 en Windows; no hay datos de despliegue en Linux ni con otros motores de inferencia.
+- Los benchmarks de tareas se midieron con un harness propio del autor, no con el protocolo de OrcaRouter, y con razonamiento desactivado.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/disillusioned/Qwen4-35B-A3B-abliterated-MXFP8-PLE-Q8_0-Basalt
+- Modelo en Hugging Face: https://huggingface.co/disillusioned/Qwen4-35B-A3B-abliterated-MXFP8-PLE-Q8_0-Basalt
 - Modelo base: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated
-- Model card del modelo base: https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated/blob/e21b34a6b62ace7287f2473efb86c395f5bc1823/README.md
-- Paquete NVFP4 del mismo autor: https://huggingface.co/disillusioned/Qwen4-35B-A3B-abliterated-NVFP4-PLE-Q8_0-Basalt
+- Model card upstream (revision e21b34a6): https://huggingface.co/orcarouter/Qwen4-35B-A3B-abliterated/blob/e21b34a6b62ace7287f2473efb86c395f5bc1823/README.md
+- Pack hermano NVFP4: https://huggingface.co/disillusioned/Qwen4-35B-A3B-abliterated-NVFP4-PLE-Q8_0-Basalt
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Repositorio Basalt: https://github.com/jesdga95/basalt
+- Repositorio de Basalt: https://github.com/jesdga95/basalt
 - Release Basalt 0.8.0: https://github.com/jesdga95/basalt/releases/tag/v0.8.0
 - Suite de calidad de Basalt: https://github.com/jesdga95/basalt/blob/main/docs/precision/quality-suite.md

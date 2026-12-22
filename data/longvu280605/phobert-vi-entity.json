@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "longvu280605/phobert-vi-entity",
+  "slug": "longvu280605-phobert-vi-entity",
+  "author": "longvu280605",
+  "url": "https://huggingface.co/longvu280605/phobert-vi-entity",
+  "created_at": "2026-12-22T04:30:42.000Z",
+  "updated_at": "2026-12-22T04:31:49.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": "transformers",
+  "languages": [
+    "vi"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "roberta",
+    "token-classification",
+    "vi",
+    "base_model:vinai/phobert-base",
+    "base_model:finetune:vinai/phobert-base",
+    "license:other",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 134449975,
+  "parameters_human": "134.4M",
+  "storage_bytes": 537823836,
+  "storage_human": "538 MB",
+  "context_length": null,
+  "base_model": "vinai/phobert-base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

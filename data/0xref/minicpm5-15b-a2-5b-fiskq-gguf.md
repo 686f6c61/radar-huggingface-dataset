@@ -2,111 +2,89 @@
 
 ## Resumen
 
-MiniCPM5-15B-A2.5B-FiskQ-GGUF es una cuantizacion en formato GGUF del modelo MiniCPM5-15B-A2.5B de OpenBMB, publicada por el usuario 0xref. Se trata de un modelo de tipo Mixture of Experts (MoE) con 15.002.556.640 parametros totales y 2.5B parametros activos, orientado a generacion de texto y razonamiento, con especial enfasis en matematicas de competicion. La cuantizacion utiliza el metodo FiskQ (Fisher-Knapsack Quantization), una extension del trabajo de ISTA-DASLab (GSQ+RCO), y se distribuye en una unica variante Q4_K de 9.12 GB.
+MiniCPM5-15B-A2.5B-FiskQ-GGUF es una cuantizacion GGUF en formato Q4_K del modelo openbmb/MiniCPM5-15B-A2.5B, un transformer de arquitectura MoE (mixture of experts) con 15.000 millones de parametros totales y 2.500 millones activos por token. La cuantizacion la publica el usuario 0xref mediante su herramienta FiskQ, que genera ficheros GGUF 100 % compatibles con llama.cpp sin forks personalizados.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo MoE de 15B en una GPU de 12 GB de VRAM con una perdida de fidelidad medida de 0.02218 de KL medio en cuatro dominios y un resultado de 96.67% en AIME 2025 (1-shot), frente al 97.3% reportado por OpenBMB para la version BF16 de 30 GB. El autor descarta deliberadamente cuantizaciones por debajo de 4 bits al detectar degradacion en tareas matematicas.
+El objetivo de esta publicacion es ofrecer una version de 9,12 GB que cabe en GPUs de 12 GB de VRAM (RTX 3080 Ti, RTX 4070, RTX 5070 o Mac de 16 GB) manteniendo una calidad cercana al BF16 original: KL media de 0,02218 y 96,67 % en AIME 2025 frente al 97,3 % reportado para el modelo en BF16. El autor reporta 177 tok/s en una RTX 3080 Ti.
 
-La licencia es Apache 2.0 y el formato de pesos es GGUF, compatible con llama.cpp y con el endpoint de Hugging Face. No se dispone de informacion sobre la longitud de contexto oficial del modelo base en los datos proporcionados, aunque el ejemplo de despliegue utiliza `-c 131072`.
+Es relevante ahora porque permite ejecutar un MoE de 15B en hardware de consumo con perdida de calidad muy baja, y porque el modelo base esta orientado a razonamiento y generacion de texto conversacional con soporte de tool calling. La licencia del modelo base y de esta cuantizacion es Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts) dispersa, segun los tags del repositorio |
+| Arquitectura | Transformer MoE (mixture of experts) |
 | Parametros totales | 15.002.556.640 (15B) |
 | Parametros activos | 2.5B |
-| Longitud de contexto | no disponible en la informacion proporcionada (el ejemplo de llama-server usa 131072) |
-| Tipos de cuantizacion | Q4_K (pure K-quant), ~4.86 bpw |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa -c 32768, no confirmado como maximo oficial) |
+| Tipos de cuantizacion | Q4_K (K-quant puro de llama.cpp); unica variante publicada en este repo |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base MiniCPM5-15B-A2.5B es un transformer de tipo Mixture of Experts con 15B parametros totales y 2.5B activos por token. La model card del cuantizador no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El autor destaca que el modelo tiene una "densidad de razonamiento extraordinaria por parametro", con resultados de nivel oro en matematicas de competicion (IMO/CMO), lo que sugiere un entrenamiento orientado a razonamiento y matematicas.
+El modelo base es un transformer con arquitectura de mezcla de expertos: 15B parametros totales con 2,5B activos por token, lo que reduce el coste computacional de inferencia respecto a un denso de 15B. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO u otras tecnicas de alineamiento.
 
-La innovacion tecnica de esta publicacion es el metodo de cuantizacion FiskQ (Fisher-Knapsack Quantization), una extension del trabajo GSQ+RCO de ISTA-DASLab. El codigo de cuantizacion es abierto (Apache 2.0) en github.com/daboisadasd/fiskq y esta disenado para ser adaptable a modelos MoE y densos, manteniendo compatibilidad con motores de inferencia estandar (sin forks personalizados). El autor indica que las cuantizaciones sub-4-bit (IQ3_XXS y menores) mostraban degradacion matematica notable, e incluso IQ4_XS (8.36 GB) perdia ~4 puntos en AIME 2025 respecto a BF16, por lo que solo se publica la variante Q4_K.
+La cuantizacion FiskQ aplica K-quant puro sobre el modelo BF16 de 30,03 GB y produce un fichero de 9,12 GB (Q4_K). El autor reporta metricas de divergencia KL por dominio frente al BF16: 0,02103 en FineWeb, 0,02350 en WT2 OOD, 0,02809 en Code+Math y 0,01609 en LongCtx, con una media de 0,02218. La herramienta FiskQ es de codigo abierto y genera GGUF estandar de llama.cpp, sin necesidad de forks.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento matematico de competicion: 96.67% en AIME 2025 (1-shot) con Q4_K.
-- Razonamiento con etiquetas think, segun el tag `reasoning` del repositorio.
-- Codigo y matematicas: la evaluacion de KL incluye un dominio especifico Code+Math con 94.67% de acuerdo Top-1.
-- Contexto largo: el ejemplo de despliegue configura 131072 tokens de contexto y la evaluacion incluye un dominio LongCtx con 93.30% de acuerdo Top-1.
-- Compatibilidad con llama.cpp y llama-server, incluyendo `--jinja` para plantillas de chat.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y multi-step reasoning: no disponible explicitamente, aunque el tag `reasoning` y el rendimiento en matematicas de competicion son indicativos.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto conversacional y razonamiento (el autor etiqueta el modelo como "reasoning").
+- Razonamiento matematico avanzado: 29/30 (96,67 %) en AIME 2025 con la cuantizacion Q4_K.
+- Generacion de codigo y resolucion de problemas de matematicas (dominio Code+Math evaluado en la tabla de KL).
+- Soporte de tool calling / function calling: el ejemplo de llama-server usa `--jinja`, lo que habilita plantillas de chat con herramientas.
+- Capacidades de agente y razonamiento multi-paso: no confirmadas explicitamente en la informacion disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (modo thinking, vision, audio): no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Razonamiento matematico y resolucion de problemas de competicion: el modelo alcanza 96.67% en AIME 2025 con la cuantizacion Q4_K, lo que lo hace adecuado para tutoria matematica avanzada, generacion de soluciones paso a paso y verificacion de problemas olimpicos en entornos con GPU de 12 GB.
-- Generacion de codigo asistida por razonamiento: el dominio Code+Math muestra un 94.67% de acuerdo Top-1 con BF16, por lo que puede usarse en asistentes de programacion que requieren razonamiento previo a la generacion de codigo, desplegado via llama-server con plantilla Jinja.
-- Procesamiento de documentos largos: con la configuracion de 131072 tokens de contexto y el dominio LongCtx evaluado (93.30% Top-1), es apto para resumen y analisis de documentos extensos, contratos o informes en una sola pasada.
-- Despliegue en estaciones de trabajo con GPU consumer: al caber en 12 GB de VRAM (RTX 3080 Ti, 4070, 5070) y alcanzar 177.3 tok/s, sirve para prototipado local de aplicaciones de razonamiento sin depender de la nube.
-- Evaluacion y benchmarking de cuantizaciones: el repositorio incluye logs de evaluacion (bench_minicpm5_q4_k_s1_aime25.json, SHA256SUMS.txt, allocations/minicpm5_alloc_Q4_K.json) que permiten reproducir y comparar la fidelidad de la cuantizacion frente a BF16.
-- Integracion en pipelines de inferencia estandar: al ser GGUF compatible con llama.cpp y con el endpoint de Hugging Face (tag endpoints_compatible), puede integrarse en servicios existentes sin modificar el motor de inferencia.
-- Chat conversacional con razonamiento: el tag conversational y el soporte de `--jinja` permiten usarlo como backend de un chatbot que requiera modo de razonamiento con etiquetas think.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno y, segun el ejemplo de llama-server con `-c 32768`, puede operar con ventanas de hasta 32K tokens, adecuadas para historiales largos e integracion de base de conocimiento.
+- Asistente de programacion en local: con tool calling habilitado via `--jinja`, puede integrarse en editores o pipelines de CI/CD para revision de codigo, generacion de tests y correccion de errores en maquinas con 12 GB de VRAM.
+- Resolucion de problemas matematicos y razonamiento: su rendimiento de 96,67 % en AIME 2025 lo hace apto para tutoria matematica, generacion de problemas y verificacion de soluciones en entornos educativos.
+- Despliegue en estaciones de trabajo de consumo: al caber en 12 GB de VRAM, permite servir un MoE de 15B en RTX 4070/5070 o Mac de 16 GB para prototipado y desarrollo sin depender de la nube.
+- Procesamiento de documentos largos: la evaluacion LongCtx (KL 0,01609) sugiere degradacion baja en contextos largos, util para resumen y extraccion de informacion sobre documentos extensos.
+- Generacion de codigo en produccion: el modelo base puede integrarse en pipelines de generacion de codigo y documentacion tecnica; la cuantizacion Q4_K reduce el coste de despliegue manteniendo calidad cercana al BF16.
+- Chatbot conversacional embebido: el pipeline es text-generation con etiqueta conversational, apto para asistentes integrados en aplicaciones con requisitos de privacidad y ejecucion local.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles provienen de la model card del cuantizador y comparan la cuantizacion Q4_K con el BF16 oficial reportado por OpenBMB.
+| Modelo | Tamano | FineWeb KL | WT2 OOD KL | Code+Math KL | LongCtx KL | Mean KL | AIME 2025 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Base BF16 (reportado) | 30,03 GB | 0,00000 | 0,00000 | 0,00000 | 0,00000 | 0,00000 | 97,3 % |
+| FiskQ Q4_K | 9,12 GB | 0,02103 | 0,02350 | 0,02809 | 0,01609 | 0,02218 | 96,67 % (29/30) |
 
-### AIME 2025 (evaluacion 1-shot)
-
-| Modelo | Tamano | Compresion | KL medio | Code+Math KL (Top-1) | AIME 2025 | Velocidad (RTX 3080 Ti 12 GB) |
-|---|---:|---:|---:|---:|---:|---:|
-| OpenBMB Base BF16 (reportado) | 30.03 GB | 1.00x | 0.00000 | 0.00000 (100%) | 97.3% | no disponible |
-| FiskQ Q4_K | 9.12 GB | 3.29x | 0.02218 | 0.02809 (94.67%) | 96.67% (29/30) | 177.3 tok/s |
-
-### Divergencia KL exacta en cuatro dominios (vocabulario completo)
-
-| Modelo | FineWeb KL (Top-1) | WT2 OOD KL (Top-1) | Code+Math KL (Top-1) | LongCtx KL (Top-1) | KL medio 4 dominios |
-|---|---:|---:|---:|---:|---:|
-| FiskQ Q4_K (9.12 GB) | 0.02103 (92.93%) | 0.02350 (92.31%) | 0.02809 (94.67%) | 0.01609 (93.30%) | 0.02218 |
-
-Las condiciones de evaluacion fueron: llama.cpp estandar (`llama-server -ngl 99 -fa on -c 131072 -ctk q8_0 -ctv q8_0 --jinja`), temperature=1.0, top_p=0.95, min_p=0.0, max_tokens=125000, sin truncamientos.
+El autor reporta ademas 177 tok/s en una RTX 3080 Ti con el fichero Q4_K. No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 12 GB para la cuantizacion Q4_K (9.12 GB de archivo).
-- GPU recomendadas segun el autor: RTX 3080 Ti, RTX 4070, RTX 5070, o Mac con 16+ GB de memoria unificada.
-- Cabe en GPU consumer de 12 GB; no se indica soporte para GPUs de menor VRAM (el autor descarta cuantizaciones sub-4-bit por degradacion).
-- Opciones de despliegue: llama.cpp / llama-server (comando de ejemplo con `-ngl 99 -fa on -c 131072 -ctk q8_0 -ctv q8_0 --jinja`), compatible con endpoints de Hugging Face.
-- Throughput medido: 177.3 tok/s en RTX 3080 Ti de 12 GB con la configuracion anterior.
-- Latencia: no disponible.
+- VRAM estimada: aproximadamente 12 GB para el fichero Q4_K de 9,12 GB con overhead de contexto y KV cache; el autor indica que cabe en 12 GB de VRAM.
+- GPUs recomendadas: RTX 3080 Ti, RTX 4070, RTX 5070; tambien Mac de 16 GB de memoria unificada.
+- Cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores con la cuantizacion Q4_K.
+- Opciones de despliegue: llama.cpp (llama-server con `-ngl 99 -fa on -c 32768 --jinja`); al ser GGUF estandar, es compatible con el ecosistema llama.cpp (Ollama, LM Studio y otros frontends basados en GGUF). No se mencionan vLLM ni TGI para este formato.
+- Latencia y throughput: 177 tok/s reportados en RTX 3080 Ti con Q4_K.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| MiniCPM5-15B-A2.5B BF16 (OpenBMB) | 15B totales / 2.5B activos | no disponible | Apache 2.0 | safetensors (presumible, no confirmado) | 30.03 GB, AIME 2025 97.3% |
-| MiniCPM5-15B-A2.5B-FiskQ Q4_K (esta ficha) | 15B totales / 2.5B activos | no disponible (ejemplo usa 131072) | Apache 2.0 | GGUF | 9.12 GB, AIME 2025 96.67%, 177.3 tok/s en 12 GB |
-| IQ4_XS del mismo modelo base | 15B totales / 2.5B activos | no disponible | Apache 2.0 | GGUF | 8.36 GB, ~4 puntos menos en AIME 2025 segun el autor |
+| MiniCPM5-15B-A2.5B (BF16) | 15B totales / 2,5B activos | no disponible | 97,3 % AIME 2025 | Apache 2.0 | Hugging Face (openbmb) |
+| MiniCPM5-15B-A2.5B FiskQ Q4_K | 15B totales / 2,5B activos | no disponible | 96,67 % AIME 2025, KL media 0,02218 | Apache 2.0 | Hugging Face (0xref) |
+| Alternativas de misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
+No se dispone en la informacion proporcionada de datos de otros modelos comparables de la misma categoria (MoE de ~15B con ~2,5B activos) para realizar una comparativa cuantitativa adicional.
 
 ## Limitaciones y advertencias
 
-- Riesgo de alucinacion: no se han publicado tasas de alucinacion en la informacion disponible; como todo modelo generativo, existe riesgo en tareas factuales.
-- Sesgos conocidos: no disponible.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan declarados en el repositorio; la longitud de contexto oficial del modelo base no se indica, aunque el ejemplo de despliegue usa 131072 tokens.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el cuantizador indica que los quants y el codigo se proporcionan "as-is" sin obligacion de mantenimiento.
-- El autor declara que las cuantizaciones sub-4-bit degradan el rendimiento matematico y no se publican; no hay alternativas de menor tamano en este repositorio.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado el 2026-12-19; se trata de una publicacion reciente sin validacion comunitaria.
-- La evaluacion AIME 2025 se realizo con una unica semilla (s1) y 30 problemas; el resultado de 96.67% corresponde a 29/30, por lo que la varianza estadistica es alta.
-- El rendimiento de 177.3 tok/s se midio con cuantizacion de cache KV a q8_0 y `-fa on`; configuraciones distintas pueden variar el throughput.
-- La evaluacion frente a BF16 utiliza el resultado de AIME 2025 reportado por OpenBMB en su model card, no una reproduccion independiente del BF16.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no evaluado en la informacion disponible; como todo modelo de lenguaje, puede generar contenido incorrecto, especialmente en dominios fuera de los evaluados.
+- Limitaciones de contexto o idioma: los idiomas soportados no estan documentados; el contexto maximo no esta confirmado (el ejemplo usa 32K tokens).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion y aviso de cambios; revisar las obligaciones de la licencia antes de redistribuir la cuantizacion.
+- Caveats para produccion: la cuantizacion Q4_K introduce una divergencia KL media de 0,02218 frente al BF16; para tareas sensibles a precision puede ser preferible el modelo base. El repositorio solo contiene una variante (Q4_K), sin opciones de mayor o menor precision. La model card no documenta el proceso de cuantizacion en detalle ni incluye evaluaciones de seguridad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/0xref/MiniCPM5-15B-A2.5B-FiskQ-GGUF
+- Repositorio Hugging Face de la cuantizacion: https://huggingface.co/0xref/MiniCPM5-15B-A2.5B-FiskQ-GGUF
 - Modelo base: https://huggingface.co/openbmb/MiniCPM5-15B-A2.5B
-- Codigo de cuantizacion FiskQ: https://github.com/daboisadasd/fiskq
-- Trabajo de referencia ISTA-DASLab (GSQ+RCO): https://huggingface.co/ISTA-DASLab
-- Checksums SHA-256: ./SHA256SUMS.txt (en el repositorio)
-- Receta de asignacion por tensor: ./allocations/minicpm5_alloc_Q4_K.json (en el repositorio)
-- Log de evaluacion AIME 2025: ./bench_minicpm5_q4_k_s1_aime25.json (en el repositorio)
-- Contacto del autor: Discord `x_ref`
+- Codigo de FiskQ: https://github.com/daboisadasd/fiskq
+- Referencia ISTA-DASLab: https://huggingface.co/ISTA-DASLab

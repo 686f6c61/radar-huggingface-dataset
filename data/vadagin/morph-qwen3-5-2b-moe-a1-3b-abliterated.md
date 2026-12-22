@@ -2,82 +2,91 @@
 
 ## Resumen
 
-MORPH-Qwen3.5-2B-MoE-A1.3B-abliterated es un repositorio experimental publicado por el usuario VADAGIN que contiene los artefactos resultantes de aplicar MORPH v3, un códec híbrido de compresión de pesos, sobre los GGUF comunitarios del modelo Qwen3.5-2B-MoE-A1.3B-abliterated. No es un modelo entrenado desde cero, sino un conjunto de packs comprimidos (pesos cuantizados a 4 bits con tablas de posición y ecuaciones por familia de tensores) más GGUF reconstruidos a partir de esos packs mediante un puente con llama.cpp.
+MORPH-Qwen3.5-2B-MoE-A1.3B-abliterated es un paquete de pesos comprimidos sin pérdida (representación-lossless) publicado por el usuario VADAGIN sobre el modelo comunitario Qwen3.5-2B-MoE-A1.3B-abliterated, distribuido originalmente en formato GGUF por mradermacher. No es un modelo nuevo entrenado desde cero, sino un contenedor MORPH que empaqueta los bytes codificados originales de cada tensor (patrones de bits FP16 exactos y bloques nativos Q4_K/Q5_0/Q6_K/Q8_0 con sus escalas, mínimos y campos de formato) y reconstruye los GGUF bit a bit.
 
-El interés del repositorio es metodológico: documenta una prueba de concepto de compresión híbrida que alcanza 1,962 bits por peso (463 MB para el pack derivado del GGUF f16 de 3,79 GB) con 440/440 tensores decodificados de forma exacta en cuanto a códigos. El propio autor advierte de que los modelos reconstruidos generan texto incoherente ("word salad") porque la cuantización uniforme a 4 bits por tensor (rel-L2 entre 0,41 y 1,36 por familia) destruye la calidad conversacional; la ruta que preserva calidad es el códec v2 sin pérdidas del repositorio MORPH.
+La relevancia del proyecto es metodológica: demuestra que se puede reducir el tamaño de un GGUF sin dequantizar ni recuantizar, manteniendo fidelidad token a token en generación greedy. El paquete Q4_K_M ocupa 1.277.867.340 bytes frente a los 1.34 GB del original (ratio 0,9619), con verificación byte a byte de los 440 tensores. El autor documenta honestamente que el techo de compresión sin pérdida es de aproximadamente un 4 %, ya que los cuantizados empaquetados son de alta entropía.
 
-El modelo base sobre el que se aplica la compresión es una variante abliterada (sin mecanismo de rechazo) de Qwen3.5-2B-MoE-A1.3B, una arquitectura Mixture-of-Experts de aproximadamente 2B parámetros totales y 1,3B activos. El repositorio ocupa 5,0 GB e incluye packs, informes por familia, GGUF reconstruidos en Q8_0 y la herramienta de códec.
+El modelo subyacente es un Qwen3.5 de 2B parámetros totales con arquitectura MoE y 1.3B parámetros activos, en una variante "abliterated" (sin rechazo aprendido), con licencia Apache 2.0 y metadatos del Hub que indican 1.888.165.696 parámetros de pesos completos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (modelo base Qwen3.5-2B-MoE-A1.3B, variante abliterada) |
-| Parametros totales | ~2B (según el nombre del modelo base; alcance del recuento sin verificar) |
-| Parametros activos | ~1,3B (según el nombre del modelo base) |
+| Arquitectura | Transformer MoE (Qwen3.5) |
+| Parametros totales | 1.888.165.696 (metadatos Hub); 2B nominales |
+| Parametros activos | 1.3B (A1.3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | MORPH v3 híbrido: pesos a 4 bits con tablas de posición por código y ecuaciones; GGUF Q8_0 reconstruido; packs derivados de GGUF f16 y Q4_K_M |
+| Tipos de cuantizacion | Q4_K_M (1.34 GB), F16 (3.79 GB); bloques nativos Q4_K/Q5_0/Q6_K/Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (base), GGUF (packs y reconstruidos), hybrid.pack (formato propio MORPH) |
+| Formato de pesos | GGUF (empaquetado MORPH, reconstruible a GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen3.5-2B-MoE-A1.3B, un transformer de tipo Mixture-of-Experts con unos 2B parámetros totales y 1,3B activos por token, sobre el que se ha aplicado una técnica de "abliteration" (eliminación de la dirección de rechazo en los pesos) para producir la variante abliterada. No se dispone de información sobre el dataset de entrenamiento, el número de tokens procesados ni si hubo fases de RLHF o DPO.
+El modelo base es un Qwen3.5-2B con arquitectura Mixture-of-Experts de 2B parámetros totales y 1.3B activos por token. La variante "abliterated" procede de un proceso de ablación de direcciones de rechazo sobre el modelo original, práctica habitual en la comunidad para eliminar comportamientos de negativa aprendidos. No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo subyacente.
 
-La innovación técnica del repositorio es MORPH v3, un códec híbrido de compresión de pesos: cada peso se transforma en códigos de 4 bits más tablas de posición por código con ecuaciones asociadas, con respaldos codificados entrópicamente para los valores que no encajan en la tabla. El proceso se aplicó a los GGUF f16 (3,79 GB) y Q4_K_M (1,34 GB) del modelo base, generando packs de 463.087.212 y 463.782.921 bytes respectivamente, ambos con 1,962-1,965 bits por peso y 440/440 tensores decodificados de forma exacta en códigos. Los GGUF reconstruidos en Q8_0 se decodifican íntegramente desde `hybrid.pack`, con metadatos tomados del GGUF plantilla, y cargan y generan en llama.cpp.
+La capa técnica diferencial de este repositorio es MORPH, un esquema de compresión sin pérdida de representación implementado en `codec_native.py` y `native_pack_to_gguf.py`. MORPH no dequantiza ni recuantiza: conserva el tipo GGML de cada tensor y todos los metadatos (arquitectura, hiperparámetros, tokenizador, plantilla de chat, file_type). La verificación incluye sha256 por tensor en `index.json`, coincidencia de los 1.328.512.256 bytes de tensores y 59 campos KV en Q4_K_M, y chats greedy token a token idénticos a los originales. El autor señala que un objetivo de ~120 MB exigiría recuantización con pérdida, que la herramienta rechaza hacer de forma silenciosa; una ejecución anterior defectuosa (dequantizar + recuantizar a rejilla de 4 bits) fue eliminada del repositorio.
 
 ## Capacidades
 
-- Generación de texto conversacional (según los tags `conversational` del repositorio), aunque el autor indica que los modelos reconstruidos producen texto incoherente.
-- El modelo base Qwen3.5-2B-MoE-A1.3B presumiblemente soporta razonamiento, código y matemáticas como otros modelos Qwen, pero no hay datos específicos en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponible.
-- Capacidad especial del repositorio: decodificación y reconstrucción de pesos desde packs MORPH mediante `pack_to_gguf.py` y la herramienta `morph-tool/`.
-- Compatibilidad con endpoints (`endpoints_compatible` en los tags).
+- Generación de texto conversacional en formato chat (tag `conversational`, `endpoints_compatible`).
+- Razonamiento y matemáticas básicas: la model card cita pruebas greedy con identidad, fibonacci y un problema de trenes.
+- Generación de código y asistencia técnica, heredada del modelo Qwen3.5 subyacente.
+- Variante abliterated: ausencia de mecanismos de rechazo aprendidos, lo que amplía el rango de respuestas generadas.
+- Compatibilidad con endpoints de inferencia estándar (tag `endpoints_compatible`).
+- No se documentan capacidades de visión, audio, tool calling ni modo thinking en la información disponible.
 
 ## Casos de uso
 
-- Investigación en compresión de pesos: el repositorio sirve como banco de pruebas reproducible para evaluar códecs híbridos de cuantización, comparando los packs derivados de f16 y Q4_K_M y los informes por familia de tensores.
-- Estudio de la relación entre bits por peso y calidad: el autor documenta explícitamente el colapso de calidad a 4 bits uniformes (rel-L2 0,41-1,36), lo que permite analizar umbrales de degradación en modelos MoE pequeños.
-- Validación de puentes GGUF: `pack_to_gguf.py` permite verificar el ciclo completo de compresión, decodificación y carga en llama.cpp, útil para desarrolladores que integren formatos propios en el ecosistema GGUF.
-- Desarrollo de códecs sin pérdidas: el repositorio remite al códec v2 byte-exacto de MORPH como ruta que preserva calidad, aplicable a pipelines de archivado y distribución de pesos.
-- Docencia y divulgación técnica: el caso ilustra de forma honesta por qué la cuantización uniforme agresiva no es viable en conversación, con números medidos.
-- No se recomienda su uso en producción conversacional: el propio autor advierte de que los modelos reconstruidos generan texto incoherente; cualquier aplicación de chat debería usar los GGUF originales del modelo base.
+- Distribución eficiente de GGUF en entornos con ancho de banda limitado: el paquete Q4_K_M reduce un 3,8 % el tamaño respecto al original sin pérdida de fidelidad, útil para réplicas de modelos en registros internos o CDN.
+- Archivado reproducible de cuantizaciones: al reconstruir los GGUF byte a byte, sirve como formato de almacenamiento verificable con sha256 por tensor para auditorías de cadena de suministro de modelos.
+- Inferencia local en GPU de consumo: el GGUF Q4_K_M de 1,34 GB cabe en GPUs de 8 GB o menos con llama.cpp u Ollama tras reconstruir el archivo.
+- Evaluación de técnicas de compresión: banco de pruebas para investigadores que comparan compresión sin pérdida frente a recuantización con pérdida en modelos MoE pequeños.
+- Asistente conversacional ligero sin filtros de rechazo: la variante abliterated permite desplegar un chatbot local para investigación sobre comportamiento de modelos sin mecanismos de negativa.
+- Integración en pipelines de CI/CD para validación de modelos: los scripts de verificación (sha256, comparación de KV y chats greedy) permiten comprobar automáticamente que un GGUF reconstruido es idéntico al original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento cualitativo es la nota del autor: los modelos reconstruidos generan texto incoherente, mientras que los GGUF originales conversan correctamente con el mismo binario de llama.cpp.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de fidelidad de reconstrucción:
+
+| Metrica | Valor |
+|---|---|
+| Tamano Q4_K_M original | 1.34 GB |
+| Tamano paquete MORPH Q4_K_M | 1.277.867.340 B |
+| Ratio de compresion | 0,9619 |
+| Tensores verificados byte a byte | 440/440 |
+| Bytes de tensores coincidentes (Q4_K_M) | 1.328.512.256 |
+| Campos KV coincidentes | 59 |
+| Fidelidad en generacion greedy | token a token identica |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable; el aviso de Hugging Face indica que el alcance del recuento de parámetros no está verificado y no debe inferirse VRAM a partir de él. Como referencia del modelo base (~2B parámetros totales, ~1,3B activos), un GGUF Q4_K_M de 1,34 GB cabría en GPUs consumer de 4-6 GB, pero es una estimación no confirmada.
-- GPU recomendadas: no disponible.
-- Cabe en GPU consumer: probablemente sí para el modelo base en cuantizaciones bajas, pero no confirmado en la información proporcionada.
-- Opciones de despliegue: llama.cpp (los GGUF reconstruidos cargan y generan en llama.cpp según el autor); el repositorio incluye `morph-tool/` con el códec y el puente `pack_to_gguf.py`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: ~1,5-2 GB con Q4_K_M tras reconstruir el GGUF; ~4-5 GB con F16.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o más (GTX 1650, RTX 3050, RTX 4060, RTX 4090); en datacenter, A100/H100 sobran para este tamaño.
+- Cabe en GPU consumer: sí, en modelos con 4 GB o más de VRAM.
+- Opciones de despliegue: llama.cpp, Ollama y cualquier runtime compatible con GGUF; el paquete MORPH requiere reconstruir primero el GGUF con `native_pack_to_gguf.py`. vLLM y TGI no están documentados para este formato.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| MORPH-Qwen3.5-2B-MoE-A1.3B-abliterated (este repo) | ~2B totales / ~1,3B activos (sin verificar) | no disponible | Genera texto incoherente según el autor | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen3.5-2B-MoE-A1.3B-abliterated (base) | ~2B totales / ~1,3B activos | no disponible | Conversa correctamente según el autor | no disponible | GGUF comunitarios |
-| MORPH v2 (códec sin pérdidas) | N/A (códec) | N/A | Preserva calidad (byte-exact) | no disponible | GitHub VadiganEXE/MORPH |
+| MORPH-Qwen3.5-2B-MoE-A1.3B-abliterated | 2B totales / 1.3B activos | no disponible | Apache 2.0 | GGUF empaquetado MORPH | Compresion sin perdida, variante abliterated |
+| Qwen3.5-2B-MoE-A1.3B (original) | 2B / 1.3B | no disponible | Apache 2.0 | GGUF / safetensors | Modelo base sin ablacion |
+| mradermacher Qwen3.5-2B-MoE-A1.3B-abliterated GGUF | 2B / 1.3B | no disponible | Apache 2.0 | GGUF (Q4_K_M, F16) | Fuente directa del paquete MORPH |
 
 ## Limitaciones y advertencias
 
-- Calidad destruida: el autor advierte explícitamente de que los modelos reconstruidos generan "word salad"; la cuantización uniforme a 4 bits por tensor (rel-L2 0,41-1,36 por familia) rompe la conversación.
-- No apto para producción: cualquier uso conversacional o de agentes con estos pesos reconstruidos es inviable; usar los GGUF originales del modelo base.
-- Recuento de parámetros sin verificar: Hugging Face advierte de que el alcance del recuento no está confirmado y no debe inferirse tamaño de pesos ni VRAM a partir de él.
-- Modelo abliterado: la eliminación del mecanismo de rechazo implica que el modelo base puede producir contenido sin filtros de seguridad; deben aplicarse salvaguardas externas.
-- Idiomas no especificados: no hay información sobre cobertura lingüística.
-- Contexto no especificado: no hay información sobre la ventana de contexto.
-- Repositorio con 0 descargas y 0 likes: sin validación comunitaria ni evidencia de uso en producción.
-- Licencia Apache 2.0: permite uso comercial, pero la calidad de los pesos reconstruidos hace que esa许可 sea irrelevante en la práctica para este artefacto concreto.
+- La compresión sin pérdida tiene un techo medido de ~4 %; no esperar reducciones drásticas de tamaño.
+- El paquete MORPH no es un GGUF directamente cargable: requiere ejecutar `native_pack_to_gguf.py` para reconstruir el archivo antes de la inferencia.
+- La variante abliterated elimina mecanismos de rechazo, lo que incrementa el riesgo de respuestas inapropiadas o dañinas en producción; no se recomienda su despliegue sin filtros adicionales.
+- Riesgo de alucinación propio de un modelo de 2B parámetros, agravado por el tamaño reducido.
+- No hay información sobre idiomas soportados ni longitud de contexto; verificar antes de usar en casos que dependan de contexto largo o multilingüismo.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo subyacente y las cuantizaciones de terceros pueden tener condiciones adicionales no documentadas aquí.
+- El repositorio tiene 0 likes y 1150 descargas; es un proyecto comunitario sin validación externa más allá de las verificaciones del propio autor.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/VADAGIN/MORPH-Qwen3.5-2B-MoE-A1.3B-abliterated
-- Repositorio MORPH (códec y puente): https://github.com/VadiganEXE/MORPH
+- Repositorio MORPH: https://github.com/VadiganEXE/MORPH
+- Modelo fuente GGUF (mradermacher): no disponible como enlace directo en la información proporcionada

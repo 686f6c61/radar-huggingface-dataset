@@ -2,101 +2,103 @@
 
 ## Resumen
 
-KAT-Coder-V2.5-Dev-SuperRoc-GGUF es una cuantización GGUF en formato ROCm-FP4 del modelo Kwaipilot/KAT-Coder-V2.5-Dev, publicada por el usuario kingjones777. Está específicamente optimizada para ejecutarse en hardware Strix Halo (Ryzen AI Max+ 395, gfx1151) mediante el motor de inferencia Super Roc, un fork de llama.cpp orientado a ROCm.
+KAT-Coder-V2.5-Dev-SuperRoc-GGUF es una cuantización en formato GGUF del modelo Kwaipilot/KAT-Coder-V2.5-Dev, publicada por el usuario kingjones777. Se trata de una build específica con cuantización ROCm-FP4 (etiqueta Q4_0_ROCMFP4) orientada a hardware AMD Strix Halo, en concreto el chip Ryzen AI Max+ 395 (gfx1151), y pensada para ejecutarse con el motor de inferencia Super Roc, un fork de llama.cpp especializado en esa plataforma.
 
-El paquete incluye un único archivo de 19,56 GB en cuantización Q4_0_ROCMFP4 que conserva el bloque MTP (multi-token prediction) del modelo original para decodificación especulativa. El repositorio está etiquetado con licencia Apache 2.0, es compatible con endpoints y está pensado para despliegue local en equipos con 128 GB de memoria unificada.
-
-Su relevancia radica en que demuestra la viabilidad de ejecutar modelos de código de gran tamaño en GPUs integradas de AMD con cuantización FP4 nativa de ROCm, alcanzando velocidades de generación de hasta 198 tok/s con contexto de 131.072 tokens.
+El archivo principal ocupa 19,56 GB e incluye el bloque MTP (multi-token prediction) del modelo original para habilitar decodificación especulativa. El modelo base es un modelo de código de la familia KAT-Coder de Kwaipilot, con licencia Apache 2.0. La relevancia de esta publicación radica en que ofrece una vía práctica para ejecutar un modelo de codificación de gran tamaño en local sobre hardware AMD con memoria unificada, con velocidades medidas de hasta 1819 tok/s en procesamiento de prompt y 109,95 tok/s en generación en configuración de un solo usuario.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base: Kwaipilot/KAT-Coder-V2.5-Dev) |
+| Arquitectura | Transformer (modelo base KAT-Coder-V2.5-Dev; incluye bloque MTP para decodificación especulativa) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (configurado en el comando de ejemplo) |
-| Tipos de cuantizacion | Q4_0 con formato ROCm-FP4 |
+| Longitud de contexto | 131072 tokens (según comando de ejemplo de Super Roc) |
+| Tipos de cuantizacion | Q4_0 con ROCm-FP4 (archivo único: KAT-Coder-V2.5-Dev-Q4_0_ROCMFP4_STRIX-MTP.gguf) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (single file, 19,56 GB) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura del modelo base Kwaipilot/KAT-Coder-V2.5-Dev en la documentación proporcionada. La model card del repositorio cuantizado únicamente indica que se trata de una cuantización del modelo original con el bloque MTP preservado para decodificación especulativa.
+La ficha corresponde a una cuantización, no a un entrenamiento propio. El modelo base es Kwaipilot/KAT-Coder-V2.5-Dev, un modelo de la familia KAT-Coder orientado a generación de código. La cuantización emplea el formato ROCm-FP4 desarrollado por el equipo ROCmFPX, aplicado sobre llama.cpp/ggml, y conserva el bloque MTP del modelo original, que Super Roc utiliza como drafter para decodificación especulativa con profundidad 2 y mínimo de tokens de draft 1.
 
-La cuantización emplea el formato ROCm-FP4 desarrollado por el equipo ROCmFPX, que permite representar pesos en punto flotante de 4 bits sobre hardware AMD ROCm. El archivo resultante ocupa 19,56 GB y está construido con imatrix (matriz de importancia) para minimizar la pérdida de calidad durante la cuantización. La decodificación especulativa se implementa mediante el drafter MTP integrado, con parámetros configurables de profundidad de borrador (d=2) y mínimo de tokens de borrador (1).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si el modelo base utilizó RLHF o DPO. Tampoco se detalla la arquitectura interna del modelo base más allá de su naturaleza transformer y la presencia del bloque MTP. La innovación técnica destacable de esta publicación es la integración de cuantización ROCm-FP4 con decodificación especulativa MTP en un motor de inferencia optimizado para Strix Halo, además de soporte de prompt lookup y prompt caching (6961 de 6986 tokens cacheados en el segundo turno según las mediciones del autor).
 
 ## Capacidades
 
-- Generación de código: el modelo está orientado a tareas de programación, con velocidades medidas de 127 tok/s en generación de código.
-- Razonamiento con modo thinking: soporta activación y desactivación del modo de razonamiento mediante `chat_template_kwargs.enable_thinking` (etiquetas think).
-- Tool calling / function calling: la model card reporta una tasa de éxito de 7/8 en llamadas a herramientas tanto en modo requerido como automático.
-- Conversaciones multi-turno: soporta contexto de 131.072 tokens con caché de prompt (6.961 de 6.986 tokens cacheados en el segundo turno medido).
-- Decodificación especulativa: incluye bloque MTP para acelerar la generación.
-- Compatibilidad con endpoints: etiquetado como `endpoints_compatible`.
+- Generación de código: el modelo base está orientado a tareas de programación y el autor reporta 127,0 tok/s en generación de código.
+- Razonamiento con modo thinking: el comando de ejemplo desactiva thinking por defecto y permite activarlo por petición mediante chat_template_kwargs.enable_thinking. La model card menciona etiquetas think.
+- Tool calling / function calling: el autor reporta 7/8 en tool calls requeridos y 7/8 en automáticos.
+- Conversaciones multi-turno con contexto largo: el comando de ejemplo carga 131072 tokens de contexto y el prompt caching funciona entre turnos.
+- Decodificación especulativa mediante el bloque MTP incluido en el archivo.
 - Capacidades multilingües: no disponible.
+- Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente de programación local en estación de trabajo: el modelo puede ejecutarse en un Ryzen AI Max+ 395 con 128 GB de memoria unificada, ofreciendo generación de código a 127 tok/s y contexto de 131.072 tokens, adecuado para autocompletado y refactorización en entornos sin conexión.
-- Integración en pipelines de CI/CD para revisión de código: gracias al soporte de tool calling (7/8 de éxito medido) y compatibilidad con endpoints, puede conectarse a servidores locales para analizar diffs y sugerir correcciones automáticamente.
-- Agentes de código multi-paso: el modo thinking y la ventana de 131.072 tokens permiten mantener el estado de tareas complejas de programación que requieren múltiples llamadas a herramientas y razonamiento intermedio.
-- Despliegue en entornos con restricciones de privacidad: al ejecutarse completamente en local sobre hardware AMD con ROCm, es adecuado para organizaciones que no pueden enviar código a APIs en la nube.
-- Servidor de inferencia para equipos pequeños: la compatibilidad con Lemonade y Super Roc permite levantar un endpoint compatible con OpenAI en una máquina Strix Halo, sirviendo a varios desarrolladores de un mismo equipo.
-- Evaluación comparativa de cuantizaciones FP4 en ROCm: el repositorio incluye métricas medidas (prompt processing 1.736-1.819 tok/s, generación 109-198 tok/s) que sirven como referencia para validar el rendimiento de ROCm-FP4 frente a otras cuantizaciones.
+- Asistente de programación en local sobre Strix Halo: el modelo puede ejecutarse en un Ryzen AI Max+ 395 con 128 GB mediante Super Roc, con 109,95 tok/s de generación a 1k de prompt y 198,26 tok/s a 8k, lo que permite uso interactivo de autocompletado y chat de código sin depender de la nube.
+- Generación de código en pipelines de desarrollo: con tool calling funcional (7/8 en las pruebas del autor) y 131072 tokens de contexto, puede integrarse en flujos que requieran leer varios archivos del repositorio y emitir parches o llamadas a herramientas.
+- Revisión y refactorización de código en repositorios grandes: la ventana de 131072 tokens y el prompt caching (6961/6986 tokens reutilizados en el segundo turno) permiten mantener contexto de un repositorio entre consultas sucesivas.
+- Agentes de múltiples pasos: el soporte de tool calling y el modo thinking activable por petición permiten construir agentes que razonan antes de invocar herramientas.
+- Despliegue en entornos con GPU AMD RDNA 3, RDNA 3.5 o RDNA 4: el autor publica una build de vista previa (AMD Preview 1) para gfx1100, gfx1101, gfx1102, gfx1103, gfx1150, gfx1152, gfx1200 y gfx1201, aunque sin velocidades publicadas.
+- Integración con Lemonade: la model card documenta el uso mediante Lemonade (lemonade pull y lemonade chat) configurando el binario ROCm de Super Roc, lo que facilita su uso en flujos de escritorio.
+- Evaluación de cuantizaciones ROCm-FP4: el archivo sirve como referencia para comparar el rendimiento de ROCm-FP4 frente a otras cuantizaciones en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card únicamente incluye métricas de rendimiento de inferencia medidas en Ryzen AI Max+ 395 con 128 GB y Super Roc 0.20.0:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí publica métricas de rendimiento de inferencia medidas en Ryzen AI Max+ 395 con 128 GB y Super Roc 0.20.0, una petición a la vez, el 2026-11-23:
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de carga | 21 s |
-| Prompt tok/s (p1k) | 1.736,2 |
-| Prompt tok/s (p8k) | 1.819,0 |
+| Tiempo de carga (s) | 21 |
+| Prompt tok/s (p1k) | 1736,2 |
+| Prompt tok/s (p8k) | 1819,0 |
 | Generacion tok/s (p1k) | 109,95 |
 | Generacion tok/s (p8k) | 198,26 |
-| Generacion de codigo tok/s | 127,0 (media de 2 prompts) |
-| Tool calls (required / auto) | 7/8 / 7/8 |
-| Cache de prompt turno 2 | 6.961 / 6.986 tokens |
-| Contexto cargado | 131.072 tokens |
+| Generacion de codigo tok/s | 127,0 (media de 2 prompts de codigo) |
+| Tool calls (requeridos / automaticos) | 7/8 / 7/8 |
+| Prompt cache turno 2 (cacheados / tokens de prompt) | 6961 / 6986 |
+| Contexto cargado | 131072 tokens |
 | Drafter | mtp |
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el archivo GGUF ocupa 19,56 GB; con 131.072 tokens de contexto cargados se requiere memoria adicional para la caché KV, no cuantificada en la documentación.
-- Hardware de referencia: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada.
-- GPU compatibles: el repositorio está etiquetado para ROCm y Strix Halo; no se documenta compatibilidad con GPUs NVIDIA ni con GPUs AMD discretas.
-- Cabe en GPU de consumo: sí, en configuraciones con suficiente memoria unificada o VRAM (≥24 GB estimados para el archivo base, más caché KV).
-- Opciones de despliegue: Super Roc (motor propio basado en llama.cpp/ggml), Lemonade (con configuración `llamacpp.rocm_bin=/opt/superroc/lemonade`), y presumiblemente llama.cpp con soporte ROCm-FP4.
-- Latencia y throughput: prompt processing de 1.736-1.819 tok/s y generación de 109-198 tok/s según longitud de prompt, medidos con una solicitud a la vez.
+- VRAM/memoria estimada: el archivo GGUF ocupa 19,56 GB, por lo que se necesita al menos esa cantidad de memoria disponible para cargarlo completo. En Strix Halo se usa memoria unificada (128 GB en la configuración medida).
+- GPU recomendadas: Ryzen AI Max+ 395 (gfx1151, Strix Halo) es la plataforma objetivo y la única con velocidades publicadas. Build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
+- GPU consumer: no se dispone de datos para GPUs NVIDIA consumer. En GPUs AMD con menos memoria que el modelo, el autor indica que se pueden mantener algunas capas en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc (motor principal, con comando de ejemplo documentado), Lemonade (integrado mediante configuración de llamacpp.rocm_bin), y por herencia llama.cpp/ggml al ser formato GGUF, aunque la cuantización ROCm-FP4 requiere soporte específico.
+- Latencia y throughput: prompt processing de 1736,2 tok/s (p1k) y 1819,0 tok/s (p8k); generación de 109,95 tok/s (p1k) y 198,26 tok/s (p8k); carga en 21 s; decodificación especulativa MTP activada con profundidad 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KAT-Coder-V2.5-Dev-SuperRoc-GGUF | no disponible | 131.072 | Q4_0 ROCm-FP4 | Apache 2.0 | Optimizado para Strix Halo y Super Roc |
-| Kwaipilot/KAT-Coder-V2.5-Dev (base) | no disponible | no disponible | pesos originales | Apache 2.0 | Modelo original sin cuantizar |
-| Otras cuantizaciones GGUF de KAT-Coder-V2.5-Dev | no disponible | no disponible | GGUF estándar | Apache 2.0 | No disponibles en la información proporcionada |
+| KAT-Coder-V2.5-Dev-SuperRoc-GGUF | no disponible | 131072 tokens | 109,95 tok/s gen (p1k), 198,26 tok/s (p8k) en Strix Halo | Apache 2.0 | GGUF, 19,56 GB, 574 descargas |
+| Kwaipilot/KAT-Coder-V2.5-Dev (base) | no disponible | no disponible | no disponible | Apache 2.0 (según modelo derivado) | Hugging Face |
+| Otras cuantizaciones GGUF del mismo base | no disponible | no disponible | no disponible | Apache 2.0 | no disponible |
 
-No se dispone de información sobre modelos comparables de otros autores en la documentación proporcionada.
+No se dispone de datos de modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no evaluado en la documentación; aplica el riesgo general de los modelos de código cuantizados a 4 bits.
-- La cuantización a 4 bits (Q4_0 ROCmFP4) puede degradar la calidad respecto al modelo original, especialmente en tareas de razonamiento complejo.
-- El modelo está optimizado exclusivamente para hardware AMD Strix Halo con ROCm; su uso en otras plataformas no está garantizado.
-- El modo thinking está desactivado por defecto en el comando de ejemplo; debe activarse explícitamente por solicitud.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones de atribución del modelo base.
-- El repositorio tiene 380 descargas y 0 likes, lo que indica una validación comunitaria limitada.
-- No se documentan idiomas soportados ni capacidades multilingües.
+- Es una cuantización Q4_0 con ROCm-FP4: la pérdida de precisión frente al modelo base no está cuantificada en la información disponible.
+- Las velocidades publicadas corresponden exclusivamente a Ryzen AI Max+ 395 (gfx1151); no hay datos para otras GPUs AMD ni para NVIDIA.
+- El soporte en RDNA 3, RDNA 3.5 y RDNA 4 es una build de vista previa sin velocidades publicadas y sin garantía de funcionamiento; el autor pide reportar resultados en el issue #4 del repositorio.
+- En GPUs con menos memoria que el modelo, el offload de capas a memoria del sistema reduce la velocidad.
+- Riesgo de alucinación y sesgos: no hay información específica publicada en la model card.
+- Idiomas soportados: no disponible.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia y condiciones del modelo base Kwaipilot/KAT-Coder-V2.5-Dev.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño del modelo ni la VRAM a partir de él.
+- El modo thinking está desactivado en el comando de ejemplo y debe activarse por petición; el comportamiento por defecto puede afectar a tareas de razonamiento.
+- La cuantización ROCm-FP4 requiere motores con soporte específico (Super Roc o builds de ROCmFPX); no funciona en llama.cpp estándar sin ese soporte.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kingjones777/KAT-Coder-V2.5-Dev-SuperRoc-GGUF
+- Hugging Face: https://huggingface.co/kingjones777/KAT-Coder-V2.5-Dev-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/Kwaipilot/KAT-Coder-V2.5-Dev
-- Motor Super Roc: https://github.com/kingjones30/superroc
+- Repositorio Super Roc: https://github.com/kingjones30/superroc
+- Build AMD Preview 1: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes AMD: https://github.com/kingjones30/superroc/issues/4
 - Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
-- Proyecto ROCmFPX: https://github.com/charlie12345/ROCmFPX
+- ROCmFPX: https://github.com/charlie12345/ROCmFPX

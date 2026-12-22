@@ -2,93 +2,105 @@
 
 ## Resumen
 
-Tenet-16K-Nano-Lab-v1 es un checkpoint de referencia de la familia Tenet Lab, un proyecto de investigación aplicada y sistemas de modelos de lenguaje desarrollado por el autor de Hugging Face mr-andrey-isachenko (proyecto `tenet-lab`, originalmente Small Model Lab con CLI `sml`). El modelo es un fine-tuning sobre Qwen/Qwen2.5-3B-Instruct orientado a razonamiento de incidentes en pipelines de datos, uso de herramientas, SQL sobre DuckDB y eliminación de "slop" y rechazos falsos mediante técnicas de cirugía de subespacios (`Lancet`) y RL con recompensas verificables (`Tenet`).
+Tenet-16K-Nano-Lab-v1 es un checkpoint de referencia de la familia Tenet Lab, un proyecto de investigación aplicada sobre modelos de lenguaje pequeños orientado a razonamiento de incidentes en pipelines de datos. El modelo deriva de Qwen/Qwen2.5-3B-Instruct y se distribuye con arquitectura decoder tipo Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU) y pesos en safetensors, bajo licencia Apache-2.0.
 
-La arquitectura es un transformer decoder compatible con Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU, KV-cache) con kernels Triton personalizados. El checkpoint se distribuye en safetensors junto con artefactos de cirugía de subespacios (`lancet_basis.safetensors`, `lancet_recipe.json`) para reproducibilidad y pruebas de humo. El tag del repositorio indica una ventana de contexto de 16K y una orientación a modelos pequeños ("Nano"), aunque los metadatos del Hub reportan 16.384 parámetros en pesos, un dato inconsistente con el modelo base de 3B.
+El proyecto combina tres piezas: un entorno de RL verificable construido sobre dbt Core, DuckDB y sqlglot con inyección de fallos contrafactuales; un pipeline de adaptación y destilación con GRPO y recompensas verificables; y técnicas de cirugía de subespacios denominadas Lancet (bi-projected subspace surgery) junto con RL seguro en subespacios (Tenet), orientadas a reducir "slop" y rechazos falsos sin degradación en FP8.
 
-Es relevante ahora porque propone un flujo completo de entrenamiento y evaluación reproducible (pretraining con FineWeb-Edu, entorno RL multi-turno con DuckDB, GRPO con recompensas verificables, cuantización FP8 y compactación) para modelos pequeños que deben operar en tareas de producción concretas con coste de GPU reducido.
+Su relevancia actual radica en que propone un enfoque reproducible para obtener capacidad de razonamiento sobre incidentes de datos con modelos de 3B parámetros, cuantizables y desplegables en GPU de consumo, en lugar de depender de modelos de 30B+ parámetros. El repositorio incluye además el checkpoint mini de referencia (`sml-nano`) para pruebas de humo y compatibilidad con `transformers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder compatible Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU, KV-cache) |
-| Parametros totales | 16.384 según metadatos del Hub (inconsistente con el modelo base de 3B; no disponible un dato fiable) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 16K (según el nombre del checkpoint; no confirmado en la model card) |
-| Tipos de cuantizacion | FP8 (tag), GGUF en la familia v4; no detallado para este checkpoint |
-| Idiomas soportados | Inglés (`en`) |
+| Arquitectura | Decoder transformer compatible con Llama/Qwen (RMSNorm, RoPE, GQA, SwiGLU, KV-cache) |
+| Parametros totales | 3B (derivado de Qwen/Qwen2.5-3B-Instruct); los metadatos del Hub indican 16.384 para el checkpoint mini de referencia |
+| Parametros activos | No disponible (no es MoE) |
+| Longitud de contexto | 16K (segun el nombre del checkpoint) |
+| Tipos de cuantizacion | FP8 mencionado en tags; cuantizacion GGUF disponible en otros checkpoints de la familia |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (más `lancet_basis.safetensors`, `lancet_recipe.json`, `config.json`, `tokenizer_config.json`) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en Qwen/Qwen2.5-3B-Instruct, un transformer decoder denso con normalización RMSNorm, embeddings rotatorios (RoPE), atención con consultas agrupadas (GQA) y capas SwiGLU. El proyecto Tenet Lab incluye kernels `@triton.jit` fusionados para RMSNorm, SwiGLU y CrossEntropy por chunks, validados frente a los logits de GPT-2 124M con diferencia menor que 1e-4. El pretraining de la fase I se realizó sobre FineWeb-Edu con 4.0B tokens, un tokenizador BPE de 32K, esquema Warmup–Stable–Decay y una rama de cooldown Chinchilla-optimal de 1.5B tokens.
+El modelo se apoya en un decoder transformer estándar de la familia Qwen2.5, con normalización RMSNorm, embeddings rotatorios (RoPE), atención con query grouping (GQA) y FFN SwiGLU. El proyecto original incluye kernels propios en Triton (`@triton.jit`) para RMSNorm fusionado, SwiGLU y CrossEntropy por chunks, validados frente a los logits de GPT-2 124M con una diferencia inferior a 1e-4. El pretraining descrito en el proyecto se realizó sobre FineWeb-Edu (4.0B tokens, con esquema Warmup–Stable–Decay y una rama de cooldown Chinchilla-optimal de 1.5B tokens) con un tokenizador BPE de 32k.
 
-El ajuste posterior combina adaptación supervisada, destilación y RL multi-turno con GRPO sobre un entorno de herramientas con estado (`StatefulToolEnv`) construido con dbt Core, DuckDB y sqlglot. El entorno inyecta fallos contrafactuales multi-semilla (`product_bug`, `data_pipeline_artifact`, `mix_shift` y confounders) y utiliza una rúbrica multiplicativa con puerta (`R_total = R_outcome · R_evidence · R_process`) como recompensa verificable. La innovación técnica destacada es la cirugía de subespacios bi-proyectada (`Lancet`) para eliminar "slop" y rechazos falsos sin degradación en FP8, junto con técnicas de streaming shard surgery y TIES merge (diferencias máximas reportadas de 7.45e-9 y 0.0 respectivamente).
+El ajuste posterior combina adaptación supervisada (LoRA/SFT), destilación por rejection sampling desde un profesor de 30B+ y RL multi-turno con GRPO sobre un entorno de herramientas con estado (`StatefulToolEnv`) construido con dbt Core, DuckDB y sqlglot. Las recompensas son verificables y multiplicativas: `R_total = R_outcome · R_evidence · R_process`. El entorno inyecta fallos contrafactuales de varios tipos (`product_bug`, `data_pipeline_artifact`, `mix_shift` y confounders) con múltiples semillas. Las innovaciones destacadas del proyecto son la cirugía de subespacios Lancet (bi-projected subspace surgery), el RL en subespacios Tenet, la cirugía de shards en streaming con fusión TIES (`streaming_surgery_max_abs_diff=7.45e-9`, `streaming_merge_max_abs_diff=0.0`, `max_row_crest_factor=1.1926`) y la evaluación de degradación en FP8.
 
 ## Capacidades
 
 - Generación de texto conversacional en inglés.
-- Razonamiento sobre incidentes en pipelines de datos y diagnóstico de fallos.
-- Uso de herramientas (tool calling) y function calling en entornos con estado.
-- Generación y ejecución de consultas SQL sobre DuckDB mediante herramientas aisladas.
-- Razonamiento multi-paso y soporte de agentes en entornos multi-turno.
-- RL con recompensas verificables (GRPO) como parte del pipeline de entrenamiento.
-- Cuantización FP8 y compactación para despliegue en GPU de baja VRAM.
-- Capacidades multilingües: limitadas al inglés (`en`).
-- No se documenta visión, audio ni modo de razonamiento extendido en la información disponible.
+- Razonamiento multi-turno sobre incidentes de pipelines de datos.
+- Uso de herramientas (tool calling) con herramientas aisladas tipo MCP.
+- Generación y análisis de SQL sobre DuckDB, con validación mediante sqlglot.
+- Razonamiento con recompensas verificables y proceso de evidencia (`R_outcome`, `R_evidence`, `R_process`).
+- Capacidad de agente en entornos con estado (`StatefulToolEnv`).
+- Reducción de rechazos falsos y de "slop" mediante las técnicas Lancet/Tenet.
+- Compatibilidad con cuantización FP8 y con el ecosistema `transformers`.
+- Capacidades multilingües: no disponible (solo inglés declarado).
 
 ## Casos de uso
 
-- Diagnóstico de incidentes en pipelines de datos: el modelo puede analizar síntomas, inspeccionar tablas y consultar logs mediante herramientas DuckDB para identificar la causa raíz (`product_bug`, `data_pipeline_artifact`, `mix_shift`), gracias al entorno RL entrenado específicamente para esta tarea.
-- Agente SQL de autoservicio: integrado en un asistente que traduce preguntas de negocio en consultas SQL sobre DuckDB, ejecuta las consultas y valida resultados con recompensas de evidencia.
-- Automatización de análisis post-mortem: genera informes estructurados de incidentes a partir de trazas y estado de tablas, con razonamiento multi-paso y verificación de evidencia.
-- Asistente de operaciones de datos en producción: gestiona conversaciones multi-turno con contexto de hasta 16K tokens para mantener el estado de una investigación a lo largo de varias consultas.
-- Evaluación y benchmark de agentes: sirve como checkpoint de referencia para pruebas de humo reproducibles (`sml-nano`) y comparación de técnicas de compactación y cuantización FP8.
-- Despliegue en entornos con GPU limitada: su tamaño reducido y soporte FP8 permiten ejecutar el modelo en GPUs consumer o edge para tareas de razonamiento acotado.
-- Generación de código de consulta y validación sintáctica: produce y corrige consultas SQL con sqlglot como validador en pipelines de CI/CD de datos.
+- Diagnóstico de incidentes en pipelines de datos: el modelo puede razonar sobre fallos inyectados (`product_bug`, `data_pipeline_artifact`, `mix_shift`) y producir una hipótesis con evidencia trazable, gracias a que fue entrenado con recompensas que exigen evidencia y proceso además del resultado.
+- Generación y depuración de SQL analítico: puede escribir consultas sobre DuckDB y validarlas con sqlglot, integrándose en un flujo de revisión donde el resultado de la consulta actúa como recompensa verificable.
+- Agentes de operaciones con herramientas: al soportar tool calling y entornos con estado, puede encadenar llamadas a herramientas (consultas, inspección de tablas, comprobación de métricas) en varios pasos.
+- Asistente técnico en inglés para equipos de plataforma de datos: con 16K de contexto puede mantener conversaciones multi-turno con el historial del incidente y los artefactos relevantes.
+- Evaluación comparativa de modelos pequeños: el proyecto publica el benchmark SecGym-Eval y datasets propios, por lo que el modelo sirve como referencia reproducible en experimentos de destilación y RL.
+- Despliegue en entornos con recursos limitados: al ser un modelo de 3B cuantizable, encaja en GPU de consumo para prototipos de agentes SQL y pruebas de humo del pipeline Tenet.
+- Investigación en cirugía de subespacios y RL verificable: el checkpoint permite reproducir experimentos de Lancet/Tenet y medir degradación en FP8.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma fiable; para un modelo de 3B en FP16 se estiman aproximadamente 6-8 GB, y en FP8 alrededor de 3-4 GB, pero el dato no está confirmado en la model card.
-- GPU recomendadas: no especificadas; el proyecto menciona ejecución en Colab T4 y GPUs de 4-16 GB para los GGUFs compactos de la familia v4.
-- Cabe en GPU consumer: previsiblemente sí en RTX 3060/4060/4090 si se confirma el tamaño de 3B y la cuantización FP8; no confirmado para este checkpoint.
-- Opciones de despliegue: `transformers`, text-generation-inference (tag `text-generation-inference`), endpoints compatibles; el proyecto ofrece CLI `tenet-lab` (`tenet fit`, `tenet inspect`, `tenet compact`) y GGUFs en la familia v4.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en FP16/BF16: en torno a 6-8 GB para un modelo de 3B parámetros, más el overhead de KV-cache para 16K de contexto.
+- VRAM estimada en cuantización de 8 bits: aproximadamente 3-4 GB; en 4 bits, aproximadamente 2-3 GB.
+- GPU recomendadas: A100, H100 o L40S para producción; RTX 4090 y RTX 3090 para desarrollo y pruebas.
+- Compatibilidad con GPU de consumo: sí, cabe en RTX 4090, RTX 3090 y, con cuantización de 4 bits, en tarjetas de 8 GB.
+- Opciones de despliegue: `transformers`, text-generation-inference (TGI), vLLM y llama.cpp/Ollama mediante conversión a GGUF (el proyecto publica GGUFs de la familia).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Tenet-16K-Nano-Lab-v1 | 16.384 (metadatos; base 3B) | 16K (según nombre) | Sin benchmarks publicados | Apache-2.0 | Hugging Face |
-| Qwen2.5-3B-Instruct | 3B | 32K | Benchmarks públicos del modelo base | Apache-2.0 (Qwen) | Hugging Face |
-| Tenet-3B-Qwen2.5-Unslop-v1 | 3B | no disponible | Sin benchmarks publicados | Apache-2.0 | Hugging Face |
-| Llama-3.1-8B-Instruct | 8B | 128K | Benchmarks públicos del modelo base | Llama 3.1 Community | Hugging Face |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tenet-16K-Nano-Lab-v1 | 3B | 16K | Apache-2.0 | Hugging Face (safetensors) |
+| Qwen/Qwen2.5-3B-Instruct | 3B | 32K (según el modelo base) | Apache-2.0 | Hugging Face |
+| Tenet-3B-Qwen2.5-Unslop-v1 | 3B | No disponible | Apache-2.0 | Hugging Face |
+| Tenet-8B-Llama3.1-Unslop-v1 | 8B | No disponible | Licencia de Llama 3.1 | Hugging Face |
+
+El modelo comparte base con Qwen2.5-3B-Instruct, por lo que su principal diferencia es el ajuste específico para razonamiento de incidentes con RL verificable y las técnicas Lancet/Tenet. Frente a Tenet-3B-Qwen2.5-Unslop-v1, el checkpoint Nano-Lab-v1 se presenta como referencia mini para pruebas de humo y compatibilidad con `transformers`.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al estar entrenado principalmente en inglés y en dominios de datos/SQL, puede presentar sesgos de dominio.
-- Riesgo de alucinación: presente como en cualquier LLM; el entrenamiento con recompensas de evidencia mitiga pero no elimina el riesgo en consultas SQL o diagnósticos.
-- Limitaciones de contexto o idioma: solo inglés; el contexto de 16K no está confirmado en la model card.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct tiene sus propios términos que deben respetarse.
-- Caveats para producción: los metadatos del Hub reportan 16.384 parámetros, lo que contradice el modelo base de 3B; es necesario verificar el checkpoint real antes de desplegar. El proyecto incluye componentes comerciales (AppSec Pro Pack, créditos Foundry) que no afectan a la licencia del modelo pero sí al ecosistema. No hay benchmarks públicos que validen el rendimiento frente al modelo base.
+- Solo se declara inglés como idioma soportado; no hay evidencia de capacidades multilingües.
+- El modelo está especializado en razonamiento de incidentes de datos y SQL; su rendimiento en tareas generales fuera de ese dominio no está documentado.
+- Riesgo de alucinación en consultas SQL y en la atribución de causas de incidentes; las recompensas verificables reducen el problema pero no lo eliminan.
+- La longitud de contexto de 16K es menor que la de Qwen2.5-3B-Instruct (32K), lo que limita el historial de conversación y los artefactos incluidos.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen2.5-3B-Instruct también es Apache-2.0, por lo que no hay restricciones adicionales conocidas.
+- Los metadatos del Hub indican 16.384 parámetros para el checkpoint mini de referencia, mientras que el nombre y la base apuntan a 3B; conviene verificar el `config.json` antes de desplegar.
+- El tamaño del repositorio se reporta como 0.0 GB, lo que sugiere que los pesos completos podrían no estar subidos o estar gestionados de otra forma; es necesario comprobarlo antes de la descarga.
+- El proyecto está en fase de investigación con múltiples sprints; la reproducibilidad depende de los scripts y datasets del repositorio.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-16K-Nano-Lab-v1
-- GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
-- Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
-- PyPI: https://pypi.org/project/tenet-lab/
-- Paper v4 DOI: https://doi.org/10.5281/zenodo.24945467
-- Systems Report DOI: https://doi.org/10.5281/zenodo.24845085
-- Website: https://tenet-lab.org
+- Modelo en Hugging Face: https://huggingface.co/mr-andrey-isachenko/Tenet-16K-Nano-Lab-v1
+- Repositorio GitHub: https://github.com/mrAndreyIsachenko/tenet-lab
+- Paquete PyPI: https://pypi.org/project/tenet-lab/
+- Notebook Colab: https://colab.research.google.com/github/mrAndreyIsachenko/tenet-lab/blob/main/notebooks/tenet_1click_colab_t4.ipynb
+- Paper v4 (DOI): https://doi.org/10.5281/zenodo.24945467
+- Systems Report (DOI): https://doi.org/10.5281/zenodo.24845085
+- Web del proyecto: https://tenet-lab.org
 - Foundry: https://foundry.tenet-lab.org
-- Colección HF Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
+- Benchmark SecGym-Eval: https://github.com/tenet-lab/SecGym-Eval
+- Dataset SecGym-Eval: https://huggingface.co/datasets/tenet-lab/SecGym-Eval
+- Colección Tenet v1: https://huggingface.co/collections/mr-andrey-isachenko/tenet-v1-bi-projected-unslop-and-fp8-safe-llm-family-6afed2048ba13a74fb7e0fac
 - Tenet-3B: https://huggingface.co/mr-andrey-isachenko/Tenet-3B-Qwen2.5-Unslop-v1
 - Tenet-8B: https://huggingface.co/mr-andrey-isachenko/Tenet-8B-Llama3.1-Unslop-v1
 - Tenet-12B: https://huggingface.co/mr-andrey-isachenko/Tenet-12B-Nemo-Unslop-v1
+- Modelo base: https://huggingface.co/Qwen/Qwen2.5-3B-Instruct
+- Dataset Tenet-Contrast-TriAnchor: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Contrast-TriAnchor
+- Dataset Tenet-Unslop-Arena-Bench: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Unslop-Arena-Bench
+- Dataset Tenet-Incident-SQL-RLVR: https://huggingface.co/datasets/mr-andrey-isachenko/Tenet-Incident-SQL-RLVR

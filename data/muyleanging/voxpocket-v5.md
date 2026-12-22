@@ -2,109 +2,119 @@
 
 ## Resumen
 
-VoxPocket-v5 es un modelo de síntesis de voz (text-to-speech) especializado en jemer (khmer), desarrollado por el usuario muyleanging y publicado en Hugging Face. Se construye mediante fine-tuning de VoxCPM 1.5 (openbmb) y está diseñado para leer jemer con claridad, jemer con palabras en inglés intercaladas (code-mixing) e inglés plano, además de permitir clonación de voz a partir de un clip corto y control de estilo o descripción de voz.
+VoxPocket-v5 es un modelo de texto a voz (TTS) especializado en jemer (khmer) y en habla con mezcla de codigo jemer-ingles, desarrollado por el usuario muyleanging sobre el modelo base openbmb/VoxCPM1.5. Con 0,89 mil millones de parametros y una tasa de muestreo de 44,1 kHz, el modelo es capaz de sintetizar voz en jemer, jemer con palabras en ingles y ingles puro, ademas de clonar una voz a partir de un clip corto de 4 a 9 segundos y aplicar estilos emocionales o descripciones de voz.
 
-El modelo tiene 801.729.856 parámetros (aproximadamente 0,89B), genera audio a 44,1 kHz y se distribuye con licencia Apache 2.0. Su relevancia radica en que cubre un idioma con muy poca cobertura en TTS de calidad (jemer) y lo hace con un modelo compacto que, según el autor, supera en precisión de lectura a su modelo profesor VoxCPM2 (2,38B) siendo 2,7 veces más pequeño.
-
-La ficha se basa exclusivamente en la información publicada en la model card y en los metadatos de Hugging Face; los datos no presentes se indican como no disponibles.
+El modelo aborda un problema concreto: la escasez de sistemas TTS de calidad para jemer, un idioma con recursos limitados. VoxPocket-v5 se entrena con 778.028 clips (unas 1.010 horas de audio unico), combinando 237 horas de habla real en jemer con unas 600 horas de habla sintetica destilada de VoxCPM2, el modelo profesor de 2,38B de parametros. La relevancia actual radica en que, segun las mediciones del autor, un modelo 2,7 veces mas pequeno supera al profesor en calidad de lectura de jemer (4,3% frente a 4,8% de error mediano de letras) con un 33% mas de velocidad y un 38% menos de consumo energetico.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Basada en VoxCPM 1.5 (no se detalla la arquitectura interna en la informacion disponible) |
-| Parametros totales | 801.729.856 (aprox. 0,89B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (texto de entrada; se recomienda dividir en frases) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Jemer (km), ingles (en); jemer con palabras en ingles intercaladas |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria voxcpm) |
+| Arquitectura | TTS basado en VoxCPM 1.5 (no se detalla la arquitectura interna en la informacion disponible) |
+| Parametros totales | 801.729.856 (aproximadamente 0,89B) |
+| Parametros activos | no disponible (no es un modelo MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | km (jemer), en (ingles); incluye mezcla de codigo jemer-ingles |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
+| Frecuencia de muestreo de audio | 44.1 kHz |
+| Libreria | voxcpm |
+| Tamano del repositorio | 13.2 GB |
+| Modelo base | openbmb/VoxCPM1.5 |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de VoxCPM 1.5, un modelo TTS de openbmb, y se afina sobre el release previo de VoxPocket ya ajustado a jemer, con una pasada completa adicional de entrenamiento. La model card no detalla la arquitectura interna (transformer, difusion, etc.); unicamente indica que la inferencia se realiza mediante la libreria `voxcpm` con parametros como `cfg_value` e `inference_timesteps`, y que el audio se genera a 44,1 kHz.
+VoxPocket-v5 parte del checkpoint anterior de VoxPocket (VoxCPM 1.5 afinado en jemer) y se somete a una pasada completa adicional de entrenamiento. Los datos de entrenamiento ascienden a 778.028 clips, equivalentes a unas 1.010 horas de audio unico (1.247 horas contando dos veces el habla real). La composicion del dataset es la siguiente: 237 horas de habla real en jemer con doble peso para preservar la naturalidad de las voces; aproximadamente 600 horas de habla sintetica generada por VoxCPM2, filtrada por un reconocedor de voz que solo conserva clips con un error de letras inferior o igual al 15%, e incluye 340 horas de nuevos datos con estilos emocionales (susurro, enfado, alegria, sorpresa, tristeza), lectura larga de varias frases y frases en jemer con palabras en ingles; y 157 horas de pares de clip de voz mas estilo para permitir cambios de tono en voces clonadas.
 
-El entrenamiento utilizo 778.028 clips, aproximadamente 1.010 horas de audio unico (1.247 h contando el habla real dos veces): 237 h de habla real jemer con doble peso, unas 600 h de habla sintetica generada por VoxCPM2 y filtrada por un reconocedor de voz (solo se conservaron clips con ≤ 15% de error de letra), incluyendo 340 h nuevas de habla con estilo y emocion, lectura larga multi-frase y frases jemer con palabras en ingles, y 157 h de pares clip de voz + estilo para que una voz clonada pueda cambiar de tono. Se entreno con learning rate 2e-5 con warm-up, batch efectivo de 18 clips y 43.200 pasos. No se menciona RLHF ni DPO.
+El entrenamiento empleo una tasa de aprendizaje de 2e-5 con calentamiento, un tamano de lote efectivo de 18 clips y 43.200 pasos. El checkpoint principal corresponde al paso 30.000, que obtuvo la mejor calidad de lectura en las pruebas del autor (3,7% de error mediano de letras), aunque los checkpoints posteriores (pasos 35.000, 40.000 y 43.200) puntuan muy cerca (4,0%). No se dispone de informacion sobre innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Sintesis de voz en jemer con una tasa mediana de error de letra del 3,7% en frases retenidas (segun el autor).
-- Lectura de jemer con palabras en ingles intercaladas (code-mixing) e ingles plano.
-- Clonacion de voz a partir de un clip limpio de 4 a 9 segundos, indicando exactamente el texto pronunciado en el clip.
-- Control de estilo mediante etiquetas entre parentesis (susurro, enfadado, feliz, sorprendido, triste, excitado, calmado, tono de locutor).
-- Diseno de voz sin clip de referencia, describiendo la voz en parentesis.
-- Generacion de audio a 44,1 kHz.
-- No se menciona soporte de tool calling, agentes, vision ni audio de entrada.
+- Generacion de texto a voz en jemer, en ingles y en habla con mezcla de codigo jemer-ingles.
+- Clonacion de voz a partir de un clip de referencia limpio de 4 a 9 segundos, junto con la transcripcion exacta de lo que se dice en el clip.
+- Control de estilo emocional mediante indicaciones entre corchetes: susurro, enfado, alegria, sorpresa, tristeza, excitacion, calma y tono de locutor de noticias.
+- Diseno de voz sin clip de referencia: descripcion de la voz en corchetes (por ejemplo, mujer joven de voz clara y brillante).
+- Sintesis a 44,1 kHz con salida en formato WAV.
+- Tiempo hasta el primer sonido de 64 ms en modo streaming.
+- No se menciona soporte de tool calling, function calling, agentes ni capacidades de vision o audio de entrada.
+- No se menciona modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Lectura de noticias y articulos en jemer: el modelo puede narrar parrafos cortos (hasta unas 3 frases) con buena precision; para textos largos conviene dividir en frases y unir el audio, como recomienda el autor.
-- Audiolibros y contenido educativo en jemer: permite generar narracion con voces clonadas de locutores concretos y alternar estilos (tono de locutor serio, calmado) segun la seccion.
-- Asistentes de voz para hablantes de jemer: la clonacion de voz y el control de estilo permiten crear una identidad de marca consistente y adaptar el tono a distintos contextos.
-- Localizacion de contenido con code-mixing: al leer jemer con terminos tecnicos en ingles, es util para tutoriales, cursos de tecnologia y material bilingue donde los terminos no tienen traduccion asentada.
-- Accesibilidad: conversion de texto a voz para personas con discapacidad visual o dificultades de lectura en jemer, con voces naturales y posibilidad de ajustar velocidad y estilo (calmado, lento).
-- Prototipado rapido de productos de voz: con 0,89B de parametros y un pico de memoria de 3,8 a 6,3 GB en una RTX 5090, se puede desplegar en una GPU de consumo para demos y pruebas de concepto.
-- Doblaje y produccion de audio con emociones: los pares clip + estilo permiten que una voz clonada exprese enfado, sorpresa o tristeza en escenas concretas.
+- Atencion al cliente automatizada en jemer: el modelo puede sintetizar respuestas habladas en jemer con una voz clonada de la marca, gestionando frases cortas que se encadenan en una conversacion multi-turno; su tiempo hasta el primer sonido de 64 ms facilita respuestas casi instantaneas.
+- Locucion de noticias y contenidos informativos: con el estilo "serious and clear news-reader tone" y una voz de referencia limpia, puede generar locuciones de noticias en jemer con una calidad de lectura del 3,7% de error mediano de letras en frases de evaluacion.
+- Audiolibros y lectura de parrafos: dividiendo el texto en frases y uniendo el audio resultante, el modelo puede narrar contenidos largos en jemer; la version actual lee mejor parrafos de hasta unas tres frases, aunque para parrafos muy largos (mas de 450 caracteres) se recomienda dividir.
+- Contenido con mezcla de codigo jemer-ingles: adecuado para medios, publicidad o educacion donde se intercalan palabras en ingles dentro de frases en jemer, un caso frecuente en el contexto camboyano.
+- Doblaje y contenido emocional: los 157 horas de pares de voz y estilo permiten que una voz clonada cambie de tono (susurro, enfado, alegria, tristeza) para doblaje de videos o audios dramatizados.
+- Diseno de voces para personajes o asistentes: sin necesidad de un clip de referencia, se puede describir una voz en corchetes para generar voces de personajes en videojuegos, aplicaciones o asistentes virtuales.
+- Accesibilidad y lectura de texto para personas con discapacidad visual: sintesis de textos en jemer a 44,1 kHz con un modelo de 0,89B que cabe en GPU de consumo y consume 1,9 GB de RAM de CPU.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor. Todas las pruebas usan el mismo clip de voz, cfg 2.0, 10 pasos y semilla 0; la calidad se mide con un reconocedor de voz en jemer (`seanghay/Qwen3-ASR-0.6B-Khmer`) contando errores de letra sobre frases no vistas en entrenamiento.
+Los resultados publicados por el autor se miden con el mismo clip de voz, cfg 2.0, 10 pasos y semilla 0. Un reconocedor de voz en jemer (seanghay/Qwen3-ASR-0.6B-Khmer) transcribe el audio generado y se cuentan los errores de letras en jemer (menor es mejor). Las frases de prueba no se usaron en entrenamiento.
 
-| 40 frases retenidas | Error mediano | Error medio | Frases con > 10% de errores |
+| 40 frases reservadas | Error mediano | Error medio | Frases con mas del 10% de errores |
 |---|---|---|---|
 | VoxPocket (esta version) | 4,3% | 6,1% | 8 / 40 |
-| VoxPocket (version previa) | 6,6% | 7,2% | 10 / 40 |
+| VoxPocket (version anterior) | 6,6% | 7,2% | 10 / 40 |
 | VoxCPM2 (2,38B) | 4,8% | 7,0% | 12 / 40 |
 
-En una segunda maquina, el autor reporta 3,7% (paso 30.000) frente a 5,1% de la version previa.
+En una segunda maquina, la misma prueba da 3,7% (paso 30.000) frente a 5,1% de la version anterior.
 
 | En 1x NVIDIA GeForce RTX 5090 | VoxPocket | VoxCPM2 |
 |---|---|---|
 | Parametros | 0,89B | 2,38B |
 | Velocidad | 3,6x tiempo real | 2,7x |
 | Tiempo hasta el primer sonido (streaming) | 64 ms | 77 ms |
-| Memoria GPU pico (texto corto / largo) | 3,8 / 6,3 GB | 6,5 / 8,9 GB |
-| Potencia GPU hablando | 173 W | 205 W |
+| Memoria GPU maxima (texto corto / largo) | 3,8 / 6,3 GB | 6,5 / 8,9 GB |
+| Potencia de GPU al hablar | 173 W | 205 W |
 | Energia por minuto de habla | 0,80 Wh | 1,29 Wh |
 | RAM de CPU | 1,9 GB | 3,1 GB |
 
-Checkpoints alternativos publicados: paso 35.000 (4,0% de error mediano), paso 40.000 (4,0%) y final-43200 (4,0%).
+Checkpoints alternativos del propio modelo:
+
+| Carpeta | Paso de entrenamiento | Error mediano de letras |
+|---|---|---|
+| (principal) | 30.000 | 3,7% |
+| checkpoints/step-35000 | 35.000 | 4,0% |
+| checkpoints/step-40000 | 40.000 | 4,0% |
+| checkpoints/final-43200 | 43.200 (final) | 4,0% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 3,8 GB para texto corto y 6,3 GB para texto largo en una RTX 5090, segun el autor.
+- VRAM estimada para inferencia: 3,8 GB de pico en texto corto y 6,3 GB en texto largo, medidos en una RTX 5090 con el modelo en su configuracion evaluada.
+- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM; el autor midio en una NVIDIA GeForce RTX 5090. No se han publicado mediciones en A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: si, segun los datos de memoria de la RTX 5090 (3,8-6,3 GB de pico); no se especifican modelos concretos de gama media o baja.
 - RAM de CPU: 1,9 GB.
-- GPU recomendadas: el autor mide en una NVIDIA GeForce RTX 5090; por el tamano (0,89B) y el consumo de memoria, deberia caber en GPUs de consumo con al menos 8 GB de VRAM, aunque no se publican mediciones en otras GPU.
-- Cabe en GPU de consumo: si, segun los requisitos de memoria indicados (no se detallan modelos concretos aparte de la RTX 5090).
-- Opciones de despliegue: libreria `voxcpm` (`VoxCPM.from_pretrained`), con `load_denoiser=False`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 3,6x tiempo real, 64 ms hasta el primer sonido en streaming, 173 W de potencia y 0,80 Wh por minuto de habla en la RTX 5090.
+- Opciones de despliegue: la model card muestra uso mediante la libreria voxcpm (VoxCPM.from_pretrained con hf_model_id y load_denoiser=False). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 3,6x tiempo real y 64 ms hasta el primer sonido en streaming, medidos en RTX 5090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | Calidad (error mediano, 40 frases) | Velocidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| VoxPocket-v5 | 0,89B | km, en | 4,3% | 3,6x tiempo real | Apache 2.0 | Hugging Face |
-| VoxCPM2 | 2,38B | No detallado | 4,8% | 2,7x tiempo real | No disponible | Referenciado como modelo base |
-| VoxPocket (version previa) | No disponible | km, en | 6,6% | No disponible | Apache 2.0 | Hugging Face |
+| Modelo | Parametros | Idiomas | Error mediano de letras (jemer) | Velocidad | Memoria GPU pico (corto/largo) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| VoxPocket-v5 | 0,89B | km, en | 4,3% | 3,6x tiempo real | 3,8 / 6,3 GB | apache-2.0 | Hugging Face |
+| VoxCPM2 | 2,38B | no disponible | 4,8% | 2,7x tiempo real | 6,5 / 8,9 GB | no disponible | modelo profesor citado por el autor |
+| VoxPocket (version anterior) | no disponible | km, en | 6,6% | no disponible | no disponible | no disponible | version previa del mismo autor |
 
-No se dispone de datos de otros modelos TTS comparables en la informacion proporcionada.
+No se dispone de datos de otros modelos TTS comparables en jemer en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- En parrafos muy largos (450+ caracteres) comete muchos errores y VoxCPM2 es mejor en ese caso; se recomienda dividir el texto en frases.
-- Las palabras duplicadas con el signo `ៗ` deben escribirse completas (`ភ្លាមភ្លាម`) o expandirse en el preprocesado.
-- La clonacion de voz requiere clips limpios de 4 a 9 segundos y el texto exacto pronunciado en el clip; clips ruidosos o mal transcritos degradan el resultado.
-- El modelo se evalua con un reconocedor automatico de voz, no con juicio humano; los errores de letra son una metrica proxy.
-- Los benchmarks se miden en una unica GPU (RTX 5090) y el autor indica variacion entre maquinas (4,3% frente a 3,7% en el mismo checkpoint).
-- Riesgo de uso indebido de la clonacion de voz; la licencia Apache 2.0 permite uso comercial, pero no se detallan restricciones eticas adicionales.
-- No se documentan sesgos especificos ni limitaciones de contexto o idioma mas alla de los idiomas soportados.
-- El modelo base VoxCPM 1.5 y los datos sinteticos de VoxCPM2 condicionan el comportamiento; no se detalla la licencia de VoxCPM2.
+- En parrafos muy largos (mas de 450 caracteres) el modelo comete muchos errores y VoxCPM2 es mejor en ese escenario; se recomienda dividir el texto en frases y unir el audio.
+- La calidad de la clonacion depende de que el clip de referencia sea limpio y de 4 a 9 segundos, y de que se proporcione la transcripcion exacta de lo que se dice en el clip.
+- Las palabras duplicadas con el signo jemer de repeticion deben escribirse desarrolladas o expandirse en un paso previo de texto.
+- Riesgo de alucinacion y sesgos: no se documentan en la informacion disponible; al ser un modelo TTS, el riesgo se centra en errores de pronunciacion o prosodia, no en contenido generado.
+- La evaluacion de calidad se basa en un reconocedor de voz automatico (Qwen3-ASR-0.6B-Khmer) y en frases reservadas del propio autor; no hay evaluaciones independientes publicadas.
+- Parte del entrenamiento usa habla sintetica generada por VoxCPM2, lo que puede introducir artefactos heredados del modelo profesor.
+- Licencia apache-2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base openbmb/VoxCPM1.5 y del dataset asociado.
+- El identificador del modelo en la model card (muyleanging/VoxPocket-TTS-Khmer) difiere del ID del repositorio (muyleanging/VoxPocket-v5), lo que puede afectar a la carga directa con from_pretrained.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/muyleanging/VoxPocket-v5
-- Demo en el navegador: https://huggingface.co/spaces/muyleanging/VoxPocket-TTS-Demo
-- Dataset de entrenamiento: https://huggingface.co/datasets/muyleanging/VoxPocket-TTS-Khmer-Data-Preview
-- Modelo base: https://huggingface.co/openbmb/VoxCPM1.5
-- Reconocedor de voz usado en la evaluacion: https://huggingface.co/seanghay/Qwen3-ASR-0.6B-Khmer
+- Repositorio en Hugging Face: https://huggingface.co/muyleanging/VoxPocket-v5
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/muyleanging/VoxPocket-TTS-Demo
+- Dataset de entrenamiento: muyleanging/VoxPocket-TTS-Khmer-Data-Preview (referenciado en la model card; no se proporciona URL directa)
+- Modelo base: openbmb/VoxCPM1.5 (referenciado en los metadatos; no se proporciona URL directa)
+- Reconocedor usado en la evaluacion: seanghay/Qwen3-ASR-0.6B-Khmer (referenciado en la model card; no se proporciona URL directa)

@@ -2,86 +2,96 @@
 
 ## Resumen
 
-`kennuardo/Qwen4-35B-A3B-Uncensored-NVIDIA-NVFP4-Strata-GGUF` es un repositorio de pesos cuantizados alojado en Hugging Face por el usuario kennuardo. El nombre indica que se trata de una variante del modelo Qwen4-35B-A3B, una arquitectura MoE (Mixture of Experts) de 35.000 millones de parametros totales con aproximadamente 3.000 millones de parametros activos por token segun la nomenclatura "35B-A3B". El sufijo "Uncensored" sugiere que se ha aplicado un proceso de eliminacion o relajacion de los filtros de rechazo del modelo base, "NVIDIA-NVFP4" hace referencia a una cuantizacion en formato FP4 de NVIDIA, y "Strata-GGUF" indica que los pesos se distribuyen en formato GGUF, probablemente en capas o ficheros segmentados.
+`kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF` es un build no oficial, de aficionados, del modelo Qwen4-35B-A3B en el que se han eliminado las direcciones de rechazo (refusal directions) y se ha empaquetado en formato GGUF para el motor Strata. Deriva de `OpenUncensored/Qwen4-35B-A3B-Uncensored` (una edición de rango 2 sobre 78 tensores de las capas 8 a 33) y de los pesos cuantizados en NVFP4 de NVIDIA (`nvidia/Qwen4-35B-A3B-NVFP4`, revisión `00b1f612`). El autor declara explícitamente que no está afiliado a NVIDIA, Qwen, OpenUncensored ni al equipo de Strata.
 
-El repositorio no incluye model card tecnica (la unica informacion en el README es la declaracion de licencia `apache-2.0`), no tiene descargas ni likes registrados y no declara idiomas soportados ni pipeline. Esto lo convierte en una publicacion practicamente sin documentacion ni validacion comunitaria, por lo que cualquier dato tecnico detallado debe tratarse con cautela.
+El modelo es un MoE (Mixture of Experts) de 35B parámetros totales con aproximadamente 3B activos por token, según la nomenclatura A3B, y 40 bloques con arquitectura `qwen4exp`. El repositorio pesa 34,9 GB e incluye el GGUF principal (21,5 GB), una capa de draft para predicción multi-token (MTP, 0,96 GB), una tabla PLE de n-gramas (11,5 GB), un proyector de visión BF16 (0,9 GB) y utilidades de calibración y verificación.
 
-La relevancia de este tipo de repositorios radica en que permite ejecutar un modelo MoE de gran tamano en hardware de consumo o en GPUs NVIDIA con soporte FP4 (como Blackwell), reduciendo el uso de memoria respecto a los pesos originales en BF16. Sin embargo, al tratarse de una cuantizacion agresiva combinada con un ajuste "uncensored", el rendimiento real y la fidelidad respecto al modelo base no estan verificados.
+Su relevancia radica en dos factores: por un lado, permite ejecutar un modelo de 35B en GPUs NVIDIA con cuantización NVFP4 (4 bits) manteniendo aproximadamente el 50% de la intensidad original de la edición de abliteración tras el redondeo; por otro, documenta de forma inusualmente transparente el proceso de calibración por capa (fuerza 1,77 a 1,82 en lugar de 1,5) para compensar la pérdida de la edición al cuantizar. La licencia es Apache 2.0.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | MoE (inferida del nombre "35B-A3B"); detalles no disponibles |
-| Parametros totales | 35.000 millones (inferido del nombre; no confirmado en la model card) |
-| Parametros activos | 3.000 millones (inferido del nombre "A3B"; no confirmado) |
+| Arquitectura | MoE (Mixture of Experts), 40 bloques, arquitectura `qwen4exp` |
+| Parámetros totales | 20.480.395.008 (según metadatos del Hub) |
+| Parámetros activos | ~3B (según nomenclatura A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | NVFP4 (formato FP4 de NVIDIA) y GGUF (según el nombre del repositorio) |
+| Tipos de cuantización | NVFP4 (4 bits) para pesos de expertos enrutados; Q8_0 para pesos densos; IQ4_NL para tabla PLE; BF16 para proyector de visión y tensores densos editados |
 | Idiomas soportados | no disponible |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (y presumiblemente NVFP4 en el proceso de cuantizacion) |
+| Formato de pesos | GGUF (principal), safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo en la model card proporcionada. El nombre del repositorio sugiere una arquitectura Mixture of Experts con 35.000 millones de parametros totales y 3.000 millones activos, pero no hay confirmacion documental. Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras.
+El modelo base es Qwen4-35B-A3B, un transformer con arquitectura MoE de 40 bloques y 256 expertos por capa (según se deduce de la referencia a `expert-profile-40x256.bin` y a "all 256 experts, layers 8 to 33"). La edición de abliteración aplicada por OpenUncensored consiste en una edición de rango 2, `W' = W − 1.5·B·Bᵀ·W`, sobre 78 tensores (los escritores residuales de las capas 8 a 33). De esos 78 tensores, 52 son densos y 26 son tensores de expertos enrutados (`experts.down_proj`).
 
-El proceso de cuantizacion a NVFP4 y GGUF es el unico elemento tecnico verificable a partir del nombre. NVFP4 es un formato de punto flotante de 4 bits introducido por NVIDIA para acelerar la inferencia en GPUs Blackwell, mientras que GGUF es el formato de llama.cpp para ejecucion en CPU y GPU con distintos niveles de cuantizacion. La combinacion de ambos sufijos sugiere que el autor ha publicado pesos en GGUF derivados o compatibles con un proceso de cuantizacion NVFP4, pero no se detalla el esquema exacto (por ejemplo, si es Q4_0, Q4_K_M u otro).
+El proceso de construcción de este build concreto parte de la conversión sin pérdida a Strata de los pesos NVFP4 de NVIDIA, toma los 52 tensores densos editados en BF16 (luego Q8_0) y vuelve a redondear los 26 tensores de expertos enrutados a NVFP4 usando las escalas de bloque propias de NVIDIA, con una fuerza calibrada por capa (1,77 a 1,82 en lugar de 1,5) para que el componente de rechazo quede en 0,49 a 0,51 veces el original tras el redondeo de 4 bits, equivalente al 0,50x del modelo BF16 de OpenUncensored. El archivo `edit-calibration.json` documenta los números por capa. No se dispone de datos sobre el entrenamiento original de Qwen4-35B-A3B (número de tokens, composición del dataset, RLHF/DPO) en la información proporcionada.
 
 ## Capacidades
 
-- Generacion de texto: capacidad basica esperada de un modelo de lenguaje de esta familia, no verificada.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "thinking" o etiquetas think: no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Comportamiento "uncensored": el nombre indica que se ha reducido o eliminado el rechazo ante ciertas solicitudes, pero no hay documentacion sobre el metodo ni sobre el impacto en la calidad.
+- Generación de texto y razonamiento en un modelo MoE de 35B con ~3B parámetros activos.
+- Capacidad de visión mediante el proyector `mmproj-Qwen4-35B-A3B-BF16.gguf` (0,9 GB, BF16).
+- Predicción multi-token (MTP) mediante la capa de draft `Qwen4-35B-A3B-MTP-Q8_0.gguf`, que habilita decodificación especulativa.
+- Tabla PLE (n-gramas) para aceleración de inferencia, en cuantización IQ4_NL.
+- Comportamiento "uncensored": el modelo responde a peticiones que el modelo original rechaza, incluidas peticiones dañinas.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Ejecucion local en GPU NVIDIA Blackwell: el formato NVFP4 esta disenado para aprovechar las unidades de punto flotante de 4 bits de estas GPUs, lo que permitiria desplegar un MoE de 35B en memoria reducida. No obstante, al no haber documentacion ni benchmarks, el caso de uso es hipotetico.
-- Inferencia en CPU o GPU de consumo mediante GGUF: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en equipos sin GPU de datacenter, aunque el rendimiento real no esta verificado.
-- Experimentacion con modelos "uncensored": investigadores que estudian el impacto de eliminar filtros de seguridad podrian usar este repositorio como punto de partida, siempre que asuman la falta de documentacion y de evaluacion.
-- Prototipado de aplicaciones de chat: un MoE de 35B con 3B activos podria ofrecer un equilibrio entre calidad y coste de inferencia en entornos de desarrollo, pero sin benchmarks no se puede confirmar.
-- Fine-tuning posterior: los pesos GGUF no son adecuados para fine-tuning directo; seria necesario disponer de los pesos originales en safetensors, que no se incluyen en este repositorio.
-- Evaluacion comparativa de cuantizaciones: el repositorio podria servir para comparar la calidad de NVFP4 frente a otras cuantizaciones del mismo modelo base, aunque no se aportan datos de referencia.
+- Investigación sobre alineación y seguridad: el modelo permite estudiar el efecto de la abliteración y de la cuantización NVFP4 sobre las direcciones de rechazo, comparando este build con el modelo base y con el build de RadixArk. La documentación de calibración por capa (`edit-calibration.json`) facilita reproducir el análisis.
+- Evaluación de cuantización NVFP4 en GPUs NVIDIA: sirve para medir cómo afecta el redondeo de 4 bits a la fidelidad de una edición de pesos, con datos por capa (fuerza 1,77 a 1,82, coeficiente de rechazo 0,49 a 0,51x).
+- Despliegue local en estaciones de trabajo Linux con GPU NVIDIA: el modelo se ejecuta desde terminal con el motor Strata (versiones 0.2.27 / 0.2.28), compilado con `-DSTRATA_GEOMETRY=q4_lite`, y el pack de motor añade unos 19 GB en disco.
+- Inferencia acelerada con decodificación especulativa: la capa MTP Q8_0 permite usar predicción multi-token para reducir la latencia en generación autoregresiva.
+- Procesamiento de imágenes en local: el proyector de visión BF16 habilita entrada multimodal dentro del mismo stack de Strata.
+- Comparación de builds: el repositorio publica dos builds (uno basado en RadixArk y otro en NVIDIA) que difieren solo en los pesos de expertos enrutados de 4 bits, lo que permite comparar el efecto de la fuente de cuantización en condiciones controladas.
+- Experimentación con modelos sin filtros de seguridad en entornos de investigación controlados, asumiendo la responsabilidad legal y ética del uso.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card solo reporta métricas internas del proceso de edición: coeficiente de rechazo tras redondeo de 0,49 a 0,51x (frente al 0,50x del modelo BF16 de OpenUncensored), fuerza de calibración por capa de 1,77 a 1,82, y la afirmación de que ambos builds "refuse equally rarely" en las pruebas del autor. No se proporcionan números de MMLU, HumanEval, GSM8K ni similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible con precision. Como referencia teorica, un MoE de 35B en FP4 ocuparia aproximadamente 17,5 GB solo en pesos (35.000 millones x 4 bits / 8), mas overhead de contexto y activaciones; en GGUF Q4 el orden de magnitud seria similar. Estas cifras son estimaciones basadas en el nombre y no estan confirmadas.
-- GPU recomendadas: NVIDIA Blackwell (serie B100/B200/RTX 50) para aprovechar NVFP4; GPUs con >=24 GB de VRAM para GGUF Q4.
-- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) o RTX 5090 con cuantizacion Q4, pero no verificado.
-- Opciones de despliegue: llama.cpp, Ollama y otros runners compatibles con GGUF; para NVFP4 se requeriria soporte especifico de NVIDIA (TensorRT-LLM o similar), no documentado en el repositorio.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. El GGUF principal ocupa 21,5 GB, la tabla PLE 11,5 GB, la capa MTP 0,96 GB y el proyector de visión 0,9 GB; el pack de motor añade ~19 GB en disco. La suma de pesos sugiere un requisito de VRAM del orden de 25 a 35 GB según qué componentes se carguen simultáneamente, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: NVIDIA (el build usa NVFP4 y el autor indica "NVIDIA GPUs"); no se especifican modelos concretos como A100, H100 o RTX 4090.
+- ¿Cabe en consumer GPU?: no disponible. El tamaño del GGUF principal (21,5 GB) más la tabla PLE (11,5 GB) excede la VRAM de la mayoría de GPUs de consumo actuales, pero no hay confirmación del autor.
+- Opciones de despliegue: exclusivamente el motor Strata (versiones 0.2.27 / 0.2.28) desde terminal en Linux, con compilación `-DSTRATA_GEOMETRY=q4_lite`, empaquetado con `terminal/tools/iq_pack.py --compat-bf16` y runtime MTP con `terminal/tools/mtp_rt.py`. No es compatible con la app de Strata (que solo carga archivos `.strata`) ni se menciona compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
+- Plataformas probadas: solo Linux; no probado en Windows ni macOS.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| kennuardo/Qwen4-35B-A3B-Uncensored-NVIDIA-NVFP4-Strata-GGUF | 35B totales / 3B activos (inferido) | no disponible | apache-2.0 | Hugging Face, sin descargas ni likes |
-| Modelo base Qwen4-35B-A3B (si existe) | 35B / 3B (segun nomenclatura) | no disponible | no disponible | no disponible en la informacion proporcionada |
-| Otras cuantizaciones GGUF del mismo modelo base | 35B / 3B | no disponible | variable | no disponible en la informacion proporcionada |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF (este) | 20.480.395.008 totales, ~3B activos | no disponible | sin benchmarks publicados; rechazo 0,49-0,51x tras redondeo | apache-2.0 | Hugging Face, 2028 descargas |
+| kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF (build RadixArk) | mismos parámetros | no disponible | sin benchmarks; "refuse equally rarely" según el autor | apache-2.0 | Hugging Face |
+| OpenUncensored/Qwen4-35B-A3B-Uncensored | mismos parámetros | no disponible | sin benchmarks; rechazo 0,50x en BF16 | no disponible | Hugging Face |
+| Qwen/Qwen4-35B-A3B | mismos parámetros | no disponible | no disponible | no disponible | Hugging Face |
+| nvidia/Qwen4-35B-A3B-NVFP4 | mismos parámetros | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos suficientes para una comparativa rigurosa con alternativas concretas. La falta de model card, benchmarks y descargas impide establecer comparaciones fiables.
+La diferencia entre este build y el basado en RadixArk reside únicamente en los 236 tensores de expertos enrutados (pesos de 4 bits y su `input_scale`); los 52 tensores densos editados son idénticos byte a byte. Frente al modelo original de Qwen, este build y el de OpenUncensored eliminan las direcciones de rechazo.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no hay informacion sobre arquitectura, entrenamiento, contexto ni idiomas.
-- Cero descargas y cero likes: no hay evidencia de uso ni validacion por parte de la comunidad.
-- La cuantizacion NVFP4 es agresiva (4 bits) y puede degradar la calidad respecto a los pesos originales en BF16; no se aportan evaluaciones.
-- El sufijo "Uncensored" implica que el modelo puede generar contenido que el modelo base rechazaria; esto conlleva riesgos de seguridad y de cumplimiento normativo en produccion.
-- Licencia apache-2.0 declarada, pero al ser una modificacion de un modelo base, podrian aplicarse restricciones adicionales de la licencia original de Qwen que no se detallan.
-- No se especifica si los pesos GGUF son compatibles con las versiones actuales de llama.cpp u Ollama.
-- Riesgo de alucinacion y sesgos: no evaluado.
-- El repositorio fue creado y actualizado en la misma fecha (2026-12-18), lo que sugiere una publicacion sin mantenimiento posterior.
+- El modelo tiene las negativas eliminadas: responde a peticiones que el original rechaza, incluidas peticiones dañinas. No debe colocarse delante de usuarios que esperan un asistente con ajuste de seguridad.
+- Riesgo de alucinación: no documentado por el autor, pero es un riesgo inherente a los modelos de lenguaje sin benchmarks de fiabilidad publicados.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto e idioma: no disponibles (no se publican ni la longitud de contexto ni los idiomas soportados).
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el autor declara que el modelo se ofrece "for research and educational purposes only" y rechaza toda responsabilidad sobre su uso o sus salidas.
+- Build no oficial y sin soporte: no está afiliado ni respaldado por NVIDIA, Qwen, OpenUncensored, RadixArk ni el equipo de Strata; el autor no ofrece soporte.
+- Solo funciona con el motor Strata desde terminal en Linux; la app de Strata no carga este GGUF. No probado en Windows ni macOS.
+- El proceso de construcción, las pruebas y la model card fueron realizados por un agente de IA (Claude Opus 5.5 de Anthropic) en una estación de trabajo doméstica, según declara el autor.
+- El repositorio contiene solo pesos, JSON y texto; no incluye código.
+- La calibración de la edición tras el redondeo NVFP4 recupera aproximadamente el 50% de la intensidad original, no el 100%; el comportamiento del modelo difiere del build en BF16 de OpenUncensored en ese margen.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/kennuardo/Qwen4-35B-A3B-Uncensored-NVIDIA-NVFP4-Strata-GGUF
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la informacion proporcionada.
+- Repositorio principal: https://huggingface.co/kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF
+- Build complementario basado en RadixArk: https://huggingface.co/kennuardo/Qwen4-35B-A3B-Uncensored-NVFP4-Strata-GGUF
+- Modelo base sin censura: https://huggingface.co/OpenUncensored/Qwen4-35B-A3B-Uncensored
+- Pesos NVFP4 de NVIDIA: https://huggingface.co/nvidia/Qwen4-35B-A3B-NVFP4
+- Modelo original de Qwen: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Conversión Strata de referencia: https://huggingface.co/strata-engine/Qwen4-35B-A3B-Strata
+- Conversión sin pérdida de NVIDIA NVFP4 a Strata: https://huggingface.co/kennuardo/Qwen4-35B-A3B-NVIDIA-NVFP4-Strata-GGUF

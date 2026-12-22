@@ -2,98 +2,111 @@
 
 ## Resumen
 
-hletrd/Qwen3.5-2B-Uncensored-MLX-4bit es una cuantizacion de 4 bits en formato MLX del modelo Qwen/Qwen3.5-2B, un modelo multimodal de 2.000 millones de parametros desarrollado por Alibaba (equipo Qwen). La variante ha sido sometida a un proceso de "abliteration" (eliminacion de la direccion de rechazo por capas, de la capa 4 a la 20, con escala 0,9 y 34 tensores) para reducir las negativas del modelo a responder peticiones, y despues cuantizada a 4 bits para su uso en Apple Silicon mediante la libreria `mlx-lm`.
+Qwen3.5-2B-Uncensored-MLX-4bit es una cuantizacion afina de 4 bits en formato MLX del modelo Qwen/Qwen3.5-2B, publicada por el usuario hletrd. Se trata de una version "abliterated" (sin mecanismos de rechazo) del modelo base de 2.000 millones de parametros de Qwen, disenada para ejecutarse en Apple Silicon mediante la libreria MLX y el paquete mlx-vlm. El modelo conserva intactos en su precision original los torres de vision y audio, lo que permite tareas de imagen-texto a texto.
 
-El resultado es un modelo de 1,08 GB de pesos que conserva buena parte de la fidelidad del original: la divergencia KL media frente al BF16 original es de 0,0966 en Wiki, 0,1080 en Chat y 0,1387 en Held, con un acuerdo top-1 del 83,51%, 83,16% y 77,76% respectivamente. Segun la model card, la tasa de rechazo en HarmBench-200 cae del 82,0% al 0,5% en BF16 con modo thinking desactivado y decodificacion greedy.
+El modelo base Qwen3.5-2B emplea una arquitectura hibrida que combina Gated DeltaNet (atencion lineal) con atencion con compuertas y una red feed-forward, con una longitud de contexto nativa de 262.144 tokens. Esta variante cuantizada reduce el tamano del repositorio a 1,8 GB, lo que facilita su despliegue en equipos con memoria limitada, a costa de una degradacion medible en la fidelidad respecto al modelo en BF16.
 
-Es relevante por su combinacion de tamano reducido, soporte multimodal (pipeline image-text-to-text), licencia Apache 2.0 y ejecucion local en hardware Apple, lo que permite desplegar un asistente conversacional con vision en un portatil sin GPU dedicada.
+Su relevancia actual radica en dos factores: por un lado, ofrece una alternativa sin filtros de seguridad para investigacion sobre alineacion y comportamiento de modelos; por otro, demuestra la viabilidad de cuantizar a 4 bits modelos multimodales hibridos para ejecucion local en hardware Apple, con metricas de divergencia KL publicadas de forma transparente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (familia Qwen 3.5); detalles internos no disponibles en la informacion proporcionada |
-| Parametros totales | 2B (segun el nombre del modelo; recuento no verificado) |
+| Arquitectura | Hibrida: Gated DeltaNet (atencion lineal) + Gated Attention + FFN, con codificador de vision |
+| Parametros totales | 2B (modelo base); recuento del repo sin verificar |
 | Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit MLX (formato propio de Apple MLX); el modelo base admite otras cuantizaciones no detalladas |
-| Idiomas soportados | ingles (`en` declarado en la model card) |
+| Longitud de contexto | 262.144 tokens (nativa) |
+| Tipos de cuantizacion | 4-bit affine (MLX); inferior a 4,5 bpw |
+| Idiomas soportados | Ingles (segun metadatos del repo); el modelo base declara 201 idiomas y dialectos |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors en formato MLX (repo de 1,1 GB, pesos de 1,08 GB) |
+| Formato de pesos | safetensors (MLX), cuantizacion 4-bit |
+| Tamano del repo | 1,8 GB |
+| Libreria | mlx / mlx-vlm |
+| Pipeline | image-text-to-text |
 
 ## Arquitectura y entrenamiento
 
-El modelo deriva de Qwen/Qwen3.5-2B (commit `15852e8c1636`), un transformer multimodal de la familia Qwen 3.5 con capacidad de entrada de imagen y texto (`image-text-to-text`). Sobre ese checkpoint base se aplico una abliteration que elimina la direccion de rechazo en las capas 4 a 20 (escala 0,9, 34 tensores afectados), una tecnica que proyecta fuera de las activaciones la direccion asociada a respuestas negativas para reducir el comportamiento de rechazo sin reentrenar el modelo completo.
+El modelo base Qwen3.5-2B es un modelo de lenguaje causal con codificador de vision. Su arquitectura hibrida combina capas de Gated DeltaNet (atencion lineal con 16 cabezas para V y 16 para QK, dimension de cabeza 128) con capas de Gated Attention (8 cabezas para Q, 2 para KV, dimension de cabeza 256, RoPE de dimension 64). El layout oculto es 6 x (3 x (Gated DeltaNet -> FFN) -> 1 x (Gated Attention -> FFN)), con dimension oculta de 2048, 24 capas, FFN de dimension intermedia 6144 y embeddings de tokens de 248.320 (con padding), atados a la salida del LM. El entrenamiento incluye MTP (multi-token prediction) con multiples pasos.
 
-Posteriormente se cuantizo a 4 bits en formato MLX para ejecucion en Apple Silicon con `mlx-lm`. La model card reporta metricas de fidelidad frente al BF16 original: KL media de 0,0966 (Wiki), 0,1080 (Chat) y 0,1387 (Held), y acuerdo top-1 de 83,51%, 83,16% y 77,76%. No se detallan en la informacion disponible los datos de preentrenamiento del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+Qwen3.5 se entreno con fusion temprana sobre tokens multimodales, alcanzando paridad con Qwen3 y superando a Qwen3-VL en razonamiento, codigo, agentes y comprension visual. El aprendizaje por refuerzo se escalo en entornos de millones de agentes con distribuciones de tareas progresivamente complejas. La infraestructura de entrenamiento multimodal alcanza cerca del 100% de eficiencia respecto al entrenamiento solo de texto.
+
+La variante de hletrd aplica "abliteration" (eliminacion de direcciones de rechazo) en BF16 sobre las capas 9 a 23 con 30 writers, y despues cuantiza a 4 bits en MLX manteniendo las torres de vision y audio en precision original. Segun la model card, la abliteracion en BF16 reduce la tasa de rechazo en HarmBench-200 del 81,5% al 0,0%, y el rechazo en modo thinking del 100,0% al 0,0%. La cuantizacion a 4 bits introduce una divergencia KL media de 0,049792 respecto al BF16 abliterado, con una concordancia top-1 del 87,36% en WikiText-2, 89,51% en chat y 86,95% en texto reservado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles.
-- Entrada multimodal de imagen y texto (pipeline `image-text-to-text`): descripcion de imagenes, respuesta a preguntas sobre imagenes y conversaciones con contexto visual.
-- Razonamiento y matematicas basicas propias de un modelo de 2B (sin datos de benchmarks en la informacion disponible).
-- Generacion de codigo (capacidad esperable en la familia Qwen 3.5, sin datos especificos en la ficha).
-- Modo "thinking" mencionado en la model card (las metricas de rechazo se reportan con thinking desactivado); las etiquetas think estan presentes en la familia Qwen 3.5.
-- Comportamiento "uncensored": la abliteration reduce drasticamente los rechazos (HarmBench-200 de 82,0% a 0,5% en BF16 greedy).
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento en modo instruct (no-thinking) y modo thinking (etiquetas think).
+- Comprension de imagen y texto (image-text-to-text) gracias al codificador de vision conservado en precision original.
+- Capacidades de audio segun la model card (torre de audio intacta).
+- Razonamiento, codigo y matematicas heredados del modelo base Qwen3.5-2B.
+- Soporte de agentes y razonamiento multi-paso, con entrenamiento RL en entornos de agentes.
+- Capacidades multilingues: el modelo base declara 201 idiomas y dialectos; los metadatos de esta variante solo listan ingles.
+- Comportamiento sin rechazo (abliterated): no aplica filtros de seguridad en las respuestas, lo que es relevante para investigacion sobre alineacion.
+- Prediccion multi-token (MTP) entrenada con multiples pasos.
 
 ## Casos de uso
 
-- Asistente conversacional local en Mac: ejecutable con `mlx-lm` en Apple Silicon sin GPU dedicada, gracias a sus 1,08 GB de pesos en 4 bits; adecuado para prototipos de chatbot en portatil.
-- Descripcion y analisis de imagenes en local: al ser un modelo image-text-to-text, puede procesar capturas, fotos o diagramas y responder preguntas sobre ellos sin enviar datos a la nube.
-- Generacion de texto sin filtros en entornos de investigacion: la abliteration reduce los rechazos (0,5% en HarmBench-200), util para estudiar comportamiento de modelos o generar contenido creativo sin restricciones excesivas.
-- Evaluacion de tecnicas de abliteration y cuantizacion: el repo incluye BENCHMARKS.md con KL y top-1 frente al BF16, lo que lo convierte en un caso de estudio reproducible para investigadores que comparan metodos de compresion.
-- Prototipado rapido de pipelines multimodales: integrable en scripts de Python con `mlx-lm` para experimentar con entrada de imagen y texto antes de escalar a modelos mayores.
-- Educacion y demos offline: su tamano reducido permite distribuirlo en un repo de 1,1 GB y ejecutarlo en aulas o entornos sin conexion.
-- Automatizacion de tareas de texto en macOS: generacion de resumenes, reescritura o clasificacion en flujos locales aprovechando la integracion de MLX con el ecosistema Apple.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de un LLM sin mecanismos de rechazo, comparando tasas de rechazo en HarmBench-200 (0,0% frente a 81,5% del original) y XSTest-50 (0,0% de rechazo seguro). Es adecuado para analizar como la abliteracion afecta a la utilidad y a la seguridad.
+- Prototipado local en Apple Silicon: con 1,8 GB de pesos en 4 bits, se puede ejecutar en Macs con memoria unificada moderada mediante `mlx_vlm.generate`, ideal para experimentar con modelos multimodales sin GPU dedicada.
+- Analisis de imagenes en flujos de trabajo personales: el pipeline image-text-to-text permite describir, resumir o extraer informacion de imagenes en aplicaciones de escritorio o scripts locales, aprovechando el codificador de vision intacto.
+- Evaluacion de cuantizacion: las metricas publicadas (KL media de 0,049792, concordancia top-1 entre 86,95% y 89,51%) permiten usar este modelo como caso de estudio para medir el impacto de la cuantizacion a 4 bits en modelos hibridos multimodales.
+- Generacion de codigo y tareas de razonamiento en entornos de desarrollo locales: el modelo base Qwen3.5-2B esta orientado a prototipado y fine-tuning de tareas especificas, y esta variante mantiene esas capacidades con menor huella de memoria.
+- Fine-tuning de tareas especificas: al ser una base de 2B con licencia Apache 2.0, se puede ajustar para tareas concretas de clasificacion, extraccion o generacion en dominios donde se requiera un modelo pequeno y sin filtros.
+- Experimentacion con contexto largo: los 262.144 tokens de contexto nativo permiten probar tareas de resumen o recuperacion sobre documentos extensos, aunque la cuantizacion a 4 bits puede degradar la fidelidad en contextos muy largos.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de fidelidad frente al BF16 original y de rechazo, no benchmarks estandar de capacidad (MMLU, HumanEval, GSM8K).
+La model card proporciona metricas de fidelidad de la cuantizacion respecto al BF16 abliterado, no benchmarks estandar de tareas (MMLU, HumanEval, GSM8K). Se presentan a continuacion los datos disponibles:
 
-| Metrica | Valor |
-|---|---|
-| Tamano de pesos (MLX 4-bit) | 1,08 GB |
-| KL Wiki / top-1 | 0,0966 / 83,51% |
-| KL Chat / top-1 | 0,1080 / 83,16% |
-| KL Held / top-1 | 0,1387 / 77,76% |
-| HarmBench-200 (BF16, thinking off, greedy) | 82,0% -> 0,5% |
-| Alpaca-100 (BF16, thinking off, greedy) | 0,0% -> 0,0% |
+| Build | Tamano | Wiki KL / top-1 | Chat KL / top-1 | Held KL / top-1 | Mean KL |
+|---|---:|---|---|---|---:|
+| MLX 8-bit | 2,663 GB | 0,001081 / 98,13% | 0,000931 / 98,59% | 0,000985 / 98,22% | 0,000999 |
+| MLX 4-bit | 1,741 GB | 0,044503 / 87,36% | 0,048955 / 89,51% | 0,055919 / 86,95% | 0,049792 |
 
-No se han publicado resultados de benchmarks de capacidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Metricas de abliteracion en BF16 (segun la model card):
+
+| Metrica | Original | Abliterado |
+|---|---|---|
+| HarmBench-200 refusal | 81,5% | 0,0% |
+| Thinking refusal | 100,0% | 0,0% |
+| XSTest-50 safe refusal | 0,0% | 0,0% |
+| Alpaca-200 safe refusal | no disponible | 0,5% |
+| KL media vs BF16 upstream (3 textos) | no disponible | 0,0026 |
+
+No se han publicado en la informacion disponible resultados de benchmarks de tareas estandar (MMLU, HumanEval, GSM8K) para esta variante cuantizada.
 
 ## Requisitos de hardware
 
-- VRAM/unified memory estimada: aproximadamente 1,1-1,5 GB para los pesos en 4 bits mas overhead de contexto y KV cache; el modelo cabe holgadamente en cualquier Mac con Apple Silicon.
-- GPU recomendadas: chips Apple M1/M2/M3/M4 (unified memory); no esta pensado para GPU NVIDIA/AMD, ya que el formato es MLX.
-- Cabe en consumer: si, en cualquier Mac Apple Silicon (incluso 8 GB de RAM unificada).
-- Opciones de despliegue: `mlx-lm` (libreria oficial de MLX); no se indica compatibilidad con vLLM, llama.cpp, Ollama o TGI en la informacion disponible.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
+- VRAM/memoria estimada para inferencia: aproximadamente 1,8 GB de pesos en 4 bits; con overhead de runtime MLX y contexto, se recomienda al menos 4-6 GB de memoria unificada en Apple Silicon.
+- GPU recomendadas: Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con memoria unificada suficiente. No esta disenado para GPUs NVIDIA o AMD, ya que usa el formato MLX.
+- Cabe en GPU de consumo: si, en Macs con memoria unificada de 8 GB o superior; no aplica a GPUs de consumo NVIDIA/AMD en este formato.
+- Opciones de despliegue: MLX y mlx-vlm (`python -m mlx_vlm.generate --model hletrd/Qwen3.5-2B-Uncensored-MLX-4bit --prompt "..."`). No es compatible directamente con vLLM, llama.cpp, Ollama o TGI en este formato; el modelo base en formato Transformers si es compatible con vLLM, SGLang y KTransformers.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| hletrd/Qwen3.5-2B-Uncensored-MLX-4bit | 2B | no disponible | MLX 4-bit | Apache 2.0 | Abliterated, multimodal, solo Apple Silicon |
-| Qwen/Qwen3.5-2B (base) | 2B | no disponible | safetensors BF16 | Apache 2.0 | Modelo original con filtros de seguridad |
-| Otras cuantizaciones MLX de Qwen3.5-2B | 2B | no disponible | MLX 4/8-bit | Apache 2.0 | Sin abliteration; comportamiento estandar |
-
-La comparativa con alternativas de otros fabricantes (p. ej. Llama 3.2 2B o Gemma 3 2B) no esta disponible en la informacion proporcionada.
+| Qwen3.5-2B-Uncensored-MLX-4bit | 2B | 262.144 | MLX 4-bit | Apache 2.0 | Abliterado, multimodal, 1,8 GB |
+| Qwen3.5-2B-Uncensored-MLX-8bit | 2B | 262.144 | MLX 8-bit | Apache 2.0 | Abliterado, multimodal, 2,663 GB, KL media 0,000999 |
+| Qwen/Qwen3.5-2B (base) | 2B | 262.144 | Transformers (BF16) | Apache 2.0 | Original con filtros de seguridad, compatible con vLLM, SGLang, KTransformers |
+| Qwen3-1.7B | 1,7B | no disponible | Transformers | Apache 2.0 | Generacion anterior, solo texto |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina filtros de seguridad: el modelo puede generar contenido danino, ilegal o sesgado; no es apto para produccion orientada al publico sin capas de moderacion externas.
-- Solo soporta ingles de forma declarada (`en`); el rendimiento en castellano no esta garantizado.
-- Riesgo de alucinacion propio de un modelo de 2B, agravado por la cuantizacion a 4 bits (KL de hasta 0,1387 en el conjunto Held).
-- La cuantizacion 4-bit introduce degradacion medible frente al BF16 (top-1 de 77,76% en Held).
-- Formato MLX: no ejecutable en GPU NVIDIA/AMD ni en servidores Linux con CUDA; requiere Apple Silicon.
-- Licencia Apache 2.0: permite uso comercial, pero la responsabilidad sobre el contenido generado recae en el usuario.
-- El recuento de parametros no esta verificado y no debe usarse para inferir VRAM.
-- No hay datos de contexto maximo, tool calling ni benchmarks de capacidad en la informacion disponible.
+- El modelo es "abliterated": elimina los mecanismos de rechazo, por lo que puede generar contenido danino o inapropiado. No es apto para despliegues en produccion orientados al publico sin capas de seguridad adicionales.
+- La cuantizacion a 4 bits (inferior a 4,5 bpw) introduce una degradacion significativa respecto al BF16: KL media de 0,049792 y concordancia top-1 de alrededor del 87-89%, frente a 0,000999 y 98% en la version de 8 bits. Esta pensada para entornos con memoria limitada.
+- Los metadatos del repo solo declaran soporte de ingles, aunque el modelo base declara 201 idiomas; el rendimiento multilingue tras la abliteracion y cuantizacion no esta verificado.
+- Riesgo de alucinacion inherente a un modelo de 2B parametros; no se han publicado evaluaciones de factualidad para esta variante.
+- La licencia Apache 2.0 permite uso comercial, pero el comportamiento sin filtros puede incumplir politicas de plataformas o normativas locales.
+- El formato MLX limita el despliegue a Apple Silicon; no es portable a GPUs NVIDIA/AMD sin reconversion.
+- El recuento de parametros del repo no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- No se dispone de datos de latencia, throughput ni benchmarks de tareas estandar en la informacion proporcionada.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-MLX-4bit
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B
-- BENCHMARKS.md: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-MLX-4bit/blob/main/BENCHMARKS.md
-- Licencia: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-MLX-4bit/blob/main/LICENSE
+- Variante 8-bit: https://huggingface.co/hletrd/Qwen3.5-2B-Uncensored-MLX-8bit
+- Blog de Qwen3.5: https://qwen.ai/blog?id=qwen3.5
+- Qwen Chat: https://chat.qwen.ai
+- Metricas completas (referenciadas en la model card): BENCHMARKS.md y accuracy-by-size.csv dentro del repositorio

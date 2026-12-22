@@ -1,92 +1,103 @@
 # orqan137/Kanana-Korean-RequestJSON-3B
 
 ## Resumen
-Kanana-Korean-RequestJSON-3B es un modelo generativo especializado en convertir peticiones en coreano a JSON estructurado con intención y slots, sin ejecutar ninguna acción. Lo publica el usuario independiente orqan137 (OR137) como derivado de kakaocorp/kanana-2-3b-instruct, el modelo instructivo de 3B de Kakao, mediante un ajuste LoRA de 54.001.664 parámetros repartidos por las 32 capas del transformer, que posteriormente se fusionan en pesos BF16 estándar. La tarea cubre 60 intenciones y 55 tipos de slot del corpus MASSIVE, preservando literalmente los valores extraídos del texto original.
 
-El modelo resuelve un problema acotado pero muy frecuente en asistentes de voz y chatbots en coreano: transformar una frase libre en una estructura semántica verificable que la aplicación pueda validar antes de decidir si actúa. Es relevante porque muchos asistentes fallan precisamente en el paso de extracción de intención y slots, y este modelo ofrece un contrato de salida explícito con métricas declaradas sobre el split de test oficial de MASSIVE 1.1 en coreano.
+Kanana-Korean-RequestJSON-3B es un modelo generativo especializado en convertir peticiones en coreano en marcos semánticos JSON con intención y slots, desarrollado por el usuario orqan137 como adaptación del modelo base kakaocorp/kanana-2-3b-instruct. El modelo no ejecuta acciones: produce una representación estructurada (`intent` + lista de `slots`) que la aplicación receptora debe validar y autorizar antes de actuar.
 
-Técnicamente es un transformer denso de la familia Qwen3 (se carga con `AutoModelForCausalLM` y pesos `Qwen3ForCausalLM`), de aproximadamente 3B parámetros, con licencia kanana-open-license y solo idioma coreano. El repositorio ocupa 12,8 GB e incluye pesos fusionados, tokenizador, CLI, definiciones de tarea y código de entrenamiento y evaluación.
+Se construyó mediante LoRA sobre las 32 capas del transformer del modelo base (54.001.664 parámetros LoRA entrenados) y posteriormente se fusionó en pesos BF16 independientes, por lo que se carga con `AutoModelForCausalLM` sin código personalizado ni adaptador separado. Trabaja sobre el conjunto de 60 intenciones y 55 tipos de slot definidos en MASSIVE 1.1 en coreano, e incorpora un parser opcional (`compact`) para peticiones sin espacios.
+
+Su relevancia radica en que cubre una tarea muy concreta (comprensión de intenciones y extracción de slots en coreano) con un modelo de 3B parámetros desplegable localmente, lo que permite integrar interfaces de voz o texto en coreano sin depender de APIs externas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso tipo Qwen3 (`Qwen3ForCausalLM`), 32 capas |
-| Parametros totales | Aproximadamente 3B (modelo base kanana-2-3b-instruct) |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (Qwen3ForCausalLM), adaptado con LoRA y fusionado en BF16 |
+| Parametros totales | 3B (según el nombre del modelo y el modelo base; recuento no verificado) |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible (pesos publicados en BF16) |
 | Idiomas soportados | Coreano (ko) |
-| Licencia | kanana-open-license (etiquetada como `other`) |
-| Formato de pesos | safetensors (BF16 fusionado) |
+| Licencia | kanana-open-license (license: other) |
+| Formato de pesos | safetensors (transformers) |
 
 ## Arquitectura y entrenamiento
-El modelo parte de kakaocorp/kanana-2-3b-instruct, un transformer denso de la familia Qwen3 con 32 capas. Sobre esa base se aplicó un ajuste LoRA de 54.001.664 parámetros en todas las capas del transformer (rango r=16, learning rate 6e-5, semilla 613), entrenado con 1.536 ejemplos del split de entrenamiento de MASSIVE ko-KR. Los adaptadores se fusionaron después en pesos BF16 independientes, de modo que el artefacto final se carga con `AutoModelForCausalLM` sin código de modelo personalizado ni adaptador separado.
 
-La tarea de entrenamiento es la generación de un frame semántico con la forma `{"intent": "...", "slots": [{"name": "...", "value": "..."}]}`, usando el conjunto de 60 intenciones y 55 tipos de slot de MASSIVE y conservando la redacción original de los valores extraídos. La plantilla de chat empleada es la original sin modo de razonamiento (no-think), y la prompt de evaluación se documenta en `tasks.py`. El repositorio incluye además un parser opcional `compact` para peticiones en coreano sin espacios, que enruta al modelo original cuando la entrada contiene espacios o la primera salida no valida; según la model card, activarlo siempre redujo los aciertos exactos de 341 a 329 sobre 504 entradas originales, mientras que el enrutado preservó los 341.
+El modelo parte de kakaocorp/kanana-2-3b-instruct, un transformer decoder-only de la familia Qwen3, y se ajusta con LoRA en las 32 capas del transformer. Según la model card, se entrenaron 54.001.664 parámetros LoRA que después se fusionaron en pesos BF16 independientes, de modo que el artefacto final es un checkpoint estándar de `Qwen3ForCausalLM` sin necesidad de cargar un adaptador aparte.
+
+El entrenamiento adicional se realizó sobre el split de entrenamiento de MASSIVE ko-KR (1.536 ejemplos), con LoRA en las capas 24 a 31, rango r=16, learning rate 6e-5 y semilla 613. La evaluación se hizo sobre el test oficial de MASSIVE 1.1 en coreano con n=512. El modelo usa la plantilla de chat original sin modo think y un prompt de evaluación específico definido en `tasks.py`. Adicionalmente, el repositorio incluye un parser `compact` para peticiones sin espacios: usa el modelo original cuando la entrada contiene espacios o cuando la primera salida no valida; según la model card, activar siempre el adaptador redujo los aciertos exactos de 341 a 329 sobre 504 entradas originales, mientras que el enrutamiento preservó los 341.
 
 ## Capacidades
-- Generación de JSON estructurado con intención y slots a partir de peticiones en coreano.
-- Cobertura de 60 intenciones y 55 tipos de slot definidos por MASSIVE.
+
+- Conversión de peticiones en coreano a JSON estructurado con `intent` y `slots`, cubriendo 60 intenciones y 55 tipos de slot de MASSIVE.
 - Preservación literal de los valores extraídos del texto de entrada.
-- Modo de salida sin razonamiento (plantilla no-think) orientado a producción.
-- Parser opcional `compact` para entradas en coreano sin espacios.
-- CLI incluido (`run.py`) que imprime `raw_output` y `parsed_output`.
-- No ejecuta acciones ni herramientas: solo produce el frame semántico para revisión.
-- No se documentan capacidades de tool calling, agentes, visión, audio ni multilingüismo fuera del coreano.
+- Generación de texto en coreano dentro del dominio de la tarea (marcos semánticos de petición).
+- Parser opcional `compact` para entradas sin espacios (coreano escrito sin separación entre palabras).
+- Inferencia local sin endpoint alojado ni clave de API, mediante CLI incluida (`run.py`).
+- No ejecuta acciones ni herramientas: solo produce la representación semántica.
+- No dispone de tool calling genérico, visión, audio ni modo de razonamiento extendido más allá de la plantilla de chat sin think.
 
 ## Casos de uso
-- Asistentes de voz en coreano: el modelo convierte una frase como una petición de alarma, calendario o clima en un JSON con intención y slots que el sistema valida antes de actuar, evitando ejecutar comandos ambiguos.
-- Automatización de calendario y recordatorios: la aplicación recibe el intent y los slots (fecha, hora, título) y decide si crea el evento tras comprobar permisos y valores.
-- Consultas de clima por voz: el frame extraído alimenta un backend meteorológico que resuelve la ubicación y la fecha antes de responder.
-- Enrutado de peticiones en chatbots de atención al cliente: el JSON generado permite clasificar la intención del usuario y dirigir la conversación al flujo adecuado.
-- Pipeline de validación previa a la ejecución: al separar la extracción semántica de la ejecución, el equipo puede auditar cada frame y registrar decisiones antes de lanzar cualquier acción.
-- Evaluación y benchmarking de NLU en coreano: el modelo sirve como referencia reproducible sobre el split de test oficial de MASSIVE 1.1 ko-KR con la métrica de exact match de intención y slots.
-- Normalización de entradas sin espacios: el parser `compact` permite procesar transcripciones de voz o mensajes rápidos donde el coreano aparece sin separación entre palabras.
+
+- Asistentes de voz en coreano: el modelo convierte transcripciones en marcos JSON de intención y slots que el backend valida antes de invocar acciones de alarma, calendario o clima.
+- Enrutamiento de peticiones en aplicaciones de domótica: la salida estructurada permite mapear la intención a un comando concreto y extraer parámetros como fecha, ciudad o tipo de alarma.
+- Preprocesado para pipelines de agentes: el JSON generado sirve como entrada a un planificador posterior que decide si la acción requiere confirmación del usuario.
+- Análisis de tráfico de usuario: clasificación masiva de peticiones en coreano por intención y slots para métricas de producto o detección de temas frecuentes.
+- Evaluación de sistemas de comprensión de lenguaje: el modelo puede usarse como referencia o baseline en tareas de slot filling e intent detection sobre MASSIVE.
+- Prototipado local sin conectividad: al ejecutarse con pesos BF16 en CPU o GPU consumer, permite desarrollar y probar interfaces en coreano en entornos aislados.
+- Normalización de entradas sin espacios: el parser `compact` facilita el tratamiento de texto coreano escrito sin separadores, habitual en mensajería.
 
 ## Benchmarks y rendimiento
 
+Datos declarados por el autor del modelo (no verificados):
+
 | Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| Request JSON | MASSIVE 1.1 Korean official test (split test, n=512) | Exact intent-and-slot frame match | 70,1076 |
+| Request JSON | MASSIVE 1.1 Korean official test (split test) | Exact intent-and-slot frame match | 70,1076 |
 
-El resultado está declarado por el autor y marcado como no verificado (`verified: false`). La métrica exige coincidencia exacta de la intención y de los nombres y valores de los slots en orden. No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado otros resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no disponible de forma explícita; con pesos BF16 de un modelo de aproximadamente 3B, el peso en memoria ronda los 6 GB, pero el autor no publica cifras de VRAM.
-- GPU recomendadas: no disponible; el repositorio incluye un lock de dependencias para CPU en Linux x86-64 con Python 3.12, lo que sugiere que la inferencia en CPU es viable para pruebas.
-- Cabe en GPU de consumo: no confirmado por el autor; por tamaño de pesos BF16 sería esperable en tarjetas con 8 GB o más, pero no hay dato publicado.
-- Opciones de despliegue: `transformers` con `AutoModelForCausalLM`, CLI `run.py` incluido y compatibilidad declarada con text-generation-inference y endpoints compatibles.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada para inferencia en BF16: aproximadamente 6-7 GB para pesos de 3B más overhead de activaciones y KV cache; el tamaño del repositorio es de 12,8 GB, lo que incluye tokenizer, código y artefactos adicionales.
+- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; RTX 4090 o RTX 3090 para inferencia single-user en BF16.
+- Cabe en GPU consumer: sí, en tarjetas con al menos 8 GB de VRAM en BF16; con cuantización a 8 o 4 bits (no publicada en el repo) cabría en GPUs de 4-6 GB.
+- Opciones de despliegue: transformers con `AutoModelForCausalLM`, CLI incluida (`run.py`), text-generation-inference (el repo está marcado como endpoints_compatible) y servidores compatibles con safetensors; no se documentan recetas para llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Kanana-Korean-RequestJSON-3B | ~3B | No disponible | 70,1076 exact match en MASSIVE 1.1 ko-KR test | kanana-open-license | Hugging Face, pesos safetensors |
-| kakaocorp/kanana-2-3b-instruct | ~3B | No disponible | No disponible | kanana-open-license | Hugging Face |
-| Otros derivados OR137 (GroundedQA, News, NLI) | ~3B | No disponible | No disponible | kanana-open-license | Hugging Face |
+| Kanana-Korean-RequestJSON-3B | 3B | No disponible | Request JSON (MASSIVE ko) | kanana-open-license | Hugging Face (repo público) |
+| kakaocorp/kanana-2-3b-instruct | 3B | No disponible | Instrucciones generales en coreano | kanana-open-license | Hugging Face |
+| Kanana-Korean-GroundedQA-3B (orqan137) | 3B | No disponible | QA con fundamento | kanana-open-license | Hugging Face |
+| Kanana-Korean-News-3B (orqan137) | 3B | No disponible | Clasificación de temas de noticias | kanana-open-license | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que la comparación de rendimiento no es posible.
+No se dispone de datos comparativos de rendimiento frente a alternativas fuera de la familia Kanana en la información proporcionada.
 
 ## Limitaciones y advertencias
-- El modelo solo cubre coreano; no se documenta soporte para otros idiomas.
-- El alcance se limita a las 60 intenciones y 55 tipos de slot de MASSIVE; peticiones fuera de ese contrato pueden producir frames inválidos o incorrectos.
+
+- El modelo solo cubre el dominio de las 60 intenciones y 55 tipos de slot de MASSIVE; peticiones fuera de ese conjunto pueden producir marcos incorrectos o inválidos.
 - Un JSON válido no implica consentimiento del usuario: la aplicación debe validar etiquetas, valores y autorización antes de ejecutar cualquier acción.
-- Riesgo de alucinación en la extracción de slots: la model card advierte explícitamente de que incluso un frame válido puede ser erróneo y debe revisarse.
-- El parser `compact` puede degradar la precisión si se activa siempre; el enrutado condicional es la opción recomendada.
-- La licencia kanana-open-license es de tipo `other`; deben revisarse sus términos antes de uso comercial.
-- El stack de dependencias para reproducir benchmarks tiene avisos de seguridad conocidos y no se considera una base endurecida para producción; se recomienda entorno aislado y no cargar repositorios, código Python, pickle o artefactos PT2 no confiables.
-- Los resultados de benchmark están declarados por el autor y no verificados de forma independiente.
-- No se documenta la longitud de contexto soportada.
+- Riesgo de alucinación en valores de slots: la model card recomienda revisar cada resultado, incluso cuando el marco pasa la validación.
+- El parser `compact` puede degradar la precisión si se activa siempre (de 341 a 329 aciertos exactos sobre 504 entradas originales en la prueba del autor).
+- El idioma soportado es únicamente coreano; no se garantiza comportamiento en otros idiomas.
+- La licencia kanana-open-license impone condiciones adicionales al uso comercial; es necesario revisar el archivo LICENSE antes de desplegar.
+- El stack de reproducción de benchmarks tiene avisos de dependencias conocidos y no está endurecido para producción; se recomienda entorno aislado y no cargar repositorios ni artefactos no confiables.
+- El recuento de parámetros no está verificado y no debe inferirse el tamaño de pesos ni la VRAM a partir de él.
+- No se documentan longitudes de contexto máximas ni cuantizaciones oficiales.
 
 ## Enlaces
+
 - Modelo en Hugging Face: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B
 - Modelo base: https://huggingface.co/kakaocorp/kanana-2-3b-instruct
-- Perfil del autor: https://huggingface.co/orqan137
-- Derivado D01 Grounded QA: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B
-- Derivado D03 News Topics: https://huggingface.co/orqan137/Kanana-Korean-News-3B
-- Derivado D04 Text Inference: https://huggingface.co/orqan137/Kanana-Korean-NLI-3B
-- README en coreano: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/README_KO.md
-- Agent skills: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/skills/README.md
 - Dataset MASSIVE: https://huggingface.co/datasets/AmazonScience/massive
+- README en coreano: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/README_KO.md
+- Skills del agente: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/skills/README.md
+- Ejemplos de salida: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/examples/outputs.json
+- Visor de ejemplos: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/examples/viewer.html
+- Seguridad: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/SECURITY.md
+- Contribución: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/CONTRIBUTING.md
+- Atribución de datos: https://huggingface.co/orqan137/Kanana-Korean-RequestJSON-3B/blob/main/DATA_ATTRIBUTION.md
+- Modelos hermanos: https://huggingface.co/orqan137/Kanana-Korean-GroundedQA-3B · https://huggingface.co/orqan137/Kanana-Korean-News-3B · https://huggingface.co/orqan137/Kanana-Korean-NLI-3B · https://huggingface.co/orqan137/Kanana-OR137-Agent-Decisions

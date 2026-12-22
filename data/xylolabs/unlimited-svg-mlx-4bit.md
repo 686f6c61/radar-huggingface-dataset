@@ -2,103 +2,102 @@
 
 ## Resumen
 
-Unlimited-SVG-MLX-4bit es una cuantizacion en 4 bits, en formato MLX, del modelo baidu/Unlimited-SVG de Baidu: un modelo multimodal de tipo image-text-to-text que recibe una imagen y genera un grafico vectorial SVG como salida. La ficha corresponde al repositorio Xylolabs/Unlimited-SVG-MLX-4bit, publicado por Xylolabs, que redistribuye los pesos convertidos para ejecucion en Apple Silicon mediante la libreria MLX y mlx-vlm.
+Unlimited-SVG-MLX-4bit es una cuantización en 4 bits para MLX del modelo baidu/Unlimited-SVG, un modelo multimodal de Baidu que convierte una imagen de entrada en un SVG estructurado y editable. El modelo original está construido sobre DeepSeek-OCR y emplea una arquitectura de mezcla de expertos (MoE) con unos 0,5B de parámetros activos por token, junto con DeepEncoder, que comprime una imagen de 2048 x 2048 en solo 1024 tokens de visión.
 
-El modelo base es un transformer con mezcla de expertos (MoE), segun las etiquetas del repositorio, con un codificador de vision y un proyector que alimentan al modelo de lenguaje. La cuantizacion es mixta: 4 bits afines (grupo 64) en los expertos enrutados, 8 bits afines (grupo 64) en atencion, expertos compartidos, primera capa densa, embeddings y cabeza de salida, y bfloat16 en el codificador de vision, el proyector, el router de expertos y las normas.
+La relevancia de esta versión concreta radica en que permite ejecutar el modelo en hardware Apple Silicon mediante la librería mlx-vlm, reduciendo el tamaño del repositorio a 2,7 GB gracias a una cuantización mixta: 4 bits afines (grupo 64) en los expertos enrutados, 8 bits en atención, expertos compartidos, primera capa densa, embeddings y cabeza de salida, y BF16 en el codificador de visión, proyector, router y normalizaciones.
 
-Su relevancia practica es que reduce el repositorio a 2,7 GB, frente a los 6,67 GB de la version BF16, manteniendo una fidelidad alta respecto al modelo sin cuantizar (KL medio de 0,0302 y 92,8 % de coincidencia top-1 en el conjunto de evaluacion del autor). Permite convertir imagenes en SVG en equipos con memoria unificada moderada, sin GPU dedicada.
+El caso de uso principal es la vectorización automática de imágenes complejas: generar SVG completos puede superar los 10.000 tokens, un régimen de contexto largo donde los modelos grandes se vuelven lentos. La combinación de un prefijo visual mínimo y un cálculo activo disperso permite sostener la generación en tiempo real más allá de esa longitud.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal con mezcla de expertos (MoE), codificador de vision y proyector |
-| Parametros totales | no disponible (el recuento de parametros del repositorio no esta verificado) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (la decodificacion se limita a 30.000 tokens en el script de referencia) |
-| Tipos de cuantizacion | 4 bits afines (grupo 64) en expertos enrutados; 8 bits afines (grupo 64) en atencion, expertos compartidos, primera capa densa, embeddings y cabeza de salida; bfloat16 en codificador de vision, proyector, router y normas |
+| Arquitectura | MoE multimodal basada en DeepSeek-OCR (DeepEncoder + mezcla de expertos) |
+| Parametros totales | no disponible (el recuento de parámetros del repo no está verificado) |
+| Parametros activos | ~0,5B por token (según el modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | 4-bit affine (grupo 64) en expertos enrutados; 8-bit affine (grupo 64) en atención, expertos compartidos, primera capa densa, embeddings y cabeza de salida; BF16 en codificador de visión, proyector, router y normas |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato MLX) |
+| Formato de pesos | safetensors (librería MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es baidu/Unlimited-SVG, de Baidu, y este repositorio es una conversion cuantizada del mismo. La arquitectura combina un codificador de vision con un modelo de lenguaje de tipo MoE: el router de expertos y las normas se mantienen en bfloat16, los expertos enrutados se cuantizan a 4 bits y el resto de componentes del lenguaje a 8 bits. El codificador de vision y el proyector se ejecutan en float32 durante la inferencia segun el script incluido.
+El modelo base baidu/Unlimited-SVG se apoya en DeepSeek-OCR y combina dos componentes. En la entrada, DeepEncoder comprime una imagen completa de 2048 x 2048 en 1024 tokens de visión, preservando detalles finos como texto pequeño, trazos finos y coordenadas espaciales exactas. En la decodificación, una arquitectura MoE activa aproximadamente 0,5B de parámetros por token, lo que reduce el coste computacional durante generaciones largas de SVG.
 
-El preprocesado del script de referencia aplana la transparencia sobre blanco, aplica la orientacion EXIF, rellena la imagen hasta una unica vista de 2048 x 2048 sobre gris (127, 127, 127) con remuestreo bicubico y sin teselas, y usa el prompt `<image> SVG:`. La decodificacion es voraz con un maximo de 30.000 tokens. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
+Esta versión de Xylolabs es una cuantización del modelo base (relación `quantized`), no un reentrenamiento. La conversión aplica precisión reducida de forma selectiva: los expertos enrutados, que concentran la mayor parte de los parámetros, se cuantizan a 4 bits, mientras que las capas más sensibles (atención, expertos compartidos, embeddings, cabeza de salida) se mantienen a 8 bits, y el codificador de visión, el proyector, el router y las normas permanecen en BF16. Los detalles de los cambios de conversión se documentan en el archivo NOTICE del repositorio.
+
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de SVG a partir de imagenes: entrada de imagen y salida de codigo vectorial SVG.
-- Procesamiento de imagen con soporte de transparencia (aplanada sobre blanco), orientacion EXIF y relleno a 2048 x 2048.
-- Generacion de codigo estructurado de hasta 30.000 tokens en la configuracion de referencia.
-- Modo conversacional y entrada image-text-to-text, segun el pipeline declarado.
-- Control de temperatura recomendado por Baidu: 0 a 0,3 para diagramas, graficos y CAD; 0,5 a 0,8 para fotografias.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Vision, audio u otras modalidades: solo vision (imagen a texto/SVG); audio no disponible.
+- Generación de SVG a partir de imágenes (pipeline image-text-to-text): una imagen entra y sale un SVG estructurado y editable.
+- Manejo de imágenes de alta resolución (2048 x 2048) comprimidas a 1024 tokens de visión, con preservación de texto pequeño, trazos finos y coordenadas espaciales.
+- Generación de secuencias largas: sostiene la generación más allá de 10.000 tokens, suficiente para SVG complejos.
+- Conversacional: el tag del repositorio indica pipeline conversacional.
+- Capacidad multimodal de visión: codificador de visión en BF16 dentro de la cuantización.
+- No se documentan en la información disponible capacidades de tool calling, agentes, razonamiento multi-paso, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Vectorizacion de logotipos e iconos: el modelo convierte una imagen raster de un icono o logotipo en un SVG editable, util para regenerar activos de marca sin redibujado manual.
-- Digitalizacion de diagramas y esquemas tecnicos: con temperatura baja (0 a 0,3), puede transformar capturas de diagramas de bloques o esquemas electricos en SVG escalable para documentacion tecnica.
-- Conversion de graficos y figuras de informes: permite pasar figuras raster de articulos o informes a SVG para reutilizarlas en publicaciones con calidad vectorial.
-- Limpieza de planos CAD y croquis: con temperatura en el rango 0 a 0,3, es adecuado para reconstruir croquis y planos sencillos como trazados vectoriales.
-- Vectorizacion de fotografias con estilo artistico: con temperatura de 0,5 a 0,8, genera interpretaciones vectoriales de fotografias, util para ilustraciones o fondos.
-- Integracion en flujos de diseno en macOS: al ejecutarse con mlx-vlm sobre Apple Silicon, puede incorporarse a scripts locales que procesen lotes de imagenes y generen SVG sin depender de servicios en la nube.
-- Prototipado de interfaces y wireframes: a partir de capturas de pantalla se pueden obtener SVG de baja fidelidad para maquetas o documentacion de producto.
+- Vectorización de logotipos e iconos: el modelo convierte una imagen raster de un logotipo en un SVG editable que puede retocarse en Illustrator, Inkscape o Figma, aprovechando la preservación de trazos finos y coordenadas del DeepEncoder.
+- Digitalización de diagramas técnicos y esquemas: al mantener texto pequeño y relaciones espaciales, es adecuado para convertir diagramas de arquitectura, esquemas de circuitos o mapas mentales en SVG escalables.
+- Recreación de ilustraciones para web: genera SVG ligeros y escalables para sitios web, reduciendo el peso frente a imágenes raster y permitiendo animación CSS posterior.
+- Conversión de gráficos de documentación técnica: transforma capturas de gráficos y tablas en SVG editables para manuales y documentación, con la ventana de contexto larga necesaria para figuras complejas.
+- Prototipado de assets en pipelines de diseño: integrado en un flujo local sobre Apple Silicon vía mlx-vlm, permite generar borradores SVG de forma automática antes de la revisión humana.
+- Extracción de estructuras vectoriales de fotografías o capturas: con temperatura recomendada de 0,6 para fotografías, puede producir representaciones SVG estilizadas de imágenes complejas para usar como base de ilustración.
+- Procesamiento por lotes en local: al caber en 2,7 GB y ejecutarse con MLX, es viable procesar carpetas de imágenes en un Mac sin depender de servicios en la nube.
 
 ## Benchmarks y rendimiento
 
-Datos publicados por el autor del repositorio (divergencia KL media respecto a MLX BF16 y coincidencia top-1 sobre los SVG de ocho imagenes reservadas, 9.066 tokens, con la imagen en contexto; el SVG de la fotografia se corta en sus primeros 4.000 tokens; la columna Valid SVG cuenta salidas voraces que cierran y se parsean como XML):
+Los datos publicados por Xylolabs comparan la cuantización con el modelo en BF16 en mlx-vlm 0.8.1 sobre ocho imágenes reservadas (9.066 tokens SVG con la imagen en contexto; la foto SVG truncada a sus primeros 4.000 tokens). La columna "SVG válido" cuenta salidas greedy que cierran `` y parsean como XML.
 
-| Cuantizacion | Tamano | KL | Top-1 | Valid SVG |
+| Cuantizacion | Tamano | KL medio | Top-1 | SVG valido |
 |---|---:|---:|---:|---:|
-| Xylolabs MLX 4-bit | 2,71 GB | 0,0302 | 92,8 % | 8/8 |
-| Xylolabs MLX 5-bit | 3,013554857 GB | 0,010589 | 95,21 % | 8/8 |
-| Xylolabs MLX 8-bit | 3,921883941 GB | 0,005305 | 96,29 % | 8/8 |
-| Xylolabs MLX BF16 | 6,67 GB | no disponible | no disponible | 7/8 |
+| Xylolabs MLX 8-bit | 3,92 GB | 0,005305 | 96,29% | 8/8 |
+| Xylolabs MLX 6-bit | 3,32 GB | 0,006358 | 95,94% | 8/8 |
+| Xylolabs MLX 5-bit | 3,01 GB | 0,010589 | 95,21% | 8/8 |
+| Xylolabs MLX 4-bit | 2,71 GB | 0,030217 | 92,76% | 8/8 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+La versión de 4 bits mantiene un 92,76% de acuerdo top-1 con BF16 y un 8/8 de SVG válidos, con una divergencia KL de 0,030217. Los datos completos de métricas y SSIM/PSNR renderizados están en BENCHMARKS.md y accuracy-by-size.csv del repositorio. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el repositorio ocupa 2,7 GB en disco; la inferencia en MLX requiere cargar los pesos cuantizados mas las activaciones del codificador de vision en float32 y una ventana de generacion de hasta 30.000 tokens, por lo que conviene disponer de al menos 6-8 GB de memoria unificada.
-- GPU recomendadas: no disponible; el formato MLX esta orientado a Apple Silicon (series M1, M2, M3 y M4).
-- Compatibilidad con GPU consumer NVIDIA: no disponible; los pesos MLX no estan pensados para CUDA y requeririan otra conversion.
-- Opciones de despliegue: mlx-vlm 0.8.1 con el script unlimited_svg_mlx.py incluido en el repositorio; vLLM, llama.cpp, Ollama y TGI no estan soportados en la informacion disponible.
-- Latencia y throughput: no disponible.
+- VRAM estimada: el repositorio ocupa 2,7 GB en disco; la inferencia en MLX requiere memoria unificada de Apple Silicon, no VRAM dedicada de GPU.
+- Hardware objetivo: Apple Silicon (MLX). No está pensado para GPU NVIDIA/AMD.
+- Cabe en equipos consumer de Apple: Mac con chip M-series con al menos 8 GB de memoria unificada; se recomienda 16 GB o más para margen durante la generación de secuencias largas.
+- Despliegue: librería mlx-vlm 0.8.1 junto con el script `unlimited_svg_mlx.py` del repositorio. No se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El modelo base afirma sostener generación en tiempo real más allá de 10.000 tokens gracias a los ~0,5B de parámetros activos, pero no se publican cifras concretas para esta cuantización.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamano | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---:|---|---|---|---|
-| Xylolabs/Unlimited-SVG-MLX-4bit | 2,71 GB | no disponible | KL 0,0302; top-1 92,8 %; 8/8 SVG validos | MIT | MLX (Apple Silicon) |
-| Xylolabs/Unlimited-SVG-MLX-8bit | 3,921883941 GB | no disponible | KL 0,005305; top-1 96,29 %; 8/8 SVG validos | MIT | MLX (Apple Silicon) |
-| Xylolabs/Unlimited-SVG-MLX-bf16 | 6,67 GB | no disponible | 7/8 SVG validos | MIT | MLX (Apple Silicon) |
-| baidu/Unlimited-SVG | no disponible | no disponible | no disponible | MIT | Modelo base original |
+| Modelo | Parametros activos | Contexto | Tamano repo | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Xylolabs/Unlimited-SVG-MLX-4bit | ~0,5B | no disponible | 2,71 GB | MIT | Hugging Face (MLX) |
+| Xylolabs/Unlimited-SVG-MLX-8bit | ~0,5B | no disponible | 3,92 GB | MIT | Hugging Face (MLX) |
+| baidu/Unlimited-SVG (BF16) | ~0,5B | no disponible | no disponible | MIT | Hugging Face, ModelScope |
 
-No se dispone de datos sobre otros modelos comparables de vectorizacion imagen-a-SVG en la informacion proporcionada.
+Las tres variantes comparten arquitectura y licencia; difieren en precisión, tamaño y fidelidad respecto a BF16 (KL de 0,030217 en 4 bits frente a 0,005305 en 8 bits). No se dispone de información sobre modelos comparables de otros autores en la misma tarea (imagen a SVG) dentro de la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion a 4 bits introduce una divergencia medible frente al modelo BF16 (KL 0,0302, top-1 92,8 %), mayor que en las variantes de 5 y 8 bits.
-- El conjunto de evaluacion es muy pequeno (ocho imagenes, 9.066 tokens), por lo que las cifras de fidelidad no son concluyentes para produccion.
-- La salida puede no ser un SVG valido: en la version BF16 se obtuvieron 7/8 SVG validos, lo que indica que la generacion voraz puede producir XML mal formado o no cerrado.
-- La decodificacion de referencia esta limitada a 30.000 tokens; imagenes complejas o fotografias pueden truncarse (en la evaluacion, el SVG de la fotografia se corta en 4.000 tokens).
-- El preprocesado de referencia rellena a 2048 x 2048 sin teselas y aplana la transparencia, lo que puede perder detalle en imagenes de relacion de aspecto extrema o con fondos transparentes.
-- Los pesos estan en formato MLX y requieren Apple Silicon y mlx-vlm 0.8.1; no son directamente utilizables en CUDA ni en otros entornos.
-- No hay informacion sobre sesgos, idiomas soportados ni limitaciones de contexto del modelo base.
-- La licencia MIT permite uso comercial, pero los cambios respecto al modelo base deben consultarse en el archivo NOTICE del repositorio.
+- Alucinación: como todo modelo generativo, puede producir SVG con elementos inexistentes en la imagen o con coordenadas imprecisas; la métrica de SVG válido (8/8) solo garantiza XML bien formado, no fidelidad visual.
+- Degradación por cuantización: la versión de 4 bits reduce el acuerdo top-1 al 92,76% frente al 96,29% de 8 bits; para máxima fidelidad conviene usar 6 u 8 bits.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas: no se especifican idiomas soportados; el prompt de ejemplo es en inglés (`<image> SVG:`).
+- Restricción de plataforma: requiere MLX y Apple Silicon; no es ejecutable en GPU NVIDIA/AMD con las herramientas documentadas.
+- Contexto: la longitud máxima de contexto no está documentada; el ejemplo de la model card trunca la foto SVG a 4.000 tokens, lo que sugiere límites prácticos en imágenes muy complejas.
+- Licencia MIT: permite uso comercial, pero debe conservarse el aviso de licencia y el NOTICE con los cambios de conversión.
+- El recuento de parámetros del repositorio no está verificado; no debe inferirse el tamaño del modelo a partir de él.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-4bit
+- Modelo en Hugging Face: https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-4bit
 - Modelo base: https://huggingface.co/baidu/Unlimited-SVG
-- Variante 8 bits: https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-8bit
-- Variante 5 bits: https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-5bit
-- Variante BF16: https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-bf16
-- Comparativa completa: https://huggingface.co/Xylolabs/Unlimited-SVG-MLX-4bit/blob/main/BENCHMARKS.md
-- Libreria MLX: https://github.com/ml-explore/mlx
-- Repositorio de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
+- Repositorio GitHub de Baidu: https://github.com/baidu/Unlimited-SVG
+- Blog del proyecto: https://Unlimited-SVG.github.io
+- ModelScope: https://modelscope.cn/models/baidu/Unlimited-SVG
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/akhaliq/Unlimited-SVG-ZeroGPU
+- Guía de ejecución en Model Zoo: https://modelzoo.xylolabs.com/m/unlimited-svg-mlx-4bit/
+- Librería mlx-vlm: https://github.com/Neywa-Labs/mlx-vlm
+- Repositorio de conversión de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq

@@ -2,99 +2,101 @@
 
 ## Resumen
 
-Nemotron-3.5-Bolt-E4B es un modelo multimodal (texto, visión y audio) de la familia Nemotron desarrollada por NVIDIA. Esta ficha concreta corresponde a la exportación GGUF publicada por el usuario arvedo, que convierte los pesos NVFP4 del modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` a un formato compatible con `llama.cpp` para pruebas locales en escritorio y CPU sin necesidad de Linux ni vLLM. La arquitectura es de tipo transformer con mezcla de expertos (MoE), con aproximadamente 7.518 millones de parámetros totales y una ventana de contexto de 128k tokens.
+`arvedo/NVIDIA-Nemotron-3.5-Bolt-E4B-NVFP4-GGUF` es una exportación comunitaria en formato GGUF del modelo `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`, cuantizada en NVFP4 (formato de punto flotante de 4 bits de NVIDIA, tipo `E2M1`) con tablas de embeddings por capa (PLE) en Q8_0 o IQ4_NL. La publica el usuario arvedo y está pensada para ejecutar el modelo en local con `llama.cpp` (escritorio, móvil o CPU) sin depender de Linux ni de vLLM, con variantes de 6,06 GB (escritorio) y 4,65 GB (móvil/baja RAM), más un proyector multimodal (`mmproj`) de 557 MB para visión y audio.
 
-El interés de esta publicación reside en que permite ejecutar los pesos NVFP4 nativos (tipo `GGML_TYPE_NVFP4` / `E2M1`) en `llama.cpp` mediante tablas de búsqueda software, además de incluir proyectores multimodales para visión y audio y modelos borrador DFlash para decodificación especulativa. Conviene subrayar que, según la propia model card, esta edición GGUF no ofrece mejoras de velocidad frente a un `Q4_K_M` estándar en `llama.cpp`, ya que no aprovecha los Tensor Cores FP4 nativos de Blackwell; para máximo rendimiento en GPU Blackwell/Rubin se recomiendan las ediciones vLLM del mismo autor.
+El modelo base es multimodal (image-text-to-text, con visión y audio), tiene 7.518.069.878 parámetros según los metadatos del Hub y una ventana de contexto nativa de 131.072 tokens. El repositorio incluye además modelos borrador DFlash para decodificación especulativa, que el autor cifra en una aceleración del 50 % sin pérdida de precisión por muestreo de rechazo.
 
-La licencia es OpenMDW 1.1, orientada a pesos abiertos, y los idiomas declarados incluyen inglés, alemán, francés, español, italiano y japonés, aunque el campo `language` del repo solo lista inglés.
+La relevancia de esta ficha es doble: por un lado, permite probar un modelo multimodal de NVIDIA en hardware de consumo; por otro, conviene advertir de que `llama.cpp` emula `GGML_TYPE_NVFP4` mediante tablas de búsqueda en software durante la decodificación por lotes, en lugar de usar los Tensor Cores FP4 nativos de Blackwell, por lo que este GGUF no es más rápido que un `Q4_K_M` estándar en `llama.cpp`. Para rendimiento máximo en GPU Blackwell/Rubin hay que usar las ediciones vLLM del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) |
-| Parametros totales | 7.518.069.878 |
-| Parametros activos | no disponible |
-| Longitud de contexto | 128k tokens (calibrado a 128k segun model card) |
-| Tipos de cuantizacion | NVFP4 (E2M1), Q8_0 (tabla PLE y mmproj), BF16 (mmproj y borrador DFlash) |
-| Idiomas soportados | en, de, fr, es, it, ja (segun tags; campo language del repo: en) |
-| Licencia | OpenMDW 1.1 (`license: other`) |
-| Formato de pesos | GGUF (modelo principal NVFP4, proyectores Q8_0/BF16, borradores DFlash Q8_0/BF16) |
+| Arquitectura | Transformer multimodal (image-text-to-text) con proyector de visión y audio; detalles internos de capas y atención no disponibles |
+| Parametros totales | 7.518.069.878 (metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | 131.072 tokens (contexto nativo, según la model card) |
+| Tipos de cuantizacion | NVFP4 (`GGML_TYPE_NVFP4` / `E2M1`) con PLE en `Q8_0` (escritorio) o `IQ4_NL` (móvil); proyector multimodal en `Q8_0` o `BF16`; borradores DFlash en `Q8_0` o `BF16` |
+| Idiomas soportados | Inglés, alemán, francés, español, italiano y japonés (según la model card; el campo `language` del Hub solo lista inglés) |
+| Licencia | OpenMDW 1.1 (`openmdw-1.1`, etiquetada como `other` en el Hub) |
+| Formato de pesos | GGUF (`llama.cpp`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer con mezcla de expertos (MoE) de la familia Nemotron, con aproximadamente 7.500 millones de parámetros totales. La model card no detalla el número de parámetros activos por token, la composición del dataset de entrenamiento, el número de tokens vistos ni si hubo fases de RLHF o DPO; estos datos deben consultarse en la ficha del modelo base `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`. La denominación "E4B" y la referencia a "gemma4" en los tags sugieren una arquitectura inspirada en diseños recientes con tablas de embedding por capa (PLE, Per-Layer Embedding), que en esta exportación se almacenan en Q8_0.
+La model card no detalla la arquitectura interna del modelo base (número de capas, tipo de atención, composición del dataset ni si hubo RLHF o DPO), por lo que esos datos figuran como no disponibles. Lo que sí se documenta es el pipeline multimodal: los tokens visuales y de audio se codifican únicamente durante el prefill del prompt mediante el proyector multimodal (`mmproj`), y la decodificación autorregresiva posterior es puramente textual sobre un vocabulario de 262.000 tokens.
 
-La innovación técnica más destacable de esta publicación es la exportación a GGUF con tipo nativo `GGML_TYPE_NVFP4` (formato E2M1), que `llama.cpp` emula por software mediante tablas de búsqueda durante la decodificación por lotes. Incluye además proyectores multimodales separados para visión y audio, y modelos borrador DFlash para decodificación especulativa: los tokens visuales y de audio se codifican solo en la fase de prefill, mientras que la decodificación autorregresiva opera sobre el vocabulario de 262k tokens, lo que permite acelerar la generación en torno a un 50% con muestreo de rechazo que, según el autor, garantiza cero pérdida de precisión.
+La innovación técnica destacable de esta exportación es el uso de NVFP4 con tablas PLE (Per-Layer Embedding) separadas, lo que permite una variante móvil de 4,65 GB manteniendo las tablas PLE en flash mediante `mmap` perezoso (`-lm mmap -lzm on`). Además se incluyen modelos borrador DFlash que operan sobre los estados ocultos del modelo de lenguaje para decodificación especulativa, con muestreo de rechazo que garantiza, según el autor, un 0,00 % de pérdida de precisión. La versión v2 de esta exportación se presenta como una mejora sobre la v1 archivada: +1,15 puntos porcentuales en 18 suites compartidas, +5,90 pp en seguimiento de instrucciones en alemán, +5,62 pp en MathArena y +3,50 pp en contexto largo de 128K, reteniendo el 99,01 % del modelo BF16 original en 16 suites compartidas.
 
 ## Capacidades
 
-- Generación de texto conversacional y razonamiento multi-turno.
-- Comprensión de imágenes (pipeline image-text-to-text) mediante proyector multimodal.
-- Comprensión de audio mediante proyector multimodal.
-- Capacidades multilingües declaradas en inglés, alemán, francés, español, italiano y japonés.
-- Decodificación especulativa con modelos borrador DFlash (Q8_0 y BF16).
-- Ejecución local en `llama.cpp` (`llama-cli` / `llama-server`) en escritorio, CPU o GPU consumer.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Modo thinking explícito: no disponible en la información proporcionada.
+- Generación de texto conversacional y razonamiento, con soporte de contexto largo de hasta 131.072 tokens.
+- Procesamiento multimodal: visión (image-text-to-text) y audio, mediante el proyector `mmproj` incluido en el repositorio.
+- Capacidades multilingües en inglés, alemán, francés, español, italiano y japonés, con mejoras específicas en seguimiento de instrucciones en alemán según los benchmarks del autor.
+- Razonamiento matemático y de código, con mejoras declaradas en MathArena y en tareas de programación respecto a la v1.
+- Decodificación especulativa mediante los modelos borrador DFlash incluidos (`Q8_0` de 399 MB o `BF16` de 737 MB).
+- Compatibilidad con endpoints y flujo conversacional (tags `endpoints_compatible` y `conversational` en el Hub).
+- Soporte de tool calling y de agentes multi-paso: no disponible explícitamente en la información proporcionada.
 
 ## Casos de uso
 
-- Pruebas locales de pesos NVFP4 sin Linux ni vLLM: un desarrollador puede descargar el GGUF de 6,11 GB y el proyector Q8_0 de 532 MB y ejecutar el modelo en `llama-server` para validar el comportamiento de los pesos cuantizados antes de desplegar la edición vLLM en producción.
-- Asistente multimodal de escritorio: con el proyector de visión y audio, el modelo puede responder preguntas sobre imágenes y grabaciones en una aplicación de escritorio, aprovechando la ventana de 128k tokens para conversaciones largas con contexto acumulado.
-- Prototipado de pipelines image-text-to-text: investigadores que necesiten evaluar la calidad de un modelo multimodal de ~7.500 millones de parámetros en local pueden usar esta exportación como referencia de fidelidad frente a la versión BF16.
-- Generación de texto asistida por decodificación especulativa: integrando el borrador DFlash Q8_0 de 381 MB, se puede acelerar la generación en torno a un 50% en `llama.cpp` para tareas de chat o resumen donde la latencia importa.
-- Evaluación comparativa de cuantizaciones: al existir variantes NVFP4, Q8_0 y BF16 en el mismo repo, es posible medir el impacto de la cuantización en calidad y velocidad sobre el mismo modelo base.
-- Despliegue en entornos sin GPU dedicada: al funcionar en CPU mediante `llama.cpp`, el modelo puede ejecutarse en servidores sin acelerador para tareas de procesamiento por lotes no críticas en latencia.
-- Investigación sobre formatos FP4: desarrolladores interesados en el formato E2M1 y su emulación software pueden usar este repo como caso de estudio reproducible.
+- Asistente multimodal local en escritorio: con la variante de 6,06 GB y el `mmproj-Q8_0` de 557 MB se puede montar un asistente que responde preguntas sobre imágenes y audio sin salir del equipo, usando `llama-server` como backend compatible con API de chat.
+- Despliegue en dispositivos móviles o equipos de baja RAM: la edición `Mobile-IQ4NL-PLE` de 4,65 GB, con las tablas PLE en flash mediante mmap perezoso, permite ejecutar el modelo en portátiles con poca memoria o en entornos embebidos donde no cabría una cuantización estándar de 8 bits.
+- Análisis de documentos con contexto largo: la ventana nativa de 131.072 tokens permite resumir o extraer información de documentos extensos, contratos o informes técnicos en una sola pasada sin troceado agresivo.
+- Atención al cliente multilingüe: el soporte declarado de seis idiomas (incluido español) y el formato conversacional lo hacen adecuado para prototipos de chat de soporte en varios idiomas, con la salvedad de que el campo `language` del Hub solo lista inglés.
+- Aceleración de inferencia en producción local: los borradores DFlash incluidos permiten activar decodificación especulativa en `llama.cpp` con una mejora declarada del 50 % en velocidad de generación y sin pérdida de precisión por muestreo de rechazo.
+- Evaluación y benchmarking de cuantizaciones NVFP4: el repositorio sirve como referencia para comparar el comportamiento de `GGML_TYPE_NVFP4` emulado por software frente a `Q4_K_M` en `llama.cpp`, y frente a las ediciones vLLM con Tensor Cores FP4 nativos.
+- Prototipado de pipelines de visión y audio en CPU: al no requerir Linux ni vLLM, es una opción práctica para desarrolladores que quieran validar un flujo multimodal en un entorno Windows o macOS antes de migrar a la edición vLLM.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una sección de benchmarks titulada "GGUF Speed & Concurrency Scaling (RTX 5090 Blackwell, llama.cpp)", pero el contenido de la tabla está truncado en la información proporcionada y no permite extraer cifras concretas de MMLU, HumanEval, GSM8K ni de throughput. El único dato numérico explícito es la aceleración de aproximadamente un 50% con decodificación especulativa DFlash y cero pérdida de precisión declarada por el autor.
+La model card proporciona únicamente comparativas relativas entre versiones, no resultados absolutos por benchmark:
 
-No se han publicado resultados de benchmarks completos en la información disponible.
+| Comparativa | Resultado |
+|---|---|
+| v2 frente a v1 (18 suites compartidas) | +1,15 pp |
+| v2 frente a v1 en seguimiento de instrucciones en alemán | +5,90 pp |
+| v2 frente a v1 en MathArena | +5,62 pp |
+| v2 frente a v1 en contexto largo de 128K | +3,50 pp |
+| v2 frente al modelo BF16 original (16 suites compartidas) | 99,01 % retenido |
+| Aceleración con decodificación especulativa DFlash | +50 % de velocidad, 0,00 % de pérdida de precisión (según el autor) |
+
+No se han publicado resultados absolutos de benchmarks (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- Modelo principal NVFP4: 6,11 GB en disco.
-- Proyector multimodal recomendado Q8_0: 532 MB; alternativa BF16: 946 MB.
-- Borrador DFlash recomendado Q8_0: 381 MB; alternativa BF16: 703 MB.
-- VRAM estimada para inferencia: aproximadamente 7 GB sumando modelo principal y proyector Q8_0, más overhead de contexto KV; no se especifica cifra oficial de VRAM para la edición GGUF.
-- La edición vLLM LowMemory del mismo autor requiere 4,65 GiB de VRAM y está recomendada para GPU de 6 GB o más; la edición vLLM Standard requiere 5,20 GiB.
-- GPU recomendadas: RTX 5090 (Blackwell) según los benchmarks del autor; compatible con CPU y GPU consumer en general mediante `llama.cpp`.
-- Cabe en GPU consumer de gama media-alta con al menos 8 GB de VRAM para la edición GGUF; para máximo rendimiento FP4 nativo se requiere Blackwell o Rubin con vLLM.
-- Opciones de despliegue: `llama.cpp` (`llama-cli`, `llama-server`) para esta edición; vLLM para las ediciones safetensors NVFP4 del mismo autor.
-- Latencia y throughput: no disponibles en cifras concretas; el autor advierte que esta edición GGUF no es más rápida que un `Q4_K_M` estándar en `llama.cpp`.
+- VRAM estimada para inferencia: aproximadamente 6,06 GB para la variante de escritorio y 4,65 GB para la variante móvil, más 557 MB del proyector multimodal `Q8_0` (992 MB en `BF16`) y, opcionalmente, 399 MB del borrador DFlash `Q8_0` (737 MB en `BF16`).
+- GPU recomendadas: el autor menciona explícitamente Blackwell y Rubin (etiquetas `blackwell`, `rubin`, `rtx5090`), pero advierte de que en `llama.cpp` el NVFP4 se emula por software, por lo que las ventajas de los Tensor Cores FP4 solo se aprovechan en las ediciones vLLM.
+- Cabe en GPU de consumo: sí, con la variante de escritorio de 6,06 GB en tarjetas de 8 GB o más; la variante móvil de 4,65 GB está pensada para equipos de 6–8 GB o con poca RAM. El autor recomienda la edición vLLM LowMemory (4,73 GiB) para GPU de 6–8 GB.
+- Opciones de despliegue: `llama.cpp` (`llama-cli` y `llama-server`) para esta edición GGUF; vLLM para las ediciones safetensors del mismo autor (`arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio`, con revisiones `low-memory` y estándar).
+- Latencia y throughput estimados: no disponibles de forma absoluta; solo se indica la mejora relativa del 50 % con decodificación especulativa DFlash y que el NVFP4 emulado no supera en velocidad a un `Q4_K_M` estándar en `llama.cpp`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Despliegue |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| Nemotron-3.5-Bolt-E4B (esta edicion GGUF) | ~7.500 M | 128k | Vision y audio | OpenMDW 1.1 | llama.cpp, CPU/GPU |
-| Nemotron-3.5-Bolt-E4B NVFP4 vLLM Standard | ~7.500 M | 128k | Vision y audio | OpenMDW 1.1 | vLLM, Blackwell/Rubin |
-| Nemotron-3.5-Bolt-E4B NVFP4 vLLM LowMemory | ~7.500 M | 128k | Vision y audio | OpenMDW 1.1 | vLLM, GPU 6 GB+ |
-| Modelo base BF16 (`nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16`) | ~7.500 M | 128k | Vision y audio | OpenMDW 1.1 | BF16, mayor VRAM |
+| Este modelo (Nemotron-3.5-Bolt-E4B-NVFP4 GGUF) | 7.518.069.878 | 131.072 | GGUF (NVFP4 + PLE Q8_0/IQ4_NL) | OpenMDW 1.1 | Multimodal (visión y audio), borradores DFlash incluidos |
+| `nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16` | No disponible | No disponible | Safetensors BF16 | No disponible | Modelo base sin cuantizar; referencia de precisión |
+| `arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio` (vLLM) | No disponible | No disponible | Safetensors NVFP4 | No disponible | Edición vLLM con Tensor Cores FP4 nativos; 5,92 GiB estándar y 4,73 GiB LowMemory |
+| Cuantización `Q4_K_M` estándar en `llama.cpp` | No disponible | No disponible | GGUF | No disponible | El autor indica que rinde más rápido que este NVFP4 emulado en `llama.cpp` |
 
-No se dispone de datos de benchmarks comparativos con modelos de otras familias en la información proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar con modelos de otros fabricantes de la misma categoría (mismo tamaño o misma tarea multimodal).
 
 ## Limitaciones y advertencias
 
-- Esta edición GGUF no aprovecha los Tensor Cores FP4 nativos de Blackwell: `llama.cpp` emula NVFP4 por software, por lo que no ofrece mejora de velocidad frente a un `Q4_K_M` estándar.
-- Para máximo rendimiento en GPU Blackwell/Rubin se deben usar las ediciones vLLM del mismo autor, no esta exportación.
-- El campo `language` del repo solo declara inglés, aunque los tags listan seis idiomas; la calidad real en español, alemán, francés, italiano y japonés no está verificada en la información disponible.
-- No se detallan sesgos conocidos, tasas de alucinación ni evaluación de seguridad en la model card.
-- La licencia OpenMDW 1.1 debe revisarse antes de uso comercial; el repo la marca como `license: other`.
-- Los benchmarks de velocidad están truncados en la información disponible y no permiten validar las cifras de throughput.
-- El repositorio tiene 0 likes y 1.982 descargas, lo que sugiere una adopción limitada y poca validación comunitaria.
-- El modelo base es de NVIDIA, pero esta exportación GGUF es de un tercero (arvedo); la responsabilidad sobre la fidelidad de la cuantización recae en el publicador.
-- El tamaño del repo (23 GB) incluye todas las variantes; descargar solo los archivos necesarios para evitar consumo innecesario de disco.
+- El NVFP4 en `llama.cpp` se emula mediante tablas de búsqueda en software durante la decodificación por lotes, no con Tensor Cores FP4 nativos; por tanto, esta edición no ofrece mejora de velocidad frente a un `Q4_K_M` estándar en `llama.cpp`. Para rendimiento máximo en Blackwell/Rubin hay que usar las ediciones vLLM.
+- La model card no documenta sesgos conocidos, tasas de alucinación ni limitaciones específicas de contexto o idioma más allá de la lista de idiomas.
+- El campo `language` del Hub solo lista inglés, mientras que la model card declara seis idiomas (inglés, alemán, francés, español, italiano y japonés); conviene validar el comportamiento en español antes de usarlo en producción.
+- La licencia OpenMDW 1.1 está etiquetada como `other` en el Hub; no se detallan en la información disponible las restricciones concretas para uso comercial, por lo que hay que revisar el texto de la licencia enlazado en la model card.
+- El repositorio ocupa 33,7 GB e incluye múltiples artefactos (variantes de escritorio y móvil, proyectores y borradores); hay que descargar solo los ficheros necesarios.
+- Los archivos v1 están archivados en la rama `v1-gen1-legacy`; mezclar artefactos de v1 y v2 puede provocar incompatibilidades.
+- El modelo es una cuantización comunitaria (autor arvedo) y no una publicación oficial de NVIDIA; la reproducibilidad de los benchmarks relativos declarados depende del autor.
+- La decodificación especulativa con DFlash requiere cargar un modelo borrador adicional, lo que incrementa el consumo de memoria y la complejidad del despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/arvedo/NVIDIA-Nemotron-3.5-Bolt-E4B-NVFP4-GGUF
-- Modelo base BF16: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Edición vLLM Standard: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio
-- Edición vLLM LowMemory: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio/tree/low-memory
+- Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
+- Edición vLLM del mismo autor: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio
+- Rama v1 legacy: https://huggingface.co/arvedo/Nemotron-3.5-Bolt-E4B-NVFP4-VisionAudio-GGUF/tree/v1-gen1-legacy
 - Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Patrocinador cDemy: https://cdemy.de/
+- Patrocinador mencionado en la model card: https://cdemy.de/

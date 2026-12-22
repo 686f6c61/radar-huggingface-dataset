@@ -2,47 +2,51 @@
 
 ## Resumen
 
-Bathory-4-35B-A3B-i1-GGUF es una colección de cuantizaciones en formato GGUF del modelo Bathory-4-35B-A3B, generada por el usuario mradermacher mediante cuantización con imatrix (importance matrix). El modelo base, publicado por Nabbers1999, emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 35 mil millones de parámetros totales y unos 3 mil millones de parámetros activos por token, según indica su nomenclatura A3B.
+Bathory-4-35B-A3B-i1-GGUF es la coleccion de cuantizaciones GGUF con calibracion imatrix generada por mradermacher a partir del modelo base Nabbers1999/Bathory-4-35B-A3B, un modelo de lenguaje de tipo MoE (mixture of experts) con capacidad vision-language y etiquetas de "uncensored" y "abliterated". El modelo base deriva de la familia Qwen4-35B-A3B, segun la licencia referenciada en la model card, y esta orientado a conversacion en ingles.
 
-El propósito de esta publicación es ofrecer versiones cuantizadas del modelo en múltiples niveles de compresión (desde Q2_K hasta Q6_K, además de variantes IQ), lo que permite ejecutar el modelo en hardware con recursos limitados usando llama.cpp y herramientas compatibles con GGUF. La cuantización con imatrix busca preservar mejor la calidad del modelo al reducir la precisión de los pesos.
+El repositorio empaqueta 26 variantes GGUF en un rango de 20,1 GB (i1-IQ1_S) a 51,8 GB (i1-Q6_K), lo que permite desplegar un modelo de aproximadamente 56.400 millones de parametros totales en hardware de consumo mediante cuantizacion agresiva. La arquitectura MoE con ~3.000 millones de parametros activos (indicado por el sufijo A3B) reduce el coste computacional por token, y los ficheros imatrix mejoran la calidad de las cuantizaciones de baja precision.
 
-La relevancia de esta ficha es limitada por la escasez de información disponible: la model card del repositorio únicamente documenta los parámetros de cuantización y el modelo de origen, sin detalles sobre entrenamiento, licencia, idiomas o capacidades.
+Es relevante para desarrolladores que necesitan ejecutar un modelo grande con capacidades multimodales y sin filtros de seguridad en entornos locales, usando llama.cpp u Ollama, aunque con las advertencias propias de un modelo abliterated y de cuantizaciones por debajo de Q4.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), segun la nomenclatura A3B del nombre del modelo |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B |
-| Parametros activos | Aproximadamente 3B (segun nomenclatura A3B; no confirmado en documentacion) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (cuantizaciones con imatrix) |
+| Arquitectura | MoE transformer, vision-language (segundo los tags del repositorio) |
+| Parametros totales | 56.376.690.560 (segun metadatos del Hub) |
+| Parametros activos | ~3.000 millones (inferido del sufijo A3B; no confirmado en la model card) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_1, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K (todas con prefijo i1, calibradas con imatrix) |
+| Idiomas soportados | ingles (segun campo language de la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones); el modelo base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo base Bathory-4-35B-A3B utiliza una arquitectura de mezcla de expertos (MoE), inferida de la nomenclatura A3B (aproximadamente 3 mil millones de parametros activos) y del total de parametros reportado en los metadatos del Hub (56.376.690.560). No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni sobre si se aplicaron tecnicas de RLHF, DPO u otras fases de alineacion.
+El modelo base emplea una arquitectura de mezcla de expertos (MoE) con aproximadamente 56.400 millones de parametros totales y unos 3.000 millones activos por token, lo que explica el sufijo "35B-A3B" del nombre. Los tags del repositorio indican que es un modelo vision-language, es decir, acepta entradas de imagen ademas de texto; los ficheros mmproj necesarios para la parte visual se distribuyen en el repositorio estatico de cuantizaciones (mradermacher/Bathory-4-35B-A3B-GGUF), no en este repositorio i1.
 
-La contribucion tecnica de este repositorio concreto es la cuantizacion con matriz de importancia (imatrix), que permite generar versiones de baja precision (hasta IQ1_S e IQ2_XXS) con perdida de calidad reducida frente a cuantizaciones estandar. El repositorio incluye 24 variantes de cuantizacion en un espacio total de 26,0 GB.
+No hay informacion disponible sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplico RLHF, DPO u otras tecnicas de alineamiento en el modelo base. Los tags "uncensored" y "abliterated" sugieren que se aplico una tecnica de abliteration (eliminacion de direcciones de rechazo en los pesos) sobre un modelo Qwen4-35B-A3B, pero la model card no detalla el procedimiento. Las cuantizaciones i1 de mradermacher usan un fichero imatrix generado con datos de calibracion para reducir la perdida de calidad en precisiones bajas.
 
 ## Capacidades
 
-- Generacion de texto conversacional (el tag "conversational" aparece en los metadatos del Hub).
-- Compatibilidad con endpoints de inferencia (tag "endpoints_compatible").
-- Capacidades de razonamiento, codigo, matematicas, vision, tool calling o agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles.
+- Capacidades multimodales de vision-language (requiere fichero mmproj del repositorio estatico).
+- Razonamiento y generacion de codigo: no confirmado explicitamente, pero esperable en la familia Qwen4.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles segun la model card.
+- Comportamiento sin filtros de rechazo ("uncensored" / "abliterated"): el modelo no aplica las negativas tipicas de modelos alineados, lo que puede ser util en investigacion y problematico en produccion.
+- Etiquetas think: no se mencionan en la model card.
 
 ## Casos de uso
 
-- Despliegue local en equipos de consumo: las variantes Q4_K_M o Q5_K_M permiten ejecutar un modelo MoE de gran tamano total en GPUs consumer con 16-24 GB de VRAM mediante llama.cpp, aprovechando que solo se activan aproximadamente 3B parametros por token.
-- Servidores de inferencia con recursos limitados: las variantes IQ3 o Q4 permiten servir el modelo en entornos con VRAM restringida usando llama.cpp u Ollama, con un equilibrio entre calidad y huella de memoria.
-- Experimentacion e investigacion: las multiples cuantizaciones disponibles permiten comparar el impacto de la precision en la calidad de salida, util para estudiar tecnicas de cuantizacion con imatrix.
-- Integracion en aplicaciones conversacionales: el tag "conversational" sugiere uso en chatbots y asistentes, siempre que se valide previamente la calidad de las respuestas del modelo base.
-- Prototipado rapido en estaciones de trabajo: el formato GGUF es compatible con herramientas como llama.cpp, Ollama y LM Studio, lo que facilita pruebas sin infraestructura de servidor.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes que permiten medir latencia, throughput y calidad en distintos niveles de compresion para elegir la optima segun el hardware disponible.
+- Asistente conversacional local sin filtros: el modelo puede gestionar dialogos multi-turno en ingles con una arquitectura MoE que reduce el coste por token, adecuado para entornos donde se requiere control total del modelo y no se desea moderacion por defecto.
+- Investigacion sobre abliteration y seguridad: util para estudiar el efecto de eliminar direcciones de rechazo en modelos MoE, comparando comportamiento con el modelo base Qwen4-35B-A3B.
+- Analisis de imagenes en local: gracias a la capacidad vision-language y a las cuantizaciones Q4_K_M (36,7 GB) o inferiores, se puede desplegar en una estacion con una o dos GPUs consumer para tareas de descripcion de imagenes o extraccion de informacion visual.
+- Prototipado rapido con llama.cpp: las variantes IQ2/IQ3 (22-31 GB) permiten probar el modelo en una RTX 4090 (24 GB) o en un Mac con memoria unificada, aunque con perdida de calidad notable.
+- Generacion de texto creativo sin censura: para escritura de ficcion o contenido que otros modelos alineados rechazan, en aplicaciones donde el operador asume la responsabilidad del contenido.
+- Evaluacion comparativa de cuantizaciones: el repositorio incluye 26 variantes con distintos tamanos, lo que permite medir el impacto de la cuantizacion en perplejidad y calidad de forma empirica.
+- Despliegue en servidores con endpoints compatibles: el tag endpoints_compatible indica que puede servirse a traves de APIs compatibles con OpenAI mediante llama.cpp server u Ollama.
 
 ## Benchmarks y rendimiento
 
@@ -50,26 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano del repositorio (26,0 GB para 24 cuantizaciones) y en el total de parametros (56,4B), las variantes Q4_K_M o Q5_K_M requeririan del orden de 20-35 GB de memoria, aunque al ser un modelo MoE con aproximadamente 3B parametros activos el consumo real puede ser menor; debe verificarse experimentalmente.
-- GPU recomendadas: no disponible. Por el tamano del modelo, GPUs con 24 GB o mas de VRAM (RTX 4090, A6000, A100, H100) serian las candidatas para las cuantizaciones de mayor calidad.
-- Cabe en GPU consumer: posiblemente en RTX 3090/4090 (24 GB) con cuantizaciones Q4 o inferiores, sujeto a verificacion.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el tag "endpoints_compatible" sugiere compatibilidad con endpoints de inferencia.
+- VRAM estimada para inferencia: entre 20 GB (i1-IQ1_S) y 52 GB (i1-Q6_K) solo para los pesos; hay que anadir overhead de contexto KV, que depende de la longitud de contexto (no disponible).
+- GPU recomendadas: A100 80 GB o H100 para las variantes Q5/Q6; A100 40 GB o dos RTX 4090 para Q4_K_M; RTX 4090 24 GB solo para IQ2/IQ3 con contexto corto.
+- Cabe en consumer GPU: si, en RTX 4090 (24 GB) con cuantizaciones IQ2/IQ3 (22-31 GB, algunas ligeramente por encima de 24 GB y requeririan offload parcial). En GPUs de 16 GB no cabe ninguna variante completa.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; los ficheros mmproj para vision estan en el repositorio estatico.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. No se dispone de informacion suficiente sobre el modelo base ni sobre alternativas comparables en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Bathory-4-35B-A3B-i1-GGUF | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | GGUF (i1) | Abliterated, vision-language, solo ingles |
+| Nabbers1999/Bathory-4-35B-A3B | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | safetensors | Modelo base del que derivan estas cuantizaciones |
+| mradermacher/Bathory-4-35B-A3B-GGUF | 56,4B totales / ~3B activos | no disponible | Apache 2.0 | GGUF (estaticas) | Cuantizaciones estaticas y ficheros mmproj |
+| Qwen/Qwen4-35B-A3B | ~35B (referencia de licencia) | no disponible | Apache 2.0 | safetensors | Modelo de referencia citado en la licencia |
+
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas.
 
 ## Limitaciones y advertencias
 
-- La licencia no esta disponible, por lo que no se puede confirmar si se permite uso comercial; debe consultarse el repositorio del modelo base (Nabbers1999/Bathory-4-35B-A3B) antes de cualquier uso en produccion.
-- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ2_XXS, IQ2_S) pueden degradar significativamente la calidad de las respuestas; se recomienda validar antes de usar en produccion.
-- El modelo base no incluye documentacion publica en este repositorio; la ficha se basa unicamente en metadatos del Hub y en la model card de la cuantizacion.
-- No se han publicado benchmarks que permitan evaluar el rendimiento real del modelo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
+- Modelo abliterated y uncensored: no aplica rechazos de seguridad, lo que puede generar contenido inapropiado o danino; no es adecuado para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion: no se han publicado evaluaciones; los modelos abliterated suelen degradar ligeramente su calidad general respecto al modelo original.
+- Idiomas: solo ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Contexto: la longitud de contexto no esta documentada en la informacion disponible.
+- Cuantizaciones de baja precision (IQ1, IQ2, Q2_K): la propia model card advierte de calidad baja o "for the desperate"; no recomendadas para produccion.
+- Vision: los ficheros mmproj no estan en este repositorio, sino en el estatico; hay que descargarlos por separado.
+- Licencia: Apache 2.0 permite uso comercial, pero el operador asume la responsabilidad del contenido generado por un modelo sin filtros.
+- Repositorio de 687,6 GB: descargar el conjunto completo es inviable en la mayoria de entornos; conviene seleccionar una sola variante.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Bathory-4-35B-A3B-i1-GGUF
 - Modelo base: https://huggingface.co/Nabbers1999/Bathory-4-35B-A3B
+- Cuantizaciones estaticas y mmproj: https://huggingface.co/mradermacher/Bathory-4-35B-A3B-GGUF
+- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Bathory-4-35B-A3B-i1-GGUF
+- Licencia de referencia (Qwen4-35B-A3B): https://huggingface.co/Qwen/Qwen4-35B-A3B/blob/main/LICENSE
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests

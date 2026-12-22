@@ -1,0 +1,47 @@
+{
+  "schema": 2,
+  "id": "entropicarcade/Entropic-Arcade-Radio-400-Piper",
+  "slug": "entropicarcade-entropic-arcade-radio-400-piper",
+  "author": "entropicarcade",
+  "url": "https://huggingface.co/entropicarcade/Entropic-Arcade-Radio-400-Piper",
+  "created_at": "2026-12-22T20:20:43.000Z",
+  "updated_at": "2026-12-22T20:20:45.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-to-speech",
+  "library": "piper",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "piper",
+    "onnx",
+    "vits",
+    "entropic-arcade",
+    "text-to-speech",
+    "en",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 78581076,
+  "storage_human": "79 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

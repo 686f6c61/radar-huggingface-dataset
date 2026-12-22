@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "munzurul/Speaklar-Bangla-SLM-1.85B",
+  "slug": "munzurul-speaklar-bangla-slm-1-85b",
+  "author": "munzurul",
+  "url": "https://huggingface.co/munzurul/Speaklar-Bangla-SLM-1.85B",
+  "created_at": "2026-12-21T22:49:30.000Z",
+  "updated_at": "2026-12-21T22:55:49.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "gguf",
+    "text-generation",
+    "experimental",
+    "bn",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "imatrix",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 1852386336,
+  "parameters_human": "1.85B",
+  "storage_bytes": 1222264832,
+  "storage_human": "1.2 GB",
+  "context_length": 131072,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": true,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

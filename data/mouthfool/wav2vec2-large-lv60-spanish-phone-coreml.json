@@ -1,0 +1,55 @@
+{
+  "schema": 2,
+  "id": "mouthfool/wav2vec2-large-lv60-spanish-phone-coreml",
+  "slug": "mouthfool-wav2vec2-large-lv60-spanish-phone-coreml",
+  "author": "mouthfool",
+  "url": "https://huggingface.co/mouthfool/wav2vec2-large-lv60-spanish-phone-coreml",
+  "created_at": "2026-12-20T23:05:38.000Z",
+  "updated_at": "2026-12-20T23:09:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "wav2vec2",
+    "speech",
+    "phoneme-recognition",
+    "coreml",
+    "base_model:mouthfool/wav2vec2-large-lv60-spanish-phone",
+    "base_model:finetune:mouthfool/wav2vec2-large-lv60-spanish-phone",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 631708129,
+  "storage_human": "632 MB",
+  "context_length": null,
+  "base_model": "mouthful/wav2vec2-large-lv60-spanish-phone",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Cách thanh toán ChatGPT tại Việt Nam: Các phương thức và lưu ý",
+      "url": "https://cellphones.com.vn/sforum/cach-thanh-toan-chatgpt",
+      "snippet": "Nov 26, 2026 · Kiểm tra trạng thái thanh toán Chat GPT sau khi đăng ký Bước 2: Kiểm tra xem giao diện có xuất hiện logo …"
+    },
+    {
+      "title": "ChatGPT Plus có gì mới? Tính năng, giới hạn và giá 2026",
+      "url": "https://cellphones.com.vn/sforum/chatgpt-plus-co-gi-moi",
+      "snippet": "Nov 30, 2026 · ChatGPT Plus có gì mới? ChatGPT Plus với các tính năng mới như Mô hình GPT-6 và Chế độ suy luận Thinking …"
+    }
+  ]
+}

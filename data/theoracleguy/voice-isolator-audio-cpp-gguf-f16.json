@@ -1,0 +1,161 @@
+{
+  "schema": 2,
+  "id": "theoracleguy/Voice-Isolator-audio.cpp-GGUF-F16",
+  "slug": "theoracleguy-voice-isolator-audio-cpp-gguf-f16",
+  "author": "theoracleguy",
+  "url": "https://huggingface.co/theoracleguy/Voice-Isolator-audio.cpp-GGUF-F16",
+  "created_at": "2026-12-22T18:09:16.000Z",
+  "updated_at": "2026-12-22T18:09:27.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "audio-to-audio",
+  "library": "audio.cpp",
+  "languages": [],
+  "tags": [
+    "audio.cpp",
+    "gguf",
+    "voice-isolation",
+    "speech-enhancement",
+    "speech-denoising",
+    "noise-reduction",
+    "fp16",
+    "audio",
+    "audio-to-audio",
+    "base_model:inworld/voice-isolator",
+    "base_model:quantized:inworld/voice-isolator",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 64047112,
+  "parameters_human": "64.0M",
+  "storage_bytes": 128994944,
+  "storage_human": "129 MB",
+  "context_length": null,
+  "base_model": "inworld/voice-isolator",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "F16 package size (bytes)",
+      "value": 128994944
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Stock offline F32 size (bytes)",
+      "value": 256289664
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Download saved relative to F32 (%)",
+      "value": 49.67
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Noisy and clean pairs (count)",
+      "value": 48
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Input median SI-SDR against clean speech (dB)",
+      "value": 8.366379
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Stock F32 median SI-SDR against clean speech (dB)",
+      "value": 20.348977
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "F16 median SI-SDR against clean speech (dB)",
+      "value": 20.34894
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Largest absolute F16 vs F32 change in clean-reference SI-SDR (dB)",
+      "value": 0.0014085
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Input median STOI",
+      "value": 0.93492
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Stock F32 median STOI",
+      "value": 0.967773
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "F16 median STOI",
+      "value": 0.967716
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "F16 output versus F32 output, median SI-SDR (dB)",
+      "value": 77.7792
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "F16 output versus F32 output, minimum SI-SDR (dB)",
+      "value": 75.6761
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Additional confirmation pairs (count)",
+      "value": 24
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Confirmation F32 median SI-SDR against clean (dB)",
+      "value": 20.22467
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Confirmation F16 median SI-SDR against clean (dB)",
+      "value": 20.22465
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "Stock F32 median CLI seconds per clip under varying load",
+      "value": 3.620017
+    },
+    {
+      "task": null,
+      "dataset": "VoiceBank-DEMAND, 48 test mixtures from two speakers, upsampled from 16 to 48 kHz. Apple M4 CPU in audio.cpp. Higher SI-SDR and STOI are better.",
+      "metric": "F16 median CLI seconds per clip under varying load",
+      "value": 3.617647
+    }
+  ],
+  "sources": []
+}

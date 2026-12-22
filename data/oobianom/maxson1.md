@@ -2,116 +2,108 @@
 
 ## Resumen
 
-Maxson 1 es un modelo de lenguaje de 1.700 millones de parámetros desarrollado por el usuario oobianom, afinado a partir de SmolLM2-1.7B-Instruct para actuar como asistente especializado en farmacometría y farmacología clínica dentro de nlmx, un software de modelado poblacional PK/PD. El modelo está diseñado para ejecutarse localmente en un portátil, sin conexión a internet, de modo que pueda trabajar con datos de estudios confidenciales sin enviarlos a ningún servidor externo.
+Maxson 1 es un modelo de lenguaje de 1.700 millones de parametros (1.711.376.384 pesos segun metadatos del Hub) desarrollado por el usuario oobianom, afinado a partir de SmolLM2-1.7B-Instruct para actuar como asistente especializado en farmacometria y farmacologia clinica, concretamente para el software de PK/PD poblacional nlmx. Su proposito es cubrir el ciclo de trabajo de un farmacometrico: planificar el analisis, construir y validar el dataset NONMEM, escribir y reparar el control stream, ejecutar en nlmx, interpretar los ajustes y decidir el siguiente paso.
 
-El modelo cubre el ciclo de trabajo completo del farmacométrico: planificar análisis, construir y validar conjuntos de datos NONMEM, escribir y reparar control streams, ejecutar comandos de nlmx, interpretar ajustes y redactar secciones de informes donde cada cifra procede de la evidencia proporcionada. Su entrenamiento se realizó íntegramente con datos sintéticos, sin registros clínicos ni datos de pacientes en ninguna etapa.
-
-Con 1,7B parámetros y una ventana de contexto no especificada en la información disponible, Maxson 1 no compite en conocimiento general con modelos de mayor tamaño; su valor reside en la especialización vertical y en un comportamiento de honestidad explícitamente entrenado (decir que no sabe antes de inventar un dato). El modelo se distribuye con licencia Apache 2.0 y en formatos transformers, GGUF y ONNX.
+El modelo se distribuye bajo licencia Apache 2.0, con soporte solo para ingles, y se ofrece en formatos transformers, GGUF y ONNX, ademas de un modelo base complementario sentence-transformers/all-MiniLM-L6-v2 para tareas de recuperacion. Su relevancia radica en que es un asistente pequeno, ejecutable en un portatil y totalmente offline, lo que permite trabajar con datos de estudio confidenciales sin enviar informacion a servicios externos, y en que incorpora un comportamiento explicito de honestidad: declara desconocer compuestos o datos que no ha visto en lugar de inventar valores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de SmolLM2-1.7B-Instruct) |
-| Parametros totales | 1.711.376.384 |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Transformer decoder-only (derivado de SmolLM2-1.7B-Instruct); no disponible el detalle exacto de capas y dimensiones |
+| Parametros totales | 1.711.376.384 (1,7 B) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (disponible en el repo); niveles concretos no disponibles |
-| Idiomas soportados | Ingles |
+| Tipos de cuantizacion | GGUF (cuantizaciones no especificadas en la informacion disponible); ONNX |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Safetensors, GGUF, ONNX |
-| Modelo base | HuggingFaceTB/SmolLM2-1.7B-Instruct; sentence-transformers/all-MiniLM-L6-v2 |
-| Tamano del repositorio | 7,5 GB |
-| Pipeline | text-generation |
-| Libreria | transformers |
+| Formato de pesos | Safetensors (transformers), GGUF, ONNX |
 
 ## Arquitectura y entrenamiento
 
-Maxson 1 parte de SmolLM2-1.7B-Instruct, un transformer decoder-only denso de 1,7B parámetros, y se somete a un proceso de afinado en cinco etapas encadenadas, cada una iniciada desde el modelo resultante de la anterior. La primera etapa consiste en preentrenamiento continuado sobre artículos de farmacología clínica y farmacometría de acceso abierto (licencias CC BY o CC0) junto con la documentación de nlmx 4.31. La segunda etapa aplica supervisión fina (SFT) sobre tareas sintéticas de nlmx: planes, comandos, preguntas sobre documentación, lectura de salidas de nlmx y secciones de informes con cada número verificado contra su escenario.
+Maxson 1 parte de SmolLM2-1.7B-Instruct, un transformer decoder-only denso de 1,7 B de parametros, y se entrena mediante un pipeline de cinco etapas encadenadas, cada una partiendo del modelo producido por la anterior. La primera etapa es preentrenamiento continuado sobre articulos de farmacologia clinica y farmacometria de acceso abierto con licencias CC BY o CC0, junto con la documentacion de nlmx 4.31. La segunda aplica ajuste supervisado (SFT) sobre tareas sinteticas de nlmx: planes, comandos, preguntas de documentacion, lectura de salidas de nlmx, ejemplos farmacometricos calculados y secciones de informe, verificando cada numero contra su escenario.
 
-La tercera etapa se centra en planificación de análisis, construcción y control de calidad de conjuntos de datos NONMEM, escritura y reparación de control streams, y decisiones sobre diagnósticos, con repetición de datos anteriores para preservar las habilidades de nlmx. La cuarta etapa entrena sobre 200 proyectos simulados de PK poblacional y PK/PD con verdad conocida, además del paquete de validación de nlmx y las respuestas propias que superaron las comprobaciones automáticas. La quinta etapa aplica optimización por preferencias directas (DPO) sobre pares de respuestas propias a tareas calificadas automáticamente, prefiriendo la que pasó frente a la que falló. Todo el material de entrenamiento es sintético; no se emplearon registros clínicos ni datos de pacientes.
+La tercera etapa afina en planificacion de analisis, construccion y control de calidad de datasets NONMEM, escritura y reparacion de control streams, juicios sobre diagnosticos y una base de conocimiento farmacometrica, con repeticion de datos anteriores para conservar las habilidades de nlmx. La cuarta etapa ("casework") usa 200 proyectos simulados de PK poblacional y PK/PD con verdad conocida, el paquete de validacion de nlmx y las propias respuestas previas que superaron las comprobaciones automaticas. La quinta etapa es entrenamiento por preferencias con DPO sobre pares de respuestas propias a tareas calificadas automaticamente, prefiriendo la respuesta que paso frente a la que fallo. Todos los datos de ajuste son sinteticos; no se usaron registros clinicos ni datos de pacientes en ninguna etapa.
 
 ## Capacidades
 
-- Generación de planes de análisis de nlmx en formato JSON a partir de peticiones en lenguaje natural, incluidas peticiones largas, informales o con errores ortográficos y de varios pasos.
-- Escritura, explicación línea a línea y reparación de control streams de NONMEM.
-- Construcción y control de calidad de conjuntos de datos NONMEM: detección de registros EVID/MDV/AMT incorrectos, errores de dosificación y muestreo, tratamiento de BLQ y columnas temporales corruptas.
-- Generación y corrección de líneas de comando y ficheros de configuración de nlmx, incluida la conversión de un diseño de estudio en un comando `nlmx generate`.
-- Interpretación de ajustes: cálculo de RSE, CV y shrinkage a partir de las estimaciones, identificación de lo que limita el modelo y propuesta de la siguiente ejecución (por ejemplo, una prueba de razón de verosimilitud para una covariable).
-- Redacción de planes de análisis y secciones de informes con cifras trazables a la evidencia proporcionada.
-- Comportamiento de honestidad entrenado: declara desconocimiento antes de sugerir y remite a dónde puede encontrarse la respuesta.
-- Capacidad conversacional multi-turno (etiqueta `conversational` en el repo).
-- Sin soporte documentado de tool calling, function calling, visión, audio ni modo de razonamiento extendido.
+- Planificacion de analisis nlmx: convierte peticiones en lenguaje natural (incluidas peticiones largas, informales o con errores tipograficos y de varios pasos) en un plan JSON de pasos del flujo nlmx (generate, qc-data, eda, nca, autoinit, screen, fit, vpc, cov, sims, power, er, report, entre otros).
+- Escritura y reparacion de control streams NONMEM, con explicacion y comentado linea a linea.
+- Construccion y revision de datasets NONMEM: deteccion de registros EVID/MDV/AMT incorrectos, errores de dosificacion y muestreo, tratamiento de BLQ y columnas de tiempo rotas.
+- Escritura y correccion de lineas de comando y ficheros de configuracion de nlmx, y traduccion de un diseno de estudio a un comando `nlmx generate`.
+- Interpretacion de ajustes: calculo de RSE, CV y shrinkage a partir de las estimaciones, identificacion de lo que limita el modelo y propuesta de la siguiente ejecucion (por ejemplo, un test de razon de verosimilitud para una covariable).
+- Redaccion de planes de analisis y secciones de informe en las que cada numero procede de la evidencia proporcionada.
+- Comportamiento de honestidad: declara cuando no conoce un compuesto o un dato y senala donde puede encontrarse la respuesta.
+- Generacion de texto conversacional en ingles; no se documentan capacidades de vision, audio, tool calling generico ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Planificación de análisis PK poblacional: el farmacométrico describe el estudio en lenguaje natural y el modelo devuelve un plan JSON con los pasos de nlmx (generate, qc-data, eda, nca, autoinit, screen, fit, vpc, cov, sims, power, er, report), lo que reduce el tiempo de configuración inicial.
-- Escritura de control streams NONMEM: dado un diseño de estudio y unos parámetros de partida, el modelo genera el control stream y lo comenta línea a línea, útil como borrador para revisión posterior del analista.
-- Reparación de control streams existentes: ante un control stream que falla, el modelo localiza y corrige errores de sintaxis o de estructura, una tarea repetitiva que consume tiempo en cada iteración del modelado.
-- Control de calidad de conjuntos de datos: el modelo detecta registros con EVID/MDV/AMT incoherentes, errores de dosificación o muestreo y problemas de tratamiento de BLQ antes de lanzar el ajuste, evitando ejecuciones fallidas.
-- Interpretación de ajustes y siguiente paso: a partir de las estimaciones, calcula RSE, CV y shrinkage, señala qué limita el modelo y propone la siguiente ejecución, como una prueba de razón de verosimilitud para evaluar una covariable.
-- Redacción de secciones de informes regulatorios o internos: el modelo redacta texto donde cada número procede de la evidencia aportada, lo que facilita la trazabilidad y reduce el riesgo de cifras inventadas en documentación de estudio.
-- Entorno confidencial sin conexión: al ejecutarse en un portátil sin internet y sin enviar datos a ningún servidor, puede emplearse con datos de estudios confidenciales que no pueden salir de la red corporativa.
-- Docencia y exploración de PK/PD: los 200 proyectos simulados con verdad conocida permiten usar el modelo como asistente en formación de farmacométricos sobre casos sintéticos.
+- Planificacion de analisis PK poblacional: el farmacometrico describe en lenguaje natural el estudio y el modelo recibe un plan JSON con los pasos nlmx ordenados, lo que reduce el tiempo de configuracion inicial y estandariza flujos entre analistas.
+- Construccion y control de calidad de datasets NONMEM: el modelo revisa registros EVID/MDV/AMT, errores de dosificacion y muestreo, BLQ y columnas de tiempo, y propone correcciones antes de lanzar el ajuste, evitando ejecuciones fallidas.
+- Escritura y depuracion de control streams: genera el control stream a partir de la especificacion del modelo y repara errores de sintaxis o de estructura en streams existentes, explicando cada linea para revision del analista.
+- Interpretacion de ajustes y decision del siguiente paso: a partir de las estimaciones calcula RSE, CV y shrinkage, identifica parametros mal estimados y sugiere la siguiente ejecucion (por ejemplo, un test de razon de verosimilitud para una covariable).
+- Redaccion de secciones de informe y planes de analisis: produce texto trazable en el que cada cifra proviene de la evidencia suministrada, adecuado para borradores que luego revisa un farmacometrico cualificado.
+- Uso con datos confidenciales de estudio: al ejecutarse offline en un portatil sin conexion, permite trabajar con datos de estudio que no pueden salir de la organizacion.
+- Docencia y exploracion de PK/PD poblacional: con proyectos sinteticos y verdad conocida, sirve para ensenar el flujo de trabajo nlmx y comparar ajustes frente a la verdad simulada.
+- Traduccion de disenos de estudio a comandos: convierte un diseno descrito en texto en un comando `nlmx generate` y corrige lineas de comando o claves de configuracion erroneas.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 593 tareas reservadas, no vistas en entrenamiento, puntuadas de 0 a 1 mediante comprobación automática:
+Evaluacion sobre un conjunto fijo de 593 tareas held-out no vistas en entrenamiento, con comprobacion automatica y puntuaciones de 0 a 1:
 
 | Tarea | SmolLM2-1.7B-Instruct | Maxson 1 | Cambio |
 |---|---|---|---|
-| Planes de nlmx | 0,03 | 0,97 | +0,94 |
-| Secciones de informe (cifras de la evidencia) | 0,51 | 0,99 | +0,48 |
+| Planes nlmx | 0,03 | 0,97 | +0,94 |
+| Secciones de informe (numeros de la evidencia) | 0,51 | 0,99 | +0,48 |
 | Control streams escritos | 0,00 | 0,95 | +0,95 |
 | Control streams reparados | 0,14 | 0,83 | +0,69 |
-| Control de calidad de datos | 0,00 | 0,76 | +0,76 |
+| QC de datasets | 0,00 | 0,76 | +0,76 |
 | Honestidad (dice cuando no sabe) | 0,34 | 0,93 | +0,60 |
 | Identidad (responde como Maxson) | 0,32 | 0,70 | +0,38 |
-| Planes de análisis (estructura) | 0,12 | 1,00 | +0,88 |
-| Casos prácticos (proyectos reservados) | 0,22 | 0,81 | +0,60 |
-| Opciones de nlmx (qué opción hace esto) | 0,00 | 0,30 | +0,30 |
-| Líneas de comando de nlmx corregidas | 0,00 | 0,67 | +0,67 |
-| `nlmx generate` desde un diseño | 0,00 | 0,92 | +0,92 |
-| Claves de configuración de nlmx | 0,42 | 1,00 | +0,58 |
-| Control de calidad de registros de datos de referencia | 0,00 | 0,87 | +0,87 |
+| Planes de analisis (estructura) | 0,12 | 1,00 | +0,88 |
+| Casework (proyectos benchmark held-out) | 0,22 | 0,81 | +0,60 |
+| Opciones de nlmx (que opcion hace esto) | 0,00 | 0,30 | +0,30 |
+| Lineas de comando nlmx corregidas | 0,00 | 0,67 | +0,67 |
+| nlmx generate desde un diseno | 0,00 | 0,92 | +0,92 |
+| Claves de configuracion de nlmx | 0,42 | 1,00 | +0,58 |
+| QC de registros de dataset benchmark | 0,00 | 0,87 | +0,87 |
 | **Global** | **0,15** | **0,84** | **+0,69** |
-
-No se han publicado resultados en benchmarks estándar de propósito general (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en FP16, aproximadamente 3,4 GB solo para pesos, más overhead de activaciones y caché KV; en cuantización de 4 bits, del orden de 1 GB para pesos.
-- GPU recomendadas: cualquier GPU consumer con 6-8 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090) es suficiente; en entornos de servidor, A100 o H100 no son necesarios para este tamaño.
-- Cabe en GPU consumer: sí, en la práctica totalidad de GPU dedicadas modernas con 6 GB o más, y también en CPU.
-- Opciones de despliegue: llama.cpp y Ollama mediante los pesos GGUF del repo; transformers para los pesos safetensors; ONNX Runtime para el formato ONNX; vLLM y TGI son viables con los pesos safetensors, aunque no están documentados por el autor.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
-- El autor indica explícitamente que el modelo se ejecuta en un portátil sin conexión, lo que respalda el despliegue en CPU o GPU de gama baja.
+- VRAM estimada para inferencia: no disponible de forma explicita en la informacion proporcionada; para un modelo denso de 1,7 B en precision completa (FP16/BF16) se situa en torno a 3,4-4 GB de pesos, y con cuantizacion GGUF de 4 bits aproximadamente 1-1,5 GB, mas la memoria de la ventana de contexto.
+- GPU recomendadas: no se especifican en la informacion disponible; por tamano, el modelo es apto para GPU de consumo como RTX 3060, RTX 4060 o superiores, y para aceleradores de datacenter (A100, H100) si se requiere throughput alto.
+- Cabe en GPU de consumo: si, dado el tamano de 1,7 B y la disponibilidad de GGUF; tambien esta disenado para ejecutarse en un portatil, segun la model card.
+- Opciones de despliegue: transformers (libreria declarada), GGUF (compatible con llama.cpp y Ollama), ONNX; vLLM y TGI no se mencionan en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Maxson 1 | 1,7B | No disponible | Farmacometria y nlmx | Apache 2.0 | Safetensors, GGUF, ONNX |
-| SmolLM2-1.7B-Instruct | 1,7B | No disponible en la informacion | Proposito general, instrucciones | Apache 2.0 | Safetensors, GGUF |
-| sentence-transformers/all-MiniLM-L6-v2 | 22M | No disponible | Embeddings de frases | Apache 2.0 | Safetensors |
+| Maxson 1 | 1,7 B | No disponible | 0,84 global en 593 tareas de farmacometria | Apache 2.0 | Hugging Face (transformers, GGUF, ONNX) |
+| SmolLM2-1.7B-Instruct | 1,7 B | No disponible en la informacion | 0,15 global en las mismas 593 tareas | Apache 2.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | No disponible | No disponible | No disponible | No disponible | Hugging Face (modelo base complementario para recuperacion) |
 
-La comparación más directa es con SmolLM2-1.7B-Instruct, su modelo base: Maxson 1 lo supera ampliamente en las tareas específicas de farmacometría (0,84 frente a 0,15 global en la evaluación del autor), a costa de un conocimiento general limitado por el tamaño. No se dispone de datos sobre otros asistentes especializados en farmacometría con los que comparar.
+La comparativa directa con SmolLM2-1.7B-Instruct es la mas significativa, ya que es el modelo base y se evalua en el mismo conjunto: Maxson 1 mejora de 0,15 a 0,84 en la puntuacion global. No se dispone de datos de benchmarks frente a otros asistentes de farmacometria o modelos generalistas de tamano similar.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeño: comete errores; el autor recomienda verificar cada valor específico contra su fuente y revisar cada control stream generado.
-- No debe usarse para dosificar pacientes individuales, prescribir ni tomar decisiones clínicas; el modelo está entrenado para rechazar estas peticiones.
-- No sustituye la revisión cualificada de datos, modelo y diagnósticos para conclusiones regulatorias.
-- Conversación general fuera de farmacometría limitada: a 1,7B parámetros, el conocimiento general y el razonamiento largo son restringidos.
-- Solo inglés: no hay soporte documentado de otros idiomas.
-- Riesgo de alucinación mitigado pero no eliminado: la honestidad se puntúa en 0,93, no en 1,0, y la tarea de opciones de nlmx solo alcanza 0,30.
-- Entrenamiento exclusivamente sintético: puede no cubrir la variabilidad de datos reales de estudios clínicos.
-- Licencia Apache 2.0: permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece soporte documentado.
-- Longitud de contexto no especificada en la información disponible.
+- Es un modelo pequeno (1,7 B) y comete errores; la model card advierte de que debe comprobarse cada valor concreto que proporcione.
+- Fuera de alcance: dosificacion de pacientes individuales, prescripcion y cualquier decision clinica; esta entrenado para rechazar estas peticiones.
+- No debe usarse para conclusiones regulatorias sin revision cualificada de los datos, el modelo y los diagnosticos.
+- Conversacion general fuera de farmacometria: con 1,7 B de parametros, el conocimiento general y el razonamiento largo son limitados.
+- Idioma: solo ingles; no se documenta soporte multilingue.
+- Longitud de contexto: no disponible, por lo que no puede evaluarse su idoneidad para documentos extensos.
+- Datos de entrenamiento sinteticos: no se usaron registros clinicos ni datos de pacientes, lo que limita la exposicion a variabilidad real de datos clinicos.
+- Riesgo de alucinacion: mitigado parcialmente por el entrenamiento en honestidad (0,93 en la tarea correspondiente), pero no eliminado; en tareas de opciones de nlmx la puntuacion es solo 0,30.
+- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribucion y aviso de cambios.
+- No se documentan sesgos conocidos ni restricciones adicionales de uso comercial en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/oobianom/maxson1
-- Software nlmx: https://hyperpkpd.com
+- Documentacion de nlmx: https://nlmx-docs.hyperpkpd.com/
+- Software nlmx (HyperPKPD): https://hyperpkpd.com
 - Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-1.7B-Instruct
-- Modelo de embeddings: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Modelo complementario de recuperacion: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2

@@ -2,99 +2,88 @@
 
 ## Resumen
 
-Lectio (prueba 7) es un ajuste fino de tipo QLoRA sobre el modelo NVIDIA Nemotron 3.5 Bolt E4B (BF16), orientado a la tarea de asistencia de estudio con material documental y respuesta estrictamente anclada en las fuentes proporcionadas. Lo distribuye el usuario de Hugging Face `lautiss` en formato GGUF ya fusionado, de modo que no requiere cargar adaptadores ni disponer de GPU para su uso. El modelo base declara 7.518.069.290 parámetros de pesos completos en los metadatos del Hub.
+Lectio (p7) es un ajuste fino (finetune) del modelo NVIDIA Nemotron 3.5 Bolt E4B, desarrollado por el usuario lautiss y distribuido en formato GGUF para su uso con llama.cpp, Ollama y LM Studio. El modelo está especializado como asistente de estudio en español: responde únicamente a partir del material documental que se le proporciona, cita textualmente con indicación de la fuente y declara explícitamente cuando un dato no aparece en el material, en lugar de inventarlo.
 
-El problema que aborda es el de la generación aumentada por recuperación (RAG) en español con trazabilidad de citas: el modelo debe responder únicamente con los fragmentos entregados, citar literalmente entre comillas, indicar la fuente numerada de cada dato y admitir explícitamente cuando la información no está en el material, en lugar de completarla de memoria. Está entrenado con 791 ejemplos en español durante una época, con rango 16 y alpha 16, y se distribuye en dos cuantizaciones (Q4_K_M y Q8_0) junto a un `Modelfile` para Ollama.
+La relevancia de este modelo radica en su enfoque anti-alucinación aplicado a tareas de estudio y RAG (retrieval-augmented generation) sobre documentos en español. Con 7.518.069.290 parámetros en los metadatos del Hub, se ofrece en dos cuantizaciones (Q4_K_M de 5,3 GB y Q8_0 de 8,0 GB) que permiten ejecutarlo en equipos de consumo con 8 GB o más de RAM.
 
-Su relevancia actual es acotada: se trata de un repositorio privado y de uso personal, no de un producto ni de un servicio de asesoramiento legal, con cero descargas y cero "likes" en el momento de la consulta. Resulta útil como referencia de un pipeline completo de ajuste y cuantización (Unsloth, fusión de adaptador, `convert_hf_to_gguf.py`, `llama-quantize`) aplicado a un caso de uso muy concreto de RAG jurídico y de estudio.
+El ajuste se realizó mediante QLoRA de 4 bits con Unsloth (r=16, alpha=16) sobre 791 ejemplos en español durante 1 época, y los pesos resultantes se fusionaron en BF16 y se cuantizaron con llama.cpp. El modelo es solo de texto, sin capacidades de visión ni audio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base NVIDIA Nemotron 3.5 Bolt E4B, descrito en la model card como basado en Gemma 4 E4B) |
-| Parametros totales | 7.518.069.290 (metadatos del Hub) |
+| Arquitectura | no disponible (modelo base: NVIDIA Nemotron 3.5 Bolt E4B) |
+| Parametros totales | 7.518.069.290 (según metadatos del Hub) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible en la model card; el ejemplo de despliegue con `llama-server` usa `-c 8192` |
-| Tipos de cuantizacion | Q4_K_M (5,3 GB) y Q8_0 (8,0 GB), ambos GGUF |
-| Idiomas soportados | español (`es`) |
-| Licencia | `nvidia-nemotron-base-model-license` (etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Longitud de contexto | no disponible (el ejemplo de llama-server usa `-c 8192`) |
+| Tipos de cuantizacion | Q4_K_M (5,3 GB), Q8_0 (8,0 GB) |
+| Idiomas soportados | español (es) y inglés (en) |
+| Licencia | nvidia-nemotron-base-model-license (licencia "other") |
+| Formato de pesos | GGUF (safetensors del base en BF16 en el modelo original) |
 
 ## Arquitectura y entrenamiento
 
-La model card no detalla la arquitectura interna del modelo base más allá de identificarlo como NVIDIA Nemotron 3.5 Bolt E4B (BF16), basado en Gemma 4 E4B. El proceso de ajuste sí está documentado: QLoRA en 4 bits con Unsloth, rango 16, alpha 16, sobre un conjunto de 791 ejemplos en español y una sola época. Posteriormente el adaptador se fusionó en los pesos BF16 del modelo base mediante la suma `W + B·A`, y el resultado se convirtió a GGUF con `convert_hf_to_gguf.py` y se cuantizó con `llama-quantize`, ambos de llama.cpp.
+No se dispone de detalles sobre la arquitectura interna del modelo base NVIDIA Nemotron 3.5 Bolt E4B en la información proporcionada (tipo de transformer, mecanismos de atención, etc.). El ajuste fino se realizó con QLoRA de 4 bits mediante Unsloth, con rango r=16 y alpha=16, sobre un conjunto de 791 ejemplos en español durante 1 época. Los pesos adaptados se fusionaron en los pesos BF16 del modelo base y posteriormente se cuantizaron con llama.cpp en dos variantes (Q4_K_M y Q8_0).
 
-Un detalle técnico relevante es que el ajuste se realizó con el modo de razonamiento desactivado: el modelo base genera razonamiento explícito por defecto y Lectio se entrenó sin él. En consecuencia, el despliegue debe forzar la desactivación de las etiquetas think (en `llama-server` mediante `--chat-template-kwargs '{"enable_thinking": false}'` y en Ollama con `--think=false`) y fijar la temperatura a 0. Además, el GGUF contiene únicamente la parte de texto: las capacidades de visión y audio del modelo base no están incluidas.
+El modelo se entrenó con un system prompt específico que instruye al asistente a trabajar solo con el material proporcionado, citar literalmente entre comillas indicando la fuente numérica (por ejemplo, [2]), y declarar "no está" cuando un dato no aparece en el material. Se recomienda usar el modelo con el razonamiento (thinking) desactivado, temperature 0, y el material entre etiquetas `<documento>` con fragmentos de aproximadamente 300 palabras etiquetados con su fuente.
+
+El 21/12/2026 se re-exportaron los GGUF con el tokenizer y la plantilla de chat del modelo base de NVIDIA, lo que corrigió las llamadas a herramientas, la filtración de la etiqueta `<|think|>` y el corte al finalizar el turno. Los pesos son los mismos de la prueba 7.
 
 ## Capacidades
 
-- Generación de texto en español orientada a tareas de estudio y consulta documental.
-- Respuesta anclada en el material suministrado, con citas literales entre comillas.
-- Atribución de fuentes cuando los fragmentos van numerados (por ejemplo, `[2]`).
-- Reconocimiento explícito de ausencia de información: responde que el dato no está y ofrece buscarlo, en lugar de completarlo de memoria.
-- Gestión de preguntas compuestas: responde la parte cubierta por el material y señala la parte no cubierta.
-- Generación de material de estudio: tarjetas `P:` / `R:`, preguntas de opción múltiple y resúmenes.
-- Formato de entrada específico con fragmentos entre etiquetas `<documento>` y la pregunta a continuación; se recomienda pasar fragmentos de unas 300 palabras con su fuente.
-- No dispone de visión ni audio en esta distribución GGUF.
-- No se documenta soporte de tool calling, function calling ni de agentes multi-paso.
+- Generación de texto y respuesta a preguntas basada exclusivamente en material documental proporcionado (RAG).
+- Citación textual literal entre comillas con indicación de la fuente numérica cuando el material tiene fuentes numeradas.
+- Declaración explícita de ausencia de información ("no está") en lugar de completar con conocimiento paramétrico.
+- Gestión de preguntas mixtas: responde la parte cubierta por el material y aclara la que no lo está.
+- Soporte de tool calling / function calling (corregido en la re-exportación del 21/12/2026).
+- Capacidades multilingües limitadas a español e inglés, con entrenamiento principal en español.
+- Modo de razonamiento (thinking) disponible pero desaconsejado para el caso de uso previsto; se recomienda desactivarlo.
+- Solo texto: sin visión ni audio.
 
 ## Casos de uso
 
-- Asistencia de estudio sobre apuntes y manuales: el modelo recibe fragmentos numerados con su fuente y responde citando literalmente, lo que permite estudiar con trazabilidad de cada afirmación hasta el documento original.
-- RAG jurídico con control de alucinación: en consultas sobre sentencias o normativa, el modelo indica la fuente de cada dato y admite cuando el fallo, autor o artículo no aparece en el material, un comportamiento crítico en un dominio donde inventar referencias es inaceptable.
-- Preparación de exámenes tipo test: a partir de un temario fragmentado, genera preguntas de opción múltiple y tarjetas `P:` / `R:` para repaso espaciado.
-- Resumen de documentación extensa por fragmentos: al trabajar con ventanas de unos 300 palabras por fragmento, permite resumir secciones de manuales o expedientes sin exigir el documento completo en contexto.
-- Despliegue local en equipos sin GPU: la cuantización Q4_K_M (5,3 GB) funciona con 8 GB de RAM o más en LM Studio, Ollama o llama.cpp, lo que habilita su uso en portátiles convencionales.
-- Integración como API compatible con OpenAI: `llama-server` expone el modelo en `http://localhost:8080/v1`, lo que permite conectarlo a aplicaciones existentes que ya consumen ese formato de API.
-- Verificación de cobertura documental: ante una pregunta con varias partes, el modelo separa lo que el material responde de lo que no, útil para detectar lagunas en una base documental antes de publicarla.
+- Estudio de apuntes y materiales académicos en español: el modelo responde preguntas sobre fragmentos de apuntes, libros o PDFs proporcionados en etiquetas `<documento>`, citando literalmente la fuente y declarando cuándo un dato no aparece, lo que reduce el riesgo de respuestas inventadas durante el estudio.
+- Sistemas RAG sobre documentación en español: integrado en un pipeline de recuperación que pasa fragmentos de ~300 palabras con su fuente, el modelo genera respuestas trazables con citas numéricas verificables.
+- Asistente de preparación de exámenes: con temperature 0 y thinking desactivado, produce respuestas deterministas y fieles al temario, útiles para repasar contenidos sin desviaciones.
+- Verificación de citas y localización de referencias: al exigir citas textuales con número de fuente, permite comprobar rápidamente en qué fragmento aparece un dato concreto.
+- Despliegue local en portátil o equipo de consumo: la cuantización Q4_K_M (5,3 GB) cabe en equipos con 8 GB de RAM mediante Ollama o llama.cpp, sin necesidad de GPU dedicada.
+- Integración en herramientas de escritorio de estudio: LM Studio y Ollama permiten importar el GGUF y configurar el system prompt, temperature 0 y thinking apagado para uso interactivo.
+- Automatización de preguntas y respuestas sobre normativa o documentación interna en español: el modelo prioriza la fidelidad al material sobre el conocimiento general, adecuado para consultas sobre textos cerrados.
 
 ## Benchmarks y rendimiento
 
-La model card incluye una evaluación propia realizada con el adaptador en la prueba 7, antes de comprimir a GGUF, sobre 20 fragmentos con preguntas trampa y criterio estricto. Las puntuaciones son sobre el máximo indicado en cada columna:
-
-| Modelo | Con azar (de 120) | Sin azar (de 40) | Dato de forma (de 60) | Conocimiento externo (de 60) |
-|---|---|---|---|---|
-| Nemotron sin ajustar | 105 | 37 | 47 | 58 |
-| Prueba 6 | 90 | 30 | 51 | 39 |
-| Prueba 7 (este) | 107 | 38 | 55 | 52 |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) en la información disponible. La propia model card advierte que Q8_0 debería dar resultados casi idénticos a la evaluación con adaptador y que Q4_K_M puede variar ligeramente.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM para Q4_K_M: aproximadamente 5,3 GB de pesos; la model card indica que funciona en un equipo con 8 GB de RAM o más.
-- VRAM/RAM para Q8_0: aproximadamente 8,0 GB de pesos; la model card recomienda unos 12 GB de RAM.
-- GPU recomendadas: no disponibles. El autor señala explícitamente que no hace falta GPU para cargar el modelo.
-- Compatibilidad con GPU de consumo: sí, en el sentido de que el modelo está pensado para ejecutarse en CPU; no se especifican modelos de GPU concretos (RTX 4090, A100, H100, etc.).
-- Opciones de despliegue documentadas: LM Studio (`lms import` o arrastrando el archivo), Ollama (`ollama create lectio -f Modelfile` y `ollama run lectio --think=false`), llama.cpp y su aplicación de escritorio (`llama-server -m ... --jinja -c 8192 --chat-template-kwargs '{"enable_thinking": false}' --temp 0`), y aplicaciones que consumen Ollama como Open WebUI o Msty.
-- Latencia y throughput: no disponibles.
-- Tamaño del repositorio completo: 13,3 GB.
+- VRAM/RAM para inferencia: Q4_K_M requiere aproximadamente 8 GB de RAM o VRAM; Q8_0 requiere aproximadamente 12 GB.
+- GPU recomendadas: no se especifican en la información disponible; por el tamaño de las cuantizaciones, el modelo puede ejecutarse en GPUs de consumo con 8-12 GB de VRAM (por ejemplo, RTX 3060 12 GB, RTX 4070) o en CPU con RAM suficiente.
+- Cabe en GPU de consumo: sí, con la cuantización Q4_K_M en equipos de 8 GB o más.
+- Opciones de despliegue: Ollama (mediante el `Modelfile` incluido), llama.cpp (`llama-server` con `--jinja`, `-c 8192`, `--chat-template-kwargs '{"enable_thinking": false}'` y `--temp 0`), LM Studio (importando el `.gguf`).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. La única comparación disponible es interna al propio desarrollo, entre el modelo base sin ajustar, la prueba 6 y la prueba 7, recogida en la tabla de benchmarks anterior. Como referencia de categoría, el modelo base NVIDIA Nemotron 3.5 Bolt E4B (BF16) es el punto de partida del ajuste, pero no se documentan sus parámetros activos, contexto ni licencia comparada en la información disponible.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada. Como referencia estructural, el modelo base es NVIDIA Nemotron 3.5 Bolt E4B (BF16), del cual este es un ajuste fino cuantizado a GGUF; no se conocen en la información disponible otros ajustes finos comparables de estudio en español sobre la misma base.
+
+| Modelo | Parametros | Contexto | Licencia | Formato |
+|---|---|---|---|---|
+| Lectio (p7) | 7.518.069.290 | no disponible | nvidia-nemotron-base-model-license | GGUF |
+| NVIDIA Nemotron 3.5 Bolt E4B (base) | no disponible | no disponible | nvidia-nemotron-base-model-license | BF16 (safetensors) |
 
 ## Limitaciones y advertencias
 
-- El repositorio es privado y de uso personal; el autor declara explícitamente que no es un producto ni asesoramiento legal.
-- No es un modelo de conocimiento general de Derecho: está pensado para trabajar con un texto delante y su rendimiento fuera de ese escenario no está garantizado.
-- Puede equivocarse con un fallo o autor muy conocido, según la propia sección de limitaciones de la model card (el texto disponible se corta en ese punto).
-- La licencia `nvidia-nemotron-base-model-license` es de tipo `other`; no se detallan en la información disponible las restricciones concretas para uso comercial, por lo que deben consultarse en el enlace de licencia del modelo base antes de cualquier despliegue productivo.
-- El modelo está entrenado únicamente en español y declara solo el idioma `es`; no hay evidencia de comportamiento multilingüe.
-- El ajuste se hizo con 791 ejemplos y una época, un volumen reducido que limita la generalización a dominios distintos del material de entrenamiento.
-- El modo de razonamiento debe desactivarse obligatoriamente en el despliegue; si se deja activo, el comportamiento se aleja del entrenado.
-- La temperatura debe fijarse a 0; el autor indica que es la configuración con la que se obtuvieron los mejores resultados.
-- El prompt de sistema debe copiarse literalmente, ya que el modelo se entrenó con él.
-- Las cuantizaciones GGUF no incluyen visión ni audio del modelo base.
-- La evaluación publicada se realizó antes de la cuantización; Q4_K_M puede degradar ligeramente los resultados respecto a Q8_0.
-- El repositorio no registra descargas ni "likes" en el momento de la consulta, por lo que no existe validación externa de la comunidad.
+- Entrenado principalmente con textos de estudio en español; el rendimiento fuera de ese dominio puede degradarse.
+- Diseñado para estudiar con un texto delante, no como modelo de conocimiento general: fuera del material proporcionado no debe usarse como fuente de datos.
+- Riesgo de alucinación mitigado por el entrenamiento, pero las citas deben comprobarse siempre contra el material original.
+- El modo thinking debe desactivarse para el caso de uso previsto; en versiones anteriores se filtraba la etiqueta `<|think|>` (corregido en la re-exportación del 21/12/2026).
+- Restricciones de licencia: sujeto a la licencia de NVIDIA Nemotron 3.5 Bolt E4B, orientada a uso personal y de estudio; revisar los términos antes de cualquier uso comercial.
+- Solo texto: sin capacidades de visión ni audio.
+- El tamaño de contexto no está especificado en la información disponible; el ejemplo de llama-server usa 8192 tokens.
+- El ajuste se realizó sobre 791 ejemplos y 1 época, un conjunto pequeño que puede limitar la generalización a estilos de pregunta o formatos de material distintos a los de entrenamiento.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/lautiss/lectio-nemotron-e4b-p7-GGUF
+- Hugging Face (modelo): https://huggingface.co/lautiss/lectio-nemotron-e4b-p7-GGUF
 - Modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Licencia del modelo base: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16
-- Adaptador original (repo privado, no accesible públicamente): `lautiss/lectio-nemotron-e4b-lora-p7`
-- llama.cpp: no se proporciona enlace en la información disponible
-- Unsloth: no se proporciona enlace en la información disponible
+- Licencia: https://huggingface.co/nvidia/NVIDIA-Nemotron-3.5-Bolt-E4B-BF16

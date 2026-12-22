@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Stanza-pt es el paquete de modelos linguisticos de Stanza para portugues, desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de texto crudo que cubre desde la tokenizacion y el etiquetado morfosintactico hasta el analisis sintactico de dependencias y el reconocimiento de entidades nombradas. Este repositorio concreto contiene los pesos y recursos necesarios para procesar portugues con el pipeline completo de Stanza.
+Stanza-pt es el paquete de modelos lingüísticos de Stanza para portugués, desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, con modelos de última generación para múltiples idiomas. En este repositorio se publica la versión 1.16.0 del modelo para portugués, etiquetada como v1.16.0.
 
-El modelo se publica bajo licencia Apache 2.0 y se distribuye a traves de la libreria `stanza`, no como un modelo generativo al uso. La tarea declarada en el Hub es `token-classification`, aunque el paquete incluye varios componentes (tokenizador, lematizador, POS tagger, parser de dependencias y NER) que se ejecutan de forma secuencial. La version etiquetada en este repositorio es la v1.16.0.
+El modelo se distribuye a través de la librería `stanza` y se enmarca en la tarea de `token-classification`, aunque el paquete completo de Stanza para un idioma incluye varios componentes (tokenización, POS tagging, lematización, análisis de dependencias y NER) que se descargan y ejecutan de forma conjunta. Es relevante para pipelines de procesamiento del lenguaje natural en portugués que necesiten análisis morfosintáctico y extracción de entidades con una licencia permisiva (Apache 2.0).
 
-Es relevante para proyectos de procesamiento del lenguaje natural en portugues que necesiten un analisis linguistico profundo y reproducible sin depender de servicios en la nube, especialmente en pipelines academicos o de investigacion donde se requiere trazabilidad de las anotaciones.
+El repositorio ocupa 27,2 GB, lo que refleja que contiene los pesos de todos los componentes del pipeline de Stanza para portugués, no un único modelo aislado. La información disponible no detalla la arquitectura interna de cada componente ni el número de parámetros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizador, lematizador, POS tagger, parser de dependencias y NER) |
+| Arquitectura | no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | portugues (pt) |
+| Idiomas soportados | Portugues (pt) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF) |
+| Formato de pesos | Pesos de la libreria Stanza (no se especifica formato alternativo) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline con componentes neuronales independientes que se encadenan: tokenizacion, expansion de contracciones, lematizacion, etiquetado POS y de rasgos morfologicos, analisis de dependencias y reconocimiento de entidades. Cada componente se basa en redes neuronales (tipicamente BiLSTM con embeddings contextuales o variantes de transformers, segun la version) entrenadas sobre treebanks y corpus anotados. La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO, por lo que esos datos deben considerarse no disponibles.
+La información proporcionada no detalla la arquitectura concreta de los componentes de Stanza para portugués. Stanza se describe como una colección de herramientas de análisis lingüístico que cubre desde texto bruto hasta análisis sintáctico y reconocimiento de entidades, lo que implica un pipeline con varios modelos especializados (tokenización, etiquetado morfosintáctico, lematización, análisis de dependencias y NER). No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de ajuste como RLHF o DPO.
 
-La innovacion principal de Stanza no reside en un unico modelo sino en la integracion coherente de todos los componentes bajo una misma API y en la cobertura multilingue con modelos especificos por idioma. El repositorio se genera automaticamente mediante el script `hugging_stanza.py` del proyecto `stanfordnlp/huggingface-models`, lo que garantiza reproducibilidad de las versiones publicadas.
+El repositorio corresponde a la versión 1.16.0 del modelo, etiquetada como v1.16.0, y la model card indica que fue preparada automáticamente con `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se mencionan innovaciones técnicas específicas en la información disponible.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en portugues.
-- Lematizacion de formas verbales y nominales.
-- Etiquetado morfosintactico (POS) con rasgos gramaticales (genero, numero, tiempo, etc.).
-- Analisis sintactico de dependencias (Universal Dependencies).
-- Reconocimiento de entidades nombradas (personas, organizaciones, lugares, etc.).
-- Procesamiento por lotes sobre texto crudo mediante la API de Stanza.
-- No incluye generacion de texto, razonamiento, codigo ni capacidades multimodales.
-- No dispone de tool calling, function calling ni modos de razonamiento multi-paso.
+- Análisis lingüístico del portugués: tokenización, etiquetado de partes de la oración (POS), lematización, análisis de dependencias sintácticas y reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto bruto hasta representaciones sintácticas estructuradas.
+- Tarea declarada en el pipeline: `token-classification`.
+- Soporte multilingüe: no; el modelo está específicamente orientado al portugués (pt).
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Anotacion linguistica de corpus en portugues: el pipeline completo permite generar arboles de dependencias y etiquetas POS para corpus de investigacion de forma reproducible.
-- Extraccion de entidades en documentos: integrado en un pipeline de ingestion, el componente NER identifica personas, organizaciones y lugares en textos portugueses para su indexacion o enriquecimiento.
-- Preprocesamiento para motores de busqueda o sistemas de recuperacion: la lematizacion y el POS tagging mejoran la normalizacion de consultas y documentos en portugues.
-- Analisis de sentimiento y mineria de opiniones: las etiquetas morfosintacticas y de dependencias sirven como caracteristicas para modelos downstream en encuestas o resenas.
-- Construccion de treebanks y validacion de anotaciones: util para equipos que crean o revisan corpus anotados siguiendo el estandar Universal Dependencies.
-- Ensenanza e investigacion en linguistica computacional: permite a estudiantes explorar analisis sintactico sobre textos reales sin infraestructura adicional.
-- Normalizacion de texto para TTS o ASR en portugues: la tokenizacion y lematizacion ayudan a preparar transcripciones y guiones.
+- Extracción de entidades nombradas en textos en portugués: el modelo puede identificar personas, organizaciones, lugares y otras entidades en documentos, útil para indexación y búsqueda semántica en corpus portugueses.
+- Análisis sintáctico para pipelines de NLP: permite obtener árboles de dependencias y etiquetas POS para tareas posteriores como resumen, traducción o análisis de sentimiento basado en estructura.
+- Procesamiento de documentos legales o administrativos en portugués: la tokenización y el etiquetado morfosintáctico facilitan la normalización y el análisis de contratos, sentencias o formularios.
+- Construcción de corpus anotados: el pipeline de Stanza puede generar anotaciones automáticas (POS, dependencias, NER) para entrenar o evaluar otros modelos en portugués.
+- Análisis de redes sociales y reseñas: la lematización y el POS tagging ayudan a normalizar texto informal y extraer términos clave para análisis de opinión.
+- Integración en sistemas de búsqueda y recuperación de información: el análisis lingüístico mejora la tokenización y la expansión de consultas en motores de búsqueda orientados a portugués.
+- Preprocesamiento para modelos generativos: la segmentación y el etiquetado pueden alimentar pipelines de generación aumentada por recuperación (RAG) con corpus en portugués.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +53,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- El repositorio ocupa 23,4 GB, pero la inferencia carga solo los componentes necesarios del pipeline, con un consumo de memoria muy inferior al tamano del repo.
-- Ejecutable en CPU para volúmenes moderados; GPU opcional para acelerar el procesamiento por lotes.
-- Cabe en GPUs de consumo (por ejemplo, RTX 3060 o superiores) e incluso en equipos sin GPU dedicada.
-- Despliegue mediante la libreria `stanza` (Python); no esta pensado para vLLM, llama.cpp, Ollama ni TGI, que estan orientados a modelos generativos.
-- Latencia y throughput no disponibles; dependen del hardware y del tamano del lote.
+- VRAM estimada para inferencia: no disponible. El tamaño del repositorio (27,2 GB) incluye todos los componentes del pipeline y no permite estimar la VRAM necesaria para un componente concreto.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería `stanza` (instalación vía pip) es la vía principal; no se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Stanza-pt | Portugues | Tokenizacion, lematizacion, POS, dependencias, NER | Apache 2.0 | Hugging Face, pip |
-| spaCy (modelos pt) | Portugues | Tokenizacion, POS, dependencias, NER | MIT (libreria); modelos con licencias propias | pip, Hugging Face |
-| UDPipe (modelos pt) | Portugues | Tokenizacion, POS, dependencias | CC BY-NC-SA (segun modelo) | Repositorio UFAL |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanfordnlp/stanza-pt | no disponible | no disponible | no disponible | Apache 2.0 | Hugging Face (libreria stanza) |
+| Modelos comparables de NLP para portugues | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparacion detallada de rendimiento entre estos sistemas no esta disponible en la informacion proporcionada.
+No se dispone de información sobre modelos comparables en la documentación proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado exclusivamente en portugues; no procesa otros idiomas.
-- No es un modelo generativo: no produce texto libre ni responde a instrucciones.
-- El rendimiento en dominios muy especificos (clinico, legal) puede degradarse si difieren del corpus de entrenamiento.
-- La model card no documenta sesgos especificos; como cualquier modelo entrenado con corpus anotados, puede heredar sesgos de las fuentes.
-- Riesgo de errores en la tokenizacion de texto informal, redes sociales o abreviaturas no estandar.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las licencias de los treebanks subyacentes si se redistribuyen los pesos.
-- El repositorio es grande (23,4 GB) y la descarga inicial puede ser costosa; conviene cachear los modelos localmente en produccion.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no aplica de forma directa al ser un pipeline de análisis lingüístico, pero no se dispone de evaluación de errores en la información proporcionada.
+- Limitaciones de contexto o idioma: el modelo está orientado exclusivamente al portugués (pt); no se declara soporte para otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no se indican restricciones adicionales.
+- Caveats para producción: el repositorio ocupa 27,2 GB, lo que implica requisitos de almacenamiento y descarga considerables; la model card indica que el repositorio se prepara automáticamente, por lo que conviene verificar la versión (v1.16.0) antes de desplegar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-pt
-- Web oficial de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos: https://github.com/stanfordnlp/huggingface-models
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face: https://github.com/stanfordnlp/huggingface-models

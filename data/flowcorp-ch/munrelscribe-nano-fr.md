@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Munrel Scribe Nano es un modelo de normalización de texto para transcripciones de reconocimiento automático del habla (ASR), publicado por flowcorp-ch. No es un modelo conversacional: recibe la salida cruda de un motor ASR (en minúsculas, sin puntuación, con hesitaciones, falsos arranques, autocorrecciones y números escritos con palabras) y la reescribe como el texto que el hablante pretendía dictar, añadiendo puntuación, mayúsculas correctas (truecasing) y normalización inversa de números y fechas.
+Munrel Scribe Nano (variante francesa, `flowcorp-ch/MunrelScribe-Nano-fr`) es un modelo de 0,6 mil millones de parámetros derivado de Qwen3-0.6B mediante un fine-tuning completo, especializado en la normalización de transcripciones de voz a texto (ASR) en francés e inglés. No es un modelo conversacional: su única tarea es reescribir una transcripción en bruto —minúsculas, sin puntuación, con muletillas, falsos arranques, autocorrecciones y números escritos en palabras— como el texto que el hablante pretendía dictar.
 
-Técnicamente es un fine-tune completo de Qwen3-0.6B (596.049.920 parámetros) por idioma, publicado en GGUF con cuantización Q4_K_M. Se distribuye en un repositorio por idioma (francés e inglés), con un tamaño de archivo de 378,3 MiB cada uno y un contexto servido de 4.096 tokens. Está pensado para ejecutarse en local tras cada dictado en un portátil, y es el modelo de limpieza que integra la aplicación Munrel Dictate para macOS y Windows.
+El modelo se distribuye en formato GGUF con cuantización Q4_K_M (378,3 MiB por fichero), lo que permite ejecutarlo en un portátil tras cada dictado. Se controla mediante una línea de control en la cabecera del mensaje de usuario con cuatro ejes (`Styling`, `Structure`, `Context`, `Lang`) y términos opcionales. Está pensado para integrarse como paso de post-procesado en aplicaciones de dictado local, como Munrel Dictate (macOS y Windows), y su licencia propia (`munrel-scribe-model-licence`) restringe el uso comercial.
 
-Su relevancia actual reside en su enfoque de propósito único y su formato de control: el modelo se gobierna mediante una línea de control al inicio de la entrada con cuatro ejes (estilo, estructura, contexto e idioma), más una lista opcional de términos. La decodificación es siempre greedy (temperatura 0, top_k 1, thinking desactivado), lo que lo hace determinista y adecuado para post-procesado en producción. El modelo se publica junto con sus debilidades documentadas y busca contribuciones para ampliar datos reales de dictado.
+Su relevancia actual radica en que cubre una tarea concreta y poco atendida —limpieza determinista de salidas ASR— con un modelo lo bastante pequeño para inferencia en tiempo real en hardware de consumo, y con la evaluación y las debilidades publicadas de forma explícita para facilitar contribuciones.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (fine-tune de Qwen/Qwen3-0.6B) |
-| Parámetros totales | 596.049.920 |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer (fine-tuning completo de Qwen3-0.6B) |
+| Parámetros totales | 596.049.920 (~0,6 B) |
+| Parámetros activos | no aplica (modelo denso) |
 | Longitud de contexto | 4.096 tokens (entradas troceadas a 1.200 bytes) |
-| Tipos de cuantización | Q4_K_M (16,00 → 5,24 bits por peso); pesos publicados en GGUF |
-| Idiomas soportados | fr, en (un archivo por idioma) |
-| Licencia | munrel-scribe-model-licence (license: other) |
-| Formato de pesos | GGUF (llama.cpp) |
-| Modelo base | Qwen/Qwen3-0.6B |
-| Tamaño del archivo | 396.704.576 bytes (378,3 MiB) por idioma |
-| Decodificación | greedy (temperature 0, top_k 1, thinking desactivado) |
-| Runtime de referencia | llama.cpp build b10816 |
+| Tipos de cuantización | Q4_K_M (16,00 → 5,24 bits por peso); salida idéntica carácter a carácter al modelo fp32 en el conjunto de control de la release |
+| Idiomas soportados | fr, en (un fichero por idioma) |
+| Licencia | `munrel-scribe-model-licence` (license: other) |
+| Formato de pesos | GGUF (llama.cpp release b10816) |
+
+Datos adicionales del repositorio: tamaño del repo 0,8 GB, fichero `MunrelScribe-Nano-fr-Q4_K_M.gguf` de 396.704.576 bytes (378,3 MiB), SHA-256 `8fe0b8724fdc4f94a2b6386dd99af88b42740466e1cfabe2ff7b247eb729320a`, build interno `scribe-v10`, pipeline `text-generation`, librería `gguf`, endpoints compatibles.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen3-0.6B, un transformer decoder-only de 0,6 mil millones de parámetros, y se somete a un fine-tune completo (no LoRA) por idioma. El entrenamiento del modelo francés usó 38.042 unidades en 9.512 pasos (61 minutos); el inglés, 35.306 unidades en 8.828 pasos (65 minutos). En el mix de datos francés, el corpus real SUMM-RE (CC BY-SA 4.0) representa aproximadamente el 14 %; el inglés incorpora 1.382 pares de VoxPopuli EN (CC0).
+El modelo es un fine-tuning completo de `Qwen/Qwen3-0.6B`, un transformer denso de 0,6 B de parámetros. No se trata de un modelo MoE ni híbrido. El entrenamiento de la variante francesa cubrió 50.371 unidades y 12.594 pasos en 65 minutos; la inglesa, 60.510 unidades y 15.128 pasos en 78 minutos.
 
-La innovación principal no es arquitectónica sino de interfaz: el modelo se controla con una línea de control al inicio de la entrada con los ejes `Styling` (casual, semi-casual, semi-formal, formal), `Structure` (prose, lists), `Context` (general, email) y `Lang` (fr, en), más un campo opcional `Terms` con hasta 20 palabras para nombres y productos. El prompt de sistema es una cadena exacta con la que se entrenó y no debe reescribirse. La cuantización Q4_K_M produce, según el autor, una salida idéntica carácter a carácter a la del modelo en fp32 sobre el conjunto de control de la release.
+La composición del dataset mezcla datos reales y sintéticos: para el francés, VoxPopuli FR (CC0) y SUMM-RE (CC BY-SA 4.0) constituyen el 25 % de la mezcla; para el inglés, AMI meetings (CC BY 4.0) y VoxPopuli EN (CC0) suponen el 47 %. El resto de la mezcla no está detallado en la información disponible.
+
+La innovación técnica principal es el contrato de formato: el modelo se entrenó con una sintaxis exacta de línea de control (`[Styling: …] [Structure: …] [Context: …] [Lang: …]` y, opcionalmente, `[Terms: …]` con hasta 20 palabras) y con un system prompt fijo que no debe reescribirse. La inferencia está pensada para decodificación greedy siempre (`temperature 0`, `top_k 1`, etiquetas think desactivadas). El autor indica que el Q4_K_M produce salida idéntica carácter a carácter al fp32 en el conjunto de control de la release.
 
 ## Capacidades
 
-- Normalización de transcripciones ASR: puntuación, truecasing, eliminación de hesitaciones y falsos arranques, y resolución de autocorrecciones.
-- Normalización inversa de números, fechas y horas (por ejemplo, «quatorze heures trente» a «14h30»).
-- Control de registro mediante el eje `Styling`, aunque inerte en esta build (entrenado solo con `semi-formal`).
-- Control de estructura: `prose` prohíbe viñetas; `lists` permite una lista Markdown cuando el contenido es una enumeración real de al menos tres elementos.
-- Contexto `email` para dar formato de mensaje al texto.
-- Sesgo de vocabulario mediante `Terms` (hasta 20 palabras) para nombres propios y productos.
-- Soporte bilingüe francés e inglés, con un archivo distinto por idioma.
-- No realiza tool calling, no razona en varios pasos, no resume, no traduce ni responde preguntas.
+- Normalización de transcripciones ASR: puntuación, mayúsculas (truecasing), eliminación de muletillas, falsos arranques y autocorrecciones.
+- Normalización inversa de números: convierte números escritos en palabras a cifras (`veintitrés mil cuatrocientos cincuenta` → `23 450`), incluidas divisas y horas.
+- Control de estilo mediante el eje `Styling` (`casual`, `semi-casual`, `semi-formal`, `formal`); en esta build solo se entrenó con `semi-formal`, por lo que el eje es inerte.
+- Control de estructura mediante `Structure`: `prose` (prohíbe viñetas) o `lists` (permite lista Markdown cuando hay una enumeración real de al menos tres elementos).
+- Control de contexto mediante `Context`: `general` o `email` (maqueta el texto como mensaje).
+- Vocabulario personalizado mediante `[Terms: …]` con hasta 20 palabras (nombres propios, marcas, siglas).
+- Soporte bilingüe fr/en con un fichero por idioma y `[Lang: …]` obligatorio y coincidente con el fichero.
+- No es un modelo de chat: no responde, no resume, no traduce y no añade contenido.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Dictado local en escritorio: integrado en Munrel Dictate, limpia la transcripción tras cada dictado en un portátil, con 0,8 s de carga y unos 436 tok/s de decodificación en una Radeon AI PRO R9700 (Vulkan).
-- Post-procesado de pipelines ASR: se coloca como etapa final tras Whisper u otro motor ASR para añadir puntuación y mayúsculas antes de almacenar o enviar el texto.
-- Generación de actas y notas de reunión: con `Structure: lists` convierte enumeraciones dictadas en listas Markdown, útil para notas estructuradas.
-- Redacción de correos por voz: con `Context: email` y `Styling: semi-formal` transforma un dictado informal en un mensaje con formato.
-- Normalización de cifras en entornos financieros o administrativos: convierte importes dictados con palabras en cifras con separadores («23 450 euros», «$23,450»).
-- Corrección de vocabulario técnico: mediante `Terms` fija la grafía de nombres de producto, siglas o nombres propios que el ASR suele transcribir mal.
-- Transcripción de entrevistas y corpus de investigación: al ser determinista (greedy), facilita la reproducibilidad de la limpieza sobre grandes lotes de transcripciones.
+- Dictado en aplicaciones de escritorio: el modelo se ejecuta tras cada dictado en un portátil (378 MiB, carga de 0,8 s) para convertir la salida cruda del ASR en texto limpio y puntuado, que es exactamente el flujo de Munrel Dictate.
+- Correos dictados: con `[Context: email]` el modelo maqueta el texto como mensaje, útil para redactar correos por voz sin edición manual posterior.
+- Actas y notas de reunión: con `[Structure: lists]` y transcripciones de reuniones (AMI, VoxPopuli) el modelo puede producir listas Markdown cuando el contenido es una enumeración real, facilitando el paso a documentación.
+- Normalización de cifras en contextos financieros o administrativos: convierte importes, horas y cantidades dictadas en palabras a cifras (`23 450 euros`, `14h30`), reduciendo errores de transcripción numérica.
+- Post-procesado en pipelines ASR propios: al ser un GGUF servible con `llama-server` y compatible con la API de chat completions, puede insertarse como etapa entre el motor ASR y el almacenamiento del texto.
+- Dictado con vocabulario técnico: mediante `[Terms: …]` se fuerzan nombres propios, marcas o siglas (por ejemplo, `Sara, Munrel, GGUF`) que el ASR suele deformar.
+- Limpieza de transcripciones de entrevistas o corpus de investigación: elimina hesitaciones y autocorrecciones manteniendo el contenido semántico, útil para preparar texto legible antes de análisis posteriores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor documenta métricas operativas (0,8 s de carga y ~436 tok/s de decodificación en una Radeon AI PRO R9700 con Vulkan) y afirma que la salida Q4_K_M es idéntica carácter a carácter a la del modelo fp32 sobre el conjunto de control de la release, pero no se proporcionan cifras de MMLU, HumanEval, GSM8K ni de calidad de normalización.
+No se han publicado resultados de benchmarks en la información disponible. La model card menciona una sección de evaluación con debilidades publicadas, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas ASR en el material proporcionado.
+
+Datos de rendimiento de inferencia sí disponibles: carga de 0,8 s y aproximadamente 436 tok/s de decodificación en una Radeon AI PRO R9700 con Vulkan.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo Q4_K_M ocupa 378,3 MiB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer con más de 1 GB de VRAM libre.
-- GPU recomendadas: cualquier GPU integrada o dedicada moderna; el autor reporta pruebas en Radeon AI PRO R9700 (Vulkan). Funciona también en CPU.
-- Cabe en GPU consumer: sí, en cualquier tarjeta actual (RTX 4090, RTX 3060, iGPU, etc.).
-- Despliegue: llama.cpp build b10816 (versión de referencia), llama-server con API compatible con OpenAI; también sirve el modelo la aplicación Munrel Dictate.
-- Latencia y throughput: 0,8 s de carga y ~436 tok/s de decodificación en Radeon AI PRO R9700 (Vulkan); no se aportan cifras para otras GPU.
+- VRAM estimada: el fichero Q4_K_M ocupa 378,3 MiB; con overhead de contexto de 4.096 tokens la huella ronda 0,5-1 GB, por lo que cabe en cualquier GPU de consumo moderna y en CPU.
+- GPU recomendadas: Radeon AI PRO R9700 (medición oficial: ~436 tok/s con Vulkan); cualquier RTX 30/40/50, GPU integrada o Apple Silicon es suficiente por tamaño.
+- Cabe en GPU de consumo: sí, en todas las gamas actuales; también en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp release b10816 (la que generó los GGUF y la que usa Munrel Dictate), `llama-server` con `--jinja` y `--chat-template-kwargs '{"enable_thinking":false}'`, API compatible con `/v1/chat/completions`. No se documenta compatibilidad con vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: 0,8 s de carga y ~436 tok/s de decodificación en Radeon AI PRO R9700 (Vulkan); el resto de hardware no está medido en la información disponible.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Munrel Scribe Nano (fr/en) | 596 M | 4.096 | Normalización de transcripciones ASR | munrel-scribe-model-licence | GGUF en Hugging Face |
-| Qwen3-0.6B (base) | 596 M | no disponible en la información | Generación de texto general | no disponible en la información | Hugging Face |
-| Alternativas de post-procesado ASR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| MunrelScribe-Nano-fr | 0,6 B | 4.096 | Normalización ASR fr/en | `munrel-scribe-model-licence` | GGUF en HF |
+| Qwen3-0.6B (base) | 0,6 B | mayor (no detallado aquí) | Chat/generación general | Apache 2.0 (según el modelo base; no verificado en esta información) | HF |
+| MunrelScribe-Nano-en | 0,6 B | 4.096 | Normalización ASR en inglés | `munrel-scribe-model-licence` | GGUF en HF |
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada.
+No se dispone en la información proporcionada de otros modelos comparables especializados en normalización de transcripciones ASR; por tanto, la comparativa con alternativas de la misma categoría queda como no disponible.
 
 ## Limitaciones y advertencias
 
-- El eje `Styling` es inerte en esta build: el modelo solo se entrenó con `semi-formal`, por lo que los demás valores no producen el efecto esperado.
-- El contexto `email` presenta limitaciones de formato según el propio autor (remite a la sección Limitations de la model card).
-- No es un modelo conversacional: no responde, resume, traduce ni añade contenido; usarlo fuera de su tarea produce resultados no fiables.
-- Requiere respetar exactamente el prompt de sistema y la sintaxis de la línea de control; reescribirlos degrada la salida.
-- El idioma del archivo y el valor de `[Lang: …]` deben coincidir; mezclarlos es un error de uso.
-- Decodificación greedy obligatoria (temperatura 0, top_k 1, thinking desactivado); otros parámetros de muestreo no están soportados por el entrenamiento.
-- El autor publica el modelo con sus debilidades documentadas y solicita más datos reales de dictado, lo que indica cobertura limitada de casos reales.
-- Licencia `munrel-scribe-model-licence` (license: other): es necesario revisar los términos en el enlace de licencia antes de cualquier uso comercial; no es una licencia open source estándar.
-- El modelo es muy reciente (creado el 2026-12-05) y no registra descargas ni likes, por lo que carece de validación externa.
+- El eje `Styling` es inerte en esta build: solo se entrenó con `semi-formal`; los valores `casual`, `semi-casual` y `formal` no producen el efecto esperado.
+- El system prompt y la sintaxis de la línea de control son fijos: reescribirlos degrada la salida, ya que el modelo se entrenó con esa cadena exacta.
+- Un fichero por idioma: hay que seleccionar el modelo según el idioma del audio y pasar el `[Lang: …]` coincidente; no hay multilingüismo dentro de un mismo fichero.
+- No es un modelo de chat: no responde preguntas, no resume ni traduce; usarlo fuera de su tarea produce resultados no fiables.
+- Decodificación greedy obligatoria (`temperature 0`, `top_k 1`, etiquetas think desactivadas); otros ajustes de muestreo no están validados.
+- Contexto limitado a 4.096 tokens con entradas troceadas a 1.200 bytes: transcripciones largas deben fragmentarse.
+- Licencia propia `munrel-scribe-model-licence` (license: other): las restricciones de uso comercial deben consultarse en el enlace de licencia antes de desplegar en producción.
+- El autor publica explícitamente las debilidades del modelo y solicita contribuciones (más pares de dictado reales, más entrenamientos, revisión de salidas), lo que indica que la cobertura de casos reales es incompleta.
+- Riesgo de alucinación no cuantificado en la información disponible; al ser un modelo de reescritura, cualquier añadido no deseado sería un fallo crítico en producción.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face (francés): https://huggingface.co/flowcorp-ch/MunrelScribe-Nano-fr
-- Modelo en Hugging Face (inglés): https://huggingface.co/flowcorp-ch/MunrelScribe-Nano-en
-- Repositorio de código y entrenamiento: https://github.com/alexxxcoelho/munrel-scribe
-- Contrato de formato: https://github.com/alexxxcoelho/munrel-scribe/blob/main/FORMAT.md
-- Guía de contribución: https://github.com/alexxxcoelho/munrel-scribe/blob/main/CONTRIBUTING.md
-- Licencia del modelo: https://github.com/alexxxcoelho/munrel-scribe/blob/main/LICENSE-MODEL
-- Aplicación Munrel Dictate: https://munrel.com/dictate
+- Modelo en Hugging Face: https://huggingface.co/flowcorp-ch/MunrelScribe-Nano-fr
+- Variante inglesa: https://huggingface.co/flowcorp-ch/MunrelScribe-Nano-en
 - Modelo base: https://huggingface.co/Qwen/Qwen3-0.6B
-- Dataset SUMM-RE: https://huggingface.co/datasets/linagora/SUMM-RE
-- Dataset VoxPopuli: https://huggingface.co/datasets/facebook/voxpopuli
+- Repositorio de código y evaluación: https://github.com/alexxxcoelho/munrel-scribe
+- Contrato de formato: https://github.com/alexxxcoelho/munrel-scribe/blob/main/FORMAT.md
+- Licencia del modelo: https://github.com/alexxxcoelho/munrel-scribe/blob/main/LICENSE-MODEL
+- Guía de contribución: https://github.com/alexxxcoelho/munrel-scribe/blob/main/CONTRIBUTING.md
+- Aplicación Munrel Dictate: https://munrel.com/dictate
+- Datasets citados: https://huggingface.co/datasets/linagora/SUMM-RE, https://huggingface.co/datasets/facebook/voxpopuli, https://huggingface.co/datasets/edinburghcstr/ami

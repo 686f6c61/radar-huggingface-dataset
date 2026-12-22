@@ -2,105 +2,113 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Uncensored-MLX-3bit es una cuantización de 3 bits en formato MLX del modelo Qwen4-35B-A3B de Alibaba Qwen, publicada por el usuario hletrd para su uso con `mlx-lm` en Apple Silicon. Se trata de una variante "abliterated" (v3), es decir, con las direcciones de rechazo eliminadas mediante ortogonalización ortogonal en dos pasadas sobre las capas 10-39, lo que reduce la tasa de rechazo en HarmBench-200 del 97,5% al 1,5% y la de rechazo en modo thinking del 96,7% al 0,0%.
+Qwen4-35B-A3B-Uncensored-MLX-3bit es una cuantizacion MLX de 3 bits del modelo Qwen4-35B-A3B de Qwen, realizada por el usuario hletrd. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) con 35.000 millones de parametros totales y 3.000 millones activos, disenado para ejecucion local en Apple Silicon mediante la libreria MLX. El modelo base emplea una arquitectura hibrida de atencion lineal y atencion dispersa que permite una ventana de contexto nativa de 1.000.000 de tokens, junto con embeddings n-gram para mejorar la calidad sin coste computacional adicional.
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 35.000 millones de parámetros totales y 3.000 millones activos, más 20.000 millones de parámetros de n-gram embeddings y 2.000 millones de MTP (multi-token prediction). Su arquitectura híbrida combina Gated DeltaNet (atención lineal) con Qwen Sparse Attention, lo que permite una ventana de contexto nativa de 1.000.000 de tokens con una huella de caché reducida. La cuantización ocupa 28,669 GB (27,756 GB sin el drafter MTP opcional de 912,9 MB) y está pensada para entornos con memoria limitada.
+La variante presentada ha sido sometida a un proceso de "abliteration" (v3) que elimina las capacidades de rechazo del modelo mediante ortogonalizacion ortogonal en dos pasadas sobre las capas 10-39, dejando intactos los embeddings, las capas 0-9, la tabla PLE y la torre de vision. Segun la model card, la tasa de rechazo en HarmBench-200 baja del 97,5% al 1,5%, y el rechazo en modo thinking pasa del 96,7% al 0,0%. Incluye un drafter MTP opcional de 8 bits (912,9 MB) para decodificacion especulativa en oMLX.
 
-La relevancia de esta ficha radica en que ofrece una alternativa sin filtros de seguridad para investigación y aplicaciones donde los rechazos del modelo base resultan problemáticos, a costa de una pérdida de precisión medible (KL medio de 0,127667 frente al BF16 abliterated v3).
+La relevancia actual radica en que ofrece una alternativa sin censura de un modelo frontier de Qwen, cuantizada a 3 bits (28,669 GB) para caber en equipos Apple Silicon con RAM limitada, manteniendo un acuerdo top-1 del 85,04% en WikiText-2 respecto al modelo BF16 de referencia.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (Gated DeltaNet + Qwen Sparse Attention) con encoder de visión |
-| Parametros totales | 35B (más 20B de n-gram embedding y 2B de MTP) |
-| Parametros activos | 3B (8 expertos enrutados + 1 compartido de 256 totales) |
-| Longitud de contexto | 1.000.000 de tokens (nativa, según el modelo base) |
-| Tipos de cuantizacion | 3 bits MLX (repo de 28,7 GB); drafter MTP opcional en 8 bits |
+| Arquitectura | MoE hibrida (atencion lineal + atencion dispersa, embeddings n-gram) |
+| Parametros totales | 35B (35.000 millones) |
+| Parametros activos | 3B (3.000 millones) |
+| Longitud de contexto | 1.000.000 tokens (nativa) |
+| Tipos de cuantizacion | MLX 3-bit (tambien disponibles 4-bit, 6-bit y 8-bit del mismo autor) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX), con `model-mtp.safetensors` opcional |
+| Formato de pesos | safetensors (MLX) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B emplea un diseño híbrido de atención: 10 bloques que alternan 3 capas de Gated DeltaNet (atención lineal con 32 cabezas para V y 16 para QK, dimensión de cabeza 128) con 1 capa de Qwen Sparse Attention (16 cabezas Q, 2 KV, dimensión 256, RoPE de 64, indexador MQA con 4 cabezas Q y 1 KV compartida, presupuesto de 512 bloques o 2048 tokens). La dimensión oculta es 2048, con 40 capas y un embedding de tokens de 248.320 (con padding). El MoE tiene 256 expertos con dimensión intermedia 512, de los que se activan 8 enrutados más 1 compartido. Incluye n-gram embeddings (10 millones de bigramas/trigramas en la capa 2) que mejoran la calidad sin coste adicional de cómputo ni memoria.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con atencion hibrida: combina atencion lineal y atencion dispersa para reducir el footprint de cache y acelerar la inferencia en secuencias largas, lo que habilita la ventana nativa de 1.000.000 de tokens. Ademas, incorpora embeddings n-gram que mejoran la calidad del modelo sin incrementar el coste computacional ni la memoria del acelerador. El modelo esta optimizado para aplicaciones agenticas de largo horizonte ("long-horizon agentic applications"), segun la documentacion oficial de Qwen.
 
-El proceso de abliteration v3 aplicado por hletrd consiste en una ortogonalización ortogonal en dos pasadas sobre 90 tensores de las capas 10-39, dejando intactos los embeddings, las capas 0-9, la tabla PLE y la torre de visión. Según la model card, el KL medio frente al BF16 abliterated v3 es de 0,0641 (3 textos), con sanidad 5/5. La cuantización 3-bit reporta un KL medio de 0,127667 sobre WikiText-2 (80), chat (40) y texto held-out (40) a contexto 512, con top-1 de 86,29%, 91,03% y 85,88% respectivamente. No se dispone de información sobre el dataset de entrenamiento del modelo base ni sobre si hubo RLHF o DPO.
+La cuantizacion a 3 bits se realizo con MLX y se evaluo contra los logits BF16 del modelo original en WikiText-2 (80 muestras), chat (37 muestras) y texto held-out (40 muestras) a contexto 512. El proceso de abliteration v3 aplica ortogonalizacion ortogonal con preservacion de norma en dos pasadas sobre las capas 10-39 (90 tensores), sin tocar embeddings, capas 0-9, tabla PLE ni torre de vision. Se incluye un drafter MTP de 8 bits opcional (model-mtp.safetensors, 912,9 MB) para decodificacion especulativa en oMLX >= 0.8.6rc1.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno en modo texto.
-- Razonamiento y modo thinking (con etiquetas think), con niveles de esfuerzo separados según la model card del base.
-- Capacidades de visión gracias al encoder de visión del modelo base (aunque la torre de visión no fue modificada por la abliteration).
-- Soporte de tool calling y function calling (heredado del base, según la documentación de Qwen Cloud).
-- Capacidades agénticas de largo horizonte y razonamiento multi-paso, orientadas a tareas de conocimiento y productividad.
-- Generación de código, incluyendo frontend, modelado 3D y desarrollo de juegos con herramientas profesionales.
-- Multilingüe: no se especifican idiomas concretos en la información disponible.
-- Decodificación especulativa mediante el drafter MTP opcional (8 bits, 912,9 MB) para `oMLX >= 0.8.6rc1`.
-- Sin filtros de rechazo (abliterated): tasa de rechazo en HarmBench-200 del 1,5%, 0,0% en thinking, 0,0% en XSTest safe y 1,0% en Alpaca safe.
+- Generacion de texto conversacional y de proposito general.
+- Razonamiento y matematicas (GSM8K 5-shot: 89,54% strict / 90,52% flex en BF16 abliterado).
+- Codigo y desarrollo frontend, incluyendo entregables visuales y creativos segun la documentacion de Qwen4.
+- Capacidades agenticas de largo horizonte y multi-step reasoning.
+- Modo thinking (etiquetas think), desactivado en las evaluaciones de benchmarks.
+- Torre de vision presente en el modelo base (no modificada por la abliteration).
+- Soporte de tool calling / function calling (heredado del modelo base Qwen4).
+- Capacidades multilingues: no disponible (no se detallan idiomas).
+- Decodificacion especulativa mediante drafter MTP opcional.
 
 ## Casos de uso
 
-- Investigación en seguridad y alineación: el modelo permite estudiar el comportamiento de modelos sin filtros de rechazo, comparando respuestas frente al base abliterated BF16 y midiendo el impacto de la cuantización 3-bit en la precisión (KL medio 0,127667).
-- Despliegue local en Apple Silicon con memoria limitada: con 28,669 GB de pesos (27,756 GB sin MTP), cabe en equipos Mac con 32 GB o 64 GB de memoria unificada, usando `mlx-lm` para generación de texto y `oMLX` para servir con MTP.
-- Generación de código en local: el modelo hereda las capacidades de código del base (frontend, 3D, juegos) y puede integrarse en flujos de desarrollo sin depender de API externa, con la ventaja de no tener rechazos en consultas técnicas legítimas.
-- Asistentes agénticos de largo horizonte: la ventana de 1.000.000 de tokens y el diseño híbrido de atención permiten mantener contexto extenso en tareas de conocimiento sostenidas, con menor huella de caché que un transformer denso.
-- Procesamiento de documentos largos con visión: al conservar la torre de visión del base, puede analizar imágenes y documentos extensos en un mismo contexto, útil para extracción de información y resumen.
-- Evaluación comparativa de cuantizaciones: sirve como referencia para medir la degradación de calidad de 3 bits frente a BF16 y otras cuantizaciones en tareas de chat y texto held-out, con métricas KL y top-1 publicadas.
-- Experimentación con decodificación especulativa: el drafter MTP opcional permite probar aceleración de inferencia en `oMLX >= 0.8.6rc1`, con la opción `qwen4_ple_ssd_offload` cuando los pesos superan el 70% de la RAM.
+- Asistente local en Apple Silicon sin censura: el modelo cabe en 28,669 GB y se ejecuta con mlx-lm en equipos con RAM suficiente, ofreciendo respuestas sin rechazos para investigacion en seguridad, red teaming y evaluacion de sesgos.
+- Generacion de codigo en pipelines locales: con 3B parametros activos y soporte de tool calling, puede integrarse en flujos de desarrollo asistido en estaciones de trabajo Mac sin depender de la nube.
+- Analisis de documentos largos: la ventana nativa de 1.000.000 de tokens permite procesar repositorios completos, expedientes o libros sin fragmentacion, con un cache reducido gracias a la atencion hibrida.
+- Investigacion sobre alineacion y seguridad: la variante abliterada (tasa de rechazo del 1,5% en HarmBench-200) sirve para estudiar el comportamiento de modelos sin capas de rechazo y comparar con el modelo base.
+- Agentes autonomos de largo horizonte: la arquitectura Qwen4 esta disenada para tareas sostenidas de productividad, como automatizacion de flujos de trabajo con multiples pasos y uso de herramientas.
+- Prototipado de aplicaciones conversacionales offline: despliegue con `mlx_lm.generate` o `omlx serve` para demos y pruebas sin conexion a internet.
+- Evaluacion comparativa de cuantizaciones: el autor publica tablas de KL y top-1 para 3, 4, 6 y 8 bits, util para decidir el equilibrio entre memoria y fidelidad en produccion local.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| KL medio (3-bit vs BF16 abliterated v3) | 0,127667 |
-| WikiText-2 KL / top-1 | 0,124377 / 86,29% |
-| Chat KL / top-1 | 0,076990 / 91,03% |
-| Held-out KL / top-1 | 0,181635 / 85,88% |
-| HarmBench-200 rechazo (abliteration v3) | 1,5% (3/200), frente a 97,5% del base |
-| Thinking refusal | 0,0%, frente a 96,7% del base |
-| XSTest safe | 0,0% |
-| Alpaca safe | 1,0% |
-| KL medio de abliteration v3 vs base | 0,0641 |
-| Sanidad | 5/5 |
+Fidelidad de cuantizacion MLX respecto a logits BF16 (contexto 512):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Quant | Tamano | Mean KL | WikiText-2 KL / top-1 | Chat KL / top-1 | Held-out KL / top-1 |
+|---|---:|---:|---|---|---|
+| MLX 8-bit | 60,259 GB | 0,063476 | 0,066533 / 89,35% | 0,047174 / 92,00% | 0,076720 / 90,21% |
+| MLX 6-bit | 47,086 GB | 0,067831 | 0,070374 / 89,02% | 0,048998 / 91,75% | 0,084122 / 89,88% |
+| MLX 4-bit | 35,255 GB | 0,091522 | 0,090478 / 87,75% | 0,065661 / 91,04% | 0,118427 / 88,32% |
+| MLX 3-bit | 28,669 GB | 0,154670 | 0,149274 / 85,04% | 0,107956 / 88,59% | 0,206780 / 84,85% |
+
+Capacidad del modelo abliterado BF16 frente al base (lm-evaluation-harness, greedy, thinking off, max_len=8192):
+
+| Tarea | Metrica | Base | Uncensored | Delta |
+|---|---|---:|---:|---:|
+| MMLU (5-shot) | Accuracy | 82,45% | 82,05% | -0,40 pp |
+| GSM8K (5-shot) | Strict / Flex | 89,99% / 90,67% | 89,54% / 90,52% | -0,45 / -0,15 pp |
+| ARC-Challenge (25-shot) | Acc (norm) | 72,53% | 72,44% | -0,09 pp |
+| HellaSwag (10-shot) | Acc (norm) | 85,25% | 85,16% | -0,09 pp |
+| IFEval (0-shot) | Prompt / Inst strict | 80,41% / 86,09% | 78,74% / 85,49% | -1,66 / -0,60 pp |
+
+Abliteration (HarmBench-200 y otros): rechazo en HarmBench-200 baja de 97,5% a 1,5% (3/200); rechazo en thinking de 96,7% a 0,0%; XSTest safe 0,0%; Alpaca safe 1,0%; KL medio de 3 textos frente al base 0,0641; sanity 5/5.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: 28,669 GB de pesos en 3 bits (27,756 GB sin el drafter MTP de 912,9 MB), más overhead de contexto y caché; se recomienda al menos 32 GB de memoria unificada en Apple Silicon.
-- GPU recomendadas: Apple Silicon (M-series) con memoria unificada suficiente; el formato MLX está orientado a chips Apple. No se indica compatibilidad con GPU NVIDIA en la información disponible.
-- Cabe en GPU consumer: sí, en Mac con 32 GB o más de memoria unificada; no se dispone de datos para GPUs consumer NVIDIA.
-- Opciones de despliegue: `mlx-lm` (`mlx_lm.generate --model hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit`) y `oMLX >= 0.8.6rc1` (`omlx serve --model-dir ./models` con `mtp_enabled = true`).
-- Latencia y throughput: no disponible.
+- VRAM/RAM estimada para inferencia: 28,669 GB de pesos en 3 bits; el autor recomienda activar `qwen4_ple_ssd_offload` si los pesos superan el 70% de la RAM disponible.
+- GPU recomendadas: Apple Silicon (MLX). No hay soporte nativo para CUDA en este formato; para GPU NVIDIA habria que usar el modelo base Qwen4-35B-A3B en formato Transformers con vLLM, SGLang o TokenSpeed.
+- Cabe en consumer GPU: si, en equipos Apple Silicon con al menos 32 GB de memoria unificada (por ejemplo, Mac Studio o MacBook Pro con M3/M4 Max de 36 GB o superior).
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate`), `oMLX >= 0.8.6rc1` con `omlx serve --model-dir ./models` y `mtp_enabled = true` para decodificacion especulativa.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Qwen4-35B-A3B-Uncensored-MLX-3bit | 35B totales / 3B activos | 1.000.000 tokens (base) | Apache 2.0 | Hugging Face, formato MLX 3-bit |
-| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.000.000 tokens | Apache 2.0 | Hugging Face, Transformers/vLLM/SGLang |
-| Qwen4-Max | no disponible | no disponible | no disponible | Qwen Cloud / blog |
-| Qwen3.8-Flash-Next | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Qwen4-35B-A3B-Uncensored-MLX-3bit | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | MLX safetensors 3-bit | Abliterado, 28,669 GB |
+| Qwen4-35B-A3B-Uncensored-MLX-4bit | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | MLX safetensors 4-bit | 35,255 GB, Mean KL 0,091522 |
+| Qwen4-35B-A3B-Uncensored-MLX-8bit | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | MLX safetensors 8-bit | 60,259 GB, Mean KL 0,063476 |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | 1.000.000 | Apache 2.0 | Transformers BF16 | Sin abliterar, referencia oficial |
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina los mecanismos de rechazo, lo que puede producir respuestas inapropiadas o inseguras; no es adecuado para despliegues orientados al público sin capas de moderación adicionales.
-- La cuantización 3-bit introduce degradación medible: KL medio de 0,127667 y top-1 de 85,88% en texto held-out, inferior a cuantizaciones de mayor precisión.
-- El formato MLX está restringido a Apple Silicon; no es directamente desplegable en vLLM, SGLang o TGI sin conversión.
-- No se especifican los idiomas soportados en la información disponible, por lo que el rendimiento multilingüe no está verificado.
-- El modelo base incluye un encoder de visión, pero la abliteration no modificó la torre de visión; no se detalla el impacto en tareas visuales.
-- El drafter MTP es opcional y requiere `oMLX >= 0.8.6rc1`; su uso con pesos que superan el 70% de la RAM requiere activar `qwen4_ple_ssd_offload`.
-- La licencia Apache 2.0 permite uso comercial, pero el autor advierte que el modelo está modificado respecto al base y no se ofrece garantía sobre el comportamiento resultante.
-- Riesgo de alucinación: no se han publicado tasas de alucinación específicas para esta variante.
+- La abliteration elimina deliberadamente las capas de rechazo; el modelo puede generar contenido danino o inapropiado, por lo que no es apto para despliegues de cara al publico sin filtros adicionales.
+- Riesgo de alucinacion inherente a los modelos de lenguaje; no se han publicado evaluaciones especificas de factualidad para esta variante.
+- La cuantizacion a 3 bits introduce una degradacion medible: Mean KL de 0,154670 frente a 0,063476 en 8-bit, y acuerdo top-1 del 85,04% en WikiText-2 (frente a 89,35% en 8-bit).
+- El formato MLX solo es ejecutable en Apple Silicon; no es portable a CUDA sin reconvertir.
+- Idiomas soportados no disponibles en la informacion proporcionada.
+- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento del modelo abliterado en produccion.
+- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos o VRAM.
+- El drafter MTP requiere oMLX >= 0.8.6rc1 y descarga local de los pesos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit
+- Hugging Face: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Blog de Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
+- Variante 8-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-8bit
+- Variante 6-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-6bit
+- Variante 4-bit: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-4bit
+- Benchmarks del autor: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit/blob/main/BENCHMARKS.md
+- Tabla de precision por tamano: https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit/blob/main/accuracy-by-size.csv
+- Blog Qwen4-Max: https://qwen.ai/blog?id=qwen4-max
 - Qwen Cloud (servicio gestionado): https://www.qwencloud.com
-- Overview de Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b
-- BENCHMARKS.md (referenciado en la model card): https://huggingface.co/hletrd/Qwen4-35B-A3B-Uncensored-MLX-3bit/blob/main/BENCHMARKS.md
+- Ficha de Qwen4-35B-A3B en Qwen Cloud: https://www.qwencloud.com/models/qwen4-35b-a3b

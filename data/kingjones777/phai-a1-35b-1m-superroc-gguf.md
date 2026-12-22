@@ -2,97 +2,97 @@
 
 ## Resumen
 
-Phai-A1-35B-1M-SuperRoc-GGUF es una cuantizacion GGUF en formato ROCm-FP4 del modelo multimodal PhaiModelLab/Phai-A1-35B-1M, publicada por el usuario kingjones777. El paquete esta optimizado para ejecutarse en Super Roc, un motor de inferencia local orientado a Strix Halo (AMD Ryzen AI Max+ 395, gfx1151), y se distribuye en dos ficheros: un GGUF Q4_0-ROCmFP4 de 18,8 GB y un proyector multimodal (mmproj) en BF16 de 903 MB.
+Phai-A1-35B-1M-SuperRoc-GGUF es una cuantizacion en formato GGUF (ROCm-FP4) del modelo multimodal Phai-A1-35B-1M, desarrollado por PhaiModelLab y empaquetada por el usuario kingjones777. El modelo base es un transformer de tipo image-text-to-text que acepta tanto texto como imagenes como entrada y genera texto, con una ventana de contexto que el build de Super Roc carga hasta 131.072 tokens. La cuantizacion esta optimizada especificamente para el chip AMD Strix Halo (Ryzen AI Max+ 395, gfx1151) mediante el motor de inferencia local Super Roc.
 
-El modelo cubre el pipeline image-text-to-text, es decir, acepta imagenes y texto como entrada y genera texto, con soporte de razonamiento opcional mediante etiquetas think y de tool calling. El repositorio ocupa 19,7 GB y esta publicado bajo licencia Apache 2.0. La model card reporta metricas medidas en un Ryzen AI Max+ 395 con 128 GB de memoria: 1784,2 tok/s de prompt processing, 92,69 tok/s de generacion y una perplejidad de 7,78 sobre un documento tecnico en ingles de 11K tokens con contexto de 4096.
-
-Su relevancia radica en que demuestra un flujo de cuantizacion de precision reducida (ROCm-FP4) para acelerar la inferencia en hardware AMD con memoria unificada, permitiendo cargar un contexto de 131.072 tokens y capacidades de vision en un equipo de escritorio sin GPU dedicada de gran VRAM.
+La relevancia de esta ficha radica en que ofrece un modelo multimodal de gran contexto ejecutable en hardware consumer de gama alta con memoria unificada (128 GB en el caso de Strix Halo), sin necesidad de GPUs de datacenter. El repositorio ocupa 19,7 GB e incluye dos archivos: el modelo cuantizado Q4_0-ROCmFP4 (18,8 GB) y un proyector multimodal BF16 (0,9 GB). La licencia Apache 2.0 permite uso comercial sin restricciones adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base multimodal image-text-to-text) |
-| Parametros totales | no disponible (el nombre del modelo indica 35B, dato no verificado) |
+| Arquitectura | Transformer multimodal (image-text-to-text); detalles internos no disponibles |
+| Parametros totales | 35B (segun el nombre del modelo; recuento sin verificar) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131.072 tokens (contexto cargado en la medicion) |
-| Tipos de cuantizacion | Q4_0-ROCmFP4 (imatrix) para el LLM; BF16 para el proyector multimodal |
+| Longitud de contexto | 131.072 tokens (contexto cargado en el build de Super Roc) |
+| Tipos de cuantizacion | Q4_0-ROCmFP4 (imatrix, formato FAST); proyector multimodal en BF16 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: LLM + mmproj) |
+| Formato de pesos | GGUF (llama.cpp/ggml); proyector multimodal GGUF BF16 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura interna del modelo base PhaiModelLab/Phai-A1-35B-1M en la documentacion proporcionada: no se especifica si es un transformer denso, un MoE o una arquitectura hibrida, ni el numero de tokens de entrenamiento, la composicion del dataset o si se aplicaron tecnicas de RLHF o DPO.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base Phai-A1-35B-1M en la informacion proporcionada. El pipeline declarado es image-text-to-text, lo que indica un modelo multimodal con capacidad de procesar imagenes y texto. El build GGUF incluye un proyector multimodal separado (mmproj-Phai-A1-35B-1M-BF16.gguf), lo que confirma la presencia de un codificador visual acoplado al modelo de lenguaje.
 
-La aportacion de esta ficha es exclusivamente la cuantizacion: un GGUF Q4_0 en formato ROCm-FP4 generado con imatrix, acompanado de un proyector multimodal BF16. La model card atribuye los formatos ROCm-FP4 al equipo ROCmFPX y a los builds de llama.cpp realizados por Donato Capitella para Strix Halo, y senala que Super Roc se construye sobre llama.cpp/ggml. El modelo base expone un modo de razonamiento controlable por peticion mediante chat_template_kwargs.enable_thinking, lo que sugiere un entrenamiento con modo thinking.
+La cuantizacion emplea el formato ROCm-FP4 desarrollado por el equipo ROCmFPX, con cuantizacion imatrix y variante FAST, disenada para acelerar la inferencia en GPUs AMD con arquitectura RDNA 3.5 (gfx1151). No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo soporta un modo de razonamiento configurable mediante etiquetas think, activable por peticion con `chat_template_kwargs.enable_thinking`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con modo thinking activable por peticion.
-- Procesamiento de imagenes y texto (pipeline image-text-to-text); la prueba de vision figura como "pass" en las mediciones.
-- Tool calling / function calling: la model card reporta 7/8 en llamadas requeridas y 7/8 en modo automatico.
-- Generacion de codigo, con un rendimiento medido de 72,6 tok/s en prompts de codigo.
-- Contexto largo de hasta 131.072 tokens cargados, con cache de prompt (6961 de 6986 tokens reutilizados en el segundo turno).
-- Capacidades multilingues: no disponible.
+- Generacion de texto y razonamiento multimodal (imagen + texto como entrada).
+- Procesamiento de imagenes: el test de vision del build reporta "pass".
+- Modo de razonamiento activable por peticion mediante etiquetas think.
+- Soporte de tool calling / function calling: el build reporta 7/8 en llamadas requeridas y 7/8 en modo automatico.
+- Capacidad de contexto largo: hasta 131.072 tokens cargados.
+- Cache de prompt: en el segundo turno se cachearon 6.961 de 6.986 tokens de prompt.
+- Capacidades multilingues: no disponibles.
 
 ## Casos de uso
 
-- Asistente local de vision: el modelo puede describir, resumir o responder preguntas sobre imagenes cargadas junto a texto, gracias al proyector multimodal BF16 y al pipeline image-text-to-text.
-- Analisis de documentos tecnicos extensos: con 131.072 tokens de contexto y una perplejidad de 7,78 en un documento de 11K tokens, es adecuado para resumir manuales, especificaciones o informes largos en una sola pasada.
-- Generacion de codigo en local: los 72,6 tok/s medidos en prompts de codigo permiten usarlo como asistente de programacion en un equipo Strix Halo sin GPU dedicada.
-- Agentes con tool calling: la tasa de 7/8 en llamadas a herramientas lo hace viable para flujos de agente con invocacion de funciones, aunque conviene validar el fallo ocasional.
-- Razonamiento con modo thinking: activando enable_thinking por peticion se pueden resolver tareas que requieren cadenas de razonamiento, desactivandolo cuando se prioriza la latencia.
-- Despliegue en memoria unificada: al ejecutarse sobre Ryzen AI Max+ 395 con 128 GB, permite servir un modelo multimodal de gran contexto en un equipo de escritorio, por ejemplo via Lemonade o el servidor de Super Roc.
+- Analisis de documentos tecnicos extensos: con 131.072 tokens de contexto, el modelo puede procesar manuales, papers o codigo fuente completos en una sola pasada, manteniendo coherencia entre secciones sin truncar informacion.
+- Asistente de codigo local: el build reporta 72,6 tok/s en generacion de codigo y soporte de tool calling, lo que permite integrarlo en flujos de autocompletado, revision de codigo o generacion de tests en entornos de desarrollo sin conexion a la nube.
+- Procesamiento de imagenes y texto combinados: al ser un modelo image-text-to-text, puede extraer informacion de capturas, diagramas o documentacion escaneada y responder preguntas sobre ellas, util en tareas de soporte tecnico o analisis de documentacion visual.
+- Agentes multi-paso con herramientas: el soporte de tool calling (7/8 en pruebas) y el contexto largo permiten construir agentes que encadenen llamadas a APIs o funciones en tareas de automatizacion.
+- Atencion al cliente automatizada: con contexto de 131.072 tokens y cache de prompt eficiente (6.961/6.986 tokens cacheados en el segundo turno), el modelo puede mantener conversaciones multi-turno largas con historial extenso.
+- Inferencia local en hardware AMD: el modelo esta optimizado para Strix Halo (Ryzen AI Max+ 395) con Super Roc, lo que permite despliegues privados en equipos de escritorio o portatiles de gama alta sin GPU de datacenter.
+- Razonamiento con modo think: activando las etiquetas think por peticion, el modelo puede emplearse en tareas que requieran cadenas de razonamiento explicitas, como resolucion de problemas tecnicos o analisis de casos.
 
 ## Benchmarks y rendimiento
 
-Mediciones publicadas en la model card (Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.0, una peticion a la vez, 2026-11-23):
+Los datos disponibles son mediciones de rendimiento de inferencia del build en Ryzen AI Max+ 395 (128 GB) con Super Roc 0.20.0, una peticion a la vez, medidas el 2026-11-23. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 | Metrica | Valor |
 |---|---|
+| Perplejidad (documento tecnico en ingles de 11K tokens, contexto 4096) | 7,78 |
 | Tiempo de carga | 20 s |
 | Prompt tok/s (p1k) | 1784,2 |
 | Prompt tok/s (p8k) | 1879,7 |
 | Generacion tok/s (p1k) | 92,69 |
 | Generacion tok/s (p8k) | 167,37 |
 | Generacion de codigo tok/s | 72,6 (media de 2 prompts) |
-| Tool calls (requeridas / auto) | 7/8 / 7/8 |
+| Tool calls (requeridas / automaticas) | 7/8 / 7/8 |
 | Cache de prompt turno 2 (cacheados / total) | 6961 / 6986 |
 | Contexto cargado | 131.072 tokens |
 | Vision | pass |
 | Drafter | off |
-| Perplejidad (documento ingles de 11K tokens, contexto 4096) | 7,78 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el fichero GGUF del LLM ocupa 18,8 GB y el mmproj 903 MB, por lo que se necesita al menos ~20 GB de memoria disponible para los pesos, mas la memoria del contexto (131.072 tokens cargados en la medicion).
-- GPU recomendadas: el paquete esta optimizado para Strix Halo (AMD Ryzen AI Max+ 395, gfx1151) con 128 GB de memoria unificada; no se documenta compatibilidad con A100, H100 ni RTX 4090.
-- GPU de consumo: no se indica soporte en GPUs consumer NVIDIA; el formato ROCm-FP4 apunta a hardware AMD.
-- Opciones de despliegue: Super Roc (servidor local), Lemonade (configurando llamacpp.rocm_bin) y, por herencia, llama.cpp/ggml.
-- Latencia y throughput: 1784,2 tok/s de prompt processing (p1k), 92,69 tok/s de generacion (p1k), 167,37 tok/s (p8k) y 72,6 tok/s en codigo, con una peticion concurrente.
+- VRAM/memoria estimada: el archivo principal pesa 18,8 GB y el proyector 0,9 GB; el repo completo ocupa 19,7 GB. En Strix Halo con 128 GB de memoria unificada el modelo se carga completo en memoria de GPU.
+- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) es el chip objetivo con velocidades medidas. Hay un build preview para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), otras RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas.
+- Cabe en GPU consumer: si, en GPUs AMD con memoria suficiente (Strix Halo 128 GB). En GPUs con menos memoria que el modelo, algunas capas pueden mantenerse en memoria del sistema a menor velocidad.
+- Opciones de despliegue: Super Roc (motor de inferencia local para Strix Halo), Lemonade (configuracion de llamacpp.rocm_bin apuntando a /opt/superroc/lemonade), y llama.cpp/ggml como base.
+- Latencia y throughput estimados: los datos medidos en Strix Halo se recogen en la tabla de benchmarks (92,69 tok/s de generacion a p1k, 167,37 tok/s a p8k, 1784-1879 tok/s de prompt processing). No hay datos de latencia para otras GPUs.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de modelos comparables de la misma categoria ni tamano.
+No se dispone de informacion sobre modelos comparables en la informacion proporcionada. El modelo base Phai-A1-35B-1M no tiene datos de benchmarks publicados en esta ficha, y no se han identificado alternativas de la misma categoria con datos verificables. No disponible.
 
 ## Limitaciones y advertencias
 
-- No hay informacion sobre sesgos del modelo base ni sobre su comportamiento en idiomas distintos del ingles.
-- Riesgo de alucinacion: no documentado; la perplejidad de 7,78 en un documento tecnico indica una calidad razonable en ese dominio, pero no garantiza fiabilidad factual.
-- La cuantizacion Q4_0 puede degradar la precision respecto al modelo base en tareas sensibles (matematicas, codigo, vision).
-- Tool calling con tasa 7/8: existe un fallo ocasional que debe gestionarse en produccion.
-- Las metricas se midieron con una sola peticion concurrente y con drafter desactivado; el rendimiento en carga concurrente no esta documentado.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar la licencia del modelo base PhaiModelLab/Phai-A1-35B-1M.
-- El despliegue esta orientado a Super Roc y Strix Halo; fuera de ese hardware el soporte de ROCm-FP4 no esta garantizado.
-- El aviso de la propia model card indica que el recuento de parametros no esta verificado; el tamano "35B" del nombre no debe usarse para estimar VRAM.
+- El recuento de parametros (35B) proviene del nombre del modelo y no esta verificado; no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- No se dispone de informacion sobre sesgos del modelo base ni sobre riesgos de alucinacion especificos.
+- Los idiomas soportados no estan documentados; la perplejidad reportada se midio solo en un documento tecnico en ingles.
+- El rendimiento medido corresponde exclusivamente a Strix Halo (Ryzen AI Max+ 395); para otras GPUs AMD solo existe un build preview sin velocidades publicadas.
+- El tool calling reporta 7/8 en pruebas, lo que indica que una de cada ocho llamadas puede fallar; conviene validar en produccion.
+- El modo de razonamiento (etiquetas think) esta desactivado por defecto en el comando de ejemplo y debe activarse por peticion.
+- La licencia Apache 2.0 permite uso comercial, pero las condiciones del modelo base deben verificarse en su repositorio original.
+- El proyecto Super Roc y el build ROCm-FP4 dependen de componentes de terceros (ROCmFPX, llama.cpp/ggml) cuyas licencias y estabilidad deben revisarse.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Phai-A1-35B-1M-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/PhaiModelLab/Phai-A1-35B-1M
 - Super Roc (motor de inferencia): https://github.com/kingjones30/superroc
-- Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Build preview para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
+- Documentacion de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
 - ROCmFPX: https://github.com/charlie12345/ROCmFPX

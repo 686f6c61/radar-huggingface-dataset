@@ -2,83 +2,83 @@
 
 ## Resumen
 
-K2-Horizon-0.9B-System1-oathburn-GGUF es la distribucion en formato GGUF del modelo K2-Horizon-0.9B-System1-oathburn, un modelo de lenguaje de aproximadamente 1.078 millones de parametros (en torno a 0,9B) desarrollado por el usuario Lucasgitguy-co. Se trata de un fine-tune de K2-Horizon-0.9B-System1 al que se le han eliminado los mecanismos de rechazo (refusals) mediante la herramienta Oathburn, un proceso de "abliteration" que busca que el modelo no decline peticiones por politicas de seguridad.
+K2-Horizon-0.9B-System1-oathburn-GGUF es la distribucion en formato GGUF del modelo K2-Horizon-0.9B-System1-oathburn, un modelo de lenguaje de 0,9B parametros (~1.078 millones de parametros segun metadatos del Hub) desarrollado por Lucasgitguy-co. Se trata de un fine-tune de K2-Horizon-0.9B-System1 al que se le han eliminado los rechazos (refusals) mediante la herramienta Oathburn, de Oathbreaker-AI, lo que lo convierte en un modelo "abliterated" o sin censura.
 
-El modelo esta orientado a generacion de texto conversacional en ingles y se presenta como un modelo "system 1" y "no-thinking", es decir, sin modo de razonamiento explicito ni cadenas de pensamiento internas. Su relevancia practica es limitada pero concreta: es un modelo muy pequeno, con licencia Apache 2.0, que cabe en GPUs de consumo y puede ejecutarse con llama.cpp u Ollama, lo que lo hace util para experimentacion local con modelos desinhibidos y para pruebas de despliegue en entornos con recursos escasos.
-
-La informacion publicada es escasa: no se detallan datos de entrenamiento, arquitectura interna ni resultados de benchmarks, y el repositorio registra 0 descargas y 0 likes en el momento de la consulta. La ficha refleja esa falta de datos de forma explicita.
+La relevancia de esta ficha radica en que ofrece una version cuantizada y lista para ejecutar en local con llama.cpp u Ollama, con dos niveles de cuantizacion (Q4_K_M y Q8_0) que permiten desplegar el modelo en hardware muy modesto. El modelo esta etiquetado como "system-1" y "no-thinking", es decir, disenado para respuestas directas sin modo de razonamiento explicito, y solo soporta ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo transformer de generacion de texto; detalles internos no publicados) |
-| Parametros totales | 1.078.285.824 (aprox. 0,9B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
+| Arquitectura | no disponible (modelo base de tipo transformer, detalles no publicados) |
+| Parametros totales | 1.078.285.824 (~0,9B) |
+| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q4_K_M (0,67 GB) y Q8_0 (1,15 GB) |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (convertido desde bf16 con convert_hf_to_gguf.py, commit ad9d9e8) |
+| Formato de pesos | GGUF (convertido desde bf16) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna del modelo base K2-Horizon-0.9B-System1: no se especifica si emplea atencion estandar o alguna variante, ni el numero de capas, cabezas o dimension del estado oculto. Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF, DPO o similar. Lo unico que se indica es que el modelo es un fine-tune de K2-Horizon-0.9B-System1 y que se le aplico Oathburn para eliminar los rechazos.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base K2-Horizon-0.9B-System1 en la informacion proporcionada. Los tags indican que es un modelo "system-1" y "no-thinking", lo que sugiere un diseno orientado a generacion directa sin cadenas de razonamiento explicitas ni etiquetas think.
 
-El proceso de conversion a GGUF se realizo con el script convert_hf_to_gguf.py de llama.cpp (commit ad9d9e8) y la cuantizacion con llama-quantize (Homebrew llama.cpp 1.2.0), sin matriz de importancia (importance matrix). El autor verifico ambos prompts de una prueba de humo (uno normal y otro que el modelo original rechazaba) con llama-completion 1.2.0. La etiqueta "system-1" y "no-thinking" indica que el modelo no emplea modo de razonamiento explicito ni etiquetas think.
+El proceso de creacion de esta version GGUF consistio en la conversion desde bf16 mediante `convert_hf_to_gguf.py` de llama.cpp (commit `ad9d9e8`) y la cuantizacion con `llama-quantize` (Homebrew llama.cpp 1.2.0), sin matriz de importancia (importance matrix). El autor indica que solo probo el archivo Q4_K_M en `llama-cli` con dos prompts (una pregunta simple y lock picking); los datos de rechazo y GSM8K mencionados corresponden al modelo bf16 original, no a estas cuantizaciones. El modelo original fue modificado con Oathburn para eliminar rechazos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline text-generation, tag conversational).
-- Modelo "system 1" sin modo de razonamiento explicito ni cadenas de pensamiento.
-- Respuestas sin rechazos por politicas de seguridad tras el proceso de abliteration con Oathburn (tags abliterated, uncensored, decensored).
-- Compatible con endpoints (tag endpoints_compatible).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: solo ingles declarado.
-- Vision, audio u otras modalidades: no disponible.
+- Generacion de texto conversacional en ingles.
+- Modo "system-1" / "no-thinking": respuestas directas sin razonamiento explicito.
+- Modelo "abliterated" / "uncensored": rechazos eliminados mediante Oathburn.
+- Soporte de conversacion multi-turno (tag "conversational").
+- Compatible con endpoints (tag "endpoints_compatible").
+- No se documentan capacidades de tool calling, agentes, vision, audio ni matematicas avanzadas en la informacion disponible.
 
 ## Casos de uso
 
-- Experimentacion local con modelos desinhibidos: el modelo cabe en GPUs de consumo con la cuantizacion Q4_K_M (0,67 GB) y se ejecuta con llama-cli u Ollama, lo que permite probar el efecto de la abliteration en un entorno controlado.
-- Pruebas de despliegue en recursos escasos: al ser un modelo de ~0,9B en GGUF, sirve para validar pipelines de inferencia con llama.cpp o endpoints compatibles antes de escalar a modelos mayores.
-- Generacion de texto en ingles para tareas de baja complejidad: completado de frases, respuestas cortas conversacionales o generacion de borradores donde no se requiere razonamiento profundo.
-- Evaluacion comparativa de tecnicas de abliteration: util como caso de estudio para medir el impacto de Oathburn en la tasa de rechazos y en la calidad de las respuestas frente al modelo base.
-- Prototipado de asistentes conversacionales sin filtros: en entornos de investigacion donde se necesita un modelo que no decline peticiones para estudiar comportamientos o construir datasets.
-- Pruebas de integracion con Ollama: el modelo se puede lanzar con `ollama run hf.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn-GGUF:Q4_K_M`, lo que facilita validar flujos de trabajo locales.
+- Ejecucion local en equipos de bajos recursos: con 0,67 GB en Q4_K_M, el modelo cabe en cualquier portatil moderno y puede ejecutarse con llama.cpp u Ollama sin GPU dedicada, util para prototipado offline.
+- Generacion de texto en ingles para tareas creativas sin restricciones de contenido: el proceso de abliteration elimina los rechazos, adecuado para investigacion sobre seguridad de modelos o generacion de ficcion sin filtros.
+- Chat conversacional ligero en aplicaciones embebidas: su tamano reducido permite integrarlo en herramientas de escritorio o scripts CLI para asistencia basica en ingles.
+- Evaluacion comparativa de tecnicas de abliteration: investigadores pueden usar esta version GGUF para medir el impacto de Oathburn en calidad y tasas de rechazo frente al modelo base.
+- Pruebas de cuantizacion: la disponibilidad de Q4_K_M y Q8_0 permite comparar degradacion de calidad entre niveles de cuantizacion en un modelo pequeno.
+- Generacion de codigo o texto tecnico en ingles como asistente de bajo coste: aunque no hay benchmarks de codigo publicados, el modelo puede usarse para completar fragmentos o generar texto tecnico en entornos con recursos limitados.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para esta version GGUF. La model card menciona numeros de rechazo y GSM8K para el modelo bf16 original, pero no se incluyen en la informacion proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,67 GB con Q4_K_M y 1,15 GB con Q8_0 (tamano de los ficheros GGUF); el consumo real depende del contexto y del runtime.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el modelo cabe en GPUs de consumo como RTX 3060, RTX 4060 o superiores. Tambien puede ejecutarse en CPU.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU moderna de consumo.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-completion), Ollama (`ollama run hf.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn-GGUF:Q4_K_M`), y endpoints compatibles segun el tag endpoints_compatible.
+- VRAM estimada para inferencia: ~0,7 GB en Q4_K_M y ~1,2 GB en Q8_0 (mas overhead de contexto).
+- GPU recomendadas: no requiere GPU; funciona en CPU. Cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090) puede ejecutarlo con holgura.
+- Cabe en consumer GPU: si, en practicamente cualquier GPU con 2 GB o mas de VRAM, y tambien en CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli -hf Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn-GGUF:Q4_K_M`), Ollama (`ollama run hf.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn-GGUF:Q4_K_M`), y cualquier runtime compatible con GGUF.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede comparar con otros modelos de ~1B en GGUF, pero no hay datos de rendimiento para establecer una comparativa rigurosa.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Rendimiento |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| K2-Horizon-0.9B-System1-oathburn-GGUF | 1.078.285.824 | no disponible | apache-2.0 | GGUF | no disponible |
-| Alternativas de ~1B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| K2-Horizon-0.9B-System1-oathburn-GGUF | ~0,9B | no disponible | apache-2.0 | GGUF | Abliterated, solo ingles |
+| K2-Horizon-0.9B-System1 (base) | ~0,9B | no disponible | apache-2.0 | bf16 | Modelo original con rechazos |
+| K2-Horizon-0.9B-System1-oathburn | ~0,9B | no disponible | apache-2.0 | bf16 | Version abliterated sin cuantizar |
+
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; el proceso de abliteration puede alterar el comportamiento del modelo de formas no documentadas.
-- Riesgo de alucinacion: no evaluado; al ser un modelo de ~0,9B sin datos de benchmarks, el riesgo de alucinacion es presumiblemente alto, pero no hay mediciones publicadas.
-- Limitaciones de contexto o idioma: solo se declara ingles; la longitud de contexto no esta documentada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es un fine-tune con abliteration cuyas implicaciones legales o eticas no estan documentadas por el autor.
-- Caveats para produccion: el repositorio registra 0 descargas y 0 likes, no hay benchmarks ni datos de entrenamiento, y la cuantizacion se hizo sin matriz de importancia; no se recomienda su uso en produccion sin una evaluacion propia. El modelo esta disenado para no rechazar peticiones, lo que implica riesgos de contenido inapropiado o danino.
+- Solo soporta ingles; no hay capacidades multilingues documentadas.
+- La longitud de contexto no esta publicada, lo que dificulta planificar aplicaciones con ventanas largas.
+- El proceso de abliteration elimina rechazos, lo que puede aumentar el riesgo de generar contenido danino o inapropiado; no es adecuado para despliegues en produccion orientados al publico sin moderacion adicional.
+- Los benchmarks de calidad (GSM8K, rechazos) corresponden al modelo bf16, no a las cuantizaciones GGUF; el autor solo probo Q4_K_M con dos prompts.
+- La cuantizacion se realizo sin matriz de importancia, lo que puede degradar mas la calidad que una cuantizacion con imatrix.
+- Riesgo de alucinacion inherente a modelos de 0,9B parametros; no se han publicado evaluaciones de fidelidad.
+- Licencia apache-2.0 permite uso comercial, pero el contenido generado por un modelo sin censura requiere revision legal y etica.
+- No se documentan capacidades de tool calling, agentes ni razonamiento multi-paso.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn-GGUF
+- Hugging Face (GGUF): https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn-GGUF
+- Modelo original abliterated: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn
 - Modelo base: https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1
-- Modelo intermedio (oathburn): https://huggingface.co/Lucasgitguy-co/K2-Horizon-0.9B-System1-oathburn
 - Herramienta Oathburn: https://github.com/Oathbreaker-AI/oathburn

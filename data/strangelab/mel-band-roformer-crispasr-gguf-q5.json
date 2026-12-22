@@ -161,6 +161,66 @@
       "dataset": "AlbumDB, four 12-second excerpts from two held-out songs on one album. CrispASR 0.8.61 Metal. Mono average. No listening test.",
       "metric": "Q5_K instrumental worst paired SI-SDR change from F16 in dB",
       "value": -0.1185
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Independent artists",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "12-second excerpts",
+      "value": 12
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Vocals Q4 losses greater than 0.30 dB versus F16",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Vocals Q4 median absolute SI-SDR gap from F16 in dB",
+      "value": 0.2794
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Vocals Q5 losses greater than 0.30 dB versus F16",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Vocals Q5 median absolute SI-SDR gap from F16 in dB",
+      "value": 0.0686
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Backing track Q4 losses greater than 0.30 dB versus F16",
+      "value": 6
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Backing track Q4 median absolute SI-SDR gap from F16 in dB",
+      "value": 0.2826
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Backing track Q5 losses greater than 0.30 dB versus F16",
+      "value": 0
+    },
+    {
+      "task": null,
+      "dataset": "Six independent artists, 12 excerpts, CrispASR 0.8.61 Metal",
+      "metric": "Backing track Q5 median absolute SI-SDR gap from F16 in dB",
+      "value": 0.0685
     }
   ],
   "sources": []

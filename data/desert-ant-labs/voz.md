@@ -2,95 +2,97 @@
 
 ## Resumen
 
-Voz es un modelo de reconocimiento automático del habla (ASR) desarrollado por Desert Ant Labs, diseñado para transcripción en dispositivo (on-device) con marcas de tiempo a nivel de palabra y soporte para 25 idiomas europeos. A diferencia de los modelos ASR basados en servidor, Voz está empaquetado para ejecutarse localmente en iOS, macOS, tvOS, visionOS, Android, Linux, Windows y navegador, de modo que el audio nunca sale del dispositivo del usuario.
+Voz es un modelo de reconocimiento automático del habla (ASR) desarrollado por Desert Ant Labs, diseñado para inferencia completamente local en dispositivos. Transcribe audio en 25 idiomas europeos con marcas de tiempo a nivel de palabra y una resolución de 80 ms, y se distribuye mediante SDK nativos para Swift (iOS, macOS, tvOS, visionOS), Kotlin (Android), JavaScript (navegador, vía WebAssembly) y Windows.
 
-El modelo se distribuye a través de la librería `litert` y del SDK propietario `desert-ant-core` (versión 7.0.1), con pesos en el repositorio de Hugging Face (4,8 GB). En plataformas Apple, el codificador se ejecuta en el Neural Engine y el decodificador en la CPU, alcanzando una velocidad de aproximadamente 10 minutos de audio en 1 segundo (factor de tiempo real muy bajo). En Android, Linux, Windows y WebAssembly se ejecuta mediante los "Ant Kernels" propios, con rendimiento inferior al Neural Engine.
+El modelo sigue un esquema codificador-decodificador (encoder-decoder) con cuantización int8, y en plataformas Apple puede ejecutar el codificador en el Neural Engine y el decodificador en la CPU. Según el autor, transcribe 10 minutos de audio en aproximadamente un segundo en Apple, con factores de tiempo real muy inferiores en Android y Windows, donde se apoya en los "Ant Kernels" propios del fabricante.
 
-Su relevancia actual radica en la combinación de privacidad (procesamiento local), marcas de tiempo por palabra con resolución de 80 ms, y cobertura de 25 idiomas, lo que lo posiciona como alternativa a Whisper en escenarios móviles y de borde donde no se puede depender de la nube.
+Su relevancia actual radica en el procesamiento en el dispositivo: el audio nunca sale del terminal, lo que elimina la dependencia de servicios en la nube en aplicaciones de transcripción, actas de reuniones o dictado, y permite funcionar sin conexión. El repositorio ocupa 4,8 GB y la licencia es de código fuente disponible (source-available), no abierta en sentido estricto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador-decodificador (encoder-decoder) para ASR; detalles internos no disponibles |
+| Arquitectura | Codificador-decodificador (encoder-decoder) de reconocimiento del habla; codificador en int8 |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible (ventana de audio no especificada) |
-| Tipos de cuantizacion | int8 (codificador int8 mencionado en Ant Kernels); no se detallan otras |
+| Tipos de cuantizacion | int8 (codificador); no se detallan otras |
 | Idiomas soportados | 25: bg, cs, da, de, el, en, es, et, fi, fr, hr, hu, it, lt, lv, mt, nl, pl, pt, ro, ru, sk, sl, sv, uk |
-| Licencia | desert-ant-labs-source-available (licencia de código disponible, no open source estándar) |
-| Formato de pesos | Core ML (Apple), Ant Kernels (Android/Linux/Windows/WebAssembly); tamaño de runtime Ant Kernels: 399 MB |
+| Licencia | desert-ant-labs-source-available (licencia "other", enlace a license.desertant.com) |
+| Formato de pesos | No especificado en la model card; runtime propio de Desert Ant (Core ML en Apple, Ant Kernels en Android/Windows/WebAssembly); no se indica GGUF ni safetensors |
 
 ## Arquitectura y entrenamiento
 
-Voz sigue una arquitectura de tipo encoder-decoder típica de los sistemas ASR modernos (similar a Whisper), aunque la model card no detalla el número de capas, dimensiones ocultas ni el mecanismo de atención. En Apple, el codificador se compila a Core ML y se ejecuta en el Neural Engine, mientras que el decodificador corre en CPU. En el resto de plataformas se ejecuta sobre los Ant Kernels propios, que incluyen implementaciones del espectrograma mel, el codificador int8 y el decodificador.
+La model card describe un sistema de dos componentes: un codificador cuantizado a int8 y un decodificador que produce transcripciones con marcas de tiempo a nivel de palabra. En Apple, el codificador se ejecuta en el Neural Engine y el decodificador en la CPU; en Android, Windows y navegador se ejecutan los Ant Kernels, kernels propios del fabricante para el espectrograma mel, el codificador int8 y el decodificador. En Windows, los Ant Kernels aprovechan la GPU de Intel Arc 140V y AMD Radeon 820M, y recurren a la CPU en el resto de equipos. En el navegador se ejecutan en WebAssembly.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF/DPO o ajuste fino supervisado. La model card menciona una función de vocabulario personalizado (`vocabulary`) que sesga el decodificador hacia grafías concretas (nombres propios, jerga) sin añadir palabras no pronunciadas, lo que sugiere un mecanismo de sesgo léxico en la decodificación. También se menciona la integración con "Ear", un modelo separado de detección de idioma, lo que implica que Voz no realiza identificación automática de idioma.
+No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO. Tampoco se documenta la arquitectura interna del codificador y decodificador más allá de la descripción funcional. Una innovación destacable es el soporte de vocabulario personalizado (nombres propios y jerga) que sesga la decodificación hacia las grafías indicadas sin añadir palabras no pronunciadas, y la integración con un modelo complementario, Ear, para detección de idioma previa, ya que Voz no detecta el idioma automáticamente.
 
 ## Capacidades
 
-- Transcripción de voz a texto en 25 idiomas europeos.
-- Marcas de tiempo a nivel de palabra con resolución de 80 ms (`result.words.first?.start`).
-- Procesamiento on-device en iOS, macOS, tvOS, visionOS, Android, Linux, Windows y navegador (WebAssembly).
-- Factor de tiempo real (RTF) muy bajo en Apple: ~10 minutos de audio en ~1 segundo.
-- Vocabulario personalizado para nombres y jerga (`vocabulary`), con sesgo léxico sin inserción de palabras no pronunciadas.
-- Cancelación de transcripciones en curso (corrutinas en Kotlin, cancelación en Swift).
-- Gestión de errores tipificada: `VozModelFolderException`, `VozAudioException`, `VozModelUnavailableException`, `VozDownloadException`.
-- Descarga y caché anticipada del modelo (`Voz.download()`, `isDownloaded()`).
-- No incluye detección de idioma; requiere usar "Ear" u otro detector previo.
-- No se mencionan capacidades de traducción, diarización de hablantes ni puntuación automática.
+- Transcripción de voz a texto en 25 idiomas europeos, con marcas de tiempo a nivel de palabra y resolución de 80 ms.
+- Inferencia completamente local: el audio no abandona el dispositivo.
+- Ejecución en iOS, macOS, tvOS, visionOS, Android, Linux, Windows y navegador.
+- Procesamiento por lotes sobre ficheros o muestras crudas (mono a la frecuencia de muestreo del modelo).
+- Vocabulario personalizado para nombres propios y jerga (no disponible en JavaScript).
+- Cancelación de transcripciones en curso con manejo de excepciones tipificadas (VozModelFolderException, VozAudioException, VozModelUnavailableException, VozDownloadException).
+- Descarga y caché anticipada del modelo y de los programas Core ML.
+- No incluye detección de idioma: se recomienda usar Ear para identificarlo antes.
+- No se documentan capacidades de traducción, hablante (diarización), emoción, ni tool calling; es un modelo exclusivamente ASR.
 
 ## Casos de uso
 
-- **Transcripción de reuniones en dispositivo**: el modelo genera transcripciones con marcas de tiempo por palabra (80 ms), lo que permite alinear notas, actas y búsquedas dentro de la grabación sin enviar audio a la nube. Adecuado por su privacidad y su RTF bajo en Apple.
-- **Subtitulado de vídeo en móvil**: las marcas de tiempo por palabra permiten generar subtítulos sincronizados en apps de edición o reproducción en iOS/macOS, con la ventaja de que el procesamiento ocurre localmente y no requiere conexión.
-- **Dictado y notas de voz en apps de productividad**: integración vía SDK Swift/Kotlin/JavaScript para convertir voz en texto en aplicaciones de notas, correo o mensajería, con vocabulario personalizado para nombres de contactos o términos técnicos.
-- **Transcripción en navegador (WebAssembly)**: para herramientas web de accesibilidad o edición de audio que quieran ofrecer transcripción sin subir archivos a un servidor, usando los Ant Kernels en WASM.
-- **Procesamiento de audio en dispositivos Android/Linux/Windows**: aplicaciones de campo o entornos sin conectividad que necesiten transcribir grabaciones localmente, aceptando un rendimiento inferior al del Neural Engine.
-- **Análisis de contenido audiovisual con vocabulario específico**: por ejemplo, transcripción de podcasts o vídeos técnicos pasando una lista de términos (marcas, nombres de productos) para mejorar la grafía de nombres propios sin alterar el contenido hablado.
-- **Accesibilidad en tiempo real (sesiones en vivo)**: la model card menciona `LiveConfiguration.vocabulary` para sesiones en vivo, lo que permite transcripción continua con vocabulario adaptado, útil en apps de accesibilidad para personas con discapacidad auditiva.
+- Dictado y notas de voz en aplicaciones móviles: el modelo transcribe en local con marcas de tiempo por palabra, permitiendo resaltar la palabra activa durante la reproducción sin enviar audio a servidores.
+- Actas de reuniones en Mac o iPad: con 10 minutos de audio procesados en aproximadamente un segundo en Apple, se pueden transcribir grabaciones largas y generar resúmenes con marcas de tiempo para navegar por la conversación.
+- Subtitulado de vídeo en el navegador: mediante el SDK de JavaScript y WebAssembly, se puede generar subtítulos con sincronización por palabra directamente en el cliente, sin backend.
+- Aplicaciones de accesibilidad en Android: transcripción de voz a texto en el dispositivo con los Ant Kernels, útil para usuarios con discapacidad auditiva o en entornos sin conectividad.
+- Procesamiento de audio confidencial (sanitario, legal, periodístico): al no salir el audio del dispositivo, cumple requisitos de privacidad y residencia de datos sin necesidad de infraestructura en la nube.
+- Búsqueda y análisis de archivos de audio en escritorio Windows/Linux: transcripción por lotes con marcas de tiempo para indexar grabaciones y localizar fragmentos por palabra clave.
+- Integración en pipelines de reconocimiento con vocabulario específico: en dominios como moda, tecnología o medicina, el vocabulario personalizado mejora la grafía de nombres propios sin introducir palabras inexistentes.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La única métrica de rendimiento proporcionada es el factor de tiempo real: en Apple, aproximadamente 10 minutos de audio en 1 segundo (encoder en Neural Engine, decoder en CPU). En Android se indica que el RTF es "muy inferior" al del Neural Engine, sin cifras concretas. En Windows se ejecuta en GPU Intel Arc 140V o AMD Radeon 820M, o en CPU en el resto de máquinas, sin datos de latencia.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo aporta métricas de rendimiento operativo: aproximadamente 10 minutos de audio transcritos en torno a un segundo en plataformas Apple (codificador en Neural Engine, decodificador en CPU), con factores de tiempo real "muy por debajo" de los del Neural Engine en Android. No se proporcionan cifras de WER por idioma ni comparativas con otros sistemas ASR.
 
 ## Requisitos de hardware
 
-- **VRAM/tamaño en disco**: el repositorio ocupa 4,8 GB; el runtime de Ant Kernels para Android/Linux/Windows/WebAssembly son 399 MB. No se detalla el tamaño de los pesos Core ML por plataforma.
-- **GPU recomendadas**: en Apple, Neural Engine (iPhone, iPad, Mac); en Windows, GPU Intel Arc 140V o AMD Radeon 820M (con fallback a CPU); en Android/Linux/WebAssembly, CPU mediante Ant Kernels.
-- **Consumer GPU**: no aplica en el sentido habitual (no es un modelo para GPU NVIDIA/AMD de escritorio con vLLM); está orientado a dispositivos móviles y equipos de consumo con Neural Engine o CPU.
-- **Opciones de despliegue**: SDK Swift (`desert-ant-core` 7.0.1), SDK Kotlin (`ai.desertant:voz`), paquete npm `@desert-ant-labs/voz` (WebAssembly). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: ~10 min de audio en ~1 s en Apple (RTF ≈ 0,0017); en Android, RTF "muy inferior" sin cifra; se recomienda ejecutar fuera del hilo principal y reutilizar la instancia del reconocedor.
+- VRAM/RAM estimada: no disponible de forma explícita. El repositorio ocupa 4,8 GB; el runtime de Ant Kernels descargado en Windows es de 399 MB.
+- Apple: ejecución en Neural Engine (codificador) y CPU (decodificador) en iPhone, iPad, Mac, Apple TV y Apple Vision Pro; la primera transcripción puede tardar decenas de segundos adicionales mientras Core ML prepara el codificador.
+- Windows: GPU Intel Arc 140V o AMD Radeon 820M para los Ant Kernels; en el resto de equipos, CPU.
+- Android: ejecución en CPU mediante los Ant Kernels; el factor de tiempo real es notablemente inferior al de Apple. Se recomienda transcribir fuera del hilo principal y reutilizar la instancia del reconocedor.
+- Navegador: WebAssembly sobre los Ant Kernels.
+- Opciones de despliegue: SDK oficiales de Desert Ant (Swift Package Manager, Maven/BOM de Kotlin, npm para JavaScript). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al no ser un modelo de texto generativo ni distribuirse en GGUF.
+- Latencia y throughput: en Apple, 10 minutos de audio en aproximadamente un segundo; en Android y Windows no se dan cifras concretas, solo la advertencia de factores de tiempo real muy inferiores.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/audio | Idiomas | Licencia | Despliegue |
-|---|---|---|---|---|---|
-| Voz (Desert Ant Labs) | no disponible | no disponible | 25 | source-available (propietaria) | on-device (Core ML, Ant Kernels, WASM) |
-| Whisper (OpenAI) | 39M–1,55B según variante | 30 s por ventana | ~99 | MIT | CPU/GPU, llama.cpp, faster-whisper, etc. |
-| Whisper large-v3-turbo | 809M | 30 s por ventana | ~99 | MIT | CPU/GPU |
-| Parakeet / NeMo (NVIDIA) | no disponible en esta ficha | no disponible | inglés principalmente | Apache 2.0 / CC-BY | GPU NVIDIA |
+No se han publicado comparativas en la información disponible. Como referencia cualitativa de la categoría ASR en dispositivo, los modelos comparables habituales serían Whisper (OpenAI, varios tamaños, licencia MIT) y sus variantes optimizadas para local (whisper.cpp, faster-whisper), pero no se dispone de datos de rendimiento de Voz frente a ellos en la información proporcionada.
 
-Voz se diferencia de Whisper por su enfoque on-device (Neural Engine, Ant Kernels, WebAssembly) y por las marcas de tiempo por palabra con resolución de 80 ms, mientras que Whisper ofrece más idiomas y licencia MIT. Frente a Parakeet, Voz cubre 25 idiomas europeos y no depende de GPU NVIDIA. No se dispone de datos de benchmarks para comparar precisión.
+| Modelo | Parametros | Contexto/audio | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Voz (Desert Ant Labs) | no disponible | no disponible | source-available | SDK nativos iOS/macOS/Android/Windows/Web |
+| Whisper (referencia de categoría) | 39M–1.55B según variante | 30 s por ventana | MIT | Pesos abiertos, múltiples runtimes |
 
 ## Limitaciones y advertencias
 
-- **Licencia**: `desert-ant-labs-source-available` no es una licencia open source estándar; el uso comercial y la redistribución están sujetos a los términos de https://license.desertant.com/, que deben revisarse antes de producción.
-- **Sin detección de idioma**: Voz no identifica el idioma del audio; es necesario usar "Ear" u otro detector y gestionar el fallback si el idioma no está soportado.
-- **Rendimiento dependiente de plataforma**: en Android, Linux, Windows y WebAssembly el rendimiento es muy inferior al del Neural Engine; en Android no hay fallback si los Ant Kernels no cargan (se reporta como no soportado).
-- **Primera ejecución lenta en Apple**: Core ML puede tardar decenas de segundos en preparar el encoder para el Neural Engine; se recomienda descargar y cargar durante el onboarding.
-- **Vocabulario personalizado**: listas largas o genéricas empeoran las transcripciones; no está disponible en JavaScript.
-- **Riesgo de alucinación**: no se documenta explícitamente, pero como todo modelo ASR puede insertar o sustituir palabras en audio ruidoso; la model card afirma que el vocabulario "nunca añade palabras que no se pronunciaron", pero no hay garantía general.
-- **Idiomas**: solo 25 idiomas europeos; no cubre asiáticos, árabes ni africanos.
-- **Formato de pesos cerrado**: los pesos se distribuyen para Core ML y Ant Kernels, no en safetensors/GGUF estándar, lo que limita la inspección y el reentrenamiento.
-- **Datos de entrenamiento no públicos**: no se conoce la composición del dataset, lo que dificulta evaluar sesgos.
+- No detecta el idioma automáticamente: es obligatorio indicarlo o usar un detector externo (Ear) antes de transcribir.
+- Cobertura limitada a 25 idiomas europeos; no incluye idiomas asiáticos, árabes ni africanos.
+- Licencia source-available con términos propios (license.desertant.com): no es una licencia de código abierto estándar y puede restringir el uso comercial; conviene revisar el enlace antes de integrarlo en producción.
+- Dependencia de runtimes propietarios (Ant Kernels, Core ML): si los kernels no cargan o no son compatibles con el dispositivo, el SDK informa de "no soportado" en lugar de ofrecer una alternativa.
+- Rendimiento muy desigual entre plataformas: Apple es mucho más rápido que Android y Windows.
+- El vocabulario personalizado no está disponible en JavaScript; una lista genérica larga empeora las transcripciones.
+- Riesgo de errores de transcripción en nombres propios, acrónimos y jerga fuera del vocabulario indicado; no se han publicado tasas de error (WER) por idioma.
+- No se documentan sesgos por idioma, acento o género, ni mecanismos de mitigación.
+- La primera transcripción en Apple puede añadir decenas de segundos de preparación de Core ML; se recomienda precargar durante el onboarding.
+- No hay información sobre parámetros totales, contexto de audio máximo ni datos de entrenamiento, lo que dificulta evaluar su idoneidad en casos límite.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/desert-ant-labs/voz
+- Modelo en Hugging Face: https://huggingface.co/desert-ant-labs/voz
 - Pesos v0.7.0: https://huggingface.co/desert-ant-labs/voz/tree/v0.7.0
-- Repositorio SDK: https://github.com/Desert-Ant-Labs/desert-ant-core
 - Licencia: https://license.desertant.com/
+- Repositorio desert-ant-core: https://github.com/Desert-Ant-Labs/desert-ant-core
+- Documentación del modelo (fuente): https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/docs/models/voz.md
+- Requisitos Swift: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#swift
+- Requisitos Android: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#android
+- Requisitos JavaScript/TypeScript: https://github.com/Desert-Ant-Labs/desert-ant-core/blob/main/README.md#javascript-and-typescript
 - Documentación de Ear (detección de idioma): https://desertant.com/docs/ear/

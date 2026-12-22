@@ -2,114 +2,93 @@
 
 ## Resumen
 
-Haas-ja-v1.5-CrispASR-GGUF es una cuantización en formato GGUF del modelo de reconocimiento automático de voz (ASR) Haas-ja v1.5, desarrollado originalmente por third-intelligence y convertido por strangelab para su uso con el runtime CrispASR. El modelo está especializado en transcripción de voz en japonés (código de idioma `ja`) y funciona de forma completamente offline, lo que lo hace adecuado para entornos sin conexión o con requisitos de privacidad.
+Haas-ja-v1.5-CrispASR-GGUF es una exportación en formato GGUF del modelo de reconocimiento automático del habla (ASR) japonés Haas-ja v1.5, desarrollado originalmente por third-intelligence y convertido por el usuario strangelab para su uso con el motor CrispASR. El modelo está orientado a la transcripción offline de audio en japonés, con un tamaño de pesos de aproximadamente 616 millones de parámetros y un repositorio de 0,7 GB que incluye dos cuantizaciones: Q4_K (386 MB) y Q3 mixed (295 MB).
 
-El modelo cuenta con aproximadamente 615,9 millones de parámetros en sus pesos completos y se distribuye en dos variantes cuantizadas: Q4_K (386 MB) y Q3 mixed (295 MB), esta última aplicando Q2_K a 48 matrices feed-forward en las capas 4 a 15. La conversión está adaptada al layout de tensores de CrispASR y omite los pesos de los modos de voz alternativa, selección de hablante y vocabulario personalizado presentes en el modelo original.
+La relevancia de esta ficha radica en que ofrece una alternativa ligera y ejecutable localmente en CPU, especialmente en Apple Silicon (los benchmarks se realizaron en un Apple M4), sin necesidad de conexión a internet ni de GPU dedicada. La conversión a CrispASR omite los pesos de modos alternativos (selección de hablante, streaming, vocabulario personalizado), por lo que el modelo resultante está especializado en transcripción literal de archivos WAV mono a 16 kHz.
 
-Su relevancia radica en que ofrece transcripción offline de japonés en hardware modesto, incluyendo Apple Silicon, con un tamaño de descarga inferior a 400 MB y licencia Apache 2.0, lo que facilita su integración en aplicaciones locales de transcripción.
+La licencia Apache 2.0 permite uso comercial y modificación, lo que lo hace interesante para integraciones en pipelines de transcripción de bajo coste, aunque la muestra de evaluación es pequeña y el propio autor advierte de que no permite establecer un ranking general.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo ASR; detalles de arquitectura del modelo base no especificados en la información disponible) |
-| Parámetros totales | 615.896.096 (metadatos del Hub) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | Q4_K y Q3 mixed (Q2_K en 48 matrices feed-forward de capas 4-15) |
-| Idiomas soportados | japonés (ja) |
+| Arquitectura | No disponible (modelo ASR; la model card no detalla la arquitectura interna) |
+| Parametros totales | 615.896.096 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K (386.398.304 bytes) y Q3 mixed (Q2_K para 48 matrices feed-forward en capas 4-15; 295.117.920 bytes) |
+| Idiomas soportados | Japonés (ja) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (librería ggml) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base Haas-ja v1.5 en la documentación proporcionada. Se trata de un modelo de reconocimiento automático de voz con 615,9 millones de parámetros, orientado a transcripción literal de voz en japonés. La model card indica que el modelo original de third-intelligence incluye modos de selección de hablante, streaming, habla intencionada y vocabulario personalizado, pero que esta exportación a CrispASR omite los pesos correspondientes a esos modos y solo soporta el modo por defecto de transcripción.
+No se dispone de información detallada sobre la arquitectura interna del modelo base Haas-ja v1.5 en la documentación proporcionada. Se trata de un modelo de reconocimiento automático del habla con 615.896.096 parámetros, del que no se especifica si emplea un transformer estándar, un encoder-decoder o una arquitectura híbrida. Tampoco se detallan los datos de entrenamiento (número de tokens, composición del dataset) ni si se aplicaron técnicas de ajuste como RLHF o DPO.
 
-La conversión a GGUF fue realizada por strangelab adaptando el layout de tensores al formato que espera CrispASR. La variante Q3 mixed utiliza cuantización Q2_K para 48 matrices feed-forward en las capas 4 a 15, manteniendo otras precisiones donde el cuantizador lo requiere. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
+La información disponible se centra en el proceso de conversión: el modelo original de third-intelligence fue convertido al layout de tensores de CrispASR para su modo por defecto. La cuantización Q3 mixed utiliza Q2_K para 48 matrices feed-forward en las capas 4 a 15, mientras que el resto de pesos mantienen las precisiones que exige el cuantizador. El archivo Q4_K resultante tiene 386.398.304 bytes, distinto del GGUF del publicador original (360.813.344 bytes) que usa un layout diferente y que la versión probada de CrispASR rechazó.
 
 ## Capacidades
 
-- Transcripción automática de voz en japonés en modo offline.
-- Funcionamiento con archivos WAV mono a 16 kHz.
-- Transcripción literal (verbatim) de conversaciones y lecturas.
-- Ejecución en CPU, con pruebas realizadas en Apple M4 CPU con cuatro hilos.
-- No soporta selección de hablante.
-- No soporta streaming.
-- No soporta habla intencionada (intended speech).
-- No soporta vocabulario personalizado.
-- No soporta temporización de subtítulos (no probado según la model card).
-- No soporta llamadas en vivo (no probado según la model card).
+- Transcripción automática de voz en japonés a texto, en modo offline.
+- Procesamiento de archivos WAV mono a 16 kHz.
+- Transcripción literal (verbatim) de conversaciones y lecturas de audiolibros.
+- Ejecución en CPU, con pruebas realizadas en Apple M4 usando cuatro hilos.
+- No soporta selección de hablante ni streaming (los pesos de esos modos fueron omitidos en la exportación).
+- No soporta vocabulario personalizado ni la función de "intended speech" del publicador.
+- No se han documentado capacidades de traducción, resumen ni otras tareas distintas de ASR.
 
 ## Casos de uso
 
-- Transcripción offline de conversaciones en japonés: el modelo procesa archivos WAV mono de 16 kHz y genera transcripciones en texto plano, adecuado para entornos sin conexión donde no se puede enviar audio a servicios en la nube.
-- Archivado de audiolibros en japonés: en las pruebas con lecturas de LibriVox (2 lecturas, 1.109 caracteres de referencia), el modelo Q4_K obtuvo 179 ediciones de caracteres, lo que lo hace viable para digitalizar grabaciones de lectura.
-- Subtitulado y documentación de reuniones grabadas: aunque no se probó la temporización de subtítulos, el modelo puede transcribir excerpts de aproximadamente un minuto (6 excerpts largos, 2.568 caracteres de referencia) con 833 ediciones en Q4_K.
-- Integración en aplicaciones de escritorio para Apple Silicon: el modelo está etiquetado para `apple-silicon` y se ejecuta en CPU con cuatro hilos, lo que permite incorporar transcripción japonesa en apps nativas de macOS sin GPU dedicada.
-- Procesamiento por lotes de grabaciones cortas: con 27 clips cortos de diálogo (1.741 caracteres de referencia) y 503 ediciones en Q4_K, es adecuado para pipelines de transcripción de clips breves.
-- Transcripción en entornos con restricciones de privacidad: al ser completamente offline y con licencia Apache 2.0, puede desplegarse en sistemas aislados donde el audio no puede salir de la organización.
-- Prototipado y evaluación de ASR en japonés: al ser un modelo pequeño (295-386 MB), permite iterar rápidamente en experimentos de reconocimiento de voz sin infraestructura de GPU.
+- Transcripción offline de reuniones y conversaciones en japonés: el modelo procesa archivos WAV mono a 16 kHz sin conexión, lo que resulta adecuado para entornos con requisitos de privacidad o sin acceso a internet. La cuantización Q4_K ofrece el menor número de errores en las pruebas del autor (503 ediciones sobre 1.741 caracteres en clips cortos).
+- Digitalización de audiolibros y lecturas de dominio público: los benchmarks con lecturas de LibriVox muestran 179 ediciones sobre 1.109 caracteres con Q4_K, lo que lo hace viable para transcribir grabaciones de voz clara y sin solapamientos.
+- Integración en pipelines de procesamiento por lotes en CPU: al ejecutarse en Apple M4 con cuatro hilos y ocupar menos de 400 MB, puede incorporarse a flujos automatizados de transcripción en equipos sin GPU dedicada.
+- Aplicaciones de accesibilidad para contenido en japonés: permite generar subtítulos o transcripciones de material audiovisual de forma local, aunque el autor advierte de que no se probó la sincronización de subtítulos.
+- Prototipado y evaluación de sistemas ASR: al ser un modelo pequeño y de licencia Apache 2.0, sirve como base para experimentos de cuantización o para comparar el rendimiento de CrispASR frente a otras alternativas.
+- Transcripción de entrevistas o diálogos con hablantes únicos: el modelo funciona mejor en audio sin voces solapadas; en las pruebas, los solapamientos, muletillas y nombres propios contribuyeron a los errores.
+- Uso en dispositivos con recursos limitados: la variante Q3 mixed (295 MB) reduce el espacio de descarga en 91 MB respecto a Q4_K, a costa de un mayor número de errores en conversaciones largas (871 frente a 833 ediciones sobre 2.568 caracteres).
 
 ## Benchmarks y rendimiento
 
-Los resultados declarados por el autor (no verificados) corresponden a pruebas en Apple M4 CPU con cuatro hilos, usando el runtime CrispASR. Las métricas son ediciones de caracteres (inserciones, borrados y sustituciones); menor valor es mejor.
+Los resultados declarados por el autor (no verificados) se obtuvieron en un Apple M4 con CPU y cuatro hilos, usando CrispASR. Las métricas cuentan ediciones de caracteres (inserciones, borrados y sustituciones); menor es mejor.
 
-| Modelo | Tamaño (MB) | Conversaciones cortas (1.741 car.) | Conversaciones largas (2.568 car.) | Audiolibros (1.109 car.) |
-|---|---:|---:|---:|---:|
-| v1.0 Q4_K | 386 | 539 | 890 | 187 |
-| v1.0 Q3 mixed | 295 | 551 | 887 | 188 |
-| v1.5 Q4_K (app del publicador) | 361 | 517 | 860 | 185 |
-| v1.5 Q4_K (esta conversión) | 386 | 503 | 833 | 179 |
-| v1.5 Q3 mixed (esta conversión) | 295 | 515 | 871 | 187 |
+| Metrica | Q3 mixed | Q4_K | Referencia de comparacion |
+|---|---:|---:|---|
+| Conversaciones cortas (27 clips, 1.741 caracteres) | 515 | 503 | v1.0 Q4_K: 539; v1.0 Q3 mixed: 551; v1.5 Q4_K app publicador: 517 |
+| Conversaciones largas (6 extractos, 2.568 caracteres) | 871 | 833 | v1.0 Q4_K: 890; v1.0 Q3 mixed: 887; v1.5 Q4_K app publicador: 860 |
+| Audiolibros (2 lecturas LibriVox, 1.109 caracteres) | 187 | 179 | v1.0 Q4_K: 187; v1.0 Q3 mixed: 188; v1.5 Q4_K app publicador: 185 |
+| Tamano en bytes | 295.117.920 | 386.398.304 | v1.0 Q4_K: 386 MB; v1.5 app publicador: 361 MB |
 
-Datos adicionales de la model-index:
-
-| Métrica | Valor |
-|---|---:|
-| Q3 mixed · bytes | 295.117.920 |
-| Q4_K · bytes | 386.398.304 |
-| Q3 mixed · 27 clips cortos · ediciones por 1.741 caracteres | 515 |
-| Q4_K · 27 clips cortos · ediciones por 1.741 caracteres | 503 |
-| Q3 mixed · 6 excerpts largos · ediciones por 2.568 caracteres | 871 |
-| Q4_K · 6 excerpts largos · ediciones por 2.568 caracteres | 833 |
-| Q3 mixed · 2 lecturas LibriVox · ediciones por 1.109 caracteres | 187 |
-| Q4_K · 2 lecturas LibriVox · ediciones por 1.109 caracteres | 179 |
-
-El autor advierte que la muestra es pequeña y no permite establecer una clasificación general. En particular, el modelo más pequeño (Q3 mixed) cometió más errores en habla larga que el Q4 del publicador.
+El autor advierte de que la muestra es pequeña y no permite establecer un ranking general; en particular, el modelo más pequeño (Q3 mixed) cometió más errores en habla larga que el Q4_K del publicador (871 frente a 860).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en las pruebas realizadas, que se ejecutaron en CPU (Apple M4 con cuatro hilos). El tamaño en disco es de 386 MB (Q4_K) o 295 MB (Q3 mixed).
-- GPU recomendadas: no disponible; las pruebas documentadas son en CPU.
-- Cabe en GPU consumer: no disponible (no se documentan pruebas en GPU).
-- Opciones de despliegue: CrispASR 0.8.61 (CLI para macOS arm64 probado), backend `haas`. El modelo original de third-intelligence se despliega con su propio software (Haas-ASR).
-- Latencia y throughput estimados: no disponibles. La model card no reporta tiempos de inferencia, solo métricas de calidad (ediciones de caracteres).
-- Almacenamiento: el repositorio ocupa 0,7 GB en total.
+- VRAM estimada para inferencia: no disponible de forma explícita; el modelo se ejecuta en CPU y ocupa 295 MB (Q3 mixed) o 386 MB (Q4_K) en disco.
+- GPU recomendadas: no se especifican; las pruebas se realizaron en CPU de Apple M4 con cuatro hilos.
+- Compatibilidad con GPU de consumo: no se documenta; el modelo está etiquetado para Apple Silicon y ejecución offline en CPU.
+- Opciones de despliegue: CrispASR 0.8.61 (CLI para macOS arm64), con backend `haas`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles. El autor indica que se procesaron 27 clips cortos, 6 extractos largos y 2 lecturas de audiolibro, pero no publica tiempos por segundo de audio.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tamaño | Idiomas | Licencia | Runtime | Notas |
-|---|---:|---|---|---|---|
-| Haas-ja-v1.5-CrispASR-GGUF (este) | 295-386 MB | ja | Apache 2.0 | CrispASR | Conversión para CrispASR; sin modos de hablante ni streaming |
-| Haas-ja v1.5 (publicador) | 361 MB (Q4_K) | ja | Apache 2.0 | Haas-ASR | Incluye selección de hablante, streaming y vocabulario personalizado |
-| Haas-ja v1.0 Q4_K | 386 MB | ja | no disponible | CrispASR | Versión anterior; 539/890/187 ediciones |
-| Haas-ja v1.0 Q3 mixed | 295 MB | ja | no disponible | CrispASR | Versión anterior; 551/887/188 ediciones |
+| Modelo | Parametros | Contexto | Rendimiento (ediciones) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Haas-ja-v1.5-CrispASR-GGUF (este) | 615.896.096 | No disponible | Q4_K: 503 / 833 / 179; Q3 mixed: 515 / 871 / 187 | Apache 2.0 | Hugging Face (strangelab) |
+| Haas-ja v1.0 Q4_K (cstr) | No disponible | No disponible | 539 / 890 / 187 | No disponible | Hugging Face (cstr) |
+| Haas-ja v1.0 Q3 mixed (strangelab) | No disponible | No disponible | 551 / 887 / 188 | No disponible | Hugging Face (strangelab) |
+| Haas-ja v1.5 Q4_K (app del publicador) | No disponible | No disponible | 517 / 860 / 185 | No disponible | Hugging Face (third-intelligence) |
 
-No se dispone de información sobre otros modelos ASR comparables en la documentación proporcionada.
+Las métricas corresponden a conversaciones cortas, conversaciones largas y audiolibros, respectivamente. No se dispone de comparativas con otros modelos ASR japoneses (por ejemplo, Whisper) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La muestra de evaluación es pequeña (27 clips cortos, 6 excerpts largos y 2 lecturas), por lo que no permite establecer una clasificación general de rendimiento.
-- El modelo Q3 mixed cometió más errores en habla larga que el Q4 del publicador (871 frente a 860 ediciones).
-- CrispASR advierte de repeticiones con pesos japoneses de baja precisión; ambos archivos repitieron una palabra extra en un excerpt largo.
-- Las voces superpuestas, muletillas, nombres y diferencias ortográficas contribuyeron a los errores.
-- Ningún clip corto de prueba fue perfecto.
-- Esta exportación omite los pesos de los modos de voz alternativa, selección de hablante, streaming, habla intencionada y vocabulario personalizado.
-- No soporta temporización de subtítulos ni llamadas en vivo (no probado).
-- El GGUF del publicador usa un layout diferente que la versión probada de CrispASR rechazó; para otros modos debe usarse el software del publicador.
-- El modelo solo soporta japonés.
-- Riesgo de alucinación y errores de transcripción: la model card recomienda revisar la transcripción generada.
-- Licencia Apache 2.0: permite uso comercial con las obligaciones habituales de atribución y aviso de licencia.
+- La muestra de evaluación es pequeña (27 clips cortos, 6 extractos largos y 2 lecturas) y el propio autor advierte de que no permite establecer un ranking general.
+- Los solapamientos de voces, las muletillas, los nombres propios y las diferencias de ortografía contribuyeron a los errores; ningún clip corto de prueba fue perfecto.
+- CrispASR advierte de repeticiones con pesos japoneses de baja precisión; ambos archivos repitieron una palabra extra en un extracto largo.
+- No soporta selección de hablante, streaming, vocabulario personalizado ni la función de "intended speech" del publicador; esos pesos fueron omitidos en la exportación.
+- No se probaron llamadas en vivo ni la sincronización de subtítulos.
+- Existe riesgo de confusión entre archivos con el mismo nombre: el Q4_K de este repositorio (386.398.304 bytes) y el del publicador (360.813.344 bytes) usan layouts distintos; si CrispASR indica "failed to load", hay que verificar qué archivo se descargó.
+- La licencia Apache 2.0 permite uso comercial, pero no se documentan restricciones adicionales del modelo base third-intelligence/Haas-ja-v1.5.
+- No se dispone de información sobre sesgos del modelo ni sobre su comportamiento con acentos o variantes dialectales del japonés.
 
 ## Enlaces
 
@@ -118,7 +97,7 @@ No se dispone de información sobre otros modelos ASR comparables en la document
 - GGUF del publicador: https://huggingface.co/third-intelligence/Haas-ja-v1.5-GGUF
 - Software del publicador (Haas-ASR): https://github.com/third-intelligence/Haas-ASR
 - CrispASR 0.8.61: https://github.com/CrispStrobe/CrispASR/releases/tag/v0.8.61
-- Versión v1.0 Q4_K: https://huggingface.co/cstr/Haas-ja-v1.0-GGUF
-- Versión v1.0 Q3 mixed: https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed
-- Dataset IngCrowd de diálogos en japonés: https://huggingface.co/datasets/IngCrowd/japanese-themed-dialogue
+- Haas-ja v1.0 Q4_K: https://huggingface.co/cstr/Haas-ja-v1.0-GGUF
+- Haas-ja v1.0 Q3 mixed: https://huggingface.co/strangelab/Haas-ja-v1.0-CrispASR-GGUF-Q3-mixed
+- Dataset IngCrowd de diálogos japoneses: https://huggingface.co/datasets/IngCrowd/japanese-themed-dialogue
 - Lectura de ごん狐 en LibriVox: https://archive.org/details/gongitsune_um_librivox

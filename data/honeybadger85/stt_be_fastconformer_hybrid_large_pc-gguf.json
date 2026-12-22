@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "honeybadger85/stt_be_fastconformer_hybrid_large_pc-gguf",
+  "slug": "honeybadger85-stt_be_fastconformer_hybrid_large_pc-gguf",
+  "author": "honeybadger85",
+  "url": "https://huggingface.co/honeybadger85/stt_be_fastconformer_hybrid_large_pc-gguf",
+  "created_at": "2026-12-22T06:14:41.000Z",
+  "updated_at": "2026-12-22T06:23:11.000Z",
+  "license": "cc-by-4.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": null,
+  "languages": [
+    "be"
+  ],
+  "tags": [
+    "gguf",
+    "belarusian",
+    "fastconformer",
+    "transcribe.cpp",
+    "automatic-speech-recognition",
+    "be",
+    "base_model:nvidia/stt_be_fastconformer_hybrid_large_pc",
+    "base_model:quantized:nvidia/stt_be_fastconformer_hybrid_large_pc",
+    "license:cc-by-4.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": 114110465,
+  "parameters_human": "114.1M",
+  "storage_bytes": 135374848,
+  "storage_human": "135 MB",
+  "context_length": null,
+  "base_model": "nvidia/stt_be_fastconformer_hybrid_large_pc",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,97 +2,95 @@
 
 ## Resumen
 
-ModularStarEncoder-finetuned-27 es un export intermedio del modelo de recuperación MoSE (ModularStarEncoder) desarrollado en el marco del proyecto MoSE, un trabajo de investigación sobre destilación jerárquica (arXiv:2503.03008) firmado por Andrea Gurioli, Federico Pennino, João Monteiro y Maurizio Gabbrielli. El modelo es un encoder bidireccional de tipo transformer con Grouped Query Attention (GQA) destinado a la extracción de características y a la recuperación de código y texto (feature-extraction y retrieval).
+ModularStarEncoder-finetuned-27 (tambien conocido como MoSE · Retrieval at layer 27) es un modelo de codificador de texto orientado a recuperacion de informacion, publicado por el usuario modularStarEncoder. Es un recorte del checkpoint de retrieval ModularStarEncoder-finetuned de 36 capas: conserva los primeros 27 bloques transformer y la cabeza de proyeccion 3, omitiendo la LayerNorm final del backbone para coincidir con el estado intermedio correspondiente. Cada entrada produce un unico embedding normalizado de 1.024 dimensiones.
 
-Este export concreto conserva únicamente los primeros 27 bloques transformer de un checkpoint de 36 capas y la cabeza de proyección 3, omitiendo la LayerNorm final del backbone para reproducir el estado intermedio correspondiente. El resultado es un encoder de 803.230.209 parámetros con anchura oculta de 1.024, ventana de contexto de 2.048 tokens y salida de vectores normalizados de 1.024 dimensiones, pensado para generar embeddings de código y consultas en un espacio compartido.
+El modelo esta especializado en recuperacion texto-a-codigo y codigo-a-codigo, con un formato de prompt especifico basado en tokens `<sep>` y `<cls>` y un pooling por media sobre el tramo posterior al ultimo `<sep>`. Con 803.230.209 parametros, una anchura oculta de 1.024 y una anchura intermedia de 12.288, se posiciona como una alternativa ligera para pipelines de busqueda semantica sobre codigo, con licencia bigcode-openrail-m y pesos en safetensors.
 
-Su relevancia radica en que permite estudiar y utilizar directamente las representaciones de capas intermedias del modelo de recuperación, algo habitualmente oculto en los checkpoints completos. La versión corrige la atención bidireccional en lotes con padding, la serialización de configuración y el manejo de salidas respecto a exports anteriores. Se publica bajo licencia BigCode OpenRAIL-M v1.
+Su relevancia actual radica en que permite desplegar un recuperador de codigo de calidad con un coste de inferencia inferior al del checkpoint completo de 36 capas, manteniendo el mismo espacio de embeddings de 1.024 dimensiones y la compatibilidad con la libreria transformers mediante codigo remoto.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder bidireccional con Grouped Query Attention (GQA) |
+| Arquitectura | Transformer encoder, 27 bloques, anchura oculta 1.024, anchura intermedia 12.288 |
 | Parametros totales | 803.230.209 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 2.048 tokens |
-| Tipos de cuantizacion | no disponible (pesos almacenados en BF16) |
+| Longitud de contexto | 2.048 tokens (se reserva la ultima posicion para `<cls>`) |
+| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; no se documentan cuantizaciones oficiales) |
 | Idiomas soportados | no disponible |
-| Licencia | bigcode-openrail-m (BigCode OpenRAIL-M v1) |
-| Formato de pesos | safetensors (librería transformers, custom_code) |
-
-Datos adicionales de arquitectura recogidos en la model card: 27 bloques transformer, anchura oculta 1.024, anchura intermedia 12.288, 16 cabezas de query y 4 cabezas key-value, RoPE theta 999999.4420358813, dtype almacenado BF16 y tamaño del repositorio de 3,2 GB.
+| Licencia | bigcode-openrail-m |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer bidireccional con GQA. El export mantiene los primeros 27 bloques del backbone de 36 capas del checkpoint de recuperación, junto con la cabeza de proyección 3, y omite la LayerNorm final para alinear el estado intermedio con el checkpoint original. La proyección se aplica antes del mean pooling sobre el span que va desde el último separador válido hasta el token `<cls>`, ambos inclusive. La normalización original divide cada vector por max(1, su norma L2), y la comparación entre vectores se realiza mediante similitud coseno. La salida es un tensor de tamaño batch × 1.024.
+El modelo es un codificador transformer de 27 bloques con anchura oculta de 1.024 y anchura intermedia de 12.288, derivado del checkpoint ModularStarEncoder-finetuned de 36 capas. La exportacion elimina los bloques 28 a 36, la LayerNorm final del backbone y las cabezas de salida restantes, conservando la cabeza de proyeccion 3, que mapea los estados ocultos a un vector de 1.024 dimensiones. El pooling se aplica sobre los estados de token proyectados, promediando desde el ultimo `<sep>` valido hasta `<cls>` inclusive, y el vector resultante se divide por el maximo entre 1 y su norma L2.
 
-El fine-tuning se realizó con un tamaño de lote de 2.048 muestras contrastivas durante 20.000 pasos de entrenamiento, sobre el dataset SynthCoNL-neardedup. El preentrenamiento y el fine-tuning se llevaron a cabo en 512 GPU NVIDIA Ampere de 64 GB en el supercomputador Leonardo, con un coste aproximado de 450.000 horas de GPU. El trabajo se enmarca en la línea de investigación MoSE (Hierarchical Self-Distillation Enhances Early Layer Embeddings), que estudia cómo la destilación jerárquica mejora las representaciones de capas tempranas. La model card indica que las métricas de recuperación no se han vuelto a medir para esta revisión.
+El checkpoint base fue afinado sobre el dataset modularStarEncoder/SynthCoNL-neardedup. La model card referencia los articulos arXiv 2307.16885 y 2503.03008, aunque no se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. El tokenizer de retrieval define los IDs de PAD, SEP, CLS y MASK como 0, 49152, 49153 y 49154, y no inserta automaticamente el prompt ni el token final, por lo que el pipeline debe construirlos explicitamente. Se recomienda usar atencion SDPA y `trust_remote_code=True`, revisando antes el codigo remoto del repositorio.
 
 ## Capacidades
 
-- Generación de embeddings de código y de texto en un espacio vectorial compartido de 1.024 dimensiones.
-- Recuperación de fragmentos de código a partir de descripciones en lenguaje natural y viceversa, mediante similitud coseno.
-- Soporte de instrucciones específicas para consultas de texto ("Represent this code description for retrieving supporting snippets of code:") y para consultas de código (nombre del lenguaje en minúsculas).
-- Atención bidireccional con GQA, adecuada para tareas de comprensión y representación, no para generación autoregresiva.
-- Manejo de lotes con padding mediante máscara de atención y pooling_mask explícita de 2 dimensiones cuando el input contiene separadores literales o se usan inputs_embeds.
-- Inspección de pesos de atención cargando con attn_implementation="eager" y output_attentions=True.
-- Extracción de estados ocultos sin procesar con output_hidden_states=True.
-- No dispone de tool calling, modo thinking, capacidades de visión, audio ni generación de texto libre.
+- Generacion de embeddings de texto y codigo: una unica salida de forma `[batch, 1024]` por lote de entrada.
+- Recuperacion texto-a-codigo: consultas en lenguaje natural emparejadas con fragmentos de codigo mediante similitud coseno.
+- Recuperacion codigo-a-codigo: traduccion de firmas o funciones entre lenguajes (el ejemplo oficial recupera implementaciones Python a partir de una funcion Java).
+- Soporte de prompts estructurados con tokens `<sep>` y `<cls>` para separar instruccion, contenido y posicion de pooling.
+- Pooling configurable mediante `pooling_mask` bidimensional cuando el contenido incluye un `<sep>` literal o cuando se usan `inputs_embeds`.
+- Inspeccion del backbone mediante `output_hidden_states=True` y el campo `out.raw_hidden_states`.
+- No dispone de generacion de texto, tool calling, modo thinking, vision ni audio: es exclusivamente un modelo de extraccion de caracteristicas.
 
 ## Casos de uso
 
-- Búsqueda semántica de código en repositorios: indexar fragmentos de código con el encoder y recuperar los más relevantes para una consulta en lenguaje natural usando similitud coseno sobre los vectores de 1.024 dimensiones.
-- Autocompletado basado en recuperación en IDE: dada una descripción o un fragmento parcial, recuperar funciones o snippets candidatos del proyecto para mostrarlos como sugerencias contextuales.
-- Construcción de un índice RAG para documentación técnica: generar embeddings de descripciones y de ejemplos de código para alimentar un sistema de preguntas y respuestas sobre una base de código.
-- Detección de código duplicado o casi duplicado: comparar embeddings de funciones para identificar clones semánticos dentro de un mismo repositorio o entre repositorios.
-- Clasificación y agrupamiento de fragmentos de código: usar los embeddings como características de entrada para clustering de funciones por temática o para clasificadores downstream.
-- Evaluación de la calidad de representaciones intermedias en investigación: al conservar los primeros 27 bloques y exponer estados ocultos, el modelo sirve para estudiar cómo evoluciona la información semántica a lo largo de las capas.
-- Filtrado de resultados en pipelines de análisis estático: combinar la recuperación semántica con reglas para priorizar fragmentos relevantes antes de un análisis más costoso.
+- Busqueda semantica de codigo en un repositorio: indexar funciones y clases con el prompt de codigo, almacenar los vectores de 1.024 dimensiones y recuperar los fragmentos mas cercanos a una descripcion en lenguaje natural mediante similitud coseno.
+- Asistentes de autocompletado basados en recuperacion: dada una descripcion o firma parcial, recuperar implementaciones existentes en la base de codigo para reutilizarlas o mostrarlas como contexto a un modelo generador.
+- Traduccion entre lenguajes asistida: usar la recuperacion codigo-a-codigo para localizar implementaciones equivalentes en otro lenguaje antes de aplicar una transformacion o generar la version destino.
+- Deteccion de duplicados y clonado de codigo: codificar todos los fragmentos de un monorepo y agrupar por similitud coseno para identificar funciones redundantes o copias entre modulos.
+- Enrutamiento de incidencias a codigo: dada la descripcion de un bug en un ticket, recuperar los ficheros y funciones mas probables para asignar la incidencia al equipo correspondiente.
+- Construccion de indices RAG sobre documentacion tecnica: generar embeddings de fragmentos de documentacion y de ejemplos de codigo en el mismo espacio para responder consultas con citas verificables.
+- Filtrado previo en pipelines de generacion: recuperar los candidatos mas relevantes con este codificador de 27 capas y pasar solo los mejores al modelo generador, reduciendo coste y latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que las métricas de recuperación no se han vuelto a medir para esta revisión y remite al paper arXiv:2503.03008 para los benchmarks históricos del modelo completo.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en BF16: aproximadamente 1,6 GB solo para pesos (803 M de parámetros), más overhead de activaciones; en la práctica, entre 2 y 4 GB según el tamaño de lote y la longitud de secuencia.
-- VRAM estimada en FP16/BF16 con lotes grandes: puede requerir 4-8 GB; en cuantización de 8 bits o 4 bits (si se aplica externamente, ya que la model card no documenta cuantizaciones oficiales) bajaría a menos de 1-2 GB.
-- GPU recomendadas: cualquier GPU consumer moderna con al menos 4-6 GB de VRAM es suficiente (RTX 3060, RTX 4070, RTX 4090); para producción a gran escala, A100 o H100 permiten lotes mucho mayores.
-- Cabe en GPU consumer: sí, con holgura en tarjetas de 6 GB o más.
-- Opciones de despliegue: transformers con trust_remote_code=True (requiere revisar el código del modelo), PyTorch 2.6.0 y Transformers 4.57.6 como configuración de referencia; también es posible exportar a ONNX o usar frameworks de serving compatibles con encoders, aunque la model card no documenta integraciones con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; al tratarse de un encoder de 803 M de parámetros con contexto máximo de 2.048 tokens, la inferencia es ligera comparada con modelos generativos del mismo tamaño.
+- VRAM estimada para inferencia en fp32: aproximadamente 3,2 GB solo de pesos, mas activaciones y cache de atencion para lotes de hasta 2.048 tokens.
+- VRAM estimada en fp16/bf16: aproximadamente 1,6 GB de pesos, mas activaciones; holgado en GPU consumer de 8 GB o superiores.
+- GPU recomendadas: A100, H100 o L40S para indexacion masiva por lotes; RTX 4090, RTX 3090 o RTX 4080 para inferencia interactiva y desarrollo.
+- Cabe en GPU consumer: si, en tarjetas con 8 GB o mas en fp16/bf16; en CPU es viable para lotes pequenos aunque con mayor latencia.
+- Opciones de despliegue: transformers con `trust_remote_code=True` y `attn_implementation="sdpa"`; no se documentan integraciones oficiales con vLLM, llama.cpp, Ollama ni TGI, y el formato safetensors con codigo remoto limita su uso directo en motores que no soporten arquitecturas personalizadas.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| ModularStarEncoder-finetuned-27 | 803 M | 2.048 | Retrieval / embeddings de código | bigcode-openrail-m | Hugging Face |
-| ModularStarEncoder-finetuned (completo) | no disponible (36 capas) | no disponible | Retrieval / embeddings de código | bigcode-openrail-m | Hugging Face |
-| CodeBERT | ~125 M | 512 | Embeddings de código | MIT | Hugging Face |
-| GraphCodeBERT | ~125 M | 512 | Embeddings de código | MIT | Hugging Face |
-| StarEncoder (base de MoSE) | ~800 M (referencia del proyecto) | no disponible | Embeddings de código | bigcode-openrail-m | Hugging Face |
-
-La comparativa con CodeBERT y GraphCodeBERT es orientativa: ambos son encoders mucho más pequeños (aproximadamente 125 M de parámetros) y con contexto de 512 tokens, por lo que el modelo MoSE ofrece mayor capacidad y ventana de contexto, a costa de un mayor coste computacional. El checkpoint completo de ModularStarEncoder-finetuned es el hermano directo de este export, con 36 capas en lugar de 27.
+| Modelo | Parametros | Contexto | Salida | Licencia | Disponibilidad |
+|---|---:|---:|---|---|---|
+| ModularStarEncoder-finetuned-27 | 803.230.209 | 2.048 tokens | 1 vector de 1.024 dim (capa 27) | bigcode-openrail-m | Hugging Face |
+| ModularStarEncoder-finetuned (completo) | 1.061.894.145 | 2.048 tokens | 5 vectores (capas 4, 9, 18, 27 y 36) | bigcode-openrail-m | Hugging Face |
+| ModularStarEncoder-finetuned-18 | 552.965.121 | 2.048 tokens | 1 vector de 1.024 dim (capa 18) | bigcode-openrail-m | Hugging Face |
+| ModularStarEncoder (base) | 1.104.091.214 | 2.048 tokens | Estados de token y logits de preentrenamiento | bigcode-openrail-m | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse sobre SynthCoNL-neardedup, los sesgos del dataset de entrenamiento pueden reflejarse en los embeddings.
-- Riesgo de alucinación: al ser un modelo de extracción de características y no generativo, no produce texto; el riesgo se traslada a los sistemas downstream que usen sus embeddings.
-- Limitación de contexto: la entrada completa no debe superar 2.048 tokens; es necesario truncar el contenido antes de añadir el token `<cls>` y conservar los delimitadores del prompt.
-- Restricciones de licencia: BigCode OpenRAIL-M v1 incluye restricciones de uso (use restrictions) que deben revisarse antes de un despliegue comercial; no es una licencia permisiva sin condiciones.
-- Caveats de producción: requiere trust_remote_code=True, por lo que conviene revisar el código del modelo antes de habilitarlo; es necesario fijar una revisión concreta del repositorio en el Hub para ambas cargas (tokenizador y modelo).
-- Al cambiar de versión hay que recalcular tanto los vectores de consulta como los del corpus, ya que versiones anteriores aplicaban una LayerNorm final y reutilizaban la primera cabeza.
-- Un separador ausente es un error; si el input contiene un separador literal o se usan inputs_embeds, hay que pasar una pooling_mask 2D que seleccione explícitamente el span.
-- El export omite la LayerNorm final del backbone, por lo que no es intercambiable sin más con el checkpoint completo de 36 capas.
-- Idiomas soportados no documentados; el uso principal documentado es en inglés para instrucciones de recuperación de código.
+- Es un modelo de extraccion de caracteristicas: no genera texto ni responde instrucciones, por lo que no debe usarse como chatbot o asistente generativo.
+- Los vectores de consulta y candidato deben provenir de la misma salida (capa 27) y de la misma revision del modelo; mezclar salidas o revisiones invalida la comparacion por similitud coseno.
+- El tokenizer no inserta automaticamente el prompt de retrieval ni el token `<cls>` final; un formateo incorrecto degrada la calidad de la recuperacion.
+- El contexto maximo es de 2.048 tokens incluyendo instruccion y separadores, lo que obliga a truncar fragmentos de codigo largos.
+- Si el contenido incluye un `<sep>` literal es obligatorio pasar un `pooling_mask` bidimensional; de lo contrario, el pooling toma un tramo incorrecto.
+- Requiere `trust_remote_code=True` y revision manual del codigo remoto antes de habilitarlo en entornos de produccion.
+- La licencia bigcode-openrail-m impone condiciones adicionales para uso comercial y redistribucion; conviene revisar sus terminos antes de integrarlo en productos.
+- No se documentan idiomas soportados ni sesgos conocidos; el modelo se ha afinado sobre un dataset sintetico de recuperacion de codigo, por lo que su comportamiento fuera de ese dominio no esta garantizado.
+- Riesgo de alucinacion no aplica directamente al no generar texto, pero si existe riesgo de recuperaciones irrelevantes cuando la consulta no se parece al formato esperado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-27
-- Checkpoint base (completo): https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned
-- Revisión del checkpoint fuente: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned/tree/4e674c0e12f3bd56b71d639e5b02a1e314a9380c
-- Paper MoSE: https://arxiv.org/abs/2503.03008
-- Paper del supercomputador Leonardo: https://arxiv.org/abs/2307.16885
-- Licencia BigCode OpenRAIL-M v1: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-27/blob/main/LICENSE.md
-- Dataset de entrenamiento: https://huggingface.co/datasets/modularStarEncoder/SynthCoNL-neardedup
+- Checkpoint completo de cinco salidas: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned
+- Checkpoint base: https://huggingface.co/modularStarEncoder/ModularStarEncoder
+- Salida en capa 4: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-4
+- Salida en capa 9: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-9
+- Salida en capa 18: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-18
+- Codigo del modelo: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-27/blob/main/modularStarEncoder.py
+- Configuracion: https://huggingface.co/modularStarEncoder/ModularStarEncoder-finetuned-27/blob/main/config.py
+- Dataset de afinado: https://huggingface.co/datasets/modularStarEncoder/SynthCoNL-neardedup
+- Articulo arXiv 2307.16885: https://arxiv.org/abs/2307.16885
+- Articulo arXiv 2503.03008: https://arxiv.org/abs/2503.03008

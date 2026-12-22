@@ -2,93 +2,91 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw es una cuantizacion EXL3 de muy bajo peso (2.8003 bits por peso) del modelo DeepSeek-V4.1-Flash-1214, un transformer de tipo mixture-of-experts (MoE) publicado por DeepSeek el 14 de diciembre de 2026. La cuantizacion la firma el usuario micachi y sigue la asignacion de bits por experto y el diseno de despliegue en 2 x NVIDIA DGX Spark (GB10, 128 GB cada uno, TP = 2) pioneros de jayleaton.
+DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw es una cuantizacion EXL3 de 2,8003 bits por peso (bpw) del checkpoint base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario micachi. El modelo base es un transformer de arquitectura mixture-of-experts (MoE) de la familia DeepSeek-V4.1-Flash; esta version reduce el peso del checkpoint a 203,79 GB (189,80 GiB) mediante el cuantizador exllamav3 v1.5.4 con formato `dsq-1` y asignacion de bits por experto segun el plan `flash17` (47.900 tensores EXL3 y 906 tensores nativos).
 
-El problema que resuelve es permitir servir un modelo MoE de gran tamano en hardware de escritorio/estacion de trabajo (dos DGX Spark) reduciendo el peso de 203,79 GB en disco frente a los pesos BF16/FP8 y MXFP4 del modelo base. Es relevante porque demuestra que un modelo de la familia DeepSeek-V4.1 puede ejecutarse con cuantizacion ragged por experto (2-6 bpw) manteniendo capas densas a mayor precision (5-6 bpw) y soportando vision, tool calling y decodificacion especulativa (MTP).
+Su relevancia practica es que hace viable servir el modelo base en un entorno de 2 x NVIDIA DGX Spark (GB10) con tensor parallelism TP = 2 sobre el motor Zig de TensorFold, algo imposible con el checkpoint original de 475,26 GiB. La receta de cuantizacion es reproducible y esta documentada paso a paso, incluyendo el conjunto de calibracion (1.279 secuencias, 1.219.780 tokens con mezcla de codigo, matematicas, tool calls, chat, prosa, web y multilingue).
 
-La arquitectura es deepseek_v41 (transformer MoE con 40 capas de decoder, capas MTP de draft, torre de vision y tablas Engram), cuantizada con exllamav3 v1.5.4 y servida mediante el motor Zig de TensorFold (formato dsq-1). No se dispone de datos publicados sobre numero de parametros totales/activos ni longitud de contexto del modelo base en la informacion proporcionada.
+La licencia declarada es MIT y el pipeline es text-generation. No se dispone de datos sobre numero de parametros, contexto, idiomas ni benchmarks en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | deepseek_v41 (transformer MoE, 40 capas de decoder, capas MTP de draft, torre de vision, tablas Engram) |
-| Parametros totales | no disponible (el recuento de 101.835.423.954 elementos que muestra Hugging Face es auto-calculado y no verificado; subrepresenta el modelo base) |
+| Arquitectura | Transformer mixture-of-experts (MoE), segun tags del modelo base; detalles internos no disponibles |
+| Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 ragged por experto, 2.8003 bpw efectivos (expertos enrutados 2-5 bpw; atencion 5.0 bpw; expertos compartidos 5.38 bpw; CSA2 5.0 bpw; proyeccion Engram 5.0 bpw; output head 6.0 bpw; capas MTP 4.0 bpw) |
+| Tipos de cuantizacion | EXL3 a 2,8003 bpw exactos (formato `dsq-1`), plan `flash17` por experto irregular: 47.900 tensores EXL3 + 906 tensores nativos; cuantizador exllamav3 v1.5.4 (`mul1`, `apply_out_scales=True`) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | safetensors (formato dsq-1 de TensorFold, 50 ficheros de pack/metadatos + SHA256SUMS), libreria exllamav3 |
+| Formato de pesos | safetensors (libreria exllamav3); tamano final 203.793.765.028 bytes (203,79 GB / 189,80 GiB): capas 193,38 GB, `head-mtp` 7,59 GB, nativos 2,80 GB |
+| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (revision 8108c1f477ea07125394e8be834696f6f9b13cfe) |
+| Conjunto de calibracion | 1.279 secuencias / 1.219.780 tokens: 24% codigo, 24% matematicas/ciencia, 30% tool calls, 9% chat, 5% prosa, 4% web, 4% multilingue |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE de 40 capas de decoder con expertos enrutados, expertos compartidos, atencion con CSA2, proyeccion Engram en las capas 1 y 14, capas MTP de draft para decodificacion especulativa y una torre de vision con aligner y sesgos de enrutamiento de imagen (bias_vl). El checkpoint base combina pesos densos en BF16/FP8 y expertos enrutados MXFP4, descomprimidos capa por capa durante la cuantizacion.
+El modelo base es un transformer de tipo mixture-of-experts de la familia DeepSeek-V4.1-Flash. La informacion disponible no detalla el numero de capas, dimensiones, numero de expertos ni datos de entrenamiento del checkpoint original; solo se confirma la relacion de cuantizacion respecto a `deepseek-ai/DeepSeek-V4.1-Flash-1214`.
 
-La cuantizacion se realizo con exllamav3 v1.5.4 (quantize_exl3, codebook mul1, apply_out_scales=True) mediante el forward de referencia de DeepSeek-V4.1 de jayleaton, con acumulacion exacta de Hessian y cuantizacion distribuida de expertos en 3 GPU (2 x DGX Spark GB10 + 1 x RTX 4070 Ti). La calibracion uso 1.279 secuencias (1.219.780 tokens) en formato chat de DeepSeek-V4.1 con mezcla de dominios: 24% codigo, 24% razonamiento matematico y cientifico, 30% tool calls, 9% chat, 5% prosa enciclopedica, 4% texto web y 4% multilingue. No se dispone de datos sobre el entrenamiento original del modelo base (tokens, RLHF/DPO).
+La cuantizacion se realiza con exllamav3 v1.5.4 mediante LDLQ y cuantizador trellis (`mul1`, `apply_out_scales=True`). La receta es de tipo layer-major: se ejecuta el forward de referencia (`engine/reference/model.py` de jayleaton/deepseek-v41-tensorfold-spark) capa por capa con `POSIX_FADV_DONTNEED` para mantenerse dentro de la memoria unificada de 128 GB de los DGX Spark, y se recolectan hessianas condicionadas en IEEE-FP32/FP64 para `head` y `mtp.0..2` (`DSpark`). El proceso soporta checkpoint/resume por capa, guardado de safetensors solapado con la cuantizacion de la capa siguiente y reparto dinamico de trabajo entre dos DGX Spark conectados por 200GbE y una tercera GPU auxiliar opcional (RTX 4070 Ti). El plan de bits por tensor se extrae del modelo jayleaton/DeepSeek-V4.1-Flash-1017-EXL3-2.8bpw y se verifica contra el checkpoint 1214.
 
 ## Capacidades
 
-- Generacion de texto conversacional (pipeline text-generation, tag conversational).
-- Razonamiento y matematicas: la mezcla de calibracion incluye un 24% de razonamiento matematico y cientifico, lo que indica soporte esperado en estas tareas.
-- Generacion de codigo: 24% de la calibracion es codigo.
-- Tool calling / function calling: 30% de la calibracion corresponde a tool calls.
-- Entrada de imagen: la torre de vision, el aligner y los sesgos bias_vl de la release 1214 se incluyen sin modificar en native.safetensors; se activa con TF_DSV41_IMAGES=native y TF_DSV41_BIAS_VL=/model.
-- Decodificacion especulativa mediante capas MTP de draft (TF_DSV41_TREE=2).
-- Capacidades multilingues: la calibracion incluye un 4% multilingue, aunque no se detallan idiomas concretos.
-- Memoria/contexto extendido mediante tablas Engram (capas 1 y 14) y KV mirror (TF_DSV41_KV_MIRROR=131072).
+- Generacion de texto y conversacion (pipeline text-generation, tag conversational), segun metadatos del modelo.
+- Soporte de tool calling implicito: el conjunto de calibracion dedica un 30% a tool calls, lo que sugiere que el modelo base esta entrenado o ajustado para llamadas a herramientas.
+- Razonamiento sobre codigo y matematicas: la calibracion incluye un 24% de codigo y un 24% de matematicas/ciencia, lo que indica que esas capacidades se han preservado prioritariamente durante la cuantizacion.
+- Capacidades multilingues: el modelo base y la calibracion incluyen un 4% de datos multilingues; no se detallan los idiomas concretos.
+- Cabecera MTP (`head-mtp`, `mtp.0..2`, `DSpark`) presente en el pack, lo que sugiere soporte de decodificacion especulativa o multi-token prediction en el formato EXL3.
+- No hay informacion disponible sobre vision, audio, modo thinking ni agentes multi-paso explicitos.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto largo gracias a las tablas Engram y al KV mirror configurable (TF_DSV41_KV_MIRROR=131072); el 9% de chat en la calibracion favorece este uso.
-- Generacion de codigo en produccion: con un 24% de calibracion en codigo y soporte de tool calling, puede integrarse en pipelines de asistencia a programadores y revision de codigo.
-- Agentes con function calling: el 30% de la calibracion en tool calls lo hace adecuado para agentes que invocan APIs y herramientas en varios pasos.
-- Razonamiento matematico y cientifico: el 24% de la calibracion en matematica y ciencia permite usarlo en resolucion de problemas tecnicos y apoyo a investigacion.
-- Analisis de imagenes: gracias a la torre de vision incluida en native.safetensors, puede procesar entradas de imagen junto con texto (por ejemplo, extraccion de informacion de documentos escaneados).
-- Despliegue local en estacion de trabajo: con dos DGX Spark (GB10, 128 GB) y TP = 2 se sirve el modelo en local, evitando dependencia de la nube para cargas sensibles.
-- Asistente de documentacion y prosa enciclopedica: el 5% de calibracion en prosa enciclopedica lo hace util para resumenes y generacion de documentacion tecnica.
+- Servicio de inferencia en 2 x DGX Spark (GB10) con TP = 2: el pack de 189,80 GiB cabe en la memoria unificada de dos Spark y se sirve con el motor Zig de TensorFold, permitiendo ejecutar un modelo DeepSeek-V4.1-Flash en hardware de escritorio de gama alta sin GPU de datacenter.
+- Generacion de codigo asistida en local: el 24% de codigo en la calibracion indica que la cuantizacion prioriza esta capacidad; el modelo puede integrarse en editores o pipelines de revision de codigo en infraestructura propia.
+- Agentes con tool calling: el 30% de tool calls en la calibracion hace de este pack un candidato para asistentes que invocan funciones, APIs o herramientas en flujos de automatizacion.
+- Razonamiento matematico y cientifico: el 24% de matematicas/ciencia sugiere uso en resolucion de problemas y analisis tecnico en entornos con requisitos de privacidad.
+- Chat conversacional multi-turno en local: el pipeline conversational y el 9% de chat en la calibracion permiten desplegar un asistente conversacional sin salida a la nube.
+- Reproduccion de cuantizaciones: el repositorio incluye scripts, Dockerfile y plan de bits para que otros equipos reproduzcan o adapten la receta a otros checkpoints de la familia DeepSeek-V4.1.
+- Evaluacion comparativa de cuantizacion extrema: sirve como referencia para estudiar la perdida de calidad a 2,8 bpw en un MoE de gran tamano frente al checkpoint BF16/FP8/MXFP4 original.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona una seccion de rendimiento de serving en 2 x DGX Spark con TP = 2 (Single-Turn 9-Cell Decode Suite) y parametros de ejecucion (TF_DSV41_POOL_TOKENS=2100000, TF_DSV41_EXPERT_TOPP=0.85, TF_DSV41_KV_MIRROR=131072, TF_DSV41_TREE=2, TF_DSV41_HYBRID_SPARK=1, TF_DSV41_FORESPARK=1, TF_DSV41_L2PF=1, TF_DSV41_SESSION_LCP_RESUME=1), pero los valores numericos de la tabla no estan disponibles en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; el repositorio ocupa 203,79 GB (189,80 GiB) en disco y el diseno de serving requiere 2 x DGX Spark (GB10, 128 GB cada uno), es decir, 256 GB de memoria unificada en total con TP = 2.
-- GPU recomendadas: 2 x NVIDIA DGX Spark (GB10, 128 GB), enlazados por RoCE a 200 Gb/s, con TP = 2. Ambas nodos requieren una copia identica byte a byte del repositorio (SHA256SUMS incluido).
-- Cabe en GPU consumer: no en una sola; el modelo completo no cabe en una GPU consumer. La cuantizacion se genero usando ademas una RTX 4070 Ti junto a las dos DGX Spark.
-- Opciones de despliegue: exclusivamente el motor Zig de TensorFold para DeepSeek-V4.1 (formato dsq-1). Stock exllamav3 o vLLM no pueden cargar este pack directamente por la arquitectura DeepSeek-V4.1 y los anchos de bits ragged por experto.
-- Latencia y throughput estimados: no disponible (los valores de la tabla de serving no estan en la informacion proporcionada).
-- Requisitos adicionales: las tablas Engram (capas 1 y 14, ~95 GiB cada una) no se incluyen en el repositorio y deben descargarse del modelo base (model-00047-of-00048.safetensors y model-00048-of-00048.safetensors) y empaquetarse con scripts/pack_engram.py; tambien hay que regenerar engram-token-map.bin con tf-dsv41-token-map.
+- VRAM/almacenamiento: el pack EXL3 ocupa 203,79 GB (189,80 GiB) en disco; para servirlo se necesita al menos esa cantidad de memoria unificada o VRAM distribuida. El autor lo disena para 2 x NVIDIA DGX Spark (GB10, 128 GB de memoria unificada cada uno) con TP = 2.
+- GPU recomendadas: 2 x NVIDIA DGX Spark (GB10) con enlace 200GbE; opcionalmente una tercera GPU auxiliar (RTX 4070 Ti) para acelerar la cuantizacion, no necesariamente la inferencia.
+- No cabe en una GPU de consumo individual (RTX 4090, 24 GB) ni en una unica GPU de datacenter de 80 GB sin offload masivo.
+- Opciones de despliegue: motor Zig de TensorFold (jayleaton/deepseek-v41-tensorfold-spark) sobre 2 x DGX Spark; la libreria exllamav3 v1.5.4 es el formato de pesos. No se menciona soporte de vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput: no disponibles.
+- Para servir solo el pack sin re-cuantizar, basta con descargar los ~204 GB del pack EXL3 y los dos shards de tablas Engram 1214 (~95 GiB cada uno) del checkpoint base, mas `config.json` y `model.safetensors.index.json`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| micachi/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw | no disponible (base MoE de 40 capas) | no disponible | no disponible | MIT | Hugging Face, 793 descargas, 4 likes |
-| jayleaton/DeepSeek-V4.1-Flash-1017-EXL3-2.8bpw | no disponible | no disponible | no disponible | no disponible | Hugging Face (referencia de asignacion de bits y receta de serving) |
-| deepseek-ai/DeepSeek-V4.1-Flash-1214 | no disponible | no disponible | no disponible | no disponible | Hugging Face (modelo base, pesos BF16/FP8 + MXFP4) |
+| micachi/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw | no disponible | no disponible | EXL3 2,8003 bpw, 203,79 GB | MIT | Hugging Face, 1.102 descargas, 4 likes |
+| jayleaton/DeepSeek-V4.1-Flash-1017-EXL3-2.8bpw | no disponible | no disponible | EXL3 2,8003 bpw (plan `flash17` original) | no disponible | Hugging Face |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (base) | no disponible | no disponible | BF16 / FP8 (`F8_E4M3`) / MXFP4 (`I8` + `F8_E8M0`), 475,26 GiB | no disponible | Hugging Face, revision 8108c1f |
 
-La comparativa se limita a estos tres modelos porque son los unicos citados en la informacion disponible; no se dispone de datos de benchmarks ni de especificaciones de parametros/contexto para comparar con otras familias.
+La comparativa con otros modelos de la misma categoria (por ejemplo, otras familias MoE de gran tamano) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El recuento de parametros que muestra Hugging Face (101.835.423.954 elementos) es auto-calculado y no verificado; subrepresenta el modelo base porque los pesos EXL3 se empaquetan en tensores I16 y las tablas Engram (~95 GiB cada una) no estan en el repositorio.
-- El pack no se puede cargar con exllamav3 stock ni con vLLM; requiere el motor Zig de TensorFold en formato dsq-1.
-- Las tablas Engram no estan incluidas: hay que descargarlas del modelo base y empaquetarlas, y regenerar engram-token-map.bin contra el tokenizer.json y config.json de este pack.
-- Hay que usar directorios de estado nuevos (PREPARED_DIR, STATE_DIR, CACHE_DIR); no se deben reutilizar los pesos preparados ni los ficheros de calibracion de flash17 (1017).
-- La cuantizacion a 2.8 bpw con expertos enrutados a 2-3 bits puede degradar la calidad frente al modelo base en tareas sensibles; no se han publicado benchmarks que lo cuantifiquen.
-- Riesgo de alucinacion: no disponible en la informacion proporcionada (caveat general de los modelos de lenguaje, sin datos especificos).
-- Sesgos conocidos: no disponible.
-- Idiomas soportados: no disponible; solo se indica un 4% multilingue en la calibracion.
-- Restricciones de licencia: licencia MIT segun la model card, lo que permite uso comercial, pero debe verificarse la licencia del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214 antes de produccion.
-- Requiere hardware especifico (2 x DGX Spark GB10, TP = 2, RoCE 200 Gb/s) y copia byte a byte del repositorio en ambos nodos.
+- La cuantizacion a 2,8003 bpw es extremadamente agresiva; no se han publicado evaluaciones de calidad frente al checkpoint base, por lo que la perdida de precision en tareas fuera de la mezcla de calibracion (codigo, matematicas, tool calls, chat, prosa, web, multilingue) es desconocida.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
+- No hay informacion sobre sesgos, riesgo de alucinacion ni limitaciones de contexto o idioma del modelo base en la documentacion disponible.
+- La licencia MIT se declara en el pack cuantizado; no se especifica la licencia del checkpoint base deepseek-ai/DeepSeek-V4.1-Flash-1214, que conviene verificar antes de uso comercial.
+- El despliegue esta orientado a 2 x DGX Spark con el motor Zig de TensorFold; no se documenta compatibilidad con stacks de inferencia habituales (vLLM, llama.cpp, Ollama, TGI), lo que limita la portabilidad.
+- La receta requiere descargar el checkpoint base completo (475,26 GiB) para reproducir la cuantizacion, aunque para solo servir el pack basta con los dos shards Engram (~95 GiB cada uno).
+- El autor advierte de que los scripts no descargan los pesos base automaticamente; solo el script de calibracion obtiene datasets de Hugging Face Datasets.
+- El modelo se publico en diciembre de 2026 y cuenta con 1.102 descargas y 4 likes, por lo que la validacion comunitaria es todavia limitada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/micachi/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
+- Pack cuantizado en Hugging Face: https://huggingface.co/micachi/DeepSeek-V4.1-Flash-1214-EXL3-2.8bpw
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Cuantizacion de referencia (flash17): https://huggingface.co/jayleaton/DeepSeek-V4.1-Flash-1017-EXL3-2.8bpw
-- Motor TensorFold para DeepSeek-V4.1 en 2 x DGX Spark: https://github.com/jayleaton/deepseek-v41-tensorfold-spark
-- Receta de cuantizacion: https://github.com/micachi/deepseek-v41-flash-1214-exl3-recipe
-- exllamav3: https://github.com/turboderp-org/exllamav3
+- Receta y plan de bits de referencia (jayleaton): https://huggingface.co/jayleaton/DeepSeek-V4.1-Flash-1017-EXL3-2.8bpw
+- Repositorio de serving TensorFold para 2 x DGX Spark: https://github.com/jayleaton/deepseek-v41-tensorfold-spark
+- Cuantizador exllamav3: https://github.com/turboderp-org/exllamav3
+- README en japones del pack: README.ja.md (en el mismo repositorio de Hugging Face)

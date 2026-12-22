@@ -5,7 +5,7 @@
   "author": "zzzzzihao",
   "url": "https://huggingface.co/zzzzzihao/LBLM",
   "created_at": "2026-12-18T01:06:01.000Z",
-  "updated_at": "2026-12-18T01:50:55.000Z",
+  "updated_at": "2026-12-22T02:32:54.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -22,13 +22,13 @@
     "license:apache-2.0",
     "region:us"
   ],
-  "likes": 0,
-  "downloads_30d": 83,
+  "likes": 1,
+  "downloads_30d": 121,
   "trending_score": 0,
   "parameters": 2818575450,
   "parameters_human": "2.82B",
-  "storage_bytes": 8992625928,
-  "storage_human": "9.0 GB",
+  "storage_bytes": 17985865294,
+  "storage_human": "18.0 GB",
   "context_length": null,
   "base_model": null,
   "formats": [
@@ -40,8 +40,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "LiuGEO/LBLM",
+  "renamed_at": "2026-12-22T14:07:52.014Z",
   "benchmarks": [],
   "sources": []
 }

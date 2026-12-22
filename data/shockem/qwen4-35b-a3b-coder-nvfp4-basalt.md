@@ -2,62 +2,63 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Coder-NVFP4-Basalt es un paquete cuantizado en formato Basalt (version 2) de un ajuste fino experimental del modelo Qwen/Qwen4-35B-A3B, publicado por el usuario Shockem. El ajuste se orienta a la generacion de codigo y se ha realizado con LoRA sobre las capas de atencion (attention-only LoRA), mediante supervision fine-tuning sobre ejemplos de Python verificados por ejecucion procedentes de EvalPlus, MBPP y CodeContests. La ronda documentada (ronda 10) utiliza una sola pasada sobre 1.132 ejemplos de entrenamiento con una funcion de perdida suavizada en el token de cierre.
+Qwen4-35b-A3B-Coder-NVFP4-Basalt es un fine-tune experimental del modelo Qwen/Qwen4-35B-A3B, desarrollado por el usuario Shockem y publicado bajo el identificador Shockem/Qwen4-35b-A3B-Coder-NVFP4-Basalt. El objetivo del proyecto es mejorar la calidad y fiabilidad del codigo generado por el modelo base mediante ajuste supervisado con ejemplos de Python verificados por ejecucion. El artefacto se distribuye en formato Basalt version 2 (un pack cuantizado en NVFP4 de 32,0 GiB con 20 secciones), orientado a inferencia local y a la API compatible con OpenAI de Basalt.
 
-El artefacto principal es `Qwen4-Coder-v10-NVFP4.basalt`, de 32,0 GiB y 20 secciones, cuantizado en NVFP4 y empaquetado para el runtime Basalt, que expone una API compatible con OpenAI. Existe un checkpoint companion en Hugging Face con el adaptador en su formato original. El modelo base Qwen4-35B-A3B es un modelo MoE de 35.000 millones de parametros totales con 3.000 millones activos, segun la nomenclatura del identificador.
+El modelo parte de una arquitectura Qwen4-35B-A3B, que por su nomenclatura corresponde a un modelo Mixture of Experts de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token; sin embargo, la model card no detalla la arquitectura ni la longitud de contexto. El fine-tune se realizo con LoRA de solo atencion sobre 1.132 ejemplos de entrenamiento en una unica pasada, con una funcion de perdida de token de cierre suavizada, procedentes de EvalPlus, MBPP y datos derivados de CodeContests.
 
-La relevancia de esta ficha es limitada pero concreta: se trata de un experimento de investigacion activo, con 0 descargas y 0 likes en el momento de la consulta, cuyo interes reside en la metodologia (LoRA solo en atencion, datos verificados por ejecucion) y en los resultados reportados por el autor sobre HumanEval+ y MBPP+, donde el pack Basalt mejora entre 4 y 7 tareas oficiales respecto al modelo original. No es un modelo listo para produccion sin validacion propia.
+La relevancia actual del proyecto radica en que demuestra una mejora medible sobre el modelo base en tareas oficiales de generacion de codigo: segun la evaluacion congelada del autor (50 tareas HumanEval y 50 de MBPP), el pack Basalt NVFP4 obtiene entre 93 y 96 tareas combinadas frente a 89 del Qwen4 original, con un rango de 45-48/50 en HumanEval+ y 48/50 en MBPP+. Es un proyecto de investigacion activo, no un modelo de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (derivada de Qwen4-35B-A3B); detalles internos no disponibles |
-| Parametros totales | 35.000 millones (segun nomenclatura del modelo base) |
-| Parametros activos | 3.000 millones (segun nomenclatura del modelo base) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | NVFP4 (formato Basalt version 2); checkpoint companion en formato original no especificado |
-| Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
+| Arquitectura | Qwen4 (base Qwen/Qwen4-35B-A3B); arquitectura interna no detallada en la informacion disponible |
+| Parametros totales | 35B (segun nomenclatura del modelo base) |
+| Parametros activos | 3B (segun nomenclatura A3B del modelo base) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | NVFP4 (formato Basalt version 2); checkpoint companion en Hugging Face |
+| Idiomas soportados | no disponible |
+| Licencia | apache-2.0 |
 | Formato de pesos | Basalt version 2 (`.basalt`, 32,0 GiB, 20 secciones); checkpoint companion en Hugging Face |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es Qwen4-35B-A3B, un transformer con mezcla de expertos (MoE) de 35.000 millones de parametros totales y 3.000 millones activos. El ajuste fino de esta ficha es un LoRA restringido a las capas de atencion (attention-only LoRA), aplicado mediante supervised fine-tuning sobre ejemplos de Python verificados por ejecucion. Las fuentes de datos citadas son EvalPlus, MBPP y CodeContests. La ronda 10 emplea una unica pasada sobre 1.132 ejemplos de entrenamiento con una perdida suavizada en el token de cierre (gentle close-token loss). Las tareas de evaluacion reservadas se excluyeron del entrenamiento.
+El modelo hereda la arquitectura de Qwen/Qwen4-35B-A3B, que la model card no describe en detalle. El ajuste fino se realizo con LoRA de solo atencion (attention-only LoRA) mediante aprendizaje supervisado sobre ejemplos de Python verificados por ejecucion, incluyendo EvalPlus, MBPP y datos derivados de CodeContests. El recipe emplea una unica pasada sobre 1.132 ejemplos de entrenamiento con una funcion de perdida de token de cierre suavizada ("gentle close-token loss"). Las tareas de evaluacion reservadas se excluyeron del entrenamiento.
 
-El autor describe el proyecto como una investigacion activa, inspirada de forma laxa en un trabajo previo denominado Terse Coder. No se documentan datos sobre el numero total de tokens de entrenamiento del modelo base, la composicion completa del dataset, ni si hubo etapas de RLHF o DPO. Tampoco se detalla la innovacion tecnica del runtime Basalt mas alla de su formato de empaquetado en secciones y su API compatible con OpenAI. La cuantizacion NVFP4 reduce el peso del checkpoint a 32,0 GiB, lo que permite inferencia en GPU con menos memoria que el formato original.
+El artefacto distribuido es una conversion a NVFP4 empaquetada en formato Basalt version 2, con un tamano de 32,0 GiB y 20 secciones. El autor indica que la conversion se completo correctamente y que el pack se probo a traves de la API compatible con OpenAI de Basalt. Se trata de la ronda 10 del proyecto, inspirado en el trabajo previo del autor con Terse Coder, y sigue siendo un proyecto de investigacion activo cuyos resultados varian entre ejecuciones y entornos de evaluacion.
 
 ## Capacidades
 
-- Generacion de codigo en Python, con enfasis en problemas de programacion competitiva y tareas de tipo HumanEval y MBPP.
-- Razonamiento sobre codigo y resolucion de problemas de programacion verificables por ejecucion.
-- Llamada a herramientas y generacion de JSON estructurado: el autor reporta que todas las pruebas de la suite dura de tool calling y JSON pasaron, incluida la prueba de tool-call JSON, contratos JSON y generacion de esquemas.
-- Generacion de codigo para problemas de concurso (CodeContests), con 64/100 problemas previamente no usados resueltos correctamente en el pack Basalt.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Modo de razonamiento o thinking: no documentado en la model card.
-- Vision y audio: no disponibles.
+- Generacion de codigo en Python, orientada a tareas de programacion competitiva y problemas tipo HumanEval/MBPP.
+- Razonamiento de codigo y resolucion de problemas con verificacion por ejecucion en el conjunto de entrenamiento.
+- Llamada a herramientas y JSON: la model card indica que todas las pruebas del "hard suite" estructurado pasaron, incluyendo el test de tool-call JSON, contratos JSON y generacion de esquemas (15/15 en el hard suite completo, sin truncamientos ni fallbacks de razonamiento).
+- Generacion de codigo para problemas de concurso no vistos: 64/100 programas pasados en un conjunto de 100 problemas de concurso previamente no utilizados.
+- Capacidades multilingues: no disponible (idiomas no especificados en la informacion).
+- Modo de razonamiento o etiquetas think: no disponible.
+- Vision y audio: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible de forma explicita, aunque el soporte de tool-call JSON sugiere integracion con flujos de llamada a funciones.
 
 ## Casos de uso
 
-- Asistencia de programacion local: el pack Basalt de 32,0 GiB puede servirse mediante el runtime Basalt con API compatible con OpenAI, lo que permite integrarlo en editores y entornos de desarrollo sin depender de servicios en la nube, siempre que se disponga de GPU con memoria suficiente.
-- Generacion de codigo en pipelines de CI/CD: el modelo puede invocarse como paso de generacion de parches o tests, con la advertencia de que el autor recomienda revisar el codigo generado y ejecutar las pruebas del proyecto antes de usarlo en produccion.
-- Resolucion de problemas de programacion competitiva: los resultados reportados en CodeContests (53/100 en el adaptador de runtime frente a 51/100 del original) lo hacen adecuado para experimentacion en generacion de soluciones de concurso, no para uso como oraculo.
-- Generacion de JSON y llamadas a herramientas: al superar la suite dura de tool calling y contratos JSON, puede emplearse en agentes que necesiten emitir llamadas estructuradas a funciones, con validacion posterior del esquema.
-- Investigacion sobre fine-tuning de modelos de codigo: el paquete documenta una receta reproducible (LoRA solo en atencion, 1.132 ejemplos, verificacion por ejecucion) util para estudiar el efecto de la cuantizacion NVFP4 sobre el rendimiento en codigo.
-- Evaluacion comparativa de cuantizacion: al existir checkpoint companion y pack Basalt, sirve para medir la perdida o ganancia de rendimiento entre el adaptador en runtime y el empaquetado NVFP4 (rango reportado de 93-96/100 frente a 95/100 del adaptador).
-- Prototipado de asistentes de codigo para Python en entornos de investigacion con GPU de 48-80 GB.
+- Asistencia local de programacion en Python: el modelo puede generar funciones y resolver problemas de codigo en un entorno local gracias a su empaquetado NVFP4 de 32,0 GiB y su API compatible con OpenAI en Basalt. Es adecuado para desarrolladores que quieren un asistente de codigo sin depender de servicios en la nube.
+- Investigacion sobre fine-tuning de generacion de codigo: el proyecto documenta un recipe reproducible (LoRA de solo atencion, 1.132 ejemplos, una pasada, perdida de token de cierre suavizada) que sirve como referencia para experimentos de ajuste sobre modelos Qwen4.
+- Evaluacion comparativa de cuantizacion NVFP4: el pack permite estudiar el impacto de la cuantizacion NVFP4 frente al adaptador en runtime, con rangos medidos de 45-48/50 en HumanEval+ y 48/50 en MBPP+.
+- Generacion de codigo para problemas de concurso: con 64/100 programas pasados en problemas no vistos y 53/100 en el holdout de seleccion de CodeContests, es util para prototipado de soluciones competitivas, siempre con revision humana.
+- Integracion en pipelines con tool calling: el soporte verificado de tool-call JSON y contratos JSON permite usarlo en flujos de llamada a funciones y generacion de esquemas dentro de herramientas de desarrollo.
+- Pruebas de regresion de calidad de codigo: los conjuntos HumanEval+ y MBPP+ con evaluacion por ejecucion permiten montar bancos de pruebas para medir mejoras de fine-tunes sobre el modelo base.
+- Experimentacion con la API de Basalt: el pack se probo a traves de la API compatible con OpenAI de Basalt, por lo que es adecuado para validar integraciones de clientes OpenAI en entornos locales.
 
 ## Benchmarks y rendimiento
 
-El autor reporta la siguiente evaluacion oficial congelada sobre 50 tareas de HumanEval y 50 de MBPP:
+La model card proporciona resultados de una evaluacion congelada con 50 tareas HumanEval y 50 tareas MBPP:
 
 | Metrica | Qwen4 original | Adaptador runtime v10 | Basalt v10 NVFP4 |
 |---|---:|---:|---:|
 | HumanEval+ | 42/50 | 47/50 | 45-48/50 |
 | MBPP+ | 47/50 | 48/50 | 48/50 |
 | Combinado oficial | 89/100 | 95/100 | 93-96/100 |
-| Practical coding | 20/20 | 19/20 | No medido por separado |
-| CodeContests selection holdout | 51/100 | 53/100 | No medido por separado |
+| Practical coding | 20/20 | 19/20 | no medido por separado |
+| CodeContests selection holdout | 51/100 | 53/100 | no medido por separado |
 
 Ejecuciones del pack Basalt NVFP4:
 
@@ -67,40 +68,43 @@ Ejecuciones del pack Basalt NVFP4:
 | Repeticion 2 | 48/50 | 48/50 | 96/100 |
 | Repeticion 3 | 48/50 | 48/50 | 96/100 |
 
-El autor indica que las salidas greedy variaron entre ejecuciones, por lo que se reporta el rango en lugar del mejor resultado. En problemas de concurso previamente no usados, el pack Basalt resolvio 64/100 con 93/100 generaciones completadas, 7 topes de tokens y 2 fallos de sintaxis. La suite dura de tool calling y JSON obtuvo 15/15. No se han publicado resultados de benchmarks adicionales (MMLU, GSM8K u otros) en la informacion disponible.
+El autor senala que las salidas greedy variaron entre ejecuciones, por lo que se reporta el rango en lugar del mejor resultado. En el conjunto de 100 problemas de concurso no vistos, el pack Basalt paso 64/100 programas y completo 93/100 generaciones, con 7 cortes por limite de tokens y 2 fallos de sintaxis; no se midio una puntuacion del modelo original en ese conjunto final. El hard suite estructurado obtuvo 15/15, incluyendo el test de tool-call JSON, contratos JSON y generacion de esquemas, sin truncamientos ni fallbacks de razonamiento.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el pack Basalt ocupa 32,0 GiB en disco; se requiere al menos una GPU con 40-48 GB de VRAM para cargarlo completo, segun el overhead del runtime.
-- GPU recomendadas: A100 80 GB, H100 80 GB, A6000 48 GB o L40S 48 GB. El modelo base de 35B con 3B activos es MoE, por lo que el cuello de botella es la memoria de pesos, no el computo por token.
-- GPU de consumo: no cabe en RTX 4090 (24 GB) en NVFP4 sin offloading o cuantizacion adicional; no se dispone de datos sobre variantes GGUF para consumer.
-- Opciones de despliegue: runtime Basalt con API compatible con OpenAI (probado por el autor). No se documentan soportes para vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: el pack NVFP4 ocupa 32,0 GiB en disco; se necesita al menos esa cantidad de VRAM para cargarlo completo en GPU, mas overhead de contexto y activaciones.
+- GPU recomendadas: no disponibles de forma explicita en la informacion; por el tamano del pack, GPUs con 40-80 GB de VRAM (por ejemplo, A100 40/80 GB o H100) son las candidatas naturales, aunque el autor no las menciona.
+- Cabe en GPU de consumo: no disponible; con 32,0 GiB de pesos no cabe en GPUs de consumo de 24 GB sin tecnicas adicionales de offloading o cuantizacion, que no se documentan.
+- Opciones de despliegue: Basalt, a traves de su API compatible con OpenAI; no se mencionan vLLM, llama.cpp, Ollama ni TGI para este pack.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | HumanEval+ / MBPP+ (combinado) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Coder-NVFP4-Basalt | 35B totales / 3B activos | No disponible | 93-96/100 combinado HumanEval+/MBPP+ | Apache 2.0 | Hugging Face (0 descargas) |
-| Qwen4-35B-A3B (base) | 35B totales / 3B activos | No disponible | 89/100 combinado HumanEval+/MBPP+ | No disponible | Modelo base referenciado |
-| Qwen4-35B-A3B-Coder-NVFP4 (companion) | 35B totales / 3B activos | No disponible | 95/100 combinado HumanEval+/MBPP+ | Apache 2.0 | Hugging Face |
+| Qwen4-35b-A3B-Coder-NVFP4-Basalt (este) | 35B totales, 3B activos | no disponible | 93-96/100 (Basalt NVFP4) | apache-2.0 | Hugging Face, formato Basalt |
+| Qwen4-35B-A3B original | 35B totales, 3B activos | no disponible | 89/100 | no disponible en la informacion | Hugging Face (Qwen/Qwen4-35B-A3B) |
+| Adaptador runtime v10 (Qwen4-35b-A3B-Coder-NVFP4) | 35B totales, 3B activos | no disponible | 95/100 | apache-2.0 | Hugging Face, checkpoint companion |
+| Otras alternativas de codigo de tamano similar | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos sobre otros modelos comparables de la misma categoria en la informacion proporcionada.
+La comparativa se limita al modelo base y al checkpoint companion del mismo autor, que son los unicos datos disponibles en la informacion proporcionada. No se dispone de datos de modelos externos comparables.
 
 ## Limitaciones y advertencias
 
-- Proyecto de investigacion activo: el autor advierte explicitamente de que los resultados varian entre ejecuciones y entornos de evaluacion, y que el modelo no mejora todas las metricas.
-- Regresion en practical coding: el adaptador de runtime obtiene 19/20 frente a 20/20 del modelo original.
-- Varianza en generacion greedy: las repeticiones del pack Basalt oscilan entre 93/100 y 96/100, lo que indica inestabilidad no despreciable.
-- Riesgo de alucinacion en codigo: como todo modelo generativo de codigo, puede producir APIs inexistentes o logica incorrecta; el autor recomienda revision humana y ejecucion de tests del proyecto antes de usar en produccion.
-- Datos insuficientes sobre sesgos, idiomas y contexto: la model card no documenta sesgos conocidos, cobertura linguistica ni longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen4-35B-A3B debe verificarse por separado; no se documentan restricciones adicionales en la informacion disponible.
-- Cobertura de entrenamiento limitada: solo 1.132 ejemplos en una pasada, orientados a Python; el rendimiento en otros lenguajes no esta documentado.
-- Dependencia del runtime Basalt: el pack NVFP4 solo se ha probado a traves de la API de Basalt; no hay evidencia de compatibilidad con otros motores de inferencia.
-- Cero adopcion verificable: 0 descargas y 0 likes en el momento de la consulta, sin revision independiente de terceros.
+- Proyecto de investigacion activo: el autor advierte que los resultados varian entre ejecuciones y entornos de evaluacion, y que el modelo no mejora todas las metricas.
+- Regresion en practical coding: el adaptador runtime obtiene 19/20 frente a 20/20 del modelo original; el pack Basalt no se midio por separado en esa metrica.
+- Variabilidad en salidas greedy: entre ejecuciones del pack Basalt se observo un rango de 45-48/50 en HumanEval+, por lo que no debe asumirse el mejor resultado.
+- Fallos observados en problemas no vistos: 7 cortes por limite de tokens y 2 fallos de sintaxis en 100 generaciones de problemas de concurso.
+- Riesgo de alucinacion: no cuantificado en la informacion; el autor recomienda revisar el codigo generado y ejecutar pruebas especificas del proyecto antes de usarlo en produccion.
+- Sesgos conocidos: no disponibles.
+- Limitaciones de contexto e idioma: no disponibles; no se especifican la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia: apache-2.0, sin restricciones adicionales documentadas en la informacion; debe verificarse la licencia del modelo base Qwen/Qwen4-35B-A3B, no indicada en la informacion.
+- Uso en produccion: el autor lo destina a asistencia local de codigo e investigacion sobre fine-tuning, no a despliegue productivo sin revision.
+- Requisitos de despliegue: el pack esta en formato Basalt version 2 y no se documentan alternativas de despliegue (vLLM, llama.cpp, Ollama, TGI).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Shockem/Qwen4-35b-A3B-Coder-NVFP4-Basalt
+- Modelo en Hugging Face: https://huggingface.co/Shockem/Qwen4-35b-A3B-Coder-NVFP4-Basalt
 - Checkpoint companion: https://huggingface.co/Shockem/Qwen4-35b-A3B-Coder-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Apoyo al autor (Ko-fi): https://ko-fi.com/V7W82CRCIY

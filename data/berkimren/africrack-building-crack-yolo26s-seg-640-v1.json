@@ -1,0 +1,61 @@
+{
+  "schema": 2,
+  "id": "berkimren/africrack-building-crack-yolo26s-seg-640-v1",
+  "slug": "berkimren-africrack-building-crack-yolo26s-seg-640-v1",
+  "author": "berkimren",
+  "url": "https://huggingface.co/berkimren/africrack-building-crack-yolo26s-seg-640-v1",
+  "created_at": "2026-12-22T04:41:59.000Z",
+  "updated_at": "2026-12-22T04:42:18.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-segmentation",
+  "library": "ultralytics",
+  "languages": [],
+  "tags": [
+    "ultralytics",
+    "yolo",
+    "yolo26",
+    "instance-segmentation",
+    "crack",
+    "building",
+    "infrastructure",
+    "image-segmentation",
+    "dataset:berkimren/africrack-building-crack-yoloseg",
+    "license:agpl-3.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 20710875,
+  "storage_human": "21 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "Crack segmentation on building walls and columns in Nigeria (AfriCrack, 1 class)",
+      "metric": "box mAP@50",
+      "value": 0.54141
+    },
+    {
+      "task": null,
+      "dataset": "Crack segmentation on building walls and columns in Nigeria (AfriCrack, 1 class)",
+      "metric": "box mAP@50-95",
+      "value": 0.26596
+    }
+  ],
+  "sources": []
+}

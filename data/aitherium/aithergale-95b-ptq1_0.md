@@ -2,92 +2,95 @@
 
 ## Resumen
 
-AitherGale-95B-PTQ1_0 es una cuantizacion agresiva del modelo Mistral 5 Nano (identificador `mistralai/NemoChonk-Nano-95B-A7B-Preview`), publicada por Aitherium dentro de su familia Aither. Se trata de un modelo MoE (mixture of experts) con 94,7B parametros totales y 7,3B activos, 512 expertos enrutados repartidos en 29 capas MoE, ventana de contexto de 1M tokens y vision nativa. El objetivo de esta variante es comprimir el modelo hasta un unico archivo GGUF de 23,844 GiB para que quepa en una GPU de consumo de 32 GB (RTX 5090) dejando margen para la cache KV de 1M de contexto.
+AitherGale-95B-PTQ1_0 es una cuantización GGUF de muy baja precisión (ternaria, 1,75 bits por peso) del modelo Mistral 5 Nano (`mistralai/NemoChonk-Nano-95B-A7B-Preview`), una arquitectura MoE de 94,7B parámetros totales con 7,3B activos, 512 expertos enrutados y 1M de contexto con visión nativa. El modelo lo publica Aitherium dentro de su familia "Aither" y está pensado para ejecutarse en una única GPU de 32 GB (RTX 5090) con margen para la caché KV de 1M de tokens.
 
-La innovacion principal es el esquema de cuantizacion ternario `TYPE_PTQ1_0` a 1,75 bits por peso aplicado solo a los 512 expertos enrutados, mientras que el tronco (proyecciones de atencion, router gates, embeddings, normas, parametros SSM y Hyper-Connections) se preserva en Q8_0, Q6_K y F32. Frente al GGUF MXFP4 original de 59,90 GB o al IQ2_M de 37,04 GB, esta version reduce el peso a menos de la mitad manteniendo el tronco en alta precision. Incluye proyectores multimodales separados para vision (Q8_0, 1,702 GiB) y audio nativo basado en Whisper-Small.
-
-Es relevante ahora porque demuestra que un modelo MoE de casi 100B con contexto de 1M y capacidades multimodales puede desplegarse en hardware consumer, aunque el runtime de inferencia para la arquitectura `nemochonk` aun no esta integrado en llama.cpp upstream (depende de un PR pendiente) y no hay mediciones publicadas de calidad (KLD) ni de velocidad.
+El propio autor lo etiqueta como artefacto de investigación experimental: la cuantización PTQ1_0 es un paso RTN ternario sin calibrar ni rotar (sin Hadamard, sin imatrix, sin QAT) sobre los 512 expertos enrutados, con un RMSE relativo de 44,0–47,5 % por capa MoE enrutada frente a MXFP4. El tronco de atención en Q8_0 mantiene inglés fluido, pero el razonamiento y la generación de código degradan hacia bucles, tanto en `llama.cpp` como en `ocak`. Es relevante como referencia de compresión extrema y de integración de proyectores multimodales (visión y audio), no como modelo de producción diaria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE transformer con SSM y Hyper-Connections (`nemochonk`), 29 capas MoE, 512 expertos enrutados |
-| Parametros totales | 98.492.739.727 (98,5B segun metadatos del Hub); 94,7B segun la model card |
-| Parametros activos | 7,3B |
+| Arquitectura | MoE transformer híbrido (512 expertos enrutados, 29 capas MoE; incluye Hyper-Connections y parámetros SSM) |
+| Parametros totales | 98.492.739.727 (~98,5B; el autor cita 94,7B en el modelo base) |
+| Parametros activos | ~7,3B (`A7B`) |
 | Longitud de contexto | 1M tokens |
-| Tipos de cuantizacion | PTQ1_0 ternario (1,75 bpw) en expertos enrutados; Q8_0 en proyecciones 2D de atencion/GDP/shared/latent; Q6_K en `token_embd` y `output`; F32 en normas, router gates, Hyper-Connections y parametros SSM |
-| Idiomas soportados | no disponible |
-| Licencia | Mistral 5 Ecosystem Open-Weight License (uso local, benchmarks y productos embebidos; API MaaS comercial requiere licencia de Mistral) |
-| Formato de pesos | GGUF (archivo unico de 23,844 GiB / 25.602.632.512 bytes) + mmproj Q8_0 y audioproj separados |
+| Tipos de cuantizacion | Ternaria `TYPE_PTQ1_0` (1,75 bpw) en expertos enrutados; `Q8_0` en tronco de atención; `Q6_K` en embeddings/salida; `F32` en normas, routers, Hyper-Connections y SSM |
+| Idiomas soportados | No disponible (la model card no declara lista de idiomas) |
+| Licencia | Mistral 5 Ecosystem Open-Weight License (`other`) |
+| Formato de pesos | GGUF (un único archivo de 23,844 GiB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de Mistral con 94,7B parametros totales y 7,3B activos, distribuidos en 512 expertos enrutados sobre 29 capas MoE. Incorpora modulos SSM (state space model) junto con atencion clasica, Hyper-Connections (`hc_*`) y proyecciones compartidas y latentes, lo que lo aleja de un transformer denso convencional. La arquitectura se denomina `nemochonk` en el ecosistema GGUF y requiere un grafo de inferencia especifico en llama.cpp.
+El modelo base es un MoE de la familia Mistral 5 con 512 expertos enrutados distribuidos en 29 capas MoE, 94,7B parámetros totales y 7,3B activos, junto con componentes Hyper-Connections (`hc_*`) y parámetros SSM, y soporte nativo de visión. Aitherium aplica un cuantizador propio (`deepseek_v4_quantizer.py`, modo `ptq1_0` con `trunk_quant=q8_0`) que comprime los expertos enrutados a ternario uniforme de 1,75 bpw (143 expertos, 58 tensores sobre los 512E) mientras protege el tronco: proyecciones 2D de atención/GDP/shared/latent en Q8_0, `token_embd`/`output` en Q6_K y normas, gates de router, Hyper-Connections y SSM en F32 (373 tensores de tronco y 644 preservados).
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo etapas de RLHF o DPO. La model card de esta variante solo documenta el proceso de cuantizacion: se parte del GGUF MXFP4 de `ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF` (59,90 GB) y se aplica un cuantizador propio (`deepseek_v4_quantizer.py`, `ptq1_0`, `trunk_quant=q8_0`) ejecutado en una RTX 5070 Laptop en 182,51 segundos. Los expertos enrutados pasan a ternario uniforme a 1,75 bpw (143 tensores PTQ1_0 sobre 512 expertos, 58 tensores en total), mientras que 373 tensores del tronco y 644 tensores preservados mantienen precision alta. Se incluyen proyectores multimodales: vision en `AitherGale-95B-mmproj-Q8_0.gguf` (1,702 GiB) y audio nativo Stage-1 con Whisper-Small a 12,5 Hz (`d_llm=3072`, `libawzeal_whisper.so` con paridad CUDA 1.0000) mas `whisper-small-q8_0.gguf` (255,40 MiB). El fine-tuning LoRA de AudioVision Stage-2 esta en curso y no incluido.
+No hay información sobre datos de entrenamiento del modelo base (número de tokens, composición del dataset, RLHF/DPO). La cuantización se realizó en local sobre una RTX 5070 Laptop en 182,51 s, partiendo del GGUF MXFP4 de 59,90 GB. El paquete incluye proyectores multimodales: visión (`AitherGale-95B-mmproj-Q8_0.gguf`, 1,702 GiB) y audio (`AitherGale-95B-v3-WhisperSmall-AudioProj.audioproj.gguf`, 72,06 MiB, Whisper-Small a 12,5 Hz, `d_llm=3072`, con `libawzeal_whisper.so` y paridad CUDA 1,0000). La verificación de KLD y de tokens por segundo en decodificación `batch=1` está pendiente de integrar el grafo de arquitectura `nemochonk` de `ggml-org/llama.cpp#35028` en el runtime propio de PTQ1_0/LB2_BIN; el fine-tuning LoRA de audio-visión de etapa 2 se sigue por separado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en modo chat (pipeline `image-text-to-text`, tag `conversational`).
-- Razonamiento y codigo heredados del modelo base Mistral 5 Nano, aunque sin benchmarks publicados para esta cuantizacion.
-- Vision nativa mediante el proyector mmproj Q8_0 (entrada de imagen junto a texto).
-- Audio nativo Stage-1 mediante proyector Whisper-Small (transcripcion/entrada de audio a 12,5 Hz).
-- Contexto largo de hasta 1M tokens, con margen de cache KV planificado en 8+ GiB sobre RTX 5090.
-- Arquitectura MoE con 512 expertos y 7,3B parametros activos, lo que reduce el coste de computo por token frente a un modelo denso de 95B.
-- Soporte de tool calling, function calling y agentes multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (idiomas no declarados).
+- Generación de texto conversacional en inglés fluido gracias al tronco Q8_0.
+- Razonamiento y generación de código en modo degradado: el autor advierte de bucles en tareas de código y razonamiento enrutado.
+- Capacidad multimodal de imagen a texto (pipeline `image-text-to-text`) mediante el proyector de visión Q8_0.
+- Capacidad de audio de etapa 1 mediante proyector Whisper-Small (transcripción a 12,5 Hz).
+- Ventana de contexto de 1M tokens.
+- Arquitectura MoE con 512 expertos enrutados y 7,3B parámetros activos.
+- Compatibilidad con endpoints (`endpoints_compatible`) y formato conversacional.
+- No se documenta soporte de tool calling, function calling ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Despliegue local en estacion de trabajo con RTX 5090: el GGUF de 23,844 GiB mas el proyector de vision (1,702 GiB) y el de audio (72 MiB + 255 MiB) permiten servir un modelo de ~95B con contexto de 1M en una unica GPU de 32 GB, algo inviable con el MXFP4 original de 59,90 GB.
-- Analisis de documentos largos con imagenes: la combinacion de 1M de contexto y vision nativa permite procesar contratos, informes o expedientes completos con figuras y tablas en una sola pasada, sin trocear el documento.
-- Asistente multimodal de escritorio con audio: el proyector Whisper-Small habilita transcripcion de voz integrada en el mismo pipeline que el LLM, util para dictado, reuniones o asistentes por voz en local.
-- Prototipado de agentes con contexto masivo: 1M de tokens permite mantener historiales de conversacion, trazas de herramientas y documentos de referencia simultaneamente, aunque el soporte de tool calling debe validarse en el runtime.
-- Evaluacion comparativa de cuantizaciones extremas: este artefacto sirve como referencia para medir el impacto de PTQ1_0 ternario en expertos frente a MXFP4 e IQ2_M, midiendo KLD y calidad en tareas de razonamiento y codigo.
-- Investigacion sobre arquitecturas hibridas MoE+SSM: al exponer los parametros SSM y Hyper-Connections en F32 dentro de un GGUF, facilita experimentos de reproducibilidad y analisis de sensibilidad por tipo de tensor.
-- Uso embebido en productos on-premise: la licencia permite pesos locales y harnesses de producto embebidos sin licencia comercial adicional, adecuado para despliegues privados donde no se ofrece el modelo como API publica.
+- Investigación en cuantización extrema: sirve como referencia reproducible (SHA-256 y `SHA256SUMS.txt`) para medir el impacto de cuantización ternaria RTN sin calibrar sobre un MoE de 95B, comparando RMSE por capa y KLD frente a MXFP4 o IQ2_M.
+- Pruebas de integración de proyectores multimodales: el paquete incluye proyector de visión y de audio Whisper-Small, útil para validar pipelines de audio-visión en el runtime `awzeal-core`/`LB2_BIN`.
+- Evaluación de arquitecturas híbridas MoE+SSM+Hyper-Connections: el modelo permite estudiar el grafo `nemochonk` y su integración en `llama.cpp` (PR #35028).
+- Prototipado de contexto largo en una sola GPU: con 1M de contexto y 23,844 GiB de pesos, cabe en una RTX 5090 de 32 GB con 8+ GiB de margen para la caché KV, lo que permite experimentar con ventanas muy largas sin infraestructura multigpu.
+- Benchmarking de runtimes: comparar `llama.cpp` y `ocak` sobre el mismo GGUF para medir latencia, throughput y estabilidad en decodificación `batch=1`.
+- Docencia y divulgación sobre compresión de modelos: ilustra de forma cuantificable (44,0–47,5 % de RMSE relativo) por qué la cuantización ternaria sin calibración degrada el razonamiento aunque preserve la fluidez superficial.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que las mediciones de KLD y de velocidad de decodificacion (`batch=1` tok/s) estan pendientes de integrar el PR `ggml-org/llama.cpp#35028` (grafo de arquitectura `nemochonk`) sobre el runtime propio `PTQ1_0`/`LB2_BIN`.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+La model card solo reporta métricas de fidelidad de pesos: RMSE relativo de 44,0–47,5 % (`cos ~0,88–0,90`) por capa MoE enrutada frente a `NemoChonk-Nano-95B-A7B-Preview-MXFP4`. No hay datos de MMLU, HumanEval, GSM8K ni de tokens por segundo para este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 23,844 GiB de pesos (25.602.632.512 bytes) mas cache KV; la model card apunta a 8+ GiB de margen para cache KV de 1M de contexto en una RTX 5090 de 32 GB. Con vision se suma 1,702 GiB (mmproj Q8_0); con audio, 72,06 MiB de proyector mas 255,40 MiB de Whisper-Small Q8_0.
-- GPU recomendadas: RTX 5090 (32 GB) como objetivo declarado; cualquier GPU con 32 GB o mas de VRAM. No se documenta soporte en GPUs de 24 GB (RTX 4090) ni en configuraciones multi-GPU.
-- Cabe en GPU consumer: si, en RTX 5090 de 32 GB; no hay datos para RTX 4090 (24 GB).
-- Opciones de despliegue: runtime propio de Aitherium basado en llama.cpp con soporte `PTQ1_0`/`LB2_BIN` y el PR `ggml-org/llama.cpp#35028` para el grafo `nemochonk`; vLLM, TGI, Ollama y llama.cpp upstream no estan confirmados para esta arquitectura y cuantizacion.
-- Latencia y throughput estimados: no disponible (las mediciones de tok/s estan pendientes segun la model card).
-- Verificacion de integridad: `sha256sum -c SHA256SUMS.txt`; SHA-256 del GGUF principal `8578787b47ce81214d15489fbb49529d7cb6e8d978086170a639fe8a6998e72c`.
+- VRAM para inferencia: 23,844 GiB de pesos (25.602.632.512 bytes) en un único GGUF, más 1,702 GiB del proyector de visión y ~328 MiB de proyectores de audio (72,06 MiB + 255,40 MiB).
+- GPU recomendada: una RTX 5090 de 32 GB, con 8+ GiB de margen para la caché KV de 1M de tokens.
+- Comparación de tamaño: 23,844 GiB frente a 59,90 GB del MXFP4 upstream y 37,04 GB del IQ2_M.
+- No cabe en GPU de consumo de 16 GB ni de 24 GB sin offload a CPU o reducción de contexto.
+- Opciones de despliegue: `llama.cpp` y `ocak` (el autor indica que el razonamiento enrutado degrada en ambos); el runtime propio `awzeal-core` con `LB2_BIN` es necesario para las variantes Hadamard de mayor precisión.
+- Latencia y throughput: no disponibles; la model card indica que las mediciones de KLD y de tok/s en `batch=1` están pendientes de integrar el grafo `nemochonk` de `llama.cpp#35028`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Peso en disco | Notas |
+| Modelo | Parametros | Contexto | Cuantizacion / tamano | Licencia | Estado |
 |---|---|---|---|---|---|
-| AitherGale-95B-PTQ1_0 | 94,7B totales / 7,3B activos | 1M | Mistral 5 Ecosystem Open-Weight | 23,844 GiB (PTQ1_0) | Vision y audio nativos; runtime pendiente de PR |
-| NemoChonk-Nano-95B-A7B-Preview GGUF (MXFP4) | 94,7B / 7,3B activos | 1M | Mistral 5 Ecosystem Open-Weight | 59,90 GB | Original de `ggml-org`; no cabe en 32 GB |
-| NemoChonk-Nano-95B-A7B-Preview GGUF (IQ2_M) | 94,7B / 7,3B activos | 1M | Mistral 5 Ecosystem Open-Weight | 37,04 GB | Cuantizacion 2 bits; tampoco cabe en 32 GB |
-
-No se dispone de datos de rendimiento comparado (KLD, MMLU, HumanEval, GSM8K) para ninguno de los tres artefactos en la informacion proporcionada, por lo que la comparativa se limita a tamano, contexto y licencia.
+| AitherGale-95B-PTQ1_0 | 98,5B totales / 7,3B activos | 1M | PTQ1_0 ternaria, 23,844 GiB | Mistral 5 Ecosystem Open-Weight | Experimental, degradado en código/razonamiento |
+| AitherGale-95B-MixedV3-Hadamard | 95B (base) | 1M | Walsh-Hadamard H_128 + PTQ2_0/PTQ2_A32/MXFP4, 0 expertos ternarios | Mistral 5 Ecosystem Open-Weight | Requiere `awzeal-core` LB2_BIN |
+| NemoChonk-Nano-95B-A7B-Preview-GGUF (ggml-org) | 94,7B / 7,3B activos | 1M | MXFP4 59,90 GB / IQ2_M 37,04 GB | Mistral 5 Ecosystem Open-Weight | Estándar upstream en `llama.cpp` |
+| AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE | 35B | 1M | 8,81 GiB, 148–179 tok/s en RTX 5090 | No disponible en la información | Recomendado por el autor para coding diario |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion ternaria a 1,75 bpw en los 512 expertos enrutados degrada la precision de forma no medida: no hay KLD ni evaluaciones de calidad publicadas, por lo que el impacto real en razonamiento, codigo y matematicas es desconocido.
-- El runtime de inferencia no esta listo en llama.cpp upstream: depende de aplicar el PR `ggml-org/llama.cpp#35028` y del runtime propio `PTQ1_0`/`LB2_BIN`; sin esa integracion el modelo no carga en herramientas estandar.
-- No hay mediciones de latencia ni throughput (`batch=1` tok/s) publicadas; no se puede estimar el rendimiento en produccion.
-- El fine-tuning LoRA de AudioVision Stage-2 esta en curso y no incluido; las capacidades de audio se limitan al Stage-1 (Whisper-Small).
-- Idiomas soportados no declarados: no se puede asumir cobertura multilingue mas alla de la del modelo base.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplican los del modelo base Mistral 5 Nano, no evaluados aqui.
-- Restriccion de licencia: el hosting como Model-as-a-Service API requiere licencia comercial de Mistral; el uso local, benchmarks y productos embebidos estan permitidos.
-- El repositorio registra 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria del artefacto.
-- La cache KV para 1M de contexto consume 8+ GiB adicionales; contextos muy largos pueden agotar la VRAM de 32 GB segun la configuracion de cuantizacion de la cache.
-- El SHA-256 y la integridad de los tensores estan verificados, pero la paridad de audio se declara solo para `libawzeal_whisper.so` en CUDA.
+- El autor lo declara explícitamente "Experimental Research Artifact — Not Recommended for Daily Coding or Stock `llama.cpp` / `ocak`".
+- Cuantización ternaria RTN sin calibrar ni rotar: RMSE relativo de 44,0–47,5 % por capa MoE enrutada, con degradación de código y razonamiento hacia bucles.
+- Riesgo alto de alucinación y de respuestas incoherentes en tareas de razonamiento multi-paso.
+- Idiomas soportados no declarados; la model card solo menciona fluidez en inglés del tronco.
+- Licencia Mistral 5 Ecosystem Open-Weight: uso local, benchmarks y productos embebidos permitidos; el alojamiento como API Model-as-a-Service independiente requiere licencia comercial de Mistral.
+- Requiere el runtime propio `awzeal-core`/`LB2_BIN` para las variantes Hadamard; las métricas de KLD y throughput en decodificación `batch=1` aún no están verificadas.
+- El fine-tuning LoRA de audio-visión de etapa 2 está pendiente; la capacidad de audio es solo de etapa 1.
+- Sesgos conocidos: no disponibles en la información proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherGale-95B-PTQ1_0
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- GGUF original MXFP4: https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- PR de llama.cpp para la arquitectura `nemochonk`: https://github.com/ggml-org/llama.cpp/pull/35028
-- Licencia: https://huggingface.co/Aitherium/AitherGale-95B-PTQ1_0/blob/main/LICENSE.md
+- [AitherGale-95B-PTQ1_0 en Hugging Face](https://huggingface.co/Aitherium/AitherGale-95B-PTQ1_0)
+- [Modelo base: mistralai/NemoChonk-Nano-95B-A7B-Preview](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
+- [GGUF upstream: ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF](https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF)
+- [AitherGale-95B-MixedV3-Hadamard](https://huggingface.co/Aitherium/AitherGale-95B-MixedV3-Hadamard)
+- [AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE](https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE)
+- [AitherZeal-35B-Engineer-v1-Mixed](https://huggingface.co/Aitherium/AitherZeal-35B-Engineer-v1-Mixed)
+- [AitherCore Anima 14B](https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32)
+- [AitherCore Anima 8B](https://huggingface.co/Aitherium/AitherCore-8B-Hadamard-PTQ2_A32)
+- [Aither-AudioProj-v3-WhisperSmall](https://huggingface.co/Aitherium/Aither-AudioProj-v3-WhisperSmall)
+- [Aither Model Forge](https://app.aitherium.com/forge/models)
+- [Blog de Aitherium sobre consolidación spine y world-model halting](https://blog.aitherium.com/blog/sleep-wake-spine-consolidation-and-world-model-halting/)
+- [PR de llama.cpp #35028 (grafo de arquitectura nemochonk)](https://github.com/ggml-org/llama.cpp/pull/35028)

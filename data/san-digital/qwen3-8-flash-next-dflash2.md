@@ -2,109 +2,108 @@
 
 ## Resumen
 
-DFlash2 para Qwen3.8 Flash-Next es un modelo borrador (*drafter*) de decodificación especulativa publicado por san-digital, pensado para acelerar la inferencia del modelo base Qwen/Qwen3.8-Flash-Next (aproximadamente 177B parámetros) en Mac con Apple Silicon. Con 603.065.600 parámetros en pesos, ocupa 1,21 GB en disco (unos 788 MB al cuantizarlo en carga) y propone hasta 7 tokens por paso con el preset de velocidad, que el modelo grande verifica en bloque sobre la GPU.
+DFlash2 for Qwen3.8 Flash-Next es un modelo borrador (drafter) para decodificacion especulativa, desarrollado por san-digital y publicado dentro del ecosistema tokspur. No es un modelo generativo autonomo: su funcion es proponer bloques de hasta 7 tokens por iteracion que el verificador Qwen3.8 Flash-Next (177B parametros) valida en paralelo en la GPU, acelerando la generacion sin alterar la distribucion de salida del modelo base.
 
-El modelo deriva de un ajuste fino en dos etapas sobre el drafter original de incoai (incoai/Qwen3.8-Flash-Next-DFlash2). Se entrenó primero con 2.013 conversaciones (unos 1,75 millones de tokens generados de japonés, razonamiento y código) y después durante 500 pasos con 248 conversaciones usando los estados ocultos del verificador Q4_K de tokspur. El resultado declarado es un aumento de las propuestas aceptadas por ronda de 2,45 a 2,73 en 32 prompts de código reservados.
+El checkpoint parte del drafter de incoai (Qwen3.8-Flash-Next-DFlash2) y se reentrena en dos fases: primero con 2.013 conversaciones (~1,75 millones de tokens generados de japones, razonamiento y codigo) y despues durante 500 pasos con 248 conversaciones usando los estados ocultos del verificador Q4_K de tokspur. El resultado eleva la media de propuestas aceptadas por ronda de 2,45 a 2,73 en 32 prompts de codigo reservados.
 
-Su relevancia es práctica: permite ejecutar el modelo grande de 177B en un Mac de 128 GB de memoria unificada con una tasa de 232,4 tokens/s en cuatro peticiones Rust completas, y con ventanas de contexto de un millón de tokens mediante el ecosistema tokspur 0.11.0 o posterior.
+Su relevancia actual es practica: con el preset de velocidad, el borrador de 1,21 GB reduce la latencia de respuestas cacheadas a 435 ms de mediana en un test de contexto de un millon de tokens sobre un M5 Max de 128 GB, y sostiene 232,4 tokens/s en generacion de codigo Rust con todas las peticiones compilando y pasando tests. El modelo esta orientado a Apple Silicon con Metal y al runtime tokspur v0.13.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo borrador de decodificación especulativa (dflash2) sobre Qwen3; tamaño de bloque de 16 tokens |
-| Parametros totales | 603.065.600 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible como valor propio del drafter; el modelo base soporta ventanas de hasta 1 millón de tokens en tokspur |
-| Tipos de cuantizacion | BF16 en origen (81 tensores); cuantización en carga a ~788 MB; el verificador asociado usa Q4_K |
-| Idiomas soportados | Multilingüe; se menciona japonés de forma explícita y se recomienda `--dflash2-vocab-gather cjk64k` para chino, japonés o coreano |
-| Licencia | Qwen Community License 1.0 (componentes derivados de Qwen) y Apache 2.0 (componentes derivados de incoai) |
-| Formato de pesos | safetensors (`model.safetensors`, 81 tensores BF16) |
+| Arquitectura | Transformer borrador para decodificacion especulativa (dflash2), bloque de 16 tokens, propone hasta 7 tokens por ronda |
+| Parametros totales | 603.065.600 (81 tensores BF16 en `model.safetensors`) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma independiente; hereda la ventana del verificador Qwen3.8 Flash-Next (soporta ventanas de un millon de tokens en tokspur) |
+| Tipos de cuantizacion | BF16 en disco (1,21 GB); ~788 MB al cuantizar en carga; vocabulario de borrador de 32K y 8K; opcion `cjk64k` para chino, japones y coreano |
+| Idiomas soportados | Multilingue; entrenamiento destacado en japones; opcion especifica para CJK |
+| Licencia | qwen-community-license-1.0-and-apache-2.0 (componentes derivados de Qwen bajo Qwen Community License 1.0; componentes derivados de incoai bajo Apache 2.0) |
+| Formato de pesos | safetensors (`model.safetensors`, `config.json`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un *drafter* de decodificación especulativa, no un generador autónomo. Su función es proponer secuencias cortas de tokens (hasta 7 con el preset de velocidad, con bloques de 16 tokens configurados en `config.json`) que el modelo verificador Qwen3.8 Flash-Next valida en paralelo, reduciendo el número de pasos de decodificación necesarios. Emplea un vocabulario de borrador de 32K tokens y está optimizado para el backend Metal de Apple Silicon a través de tokspur.
+El modelo es un drafter de decodificacion especulativa disenado para emparejarse con el verificador Qwen3.8 Flash-Next de 177B parametros. El `config.json` define un tamano de bloque de 16 tokens; en modo `--speed-preset` el borrador sugiere hasta 7 tokens por ronda y el verificador los comprueba conjuntamente en la GPU. La decodificacion especulativa de este tipo mantiene la salida identica a la del verificador (en la release firmada v0.13.0, 50 prompts repetidos tras reiniciar el servidor dieron las mismas 50 respuestas byte a byte a temperatura cero).
 
-El ajuste fino se realizó en dos fases: una primera con 2.013 conversaciones (~1,75 millones de tokens generados de japonés, razonamiento y código) y una segunda de 500 pasos sobre 248 conversaciones utilizando los estados ocultos del verificador Q4_K de tokspur. Con este checkpoint y el *horizon schedule*, la media de propuestas aceptadas por ronda en 32 prompts de código reservados pasó de 2,45 a 2,73. El modelo base declarado es Qwen/Qwen3.8-Flash-Next, con relación de *finetune*.
+El entrenamiento se hizo en dos etapas sobre el drafter de incoai: una primera fase con 2.013 conversaciones (~1,75 millones de tokens generados de japones, razonamiento y codigo) y una segunda de 500 pasos con 248 conversaciones que utilizan los estados ocultos del verificador Q4_K de tokspur. Con este checkpoint y el horizon schedule, las propuestas aceptadas por ronda subieron de 2,45 a 2,73 de media en 32 prompts de codigo reservados. El repo ocupa 3,6 GB, aunque el fichero de pesos del drafter son 1,21 GB en disco (81 tensores BF16) y unos 788 MB tras cuantizar en carga.
 
 ## Capacidades
 
-- Decodificación especulativa: propone hasta 7 tokens por paso que el modelo grande verifica en bloque.
-- Aceleración de generación de código: validado con 4 peticiones Rust completas compiladas y con tests de ejecución superados.
-- Respuesta a preguntas de seguimiento con caché de prefijo compartido: hasta 8 agentes pueden reutilizar el mismo prompt común.
-- Soporte multilingüe, con énfasis en japonés y opción de vocabulario ampliado para CJK (`cjk64k`).
-- Integración con agentes y flujos multi-paso mediante tokspur (`--shared-prefix-cache`, gestión de memoria por agente).
-- Contexto largo: permite ventanas de hasta 1 millón de tokens sobre el modelo base en Mac M5 de 128 GB o más con macOS 27 o posterior.
-- No es un modelo de propósito general: no genera texto por sí solo ni implementa tool calling de forma independiente; su capacidad es acelerar al verificador.
+- Generacion de tokens candidatos para decodificacion especulativa sobre Qwen3.8 Flash-Next; no genera texto final por si mismo.
+- Propuesta de hasta 7 tokens por ronda con bloque de 16 tokens en el preset de velocidad.
+- Soporte de vocabulario de borrador configurable: 32K, 8K y `cjk64k` para chino, japones y coreano.
+- Integracion con cache de prefijo compartido (`--shared-prefix-cache`) para reutilizar prompts comunes entre hasta 8 agentes.
+- Entrenado especificamente con datos de japones, razonamiento y codigo, lo que favorece la aceptacion de propuestas en esos dominios.
+- Compatibilidad con el runtime tokspur v0.13.0 sobre Apple Silicon (Metal) y macOS 26 o posterior.
+- No dispone de tool calling, vision, audio ni modo de razonamiento propios: esas capacidades pertenecen al verificador Qwen3.8 Flash-Next.
 
 ## Casos de uso
 
-- Asistencia de programación local en Mac: el drafter acelera la generación de código Rust en un M5 Max de 128 GB, alcanzando 232,4 tokens/s en cuatro peticiones completas con compilación y tests superados.
-- Preguntas de seguimiento sobre documentación extensa: con caché de prefijo compartido, las respuestas medianas a 208 preguntas sobre archivos de más de un millón de tokens bajaron de 931 ms a 435 ms y la tasa de acierto exacto subió de 122/208 a 136/208.
-- Despliegue de agentes múltiples sobre un proyecto común: hasta 8 agentes reutilizan el mismo prompt de proyecto colocando los archivos primero y la pregunta de cada agente al final, reduciendo el coste de prefill.
-- Análisis de repositorios de gran tamaño: la ventana de 1 millón de tokens permite cargar archivos completos y responder preguntas sobre ellos con latencia de cientos de milisegundos en la fase de respuesta.
-- Generación multilingüe CJK: con `--dflash2-vocab-gather cjk64k` se mejora la propuesta de tokens para chino, japonés y coreano en tareas de razonamiento y código.
-- Evaluación de pipelines de decodificación especulativa: sirve como referencia para medir la tasa de aceptación por ronda y comparar configuraciones de horizonte y cuantización en entornos de investigación.
+- Consultas repetidas sobre un mismo codebase: con cache de prefijo compartido y el drafter DFlash2, el modelo base responde preguntas de seguimiento sobre archivos ya leidos sin releerlos; en el test de un millon de tokens la mediana de respuesta cacheada fue de 435 ms frente a 931 ms sin este checkpoint.
+- Generacion de codigo Rust en produccion: el par verificador mas drafter alcanzo 232,4 tokens/s en peticiones completas con prompt cacheado de 2.048 tokens, y los 4 programas generados compilaron y pasaron tests de ejecucion, lo que lo hace apto para pipelines de generacion de codigo con validacion automatica.
+- Agentes multiples sobre contexto compartido: hasta 8 agentes pueden reutilizar el mismo prompt comun gracias a `--shared-prefix-cache`, util en flujos de analisis de repositorios o revision de documentacion con varias consultas paralelas.
+- Procesamiento de archivos largos (un millon de tokens) en local: el par permite leer un archivo completo en unos 11 minutos y responder despues decenas de preguntas de seguimiento con latencia subsegundo en un M5 Max de 128 GB.
+- Flujos multilingues con foco en japones y CJK: la opcion `--dflash2-vocab-gather cjk64k` y el entrenamiento con datos de japones lo hacen adecuado para asistentes de codigo o documentacion en esos idiomas.
+- Despliegue local en estaciones de trabajo Apple Silicon: al ser un borrador de 1,21 GB (788 MB cuantizado) que acompana a un verificador grande, encaja en Macs con 128 GB o mas de memoria unificada para inferencia privada sin GPU dedicada.
+- Evaluacion de tecnicas de decodificacion especulativa: sirve como referencia reproducible para medir tasas de aceptacion por ronda (2,73 propuestas aceptadas en codigo) y comparar configuraciones de vocabulario de borrador.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Valor |
-|---|---|
-| Throughput en 4 peticiones Rust completas (M5 Max 128 GB, preset de velocidad) | 232,4 tokens/s |
-| Throughput con ajuste de 8K | 233,4 tokens/s |
-| Propuestas aceptadas por ronda (32 prompts de código reservados) | 2,73 (frente a 2,45 del drafter base) |
-| Tiempo total en 208 preguntas sobre 2 archivos de ~1M tokens (build 17 dic 2026) | 24m 24s (frente a 55m 10s en v0.12.0) |
-| Mediana de respuesta en caché | 435 ms (frente a 931 ms en v0.12.0) |
-| Respuestas exactas | 136/208 (frente a 122/208 en v0.12.0) |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Prueba | Configuracion | Resultado |
+|---|---|---|
+| Test de archivo de un millon de tokens (v0.12.0) | M5 Max 128 GB, DFlash2 | 55m 10s total, mediana cacheada 931 ms, 122/208 respuestas exactas |
+| Test de archivo de un millon de tokens (v0.13.0 candidate, 17 dic 2026) | M5 Max 128 GB, DFlash2 | 24m 24s total, mediana cacheada 435 ms, 136/208 respuestas exactas |
+| Primera lectura y respuesta por archivo | M5 Max 128 GB | ~11 minutos |
+| Repetibilidad a temperatura cero | Release firmada v0.13.0, 50 prompts tras reinicio | 50/50 respuestas identicas byte a byte |
+| Generacion de codigo Rust | tokspur v0.11.0, M5 Max 128 GB, vocabulario 32K, prompt cacheado 2.048 tokens | 232,4 tokens/s; 4/4 programas compilan y pasan tests |
+| Generacion de codigo Rust (variante 8K) | Igual, vocabulario 8K | 233,4 tokens/s |
+| Aceptacion de propuestas | 32 prompts de codigo reservados, horizon schedule | 2,73 propuestas aceptadas por ronda (frente a 2,45 del drafter upstream) |
 
 ## Requisitos de hardware
 
-- Memoria unificada: al menos 128 GB en Mac con Apple Silicon para ejecutar el modelo base de 177B junto al drafter.
-- Sistema operativo: macOS 26 o posterior para el flujo general; macOS 27 o posterior para la ventana de 1 millón de tokens.
-- GPU: Apple Silicon (M5 Max de 128 GB en las pruebas publicadas); no se documenta soporte para GPU NVIDIA ni CUDA.
-- Tamaño en disco del drafter: 1,21 GB en BF16; aproximadamente 788 MB cuantizado en carga.
-- Despliegue: tokspur 0.11.0 o posterior (`tokspur --model flash-next pull --dflash2` y `serve --speed-preset --drafter dflash2 --shared-prefix-cache`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 232,4 tokens/s en el escenario de 4 peticiones Rust; mediana de 435 ms en respuestas con caché sobre contexto de un millón de tokens.
+- Memoria unificada: al menos 128 GB en Apple Silicon para ejecutar el par completo con ventana de un millon de tokens; el drafter en si ocupa 1,21 GB en disco y ~788 MB cuantizado en carga.
+- GPU recomendadas: Apple M5 Max de 128 GB (configuracion usada en todas las mediciones); no hay datos publicados para A100, H100 ni RTX 4090.
+- GPU de consumo: no se documenta soporte para GPUs consumer NVIDIA; el runtime tokspur esta orientado a Metal y Apple Silicon.
+- Sistema operativo: macOS 26 o posterior para uso general; macOS 27 o posterior para la ventana de un millon de tokens.
+- Opciones de despliegue: tokspur v0.13.0 (`tokspur --model flash-next serve --speed-preset --drafter dflash2 --shared-prefix-cache`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: mediana de 435 ms en respuestas cacheadas sobre contexto de un millon de tokens; 232,4 tokens/s en generacion de codigo Rust con prompt cacheado de 2.048 tokens; ~11 minutos para la primera lectura y respuesta de un archivo de un millon de tokens.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| san-digital/Qwen3.8-Flash-Next-DFlash2 (este) | 603M (drafter) | Depende del verificador (hasta 1M en tokspur) | 232,4 tokens/s; 2,73 propuestas aceptadas/ronda | Qwen Community 1.0 + Apache 2.0 | Hugging Face, 1.156 descargas |
-| incoai/Qwen3.8-Flash-Next-DFlash2 | No disponible | No disponible | 2,45 propuestas aceptadas/ronda | No disponible | Hugging Face |
-| Qwen/Qwen3.8-Flash-Next (modelo base verificado) | ~177B | Hasta 1M en tokspur | No disponible de forma aislada | Qwen Community 1.0 | Hugging Face |
-
-No se dispone de datos de otros drafters comparables en la información proporcionada.
+| DFlash2 for Qwen3.8 Flash-Next (este) | 603M (borrador) | Hereda ventana del verificador; probado a 1M tokens | 2,73 propuestas aceptadas/ronda; 435 ms mediana cacheada; 232,4 tok/s en Rust | Qwen Community License 1.0 + Apache 2.0 | Hugging Face, runtime tokspur v0.13.0 |
+| incoai/Qwen3.8-Flash-Next-DFlash2 (drafter upstream) | no disponible | no disponible | 2,45 propuestas aceptadas/ronda en la misma prueba | Apache 2.0 (segun la model card del checkpoint derivado) | Hugging Face |
+| Qwen/Qwen3.8-Flash-Next (verificador) | 177B | Ventana de un millon de tokens en tokspur | Es el modelo base; sin drafter la mediana cacheada fue 931 ms (v0.12.0) | Qwen Community License 1.0 | Hugging Face, tokspur |
 
 ## Limitaciones y advertencias
 
-- Es un drafter, no un modelo generativo autónomo: no puede usarse sin el verificador Qwen3.8 Flash-Next y el runtime tokspur.
-- Dependencia de plataforma: las pruebas y el soporte documentado se limitan a Apple Silicon con Metal y macOS 26/27; no hay soporte declarado para CUDA ni ROCm.
-- Requisito de memoria muy alto (128 GB de memoria unificada) para ejecutar el conjunto completo.
-- Riesgo de alucinación heredado del modelo verificador; el drafter no corrige errores semánticos, solo acelera la decodificación.
-- Licencia mixta: los componentes Qwen están sujetos a la Qwen Community License 1.0, cuyas secciones 1 y 2 deben revisarse para uso comercial; los componentes de incoai usan Apache 2.0.
-- Idiomas: la información sobre idiomas soportados no está detallada en los metadatos; se mencionan japonés y una opción CJK, pero no hay lista completa.
-- El rendimiento declarado (232,4 tokens/s, 136/208 respuestas exactas) proviene de pruebas del propio autor en hardware concreto y no de una evaluación independiente.
-- La cuantización en carga a ~788 MB y el uso del verificador Q4_K pueden afectar a la tasa de aceptación frente a configuraciones en BF16.
+- No es un modelo autonomo: sin el verificador Qwen3.8 Flash-Next y el runtime tokspur no produce texto utilizable; la calidad de las respuestas depende integramente del verificador.
+- Dependencia fuerte de plataforma: requiere Apple Silicon con Metal, macOS 26+ (27+ para contexto de un millon de tokens) y tokspur v0.13.0; no hay soporte documentado para CUDA ni para otros runtimes.
+- Requisito de memoria elevado para el caso de uso principal (128 GB de memoria unificada en el M5 Max), lo que excluye la mayoria de equipos consumer.
+- La licencia es mixta y no es estandar: los componentes derivados de Qwen se rigen por la Qwen Community License 1.0, cuyas secciones 1 y 2 condicionan el uso comercial; hay que revisarlas antes de desplegar en produccion.
+- El entrenamiento esta sesgado hacia japones, razonamiento y codigo; el rendimiento en otros dominios o idiomas no esta medido y puede reducir la tasa de aceptacion de propuestas.
+- Los benchmarks publicados provienen del propio autor (san-digital) y de un unico hardware (M5 Max de 128 GB); no hay evaluaciones independientes.
+- En el test de un millon de tokens, la version v0.13.0 corrigio 16 respuestas erroneas de v0.12.0 pero fallo 2 que la version anterior acerto, lo que indica variabilidad en respuestas exactas segun la configuracion.
+- No se dispone de datos sobre sesgos, tasas de alucinacion del par completo ni comportamiento fuera de los escenarios medidos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2
-- Modelo base: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/34567a4712bc9766c4449e2e98e4468bfa24d915
-- Drafter original de incoai: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2/tree/a22a1744e85c17364dcc54a6a420af7135d4c7f6
-- GGUF Q4_K de Flash-Next: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF
-- Colección Flash-Next: https://huggingface.co/collections/san-digital/tokspur-qwen38-flash-next-6b1d7dbea2ab3355fd489f56
-- Repositorio tokspur: https://github.com/san-digital/tokspur
-- Resultados Rust: https://tokspur.com/results/#flash-next-rust
-- Resultados de archivo largo: https://tokspur.com/results/#flash-archive
-- Guía de contexto largo: https://tokspur.com/guides/flash-next/#long-context
-- Configuración de agentes y caché: https://tokspur.com/docs/configuration/#memory
-- Instalación de tokspur: https://tokspur.com/get-started/
+- Modelo en Hugging Face: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2
+- Modelo base Qwen: https://huggingface.co/Qwen/Qwen3.8-Flash-Next/tree/34567a4712bc9766c4449e2e98e4468bfa24d915
+- Drafter upstream de incoai: https://huggingface.co/incoai/Qwen3.8-Flash-Next-DFlash2/tree/a22a1744e85c17364dcc54a6a420af7135d4c7f6
+- Coleccion Flash-Next: https://huggingface.co/collections/san-digital/tokspur-qwen38-flash-next-6b1d7dbea2ab3355fd489f56
+- Repositorio tokspur en GitHub: https://github.com/san-digital/tokspur
 - Release v0.12.0: https://github.com/san-digital/tokspur/releases/tag/v0.12.0
-- Pull request 42 (build de diciembre de 2026): https://github.com/san-digital/tokspur/pull/42
-- Licencia Qwen: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/LICENSE
-- Licencia Apache: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/LICENSE-APACHE
-- Créditos: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/NOTICE
-- Consultoría: https://tokspur.com/consulting/
+- Pull request v0.13.0 candidate: https://github.com/san-digital/tokspur/pull/42
+- Resultados del test de un millon de tokens: https://tokspur.com/results/#flash-archive
+- Resultados de generacion de codigo Rust: https://tokspur.com/results/#flash-next-rust
+- Resultados de repetibilidad: https://tokspur.com/results/#repeatability
+- Guia de contexto largo: https://tokspur.com/guides/flash-next/#long-context
+- Documentacion de configuracion de agentes y cache: https://tokspur.com/docs/configuration/#memory
+- Instalacion de tokspur: https://tokspur.com/get-started/
+- Licencia Qwen Community License 1.0: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/LICENSE
+- Licencia Apache 2.0: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/LICENSE-APACHE
+- Creditos: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-DFlash2/blob/main/NOTICE
+- Modelo GGUF relacionado: https://huggingface.co/san-digital/Qwen3.8-Flash-Next-Q4_K-Tokspur-GGUF
+- Servicios de ingenieria: https://tokspur.com/consulting/

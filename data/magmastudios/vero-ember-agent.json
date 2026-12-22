@@ -64,11 +64,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "GitHub - SudoHopeX/KaliGPT: KaliGPT: an Agentic AI (built with …",
-      "url": "https://github.com/SudoHopeX/KaliGPT",
-      "snippet": "KaliGPT: an Agentic AI (built with Gemini, ChatGPT, Ollama, OpenRouter Models) fine tuned for ethical hackers & students in …"
-    }
-  ]
+  "sources": []
 }

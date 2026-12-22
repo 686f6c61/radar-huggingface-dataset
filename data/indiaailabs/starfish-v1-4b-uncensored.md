@@ -2,47 +2,48 @@
 
 ## Resumen
 
-Starfish-v1-4b-uncensored es un modelo de lenguaje de 4B de parametros desarrollado por IndiaAILabs, publicado en Hugging Face bajo licencia Apache 2.0. Se trata de una variante "uncensored" del modelo base Starfish-v1, con los comportamientos de rechazo reducidos o eliminados, orientada a investigacion sobre alineamiento, red-teaming y aplicaciones controladas donde el desplegador aporta su propia capa de moderacion.
+Starfish-v1 4B uncensored es un modelo de generacion de texto de aproximadamente 3.660 millones de parametros desarrollado por IndiaAILabs. Se distribuye bajo licencia Apache 2.0 y esta orientado a investigacion sobre comportamiento y alineacion de modelos, asi como a aplicaciones controladas en las que el desplegador aporta su propia capa de moderacion. La variante "uncensored" reduce las negativas de seguridad del modelo base.
 
-El modelo esta etiquetado con la arquitectura `granite` en los metadatos del Hub, emplea la libreria `transformers` y se distribuye en formato safetensors con un total de 3.659.737.600 parametros. Soporta los idiomas ingles (`en`) y hindi (`hi`), y su repositorio ocupa 7,3 GB. Por su tamano, es desplegable en GPU de consumo con cuantizacion, y su contexto, datos de entrenamiento y benchmarks no estan documentados en la informacion disponible.
+El modelo se publica en formato transformers (safetensors) y tambien con cuantizaciones GGUF para llama.cpp, lo que permite ejecucion en movil mediante la aplicacion PocketPal AI (Android e iOS). Su ventana de contexto, arquitectura interna detallada y datos de entrenamiento no se especifican en la informacion disponible. Los idiomas declarados son ingles (en) e hindi (hi).
+
+Su relevancia actual reside en que ofrece un modelo de ~4B ejecutable en dispositivo (on-device) con soporte de cuantizacion y despliegue offline, pensado para escenarios de investigacion y pruebas de robustez, no para produccion sin salvaguardas adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (etiqueta `granite` en metadatos del Hub) |
-| Parametros totales | 3.659.737.600 (~4B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantizacion a cargo del usuario) |
-| Idiomas soportados | en, hi |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors |
+| Arquitectura | Transformer (familia granite, segun tags); detalles internos no disponibles |
+| Parametros totales | 3.659.737.600 (~3,66B; etiquetado como "4B") |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF (incluye Q4_K_M); cuantizaciones adicionales no detalladas |
+| Idiomas soportados | Ingles (en), hindi (hi) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | Safetensors (transformers) y GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo pertenece a la familia `granite` (etiqueta en los metadatos del Hub) y que se carga mediante `AutoModelForCausalLM` de `transformers`. No se documentan en la model card el numero de capas, dimensiones del modelo, mecanismo de atencion (por ejemplo, GQA), ni innovaciones tecnicas especificas.
+El modelo pertenece a la familia granite segun las etiquetas del repositorio y se distribuye como modelo causal de generacion de texto (pipeline text-generation). No se proporcionan detalles sobre el numero de capas, dimensiones de atencion, mecanismo de atencion (estandar o variantes), ni sobre el numero de tokens de entrenamiento, composicion del dataset o tecnicas de alineacion (RLHF, DPO, etc.) empleadas. Tampoco se documenta ninguna innovacion tecnica especifica (decodificacion especulativa, atencion lineal, etc.) en la informacion disponible.
 
-Tampoco se especifican los datos de entrenamiento: no hay informacion sobre el numero de tokens, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o fine-tuning supervisado. La unica informacion sobre el proceso de ajuste es que esta variante tiene los comportamientos de rechazo reducidos o eliminados respecto al modelo base Starfish-v1.
+La unica indicacion tecnica relevante es que la variante "uncensored" presenta un comportamiento de rechazo reducido respecto al modelo base, lo que apunta a un ajuste de alineacion debilitado, aunque no se detalla el procedimiento.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y hindi.
-- Conversaciones multi-turno mediante plantilla de chat (`apply_chat_template`).
-- Comportamiento de rechazo reducido ("uncensored"), pensado para investigacion y red-teaming.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de vision, audio o modo de razonamiento explicito: no disponible.
+- Generacion de texto conversacional en ingles e hindi.
+- Uso en chat multi-turno mediante plantilla de chat (apply_chat_template).
+- Ejecucion en dispositivo (on-device) en Android e iOS a traves de PocketPal AI, con funcionamiento offline tras la descarga.
+- Compatibilidad con llama.cpp y cuantizaciones GGUF para despliegue en hardware limitado.
+- Reduccion de negativas de seguridad ("uncensored"), orientada a investigacion de alineacion y red-teaming.
+- No se documentan capacidades de razonamiento avanzado, codigo, matematicas, vision, audio, tool calling ni agentes en la informacion disponible.
 
 ## Casos de uso
 
-- Investigacion sobre alineamiento y comportamiento de modelos: el modelo permite estudiar como responde un LLM sin capas de rechazo, util para analizar sesgos, riesgos y eficacia de tecnicas de alineamiento en un modelo de 4B.
-- Red-teaming y evaluacion de seguridad: sirve como sujeto de pruebas para validar filtros de entrada/salida y sistemas de moderacion antes de desplegar modelos en produccion.
-- Generacion de datos sinteticos para entrenamiento: en entornos controlados, puede generar respuestas variadas para construir datasets de evaluacion o de entrenamiento de clasificadores de contenido.
-- Chat conversacional interno con moderacion propia: desplegado tras una capa de moderacion y filtrado, puede gestionar conversaciones en ingles y hindi en entornos internos de investigacion.
-- Experimentacion academica en modelos de 4B: su tamano permite iterar rapidamente en una sola GPU de consumo, adecuado para estudios comparativos de tecnicas de fine-tuning.
-- Evaluacion de plantillas de chat y tokenizacion: util para probar pipelines de `transformers` y flujos de generacion con `temperature` y `do_sample` en un modelo pequeno y de licencia permisiva.
-- Prototipado de asistentes multilingues en hindi: el soporte de hindi lo hace candidato para prototipos de aplicaciones orientadas al mercado indio, siempre con moderacion adicional.
+- Investigacion sobre alineacion y red-teaming: el modelo permite estudiar el comportamiento de un LM con rechazos debilitados, comparandolo con variantes alineadas para analizar tasas de respuesta a prompts sensibles.
+- Evaluacion de salvaguardas propias: sirve como banco de pruebas para validar capas de moderacion de entrada y salida desarrolladas por el desplegador, ya que el modelo no las incorpora.
+- Asistente conversacional offline en movil: mediante PocketPal AI y la cuantizacion Q4_K_M, el modelo puede ejecutarse en Android o iOS sin conexion, adecuado para demos o entornos sin red.
+- Prototipado de chat en ingles e hindi: util para validar interfaces conversacionales bilingues en fase temprana antes de migrar a modelos mayores.
+- Pruebas de despliegue con llama.cpp: permite medir latencia y consumo de memoria en equipos de gama baja o consumer GPU antes de escalar a modelos de mayor tamano.
+- Experimentos academicos de sesgo y seguridad: el modelo puede emplearse en estudios sobre generacion de contenido sesgado u ofensivo, siempre en entornos controlados y con registro de resultados.
 
 ## Benchmarks y rendimiento
 
@@ -50,34 +51,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 7,3 GB solo para pesos, mas overhead de activaciones y cache KV; se recomienda una GPU con al menos 10-12 GB para contexto moderado.
-- Cuantizacion a 8 bits: aproximadamente 4 GB de pesos, desplegable en GPUs de 8 GB.
-- Cuantizacion a 4 bits: aproximadamente 2,5 GB de pesos, desplegable en GPUs de 6-8 GB.
-- GPU recomendadas: A100, H100 o L40S para produccion; RTX 4090, RTX 3090 o RTX 4080 para uso individual; cabe en GPUs de consumo con cuantizacion.
-- Opciones de despliegue: `transformers` (soporte nativo documentado), vLLM, TGI, llama.cpp u Ollama si se convierte a GGUF (no publicado por el autor).
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 7-8 GB en bfloat16 para los ~3,66B de parametros; alrededor de 2,5-3 GB con cuantizacion Q4_K_M en GGUF (estimacion basada en el tamano de parametros, no confirmada por el autor).
+- GPU recomendadas: no especificadas por el autor. Por tamano, cabe en GPUs consumer como RTX 3060 12 GB, RTX 4070, RTX 4090; en datacenter, A100 o H100 sin problema.
+- Cabe en consumer GPU: si, en tarjetas con 8 GB o mas en bfloat16 y en tarjetas de 4 GB o mas con cuantizacion Q4.
+- Opciones de despliegue: transformers (safetensors), llama.cpp (GGUF), PocketPal AI en movil. No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Notas |
-|---|---|---|---|---|---|
-| Starfish-v1-4b-uncensored | ~4B | no disponible | en, hi | apache-2.0 | Variante uncensored para investigacion |
-| Modelos de la familia Granite (IBM) | 2B-8B | no disponible | en y otros | apache-2.0 | Familia base referenciada por la etiqueta `granite` |
-| Modelos uncensored de 4B (p. ej., variantes de Llama-3.2-3B) | 3-4B | 8K-128K segun variante | en y multilingue | licencias variables | Alternativas comunes para red-teaming |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Starfish-v1 4B uncensored | ~3,66B | No disponible | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| Modelos de ~4B de la familia granite (IBM) | ~3-4B | No disponible | Apache 2.0 (segun familia) | Hugging Face |
+| Otros modelos "uncensored" de ~4B | ~3-4B | Variable | Variable | Hugging Face |
 
-Nota: los datos de contexto y rendimiento de los modelos comparables no se han verificado en la informacion disponible; la comparativa es orientativa.
+No se dispone de datos de rendimiento comparativo en la informacion proporcionada, por lo que la comparativa se limita a parametros, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- El modelo tiene comportamientos de rechazo reducidos o eliminados y puede generar contenido danino, ofensivo, sesgado o factualmente incorrecto.
-- No es adecuado para su despliegue a usuarios finales sin salvaguardas adicionales (moderacion, filtrado de entrada/salida, registro).
-- Riesgo de alucinacion: la model card advierte explicitamente de que las salidas pueden ser incorrectas y deben verificarse antes de usarse en decisiones medicas, legales o financieras.
-- Cobertura linguistica limitada a ingles e hindi; no se documenta el rendimiento en otros idiomas.
-- Longitud de contexto, datos de entrenamiento y benchmarks no disponibles, lo que dificulta evaluar su idoneidad para tareas de contexto largo o razonamiento complejo.
-- El ejemplo de la model card incluye una consulta sobre fabricacion de explosivos, lo que subraya el riesgo de uso indebido y la necesidad de controles estrictos.
-- Aunque la licencia Apache 2.0 permite uso comercial, el usuario es responsable del cumplimiento legal y de las politicas aplicables.
+- El modelo tiene el comportamiento de rechazo debilitado o eliminado y puede generar contenido danino, ofensivo, sesgado o factualmente incorrecto.
+- No es adecuado para despliegue a usuarios finales sin salvaguardas adicionales (moderacion, filtrado de entrada y salida, registro).
+- Riesgo de alucinacion: los autores advierten de que las salidas pueden ser incorrectas y deben verificarse antes de usarse en decisiones medicas, legales o financieras.
+- Cobertura linguistica limitada a ingles e hindi; no se documenta soporte de otros idiomas.
+- Longitud de contexto no especificada, lo que dificulta planificar casos de uso con contextos largos.
+- Aunque la licencia Apache 2.0 permite uso comercial, el contenido generado puede incumplir normativas; el usuario es responsable del cumplimiento legal.
+- No se documentan sesgos concretos ni evaluaciones de seguridad del modelo base.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IndiaAILabs/starfish-v1-4b-uncensored
-- Paper, blog, repositorio o demo adicionales: no disponible en la informacion proporcionada.
+- PocketPal AI (repositorio): https://github.com/a-ghorbani/pocketpal-ai

@@ -2,83 +2,105 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Heretic-GGUF es una compilación de cuantizaciones en formato GGUF del modelo Muse-Glimmer-1.5-30B-Heretic, publicada por mradermacher a partir del modelo base de synthetic0x. El modelo original es un transformer multimodal de aproximadamente 27.850 millones de parámetros, con capacidades de razonamiento y conversación, y ha sido sometido a un proceso de "abliteration" (eliminación de mecanismos de rechazo) que da nombre al sufijo Heretic.
+Muse-Glimmer-1.5-30B-Heretic-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Muse-Glimmer-1.5-30B-Heretic, publicado por el usuario mradermacher a partir del modelo base synthetic0x/Muse-Glimmer-1.5-30B-Heretic. Se trata de un modelo de lenguaje de aproximadamente 27.850 millones de parametros, etiquetado como multimodal, orientado al razonamiento y con una variante "abliterated" (eliminacion o supresion de comportamientos de rechazo) y "heretic", segun las etiquetas de la model card.
 
-La relevancia de esta ficha radica en que ofrece versiones cuantizadas listas para ejecución local con llama.cpp y derivados, lo que permite desplegar un modelo de casi 28.000 millones de parámetros en hardware de consumo mediante cuantizaciones de 2 a 8 bits. El modelo está orientado a inglés y se distribuye bajo licencia Apache 2.0.
+El repositorio ofrece cuantizaciones estaticas en multiples niveles (desde Q2_K hasta Q8_0, mas IQ4_XS) y dos ficheros mmproj para el componente multimodal (Q8_0 y f16). La licencia declarada es Apache 2.0 y el unico idioma soportado indicado es el ingles. El modelo esta pensado para ejecucion local en entornos con llama.cpp y derivados (Ollama, LM Studio, etc.), reduciendo los requisitos de memoria frente a los pesos completos.
 
-Cabe señalar que la información disponible sobre el modelo base es limitada: no se publican detalles de entrenamiento, benchmarks ni longitud de contexto en la model card proporcionada.
+Su relevancia actual radica en que permite desplegar un modelo de ~28B con capacidades multimodales y de razonamiento en hardware de consumo o en servidores modestos, aunque con las salvedades propias de un modelo derivado, abliterated y con informacion tecnica limitada en la model card.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (post-norm-dmetric, segun tags); detalles no disponibles |
-| Parametros totales | 27.854.794.240 (~27,9 mil millones) |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS; proyector multimodal mmproj en Q8_0 y f16 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (safetensors en el modelo base) |
+| Arquitectura | no disponible (la model card no detalla la arquitectura; etiqueta post-norm-dmetric) |
+| Parametros totales | 27.854.794.240 (~27,85B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0; mmproj en Q8_0 y f16 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer multimodal con normalización post-norm, segun las etiquetas de la model card (post-norm-dmetric). Incorpora capacidades de razonamiento y multimodalidad, y se distribuye con un proyector multimodal (mmproj) en formato GGUF, lo que confirma el soporte de entrada visual. La variante Heretic indica que el modelo ha sido sometido a un proceso de abliteration, una técnica que modifica los pesos para eliminar la tendencia a rechazar peticiones.
+La model card no proporciona detalles sobre la arquitectura interna del modelo base (tipo de transformer, atencion, normalizacion, etc.). Las etiquetas incluyen "post-norm-dmetric", "reasoning" y "multimodal", lo que sugiere un transformer con normalizacion posterior y un componente de vision o multimodal, pero no se especifica la configuracion exacta ni el numero de capas o dimensiones.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni innovaciones técnicas específicas del modelo base. La cuantización publicada por mradermacher es estática, sin cuantizaciones ponderadas por imatrix disponibles en el momento de la publicación.
+Tampoco se documentan los datos de entrenamiento: no hay informacion sobre numero de tokens, composicion del dataset, ni si se emplearon tecnicas de RLHF, DPO u otras. La etiqueta "abliterated" indica que el modelo base ha sido modificado para suprimir o reducir los mecanismos de rechazo, y "heretic" apunta a una variante de ese proceso, pero no se detalla la metodologia. El autor de las cuantizaciones (mradermacher) no aporta informacion adicional sobre el entrenamiento; solo indica que son cuantizaciones estaticas del modelo synthetic0x/Muse-Glimmer-1.5-30B-Heretic.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés.
-- Razonamiento (etiqueta reasoning en la model card).
-- Capacidades multimodales: el repositorio incluye proyector mmproj en Q8_0 y f16, lo que indica soporte de entrada de imagen.
-- Modo de razonamiento con etiquetas think (mencionado en la model card como reasoning).
-- Comportamiento "abliterated": menor tendencia a rechazar peticiones, lo que puede afectar a la seguridad del modelo.
-- Compatible con endpoints (etiqueta endpoints_compatible).
-- No se documenta soporte de tool calling ni de agentes multi-paso en la información disponible.
+- Generacion de texto conversacional en ingles (etiqueta "conversational").
+- Razonamiento, segun la etiqueta "reasoning"; la model card no especifica si existe un modo de pensamiento explicito ni etiquetas think.
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (Q8_0 y f16), lo que indica soporte de entrada multimodal (probablemente vision) en el modelo base.
+- Modelo "abliterated"/"heretic": comportamiento de rechazo reducido o suprimido, segun las etiquetas.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles declarado.
+- Otras capacidades especiales (audio, vision detallada, etc.): no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en inglés: el modelo puede ejecutarse con llama.cpp u Ollama en estaciones de trabajo con GPU de consumo mediante cuantizaciones Q4_K_M o Q5_K_M, gestionando diálogos multi-turno sin depender de la nube.
-- Análisis de imágenes en local: gracias al proyector multimodal mmproj, puede describir imágenes o responder preguntas sobre ellas en entornos sin conexión, útil para prototipos de visión por computador.
-- Investigación sobre alineación y seguridad: la variante abliterated permite estudiar el efecto de eliminar mecanismos de rechazo en modelos de razonamiento, comparando respuestas con la versión original.
-- Generación de texto creativo sin restricciones: el proceso Heretic reduce los rechazos, lo que puede ser útil en aplicaciones de escritura creativa o generación de contenido donde la censura del modelo supone un obstáculo.
-- Evaluación de cuantizaciones: el repositorio ofrece un abanico de cuantizaciones (de Q2_K a f16) que permite medir el impacto de la compresión en la calidad de razonamiento y en el uso de memoria.
-- Despliegue en entornos con recursos limitados: las versiones Q3_K_S y Q2_K permiten ejecutar un modelo de ~28.000 millones de parámetros en GPUs con 12-16 GB de VRAM, aunque con pérdida de calidad.
+- Ejecucion local de un modelo de ~28B en hardware de consumo: gracias a las cuantizaciones Q4_K_S/Q4_K_M (16-17 GB), el modelo puede ejecutarse en GPUs con 24 GB de VRAM o en configuraciones CPU+GPU mediante llama.cpp, algo inviable con los pesos completos en fp16.
+- Asistente conversacional en ingles para entornos sin conexion: el modelo esta etiquetado como conversacional y en ingles, por lo que encaja en chatbots locales o asistentes de escritorio que no requieren acceso a la nube.
+- Procesamiento multimodal local: los ficheros mmproj permiten integrar entrada de imagen junto con texto en pipelines de llama.cpp, util para descripcion de imagenes o analisis de documentos escaneados en local.
+- Investigacion sobre modelos abliterated: util para estudiar el efecto de la supresion de rechazos en el comportamiento, la seguridad y la calidad de las respuestas, comparando con el modelo base.
+- Prototipado de razonamiento en ingles: la etiqueta "reasoning" sugiere uso en tareas de razonamiento; puede emplearse para pruebas de generacion de cadenas de razonamiento, aunque sin benchmarks publicados que lo respalden.
+- Despliegue en servidores modestos con cuantizaciones Q5/Q6: para entornos con 24-32 GB de VRAM donde se busca mayor calidad que Q4 a costa de mas memoria.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 11 niveles de cuantizacion, lo que permite medir el impacto de la cuantizacion en calidad y velocidad en un mismo modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de cuantización): f16 ~56 GB; Q8_0 ~30 GB; Q6_K ~23 GB; Q5_K_M ~20 GB; Q4_K_M ~17 GB; Q3_K_M ~13 GB; Q2_K ~10 GB. El proyector multimodal añade 2,2 GB (Q8_0) o 3,9 GB (f16).
-- GPU recomendadas: A100 80 GB o H100 para f16; RTX 4090 (24 GB) para Q5_K_M o Q4_K_M; RTX 3090 (24 GB) para Q4_K_M; GPUs de 16 GB para Q3_K_M; GPUs de 12 GB para Q2_K.
-- Cabe en GPU de consumo: sí, en RTX 4090, RTX 3090, RTX 4080 y similares con cuantizaciones Q4_K_M o inferiores; en GPUs de 12 GB solo con Q2_K o Q3_K_S.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; el modelo base admite transformers.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia (solo pesos, sin contar KV cache ni overhead):
+  - Q2_K: ~10,8 GB
+  - Q3_K_S: ~12,6 GB
+  - Q3_K_M: ~13,8 GB
+  - Q3_K_L: ~14,8 GB
+  - IQ4_XS: ~15,4 GB
+  - Q4_K_S: ~16,2 GB
+  - Q4_K_M: ~17,0 GB
+  - Q5_K_S: ~19,4 GB
+  - Q5_K_M: ~19,9 GB
+  - Q6_K: ~23,0 GB
+  - Q8_0: ~29,7 GB
+  - Componente multimodal mmproj: ~2,2 GB (Q8_0) o ~3,9 GB (f16), adicional.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, Q4_K_M (~17 GB) cabe en GPUs de 24 GB (por ejemplo, RTX 3090/4090) con margen limitado para contexto; Q8_0 (~29,7 GB) requiere GPUs de 32 GB o superiores (A100 40GB, H100, etc.).
+- Cabe en consumer GPU: si, en GPUs de 24 GB con cuantizaciones Q4 o inferiores; en GPUs de 16 GB solo con Q2_K/Q3 y contexto reducido.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio, entre otros); el formato GGUF es compatible con estas herramientas. No se indica soporte de vLLM o TGI para estos ficheros.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto que permitan una comparativa rigurosa con alternativas de la misma categoría. La información disponible no identifica modelos comparables.
+No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, este modelo (~27,85B, licencia Apache 2.0, solo ingles, multimodal) podria compararse con otros modelos de ~27-32B en GGUF, pero no hay datos suficientes para establecer una comparativa rigurosa.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B-Heretic-GGUF | ~27,85B | no disponible | apache-2.0 | GGUF (este repo) | Multimodal, abliterated, solo ingles |
+| Alternativas de ~27-32B | no disponible | no disponible | no disponible | no disponible | Sin datos en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- El proceso de abliteration elimina mecanismos de rechazo, lo que puede producir respuestas inseguras o inapropiadas en producción; no se recomienda su uso en aplicaciones orientadas al público sin filtros adicionales.
-- Solo se documenta soporte de inglés; el rendimiento en otros idiomas no está verificado.
-- No se dispone de longitud de contexto documentada, lo que dificulta planificar aplicaciones con ventanas largas.
-- Riesgo de alucinación no cuantificado: no hay benchmarks publicados.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K) degradan la calidad del razonamiento; se recomienda Q4_K_M o superior para tareas exigentes.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base y la variante Heretic deben verificarse por separado en cuanto a sus términos.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no hay validación comunitaria del rendimiento de estas cuantizaciones.
+- Modelo "abliterated"/"heretic": la supresion de rechazos puede aumentar la probabilidad de respuestas inapropiadas o inseguras; no se recomienda su uso en produccion sin filtros adicionales.
+- Solo ingles declarado: el rendimiento en castellano u otros idiomas no esta garantizado ni documentado.
+- Riesgo de alucinacion: no hay benchmarks ni evaluaciones publicadas que cuantifiquen la fiabilidad.
+- Longitud de contexto no disponible: no se puede planificar el uso en tareas de contexto largo.
+- Arquitectura y entrenamiento no documentados: dificulta la reproducibilidad y la evaluacion tecnica.
+- Licencia Apache 2.0: permite uso comercial, pero el modelo base es un derivado modificado (abliterated) y no se detallan posibles restricciones adicionales del autor original.
+- Cuantizaciones de baja precision (Q2_K, Q3) pueden degradar notablemente la calidad; el propio autor marca Q3_K_M como "lower quality".
+- El componente multimodal requiere ficheros mmproj adicionales y soporte especifico en la herramienta de inferencia.
+- Repositorio de 197,5 GB: requiere espacio en disco considerable si se descargan todas las cuantizaciones.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Heretic-GGUF
 - Modelo base: https://huggingface.co/synthetic0x/Muse-Glimmer-1.5-30B-Heretic
-- Página de descargas del cuantizador: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Heretic-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
-- Empresa del cuantizador: https://www.nethype.de/
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Heretic-i1-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Heretic-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Empresa del autor: https://www.nethype.de/

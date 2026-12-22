@@ -2,108 +2,96 @@
 
 ## Resumen
 
-Qwen3-VL-H3_optimized_learned es un conjunto de tres codificadores de texto (text encoders) cuantizados y ajustados por activaciones, derivados del encoder Qwen3-VL de 32 mil millones de parámetros que Comfy-Org distribuye específicamente para el modelo de difusión de vídeo MiniMax H3. Su autor, LokkenJP, parte del checkpoint BF16 original y reajusta las 350 proyecciones del bloque de lenguaje sobre activaciones de tokens capturadas, ofreciendo tres variantes con presupuestos de memoria distintos: Micro (13,10 GB), Compact (17,15 GB) y HQ (22,25 GB).
+Qwen3-VL-H3_optimized_learned es un text encoder cuantizado derivado del encoder Qwen3-VL de 32B que Comfy-Org distribuye para MiniMax H3, un modelo de generacion de video. Lo publica el usuario LokkenJP como componentes de acondicionamiento (conditioning) para flujos de ComfyUI, no como un modelo conversacional autonomo. El autor ha ajustado ("fitted") las 350 proyecciones del bloque de lenguaje sobre activaciones de tokens capturadas, con el objetivo de reproducir las salidas del encoder BF16 original tras cuantizarlo.
 
-El modelo no es un asistente conversacional ni un generador de vídeo: es un componente de condicionamiento que traduce prompts de texto (y, en su caso, referencias visuales) a embeddings que consume el transformer de MiniMax H3. Su relevancia radica en que permite ejecutar el encoder de 32B en GPUs de consumo o en flujos de ComfyUI con memoria limitada, reduciendo el error de reconstrucción frente a alternativas como NVFP4 AWQ o INT8 ConvRot según las mediciones del autor.
+Se ofrecen tres niveles de precision en formato safetensors: Micro (13,10 GB, con proyecciones W3 a W6 e INT8 en ocho matrices del vision merger), Compact (17,15 GB, W4/W6 en lenguaje e INT8 en la tabla de embeddings) y HQ (22,25 GB, W6/INT8 en lenguaje). Todos mantienen la torre de vision en BF16. La relevancia actual reside en que permiten ejecutar el acondicionamiento de H3 en GPUs con menos VRAM que el encoder BF16 completo, manteniendo una fidelidad medida frente a la referencia.
 
-La arquitectura subyacente es un transformer multimodal Qwen3-VL con torre de visión en BF16 y proyecciones de lenguaje cuantizadas en formatos W3A8, W4A8, W5A8, W6A8 e INT8, con soporte de ConvRot en ComfyUI. La licencia es la MiniMax H3 Community License Agreement.
+El repositorio ocupa 139,1 GB en total y acumula 12.187 descargas y 14 likes en el momento de la consulta. La licencia es la MiniMax-H3 Community License Agreement, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal Qwen3-VL (torre de visión + bloque de lenguaje) |
-| Parametros totales | 32B (según nombre del modelo base Qwen3-VL-32B) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer multimodal tipo Qwen3-VL (torre de vision + bloque de lenguaje), adaptado como text encoder de MiniMax H3 |
+| Parametros totales | 32B (segun el nombre del modelo base; no se detalla el desglose exacto) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | W3A8, W4A8, W5A8, W6A8, INT8; cuantización activation-aware con ConvRot; torre de visión en BF16 |
-| Idiomas soportados | no disponibles |
-| Licencia | minimax-h3-community-license-agreement |
-| Formato de pesos | safetensors |
-
-Variantes publicadas:
-
-| Variante | Tamano en disco | Precision de proyecciones de lenguaje | Torre de vision |
-|---|---:|---|---|
-| Micro | 13,10 GB | W3 a W6, con 8 matrices de vision merger en INT8 | BF16 |
-| Compact | 17,15 GB | W4/W6 + INT8 | BF16 |
-| HQ | 22,25 GB | W6 + INT8 | BF16 |
+| Tipos de cuantizacion | W3A8, W4A8, W5A8, W6A8, INT8, ConvRot, activation-aware; torre de vision en BF16 |
+| Idiomas soportados | no disponible |
+| Licencia | minimax-h3-community-license-agreement (other) |
+| Formato de pesos | safetensors (tres variantes: Micro 13,10 GB, Compact 17,15 GB, HQ 22,25 GB) |
 
 ## Arquitectura y entrenamiento
 
-El checkpoint base es el encoder Qwen3-VL-32B específico para MiniMax H3 distribuido por Comfy-Org en BF16. Sobre él, LokkenJP aplica una cuantización activation-aware: captura activaciones de tokens y ajusta (fittea) las 350 proyecciones del bloque de lenguaje para minimizar el error de reconstrucción frente al modelo original. La torre de visión se mantiene en BF16 en las tres variantes, y en la variante Micro ocho matrices del merger de visión se cuantizan a INT8.
+El modelo parte del encoder Qwen3-VL de 32B especifico para H3 distribuido por Comfy-Org en BF16 (`qwen3vl_32b_minimax_h3_bf16.safetensors`). Sobre esa base, el autor aplica cuantizacion activation-aware con esquemas ConvRot e INT8, y ajusta las 350 proyecciones del bloque de lenguaje sobre activaciones de tokens capturadas para minimizar la deriva respecto al BF16 original. La torre de vision se mantiene en BF16 en las tres variantes.
 
-No se dispone de información sobre el dataset de entrenamiento original de Qwen3-VL ni sobre procesos de RLHF o DPO. La innovación técnica destacable es el ajuste aprendido de proyecciones sobre activaciones reales (en lugar de cuantización post-entrenamiento estándar) y el uso de ConvRot con soporte nativo en ComfyUI, que permite combinar formatos W3A8/W5A8/W6A8 en un mismo checkpoint. El autor reporta mediciones de error relativo L2 frente a BF16 sobre 40 prompts: Micro reduce el error downstream medio un 9,91 % respecto a NVFP4 AWQ y gana en 29 de 40 prompts; Compact reduce el error un 7,77 % frente a la v1 del mismo tamaño y gana en 34 de 40; HQ reduce el error del encoder un 38,91 % frente a INT8 ConvRot, aunque tras el refinamiento de H3 la ventaja se estrecha al 4,94 % (27 de 40 prompts).
+No se documentan en la informacion disponible datos de entrenamiento (numero de tokens, composicion del dataset) ni procesos de RLHF o DPO, ya que se trata de un proceso de cuantizacion y ajuste post-entrenamiento, no de un entrenamiento desde cero. La innovacion tecnica destacable es el ajuste ("learned") de las proyecciones cuantizadas para preservar la precision del acondicionamiento aguas abajo, medido tanto a la salida de Qwen como tras la proyeccion BF16 de H3, el token refiner y la normalizacion final.
 
 ## Capacidades
 
-- Codificación de prompts de texto para condicionamiento del transformer MiniMax H3 (no genera texto ni vídeo por sí mismo).
-- Procesamiento multimodal: torre de visión en BF16 para prompts con referencias de imagen.
-- Tres niveles de precisión/memoria intercambiables (Micro, Compact, HQ) que pueden mezclarse libremente con distintos transformers H3.
-- Compatible con flujos de ComfyUI mediante el loader de text encoders con tipo MiniMax H3.
-- Soporte de cuantización W3A8, W4A8, W5A8, W6A8 e INT8 con ConvRot.
-- No dispone de interfaz de chat, tool calling, function calling ni modo de razonamiento de agentes: es un componente de condicionamiento.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de embeddings de texto y vision para acondicionar el transformer de MiniMax H3 en ComfyUI.
+- Procesamiento de prompts de texto e imagenes de referencia (torre de vision en BF16).
+- Soporte de prompts simples, de continuacion y largos segun los flujos de trabajo de ejemplo.
+- Compatibilidad con el transformer ErosMax y otros transformers H3 que acepten el mismo encoder Qwen3-VL de MiniMax.
+- Mezcla libre de niveles de precision (Micro, Compact, HQ) dentro de un mismo flujo.
+- No incluye transformer de video ni interfaz de chat: es un componente de acondicionamiento.
+- No se documentan capacidades de tool calling, agentes o modo de razonamiento, al no ser un modelo conversacional.
 
 ## Casos de uso
 
-- Generación de vídeo con MiniMax H3 en ComfyUI: el encoder traduce el prompt de texto a embeddings que alimentan al transformer de difusión; la variante Compact es la opción general y HQ la recomendada para prompts detallados con varias referencias.
-- Flujos con presupuesto de VRAM ajustado: Micro (13,10 GB) libera memoria para el transformer de vídeo y el resto del grafo, útil en GPUs de consumo o en configuraciones con offloading.
-- Prompts complejos con múltiples referencias visuales: HQ (22,25 GB) ofrece mayor precisión cualitativa en escenarios con varias imágenes de referencia, según las pruebas del autor.
-- Pipelines de producción con requisitos de verificación: los archivos SHA-256 y los mapas de cuantización (.quantization.json) permiten auditar la integridad y la precisión de cada checkpoint antes de desplegarlo.
-- Investigación en cuantización activation-aware: el repositorio incluye el informe técnico con mapas de precisión, errores de cola y límites de medición, útil para reproducir o comparar métodos de cuantización de encoders de 32B.
-- Migración de flujos existentes: los encoders v1 y las releases nativas W4/W6 y W6/INT8 se conservan en subcarpetas para mantener compatibilidad con grafos antiguos.
+- Generacion de video en ComfyUI con presupuesto de VRAM reducido: usar Micro (13,10 GB) permite cargar el encoder junto al transformer de difusion en GPUs de 24 GB, dejando margen para el resto del grafo.
+- Flujos de trabajo con prompts complejos y multiples referencias: HQ (22,25 GB) ofrece el mejor ajuste medio al BF16 y se recomienda para prompts detallados con varias imagenes de referencia.
+- Uso general en produccion de video: Compact (17,15 GB) equilibra fidelidad y memoria, siendo la opcion por defecto en los flujos Simple, Continuation y Long.
+- Pipelines de generacion de video con continuidad: el encoder procesa prompts de continuacion para mantener coherencia entre clips encadenados en H3.
+- Despliegue en entornos con presupuesto de memoria ajustado: Micro con W3A8/W5A8 en ComfyUI 0.46.0 nightly y Comfy Kitchen 0.2.42 o superior.
+- Verificacion de integridad en produccion: los ficheros SHA-256 y los mapas de cuantizacion JSON permiten validar los pesos antes de desplegarlos en un pipeline automatizado.
+- Investigacion sobre cuantizacion activation-aware: el desglose capa por capa y las mediciones de error L2 relativo sirven como referencia para estudiar la deriva de acondicionamiento en modelos de difusion de video.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El autor sí reporta métricas de fidelidad de condicionamiento sobre 40 prompts, medidas como error relativo L2 frente a BF16 en la salida de Qwen y tras la proyección H3, el token refiner y la normalización final:
+El autor publica mediciones de precision de acondicionamiento sobre 40 prompts solo de texto, comparando cada encoder frente al BF16 completo a la salida de Qwen y tras la proyeccion BF16 de H3, el token refiner y la normalizacion final, usando error L2 relativo (menor es mejor). Los valores numericos concretos no estan incluidos en la informacion disponible; solo se indica cualitativamente que HQ se acerca mas al BF16 en prompts complejos con varias referencias y que todos los niveles funcionaron bien con prompts simples.
 
-| Comparación | Variante | Diferencia de tamano | Reduccion de error | Prompts ganados |
-|---|---|---:|---:|---:|
-| vs NVFP4 AWQ | Micro | -2,59 GB | 9,91 % (downstream medio) | 29/40 |
-| vs Compact v1 | Compact | mismo tamano | 7,77 % (downstream medio) | 34/40 |
-| vs INT8 ConvRot | HQ | -4,89 GB | 38,91 % (encoder) / 4,94 % (tras refinamiento H3) | 27/40 |
-
-El propio autor advierte que un promedio menor no garantiza mejor resultado en cada prompt y que las mediciones se realizaron solo con texto.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: al menos el tamano en disco de la variante elegida (13,10 GB Micro, 17,15 GB Compact, 22,25 GB HQ), más el consumo del transformer H3 y del resto del grafo; el uso real depende de la longitud del prompt, las referencias y el offloading.
-- GPU recomendadas: no disponibles en la información proporcionada; por tamano, las variantes Compact y HQ encajan en GPUs de 24 GB o más, y Micro en GPUs de 16 GB con margen limitado.
-- Cabe en GPU de consumo: sí, previsiblemente en RTX 4090 (24 GB) con Compact o Micro; no confirmado por el autor.
-- Opciones de despliegue: ComfyUI con Comfy Kitchen actualizado y soporte nativo de INT8 ConvRot; Micro requiere además soporte de W3A8 y W5A8. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada para inferencia: depende de la longitud del prompt, las referencias y el offloading; como referencia, los pesos ocupan 13,10 GB (Micro), 17,15 GB (Compact) y 22,25 GB (HQ) en disco.
+- GPU recomendadas: no se especifican modelos concretos; por tamano de pesos, HQ encaja en GPUs de 24 GB o superiores con margen limitado, Compact en 24 GB, y Micro en GPUs de 16-24 GB segun el resto del grafo.
+- Cabe en GPU de consumo: si, en tarjetas de 24 GB (por ejemplo, RTX 3090/4090) con la variante Compact o Micro y gestion cuidadosa del offloading.
+- Opciones de despliegue: ComfyUI con Comfy Kitchen; Micro requiere W3A8 y W5A8 y ComfyUI 0.46.0 nightly con Comfy Kitchen 0.2.42 o superior. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tamano en disco | Licencia | Notas |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Notas |
 |---|---|---|---|---|---|
-| Qwen3-VL-H3 Compact (este) | 32B | no disponible | 17,15 GB | MiniMax H3 Community | W4/W6 + INT8, vision BF16 |
-| Qwen3-VL-H3 HQ (este) | 32B | no disponible | 22,25 GB | MiniMax H3 Community | W6 + INT8, vision BF16 |
-| Qwen3-VL-H3 Micro (este) | 32B | no disponible | 13,10 GB | MiniMax H3 Community | W3-W6, 8 matrices vision en INT8 |
-| NVFP4 AWQ (referencia del autor) | 32B | no disponible | ~15,7 GB (inferido) | no disponible | Peor error downstream que Micro según el autor |
-| INT8 ConvRot (referencia del autor) | 32B | no disponible | ~27,1 GB (inferido) | no disponible | Peor error de encoder que HQ según el autor |
-| Encoder BF16 original de Comfy-Org | 32B | no disponible | no disponible | MiniMax H3 Community | Referencia de fidelidad máxima |
+| Qwen3-VL-H3 Micro (este repo) | 32B | no disponible | safetensors, 13,10 GB | MiniMax-H3 Community | W3-W6, INT8 en vision merger |
+| Qwen3-VL-H3 Compact (este repo) | 32B | no disponible | safetensors, 17,15 GB | MiniMax-H3 Community | W4/W6, INT8 en embeddings |
+| Qwen3-VL-H3 HQ (este repo) | 32B | no disponible | safetensors, 22,25 GB | MiniMax-H3 Community | W6/INT8, mayor fidelidad al BF16 |
+| Encoder BF16 de Comfy-Org | 32B | no disponible | safetensors BF16 | MiniMax-H3 Community | Referencia de precision, mayor consumo de memoria |
+| Cuantizaciones nativas del autor (v1) | 32B | no disponible | safetensors | MiniMax-H3 Community | No aprendidas, mapas de precision distintos |
+| INT8 ConvRot / NVFP4 AWQ de Comfy-Org | 32B | no disponible | safetensors | MiniMax-H3 Community | Distribuidas por Comfy-Org |
+| INT4 ConvRot de la comunidad | 32B | no disponible | safetensors | no disponible | Alternativa comunitaria |
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni genera texto o vídeo: solo produce condicionamiento para transformers MiniMax H3 compatibles.
-- Los pesos están modificados mediante cuantización; el autor advierte que un error medio menor no garantiza mejor resultado en todos los prompts.
-- Las mediciones de fidelidad se hicieron solo con texto; el comportamiento con referencias visuales se evaluó cualitativamente.
-- Requiere una versión actual de ComfyUI y Comfy Kitchen con soporte de INT8 ConvRot; Micro exige además W3A8 y W5A8, y un loader antiguo no puede añadir esos formatos solo por el nombre del archivo.
-- La licencia MiniMax H3 Community License Agreement impone restricciones de uso comercial que deben revisarse antes de desplegar en producción.
-- Idiomas soportados y sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no aplica directamente al ser un encoder de condicionamiento, pero errores de reconstrucción pueden degradar la fidelidad del vídeo generado.
-- El repositorio ocupa 139,1 GB e incluye variantes antiguas y archivos auxiliares; solo el .safetensors es necesario para ejecutar.
+- Es un componente de acondicionamiento para H3, no un modelo de chat ni un generador de video; no debe usarse como modelo conversacional.
+- La cuantizacion introduce deriva respecto al BF16; el autor solo ha medido la precision con prompts de texto, no con imagenes de referencia.
+- La observacion de que HQ es mas preciso en prompts complejos es cualitativa, no una medicion sistematica.
+- Requiere versiones concretas de ComfyUI y Comfy Kitchen para los formatos W3A8/W5A8 (Micro); versiones antiguas pueden no cargar los pesos.
+- La licencia MiniMax-H3 Community License Agreement impone restricciones que deben revisarse antes de cualquier uso comercial.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico de esta cuantizacion.
+- El repositorio completo ocupa 139,1 GB; descargar solo el safetensors necesario y los ficheros de verificacion opcionales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned
+- Repositorio en Hugging Face: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned
 - Modelo base: https://huggingface.co/Comfy-Org/MiniMax-H3
-- Encoder BF16 original: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/912b6e38b2092ec4d2e86d24183e0d59ea059d48/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors
-- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Encoder BF16 de referencia: https://huggingface.co/Comfy-Org/MiniMax-H3/blob/912b6e38b2092ec4d2e86d24183e0d59ea059d48/text_encoders/qwen3vl_32b_minimax_h3_bf16.safetensors
 - Transformer ErosMax H3: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned
-- Workflows de ejemplo: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned/tree/main/SampleWorkFlowTwoPassOptimized/Newer%20Ref2va%20ErosMax
-- Informe técnico: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned/blob/main/QWEN3VL_H3_V2B_TECHNICAL_OVERVIEW.md
-- Encoders anteriores (v1): https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned/tree/main/Older_learned
-- Releases nativas W4/W6 y W6/INT8: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned/tree/main/Older_native
+- Flujos de ejemplo ComfyUI: https://huggingface.co/LokkenJP/TenEros_Max_optimized_learned#sample-workflows
+- Licencia: https://huggingface.co/MiniMaxAI/MiniMax-H3/blob/main/LICENSE
+- Vision tecnica: ./QWEN3VL_H3_V2B_TECHNICAL_OVERVIEW.md (en el repositorio)
+- Pesos Compact: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned/resolve/main/qwen3vl_32b_minimax_h3_learned_compact_w4w6int8_v2b.safetensors
+- Pesos HQ: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned/resolve/main/qwen3vl_32b_minimax_h3_learned_hq_w6int8_v2b.safetensors
+- Pesos Micro: https://huggingface.co/LokkenJP/Qwen3-VL-H3_optimized_learned/resolve/main/qwen3vl_32b_minimax_h3_learned_micro_w3w4w5_v2b.safetensors

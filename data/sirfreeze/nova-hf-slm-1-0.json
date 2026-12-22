@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "sirfreeze/Nova-hf-SLM-1.0",
+  "slug": "sirfreeze-nova-hf-slm-1-0",
+  "author": "sirfreeze",
+  "url": "https://huggingface.co/sirfreeze/Nova-hf-SLM-1.0",
+  "created_at": "2026-12-22T18:18:14.000Z",
+  "updated_at": "2026-12-22T19:07:49.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "nova",
+    "local-slm",
+    "small-language-model",
+    "custom-transformer",
+    "cpu",
+    "custom_code",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 5868800,
+  "parameters_human": "5.9M",
+  "storage_bytes": 23480400,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

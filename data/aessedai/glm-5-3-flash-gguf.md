@@ -2,94 +2,106 @@
 
 ## Resumen
 
-GLM-5.3-Flash es el primer modelo nativamente multimodal de la serie GLM-5, desarrollado por Z.ai. Se trata de un modelo de mezcla de expertos (MoE) con 320 759 millones de parámetros totales y solo 18 000 millones activos por token, lo que permite un rendimiento cercano al de Claude Opus 4.8 en tareas de código y agentes a una fracción del coste, según el fabricante. Su ventana de contexto alcanza el millón de tokens, lo que lo hace especialmente adecuado para tareas de razonamiento largo, procesamiento de documentos extensos y flujos de trabajo agénticos.
+GLM-5.3-Flash-GGUF es un repositorio de cuantizaciones GGUF especializadas del modelo base zai-org/GLM-5.3-Flash-BF16, publicado por el usuario AesSedai en Hugging Face. No se trata de un modelo entrenado desde cero, sino de un conjunto de pesos cuantizados en formato GGUF pensados para ejecución local y despliegue con motores compatibles con llama.cpp, con 4.228 descargas y 11 likes en el momento de la consulta.
 
-Este repositorio, mantenido por AesSedai, contiene cuantizaciones GGUF especializadas para el modelo base zai-org/GLM-5.3-Flash-BF16. La particularidad de estas cuantizaciones es que, dado el gran tamaño relativo de los tensores FFN frente al resto del modelo, se aplica una cuantización más agresiva a los tensores FFN UP, FFN GATE y FFN DOWN mientras se mantiene una calidad alta (Q8_0) en el resto de tensores, logrando un mejor equilibrio entre tamaño y calidad que una cuantización uniforme del mismo peso medio por parámetro.
+La particularidad de estas cuantizaciones es que aplican una estrategia diferenciada para arquitecturas MoE: los tensores FFN UP y FFN GATE, que dominan el tamaño del modelo, se cuantizan a menor precisión, mientras que el resto de tensores (atención, embeddings, normas y FFN DOWN) se mantienen en tipos de mayor calidad. Según la model card, esto permite reducir el tamaño total del modelo con una pérdida de calidad menor que la de una cuantización uniforme equivalente.
 
-El repositorio se encuentra en estado WIP y requiere un pull request específico de llama.cpp (PR #27773) para funcionar. Se ofrecen tres niveles de cuantización (Q5_K_M, Q4_K_M e IQ4_XS) con tamaños que van desde los 148 GiB hasta los 224 GiB, todos ellos con métricas de perplejidad y divergencia KLD reportadas por el autor.
+El modelo base tiene 320.759.404.382 parámetros totales según los metadatos del Hub, y el repositorio ocupa 851,3 GB. Las cuantizaciones publicadas van desde 105,81 GiB (IQ2_S, 2,83 BPW) hasta 224,28 GiB (Q5_K_M, 6,01 BPW), con métricas de perplejidad y divergencia KL reportadas para cada variante. Esta ficha se centra en el repositorio GGUF; los detalles de arquitectura, entrenamiento y licencia del modelo base no están disponibles en la información proporcionada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) multimodal |
-| Parametros totales | 320 759 404 382 (~320B) |
-| Parametros activos | 18 000 millones (18B) |
-| Longitud de contexto | 1 000 000 de tokens |
-| Tipos de cuantizacion | Q5_K_M, Q4_K_M, IQ4_XS (cuantizacion MoE especializada) |
+| Arquitectura | MoE (según la model card, con tensores FFN UP, FFN GATE y FFN DOWN); detalles de la arquitectura base no disponibles |
+| Parametros totales | 320.759.404.382 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q5_K_M, Q4_K_M, IQ4_XS, IQ3_S, IQ2_S (mixturas específicas por tensor, ver tabla de cuantizaciones) |
 | Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Formato de pesos | GGUF (cuantizaciones); modelo base en BF16 |
+
+Detalle de las cuantizaciones publicadas:
+
+| Quant | Tamano | Mezcla (por tensor) | PPL | 1-(Mean PPL(Q)/PPL(base)) | KLD |
+|---|---|---|---|---|---|
+| Q5_K_M | 224,28 GiB (6,01 BPW) | Q8_0 / Q5_K / Q5_K / Q6_K | 3,589877 ± 0,019865 | +0,5529% | 0,027859 ± 0,000207 |
+| Q4_K_M | 188,10 GiB (5,04 BPW) | Q8_0 / Q4_K / Q4_K / Q5_K | 3,635356 ± 0,020204 | +1,8267% | 0,050181 ± 0,000333 |
+| IQ4_XS | 148,24 GiB (3,97 BPW) | Q8_0 / IQ3_S / IQ3_S / IQ4_XS | 3,819227 ± 0,021423 | +6,9770% | 0,117358 ± 0,000727 |
+| IQ3_S | 116,14 GiB (3,11 BPW) | Q6_K / IQ2_S / IQ2_S / IQ3_S | 4,387061 ± 0,025595 | +22,8821% | 0,283438 ± 0,001596 |
+| IQ2_S | 105,81 GiB (2,83 BPW) | Q6_K / IQ2_XS / IQ2_XS / IQ3_XXS | 4,761384 ± 0,028305 | +33,3669% | 0,375406 ± 0,001984 |
 
 ## Arquitectura y entrenamiento
 
-GLM-5.3-Flash es un modelo de mezcla de expertos (MoE) con 320 000 millones de parámetros totales y 18 000 millones activos por token. Es el primer modelo nativamente multimodal de la serie GLM-5 de Z.ai, lo que significa que la visión se integra en el modelo desde el diseño inicial y no como un adaptador añadido posteriormente. La arquitectura está optimizada para tareas de código y agentes, y su ventana de contexto de un millón de tokens permite procesar documentos y conversaciones muy extensas en una sola pasada.
+El modelo base es una arquitectura MoE, según se deduce de la model card, que describe explícitamente la existencia de tensores FFN UP, FFN GATE y FFN DOWN diferenciados por experto. No se dispone de información sobre el número de expertos, el número de parámetros activos por token, la dimensión de las capas, el número de capas ni la longitud de contexto nativa del modelo base.
 
-Las cuantizaciones de este repositorio aplican una estrategia diferenciada: los tensores FFN (UP, GATE y DOWN) se cuantizan con mayor agresividad, mientras que el resto de tensores se mantienen en Q8_0. Esta aproximación parte de la observación de que los tensores FFN dominan el tamaño del modelo, por lo que una cuantización selectiva permite reducir el tamaño total manteniendo una mejor calidad que una cuantización uniforme del mismo peso medio por parámetro. Para cada nivel de cuantización se define una mezcla de tipos (por ejemplo, Q8_0 / Q5_K / Q5_K / Q6_K para Q5_K_M), y el autor reporta métricas de perplejidad y divergencia KLD junto con gráficos de análisis de Pareto.
+Respecto al entrenamiento del modelo base (número de tokens, composición del dataset, uso de RLHF o DPO), no hay datos disponibles en la información proporcionada. La model card del repositorio GGUF no los menciona.
+
+La innovación técnica destacable de este repositorio es la estrategia de cuantización selectiva: dado que los tensores FFN representan la mayor parte del tamaño del modelo, se cuantizan a menor precisión (por ejemplo, IQ2_S o IQ2_XS en las variantes agresivas) mientras que el resto de tensores se mantienen en Q8_0 o Q6_K. El autor reporta métricas de perplejidad (PPL) y divergencia KL frente al modelo base BF16 para cada cuantización, con gráficas de análisis Pareto de KLD y PPL frente al tamaño de archivo incluidas en el repositorio. También se menciona el uso de imatrix (etiqueta `imatrix` en el Hub) para guiar la cuantización.
 
 ## Capacidades
 
-- Generación de texto y razonamiento de contexto largo gracias a su ventana de 1M de tokens, que permite mantener el contexto completo de documentos extensos o conversaciones multi-turno.
-- Modalidad nativa multimodal (visión y texto), al ser el primer modelo de la serie GLM-5 con esta característica integrada en la arquitectura base.
-- Generación y comprensión de código, con rendimiento cercano a Claude Opus 4.8 en benchmarks de código y agentes, según declaraciones de Z.ai.
-- Capacidades agénticas: soporta razonamiento multi-paso y uso de herramientas, orientado a flujos de trabajo autónomos.
-- Rendimiento superior a GLM-5.2 en benchmarks y cargas de trabajo reales a un décimo del coste, según el fabricante.
-- Soporte de cuantizaciones GGUF especializadas para ejecución local con llama.cpp, con tres niveles de compresión que permiten elegir entre calidad y tamaño.
+- Generación de texto conversacional: el repositorio está etiquetado como `conversational` en el Hub.
+- Razonamiento y matemáticas: capacidades esperables del modelo base, aunque no se documentan explícitamente en la información disponible.
+- Generación de código: no documentada en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: no disponibles (no se listan idiomas en el Hub).
+- Capacidades especiales (modo de razonamiento, visión, audio): no disponibles.
+- Compatibilidad con endpoints: el Hub incluye la etiqueta `endpoints_compatible`.
 
 ## Casos de uso
 
-- Desarrollo de código asistido a escala de repositorio: el modelo puede generar, revisar y refactorizar código en proyectos grandes, aprovechando su ventana de 1M de tokens para mantener el contexto completo de un repositorio sin necesidad de fragmentar la conversación.
-- Agentes autónomos de software: gracias a sus capacidades agénticas y de razonamiento multi-paso, puede encadenar llamadas a herramientas y APIs para completar tareas complejas como despliegues, pruebas automatizadas o resolución de incidencias sin intervención humana.
-- Análisis de documentos extensos: la ventana de contexto de un millón de tokens permite procesar informes, libros o expedientes completos en una sola pasada, extrayendo información estructurada y respondiendo preguntas sobre el contenido íntegro.
-- Comprensión multimodal de datos técnicos: al ser nativamente multimodal, puede combinar imágenes, diagramas y texto para tareas como análisis de capturas de pantalla, documentación técnica ilustrada o informes con gráficos.
-- Automatización de atención al cliente con contexto persistente: con su contexto largo y capacidad de razonamiento, puede gestionar conversaciones multi-turno complejas manteniendo el historial completo de la interacción, incluyendo documentos adjuntos e imágenes.
-- Despliegue en producción con GGUF en infraestructura propia: las cuantizaciones especializadas permiten ejecutar el modelo en hardware de centro de datos con llama.cpp o plataformas compatibles, reduciendo la dependencia de APIs externas y los costes asociados a la inferencia en la nube.
+- Inferencia local en estaciones de trabajo de alta gama: las variantes IQ2_S (105,81 GiB) e IQ3_S (116,14 GiB) permiten ejecutar un modelo de 320.000 millones de parámetros en equipos con 128 GB de VRAM o memoria unificada, algo inviable con el modelo base en BF16 (más de 600 GB).
+- Despliegue en servidores con múltiples GPU: la variante Q4_K_M (188,10 GiB) es adecuada para servidores con 4 GPU de 48 GB o 2 GPU de 96 GB, ofreciendo una pérdida de calidad de solo +1,83% en perplejidad respecto al base.
+- Evaluación de calidad de cuantizaciones MoE: los datos de PPL y KLD publicados permiten a investigadores comparar el impacto de la cuantización selectiva por tensor frente a cuantizaciones uniformes en modelos MoE de gran tamaño.
+- Servicio conversacional con llama.cpp: el formato GGUF y la etiqueta `conversational` permiten desplegar el modelo con llama-server para aplicaciones de chat multi-turno, siempre que el hardware disponible soporte el tamaño de la variante elegida.
+- Integración en pipelines con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere compatibilidad con APIs de inferencia estándar, útil para sustituir modelos propietarios en flujos existentes.
+- Experimentación con cuantizaciones de muy baja precisión: las variantes IQ3_S e IQ2_S permiten estudiar el límite práctico de compresión de modelos MoE, con degradaciones documentadas de +22,9% y +33,4% en perplejidad respectivamente.
+- Uso educativo y de investigación sobre cuantización: el repositorio incluye gráficas Pareto de KLD y PPL que sirven como referencia metodológica para quienes diseñan esquemas de cuantización por tensor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Según el blog de Z.ai, GLM-5.3-Flash supera a GLM-5.2 en benchmarks y cargas de trabajo reales a un décimo del coste, y se aproxima a Claude Opus 4.8 en benchmarks de código y agentes, pero no se facilitan los valores numéricos.
-
-En cuanto a la calidad de las cuantizaciones, el autor del repositorio reporta las siguientes métricas de perplejidad (PPL) y divergencia KLD en comparación con el modelo base:
-
-| Cuantizacion | Tamano | PPL | 1 - (PPL media / PPL base) | KLD |
-|---|---|---|---|---|
-| Q5_K_M | 224,28 GiB (6,01 BPW) | 3,589877 ± 0,019865 | +0,5529 % | 0,027859 ± 0,000207 |
-| Q4_K_M | 188,10 GiB (5,04 BPW) | 3,635356 ± 0,020204 | +1,8267 % | 0,050181 ± 0,000333 |
-| IQ4_XS | 148,24 GiB (3,97 BPW) | 3,819227 ± 0,021423 | +6,9770 % | 0,117358 ± 0,000727 |
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. La model card solo reporta métricas de calidad de cuantización (perplejidad y divergencia KL) frente al modelo base BF16, recogidas en la tabla de especificaciones técnicas.
 
 ## Requisitos de hardware
 
-- Los tamaños de las cuantizaciones oscilan entre 148,24 GiB (IQ4_XS) y 224,28 GiB (Q5_K_M), por lo que se requiere hardware de gama alta con múltiples GPUs.
-- Para la cuantización IQ4_XS se necesitan al menos 148 GiB de VRAM, lo que equivale a dos GPUs de 80 GB (A100, H100) o cuatro de 48 GB.
-- Para Q5_K_M se necesitan al menos 224 GiB de VRAM, lo que requiere tres GPUs de 80 GB o configuraciones equivalentes.
-- No es viable en GPUs de consumo (RTX 4090, 3090, etc.) debido al tamaño del modelo.
-- Opciones de despliegue: llama.cpp (requiere el PR pendiente #27773), plataformas compatibles con GGUF. El modelo base BF16 se puede ejecutar con vLLM o TGI en infraestructura de centro de datos.
-- El modelo base BF16 ocupa aproximadamente 607,7 GB en disco, por lo que se necesita almacenamiento de alta velocidad (NVMe) para tiempos de carga razonables.
+- VRAM estimada para inferencia (según variante):
+  - IQ2_S: ~106 GiB de pesos; se recomienda al menos 112-120 GiB de VRAM o memoria unificada.
+  - IQ3_S: ~116 GiB de pesos; se recomienda al menos 128 GiB.
+  - IQ4_XS: ~148 GiB de pesos; se recomienda al menos 160 GiB.
+  - Q4_K_M: ~188 GiB de pesos; se recomienda al menos 200 GiB.
+  - Q5_K_M: ~224 GiB de pesos; se recomienda al menos 240 GiB.
+- GPU recomendadas: no hay datos específicos en la información disponible. Por tamaño, las variantes más pequeñas requieren configuraciones multi-GPU de gama alta (por ejemplo, 2× H100 80 GB o 4× A100 48 GB) o sistemas con memoria unificada de 128 GB o más.
+- Cabe en consumer GPU: no. Incluso la variante más pequeña (105,81 GiB) supera la VRAM de cualquier GPU de consumo actual (máximo 24-32 GB en RTX 4090/5090).
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF (llama-server, Ollama si soporta el tamaño, etc.); la etiqueta `endpoints_compatible` indica compatibilidad con endpoints estándar. vLLM y TGI no se mencionan en la información disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| GLM-5.3-Flash (este) | 320B | 18B | 1M tokens | no disponible | GGUF (este repo) y BF16 |
-| GLM-5.2 | no disponible | no disponible | no disponible | no disponible | disponible en Z.ai |
-| Claude Opus 4.8 | no disponible | no disponible | no disponible | propietaria | API cerrada |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. La comparativa más directa posible es frente al propio modelo base en BF16, del que este repositorio es una cuantización:
 
-Según Z.ai, GLM-5.3-Flash supera a GLM-5.2 en benchmarks y cargas de trabajo reales a un décimo del coste, y se aproxima a Claude Opus 4.8 en benchmarks de código y agentes. No se dispone de más datos comparativos cuantitativos en la información proporcionada.
+| Modelo | Parametros | Contexto | Calidad (PPL) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| GLM-5.3-Flash-BF16 (base) | 320.759.404.382 | no disponible | referencia | no disponible | zai-org/GLM-5.3-Flash-BF16 |
+| GLM-5.3-Flash-GGUF Q5_K_M | 320.759.404.382 | no disponible | 3,589877 (+0,55%) | no disponible | AesSedai/GLM-5.3-Flash-GGUF |
+| GLM-5.3-Flash-GGUF Q4_K_M | 320.759.404.382 | no disponible | 3,635356 (+1,83%) | no disponible | AesSedai/GLM-5.3-Flash-GGUF |
+| GLM-5.3-Flash-GGUF IQ2_S | 320.759.404.382 | no disponible | 4,761384 (+33,37%) | no disponible | AesSedai/GLM-5.3-Flash-GGUF |
+
+No se identifican alternativas de otros autores en la información disponible.
 
 ## Limitaciones y advertencias
 
-- El repositorio está en estado WIP (trabajo en curso) y requiere un pull request específico de llama.cpp (PR #27773) para funcionar, por lo que no es recomendable para entornos de producción estables.
-- Los requisitos de hardware son muy elevados: la cuantización más pequeña ocupa 148 GiB, lo que excluye la mayoría de configuraciones de sobremesa y limita el despliegue a infraestructura de centro de datos.
-- No se ha especificado la licencia del modelo, lo que genera incertidumbre sobre su uso comercial y su redistribución.
-- No se dispone de información sobre los idiomas soportados ni sobre posibles sesgos del modelo.
-- No se han publicado resultados detallados de benchmarks estandarizados en la información disponible, por lo que las afirmaciones de rendimiento se basan en declaraciones del fabricante sin verificación independiente.
-- La cuantización IQ4_XS presenta una degradación de perplejidad del +6,98 % respecto al modelo base, que puede traducirse en errores adicionales en tareas de precisión como generación de código o razonamiento matemático.
+- Sesgos conocidos: no disponibles; no hay información sobre sesgos del modelo base ni de las cuantizaciones.
+- Riesgo de alucinación: no cuantificado en la información disponible; las cuantizaciones agresivas (IQ3_S, IQ2_S) degradan la perplejidad un +22,9% y un +33,4% respectivamente, lo que previsiblemente aumenta la tasa de errores y alucinaciones.
+- Limitaciones de contexto o idioma: no disponibles; no se documenta la longitud de contexto ni los idiomas soportados.
+- Restricciones de licencia para uso comercial: la licencia no está disponible en la información proporcionada; es imprescindible consultar la licencia del modelo base zai-org/GLM-5.3-Flash-BF16 antes de cualquier uso comercial.
+- Caveat importante: el repositorio ocupa 851,3 GB en total; descargar todas las variantes requiere un espacio de almacenamiento considerable, y cada variante individual pesa entre 105,81 y 224,28 GiB.
+- Las variantes IQ3_S e IQ2_S presentan degradaciones de calidad sustanciales (KLD de 0,283 y 0,375 respectivamente, frente a 0,028 en Q5_K_M); no se recomiendan para tareas sensibles a la precisión.
+- No se dispone de información sobre el pipeline de la tarea en el Hub (`Pipeline: no disponible`), lo que dificulta la integración automática con algunas herramientas.
+- El repositorio está etiquetado como `region:us`; pueden existir restricciones de acceso desde determinadas regiones.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/AesSedai/GLM-5.3-Flash-GGUF
 - Modelo base: https://huggingface.co/zai-org/GLM-5.3-Flash-BF16
-- Blog de Z.ai sobre GLM-5.3-Flash: https://z.ai/blog/glm-5.3-flash
-- Página del modelo en Modal: https://modal.com/library/zai/glm-5-3-flash
-- Documentación de Unsloth para GLM-5.3: https://unsloth.ai/docs/models/glm-5.3
-- PR de llama.cpp requerido: https://github.com/ggml-org/llama.cpp/pull/27773

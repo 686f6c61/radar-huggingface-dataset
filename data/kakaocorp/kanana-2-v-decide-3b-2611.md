@@ -2,97 +2,104 @@
 
 ## Resumen
 
-Kanana-2-v-decide-3b-2611 es un modelo de decisión multimodal desarrollado por Kakao Corp. para coreano e inglés. A diferencia de un modelo generativo convencional, no produce texto: recibe un *estado* (texto plano, objeto o array JSON, o historial de chat, opcionalmente con imágenes) y un conjunto de preguntas tipadas, y devuelve una distribución de probabilidad calibrada sobre las respuestas candidatas. Los tres tipos de pregunta soportados son `choice` (selección entre opciones), `noul` (sí/no con probabilidad) y `score` (escala ordenada con nivel esperado).
+Kanana-2-v-decide-3b-2611 es un modelo de decisión por embeddings (Embedding Decision Model, EDM) desarrollado por Kakao para coreano e inglés. A diferencia de un LLM generativo, no produce texto: codifica conjuntamente un estado (texto, JSON o conversación, opcionalmente con imágenes) y una pregunta en un espacio de embeddings compartido, y calcula la probabilidad de cada respuesta candidata mediante un softmax sobre las similitudes coseno. Soporta tres tipos de pregunta: elección entre opciones (choice), sí/no (noul) y escala ordinal (score).
 
-El modelo se construye sobre Kanana-2-v-3b, que combina el modelo de lenguaje Kanana-2-3b (3,18B parámetros) con el codificador visual Kanana (0,49B), sumando 3,67B parámetros totales. Cada pregunta se codifica junto con el estado en un embedding de 2.560 dimensiones, y cada respuesta candidata en otro; la distribución final se obtiene mediante softmax sobre las similitudes coseno entre ambos embeddings. Admite hasta 10 imágenes y 20.480 tokens de entrada por petición.
+El modelo se construye sobre Kanana-2-v-3b, que combina el modelo de lenguaje Kanana-2-3b (3,18B parámetros) con el codificador de visión de Kanana (0,49B parámetros), para un total de 3,67B parámetros. Acepta hasta 10 imágenes y hasta 20.480 tokens de contexto por petición, y devuelve una distribución de probabilidad calibrada sobre las opciones en lugar de una generación, lo que reduce la variabilidad y el coste de decodificación en tareas de clasificación y enrutamiento.
 
-Su relevancia actual reside en el enfoque *system-one*: sustituye la generación autoregresiva por una clasificación calibrada de baja latencia, lo que resulta adecuado para enrutamiento, moderación, etiquetado y decisión automatizada en pipelines donde se necesita una probabilidad fiable en lugar de una respuesta textual. Lidera el promedio público (61,23) en Decision Index y Decision Index Vision entre los modelos comparados en su model card.
+Su relevancia actual radica en que cubre el patrón "system-one": decisiones rápidas y calibradas de un solo paso, con soporte multimodal y despliegue en vLLM desde la versión 0.36.0rc0 mediante el endpoint `/v1/systemone`. La licencia es la Kanana Open License, de tipo "other", por lo que conviene revisar sus términos antes de un uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision-language con codificador de preguntas/respuestas y similitud coseno; basada en Kanana-2-v-3b (LM Kanana-2-3b + codificador visual Kanana) |
-| Parametros totales | 3.665.430.640 (3,67B): 0,49B vision encoder + 3,18B language model |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | hasta 20.480 tokens de entrada; hasta 10 imágenes por petición |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; la model card no detalla cuantizaciones oficiales) |
-| Idiomas soportados | coreano (ko), inglés (en) |
-| Licencia | kanana-open-license (license: other) |
-| Formato de pesos | safetensors (repo de 7,3 GB), con `custom_code` y `trust_remote_code=True` |
+| Arquitectura | Modelo de decisión por embeddings (EDM) sobre Kanana-2-v-3b: LM Kanana-2-3b + codificador de visión Kanana |
+| Parametros totales | 3,67B (3.665.430.640 según metadatos del Hub; 3,18B LM + 0,49B visión) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Hasta 20.480 tokens de entrada; hasta 10 imágenes por petición |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano (ko) e inglés (en) |
+| Licencia | Kanana Open License (license: other) |
+| Formato de pesos | safetensors (repo de 7,3 GB), requiere `trust_remote_code` |
+
+Datos adicionales: dimensión del embedding de 2.560; pipeline en el Hub `zero-shot-classification`; biblioteca `transformers`; descargas 2.241 y 44 likes en el momento de la consulta.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Kanana-2-v-3b, un vision-language que empareja el LM Kanana-2-3b con el codificador visual Kanana. Sobre esa base, la cabeza de decisión no genera tokens: codifica conjuntamente el estado y la pregunta en un embedding de 2.560 dimensiones, codifica cada respuesta candidata en otro embedding y aplica un softmax sobre las similitudes coseno para producir la distribución de respuesta. Esto permite resolver cualquier número de preguntas por petición en una sola pasada y devolver probabilidades calibradas en lugar de texto.
+El modelo sigue un esquema de doble codificador: el estado (texto, JSON estructurado o mensajes de chat, con imágenes opcionales adjuntas) y la pregunta se codifican conjuntamente, mientras que cada respuesta candidata se codifica de forma independiente. Las probabilidades se obtienen aplicando un softmax a las similitudes coseno entre el embedding de la consulta y los embeddings de los candidatos. El resultado es una distribución completa de probabilidad sobre las opciones, con calibración explícita y sin paso de generación autoregresiva.
 
-La model card no detalla el volumen de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Sí se declara explícitamente la calibración como propiedad del modelo y la orientación *system-one* (decisión rápida en una pasada), además de soporte multimodal con hasta 10 imágenes. La evaluación incluye un conjunto interno coreano (Kanana Decision Bench, 15.909 preguntas de texto) y dos benchmarks públicos (Decision Index 0.4.1 y Decision Index Vision 0.4.1).
+La base es Kanana-2-v-3b, que integra el LM Kanana-2-3b con el codificador de visión de Kanana. El modelo admite múltiples preguntas por petición y tres formatos de pregunta (choice, noul, score). No se han publicado en la información disponible detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Decisión tipada con distribución de probabilidad: preguntas `choice` (selección entre criterios), `noul` (probabilidad de sí, 0-1) y `score` (nivel esperado sobre escala ordenada).
-- Múltiples preguntas por petición, resueltas en una sola pasada sobre el mismo estado.
-- Entrada multimodal: texto, JSON (objeto o array) o historial de chat, con hasta 10 imágenes adjuntas (rutas locales, URLs, data URIs base64 o imágenes PIL).
+- Decisión por embeddings con distribución de probabilidad calibrada sobre las opciones, sin generación de texto.
+- Tres tipos de pregunta: elección entre opciones (choice), sí/no (noul) y valoración en escala ordinal (score).
+- Múltiples preguntas por petición, con cualquier número de preguntas por solicitud.
+- Entrada multimodal: texto, JSON estructurado o mensajes de chat, con hasta 10 imágenes adjuntas (rutas locales, URL, data URI base64 o imágenes PIL).
 - Contexto de hasta 20.480 tokens.
-- Capacidades multilingües limitadas a coreano e inglés.
-- Salida calibrada sin generación de texto, lo que evita alucinación textual y reduce latencia frente a esquemas generativos.
-- Integración con `transformers` mediante `AutoModel` con `trust_remote_code=True`, pipeline `decision` y servidor HTTP propio (System One API: `POST /v1/systemone`, `GET /v1/models`, `GET /health`).
-- No soporta tool calling ni function calling (no es un modelo generativo ni de agentes).
-- No soporta razonamiento multi-paso explícito; el paradigma es system-one de decisión directa.
+- Capacidades de visión y lenguaje (vision-language) orientadas a clasificación y decisión.
+- Clasificación zero-shot mediante el pipeline `zero-shot-classification`.
+- Soporte de calibración explícita de las probabilidades devueltas.
+- Idiomas: coreano e inglés.
+- Integración con vLLM (desde v0.36.0rc0) mediante el endpoint `/v1/systemone`.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso ni modo de razonamiento extendido en la información disponible.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de soporte: clasificar la categoría de una consulta (`choice`) y determinar simultáneamente si requiere reembolso o sustitución (`noul`), con probabilidades que permiten umbralizar y derivar a revisión humana cuando la confianza es baja.
-- Moderación y triaje de contenido: evaluar mensajes de usuario o imágenes adjuntas con preguntas sí/no y escalas de gravedad, aprovechando la calibración para fijar umbrales operativos.
-- Etiquetado automático de datos: anotar datasets de texto e imagen con múltiples preguntas por ejemplo en una sola pasada, útil para preetiquetado a gran escala antes de revisión humana.
-- Análisis de sentimiento y satisfacción: usar preguntas `score` sobre historiales de chat para obtener un nivel esperado de sentimiento en lugar de una etiqueta discreta, facilitando agregaciones y métricas continuas.
-- Verificación de calidad en e-commerce: dado un pedido y una foto del producto entregado, responder preguntas binarias sobre daños, coincidencia con el artículo o defectos visibles, con hasta 10 imágenes por petición.
-- Clasificación zero-shot sin entrenamiento adicional: definir criterios en lenguaje natural en el momento de la inferencia (el pipeline es `zero-shot-classification`), lo que permite desplegar nuevas taxonomías sin reentrenar.
-- Filtrado previo en pipelines generativos: decidir si una consulta debe escalarse a un LLM mayor o resolverse con reglas, reduciendo coste y latencia en cascada.
+- Clasificación de consultas de atención al cliente: el modelo recibe el mensaje del usuario como estado y una pregunta `choice` con categorías (envío, cambio, pago); devuelve la categoría más probable con su distribución completa, lo que permite umbralizar y derivar a revisión humana los casos de baja confianza.
+- Enrutamiento de tickets con imagen adjunta: al aceptar hasta 10 imágenes y 20.480 tokens, puede clasificar reclamaciones que incluyen fotos del producto dañado, usando una pregunta `noul` ("¿el artículo está dañado?") y una pregunta `choice` de categoría en la misma petición.
+- Análisis de sentimiento ordinal: con una pregunta `score` sobre una escala (por ejemplo, Negativo/Neutral/Positivo), devuelve el nivel esperado (0-2) en lugar de una etiqueta discreta, útil para métricas agregadas de satisfacción.
+- Moderación y filtrado de contenido: preguntas `noul` encadenadas sobre el mismo estado permiten evaluar varios criterios binarios en una sola llamada, con probabilidades calibradas para fijar umbrales de política.
+- Evaluación de calidad de respuestas de un LLM: dado un par pregunta-respuesta como estado, preguntas `score` sobre corrección, relevancia o toxicidad permiten construir un juez automático sin coste de generación.
+- Enrutamiento de modelos en un pipeline de inferencia: usar las probabilidades de una pregunta `choice` sobre "¿qué modelo o herramienta debe atender esta petición?" para decidir el siguiente paso del sistema con latencia baja.
+- Extracción de decisiones estructuradas sobre JSON: al aceptar JSON como estado, puede clasificar registros de negocio (por ejemplo, prioridad de un caso) sin necesidad de prompts generativos.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Parámetros | Kanana Decision Bench (texto, 15.909 preguntas) | Decision Index 0.4.1 public | Decision Index Vision 0.4.1 public | Promedio (public 2) |
-|---|---|---|---|---|---|
-| Kanana-2-v-decide-3b-2611 | 3B | **72,50** | 61,34 | **61,12** | **61,23** |
-| StartLux-Decision-v1.1-2B-Instant | 2B | 54,38 | 59,17 | 59,90 | 59,54 |
-| Liquid AI d1-3B | 3B | 52,71 | 48,97 | 51,86 | 50,42 |
-| Base Labs Joey-1 | 2B | 42,38 | **63,31** | 54,23 | 58,77 |
+| Modelo | Kanana Decision Bench (texto, 15.909 preguntas) | Decision Index 0.4.1 public | Decision Index Vision 0.4.1 public | Media (públicos 2) |
+|---|---|---|---|---|
+| Kanana-2-v-decide-3b-2611 (3B) | 72,50 | 61,34 | 61,12 | 61,23 |
+| StartLux-Decision-v1.1-2B-Instant (2B) | 54,38 | 59,17 | 59,90 | 59,54 |
+| Liquid AI d1-3B (3B) | 52,71 | 48,97 | 51,86 | 50,42 |
+| Base Labs Joey-1 (2B) | 42,38 | 63,31 | 54,23 | 58,77 |
 
-Kanana Decision Bench es el conjunto interno coreano de evaluación de decisiones de Kakao (solo texto). El promedio se calcula sobre los dos benchmarks públicos mostrados. No se han publicado en la información disponible resultados de benchmarks estándar de LM (MMLU, HumanEval, GSM8K), ya que el modelo no es generativo.
+Kanana Decision Bench es un conjunto de evaluación interno de Kakao en coreano (texto). La media se calcula sobre las dos métricas públicas mostradas. El modelo obtiene la mejor media pública (61,23) y el mejor resultado en Decision Index Vision (61,12), mientras que Joey-1 lidera Decision Index (63,31).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 7,3 GB de pesos, más overhead de activaciones y del codificador visual; en la práctica, se recomienda un mínimo de 10-12 GB de VRAM para bf16 con margen.
-- GPU recomendadas: A100, H100 o L40S para despliegue con concurrencia; RTX 4090 (24 GB) para desarrollo y serving de una sola instancia.
-- Cabe en GPU de consumo: sí, en RTX 4090 y RTX 3090 (24 GB) en bf16; en tarjetas de 8-12 GB requeriría cuantización, para la cual no se documentan recetas oficiales.
-- Opciones de despliegue: `transformers` con `AutoModel` y `trust_remote_code=True`, pipeline `decision`, y servidor HTTP propio `server_kanana_v_decide.py` (System One API, solo biblioteca estándar de Python). No se documenta soporte oficial para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; el diseño system-one (una pasada, sin decodificación autoregresiva) reduce la latencia frente a esquemas generativos, pero no se publican cifras.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo de 3,67B en bfloat16 requiere del orden de 7,3 GB solo para pesos, más memoria para el estado (hasta 20.480 tokens y 10 imágenes) y las cachés de activaciones.
+- GPU recomendadas: no disponible. El ejemplo oficial usa `dtype=torch.bfloat16` en `cuda`, lo que implica GPU con soporte bfloat16.
+- Cabe en GPU de consumo: no confirmado en la información disponible; el tamaño de pesos en bfloat16 (≈7,3 GB) es compatible con GPUs de 16 GB o más, pero no hay datos oficiales de cuantización ni de requisitos mínimos.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` y, desde vLLM v0.36.0rc0, mediante el endpoint `/v1/systemone`. No se documentan llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / entrada | Enfoque | Promedio público | Licencia |
-|---|---|---|---|---|---|
-| Kanana-2-v-decide-3b-2611 | 3,67B (0,49B vision + 3,18B LM) | 20.480 tokens, hasta 10 imágenes | Decisión multimodal calibrada (system-one) | 61,23 | kanana-open-license |
-| StartLux-Decision-v1.1-2B-Instant | 2B | no disponible | Modelo de decisión | 59,54 | no disponible |
-| Liquid AI d1-3B | 3B | no disponible | Modelo de decisión | 50,42 | no disponible |
-| Base Labs Joey-1 | 2B | no disponible | Modelo de decisión | 58,77 | no disponible |
+| Modelo | Parámetros | Contexto | Kanana Decision Bench | Decision Index | Decision Index Vision | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|---|
+| Kanana-2-v-decide-3b-2611 | 3,67B | 20.480 tokens, 10 imágenes | 72,50 | 61,34 | 61,12 | Kanana Open License | Hugging Face, vLLM |
+| StartLux-Decision-v1.1-2B-Instant | 2B | No disponible | 54,38 | 59,17 | 59,90 | No disponible | No disponible |
+| Liquid AI d1-3B | 3B | No disponible | 52,71 | 48,97 | 51,86 | No disponible | No disponible |
+| Base Labs Joey-1 | 2B | No disponible | 42,38 | 63,31 | 54,23 | No disponible | No disponible |
 
-Kanana-2-v-decide-3b-2611 obtiene el mejor promedio público y el mejor resultado en Decision Index Vision, y una ventaja de 18 puntos en el conjunto interno coreano frente al siguiente mejor modelo comparado. Base Labs Joey-1 supera a Kanana en Decision Index (texto) con 63,31 frente a 61,34, pese a tener menos parámetros.
+Los tres modelos comparados aparecen únicamente en la tabla de benchmarks de la model card; no se dispone de sus fichas técnicas, contextos ni licencias en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No genera texto: no sirve para tareas de generación, resumen, traducción ni diálogo abierto; solo responde a preguntas tipadas predefinidas.
-- Idiomas limitados a coreano e inglés; el rendimiento en castellano u otros idiomas no está evaluado ni garantizado.
-- Riesgo de calibración degradada fuera del dominio de entrenamiento: las probabilidades pueden ser poco fiables en taxonomías o estados muy alejados de la distribución evaluada.
-- Sesgos: la model card no documenta análisis de sesgos; al derivar de un LM coreano-inglés, es esperable heredar sesgos de sus datos de preentrenamiento.
-- La licencia `kanana-open-license` es de tipo "other": es imprescindible revisar los términos del archivo LICENSE antes de cualquier uso comercial.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del autor; conviene auditar el código en entornos de producción.
-- No soporta tool calling, agentes ni razonamiento multi-paso; el paradigma system-one es de decisión directa en una pasada.
-- Límite de 10 imágenes y 20.480 tokens por petición; estados más largos requieren truncado o segmentación.
-- No se documentan recetas oficiales de cuantización ni soporte para motores de serving de alto rendimiento (vLLM, TGI), lo que limita el escalado out-of-the-box.
+- Modelo de decisión, no generativo: no produce texto libre; solo devuelve probabilidades sobre opciones, valores sí/no o niveles de una escala. No sirve para tareas de generación.
+- Idiomas limitados a coreano e inglés; el rendimiento en otros idiomas no está documentado.
+- El conjunto Kanana Decision Bench es interno de Kakao y está en coreano, por lo que la comparativa en esa métrica puede favorecer al modelo del propio autor.
+- Riesgo de calibración deficiente fuera de la distribución de entrenamiento: las probabilidades son calibradas según la model card, pero no se documentan estudios de calibración por dominio ni por tipo de pregunta.
+- Licencia Kanana Open License (license: other): es necesario revisar el texto completo en el repositorio antes de cualquier uso comercial; no se detallan restricciones en la información disponible.
+- Requiere `trust_remote_code=True`, lo que implica ejecutar código personalizado del repositorio; conviene auditar el código antes de desplegarlo en producción.
+- No se documentan sesgos conocidos, datos de entrenamiento ni evaluaciones de robustez frente a entradas adversarias.
+- El límite de 10 imágenes y 20.480 tokens puede ser insuficiente para documentos largos o vídeo; no se documenta truncado ni comportamiento fuera de límite.
+- La integración con vLLM es reciente (v0.36.0rc0) y mediante un endpoint específico (`/v1/systemone`), no el endpoint estándar de chat completions.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611
 - Licencia: https://huggingface.co/kakaocorp/kanana-2-v-decide-3b-2611/blob/main/LICENSE
-- Blog técnico de Kakao (coreano): https://tech.kakao.com/posts/846
+- Blog de Kakao (coreano): https://tech.kakao.com/posts/846
+- Demo en Hugging Face Spaces: https://huggingface.co/spaces/kakaocorp/kanana-2-v-decide-3b-2611
+- Pull request de integración en vLLM: https://github.com/vllm-project/vllm/pull/68878
+- Documentación de vLLM para modelos de decisión estructurada: https://docs.vllm.ai/en/latest/models/structured_decisions_models/#kanana-2-v-decide

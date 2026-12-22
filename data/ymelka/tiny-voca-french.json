@@ -5,7 +5,7 @@
   "author": "ymelka",
   "url": "https://huggingface.co/ymelka/tiny-voca-french",
   "created_at": "2026-11-25T08:35:45.000Z",
-  "updated_at": "2026-11-25T10:10:10.000Z",
+  "updated_at": "2026-12-21T21:57:30.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-to-speech",
@@ -14,6 +14,8 @@
     "fr"
   ],
   "tags": [
+    "onnx",
+    "gguf",
     "text-to-speech",
     "french",
     "tiny-voca",
@@ -22,15 +24,18 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 190,
+  "downloads_30d": 271,
   "trending_score": 0,
-  "parameters": null,
-  "parameters_human": null,
-  "storage_bytes": 19959057,
-  "storage_human": "20 MB",
+  "parameters": 2530726,
+  "parameters_human": "2.5M",
+  "storage_bytes": 66755688,
+  "storage_human": "67 MB",
   "context_length": null,
   "base_model": null,
-  "formats": [],
+  "formats": [
+    "gguf",
+    "onnx"
+  ],
   "is_conversational": false,
   "gated": false,
   "disabled": false,

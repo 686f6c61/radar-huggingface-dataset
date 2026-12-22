@@ -1,90 +1,99 @@
 # Veltn/VELTN-Qwen3.5-397B-A17B-W2Lloyd
 
 ## Resumen
+VELTN-Qwen3.5-397B-A17B-W2Lloyd es una cuantización del modelo Qwen3.5-397B-A17B-FP8 de Qwen, publicada por el usuario Veltn bajo el motor propietario VELTN W2-Lloyd ULTRA. Se trata de un modelo multimodal de tipo image-text-to-text con arquitectura MoE híbrida, 397B parámetros totales y 17B activos (403,4B incluyendo el codificador de visión), con una ventana de contexto declarada de 262K a 1M tokens.
 
-VELTN-Qwen3.5-397B-A17B-W2Lloyd es una cuantizacion de 2 bits del modelo Qwen/Qwen3.5-397B-A17B-FP8, un transformer de arquitectura MoE (Mixture of Experts) con 397.000 millones de parametros totales y 17.000 millones activos por token. La cuantizacion ha sido desarrollada por el usuario Veltn mediante su metodo propietario W2-Lloyd ULTRA, que combina cuantizacion de 2 bits con transformadas de Hadamard y una politica de guardrail automatico que eleva a W4 las capas con menor fidelidad (coseno inferior a 0,935), mantiene los expertos compartidos en W4 y los routers en FP16.
+El objetivo de esta versión es reducir el peso del modelo base: pasa de 806,8 GB en BF16 (6,61x de compresión) y de 407,0 GB en FP8 (3,34x) a 122,00 GB (113,62 GiB) repartidos en 94 shards. El autor declara una retención de fidelidad de pesos del 96,20% (coseno 0,9620) y una reducción del 43,3% frente a cuantizaciones estándar de 4 bits.
 
-El resultado ocupa 144,60 GB (134,67 GiB) distribuidos en 94 shards, lo que supone una reduccion de 5,58x frente a FP16. La similitud coseno media global reportada es de 0,9486, con una mejora de 0,9466 a 0,9476 tras el proceso de "healing". El modelo conserva la pipeline image-text-to-text del modelo base y declara soporte para ingles, chino y persa.
-
-Su relevancia radica en hacer viable el despliegue de un MoE de casi 400.000 millones de parametros en infraestructura mucho mas modesta que la requerida por el modelo en FP8 o FP16, a costa de una perdida de fidelidad medible pero acotada. La libreria de carga (`veltn`) y el runtime VELTN-BioMind se encuentran en fase de vista previa privada.
+Es relevante porque permite ejecutar un modelo de 397B parámetros con 17B activos en hardware muy inferior al que exigiría el BF16 original, aunque el formato de pesos es propietario (.npz con un loader propio `veltn_loader.py`) y no es directamente compatible con los runtimes estándar de la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (tipo `qwen3_5_moe`) |
-| Parametros totales | 397B |
+| Arquitectura | MoE híbrida multimodal (image-text-to-text), tipo `qwen3_5_moe` |
+| Parametros totales | 397B (403,4B incluyendo visión) |
 | Parametros activos | 17B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 2 bits (W2-Lloyd ULTRA) con capas en W4 y routers en FP16 |
+| Longitud de contexto | 262K–1M tokens |
+| Tipos de cuantizacion | VELTN W2-Lloyd ULTRA (mixed-precision adaptativo propietario); repo base en FP8 |
 | Idiomas soportados | en, zh, fa |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (94 shards, 144,60 GB / 134,67 GiB) |
+| Formato de pesos | `.npz` (94 shards) con loader propio `veltn_loader.py`; exportable a safetensors mediante `export_safetensors()` |
 
 ## Arquitectura y entrenamiento
+La arquitectura subyacente es Qwen3.5-397B-A17B en su variante FP8, un modelo MoE híbrido multimodal con 397B parámetros totales y 17B activos por token, que procesa texto e imagen y admite contextos de 262K a 1M tokens. El modelo base es de Qwen y está publicado con licencia Apache 2.0.
 
-El modelo es una cuantizacion del checkpoint Qwen/Qwen3.5-397B-A17B-FP8, que a su vez es una version en FP8 de un MoE de 397B parametros totales con 17B activos. La arquitectura subyacente es un transformer con capas de mezcla de expertos, donde cada token activa solo una fraccion de los parametros, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano.
-
-La cuantizacion W2-Lloyd ULTRA aplica transformadas de Hadamard para reducir la varianza de los pesos antes de cuantizar a 2 bits, una tecnica habitual para mitigar el error de cuantizacion en regimenes de muy baja precision. El proceso incorpora un guardrail automatico: las capas cuya similitud coseno cae por debajo de 0,935 se promocionan a W4, los expertos compartidos se mantienen en W4 y los routers permanecen en FP16 para preservar la precision del enrutamiento. La similitud coseno media global reportada es de 0,9486, y el proceso de healing mejora la base de 0,9466 a 0,9476. No se dispone de informacion sobre los datos de entrenamiento originales del modelo base (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+Sobre ese base, Veltn aplica una cuantización propietaria denominada W2-Lloyd ULTRA, descrita como mixed-precision adaptativo con protección por capas de las rutas de enrutamiento (routing), las vías multimodales y los caminos de atención. El autor indica que el proceso es "data-free" (sin dataset de calibración, por lo que no hay sobreajuste a datos de calibración), que incluye recuperación de error residual y guardrails de calidad por tensor, y que soporta de forma nativa MoE fusionado. No se dispone de información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO: esos datos pertenecen al modelo base y no se detallan en la model card de esta cuantización.
 
 ## Capacidades
-
-- Generacion de texto conversacional y multimodal image-text-to-text, segun la pipeline declarada.
-- Razonamiento y generacion de codigo heredados del modelo base Qwen3.5-397B-A17B-FP8.
-- Soporte multilingue limitado a ingles, chino y persa segun los metadatos de la model card.
-- Capacidad de procesamiento de imagenes junto con texto (pipeline `image-text-to-text`).
-- No se documenta en la informacion disponible soporte explicito de tool calling, function calling, agentes o modo de razonamiento extendido; estas capacidades dependerian del modelo base y no estan verificadas en la cuantizacion.
+- Generación de texto y razonamiento multi-turno con ventanas de contexto de 262K a 1M tokens.
+- Procesamiento multimodal de imagen y texto (pipeline `image-text-to-text`).
+- Capacidades de código y matemáticas heredadas del modelo base Qwen3.5 (no se detallan benchmarks en la información disponible).
+- Soporte multilingüe declarado para inglés, chino y persa (en, zh, fa).
+- Compatibilidad con arquitectura MoE fusionada de forma nativa en el motor VELTN.
+- Exportación de shards a safetensors en FP16 y reconstrucción en PyTorch mediante `VeltnShardLoader`.
+- No se documenta en la model card soporte explícito de tool calling, function calling, modo thinking ni agentes; dichas capacidades dependerían del modelo base y no están confirmadas aquí.
 
 ## Casos de uso
-
-- Despliegue de un MoE de gran escala en infraestructura con VRAM limitada: la cuantizacion de 2 bits reduce el peso a 144,60 GB, lo que permite cargar el modelo en configuraciones multi-GPU de gama alta donde el checkpoint FP8 o FP16 no cabria.
-- Investigacion sobre cuantizacion extrema: el modelo sirve como caso de estudio reproducible para evaluar el impacto de W2 con Hadamard y guardrails automaticos en un MoE de 397B, con metricas de coseno publicadas.
-- Procesamiento multimodal de documentos: la pipeline image-text-to-text permite extraer y resumir informacion de imagenes combinadas con texto en ingles, chino o persa.
-- Evaluacion comparativa de fidelidad: el attestation SHA3-256 y las metricas de coseno permiten auditar la integridad de los pesos y comparar la degradacion frente al modelo base.
-- Prototipado de asistentes conversacionales multilingues en entornos con restricciones de memoria, aprovechando la licencia Apache 2.0 para uso comercial.
-- Experimentacion con enrutamiento de expertos en produccion: al mantener los routers en FP16, el modelo conserva la precision del enrutamiento y es adecuado para estudiar el comportamiento de MoE cuantizados en cargas reales.
+- Despliegue de un modelo de 397B parámetros en clústeres con menos memoria: al ocupar 122 GB frente a 806,8 GB en BF16, permite servir el modelo en nodos con 2–4 GPUs de 80 GB en lugar de exigir un clúster mucho mayor.
+- Asistencia multimodal de documentos: el pipeline image-text-to-text permite extraer información de capturas, diagramas o documentos escaneados junto con texto, aprovechando el contexto de hasta 1M tokens para procesar lotes grandes de páginas.
+- Análisis de código y repositorios extensos: la ventana de 262K–1M tokens permite cargar ficheros o conjuntos de ficheros completos y razonar sobre ellos en una sola pasada.
+- Investigación en cuantización extrema: el repo sirve como referencia reproducible para estudiar el impacto de una compresión de ~6,61x frente a BF16 con fidelidad declarada del 96,2%.
+- Evaluación comparativa de motores de cuantización: útil para comparar W2-Lloyd ULTRA frente a Q2_K, AWQ o GPTQ en términos de tamaño y fidelidad.
+- Aplicaciones en inglés, chino y persa: el soporte declarado de estos tres idiomas cubre escenarios de atención al cliente o generación de contenido en esos mercados.
+- Experimentación en entornos de investigación con presupuesto de VRAM limitado: al poder reconstruir shards individuales en FP16 bajo demanda, se pueden inspeccionar capas concretas sin cargar el modelo completo.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo reporta metricas de fidelidad de cuantizacion:
+No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye métricas de compresión y fidelidad de pesos:
 
 | Metrica | Valor |
 |---|---|
-| W2 base -> healed cosine | 0,9466 -> 0,9476 |
-| Overall mean cosine | 0,9486 |
-| Ratio vs. FP16 | 5,58x |
-| Tamano total | 144,60 GB (134,67 GiB) |
-| Shards | 94 |
+| Huella BF16 / FP16 de referencia | 806,8 GB |
+| Huella FP8 de referencia | 407,0 GB |
+| Cuantizacion estandar 4-bit (INT4 / MXFP4) | 215,0 GB |
+| Huella VELTN W2-Lloyd ULTRA | 122,00 GB (113,62 GiB) |
+| Reduccion frente a BF16 | 84,9% (6,61x) |
+| Reduccion frente a FP8 | 70,0% (3,34x) |
+| Reduccion frente a 4-bit estandar | 43,3% (1,76x) |
+| Fidelidad de pesos (coseno) | 96,20% (0,9620) |
+
+No hay datos de MMLU, HumanEval, GSM8K ni de ninguna otra evaluación de calidad.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: el checkpoint pesa 144,60 GB en disco; en memoria se requiere al menos esa cantidad mas el overhead de activaciones y KV cache, por lo que no cabe en una unica GPU consumer.
-- GPU recomendadas: configuraciones multi-GPU con A100 80GB, H100 80GB o H200; se necesitan al menos 2-3 GPUs de 80GB para cargar los pesos, y mas para contexto largo.
-- No cabe en GPU consumer (RTX 4090 de 24GB, RTX 3090 de 24GB) ni en una unica GPU profesional de 80GB.
-- Opciones de despliegue: la model card solo documenta la libreria propietaria `veltN_loader` (`VeltnShardLoader`) y el runtime VELTN-BioMind, este ultimo en vista previa privada. No se confirma compatibilidad con vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible con precisión; el repositorio ocupa 122,00 GB (113,62 GiB) en disco, por lo que se necesita al menos esa cantidad de memoria para cargar todos los pesos, más overhead de activaciones y KV cache (que con contexto de 262K–1M tokens puede ser muy elevado).
+- GPU recomendadas: no hay recomendaciones oficiales en la model card. Por tamaño, encaja en configuraciones con 2–4 GPU de 80 GB (A100 80GB, H100 80GB, H200) o en GPUs de mayor capacidad.
+- GPU de consumo: no cabe en una RTX 4090 (24 GB) ni en GPUs consumer de 48 GB; se requeriría descarga parcial de shards o un enfoque de offload, no documentado.
+- Opciones de despliegue: el repo usa el loader propietario `veltn_loader.py` (librería `veltl`) y el runtime VELTN-BioMind, que el autor indica que permanece en Private Preview. No se documenta compatibilidad con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles. El autor menciona que el runtime VELTN-BioMind es de "alto rendimiento", sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato / tamano | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| VELTN-Qwen3.5-397B-A17B-W2Lloyd | 397B totales / 17B activos | no disponible | 2 bits (W2-Lloyd ULTRA) | Apache 2.0 | Hugging Face, libreria `veltN` |
-| Qwen/Qwen3.5-397B-A17B-FP8 (base) | 397B totales / 17B activos | no disponible | FP8 | Apache 2.0 | Hugging Face |
-| Qwen3.5-397B-A17B en FP16 | 397B totales / 17B activos | no disponible | FP16 | Apache 2.0 | Hugging Face |
+| VELTN-Qwen3.5-397B-A17B-W2Lloyd | 397B total / 17B activos | 262K–1M | .npz, 122 GB | Apache 2.0 | Hugging Face (loader propietario) |
+| Qwen3.5-397B-A17B-FP8 (base) | 397B total / 17B activos | 262K–1M | FP8, 407 GB | Apache 2.0 | Hugging Face |
+| Qwen3.5-397B-A17B (BF16) | 397B total / 17B activos | 262K–1M | BF16, 806,8 GB | Apache 2.0 | Hugging Face |
+| VELTN-GLM-5.3-753B-W2Lloyd | 753B total / 40B activos | no disponible | .npz, ~215 GB | no disponible en la información | Hugging Face |
+| VELTN-Qwen4-35B-A3B-W2Lloyd | 57B total / 3B activos | no disponible | .npz, ~26,5 GB | no disponible en la información | Hugging Face |
 
-La comparativa se limita al modelo base y su version FP16, ya que no se dispone de datos de otros modelos comparables en la informacion proporcionada. Frente al base en FP8, la cuantizacion W2 reduce el tamano en 5,58x respecto a FP16 con una similitud coseno media de 0,9486.
+No se dispone de comparativas de rendimiento (benchmarks) frente a estos modelos; la comparación se limita a tamaño, parámetros y licencia.
 
 ## Limitaciones y advertencias
-
-- La cuantizacion a 2 bits introduce una perdida de fidelidad medible (coseno medio 0,9486); no se han publicado benchmarks de tareas que cuantifiquen el impacto real en calidad generativa.
-- El modelo solo declara soporte para ingles, chino y persa; el rendimiento en otros idiomas, incluido el castellano, no esta verificado.
-- La longitud de contexto no esta documentada en la informacion disponible, lo que impide planificar cargas que requieran ventanas largas.
-- La carga depende de la libreria propietaria `veltN` y de un runtime (VELTN-BioMind) en vista previa privada; no se confirma compatibilidad con ecosistemas estandar de inferencia, lo que supone un riesgo para produccion.
-- El modelo base es Qwen3.5-397B-A17B-FP8, por lo que hereda los sesgos y riesgos de alucinacion del modelo original; no se han publicado evaluaciones especificas de seguridad.
-- Aunque la licencia es Apache 2.0 y permite uso comercial, la dependencia de una libreria de carga propietaria puede condicionar el despliegue real.
-- El attestation SHA3-256 permite verificar integridad, pero no se documenta un proceso de validacion independiente de las metricas de coseno reportadas.
+- La cuantización es propietaria y el formato de pesos es `.npz` con un loader propio; no es compatible de forma directa con vLLM, llama.cpp, Ollama, TGI ni con el ecosistema estándar de safetensors sin exportación previa.
+- El runtime VELTN-BioMind está en Private Preview, según la propia model card, lo que limita el despliegue en producción a usuarios con acceso.
+- La fidelidad declarada del 96,20% en coseno no equivale a una evaluación de calidad en tareas; no hay benchmarks que confirmen el impacto real de la cuantización en razonamiento, código o multimodalidad.
+- Riesgo de alucinación: no evaluado en la información disponible; es una característica heredada del modelo base y no se han publicado mediciones tras la cuantización.
+- Sesgos conocidos: no documentados en la model card.
+- Cobertura lingüística limitada a inglés, chino y persa según los metadatos; no se declara soporte de español.
+- La licencia Apache 2.0 del repo aplica a los pesos derivados, pero el motor de cuantización y el runtime son propietarios y su licencia de uso no se detalla.
+- El contexto declarado de hasta 1M tokens implica un coste de KV cache muy elevado; no se aportan cifras de memoria necesaria para contextos largos.
+- El repositorio tiene 518 descargas y 1 like en el momento de la consulta, lo que indica una validación comunitaria muy limitada.
 
 ## Enlaces
-
-- Hugging Face: https://huggingface.co/Veltn/VELTN-Qwen3.5-397B-A17B-W2Lloyd
+- Repositorio Hugging Face: https://huggingface.co/Veltn/VELTN-Qwen3.5-397B-A17B-W2Lloyd
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-397B-A17B-FP8
+- VELTN-K3-2.8T-W2Lloyd: https://huggingface.co/Veltn/VELTN-K3-2.8T-W2Lloyd
+- VELTN-GLM-5.3-753B-W2Lloyd: https://huggingface.co/Veltn/VELTN-GLM-5.3-753B-W2Lloyd
+- VELTN-Qwen4-35B-A3B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen4-35B-A3B-W2Lloyd
+- VELTN-Qwen3.8-2.4T-A95B-W2Lloyd: https://huggingface.co/Veltn/VELTN-Qwen3.8-2.4T-A95B-W2Lloyd
+- VELTN-K3.1-Pro-2.8T-W2Lloyd: https://huggingface.co/Veltn/VELTN-K3.1-Pro-2.8T-W2Lloyd

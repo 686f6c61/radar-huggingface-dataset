@@ -2,107 +2,101 @@
 
 ## Resumen
 
-Sunflower-Qwen3.8-27B-GGUF es la distribucion cuantizada en formato GGUF del modelo Sunbird/Sunflower-Qwen3.8-27B, un modelo de generacion de texto de 27B parametros (26.895.998.464 pesos en los metadatos del Hub) desarrollado por Sunbird y construido sobre la arquitectura Qwen3.8, un transformer hibrido con atencion. Su proposito principal es la traduccion y el procesamiento de texto en un amplio conjunto de lenguas africanas y ugandesas (mas de 60 idiomas listados en la model card, junto con ingles y frances), un nicho habitualmente mal cubierto por los modelos generalistas.
+Sunflower-Qwen3.8-27B-GGUF es la version cuantizada en formato GGUF de Sunflower-Qwen3.8-27B, un modelo de texto abierto desarrollado por Sunbird para traduccion entre ingles y 67 lenguas africanas, ademas de ingles y frances. Se distribuye bajo licencia Apache 2.0 y esta pensado para ejecutarse en llama.cpp y runtimes compatibles, sin incluir el codificador de vision del modelo base (es un modelo solo de texto).
 
-La relevancia de esta ficha concreta es practica: ofrece pesos GGUF listos para llama.cpp y runtimes compatibles, con cuantizaciones Q4_K_M, Q6_K y Q8_0 generadas mediante importance matrix, lo que permite ejecutar el modelo en hardware de consumo o en servidores modestos sin perder calidad apreciable respecto a bf16. El modelo es solo de texto: el encoder de vision del modelo base no esta incluido en estos ficheros. La licencia es Apache 2.0.
+El modelo base emplea la arquitectura Qwen3.8, descrita por el autor como un modelo hibrido de atencion, con 26.895.998.464 parametros totales (aproximadamente 27B). Su proposito principal es la traduccion: el autor lo presenta como el modelo abierto mas fuerte que ha probado en esta tarea y a la altura de Gemini 3.1 Pro al traducir hacia lenguas africanas. Conserva ademas las capacidades generales del modelo base: seguimiento de instrucciones, razonamiento con pensamiento adaptativo y uso de herramientas.
+
+La relevancia de esta publicacion radica en que ofrece pesos cuantizados listos para produccion (Q4_K_M, Q6_K y Q8_0) con una matriz de importancia (imatrix) calculada sobre unos 570.000 tokens de datos propios del modelo, lo que permite desplegar un modelo de 27B en hardware de consumo con perdidas de perplejidad minimas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3.8, transformer hibrido con atencion (segun la model card) |
-| Parametros totales | 26.895.998.464 |
+| Arquitectura | Qwen3.8, hibrido de atencion (segun el autor) |
+| Parametros totales | 26.895.998.464 (aproximadamente 27B) |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de servidor usa -c 16384) |
-| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0, importance matrix (imatrix) |
-| Idiomas soportados | 69 idiomas, entre ellos eng, fra, afr, zul, nya, swa, xho, som, pcm, lin, sot, mlg, ibo, amh, hau, yor, kin, tsn, lug, sna, nbl, run, nyo, ewe, luo, xog, ach, orm, nyn, kik, cgg, aka, ttj, bem, ruc, bam, laj, rub, gwr, teo, kdi, lgg, wol, myx, kab, nuj, adh, bfa, tlj, lsm, koo, alz, kdj, dag, keo, ber, mhi, ful, rwm, luc, luy, led, din, dga, kpz, pko, ikx, kln, kau, kpo |
+| Longitud de contexto | no disponible (el ejemplo de servidor usa `-c 16384`) |
+| Tipos de cuantizacion | Q4_K_M, Q6_K, Q8_0; matriz de importancia (imatrix) |
+| Idiomas soportados | 69 en total: ingles, frances y 67 lenguas africanas |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp); el modelo base en safetensors |
 
-Tamano de los ficheros publicados:
-
-| Fichero | Cuantizacion | Tamano | Perplejidad vs bf16 |
-|---|---|---|---|
-| `sunflower-qwen3.8-27b-q4_k_m.gguf` | Q4_K_M | 16,7 GB | +1,3% |
-| `sunflower-qwen3.8-27b-q6_k.gguf` | Q6_K | 22,1 GB | sin perdida medible |
-| `sunflower-qwen3.8-27b-q8_0.gguf` | Q8_0 | 28,6 GB | sin perdida medible |
-| `sunflower-qwen3.8-27b-imatrix.gguf` | importance matrix | 23 MB | no aplica |
-
 ## Arquitectura y entrenamiento
 
-La model card describe la arquitectura como Qwen3.8, un modelo de atencion hibrida. No se detallan en la informacion disponible el numero de capas, la dimension del modelo, el mecanismo exacto de atencion hibrida ni la composicion del dataset de entrenamiento del modelo base. Tampoco se indica si hubo fases de RLHF, DPO u otro alineamiento.
+El modelo base es Qwen3.8, que el autor describe como un modelo hibrido de atencion. La ficha GGUF no detalla la composicion interna de capas ni el numero de tokens de entrenamiento, por lo que esos datos no estan disponibles en la informacion proporcionada. Si se indica que el modelo conserva del base el seguimiento de instrucciones, el razonamiento con pensamiento adaptativo (el modelo decide por prompt cuanto pensar) y el uso de herramientas, y que el codificador de vision no se incluye en esta version.
 
-Lo que si se documenta es el proceso de cuantizacion: los pesos se convirtieron con llama.cpp (commit `c873d17`, diciembre de 2026) y las variantes Q4_K_M y Q6_K emplean una importance matrix calculada sobre 540.000 tokens de datos propios de Sunbird en formato de chat, que incluyen traducciones e instrucciones en sus lenguas africanas, trazas de razonamiento y llamadas a herramientas. La perplejidad se midio sobre 2.148 frases de test de SALT-68 en todos sus idiomas, con una referencia bf16 de 24,99 y un margen de ±0,39: Q4_K_M obtiene 25,30, mientras que Q6_K y Q8_0 obtienen 24,97, es decir, sin perdida medible frente a bf16.
-
-El modelo base incluye un encoder de vision que no se ha incluido en esta distribucion GGUF, que es exclusivamente de texto. La plantilla de chat va embebida en los ficheros GGUF.
+Las cuantizaciones se generaron con llama.cpp (commit `c873d17`, diciembre de 2026). Q4_K_M y Q6_K usan una matriz de importancia calculada sobre aproximadamente 570.000 tokens de datos held-out del propio Sunflower en formato chat, que incluyen traducciones e instrucciones en sus lenguas africanas, trazas de razonamiento y llamadas a herramientas. La perplejidad se midio sobre 2.148 frases held-out del conjunto de test SALT-68 en todas sus lenguas: referencia bf16 de 24,99; Q4_K_M 25,30; Q6_K 24,97; Q8_0 24,97 (margen de ±0,39).
 
 ## Capacidades
 
-- Generacion de texto conversacional en formato chat, con plantilla embebida en el GGUF.
-- Traduccion entre ingles, frances y un amplio conjunto de lenguas africanas y ugandesas (mas de 60 idiomas).
-- Modo de razonamiento ("thinking") controlable: el modelo decide por prompt cuanto pensar, y puede desactivarse con `--reasoning-budget 0` para tareas como traduccion.
-- Llamadas a herramientas (tool calls), segun la descripcion del dataset de calibracion de la importance matrix.
-- Instrucciones y conversaciones multi-turno.
-- Generacion con decodificacion greedy recomendada para traduccion y temperatura alrededor de 0,7 para generacion abierta.
-- Sin capacidades de vision, audio ni multimodalidad en esta distribucion GGUF.
+- Traduccion entre ingles y 67 lenguas africanas, mas frances. El autor la califica como la mejor en pesos abiertos para esta tarea.
+- Generacion de texto conversacional, con plantilla de chat embebida en los ficheros GGUF.
+- Seguimiento de instrucciones.
+- Razonamiento con pensamiento adaptativo: el modelo decide por prompt cuanto pensar; se recomienda desactivar el pensamiento para traduccion (misma calidad y mas rapido) y dejarlo activado para tareas de razonamiento.
+- Uso de herramientas (tool calling), segun indica el autor al describir los datos de la imatrix.
+- Capacidades multilingues limitadas al conjunto declarado de 69 idiomas.
+- No incluye vision ni audio.
 
 ## Casos de uso
 
-- Traduccion automatica de contenido hacia y desde lenguas africanas: el modelo cubre decenas de idiomas de Uganda y Africa subsahariana con un unico checkpoint; se usaria con thinking desactivado y decodificacion greedy para maximizar velocidad sin perder calidad, segun la propia model card.
-- Localizacion de documentacion y productos: traduccion de manuales, interfaces y textos legales a idiomas como luganda, suajili, zulú o yoruba, aprovechando la licencia Apache 2.0 para uso comercial.
-- Atencion al ciudadano multilingue: despliegue con `llama-server` en modo compatible con OpenAI para servir conversaciones en lenguas locales en administraciones publicas u ONG.
-- Procesamiento de contenido en redes sociales y medios: clasificacion, resumen y respuesta en idiomas africanos de baja representacion, donde los modelos generalistas rinden peor.
-- Asistentes con razonamiento para tareas de analisis: dejando el modo thinking activado, el modelo puede resolver problemas de varios pasos y emitir trazas de razonamiento.
-- Integracion en pipelines con tool calling: el modelo puede invocar funciones en flujos automatizados (por ejemplo, consultas a bases de datos o APIs) gracias a su entrenamiento en llamadas a herramientas.
-- Ejecucion en entornos con recursos limitados: con Q4_K_M (16,7 GB) se puede servir en una sola GPU de 24 GB o en CPU con llama.cpp, lo que facilita prototipos y despliegues en paises con infraestructura modesta.
+- Traduccion automatica hacia lenguas africanas: con decodificacion greedy y pensamiento desactivado (`--temp 0 --reasoning-budget 0`), el modelo traduce frases del ingles a 29 lenguas con calidad buena (chrF medio de 50 o superior en SALT-68) y a 20 lenguas con calidad moderada (chrF entre 35 y 50).
+- Localizacion de contenidos para mercados africanos: traduccion de documentacion, interfaces y material educativo a idiomas como zulu, suajili, xhosa, hausa o yoruba, con la ventaja de una licencia Apache 2.0 sin restricciones de uso comercial.
+- Servicio de traduccion autoalojado: con `llama-server` y la API compatible con OpenAI, se puede desplegar un endpoint de traduccion en infraestructura propia, por ejemplo con `-c 16384` y `--jinja` para el formato de chat.
+- Asistentes conversacionales en lenguas africanas: el modelo mantiene conversacion multi-turno gracias a la plantilla de chat embebida, adecuado para atencion al usuario en comunidades linguisticas con poca cobertura de modelos comerciales.
+- Tareas de razonamiento y uso de herramientas: con el pensamiento activado, el modelo conserva las capacidades del base para instrucciones complejas y llamadas a funciones, aunque el autor advierte que es mas debil que el modelo de 27B completo en comprension, matematicas y uso de herramientas la variante de 9B, no esta.
+- Procesamiento de texto en entornos con recursos limitados: la cuantizacion Q4_K_M (16,7 GB) permite ejecutar el modelo en una GPU de consumo con 24 GB o en memoria de sistema, a cambio de un aumento de perplejidad del 1,3 %.
+- Evaluacion e investigacion en PLN africano: el modelo y sus cuantizaciones sirven como linea base reproducible para experimentos de traduccion y comprension en las 67 lenguas cubiertas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada es la perplejidad en SALT-68:
+No se han publicado resultados de benchmarks en la informacion disponible, salvo las metricas de traduccion y perplejidad del autor:
 
-| Modelo | Perplejidad SALT-68 (2.148 frases) |
+| Metrica | Resultado |
 |---|---|
-| bf16 (referencia) | 24,99 |
-| Q4_K_M | 25,30 |
-| Q6_K | 24,97 |
-| Q8_0 | 24,97 |
+| Traduccion SALT-68, chrF medio, 29 lenguas | 50 o superior (calidad buena) |
+| Traduccion SALT-68, chrF medio, 20 lenguas | entre 35 y 50 (calidad moderada) |
+| Traduccion SALT-68, chrF medio, 18 lenguas | por debajo de 35 (calidad basica) |
+| Perplejidad bf16 (referencia) | 24,99 |
+| Perplejidad Q4_K_M | 25,30 (+1,3 %) |
+| Perplejidad Q6_K | 24,97 (sin perdida medible) |
+| Perplejidad Q8_0 | 24,97 (sin perdida medible) |
 
-Margen de medida: ±0,39.
+El autor afirma que el modelo base esta a la altura de Gemini 3.1 Pro al traducir hacia lenguas africanas, pero no se aportan cifras comparativas en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 17-18 GB con Q4_K_M, 22-23 GB con Q6_K y 29-30 GB con Q8_0, incluyendo overhead de contexto.
-- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 (24 GB) para Q4_K_M y Q6_K; Q8_0 requiere GPUs de 32 GB o mas o reparto entre varias.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y similares con Q4_K_M o Q6_K; Q4_K_M tambien puede ejecutarse en CPU con llama.cpp, aunque con mayor latencia.
-- Opciones de despliegue: llama.cpp (llama-cli, llama-server con `--jinja`), y runtimes compatibles con GGUF que incluyan una build reciente de llama.cpp; el modelo es compatible con endpoints estilo OpenAI.
-- Latencia y throughput: no disponibles en la informacion proporcionada.
-- Nota importante: la arquitectura Qwen3.8 hibrida requiere una build reciente de llama.cpp; builds antiguas y runtimes que las empaquetan fallaran al cargar los ficheros.
+- VRAM estimada para inferencia: aproximadamente 16,7 GB para Q4_K_M, 22,1 GB para Q6_K y 28,6 GB para Q8_0 (tamanos de fichero; el uso real de memoria es algo mayor por el contexto y las estructuras de ejecucion).
+- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano, Q4_K_M cabe en GPUs de consumo con 24 GB (por ejemplo, RTX 4090) y Q8_0 requiere GPUs de 32 GB o superiores, o bien descarga parcial a CPU con `-ngl`.
+- Cabe en GPU de consumo: si, Q4_K_M en tarjetas de 24 GB; Q6_K y Q8_0 requieren GPUs profesionales o inferencia mixta GPU/CPU.
+- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server` con API compatible con OpenAI y `--jinja`), y runtimes compatibles con GGUF. Se necesita una version reciente de llama.cpp porque la arquitectura Qwen3.8 hibrida falla al cargar en versiones antiguas.
+- Latencia y throughput estimados: no disponible.
+- Nota practica del autor: usar `-ngl 99` para descargar todas las capas en GPU; para traduccion, decodificacion greedy y pensamiento desactivado; para generacion abierta, temperatura alrededor de 0,7.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento comparativos en la informacion proporcionada. Como referencia estructural:
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Sunflower-Qwen3.8-27B-GGUF | 26,9B | no disponible | Traduccion a 67 lenguas africanas | Apache 2.0 | GGUF en Hugging Face |
+| Sunflower-Qwen3.5-9B-GGUF | no disponible (9B por nombre) | no disponible | Traduccion a lenguas africanas | Apache 2.0 | GGUF en Hugging Face |
+| Sunflower-Qwen3.8-27B (base) | 26,9B | no disponible | Traduccion y capacidades generales, con vision | Apache 2.0 | safetensors en Hugging Face |
+| Gemini 3.1 Pro | no disponible | no disponible | Modelo propietario general | propietaria | API de Google |
 
-| Modelo | Parametros | Contexto | Licencia | Formato |
-|---|---|---|---|---|
-| Sunflower-Qwen3.8-27B-GGUF | 26,9B | no disponible | Apache 2.0 | GGUF |
-| Sunflower-Qwen3.8-27B (base) | 26,9B | no disponible | Apache 2.0 | safetensors |
-| Alternativas de 27B generalistas | no disponible | no disponible | no disponible | no disponible |
-
-No hay en la informacion disponible modelos comparables documentados con los que establecer una comparativa cuantitativa.
+El autor indica que la variante de 9B esta a aproximadamente un punto de diferencia en traduccion respecto al modelo de 27B, pero es mas debil en comprension, matematicas y uso de herramientas. El modelo de 27B en precision completa incluye codificador de vision, que esta version GGUF no incluye.
 
 ## Limitaciones y advertencias
 
-- Solo texto: el encoder de vision del modelo base no esta incluido; no se puede usar para tareas multimodales con estos ficheros.
-- La model card remite a la del modelo base para evaluaciones, limitaciones y guia de uso completa; esta ficha GGUF no las reproduce.
-- Requiere una build reciente de llama.cpp por la arquitectura Qwen3.8 hibrida; versiones antiguas fallan al cargar.
-- Riesgo de alucinacion y sesgos: no documentados en la informacion disponible, pero aplicables a cualquier modelo de lenguaje; conviene validacion humana en traduccion de contenido sensible.
-- La cobertura de idiomas es amplia pero desigual: los idiomas con menos datos de entrenamiento pueden tener calidad inferior; no se publican metricas por idioma.
-- El modo thinking debe desactivarse para traduccion segun la recomendacion del autor; dejarlo activo incrementa la latencia sin mejora de calidad en esa tarea.
-- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las obligaciones de la licencia en productos derivados.
+- Calidad de traduccion desigual: 18 de las 67 lenguas africanas estan en nivel basico (chrF por debajo de 35), incluidas alur, kakwa, dagbani, karamojong, berber, ma'di, fulani, dinka, kalenjin y kanuri. El autor recomienda que un hablante nativo revise la salida en esas lenguas antes de confiar en ella.
+- Solo texto: no incluye el codificador de vision del modelo base.
+- Compatibilidad de runtime: la arquitectura Qwen3.8 hibrida requiere una version reciente de llama.cpp; versiones antiguas y runtimes que las empaquetan fallaran al cargar los ficheros.
+- Riesgo de alucinacion: no se aportan datos especificos; como modelo generativo de texto, aplica el riesgo habitual, agravado en lenguas con menos datos de entrenamiento.
+- Sesgos conocidos: no disponible.
+- Contexto: la longitud de contexto del modelo no se especifica en la ficha; el ejemplo de servidor usa 16.384 tokens.
+- Licencia: Apache 2.0, permite uso comercial sin restricciones adicionales conocidas.
+- La cuantizacion Q4_K_M introduce un aumento de perplejidad del 1,3 %; para maxima fidelidad se recomienda Q6_K o los pesos safetensors del repositorio principal.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/Sunbird/Sunflower-Qwen3.8-27B-GGUF
 - Modelo base: https://huggingface.co/Sunbird/Sunflower-Qwen3.8-27B
-- llama.cpp (runtime requerido, build reciente): no se proporciona URL en la informacion disponible
-- El resto de resultados de la busqueda web corresponden a productos homonimos sin relacion (Mozilla Sunbird, un plugin de Discord y el articulo de Wikipedia sobre el ave sunbird) y no se incluyen como enlaces relevantes.
+- Variante de 9B en GGUF: https://huggingface.co/Sunbird/Sunflower-Qwen3.5-9B-GGUF
+- Los resultados de busqueda web no aportan enlaces relevantes al modelo: las coincidencias se refieren a Mozilla Sunbird (calendario) y a Sunbird DCIM, productos sin relacion con este modelo.

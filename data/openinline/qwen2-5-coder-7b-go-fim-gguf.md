@@ -2,114 +2,127 @@
 
 ## Resumen
 
-OpenInline Go FIM 7B GGUF es la distribución cuantizada en formato GGUF de un ajuste fino (LoRA ya fusionado) sobre Qwen2.5-Coder-7B, especializado en autocompletado de código Go en modo fill-in-the-middle (FIM). Lo desarrolla OpenInline, un proyecto orientado a completado inline local para editores como VS Code, y se publica bajo licencia Apache 2.0. El modelo predice una inserción corta de Go a partir del texto que rodea al cursor, usando las etiquetas FIM estándar (`fim_prefix`, `fim_suffix`, `fim_middle`).
+OpenInline Go FIM 7B GGUF es la distribucion cuantizada en formato GGUF del modelo OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16, un ajuste fino (LoRA ya fusionado) del modelo base Qwen2.5-Coder-7B especializado en generacion de codigo Go en modo fill-in-the-middle (FIM). El modelo predice una insercion corta de Go a partir del texto que rodea al cursor, lo que lo convierte en un motor de autocompletado inline para editores como VS Code.
 
-La relevancia práctica está en que permite autocompletado de código sin salir de la máquina ni depender de servicios en la nube: el repositorio ofrece dos pesos GGUF (Q4_K_M de 4,68 GB y Q8_0 de 8,10 GB) que se ejecutan con llama.cpp o llama-server y se conectan al endpoint `/v1` de la extensión OpenInline. El modelo base tiene 7.615.616.512 parámetros (unos 7,6 B) y se distribuye con la versión v0.3.0.
+Lo desarrolla OpenInline, que publica el modelo junto a una extension de VS Code y un servidor local basado en llama.cpp, de modo que las peticiones de completado no salen de la maquina del usuario. La version v0.3.0 se distribuye en dos ficheros GGUF (Q4_K_M de 4,68 GB y Q8_0 de 8,10 GB) y se apoya en dos datasets: OpenInline/OpenInline-FIM y sumpterc/go-fix-sft.
 
-Conviene señalar que el ajuste está optimizado para inserciones breves en Go, no para generación general: la propia documentación advierte de que el adaptador v0.3.0 "adivinó" en las 72 pruebas de información ausente, por lo que las sugerencias deben verificarse contra el código circundante.
+Su relevancia radica en que ocupa un nicho muy concreto (autocompletado Go de baja latencia y ejecucion local) y publica metricas de evaluacion propias orientadas a la experiencia real en el editor (decisiones correctas, inserciones exactas, latencia de 250 ms), en lugar de benchmarks generalistas de generacion de codigo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivada de Qwen2.5-Coder-7B; detalles internos no disponibles) |
-| Parametros totales | 7.615.616.512 (~7,6 B) |
+| Arquitectura | Transformer decoder-only (base Qwen2.5-Coder-7B), ajuste LoRA fusionado para FIM |
+| Parametros totales | 7.615.616.512 (7,6B) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF Q4_K_M (4,68 GB) y Q8_0 (8,10 GB); también existen BF16, MLX-8bit y MLX-4bit en repositorios hermanos |
-| Idiomas soportados | No disponibles (especializado en código Go) |
+| Tipos de cuantizacion | GGUF Q4_K_M (4,68 GB) y Q8_0 (8,10 GB) |
+| Idiomas soportados | No disponible (orientado a codigo Go; el modelo base es multilingue) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (`OpenInline-Go-7B-FIM-Q4_K_M.gguf`, `OpenInline-Go-7B-FIM-Q8_0.gguf`) |
+| Formato de pesos | GGUF (2 ficheros); tambien existen BF16, MLX-8bit, MLX-4bit y LoRA en repos separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen2.5-Coder-7B, un transformer decoder-only de unos 7,6 B de parámetros, sobre el que se ha aplicado un ajuste fino tipo LoRA especializado en fill-in-the-middle para Go. El adaptador está fusionado en los pesos publicados, de modo que los GGUF son autocontenidos y no requieren cargar el LoRA por separado. El prompt esperado usa las etiquetas FIM (`fim_prefix`, `fim_suffix`, `fim_middle`) y el modelo devuelve la inserción correspondiente al hueco del cursor.
+El modelo parte de Qwen2.5-Coder-7B, un transformer decoder-only de 7,6B parametros, y se ajusta mediante LoRA para la tarea de fill-in-the-middle en Go: dado un prefijo y un sufijo alrededor de un cursor, el modelo genera el fragmento intermedio. El adaptador LoRA esta fusionado en los pesos publicados. El prompt utiliza tokens especiales de FIM (prefijo, sufijo y middle), tal como se muestra en el ejemplo de la model card.
 
-Los datasets de entrenamiento declarados en la model card son `OpenInline/OpenInline-FIM` y `sumpterc/go-fix-sft`. No se han publicado datos sobre número de tokens, composición exacta del dataset, ni sobre si hubo etapas de RLHF o DPO. La documentación menciona una versión v0.3.0 y compara resultados frente a v0.2.0 y frente al modelo base sin adaptar, con evaluaciones en llama.cpp (600 prompts de desarrollo, decodificación greedy, límite de 128 tokens) y en MLX 8-bit (2.096 casos de Go puntuados).
+El entrenamiento se realizo sobre los datasets OpenInline/OpenInline-FIM y sumpterc/go-fix-sft (correccion de codigo Go). No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion exacta del dataset ni si hubo fases de RLHF o DPO. La evaluacion del autor se centra en tareas de editor: huecos naturales, identificadores, ediciones y hechos soportados, ademas de la metrica propia OpenInline Quality Score (OQS) y su variante con latencia OQS-250.
 
 ## Capacidades
 
-- Autocompletado de código Go en modo fill-in-the-middle a partir del contexto anterior y posterior al cursor.
-- Predicción de inserciones cortas (identificadores, operandos, condiciones, expresiones) en huecos de código.
-- Sugerencias de edición puntuales sobre código existente (la métrica "Edits" evalúa cambios sobre fragmentos).
-- Integración con la extensión OpenInline para VS Code mediante servidor local llama-server en el endpoint `/v1` con plantilla `qwen`.
-- Funcionamiento completamente local y offline (ejemplo oficial con `--offline --no-conversation`).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de razonamiento extendido.
+- Generacion de codigo Go en modo fill-in-the-middle: inserta fragmentos cortos entre prefijo y sufijo.
+- Autocompletado inline de baja latencia orientado a editores (objetivo de 250 ms en OQS-250).
+- Edicion de codigo existente en Go (correccion de fragmentos, cubierto por el dataset go-fix-sft).
+- Generacion de texto conversacional segun el pipeline declarado (text-generation), aunque el ajuste esta orientado a FIM.
+- Uso con plantilla de chat `qwen` en llama-server para integracion con el cliente de VS Code de OpenInline.
+- No se documentan capacidades de tool calling, agentes, vision ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Autocompletado inline en VS Code: el modelo se conecta al servidor llama-server local y sugiere inserciones en archivos Go según el contexto del cursor, manteniendo el código en la máquina sin servicios en la nube.
-- Asistencia en funciones Go incompletas: dado un esqueleto con un hueco (por ejemplo, tras `return a +`), el modelo propone la expresión que falta (en el ejemplo oficial, `' b'`), útil para completar firmas, condiciones y operandos.
-- Edición asistida de código existente: la métrica de "Edits" indica que el modelo puede proponer cambios puntuales sobre fragmentos ya escritos, aplicable a refactorizaciones pequeñas supervisadas por el desarrollador.
-- Entornos con requisitos de privacidad: al ejecutarse con llama.cpp de forma offline, encaja en equipos donde el código no puede salir de la red corporativa.
-- Prototipado y formación: desarrolladores que aprenden Go pueden recibir sugerencias locales con modelos de 4,68 GB (Q4_K_M) en portátiles con recursos moderados.
-- Integración en pipelines de revisión: como generador de inserciones verificables, puede alimentar comprobaciones automáticas que validen que la sugerencia compila antes de aplicarla (la documentación recomienda verificar identificadores, operandos y condiciones).
+- Autocompletado inline en VS Code: el modelo se sirve con llama-server y se conecta al endpoint `/v1` con la plantilla `qwen`; la extension OpenInline envia prefijo y sufijo y muestra la insercion sugerida que se acepta con Tab.
+- Asistencia offline en entornos restringidos: al ejecutarse con llama.cpp en local, las peticiones de completado no abandonan la maquina, lo que encaja en entornos con requisitos de confidencialidad de codigo.
+- Relleno de huecos en funciones Go: dado un esqueleto con un `return a +` incompleto, el modelo genera la expresion intermedia (el ejemplo de la model card produce `' b'`).
+- Correccion de fragmentos de Go: el dataset de SFT `go-fix-sft` apunta a reparar codigo existente; util en tareas de arreglo acotado dentro de un fichero.
+- Integracion en pipelines de desarrollo con modelos locales: cualquier editor o herramienta que hable el protocolo compatible con OpenAI puede consumir el servidor llama.cpp, sin suscripcion ni servicio en la nube.
+- Evaluacion comparativa de cuantizaciones para despliegue: el autor publica checks comparativos Q4_K_M frente a Q8_0 sobre 600 prompts de desarrollo, utiles para elegir el equilibrio memoria/precision en una maquina concreta.
 
 ## Benchmarks y rendimiento
 
-La model card no publica benchmarks estándar (MMLU, HumanEval, GSM8K). Sí incluye evaluaciones propias del proyecto:
+El autor publica comparativas internas sobre prompts de desarrollo con decodificacion greedy y limite de 128 tokens, ejecutadas en llama.cpp. No son benchmarks estandar (MMLU, HumanEval, GSM8K).
 
-**Comparativa de builds GGUF v0.2.0 vs v0.3.0** (600 prompts de desarrollo, greedy, 128 tokens):
+Checks de la cuantizacion Q8_0 (v0.3.0 frente a v0.2.0):
 
-| Check | Q8_0 v0.2.0 | Q8_0 v0.3.0 | Cambio | Q4_K_M v0.2.0 | Q4_K_M v0.3.0 | Cambio |
-|---|---:|---:|---:|---:|---:|---:|
-| Natural gaps | 89/200 | 93/200 | +4 | 95/200 | 93/200 | −2 |
-| Identifiers | 84/96 | 88/96 | +4 | 86/96 | 86/96 | 0 |
-| Edits | 30/42 | 28/42 | −2 | 28/42 | 27/42 | −1 |
-| Supported facts | 53/144 | 52/144 | −1 | 54/144 | 50/144 | −4 |
-| Unwanted offers (menor es mejor) | 0/21 | 1/21 | +1 | 0/21 | 1/21 | +1 |
+| Check | v0.2.0 | v0.3.0 | Cambio |
+|---|---:|---:|---:|
+| Huecos naturales | 89 / 200 | 93 / 200 | +4 |
+| Identificadores | 84 / 96 | 88 / 96 | +4 |
+| Ediciones | 30 / 42 | 28 / 42 | -2 |
+| Hechos soportados | 53 / 144 | 52 / 144 | -1 |
+| Ofertas no deseadas (menor es mejor) | 0 / 21 | 1 / 21 | +1 |
 
-En las 507 peticiones soportadas, Q4_K_M recuperó 280 inserciones exactas frente a 288 de v0.2.0 y 270 del base 4-bit sin adaptar. En las 144 peticiones con evidencia, el base sin adaptar obtuvo 64 frente a 50 de este build.
+Checks de la cuantizacion Q4_K_M (v0.3.0 frente a v0.2.0):
 
-**OpenInline Quality Score (OQS) en MLX 8-bit** (2.096 casos de Go; OQS-250 exige decisión correcta en menos de 250 ms):
+| Check | v0.2.0 | v0.3.0 | Cambio |
+|---|---:|---:|---:|
+| Huecos naturales | 95 / 200 | 93 / 200 | -2 |
+| Identificadores | 86 / 96 | 86 / 96 | 0 |
+| Ediciones | 28 / 42 | 27 / 42 | -1 |
+| Hechos soportados | 54 / 144 | 50 / 144 | -4 |
+| Ofertas no deseadas (menor es mejor) | 0 / 21 | 1 / 21 | +1 |
+
+Sobre las mismas 507 peticiones soportadas, Q4_K_M recupero 280 inserciones exactas, frente a 288 de v0.2.0 y 270 del modelo base 4-bit sin adaptar. En las 144 peticiones de evidencia, el modelo base sin adaptar obtuvo 64 frente a 50 de este build.
+
+Comparativa en MLX 8-bit sobre 2.096 casos Go puntuados (OQS, mayor es mejor):
 
 | Modelo | OQS | OQS-250 |
 |---|---:|---:|
-| Qwen2.5-Coder Base | 55.6 | 33.9 |
-| Go v0.2.0 | 57.7 | 37.6 |
-| Go v0.3.0 | 57.8 | 36.9 |
+| Qwen2.5-Coder Base | 55,6 | 33,9 |
+| Go v0.2.0 | 57,7 | 37,6 |
+| Go v0.3.0 | 57,8 | 36,9 |
 
-La propia documentación concluye que no hay un ganador claro entre v0.2.0 y v0.3.0: v0.3.0 gana 0,09 puntos OQS y pierde 0,70 en OQS-250, con intervalos de confianza del 95 % que incluyen cero.
+El autor senala que no hay ganador claro entre v0.2.0 y v0.3.0: v0.3.0 gana 0,09 puntos de OQS y pierde 0,70 de OQS-250, con intervalos de confianza del 95 % que incluyen el cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 5-6 GB con Q4_K_M (4,68 GB de pesos más overhead de contexto y runtime) y 9-10 GB con Q8_0 (8,10 GB de pesos más overhead).
-- GPU recomendadas: cualquier GPU con al menos 6-8 GB de VRAM para Q4_K_M (por ejemplo, RTX 3060 12 GB, RTX 4070, RTX 4090) y 10-12 GB para Q8_0; en servidores, A100 o H100 con holgura sobrada.
-- Cabe en GPU de consumo: sí, Q4_K_M en tarjetas de 8 GB o más y Q8_0 en tarjetas de 12 GB o más.
-- Opciones de despliegue: llama.cpp (`llama-completion`, `llama-server`), extensión OpenInline para VS Code conectada al endpoint `/v1` con plantilla `qwen`; también hay builds MLX-8bit y MLX-4bit para Apple Silicon.
-- Latencia y throughput: no se publican cifras absolutas; la métrica OQS-250 evalúa la proporción de decisiones completadas en menos de 250 ms (36,9-37,6 sobre 100 para las versiones Go en MLX 8-bit).
+- VRAM estimada: aproximadamente 4,7 GB para Q4_K_M y 8,1 GB para Q8_0 solo en pesos; hay que sumar el espacio de contexto KV cache.
+- GPU consumer: ambos ficheros caben en GPUs de 8 GB (Q4_K_M con margen, Q8_0 muy justo) y con holgura en 12-16 GB o superiores (RTX 3060 12 GB, RTX 4070, RTX 4090).
+- GPU de datacenter: A100, H100 y similares no son necesarias para un modelo de 7,6B; su uso queda sobredimensionado salvo para servir muchas peticiones concurrentes.
+- Despliegue: llama.cpp (`llama-completion` para pruebas, `llama-server` con endpoint `/v1` para integracion); tambien hay variantes MLX-8bit y MLX-4bit para Apple Silicon en repos separados.
+- Latencia: el autor reporta OQS-250, que penaliza las decisiones que no se completan en 250 ms, con valores de 36,9 a 37,6 sobre 100 en la comparativa MLX 8-bit. No se publica throughput en tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especialidad | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| OpenInline Go FIM 7B GGUF | ~7,6 B | No disponible | FIM en Go (ajuste LoRA fusionado) | Apache 2.0 | GGUF Q4_K_M/Q8_0 en Hugging Face |
-| Qwen2.5-Coder-7B (base) | ~7,6 B | No disponible en esta ficha | Código general multilingüe | Apache 2.0 (según proyecto Qwen) | Múltiples formatos en Hugging Face |
-| OpenInline Go FIM 7B BF16/MLX | ~7,6 B | No disponible | Igual que este, en otros formatos | Apache 2.0 | Repositorios hermanos (BF16, MLX-8bit, MLX-4bit) |
+| OpenInline Go FIM 7B GGUF (este) | 7,6B | No disponible | FIM especifico para Go | Apache 2.0 | GGUF, BF16, MLX, LoRA |
+| Qwen2.5-Coder-7B (base) | 7,6B | No disponible | Generacion de codigo general | Apache 2.0 | Multiples formatos en Hugging Face |
+| Qwen2.5-Coder Base 4-bit (referencia del autor) | 7,6B | No disponible | Generacion de codigo general cuantizada | Apache 2.0 | No disponible en detalle |
 
-En la evaluación OQS del proyecto, el modelo base Qwen2.5-Coder obtiene 55,6 frente a 57,8 de la versión Go v0.3.0; en las 144 peticiones con evidencia, el base sin adaptar puntúa mejor (64 frente a 50), por lo que el ajuste no mejora uniformemente al base.
+En la evaluacion del autor, el ajuste Go v0.3.0 mejora al base en OQS (57,8 frente a 55,6) y en OQS-250 (36,9 frente a 33,9), pero el base sin adaptar supera al ajuste en las 144 peticiones de evidencia (64 frente a 50 inserciones exactas). No se dispone de comparativas con otros modelos FIM de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El adaptador v0.3.0 "adivinó" en las 72 pruebas de información ausente: no debe confiarse en sugerencias cuando falte contexto, y hay que verificar identificadores, operandos y condiciones contra el código circundante.
-- Una sugerencia puede cambiar el comportamiento del programa aunque compile correctamente.
-- Q4_K_M pierde precisión frente a Q8_0: en la comparativa con v0.2.0 perdió dos coincidencias naturales y cuatro hechos soportados; se recomienda Q8_0 si la memoria lo permite.
-- Ambos builds nuevos (v0.3.0) generaron más "ofertas no deseadas" (sugerencias sobre código completo) que v0.2.0: 1/21 frente a 0/21.
-- El modelo está especializado en Go y en inserciones cortas; no se documentan capacidades multilingües ni de conversación general.
-- No hay datos publicados sobre sesgos, alucinación en sentido amplio ni longitud de contexto soportada.
-- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen2.5-Coder en su propia licencia.
+- Alucinacion en contextos incompletos: el autor advierte que el adaptador v0.3.0 acerto a adivinar en los 72 prompts de informacion ausente; hay que verificar identificadores, operandos y condiciones contra el codigo circundante, porque una sugerencia puede cambiar el comportamiento aunque compile.
+- Preferencia por Q8_0: el autor recomienda Q8_0 si la memoria lo permite; Q4_K_M perdio dos coincidencias naturales y cuatro hechos soportados en la comparativa frente a v0.2.0.
+- Regresion en recuperacion de evidencia: en las 144 peticiones de evidencia, el modelo ajustado (50) rinde por debajo del base sin adaptar (64); para ese tipo de consulta puede convenir usar el base.
+- Ofertas no deseadas: ambos builds de v0.3.0 emitieron una sugerencia sobre codigo completo en 1 de 21 casos, frente a 0 en v0.2.0.
+- Sin ganador claro entre releases: las diferencias OQS y OQS-250 entre v0.2.0 y v0.3.0 no son estadisticamente significativas segun el autor.
+- Especializacion estrecha: el ajuste esta orientado a Go y a FIM; no hay datos de rendimiento en otros lenguajes ni en tareas generales de chat.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base Qwen2.5-Coder-7B y de los datasets empleados.
+- Contexto maximo no documentado en la informacion disponible.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF
+- Repo GGUF: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF
+- Modelo base BF16: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16
+- Adaptador LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA
+- Variante MLX 8-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-8bit
+- Variante MLX 4-bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit
 - Checksums: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-GGUF/blob/main/SHA256SUMS
-- Modelo base (BF16): https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-BF16/tree/v0.3.0
-- LoRA: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-LoRA/tree/v0.3.0
-- MLX-8bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-8bit/tree/v0.3.0
-- MLX-4bit: https://huggingface.co/OpenInline/Qwen2.5-Coder-7B-Go-FIM-MLX-4bit/tree/v0.3.0
-- Documentación: https://docs.openinline.dev/
-- Guía de proveedor llama.cpp: https://docs.openinline.dev/providers/llama-cpp/
-- Primeros pasos: https://docs.openinline.dev/getting-started/
+- Documentacion: https://docs.openinline.dev/
+- Guia de proveedor llama.cpp: https://docs.openinline.dev/providers/llama-cpp/
+- Guia de inicio: https://docs.openinline.dev/getting-started/
 - Repositorio GitHub: https://github.com/OpenInline/OpenInline
-- Documento de evaluación OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
-- Extensión VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Extension VS Code: https://marketplace.visualstudio.com/items?itemName=nick-rose-gh.openinline
+- Metrica OQS: https://github.com/OpenInline/training/blob/773b9c1f09379879b29e418204706fb2be6daf05/docs/evaluation/oqs.md
+- Dataset OpenInline-FIM: https://huggingface.co/datasets/OpenInline/OpenInline-FIM
+- Dataset go-fix-sft: https://huggingface.co/datasets/sumpterc/go-fix-sft

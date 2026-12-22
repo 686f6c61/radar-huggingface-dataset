@@ -1,0 +1,73 @@
+{
+  "schema": 2,
+  "id": "kihahu/qwen3-4b-en-kik-mt",
+  "slug": "kihahu-qwen3-4b-en-kik-mt",
+  "author": "kihahu",
+  "url": "https://huggingface.co/kihahu/qwen3-4b-en-kik-mt",
+  "created_at": "2026-12-21T11:40:15.000Z",
+  "updated_at": "2026-12-21T11:41:18.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": "peft",
+  "languages": [
+    "en",
+    "ki"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "translation",
+    "machine-translation",
+    "kikuyu",
+    "gikuyu",
+    "african-languages",
+    "kenya",
+    "qwen3",
+    "lora",
+    "en",
+    "ki",
+    "dataset:MCAA1-MSU/anv_data_ke",
+    "dataset:KnoxDevelopers/english_kikuyu_sentence_pair_dataset",
+    "base_model:Qwen/Qwen3-4B",
+    "base_model:adapter:Qwen/Qwen3-4B",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 16,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 539973171,
+  "storage_human": "540 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "English to Kikuyu Translation",
+      "dataset": "Held-Out Kikuyu Test Split (300 rows, zero train overlap)",
+      "metric": "SacreBLEU",
+      "value": 12.43
+    },
+    {
+      "task": "English to Kikuyu Translation",
+      "dataset": "Held-Out Kikuyu Test Split (300 rows, zero train overlap)",
+      "metric": "chrF++ (word_order=2)",
+      "value": 38.74
+    }
+  ],
+  "sources": []
+}

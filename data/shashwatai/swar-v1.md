@@ -2,95 +2,115 @@
 
 ## Resumen
 
-Swar-V1 es un modelo de normalización de texto derivado de Qwen3.5-0.8B, desarrollado por el usuario shashwatai y publicado en Hugging Face bajo licencia Apache 2.0. Su propósito específico es convertir texto en *Hinglish* romanizado (hindi escrito con alfabeto latino) a texto en escritura mixta: las palabras hindi/urdu se transcriben a devanagari correcto mientras que los términos ingleses, acrónimos y palabras técnicas se mantienen en su grafía latina exacta. Está diseñado como paso previo a pipelines de texto-a-voz (TTS) como Kokoro-82M, donde una escritura mixta limpia mejora la pronunciación.
+Swar-V1 es un normalizador de texto Hinglish (hindi escrito con alfabeto latino) a script mixto, afinado a partir de Qwen/Qwen3.5-0.8B mediante LoRA all-linear y GRPO, y empaquetado junto con el modelo acústico Kokoro-82M en un estudio de voz local. Resuelve un problema concreto de los sistemas TTS para hindi e inglés: el texto Hinglish crudo contiene mezclas de alfabetos, homógrafos ambiguos y préstamos del inglés que degradan la síntesis, y el normalizador convierte esa entrada en una representación limpia en devanagari y latín que Kokoro puede pronunciar correctamente.
 
-El modelo parte de la arquitectura híbrida Gated DeltaNet de Qwen3.5-0.8B, con aproximadamente 752 millones de parámetros. Se ha afinado en dos fases: primero con LoRA all-linear (SFT) sobre unos 20.400 pares Hinglish–escritura mixta, y después con RLVR mediante GRPO para optimizar pureza de escritura, preservación de palabras inglesas y desambiguación de homógrafos. Es relevante porque aborda un problema muy concreto y poco cubierto: la normalización fiable de texto mixto hindi-inglés para síntesis de voz en contextos indios.
+El modelo tiene 752.393.024 parámetros (aproximadamente 0,75B), se distribuye bajo licencia Apache-2.0 y soporta hindi e inglés. Su relevancia actual radica en que demuestra que un modelo pequeño (sub-1B) puede actuar como componente de preprocesado especializado en una pipeline TTS, con mejoras medibles de inteligibilidad (CER del 24,64 % al 11,94 % en la evaluación del autor) frente a enviar el texto crudo al sintetizador, y con despliegue local vía GGUF y Ollama.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida Gated DeltaNet (Qwen3.5) |
-| Parámetros totales | 752.393.024 (~752M) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Transformer decoder-only (Qwen3.5 text), afinado con LoRA all-linear + GRPO |
+| Parametros totales | 752.393.024 |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | GGUF (q8_0 incluido en el repo); safetensors en fp16 |
-| Idiomas soportados | hi, en (entrada en Hinglish romanizado) |
-| Licencia | Apache 2.0 |
+| Tipos de cuantizacion | GGUF Q8_0 (~850 MB) y Q4_K_M (~500 MB); pesos completos en safetensors |
+| Idiomas soportados | hi, en (y Hinglish como registro mixto) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | safetensors, GGUF |
 
 ## Arquitectura y entrenamiento
 
-Swar-V1 hereda la arquitectura híbrida Gated DeltaNet de Qwen3.5-0.8B, que combina mecanismos de atención lineal con capas de tipo FFN. El entrenamiento se realizó en dos etapas sobre un conjunto de datos curado de aproximadamente 20,4k pares Hinglish → escritura mixta (unos 19,6k de entrenamiento, 500 de validación y 300 de test no visto, incluyendo 80 casos de homógrafos).
+Swar-V1 parte de Qwen/Qwen3.5-0.8B, un transformer decoder-only de 0,75B parámetros, y se afina con LoRA all-linear seguido de GRPO (Group Relative Policy Optimization). El objetivo de entrenamiento es la normalización de texto Hinglish a script mixto: conversión de préstamos del inglés, resolución de homógrafos (`main`, `pass`, etc.), normalización de puntuación y nukta, y pureza de script sin mezcla intra-palabra. La model card documenta una ablación sobre 300 frases no vistas que compara el modelo base, el modelo solo con SFT y el modelo con SFT + GRPO.
 
-La primera etapa consistió en un ajuste supervisado (SFT) con LoRA all-linear (r=64, alpha=128) que cubre las capas Gated DeltaNet, atención y FFN, usando enmascaramiento de pérdida solo en la parte de completado. La segunda etapa aplicó RLVR mediante GRPO con una recompensa verificable en Python que premia la pureza de escritura (sin mezcla intra-palabra), la preservación exacta de palabras inglesas y la desambiguación de homógrafos como *main* o *pass*. El autor reporta 0 regresiones en el conjunto de test reservado tras la etapa de RL.
+El sistema completo no es solo el normalizador: el estudio local integra el normalizador con Kokoro-82M (hexgrad/Kokoro-82M, Apache-2.0), el modelo acústico que genera el audio. La pipeline admite dos modos de G2P (single-G2P y dual-G2P) y voces curadas para Hinglish/hindi (`hf_alpha`, `hf_beta`, `hm_omega`, `hm_psi`) e inglés (`af_heart`, `am_michael`).
 
 ## Capacidades
 
-- Normalización de texto Hinglish romanizado a escritura mixta devanagari/latina.
-- Preservación exacta de palabras inglesas, términos técnicos y acrónimos en grafía latina.
-- Desambiguación de homógrafos (por ejemplo, distinguir usos de *main*, *pass*).
-- Generación de texto condicionada por prompt de sistema (formato chat).
-- Salida limpia apta para pipelines TTS (puntuación y nukta normalizados).
-- Soporte de inferencia en CPU mediante GGUF y Ollama.
-- No dispone de tool calling, visión, audio ni modo de razonamiento extendido (el autor recomienda `enable_thinking=False`).
+- Normalización de texto Hinglish a script mixto (devanagari + latín) para TTS.
+- Resolución de homógrafos y normalización de puntuación y nukta.
+- Pureza de script: 100 % sin mezcla intra-palabra según la evaluación del autor.
+- Generación de texto en hindi e inglés (heredada del modelo base Qwen3.5-0.8B).
+- Integración con Kokoro-82M para síntesis de voz local en Hinglish, hindi e inglés.
+- Despliegue local vía GGUF y Ollama, con Modelfile incluido.
+- Soporte de dos modos de G2P (single y dual) en la pipeline TTS.
+- No se documenta soporte explícito de tool calling, agentes o visión en la información disponible.
 
 ## Casos de uso
 
-- Preprocesado para TTS en hindi/inglés: el modelo convierte entradas Hinglish como "Bhai mera wifi disconnect ho gaya" en escritura mixta correcta antes de pasarla a un sintetizador como Kokoro-82M, mejorando la pronunciación de palabras hindi sin perder los términos ingleses.
-- Atención al cliente por voz en India: normalizar las transcripciones de entrada (procedentes de ASR que suele devolver Hinglish romanizado) antes de generar la respuesta hablada, manteniendo nombres de producto y siglas en su forma original.
-- Subtitulado y doblaje automático: preparar guiones con mezcla hindi-inglés para locución sintética con pronunciación coherente de ambos idiomas.
-- Asistentes conversacionales multilingües: integrar el modelo como módulo de normalización entre el ASR y el TTS en asistentes que operan en contextos urbanos indios donde el habla mezcla hindi e inglés.
-- Generación de contenido educativo en hindi: convertir apuntes o transcripciones romanizadas a devanagari limpio para materiales de lectura o audio.
-- Normalización de datos para entrenamiento: limpiar corpus de conversaciones Hinglish antes de usarlos en el entrenamiento de otros modelos o para anonimizar y estandarizar datasets.
-- Despliegue en dispositivos de borde: al ser un modelo de 752M con versión GGUF q8_0, puede ejecutarse en CPU o en hardware modesto para normalización local sin depender de la nube.
+- Síntesis de voz local para asistentes en Hinglish: el normalizador convierte la entrada mixta en texto pronunciable y Kokoro-82M genera el audio sin depender de servicios en la nube, con un RTF de 0,031-0,033 según la evaluación del autor.
+- Atención al cliente en hindi/inglés: la pipeline puede leer respuestas generadas por un LLM en Hinglish con inteligibilidad mejorada (CER del 11,94 % frente al 24,64 % del texto crudo), reduciendo errores de pronunciación de préstamos del inglés.
+- Locución de contenidos educativos o informativos: normalización de homógrafos y puntuación para que la síntesis respete pausas y pronunciación correcta en frases con términos ingleses embebidos en hindi.
+- Integración en pipelines de accesibilidad: conversión de texto a voz en dispositivos con poca RAM mediante GGUF Q4_K_M (~500 MB) y Ollama, para lectores de pantalla o avisos hablados.
+- Prototipado de estudios de voz: el paquete incluye lanzadores para Windows, Mac y Linux que crean un entorno Python 3.12 aislado con `uv`, útil para evaluar voces y modos G2P sin configurar dependencias manualmente.
+- Evaluación reproducible de TTS: el repositorio incluye 30 frases de test, script de reproducción y métricas (CER, WER, UTMOS, PESQ, RTF) para comparar configuraciones locales frente a gTTS y Edge-TTS.
+- Preprocesado para otros TTS: el normalizador puede usarse como etapa independiente antes de cualquier sintetizador que consuma hindi/inglés, no solo Kokoro.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor sobre 300 frases no vistas (N = 300):
+Evaluación end-to-end sobre 30 frases Hinglish no vistas (ASR: whisper-large-v3-turbo; UTMOS como proxy de naturalidad; SQUIM PESQ; RTF):
 
-| Métrica | Base (Qwen3.5-0.8B) | SFT Only | Swar-V1 (SFT + GRPO) |
+| Sistema | Tipo | CER | WER | Eng Recall | UTMOS | PESQ | RTF |
+|---|---|---:|---:|---:|---:|---:|---:|
+| Raw Hinglish -> Kokoro-82M | Local | 24,64 % | 66,76 % | 50,0 % | 4,38 | 3,88 | 0,043 |
+| Swar-V1 -> Kokoro-82M (Single-G2P) | Local | 11,94 % | 31,55 % | 54,2 % | 4,40 | 3,94 | 0,031 |
+| Swar-V1 -> Kokoro-82M (Dual-G2P) | Local | 12,16 % | 31,83 % | 55,8 % | 4,40 | 3,92 | 0,033 |
+| Raw Hinglish -> Google gTTS | Cloud | 11,83 % | 33,24 % | 53,3 % | 4,24 | 3,80 | 0,077 |
+| Swar-V1 -> Google gTTS | Cloud | 10,44 % | 30,70 % | 58,3 % | 4,25 | 3,83 | 0,076 |
+| Raw Hinglish -> MS Edge-TTS | Cloud | 12,64 % | 36,62 % | 50,0 % | 3,80 | 3,68 | 0,285 |
+| Swar-V1 -> MS Edge-TTS | Cloud | 11,83 % | 34,08 % | 50,0 % | 3,78 | 3,68 | 0,265 |
+
+Ablación del normalizador sobre 300 frases no vistas:
+
+| Métrica | Base Qwen3.5-0.8B | SFT Only | Swar-V1 (SFT + GRPO) |
 |---|---:|---:|---:|
-| TTS Exact Match (puntuación/nukta normalizados) | — | 78,00% | 78,67% |
-| Strict Exact Match | 1,33% | 53,00% | 53,00% |
-| Word-Level Accuracy | 34,77% | 88,87% | 88,91% |
-| Homograph Exact Match (main/pass/etc.) | 2,50% | 46,25% | 50,00% |
-| Script Purity (sin mezcla intra-palabra) | 96,67% | 100,00% | 100,00% |
-
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| TTS Exact Match | — | 78,00 % | 78,67 % |
+| Strict Exact Match | 1,33 % | 53,00 % | 53,00 % |
+| Word-Level Accuracy | 34,77 % | 88,87 % | 88,91 % |
+| Homograph Exact Match | 2,50 % | 46,25 % | 50,00 % |
+| Script Purity | 96,67 % | 100,00 % | 100,00 % |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16: aproximadamente 1,5 GB para los pesos (752M parámetros) más overhead de activaciones y contexto.
-- VRAM estimada en GGUF q8_0: en torno a 0,8–1 GB, apto para CPU.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (RTX 3060, RTX 4060, RTX 4090); también funciona en CPU.
-- Cabe en GPU consumer sin problema por su tamaño reducido.
-- Opciones de despliegue: transformers (safetensors), llama.cpp/Ollama (GGUF q8_0 incluido), y potencialmente vLLM/TGI aunque no se documentan en la model card.
-- Latencia y throughput: no disponible.
+- VRAM estimada para el normalizador: inferior a 2 GB en fp16 (0,75B parámetros); aproximadamente 850 MB con GGUF Q8_0 y 500 MB con Q4_K_M.
+- El sistema completo requiere además Kokoro-82M (descargado en tiempo de ejecución), de tamaño reducido.
+- Cabe en GPU de consumo: cualquier GPU con 4 GB o más de VRAM puede ejecutar el normalizador; en CPU funciona con los GGUF indicados (Q8_0 recomendado para Metal en Mac y CPU en Windows/Linux, Q4_K_M para portátiles con poca RAM).
+- Opciones de despliegue: transformers, llama.cpp/GGUF y Ollama (Modelfile incluido: `ollama create swar-v1 -f Modelfile`).
+- Throughput: RTF de 0,031-0,033 en la pipeline local Swar-V1 + Kokoro-82M según la evaluación del autor (menor es mejor); no se detalla la GPU empleada en la medición.
+- Dependencias del sistema: `espeak-ng` para audio en hindi; el lanzador crea un entorno Python 3.12 aislado con `uv` (requerido por `kokoro>=0.9.4`).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Swar-V1 | ~752M | no disponible | Normalización Hinglish → escritura mixta para TTS | Apache 2.0 | Hugging Face (safetensors + GGUF) |
-| Qwen3.5-0.8B (base) | ~752M | no disponible | Modelo generalista de texto | Apache 2.0 | Hugging Face |
-| Kokoro-82M | ~82M | no disponible | TTS (consumidor del texto normalizado) | Apache 2.0 | Hugging Face |
+No se dispone de comparativas directas con otros normalizadores Hinglish en la información proporcionada. Como referencia del componente acústico y de los sistemas evaluados en la model card:
 
-No se dispone de otros modelos comparables directamente especializados en normalización Hinglish para TTS en la información proporcionada.
+| Sistema | Tipo | CER (Hinglish) | Licencia | Despliegue |
+|---|---|---:|---|---|
+| Swar-V1 + Kokoro-82M | Local | 11,94 % (Single-G2P) | Apache-2.0 | Local (transformers, GGUF, Ollama) |
+| Kokoro-82M sin normalizar | Local | 24,64 % | Apache-2.0 | Local |
+| Google gTTS | Cloud | 11,83 % (30,70 % con Swar-V1) | Servicio propietario | API en la nube |
+| MS Edge-TTS | Cloud | 12,64 % (34,08 % con Swar-V1) | Servicio propietario | API en la nube |
 
 ## Limitaciones y advertencias
 
-- Modelo muy especializado: fuera de la tarea de normalización Hinglish → escritura mixta su rendimiento puede degradarse respecto al modelo base.
-- Riesgo de alucinación en entradas ambiguas o fuera de dominio; el autor reporta un 53% de exact match estricto, lo que implica errores frecuentes a nivel de frase completa.
-- Limitado a hindi/inglés; no cubre otros idiomas indios ni variantes regionales.
-- La desambiguación de homógrafos alcanza el 50% de exact match, por lo que persisten errores en casos ambiguos.
-- Requiere un prompt de sistema específico para funcionar correctamente; sin él, la salida puede no seguir el formato esperado.
-- No se documenta la longitud de contexto soportada; entradas muy largas pueden truncarse o degradar la calidad.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con 0 descargas/0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
-- Recomendado usar `enable_thinking=False` en la generación; el modo de razonamiento no está optimizado para esta tarea.
+- UTMOS está entrenado en habla inglesa y solo sirve como proxy de naturalidad acústica; no es una medida específica de calidad en hindi.
+- El modelo está especializado en Hinglish/hindi/inglés; no se documenta rendimiento en otros idiomas.
+- La evaluación se limita a 30 frases (audio) y 300 frases (normalizador); el tamaño de muestra es reducido y procede del propio autor.
+- Riesgo de alucinación o normalización incorrecta en homógrafos no cubiertos: el Homograph Exact Match es del 50,00 %, lo que implica que la mitad de los casos de homógrafos no se resuelven exactamente.
+- Strict Exact Match del 53,00 %: casi la mitad de las salidas no coinciden carácter a carácter con la referencia estricta.
+- Licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las licencias de Kokoro-82M y de las dependencias (espeak-ng, kokoro) en producción.
+- La longitud de contexto del normalizador no está documentada; para entradas muy largas conviene trocear el texto.
+- El pipeline depende de `espeak-ng` instalado en el sistema para el audio en hindi; su ausencia provoca fallos de pronunciación.
+- Los lanzadores exigen Python 3.12 aislado vía `uv`; entornos con Python 3.13/3.14 del sistema no son compatibles directamente con `kokoro>=0.9.4`.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/shashwatai/Swar-V1
+- Modelo en Hugging Face: https://huggingface.co/shashwatai/Swar-V1
+- Informe de benchmarks: https://huggingface.co/shashwatai/Swar-V1/blob/main/benchmarks/BENCHMARK_REPORT.md
+- Frases de evaluación: https://huggingface.co/shashwatai/Swar-V1/blob/main/benchmarks/eval_30_sentences.json
+- Script de reproducción: https://huggingface.co/shashwatai/Swar-V1/blob/main/benchmarks/reproduce_benchmark.py
+- Dataset: https://huggingface.co/datasets/shashwatai/Swar-V1-Dataset
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Repositorio GGUF incluido en el propio repo: `gguf/swar-v1-q8_0.gguf` y `gguf/Modelfile`
+- Modelo acústico: https://huggingface.co/hexgrad/Kokoro-82M
+- Lanzador Windows: https://huggingface.co/shashwatai/Swar-V1/resolve/main/run_windows.bat
+- Lanzador Mac/Linux: https://huggingface.co/shashwatai/Swar-V1/resolve/main/run_mac_linux.sh
+- Pesos GGUF: `gguf/swar-v1-q8_0.gguf`, `gguf/swar-v1-q4_k_m.gguf` y `gguf/Modelfile` en el repositorio del modelo

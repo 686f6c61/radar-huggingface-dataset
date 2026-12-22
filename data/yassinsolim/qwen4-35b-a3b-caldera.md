@@ -2,52 +2,48 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Caldera es un repositorio de paquetes de modelo cuantizados en formato `.basalt` para el modelo base Qwen/Qwen4-35B-A3B, publicado por el usuario yassinsolim. Su proposito es ofrecer una implementacion autocontenida del modelo para GPUs AMD mediante ROCm/HIP, a traves del runtime Caldera, un port del proyecto Basalt originalmente orientado a CUDA. Los paquetes estan pensados para GPUs RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 con ROCm 7.x o superior.
+Qwen4-35B-A3B-Caldera es un paquete de cuantizacion del modelo Qwen4-35B-A3B de Qwen, distribuido en el formato propietario `.basalt` y adaptado para ejecutarse sobre GPUs AMD mediante Caldera, el port a ROCm/HIP de la libreria Basalt. El modelo base es un Mixture-of-Experts (MoE) de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token, segun se deduce de la nomenclatura A3B. El repositorio no contiene pesos en safetensors ni GGUF, sino tres ficheros `.basalt` autocontenidos que empaquetan pesos, tokenizador, plantilla de chat, torre de vision y drafters de decodificacion especulativa (MTP y DFlash 2).
 
-El modelo base es un transformer de tipo Mixture of Experts (MoE) con 35.000 millones de parametros totales y 3.000 millones activos por token, segun la nomenclatura `35B-A3B`. El repositorio incluye dos variantes cuantizadas: una en NVFP4 con expertos calibrados (34,4 GB) y otra en STQ a 3.000 bits por peso (28,5 GB), ambas con soporte de offload de expertos a RAM del sistema cuando la VRAM es insuficiente.
-
-La relevancia de este repositorio es acotada: no se trata de un modelo nuevo, sino de una adaptacion de despliegue para hardware AMD, con decodificacion especulativa integrada (drafters MTP y DFlash 2) y servidor compatible con la API de OpenAI. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y fue creado en diciembre de 2026.
+La relevancia de esta ficha radica en que cubre un nicho muy concreto: despliegue de un MoE grande en GPUs RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 (ROCm 7.x o superior) con offload automatico de expertos a RAM del sistema cuando la VRAM es insuficiente. Se ofrecen tres niveles de cuantizacion: NVFP4 (34,4 GB), MXFP8 (61,9 GB) y STQ a 3,000 bits por peso (28,5 GB), este ultimo disenado para tarjetas de 16 GB. La licencia del modelo base es Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), 256 expertos, top 8 activos |
-| Parametros totales | 35B |
-| Parametros activos | 3B |
-| Longitud de contexto | No disponible (el ejemplo de configuracion usa `max-context: 8192`) |
-| Tipos de cuantizacion | NVFP4 (expertos calibrados, dense/head en int8); STQ 3.000 bpw; KV cache en int8 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), con torre de vision y drafters especulativos MTP y DFlash 2 |
+| Parametros totales | 35.000 millones (segun nomenclatura 35B) |
+| Parametros activos | 3.000 millones (segun nomenclatura A3B) |
+| Longitud de contexto | No disponible en la informacion proporcionada (la configuracion de ejemplo usa max-context 8192) |
+| Tipos de cuantizacion | NVFP4 calibrado (expertos), MXFP8 (expertos) con Q8_0 en densas/head, STQ 3,000 bpw; KV cache en int8 |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | `.basalt` (paquete autocontenido con pesos, tokenizer, chat template, vision tower y drafters) |
+| Formato de pesos | `.basalt` (paquete autocontenido para Caldera/Basalt); no se distribuyen safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura del modelo base es un transformer de tipo Mixture of Experts con 256 expertos y activacion top-8, con 35B parametros totales y 3B activos por token. El repositorio no documenta datos de entrenamiento del modelo base: no se indica numero de tokens, composicion del dataset ni si hubo RLHF o DPO. Tampoco se detalla la arquitectura interna del vision tower incluido en el paquete.
+El modelo base Qwen4-35B-A3B es un Mixture-of-Experts con 256 expertos y enrutamiento top-8, segun se detalla en la descripcion de los ficheros NVFP4 y MXFP8. La arquitectura combina una torre de vision (incluida en el paquete `.basalt`) con el modelo de lenguaje, y anade dos mecanismos de decodificacion especulativa empaquetados en el mismo fichero: MTP (multi-token prediction) y DFlash 2, este ultimo procedente de RadixArk/Qwen4-35B-A3B-Dflash2 bajo Apache-2.0.
 
-La innovacion tecnica del repositorio reside en el formato de despliegue y en las optimizaciones de inferencia. Cada archivo `.basalt` empaqueta pesos, tokenizer, chat template, vision tower y dos drafters de decodificacion especulativa (MTP y DFlash 2) en un unico fichero. El runtime Caldera implementa offload automatico de expertos MoE a RAM del sistema cuando no caben en VRAM, lo que permite ejecutar el modelo en GPUs de 16-24 GB. La variante NVFP4 usa cuantizacion calibrada de expertos con dense y head en int8; la variante STQ usa cuantizacion a 3.000 bits por peso optimizada para tarjetas de 16 GB. El servidor expone un endpoint compatible con la API de OpenAI y soporta KV cache en int8.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada. Las cuantizaciones aplicadas son NVFP4 calibrado para expertos con densas y head en int8, MXFP8 para expertos con Q8_0 en densas y head, y STQ a 3,000 bits por peso. El runtime Caldera soporta offload de expertos MoE a RAM del sistema cuando no caben en VRAM, lo que permite ejecutar el modelo en GPUs de 16-24 GB.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, con parametro `reasoning_effort` en la API de chat (incluye el valor `none`).
-- Procesamiento de vision: el paquete incluye un vision tower, aunque no se detallan las capacidades concretas.
-- Decodificacion especulativa mediante drafters MTP y DFlash 2 integrados.
-- Servidor compatible con la API de OpenAI (`/v1/chat/completions`).
-- Soporte de MoE con offload de expertos a RAM del sistema.
-- Soporte de cuantizacion de KV cache en int8.
-- Tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto y razonamiento, con soporte de un parametro `reasoning_effort` en la API (valores como `none`) que sugiere modos de razonamiento configurables.
+- Capacidades de vision, ya que el paquete incluye la torre de vision del modelo base.
+- Decodificacion especulativa integrada mediante drafters MTP y DFlash 2, que aceleran la generacion sin necesidad de configuracion externa.
+- Servidor con API compatible con OpenAI (`/v1/chat/completions`), lo que facilita la integracion con clientes y frameworks existentes.
+- Soporte de plantilla de chat incluida en el paquete `.basalt`.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Despliegue de Qwen4-35B-A3B en GPUs AMD RDNA 2, 3, 3.5 o 4: el paquete `.basalt` y el runtime Caldera permiten ejecutar el modelo en hardware AMD con ROCm 7.x sin necesidad de portar manualmente los pesos ni el tokenizer.
-- Inferencia en tarjetas de 16 GB: la variante STQ 3.000 bpw con offload de expertos a RAM permite ejecutar un modelo MoE de 35B en GPUs consumer de 16 GB, a costa de latencia adicional por el acceso a memoria del sistema.
-- Servidor local compatible con OpenAI: el comando `basalt serve` expone un endpoint `/v1/chat/completions` que permite integrar el modelo con clientes y frameworks existentes que hablan el protocolo de OpenAI.
-- Aceleracion de la generacion mediante decodificacion especulativa: los drafters MTP y DFlash 2 incluidos en el paquete reducen el coste por token en generacion autoregresiva, util en cargas de chat interactivo.
-- Evaluacion y benchmarking en hardware AMD: el binario `basalt-bench` permite medir rendimiento del modelo en la GPU objetivo antes de desplegarlo en produccion.
-- Procesamiento multimodal con vision tower: el paquete incluye el vision tower, por lo que puede usarse en tareas que requieran entrada de imagen, aunque las capacidades concretas no estan documentadas.
-- Configuracion de contexto y KV cache: la configuracion del servidor permite fijar `max-context` y `kv: int8` para ajustar el uso de memoria a la VRAM disponible.
+- Despliegue local en GPUs AMD consumer: el fichero STQ de 28,5 GB con offload de expertos a RAM permite ejecutar un MoE de 35B en tarjetas RDNA 2/3/4 de 16 GB, un escenario inviable con pesos en precision completa.
+- Servidor de inferencia compatible con OpenAI: el binario `basalt serve` expone `/v1/chat/completions`, de modo que se puede sustituir un endpoint en la nube por uno local sin cambiar el codigo cliente.
+- Procesamiento de documentos con vision: al incluir la torre de vision, el modelo puede recibir imagenes y texto en la misma conversacion, util para extraccion de informacion de capturas o PDFs renderizados.
+- Evaluacion y benchmarking de cuantizaciones: el binario `basalt-bench` permite comparar NVFP4, MXFP8 y STQ sobre el mismo hardware para decidir el compromiso entre calidad y VRAM.
+- Razonamiento con esfuerzo configurable: el parametro `reasoning_effort` permite desactivar el razonamiento (`none`) para respuestas rapidas o activarlo para tareas que requieren pasos intermedios.
+- Experimentacion en investigacion sobre MoE y offload: el mecanismo de residencia de expertos en RAM del sistema es un caso de estudio practico para medir el impacto del offload en latencia y throughput.
+- Integracion en pipelines de generacion asistida: los drafters MTP y DFlash 2 incluidos en el paquete reducen la latencia de decodificacion, adecuado para aplicaciones interactivas.
 
 ## Benchmarks y rendimiento
 
@@ -55,40 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM para la variante NVFP4: 32 GB o mas para carga completa en GPU; 16-24 GB con offload de expertos a RAM.
-- VRAM para la variante STQ 3.000 bpw: 16 GB o mas, con offload de expertos a RAM.
-- GPUs soportadas: RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 con ROCm 7.x o superior.
-- GPU consumer: la variante STQ esta disenada para tarjetas de 16 GB; la NVFP4 puede ejecutarse en 16-24 GB con offload.
-- Opciones de despliegue: runtime Caldera (build con CMake y Ninja, `-DBASALT_MODELS=all`), servidor `basalt serve` con configuracion JSON, y binario `basalt-bench` para benchmarking.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM minima por fichero: 16 GB para STQ 3,000 bpw (con offload de expertos a RAM), 32 GB para NVFP4 en GPU completa (16-24 GB con offload), y 64-96 GB para MXFP8 en GPU completa.
+- GPUs soportadas: RDNA 2, RDNA 3, RDNA 3.5 y RDNA 4 con ROCm 7.x o superior. No se mencionan GPUs NVIDIA ni CDNA (MI series) en la informacion proporcionada.
+- Cabe en GPU consumer AMD de 16 GB (por ejemplo, RX 7600 XT, RX 7800 XT, RX 9060 XT) usando el fichero STQ con offload de expertos a RAM del sistema.
+- Opciones de despliegue: Caldera (`basalt serve` con configuracion JSON) y `basalt-bench` para benchmarking. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Hardware objetivo |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| yassinsolim/Qwen4-35B-A3B-Caldera | 35B totales / 3B activos | No disponible | Apache-2.0 | `.basalt` | AMD ROCm (RDNA 2-4) |
-| jesdga/Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | No disponible | Apache-2.0 | `.basalt` | CUDA (Basalt original) |
-| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | Apache-2.0 | No disponible | Multiplataforma |
+| Qwen4-35B-A3B-Caldera (NVFP4) | 35B totales / 3B activos | No disponible | `.basalt` | Apache-2.0 | Cuantizacion NVFP4 calibrada, drafters MTP y DFlash 2, solo ROCm/HIP |
+| Qwen4-35B-A3B-Caldera (MXFP8) | 35B totales / 3B activos | No disponible | `.basalt` | Apache-2.0 | Mayor fidelidad, 61,9 GB, requiere 64-96 GB de VRAM |
+| Qwen4-35B-A3B-Caldera (STQ 3,000 bpw) | 35B totales / 3B activos | No disponible | `.basalt` | Apache-2.0 | 28,5 GB, disenado para 16 GB con offload de expertos |
+| jesdga/Qwen4-35B-A3B-Basalt | 35B totales / 3B activos | No disponible | `.basalt` | Apache-2.0 | Version original de Basalt (sin port ROCm de Caldera) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | No disponible | Apache-2.0 | Modelo base sin cuantizar |
 
-La comparativa se limita a las variantes del mismo modelo base referenciadas en la model card: el original de Qwen, el paquete Basalt de jesdga orientado a CUDA y este port para AMD ROCm. No se dispone de datos de rendimiento comparativo entre ellas.
+No se dispone de datos de rendimiento para establecer comparaciones cuantitativas con alternativas de otros ecosistemas (por ejemplo, Llama o DeepSeek) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se documentan datos de entrenamiento del modelo base ni resultados de benchmarks, por lo que no hay evidencia publicada de su rendimiento.
-- La longitud de contexto real del modelo base no esta especificada; el ejemplo de configuracion usa 8192 tokens.
-- Los idiomas soportados no estan documentados.
-- El offload de expertos a RAM del sistema reduce el rendimiento respecto a la carga completa en GPU; la magnitud de la penalizacion no se indica.
-- El runtime Caldera requiere ROCm 7.x o superior y GPUs AMD RDNA 2 o posteriores; no es compatible con CUDA ni con GPUs AMD anteriores.
-- El formato `.basalt` es especifico del ecosistema Basalt/Caldera, por lo que no es directamente utilizable con vLLM, llama.cpp, Ollama o TGI.
-- La licencia Apache-2.0 permite uso comercial, pero el modelo base y los drafters de terceros (RadixArk) deben cumplir sus propias condiciones de atribucion.
-- No se dispone de informacion sobre sesgos conocidos ni sobre el riesgo de alucinacion del modelo base.
+- Dependencia exclusiva de ROCm/HIP y GPUs AMD RDNA 2 a RDNA 4: no hay soporte documentado para CUDA ni para GPUs CDNA (MI series).
+- El formato `.basalt` es propietario de Basalt/Caldera y no es compatible con vLLM, llama.cpp, Ollama ni TGI, lo que limita la portabilidad.
+- El offload de expertos a RAM del sistema reduce la VRAM necesaria pero degrada la latencia; no se publican cifras de throughput en la informacion disponible.
+- No se documentan sesgos conocidos, tasas de alucinacion ni idiomas soportados.
+- La cuantizacion NVFP4 calibrada y STQ a 3,000 bpw implican perdida de precision frente al modelo base; no se proporcionan evaluaciones de calidad tras la cuantizacion.
+- La licencia Apache-2.0 del modelo base permite uso comercial, pero el usuario debe verificar las condiciones de los componentes de terceros (DFlash 2 de RadixArk) y del runtime Caldera.
+- El repositorio ocupa 124,8 GB, por lo que la descarga completa requiere espacio en disco considerable; conviene descargar solo el fichero `.basalt` correspondiente al hardware objetivo.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/yassinsolim/Qwen4-35B-A3B-Caldera
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime Caldera (ROCm/HIP): https://github.com/yassinsolim/caldera
-- Proyecto Basalt original: https://github.com/jesdga95/basalt
-- Paquete Basalt de jesdga: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Hugging Face: https://huggingface.co/yassinsolim/Qwen4-35B-A3B-Caldera
+- Repositorio Caldera (ROCm/HIP): https://github.com/yassinsolim/caldera
+- Repositorio Basalt (original): https://github.com/jesdga95/basalt
+- Cuantizaciones Basalt de jesdga: https://huggingface.co/jesdga/Qwen4-35B-A3B-Basalt
+- Modelo base Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2

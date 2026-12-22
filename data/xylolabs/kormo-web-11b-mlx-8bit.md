@@ -2,94 +2,92 @@
 
 ## Resumen
 
-KORMo-Web-11B-MLX-8bit es una cuantizacion en 8 bits del modelo de lenguaje KORMo-Web-11B (10,76B parametros, decoder estilo Llama) publicada por Xylolabs en formato MLX para su uso con `mlx-lm`. El modelo original pertenece a KORMo-VL y esta orientado a generacion de texto conversacional en coreano e ingles. Esta version elimina el vision tower y el proyector de imagen del modelo base, por lo que solo conserva la torre de lenguaje.
+KORMo-Web-11B-MLX-8bit es una cuantizacion en 8 bits para MLX de los pesos de lenguaje (solo texto) del modelo multimodal KORMo-VL/KORMo-Web-11B, publicado por Xylolabs. El modelo base es un decodificador de arquitectura estilo Llama con 10,76 mil millones de parametros, orientado a tareas de vision-lenguaje, con soporte para coreano e ingles. Esta version concreta elimina la parte de vision y distribuye unicamente los pesos del modelo de lenguaje en formato MLX cuantizado a 8 bits, pensados para ejecutarse con la libreria `mlx-lm` en hardware Apple Silicon.
 
-La relevancia de esta ficha radica en que ofrece una alternativa cuantizada de alta fidelidad (KL de 0,000651 frente a BF16 en WikiText-2, con un 98,74 % de acuerdo top-1) para ejecutar el modelo en hardware Apple Silicon mediante MLX, con un tamano de repositorio de 11,4 GB. La licencia Apache 2.0 declarada en la model card original facilita su uso comercial, aunque conviene verificar las condiciones del modelo base.
+La relevancia de esta ficha radica en que ofrece una alternativa de despliegue local en equipos con chip de Apple (M1/M2/M3/M4) sin necesidad de GPUs NVIDIA, manteniendo una fidelidad muy alta respecto al modelo original en BF16: la divergencia KL en WikiText-2 es de 0,000651 y la coincidencia top-1 del 98,74 %. El repositorio ocupa 11,4 GB y se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y su integracion en aplicaciones de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Decoder estilo Llama (transformer) |
-| Parametros totales | 10,76B |
-| Parametros activos | No aplica (modelo denso) |
+| Arquitectura | Decodificador estilo Llama (transformer) |
+| Parametros totales | 10,76B (modelo base); pesos cuantizados a 8 bits en este repo |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 8-bit (MLX); existe tambien una variante 4-bit de Xylolabs |
+| Tipos de cuantizacion | MLX 8-bit (existe tambien una variante MLX 4-bit del mismo autor) |
 | Idiomas soportados | Coreano (ko), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | MLX safetensors (8-bit) |
+| Formato de pesos | Safetensors (MLX), 11,43 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un decoder transformer de estilo Llama con 10,76B parametros, segun indica la model card. Esta version concreta es una conversion de los pesos del modelo de lenguaje a MLX en 8 bits, realizada por Xylolabs, y excluye explicitamente el vision tower y el image projector del modelo KORMo-Web-11B original. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo base KORMo-VL/KORMo-Web-11B es un decodificador estilo Llama de 10,76B parametros, disenado originalmente como modelo image-text-to-text (vision-lenguaje). Esta version de Xylolabs extrae unicamente los pesos de lenguaje y los cuantiza a 8 bits en formato MLX para su uso con `mlx-lm`. La cuantizacion se ha evaluado frente al modelo en BF16 con tres conjuntos de referencia: WikiText-2, conversacion (Chat) y texto largo, obteniendo divergencias KL muy bajas (0,000651, 0,001227 y 0,000587 respectivamente) y coincidencias top-1 superiores al 98,7 % en los tres casos.
 
-La innovacion tecnica destacable de esta publicacion es la cuantizacion de alta fidelidad: frente a la referencia BF16, la version 8-bit presenta una divergencia KL de 0,000651 en WikiText-2 con un 98,740 % de acuerdo top-1, 0,001227 de KL en chat con un 98,804 % de top-1, y 0,000587 de KL en texto largo con un 98,900 % de top-1. La variante 4-bit del mismo autor reduce el tamano a 6,56 GB pero degrada notablemente la fidelidad (KL de 0,048 en WikiText-2 y 90,31 % de top-1).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO en el modelo base. Tampoco se documentan innovaciones tecnicas especificas como decodificacion especulativa o atencion lineal en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto conversacional en coreano e ingles.
-- Razonamiento y generacion de codigo: no hay evidencia especifica en la informacion disponible; se asume capacidad generica de un LLM de 10,76B, pero no esta documentada.
+- Generacion de texto en coreano e ingles.
+- Razonamiento y conversacion multi-turno (etiqueta de pipeline: conversational).
+- Capacidad de vision en el modelo base (image-text-to-text), aunque esta version MLX contiene solo los pesos de lenguaje, por lo que la funcionalidad multimodal no esta disponible en este repositorio.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
 - Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues limitadas a coreano e ingles segun los metadatos.
-- Capacidades de vision: no incluidas en esta conversion (el vision tower y el proyector fueron eliminados).
-- Modo thinking: no disponible en la informacion proporcionada.
+- Capacidades multilingues limitadas a coreano e ingles.
+- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en coreano e ingles: el modelo puede gestionar conversaciones multi-turno en ambos idiomas, aprovechando su naturaleza conversacional y su entrenamiento orientado a chat; la longitud de contexto no esta documentada, por lo que habria que validar el limite practico antes de desplegarlo.
-- Generacion de contenido en coreano: redaccion de textos, resumenes y respuestas en coreano con calidad cercana a BF16 gracias a la fidelidad de la cuantizacion 8-bit (98,74 % de acuerdo top-1).
-- Asistentes locales en Apple Silicon: al estar en formato MLX y pesar 11,43 GB, es adecuado para ejecutar un LLM de 10,76B en Macs con memoria unificada suficiente mediante `mlx-lm`, sin depender de GPUs dedicadas.
-- Prototipado de aplicaciones conversacionales: la API de `mlx_lm.generate` y `mlx_lm.chat` permite integrar el modelo rapidamente en scripts de prueba y demos locales.
-- Evaluacion de cuantizacion: util como referencia para comparar el impacto de 8-bit frente a 4-bit en tareas de chat y texto largo, dado que el autor publica metricas KL y top-1 frente a BF16.
-- Traduccion y asistencia bilingue coreano-ingles: el soporte declarado de ambos idiomas permite tareas de traduccion y reescritura entre ellos, aunque no hay benchmarks publicados que cuantifiquen esta capacidad.
+- Asistentes conversacionales en coreano e ingles: el modelo puede gestionar dialogos multi-turno gracias a su pipeline conversational y su entrenamiento bilingue, adecuado para atencion al cliente en mercados coreanos.
+- Generacion de texto local en Mac: al estar cuantizado en MLX 8-bit, permite ejecutar inferencia en Apple Silicon sin GPU dedicada, ideal para prototipado y desarrollo en portatiles.
+- Procesamiento de documentos en coreano: resumen y extraccion de informacion de textos largos, aprovechando la baja divergencia KL en la evaluacion de texto largo (0,000587).
+- Chatbots integrados en aplicaciones de escritorio macOS: mediante `mlx-lm` se puede integrar el modelo en apps nativas con latencia baja y sin dependencias de la nube.
+- Generacion de contenido editorial bilingue: redaccion y traduccion entre coreano e ingles en flujos de trabajo editoriales.
+- Investigacion en cuantizacion: el repositorio incluye benchmarks detallados (BENCHMARKS.md) que lo convierten en referencia para estudiar el impacto de la cuantizacion 8-bit frente a 4-bit en modelos de ~11B.
 
 ## Benchmarks y rendimiento
 
-La model card solo publica metricas de fidelidad de cuantizacion frente a BF16, no benchmarks de tareas (MMLU, HumanEval, GSM8K, etc.).
+Resultados de fidelidad frente al modelo en BF16 (proporcionados por el autor):
 
-| Metrica | Xylolabs MLX 8-bit | Xylolabs MLX 4-bit |
-|---|---:|---:|
-| Tamano | 11,43 GB | 6,56 GB |
-| WikiText-2 KL | 0,000651 | 0,048169 |
-| WikiText-2 top-1 | 98,740 % | 90,309 % |
-| Chat KL | 0,001227 | 0,101587 |
-| Chat top-1 | 98,804 % | 90,059 % |
-| Texto largo KL | 0,000587 | 0,037632 |
-| Texto largo top-1 | 98,900 % | 91,113 % |
+| Cuantizacion | Tamano | WikiText-2 KL | Top-1 | Chat KL | Top-1 | Texto largo KL | Top-1 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| MLX 8-bit (este repo) | 11,43 GB | 0,000651 | 98,740 % | 0,001227 | 98,804 % | 0,000587 | 98,900 % |
+| MLX 4-bit | 6,56 GB | 0,048169 | 90,309 % | 0,101587 | 90,059 % | 0,037632 | 91,113 % |
 
-No se han publicado resultados de benchmarks de tareas en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio ocupa 11,4 GB y la model card indica 11,43 GB para la variante 8-bit; se necesita memoria unificada o VRAM algo superior a esa cifra para cargar los pesos y mantener el contexto.
-- GPU recomendadas: al ser formato MLX, el entorno objetivo es Apple Silicon (chips M-series con memoria unificada de 16 GB o mas; 32 GB o mas para mayor comodidad con contexto largo). No esta pensado para GPUs NVIDIA/AMD en su formato actual.
-- Cabe en consumer GPU: si, en equipos Apple Silicon con memoria unificada suficiente; no en GPUs de consumo con 8-12 GB de VRAM salvo que se use la variante 4-bit (6,56 GB) o se convierta a otro formato.
-- Opciones de despliegue: `mlx-lm` (version 0.32.2 segun la model card) mediante `mlx_lm.generate` y `mlx_lm.chat`. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este formato.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM/RAM unificada estimada: aproximadamente 11,4 GB para los pesos en 8-bit, mas overhead de inferencia (se recomienda al menos 16 GB de memoria unificada en Apple Silicon).
+- GPU recomendadas: chips Apple Silicon (M1, M2, M3, M4 y variantes Pro/Max/Ultra) con al menos 16 GB de memoria unificada. No es compatible con GPUs NVIDIA en este formato (MLX es exclusivo de Apple).
+- Cabe en consumer GPU: si, en equipos Mac con 16 GB o mas de memoria unificada.
+- Opciones de despliegue: `mlx-lm` (version 0.32.2 o superior) mediante `mlx_lm.generate` y `mlx_lm.chat`. No aplica vLLM, llama.cpp, Ollama ni TGI para este formato concreto.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| KORMo-Web-11B-MLX-8bit | 10,76B | No disponible | KL 0,000651 vs BF16 (WikiText-2) | Apache 2.0 | MLX, 11,43 GB |
-| KORMo-Web-11B-MLX-4bit | 10,76B | No disponible | KL 0,048169 vs BF16 (WikiText-2) | Apache 2.0 | MLX, 6,56 GB |
-| KORMo-VL/KORMo-Web-11B (base) | 10,76B (LM) + vision tower | No disponible | Referencia BF16 | Apache 2.0 | Formato original, incluye vision |
+| KORMo-Web-11B-MLX-8bit (este) | 10,76B | No disponible | MLX 8-bit | Apache 2.0 | Hugging Face |
+| KORMo-Web-11B-MLX-4bit | 10,76B | No disponible | MLX 4-bit | Apache 2.0 | Hugging Face |
+| KORMo-VL/KORMo-Web-11B (base) | 10,76B | No disponible | BF16 | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de tareas para comparar con modelos de otros autores de tamano similar.
+No se dispone de datos de rendimiento de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados en la informacion proporcionada; al estar entrenado principalmente en coreano e ingles, puede presentar sesgos linguisticos y culturales propios de esos datos.
-- Riesgo de alucinacion: no evaluado en la model card; como todo LLM de 10,76B sin datos de alineacion documentados, existe riesgo en tareas factuales.
-- Limitaciones de contexto e idioma: la longitud de contexto no esta disponible; el soporte multilingue se limita a coreano e ingles.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia y condiciones del modelo base KORMo-VL/KORMo-Web-11B antes de produccion.
-- Caveats para produccion: esta version elimina el vision tower y el proyector, por lo que no admite entrada de imagenes; el formato MLX restringe el despliegue a entornos Apple Silicon con `mlx-lm`; la cuantizacion 8-bit introduce una pequena degradacion frente a BF16 (KL de 0,000651 en WikiText-2); no hay benchmarks de tareas publicados que validen su rendimiento en codigo, matematicas o razonamiento.
+- Esta version contiene solo los pesos de lenguaje: no incluye el codificador de vision del modelo base, por lo que no puede procesar imagenes pese a que el pipeline tag del repo indique image-text-to-text.
+- Solo soporta coreano e ingles; no hay evidencia de capacidades en castellano u otros idiomas.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; no se han publicado evaluaciones especificas de factualidad.
+- La longitud de contexto no esta documentada, lo que dificulta planificar aplicaciones que requieran ventanas largas.
+- Requiere hardware Apple Silicon y la libreria `mlx-lm`; no es desplegable en infraestructura NVIDIA ni en entornos Linux con GPU convencional.
+- Aunque la licencia es Apache 2.0, conviene verificar las condiciones del modelo base KORMo-VL/KORMo-Web-11B antes de uso comercial, ya que la informacion disponible no detalla restricciones adicionales del autor original.
+- Al ser una cuantizacion, existe una degradacion minima pero medible respecto al BF16 (KL de 0,000651 en WikiText-2).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/KORMo-Web-11B-MLX-8bit
 - Modelo base: https://huggingface.co/KORMo-VL/KORMo-Web-11B
 - Variante 4-bit: https://huggingface.co/Xylolabs/KORMo-Web-11B-MLX-4bit
-- MLX: https://github.com/ml-explore/mlx
-- Repositorio de Xylolabs (referenciado en la model card): https://github.com/XylolabsInc/tensix-bfp-gptq
+- Guia de ejecucion (Model Zoo): https://modelzoo.xylolabs.com/m/kormo-web-11b-mlx-8bit/
+- Repositorio mlx-lm: https://github.com/ml-explore/mlx-lm
+- Repositorio Xylolabs (assets): https://github.com/XylolabsInc/tensix-bfp-gptq

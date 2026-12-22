@@ -2,51 +2,50 @@
 
 ## Resumen
 
-Stanza-ur es el paquete de modelos linguisticos de Stanza para el urdu (codigo ISO `ur`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de texto crudo, desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades, y este repositorio contiene los pesos especificos para el urdu empaquetados para su uso con la libreria `stanza`.
+Stanza para urdu (ur) es el paquete de modelos de procesamiento del lenguaje natural de la Universidad de Stanford (Stanford NLP Group) para el analisis linguistico del urdu. No es un modelo generativo: es un pipeline de anotacion linguistica que cubre tokenizacion, analisis morfologico, etiquetado de partes de la oracion (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas (NER).
 
-El modelo se distribuye como un pipeline de token-classification que encadena varias tareas de procesamiento del lenguaje natural: segmentacion de oraciones y tokens, lematizacion, etiquetado de partes de la oracion (POS), analisis de dependencias y reconocimiento de entidades nombradas (NER). No es un modelo generativo ni un LLM: es un conjunto de modelos supervisados entrenados sobre corpus anotados para el urdu, con el objetivo de ofrecer un analisis linguistico preciso y eficiente.
+El paquete se distribuye a traves de la libreria Stanza y se publica en Hugging Face con la etiqueta `token-classification`, en la version 1.16.0 del repositorio. Su relevancia practica radica en que ofrece un pipeline linguistico completo y mantenido para un idioma con recursos limitados como el urdu, con licencia Apache 2.0 que permite uso comercial sin restricciones.
 
-La version empaquetada en este repositorio es la 1.16.0 (tag `v1.16.0`), publicada bajo licencia Apache 2.0 y con un tamano de repositorio de 3,5 GB. Es relevante para quien necesite procesar texto en urdu en pipelines de PLN clasico (extraccion de entidades, analisis morfosintactico, preprocesamiento para otros sistemas) sin depender de servicios propietarios.
+El repositorio ocupa 4,0 GB, lo que refleja que agrupa varios modelos neuronales (tokenizador, tagger, lematizador, parser de dependencias y NER) junto con los recursos lexicos necesarios, no un unico modelo de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, dependencias y NER basados en redes neuronales; detalles por componente no disponibles en la informacion proporcionada) |
-| Parametros totales | No disponible |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Urdu (`ur`) |
+| Arquitectura | no disponible (pipeline de modelos neuronales de Stanza; detalles por componente no especificados en la informacion proporcionada) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | urdu (ur) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Pesos de Stanza (`.pt`), cargados mediante la libreria `stanza`; no se distribuye en safetensors ni GGUF |
+| Formato de pesos | formato nativo de Stanza (repositorio de 4,0 GB; no se especifican safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-Stanza emplea una arquitectura de pipeline neuronal en la que cada tarea (tokenizacion, lematizacion, etiquetado POS, analisis de dependencias y NER) se resuelve con un modelo entrenado de forma supervisada sobre corpus anotados. El repositorio agrupa los pesos de todos los componentes necesarios para el urdu en un unico paquete versionado (v1.16.0), de modo que la libreria `stanza` puede descargarlos y encadenarlos automaticamente.
+La informacion proporcionada no detalla la arquitectura interna de los componentes del pipeline. Stanza es un conjunto de herramientas de analisis linguistico que, segun la model card, cubre desde texto bruto hasta analisis sintactico y reconocimiento de entidades. El paquete para urdu incluye los modelos correspondientes a las tareas del pipeline (tokenizacion, POS, lematizacion, dependencias y NER), empaquetados en un unico repositorio de 4,0 GB.
 
-La informacion proporcionada no detalla el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o ajuste fino preferencial. Tampoco se especifican innovaciones tecnicas concretas mas alla del propio diseno del pipeline de Stanza, descrito por sus autores como preciso y eficiente para el analisis linguistico multilingue.
+No se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del corpus, el uso de RLHF/DPO ni innovaciones tecnicas concretas. La model card indica que el repositorio se genera automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, con la version 1.16.0 etiquetada como `v1.16.0`.
 
 ## Capacidades
 
-- Segmentacion de oraciones y tokenizacion de texto en urdu.
-- Lematizacion y etiquetado de partes de la oracion (POS tagging).
-- Analisis de dependencias sintacticas (dependency parsing).
-- Reconocimiento de entidades nombradas (NER) mediante token-classification.
-- Procesamiento de texto crudo de extremo a extremo a traves del pipeline de Stanza.
-- Integracion con la libreria `stanza` y su API de Python.
-- Capacidades multilingues limitadas al urdu en este repositorio (Stanza cubre otros idiomas mediante paquetes separados).
-- No soporta generacion de texto, tool calling, agentes ni razonamiento multi-paso.
+- Tokenizacion de texto en urdu.
+- Etiquetado de partes de la oracion (POS tagging).
+- Analisis morfologico y lematizacion.
+- Analisis sintactico de dependencias (dependency parsing).
+- Reconocimiento de entidades nombradas (NER).
+- Procesamiento de texto bruto hasta analisis linguistico estructurado.
+- No es un modelo generativo: no produce texto libre ni soporta tool calling, agentes ni razonamiento multi-paso.
+- Capacidades multilingues: limitadas al urdu en este repositorio.
 
 ## Casos de uso
 
-- Extraccion de entidades en noticias en urdu: el componente NER identifica personas, organizaciones y lugares en articulos, util para sistemas de monitorizacion de medios o bases de conocimiento.
-- Preprocesamiento para busqueda y recuperacion: la tokenizacion y la lematizacion permiten normalizar texto en urdu antes de indexarlo en motores de busqueda o sistemas de recuperacion de informacion.
-- Analisis morfosintactico para investigacion linguistica: el etiquetado POS y el analisis de dependencias facilitan estudios de corpus sobre estructura gramatical del urdu.
-- Construccion de corpus anotados: el pipeline genera anotaciones automaticas (POS, dependencias, NER) que pueden revisarse y servir como base para entrenar otros modelos.
-- Enriquecimiento de datos para chatbots o asistentes en urdu: las entidades y la estructura sintactica extraidas pueden alimentar reglas de negocio o sistemas de compresion de contexto.
-- Moderacion y clasificacion de contenido: la identificacion de entidades y la normalizacion de texto ayudan a detectar menciones a personas u organizaciones en flujos de contenido en urdu.
-- Analisis de redes sociales: tokenizacion y NER sobre publicaciones en urdu para estudios de opinion o seguimiento de temas.
+- Analisis linguistico de corpus en urdu: el pipeline permite anotar grandes volumenes de texto con POS, lemas y dependencias para estudios linguisticos o construccion de corpus anotados.
+- Extraccion de entidades nombradas en documentos: el componente NER identifica personas, organizaciones y lugares en textos en urdu, util para indexacion y busqueda semantica.
+- Preprocesamiento para sistemas de recuperacion de informacion: la tokenizacion y lematizacion en urdu mejoran la normalizacion de consultas y documentos antes de indexarlos.
+- Analisis de sentimiento o clasificacion de texto en urdu: las etiquetas POS y los lemas sirven como caracteristicas para modelos posteriores de clasificacion.
+- Construccion de arboles de dependencias para traduccion automatica: el parser de dependencias aporta estructura sintactica util en pipelines de traduccion basados en reglas o en modelos secuencia-a-secuencia.
+- Investigacion en procesamiento de idiomas con pocos recursos: el paquete ofrece una linea base reproducible y mantenida para experimentos con urdu, con licencia permisiva.
 
 ## Benchmarks y rendimiento
 
@@ -54,34 +53,33 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible; al tratarse de un pipeline de modelos neuronales de Stanza (no un LLM), la huella en memoria es considerablemente menor que la de un modelo generativo del mismo tamano de repositorio, pero no se especifica una cifra concreta.
-- GPU recomendadas: no disponible en la informacion proporcionada; Stanza puede ejecutarse en CPU y, opcionalmente, en GPU para acelerar la inferencia.
-- Compatibilidad con GPU de consumo: probable en CPU y en GPU de consumo, aunque no se confirma con datos del autor.
-- Opciones de despliegue: libreria `stanza` (Python); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la informacion proporcionada. El repositorio ocupa 4,0 GB en disco, pero no se desglosa el tamano de cada componente ni su huella en memoria.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: libreria Stanza (Python), con carga desde Hugging Face mediante el identificador `stanfordnlp/stanza-ur`. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de pipeline.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+| Modelo | Tipo | Idiomas | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-ur | Urdu | Tokenizacion, POS, dependencias, NER | Apache 2.0 | Hugging Face (libreria stanza) |
-| spaCy (modelos para urdu) | Urdu | Tokenizacion, POS, dependencias, NER | MIT (libreria); modelos con licencias variables | GitHub / pip |
-| UDPipe (modelos UD para urdu) | Urdu | Tokenizacion, POS, dependencias | Modelos derivados de Universal Dependencies (licencias variables) | GitHub / LINDAT |
+| stanza-ur (este modelo) | Pipeline linguistico (token-classification) | urdu | Apache 2.0 | Hugging Face, libreria Stanza |
+| Otros paquetes de Stanza por idioma | Pipeline linguistico | otros idiomas | Apache 2.0 | Hugging Face, libreria Stanza |
+| Modelos NER especificos para urdu | Token classification | urdu | no disponible | no disponible en la informacion proporcionada |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada.
+No se dispone de datos de rendimiento comparativo con alternativas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo esta entrenado exclusivamente para urdu; no procesa otros idiomas.
-- Al ser un pipeline supervisado, su precision depende de la cobertura y calidad de los corpus de entrenamiento, no detallados en la informacion disponible.
-- No es un modelo generativo: no produce texto libre ni responde a instrucciones.
-- Riesgo de errores en dominios alejados de los datos de entrenamiento (texto informal, redes sociales, dominios tecnicos).
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los corpus subyacentes si se redistribuyen derivados.
-- El repositorio ocupa 3,5 GB, lo que implica un coste de almacenamiento y descarga considerable para su despliegue.
-- No se documentan sesgos especificos en la informacion proporcionada.
+- Sesgos conocidos: no disponibles en la informacion proporcionada; al tratarse de un modelo entrenado sobre corpus en urdu, puede heredar los sesgos de dichos datos.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero los etiquetados y el NER pueden producir errores en texto ruidoso o dominios alejados del entrenamiento.
+- Limitaciones de contexto o idioma: el modelo esta especializado exclusivamente en urdu; no cubre otros idiomas.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin restricciones copyleft.
+- Caveats para produccion: el repositorio pesa 4,0 GB, lo que implica costes de descarga y almacenamiento; la model card se genera automaticamente y no documenta detalles de arquitectura ni de evaluacion.
 
 ## Enlaces
 
-- [Hugging Face: stanfordnlp/stanza-ur](https://huggingface.co/stanfordnlp/stanza-ur)
-- [Sitio web de Stanza](https://stanfordnlp.github.io/stanza)
-- [Repositorio GitHub de Stanza](https://github.com/stanfordnlp/stanza)
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-ur
+- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

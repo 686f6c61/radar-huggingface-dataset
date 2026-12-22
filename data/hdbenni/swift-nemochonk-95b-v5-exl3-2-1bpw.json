@@ -1,0 +1,90 @@
+{
+  "schema": 2,
+  "id": "hdbenni/Swift-NemoChonk-95B-v5-EXL3-2.1bpw",
+  "slug": "hdbenni-swift-nemochonk-95b-v5-exl3-2-1bpw",
+  "author": "hdbenni",
+  "url": "https://huggingface.co/hdbenni/Swift-NemoChonk-95B-v5-EXL3-2.1bpw",
+  "created_at": "2026-12-21T22:16:22.000Z",
+  "updated_at": "2026-12-22T09:38:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "megaslot",
+  "languages": [
+    "en",
+    "de"
+  ],
+  "tags": [
+    "megaslot",
+    "safetensors",
+    "nemochonk",
+    "mistral5",
+    "moe",
+    "exl3",
+    "quantized",
+    "24gb-vram",
+    "rx-7900-xtx",
+    "speculative-decoding",
+    "fastmtp",
+    "long-context",
+    "256k",
+    "german",
+    "coding",
+    "tool-calling",
+    "text-generation",
+    "en",
+    "de",
+    "dataset:open-r1/OpenR1-Math-220k",
+    "dataset:nvidia/OpenCodeReasoning",
+    "dataset:nebius/SWE-rebench-openhands-trajectories",
+    "dataset:Team-ACE/ToolACE",
+    "dataset:nvidia/When2Call",
+    "dataset:nvidia/Nemotron-Terminal-Corpus",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 2,
+  "trending_score": 0,
+  "parameters": 12317605551,
+  "parameters_human": "12.32B",
+  "storage_bytes": 24645787664,
+  "storage_human": "24.6 GB",
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Long-Context Needle Retrieval (32K-128K, Single + 2-Hop + Version-Conflict)",
+      "dataset": "MegaSlot 30-Needle Long-Context Gate (32K/64K/128K)",
+      "metric": "Exact Recall (30/30)",
+      "value": 100
+    },
+    {
+      "task": "Ultra-Long-Context Needle Retrieval (200K-252K)",
+      "dataset": "MegaSlot 256K Ceiling Needle Gate (200K/252K)",
+      "metric": "Exact Recall (7/7)",
+      "value": 100
+    },
+    {
+      "task": "Tool Calling & Abstention Precision",
+      "dataset": "MegaSlot 60-Prompt Tool + Don't-Call Gate",
+      "metric": "Overall Pass (60/60, 30/30 Valid JSON + 30/30 Abstention)",
+      "value": 100
+    }
+  ],
+  "sources": []
+}

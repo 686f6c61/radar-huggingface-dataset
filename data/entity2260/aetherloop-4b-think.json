@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "entity2260/AetherLoop-4B-Think",
+  "slug": "entity2260-aetherloop-4b-think",
+  "author": "entity2260",
+  "url": "https://huggingface.co/entity2260/AetherLoop-4B-Think",
+  "created_at": "2026-12-22T14:31:43.000Z",
+  "updated_at": "2026-12-22T14:34:23.000Z",
+  "license": "gemma",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "gemma4",
+    "aetherloop",
+    "looped-transformer",
+    "reasoning",
+    "base_model:google/gemma-4-E4B-it",
+    "base_model:finetune:google/gemma-4-E4B-it",
+    "license:gemma",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7941100874,
+  "parameters_human": "7.94B",
+  "storage_bytes": 15945059002,
+  "storage_human": "15.9 GB",
+  "context_length": null,
+  "base_model": "google/gemma-4-E4B-it",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "How to Grow a Facebook Group Quickly For FREE - Social Think",
+      "url": "https://socialthink.io/blog/how-to-grow-a-facebook-group/",
+      "snippet": "Aug 24, 2024 · Facebook groups offer a unique opportunity to create a dedicated space for your target audience to connect, engage, …"
+    }
+  ]
+}

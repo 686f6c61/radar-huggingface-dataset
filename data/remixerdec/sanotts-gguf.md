@@ -2,100 +2,115 @@
 
 ## Resumen
 
-SanoTTS-GGUF es un repositorio de pesos cuantizados en formato GGUF de la familia de modelos text-to-speech sanoTTS, publicados originalmente por Ampixa y empaquetados por el usuario remixerdec. Contiene ocho voces Piperlite (seis en ingles, una en vietnamita, una en indonesio y dos en ruso) con tres niveles de cuantizacion cada una: Q2_K, Q4_0 y Q8_0. El modelo base declarado es ampixa/sanoTTS y los pesos completos registrados en los metadatos del Hub suman 1.458.304 parametros.
+SanoTTS-GGUF es la distribucion cuantizada en formato GGUF de la familia de modelos text-to-speech sanoTTS, publicada por el usuario remixerdec a partir del modelo base ampixa/sanoTTS. Incluye once voces: ocho voces Piperlite (amy, amy-small, hfc, kristin, vi, id, ru-irina-0p51m y ru-irina-1p57m) con cuantizaciones Q2_K, Q4_0 y Q8_0, y tres voces pequenas de sintesis armonica mas ruido (ru-irina-nano, en-hfc-26k y es-davefx-nano) con F32, Q8_0, Q4_0 y Q2_K.
 
-El objetivo del proyecto es la sintesis de voz local en dispositivos de borde con memoria muy limitada, incluidos microcontroladores como el ESP32-S3. Los ficheros cuantizados ocupan entre 0,24 MiB y 1,91 MiB, lo que permite ejecutar TTS completo en hardware sin GPU y con decenas o cientos de kilobytes de RAM. La inferencia se realiza mediante NanoVoice.cpp, un motor disenado especificamente para este caso de uso.
+El objetivo del proyecto es llevar la sintesis de voz a dispositivos de borde con memoria muy limitada, incluidos microcontroladores como el ESP32-S3. Los pesos van desde 31 KiB (en-hfc-26k Q2_K) hasta 1,91 MiB (hfc Q8_0), lo que permite ejecutar TTS completamente local sin GPU y con un consumo de memoria minimo. La inferencia se realiza mediante el motor NanoVoice.cpp, disenado especificamente para estos grafos GGUF.
 
-La relevancia actual radica en que demuestra que la sintesis neuronal de voz puede llevarse a microcontroladores mediante cuantizacion agresiva (hasta 2 bits por peso) y tablas de fonemas compactas (formato SNL2), algo poco comun en el ecosistema TTS. La licencia GPL-3.0 condiciona su uso en productos propietarios.
+La relevancia actual reside en la combinacion de tamano minimo, soporte multilingue (ingles, ruso, espanol, vietnamita e indonesio) y ejecucion en tiempo real o mas rapido que tiempo real en hardware de bajo coste. El modelo base declara 1.323.308 parametros en los metadatos del Hub, aunque el tamano real varia por voz.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Piperlite (familia sanoTTS); detalles internos no disponibles |
-| Parametros totales | 1.458.304 (metadatos del Hub, pesos completos); por voz entre 0,51M y 1,8M segun el paquete base |
+| Arquitectura | Red neuronal de sintesis de voz (familia sanoTTS); las voces nano y tiny usan grafos harmonic-plus-noise; las Piperlite usan el formato Piper |
+| Parametros totales | 1.323.308 (metadatos del Hub; varia por voz) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo de texto) |
-| Tipos de cuantizacion | Q2_K, Q4_0, Q8_0 |
-| Idiomas soportados | Ingles, ruso, vietnamita, indonesio (etiqueta de idioma del Hub: en) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | F32, Q8_0, Q4_0, Q2_K (Q2_K_alt en ru-irina-nano) |
+| Idiomas soportados | en, ru, es, vi, id |
 | Licencia | GPL-3.0 |
 | Formato de pesos | GGUF (libreria ggml) |
 
-Voces y tamanos de fichero:
-
-| Voz | Paquete base | Q2_K | Q4_0 | Q8_0 |
-|---|---|---|---|---|
-| amy | amy-en-1p46m | 0,64 MiB | 0,84 MiB | 1,52 MiB |
-| amy-small | amy-en-1p1m | 0,50 MiB | 0,63 MiB | 1,14 MiB |
-| hfc | hfc-en-1p8m | 0,73 MiB | 1,07 MiB | 1,91 MiB |
-| kristin | kristin-en-1p4m | 0,61 MiB | 0,80 MiB | 1,45 MiB |
-| vi | vi-vais1000-1p46m | 0,64 MiB | 0,93 MiB | 1,64 MiB |
-| id | id-newstts-1p46m | 0,64 MiB | 0,92 MiB | 1,63 MiB |
-| ru-irina-0p51m | ru-irina-0p51m | 0,24 MiB | 0,32 MiB | 0,56 MiB |
-| ru-irina-1p57m | ru-irina-1p57m | 0,64 MiB | 0,93 MiB | 1,64 MiB |
-
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que se trata de modelos Piperlite de la familia sanoTTS, orientados a sintesis de voz con un frontend de texto basado en fonemas Piper. Cada voz incluye un fichero `lexicon.snl`, una tabla de busqueda SNL2 que mapea palabras a identificadores de fonemas Piper necesarios para el frontend. Los lexicones se generaron con `tools/compile-sano-lexicon.py --format snl2` a partir de la configuracion de fonemas y el diccionario de Piper correspondientes; las voces en ingles reutilizan el lexicón generado para Amy porque comparten el inventario de fonemas.
+SanoTTS es una familia de modelos de sintesis de voz que combina dos enfoques segun la voz. Las voces Piperlite derivan del formato Piper y se distribuyen como grafos GGUF con cuantizacion Q2_K, Q4_0 y Q8_0. Las voces nano y tiny emplean grafos de sintesis armonica mas ruido (harmonic-plus-noise), con pesos que van desde 31 KiB a 440 KiB en F32.
 
-No se han publicado en la informacion disponible detalles sobre el numero de tokens o horas de audio de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se especifica si la arquitectura es un transformer, un modelo convolucional o una variante hibrida. La innovacion tecnica destacable es la cuantizacion GGUF hasta Q2_K sobre modelos de menos de 2 millones de parametros, junto con el motor NanoVoice.cpp disenado para dispositivos de borde.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card si documenta el proceso de cuantizacion y su impacto: se midio la distancia log-mel respecto al modelo F32 en cinco frases de validacion, con valores que van de 2,8 dB a 12,5 dB para Q4_0 y de 4,6 dB a 8,1 dB para Q2_K tras una mejora del esquema de cuantizacion. Tambien se reporta el error de tono (en cents RMS sobre tramas sonoras) y el cambio maximo en la duracion de fonemas para las voces nano y tiny.
+
+Cada voz incluye un fichero `lexicon.nvl` que mapea palabras a IDs de fonemas Piper, generado con `tools/compile-sano-lexicon.py --format snl2` y compactado sin perdidas con `tools/compile-ruleset.py`. El lexico espanol cubre las primeras 100.000 palabras de FrequencyWords 2018 (CC BY-SA 4.0).
 
 ## Capacidades
 
-- Sintesis de voz (text-to-speech) a partir de texto de entrada en ingles, ruso, vietnamita e indonesio.
-- Ocho voces distintas empaquetadas: amy, amy-small, hfc, kristin, vi, id, ru-irina-0p51m y ru-irina-1p57m.
-- Tres niveles de cuantizacion por voz para ajustar el equilibrio entre calidad y huella de memoria.
-- Ejecucion en CPU y en microcontroladores (ESP32-S3) mediante NanoVoice.cpp.
-- Frontend de texto basado en fonemas Piper con lexicones SNL2 incluidos.
-- No soporta tool calling, function calling ni razonamiento multi-paso: es un modelo TTS, no un LLM.
-- No dispone de modo de razonamiento ni de capacidades de vision o audio de entrada.
+- Sintesis de voz (text-to-speech) completamente local y offline.
+- Once voces distintas con nombres y paquetes base documentados.
+- Soporte multilingue: ingles, ruso, espanol, vietnamita e indonesio.
+- Ejecucion en CPU y en microcontroladores (ESP32-S3) mediante el motor NanoVoice.cpp.
+- Cuantizacion agresiva hasta Q2_K con perdida de calidad medida y documentada.
+- Incluye muestras de audio de referencia y muestras generadas por los modelos cuantizados.
+- No se documentan capacidades de tool calling, agentes, vision, audio de entrada ni modo de razonamiento.
 
 ## Casos de uso
 
-- Asistentes de voz en microcontroladores: el modelo Q4_0 de Amy ocupa 0,84 MiB y cabe en la memoria flash de un ESP32-S3, permitiendo generar frases cortas en aproximadamente cinco segundos sin conexion a red.
-- Dispositivos IoT con avisos hablados: con la voz ru-irina-0p51m en Q2_K (0,24 MiB) se pueden emitir alertas en ruso desde sensores o actuadores con recursos minimos.
-- Juguetes y dispositivos educativos: las voces amy y amy-small en cuantizacion Q4_0 ofrecen sintesis en ingles con menos de 1 MiB de almacenamiento, adecuada para hardware de bajo coste.
-- Sistemas de navegacion o domotica locales: la voz kristin o hfc en Q8_0 (1,45-1,91 MiB) proporciona mayor fidelidad para anuncios de ruta o estados del hogar en dispositivos sin GPU.
-- Prototipado de interfaces de voz sin nube: NanoVoice.cpp permite integrar TTS en aplicaciones de escritorio o embebidas sin depender de APIs externas, util en entornos con requisitos de privacidad.
-- Evaluacion comparativa de cuantizacion en TTS: el repositorio incluye muestras originales y generadas por cada cuantizacion, lo que facilita medir la perdida de calidad entre Q2_K, Q4_0 y Q8_0 antes de desplegar.
-- Localizacion de interfaces para mercados vietnamita e indonesio: las voces vi e id permiten anadir sintesis en esos idiomas a dispositivos de borde con menos de 2 MiB de pesos.
+- Asistentes de voz en microcontroladores: el modelo cabe en la memoria de un ESP32-S3 y sintetiza mas rapido que tiempo real con las voces Q4_0 tiny y nano (factor de tiempo real 0,32-0,33 y 0,45-0,63), lo que permite integrar avisos hablados en dispositivos IoT sin conexion.
+- Dispositivos de borde sin GPU: los pesos de 31 KiB a 1,91 MiB permiten ejecutar TTS en Raspberry Pi, routers o placas embebidas con CPU de baja potencia.
+- Sistemas de accesibilidad offline: lectura de texto en pantalla para usuarios con discapacidad visual en entornos sin red, usando las voces inglesas o espanolas.
+- Automatizacion industrial y domotica: mensajes de estado y alertas por voz en paneles de control locales, donde la latencia y la privacidad son criticas.
+- Juguetes y gadgets interactivos: sintesis de voz embebida en productos de consumo con presupuesto de memoria muy reducido, aprovechando las voces nano de decenas de KiB.
+- Prototipado de interfaces conversacionales: integracion en pipelines de CI/CD o pruebas automatizadas de sistemas de voz sin depender de servicios en la nube.
+- Aplicaciones multilingues de bajo recurso: cobertura de vietnamita e indonesio en escenarios donde no hay modelos TTS ligeros disponibles.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El unico dato de rendimiento mencionado es que, en un ESP32-S3, el modelo Amy cuantizado en Q4_0 tarda aproximadamente cinco segundos en pronunciar una frase corta.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card si incluye metricas especificas de calidad de cuantizacion:
+
+Distancia log-mel respecto al modelo F32 en cinco frases de validacion, en dB (menor es mejor):
+
+| Voz | Q4_0 | Q2_K antes | Q2_K ahora |
+|---|---|---|---|
+| amy | 7,5 | 15,9 | 6,1 |
+| amy-small | 6,5 | 14,7 | 6,1 |
+| hfc | 5,8 | 15,3 | 6,0 |
+| kristin | 3,9 | 8,3 | 4,6 |
+| vi | 8,7 | 15,2 | 5,6 |
+| id | 12,5 | 18,0 | 8,1 |
+| ru-irina-0p51m | 6,7 | 10,9 | 5,5 |
+| ru-irina-1p57m | 5,3 | 11,0 | 5,0 |
+| ru-irina-nano | 4,4 | n/a | 6,2 |
+| en-hfc-26k | 2,8 | n/a | 6,0 |
+| es-davefx-nano | 3,2 | n/a | 5,1 |
+
+Error de tono de las voces nano y tiny frente a F32 (cents RMS en tramas sonoras) y mayor cambio de duracion de fonemas:
+
+| Voz | Q8_0 | Q4_0 | Q2_K |
+|---|---|---|---|
+| ru-irina-nano | 4,0 / 4,4, duraciones exactas | 43 / 51 (max 173), ±2 tramas | 116 / 101 (max 353), ±1 trama |
+| en-hfc-26k | 5,7, duraciones exactas | 26 (max 73), exactas | 113 (max 288), ±1 trama |
+| es-davefx-nano | 7,4 / 6,3, duraciones exactas | 29 / 28 (max 82), ±2 tramas | 120 / 96 (max 353), ±2 tramas |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no aplica en el caso objetivo; los pesos ocupan entre 0,24 MiB y 1,91 MiB segun voz y cuantizacion, y la inferencia se ejecuta en CPU.
-- GPU recomendadas: no se requieren; el proyecto esta orientado a CPU y microcontroladores.
-- Compatibilidad con GPU de consumo: irrelevante por el tamano del modelo; cualquier CPU moderna puede ejecutarlo.
-- Opciones de despliegue: NanoVoice.cpp (motor oficial citado en la model card); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: aproximadamente cinco segundos por frase corta en ESP32-S3 con Amy Q4_0; no hay datos para otras plataformas.
+- VRAM estimada para inferencia: no aplica en la mayoria de casos; los pesos ocupan entre 31 KiB y 1,91 MiB, por lo que la inferencia es viable en RAM de sistema o incluso en memoria interna de microcontroladores.
+- GPU recomendadas: no se requieren GPU; el motor NanoVoice.cpp esta disenado para CPU y dispositivos de borde. Cualquier GPU moderna puede ejecutarlo, pero no aporta ventaja significativa.
+- Cabe en consumer GPU: si, en cualquier GPU, aunque el caso de uso objetivo es CPU y microcontroladores.
+- Opciones de despliegue: NanoVoice.cpp (motor oficial para estos grafos), con soporte para ESP32-S3 y otros dispositivos de borde. No se documenta soporte en vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: en ESP32-S3, las voces Q4_0 tiny y nano sintetizan mas rapido que tiempo real (factor de tiempo real 0,32-0,33 y 0,45-0,63). Las voces Piperlite mas grandes son mas lentas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia cualitativa, la familia Piper tambien ofrece TTS local en CPU, pero no se dispone de cifras verificables para establecer una comparativa numerica.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| SanoTTS-GGUF | 1,46M (total Hub); 0,51M-1,8M por voz | no disponible | GPL-3.0 | GGUF | Orientado a microcontroladores, 8 voces, 4 idiomas |
-| Piper (referencia) | no disponible | no disponible | no disponible | no disponible | TTS local en CPU; sin datos comparativos en la informacion disponible |
-| Alternativas adicionales | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SanoTTS-GGUF | 1,32 M (metadatos) | no disponible | en, ru, es, vi, id | GPL-3.0 | GGUF |
+| Piper (voces estandar) | no disponible | no disponible | multiples | MIT (segun proyecto Piper) | ONNX |
+| Coqui TTS | no disponible | no disponible | multiples | MPL-2.0 | varios |
+| Kokoro | no disponible | no disponible | varios | Apache-2.0 | ONNX/safetensors |
+
+No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada. La ventaja diferencial de SanoTTS-GGUF es su tamano extremadamente reducido y la ejecucion en microcontroladores, frente a alternativas como Piper o Kokoro que requieren mas memoria y no estan pensadas para ESP32.
 
 ## Limitaciones y advertencias
 
-- La licencia GPL-3.0 impone obligaciones de copyleft: integrar estos pesos en productos propietarios puede exigir liberar el codigo derivado; revisar con asesoria legal antes de uso comercial.
-- El campo `inference: false` en la model card indica que el repositorio no esta pensado para inferencia directa con las librerias estandar del Hub; requiere NanoVoice.cpp u otro motor compatible con GGUF.
-- La etiqueta de idioma del Hub solo declara `en`, aunque la model card lista en, ru, vi e id; conviene verificar el soporte real de cada voz.
-- Los modelos Q2_K pueden degradar notablemente la calidad de la voz; las muestras de audio incluidas permiten evaluar la perdida antes de desplegar.
-- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de robustez; el riesgo de artefactos o pronunciaciones incorrectas en texto fuera de dominio es desconocido.
-- El rendimiento medido (cinco segundos por frase corta en ESP32-S3) limita su uso a mensajes breves en ese hardware.
-- No se especifican requisitos minimos de RAM ni de pila de ejecucion para NanoVoice.cpp.
+- Licencia GPL-3.0: impone obligaciones de copyleft; el uso comercial en productos propietarios requiere revision legal, ya que puede obligar a liberar el codigo derivado.
+- Riesgo de alucinacion y artefactos de sintesis: las cuantizaciones Q2_K introducen errores de tono de hasta 353 cents RMS en tramas sonoras y cambios de duracion de hasta ±2 tramas en las voces nano y tiny.
+- La cuantizacion Q2_K degrada notablemente la calidad en algunas voces (por ejemplo, id con 8,1 dB de distancia log-mel frente a 5,6 dB en Q4_0).
+- Cobertura limitada de idiomas: aunque se declaran cinco idiomas, cada voz esta asociada a un idioma concreto; no hay una voz multilingue unica.
+- El lexico espanol cubre solo las primeras 100.000 palabras de FrequencyWords 2018; palabras fuera de ese vocabulario pueden no pronunciarse correctamente.
+- La inferencia solo esta documentada mediante NanoVoice.cpp; no hay soporte confirmado en motores estandar como llama.cpp, vLLM o TGI.
+- Las voces Piperlite mas grandes son mas lentas y pueden no alcanzar tiempo real en microcontroladores.
+- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones subjetivas de calidad (MOS).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/remixerdec/SanoTTS-GGUF
+- Hugging Face: https://huggingface.co/remixerdec/SanoTTS-GGUF
 - Modelo base: https://huggingface.co/ampixa/sanoTTS
 - Motor de inferencia NanoVoice.cpp: https://github.com/remixer-dec/NanoVoice.cpp
-- Repositorio GitHub de sanoTTS: https://github.com/Ampixa/sanoTTS
-- Canal de noticias citado en la model card: https://t.me/genaimon
+- Repositorio base sanoTTS: https://github.com/Ampixa/sanoTTS
+- FrequencyWords (lexico espanol): https://github.com/hermitdave/FrequencyWords

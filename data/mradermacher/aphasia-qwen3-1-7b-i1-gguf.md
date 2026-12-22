@@ -2,91 +2,97 @@
 
 ## Resumen
 
-`mradermacher/aphasia-qwen3-1.7b-i1-GGUF` es una recopilacion de cuantizaciones GGUF generadas con metodo imatrix (i1) sobre el adaptador LoRA `hongyue0721/aphasia-qwen3-1.7b`, a su vez derivado del modelo base Qwen3 de 1.700 millones de parametros. El autor de la cuantizacion es mradermacher, especializado en producir versiones GGUF de modelos publicados en Hugging Face para su uso en entornos de inferencia local como llama.cpp.
+`mradermacher/aphasia-qwen3-1.7b-i1-GGUF` es un conjunto de cuantizaciones GGUF con calibración imatrix (formato i1) del modelo `hongyue0721/aphasia-qwen3-1.7b`, un ajuste fino mediante LoRA sobre la base Qwen3 de 1.700 millones de parámetros. El modelo está etiquetado con los descriptores `aphasia` y `analog-horror`, lo que indica que se trata de un fine-tune de carácter temático o creativo más que de un modelo de propósito general; la model card no documenta el corpus de ajuste ni el objetivo exacto del entrenamiento.
 
-El modelo esta etiquetado con los descriptores `aphasia` y `analog-horror`, lo que sugiere un ajuste fino orientado a generar texto con un estilo narrativo concreto (horror analogico) y posiblemente con degradacion linguistica deliberada asociada al concepto de afasia. El repositorio declara soporte para chino (zh) e ingles (en) y esta pensado para generacion de texto.
+El repositorio lo publica mradermacher, que genera y distribuye cuantizaciones GGUF de modelos de terceros para su uso con llama.cpp y derivados. La relevancia práctica de esta ficha es que permite ejecutar el modelo en hardware de consumo con requisitos de memoria muy bajos: las cuantizaciones van desde 0,6 GB (IQ1_S) hasta 1,5 GB (Q6_K), lo que lo hace viable en GPU de gama media, portátiles y equipos con CPU.
 
-La relevancia de esta ficha es limitada: el repositorio no incluye tarjeta de modelo propia del ajuste, no publica licencia, no reporta benchmarks y el recuento de descargas y "likes" es cero en el momento de la consulta. Se trata, por tanto, de un artefacto de cuantizacion de nicho, no de un modelo listo para produccion.
+El modelo trabaja en chino e inglés, se distribuye únicamente en formato GGUF y no declara licencia en la información disponible, lo que condiciona su uso comercial.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3, segun el modelo base; detalles del ajuste no disponibles) |
-| Parametros totales | 1.700 millones (1.7B, segun el identificador del modelo base) |
-| Parametros activos | no disponible (no es un modelo MoE segun la informacion disponible) |
+| Arquitectura | Transformer (Qwen3) con adaptador LoRA sobre `hongyue0721/aphasia-qwen3-1.7b`; detalles de capas y cabezas no disponibles |
+| Parámetros totales | 1.700 millones (según el identificador del modelo; el recuento no está verificado) |
+| Parámetros activos | no aplica (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF con cuantizacion imatrix (i1); el autor lista Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | zh, en |
+| Tipos de cuantización | GGUF i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; también existe variante estática en `mradermacher/aphasia-qwen3-1.7b-GGUF` |
+| Idiomas soportados | chino (zh) e inglés (en) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion imatrix); el modelo base se distribuye en formato transformers/safetensors |
+| Formato de pesos | GGUF (cuantizado); el modelo base en Hugging Face usa transformers |
+| Tamaño del repositorio | 21,6 GB (suma de todas las cuantizaciones publicadas) |
+| Tamaño por cuantización | 0,6 GB (IQ1_S/IQ1_M) a 1,5 GB (Q6_K); 1,2 GB en Q4_K_M |
+| Pipeline | text-generation |
+| Descargas | 2.781 |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo parte de `hongyue0721/aphasia-qwen3-1.7b`, un ajuste mediante LoRA (etiqueta `lora` en la model card) sobre un modelo de la familia Qwen3 de 1.700 millones de parametros. La arquitectura subyacente es, por tanto, un transformer decoder-only de la familia Qwen3, pero no se proporcionan detalles sobre numero de capas, dimension de atencion, mecanismo de atencion (estandar o lineal) ni uso de mezcla de expertos.
+El modelo parte de Qwen3 en su variante de 1.700 millones de parámetros, una arquitectura transformer densa de la familia Qwen3 de Alibaba. Sobre esa base se aplicó un ajuste fino con LoRA, según reflejan las etiquetas `lora` y `base_model:adapter:hongyue0721/aphasia-qwen3-1.7b`. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre hiperparámetros del adaptador.
 
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de alineacion como RLHF o DPO. Tampoco se documenta ninguna innovacion tecnica especifica del ajuste. El unico proceso tecnico documentado es el de cuantizacion: mradermacher ha generado cuantizaciones GGUF ponderadas con matriz de importancia (imatrix), lo que permite obtener versiones de baja precision con menor perdida de calidad que las cuantizaciones estaticas equivalentes. El repositorio incluye ademas el fichero `aphasia-qwen3-1.7b.imatrix.gguf` (0,1 GB) para que otros usuarios puedan crear sus propias cuantizaciones.
+La contribución técnica del repositorio es la cuantización con imatrix (denominada i1 por mradermacher), que utiliza una matriz de importancia calculada a partir de datos de calibración para ponderar la pérdida de precisión por tensor. Esto mejora la calidad de las cuantizaciones de baja precisión frente a las estáticas: la propia model card indica que i1-IQ3_S "beats Q3_K*" y que i1-Q6_K es "prácticamente como Q6_K estático". Se incluye además el fichero `aphasia-qwen3-1.7b.imatrix.gguf` (0,1 GB) para quien quiera generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto en chino e ingles, segun los idiomas declarados en la model card.
-- Estilo narrativo etiquetado como `analog-horror`, orientado a ficcion de terror analogico.
-- Posible simulacion de habla afasica o degradada, coherente con la etiqueta `aphasia`; no se documenta el alcance ni la fidelidad de esta capacidad.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta modo de pensamiento (thinking mode), vision, audio ni otras modalidades.
-- No se documentan capacidades de codigo o matematicas mas alla de las inherentes al modelo base Qwen3.
+- Generación de texto conversacional en chino e inglés (etiqueta `conversational`).
+- Ajuste temático orientado a `aphasia` y `analog-horror`, según las etiquetas del autor; no se detalla el comportamiento concreto.
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multimodales (visión, audio): no disponibles; el pipeline es únicamente `text-generation`.
+- Modo de razonamiento explícito: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Generacion de ficcion de terror analogico: el ajuste esta etiquetado explicitamente con `analog-horror`, por lo que puede emplearse para producir relatos, guiones o descripciones atmosfericas dentro de ese subgenero, siempre que el usuario valide la calidad, ya que no hay evaluaciones publicadas.
-- Prototipado de personajes con habla degradada: la etiqueta `aphasia` sugiere un uso en narrativa interactiva o videojuegos donde un personaje presenta alteraciones del lenguaje; el modelo podria generar dialogos con esas caracteristicas, aunque no hay documentacion sobre el grado de control.
-- Experimentacion con cuantizacion imatrix en local: el repositorio es util para investigadores que quieran comparar el efecto de distintas cuantizaciones i1 (desde IQ1_S hasta Q6_K) sobre un modelo de 1.7B en tareas de generacion creativa.
-- Inferencia en equipos con recursos muy limitados: al tratarse de un modelo de 1.7B en GGUF, puede ejecutarse en CPU o en GPU de gama baja mediante llama.cpp, lo que permite experimentar con el ajuste sin infraestructura dedicada.
-- Generacion de texto bilingue zh/en en entornos sin conexion: el soporte declarado de ambos idiomas permite usarlo en aplicaciones locales que requieran generacion de texto en chino o ingles sin depender de APIs externas.
-- Estudio de sesgos y artefactos de ajustes LoRA de nicho: el modelo puede servir como caso de estudio sobre como los ajustes tematicos afectan a la coherencia y la fluidez de un modelo base pequeno.
+- Generación de narrativa de terror analógico: el modelo está etiquetado explícitamente con `analog-horror`, por lo que encaja en la producción de relatos, guiones o diálogos con esa estética, ejecutándose en local con cuantizaciones Q4_K_M de 1,2 GB.
+- Prototipado de chatbots temáticos en equipos sin GPU dedicada: al caber en menos de 2 GB de memoria, puede correr en CPU con llama.cpp para pruebas de concepto de asistentes conversacionales en chino o inglés.
+- Generación de texto en aplicaciones de borde (edge): su tamaño reducido permite integrarlo en dispositivos con poca memoria, como Raspberry Pi o portátiles antiguos, para tareas de texto creativo sin conexión.
+- Filtrado y clasificación de texto en pipelines locales: con un coste de inferencia bajo, puede usarse para etiquetar o reescribir contenido en inglés o chino dentro de flujos batch.
+- Experimentación académica con cuantizaciones: el repositorio incluye el fichero imatrix y 24 variantes de cuantización, lo que lo convierte en un banco de pruebas para medir el impacto de la precisión en la perplejidad y la calidad de salida.
+- Evaluación de adaptadores LoRA sobre Qwen3: al estar el adaptador publicado por separado (`hongyue0721/aphasia-qwen3-1.7b`), sirve para estudiar cómo se comporta un fine-tune de dominio específico frente a la base Qwen3-1.7B.
+- Uso en entornos sin acceso a API externa: la distribución en GGUF permite desplegarlo con Ollama o llama.cpp en máquinas aisladas, siempre que la licencia lo permita.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de perplejidad para las distintas cuantizaciones.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 1.7B en GGUF, las cuantizaciones de 4 bits suelen ocupar del orden de 1 GB de pesos, y las de 6 bits alrededor de 1,4 GB, pero estos valores no estan confirmados en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por el tamano del modelo, es plausible su ejecucion en GPU consumer, pero no hay datos oficiales que lo confirmen.
-- Cabe en GPU consumer: previsiblemente si, dado el tamano de 1.7B, aunque no se especifican modelos concretos.
-- Opciones de despliegue: llama.cpp (formato GGUF), y previsiblemente cualquier runtime compatible con GGUF como Ollama o LM Studio; el repositorio tambien declara compatibilidad con `endpoints_compatible` y la libreria `transformers` para el modelo base.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 0,6 GB y 1,5 GB solo para los pesos, según la cuantización elegida; hay que añadir la memoria del contexto KV, que depende de la longitud de contexto (no disponible).
+- Cuantización recomendada por el autor: i1-Q4_K_M (1,2 GB), descrita como "fast, recommended"; i1-Q4_K_S (1,2 GB) como "optimal size/speed/quality".
+- GPU recomendadas: cualquier GPU con 2-4 GB de VRAM es suficiente; no se requieren A100, H100 ni RTX 4090.
+- Cabe en GPU de consumo: sí, en prácticamente todas las GPU modernas, incluidas GTX 1650, RTX 3050, RTX 3060 y superiores; también en iGPU con memoria unificada.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio y cualquier runtime compatible con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con servidores de inferencia tipo endpoint.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| aphasia-qwen3-1.7b-i1-GGUF (este) | 1.7B | no disponible | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen3-1.7B (modelo base de la familia) | 1.7B | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| hongyue0721/aphasia-qwen3-1.7b (adaptador LoRA origen) | 1.7B | no disponible | no disponible | no disponible | Hugging Face |
+| aphasia-qwen3-1.7b-i1-GGUF (este) | 1,7 B | no disponible | GGUF (i1) | no disponible | Fine-tune LoRA temático sobre Qwen3-1.7B, zh/en |
+| Qwen3-1.7B (base) | 1,7 B | no disponible en esta ficha | safetensors, GGUF | Apache 2.0 (según la familia Qwen3) | Modelo generalista del que deriva; licencia permisiva |
+| aphasia-qwen3-1.7b (adaptador original) | 1,7 B | no disponible | safetensors (transformers) | no disponible | Modelo base del que se generan estas cuantizaciones |
+| aphasia-qwen3-1.7b-GGUF (cuantizaciones estáticas) | 1,7 B | no disponible | GGUF estático | no disponible | Misma base sin calibración imatrix; menor calidad en baja precisión |
 
-No se dispone de datos suficientes para establecer una comparativa cuantitativa con alternativas de la misma categoria. La unica comparacion posible es estructural: este repositorio es una cuantizacion del adaptador `hongyue0721/aphasia-qwen3-1.7b`, que a su vez se apoya en Qwen3-1.7B.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ausencia de licencia declarada: no se especifica licencia en el repositorio, lo que impide determinar si el uso comercial esta permitido. Debe consultarse la licencia del modelo base y del adaptador original antes de cualquier uso en produccion.
-- Sin benchmarks ni evaluaciones: no hay datos de rendimiento que permitan estimar la calidad del ajuste en tareas concretas.
-- Riesgo de alucinacion: como cualquier modelo de generacion de texto de 1.7B, es propenso a inventar contenido, especialmente en un ajuste creativo de nicho sin alineacion documentada.
-- Cobertura linguistica limitada: solo se declaran chino e ingles; no hay soporte documentado de castellano.
-- Contexto desconocido: no se indica la longitud de contexto soportada, lo que dificulta planificar usos con conversaciones largas o documentos extensos.
-- Modelo de nicho con cero descargas y cero "likes": no hay evidencia de uso comunitario ni de validacion externa.
-- El ajuste podria degradar deliberadamente la fluidez (etiqueta `aphasia`), lo que lo hace inadecuado para tareas que requieran texto gramaticalmente correcto.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2) pueden degradar notablemente la calidad; se recomienda validar la cuantizacion elegida antes de usarla.
+- Licencia no disponible: no se puede confirmar si el uso comercial está permitido; conviene contactar con el autor del modelo base antes de desplegarlo en producción.
+- El modelo es un fine-tune temático (`aphasia`, `analog-horror`) sin documentación sobre el dataset de ajuste, por lo que su comportamiento fuera de ese dominio es incierto y puede degradarse respecto a Qwen3-1.7B.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad; en modelos de 1,7 B el riesgo es inherentemente alto, especialmente en tareas factuales.
+- Cobertura lingüística limitada a chino e inglés; no hay soporte declarado de español.
+- Longitud de contexto no documentada: no se puede garantizar el rendimiento en conversaciones largas.
+- Las cuantizaciones por debajo de Q3 (IQ1, IQ2, Q2_K) tienen pérdida de calidad significativa; la propia model card las etiqueta como "for the desperate", "mostly desperate" o "very low quality".
+- El recuento de parámetros de 1,7 B proviene del identificador del modelo y no está verificado; no debe usarse para inferir el tamaño exacto de los pesos.
+- No hay información sobre sesgos, filtros de seguridad ni comportamientos dañinos; en un modelo de temática de terror analógico conviene revisar las salidas antes de exponerlas a usuarios finales.
 
 ## Enlaces
 
-- Repositorio GGUF (este modelo): https://huggingface.co/mradermacher/aphasia-qwen3-1.7b-i1-GGUF
-- Pagina de descargas del autor: https://hf.tst.eu/model#aphasia-qwen3-1.7b-i1-GGUF
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/aphasia-qwen3-1.7b-GGUF
-- Modelo base del adaptador: https://huggingface.co/hongyue0721/aphasia-qwen3-1.7b
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Web del autor (nethype GmbH): https://www.nethype.de/
+- Repositorio GGUF i1: https://huggingface.co/mradermacher/aphasia-qwen3-1.7b-i1-GGUF
+- Cuantizaciones estáticas: https://huggingface.co/mradermacher/aphasia-qwen3-1.7b-GGUF
+- Modelo base (adaptador LoRA): https://huggingface.co/hongyue0721/aphasia-qwen3-1.7b
+- Página de descargas de mradermacher para este modelo: https://hf.tst.eu/model#aphasia-qwen3-1.7b-i1-GGUF
+- Guía de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Gráfica comparativa de cuantizaciones de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

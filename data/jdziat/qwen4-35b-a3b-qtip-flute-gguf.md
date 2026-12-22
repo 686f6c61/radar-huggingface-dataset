@@ -2,101 +2,101 @@
 
 ## Resumen
 
-`jdziat/Qwen4-35B-A3B-QTIP-FLUTE-GGUF` es una coleccion de builds GGUF de precision mixta derivadas de `Qwen/Qwen4-35B-A3B`, un modelo de arquitectura Mixture-of-Experts (MoE) con 256 expertos y aproximadamente 41,7 mil millones de parametros totales (de ahi el sufijo 35B-A3B, que indica unos 3B de parametros activos por token). El autor, jdziat, ha aplicado un post-entrenamiento completo en BF16 (SFT con todos los parametros descongelados) seguido de RLVR con razonamiento de cadena larga (Clipped DAPO con enmascarado de secuencias excesivamente largas y ancla KL aguas arriba), y despues ha generado cuatro cuantizaciones GGUF que conservan los 256 expertos sin podar.
+Qwen4-35B-A3B-QTIP-FLUTE-GGUF es una coleccion de builds GGUF multi-precision del modelo Qwen/Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 256 expertos y 3.000 millones de parametros activos sobre un total de 35.000 millones. La publica el usuario jdziat bajo licencia Apache 2.0 y combina un post-entrenamiento completo en BF16 (SFT sin congelar) con RLVR de cadena de pensamiento larga (Clipped DAPO con enmascarado de secuencias sobrantes y ancla KL), conservando los 256 expertos sin podar en todas las variantes.
 
-El interes practico de esta ficha es la combinacion de tecnicas de compresion agresivas: FLUTE 4-bit con SVDQuant, QTIP 2-bit con SpQR, expertos "super" en Q8_0 y offload de la tabla de embeddings por capa (PLE) a RAM del sistema, lo que permite ejecutar el modelo en GPUs de 16 GB (build QTIP 2-bit, unos 11,0 GiB de pesos en VRAM) o de 24-32 GB (build FLUTE 4-bit, unos 21,0 GiB). Incluye ademas una cabeza especulativa MTP emparejada de 1,18 GiB.
+El valor diferencial de estos builds es la compresion extrema manteniendo fidelidad: desde un Q8_0 casi sin perdida (46,25 GiB en disco, ~34,6 GiB de pesos en GPU) hasta un QTIP 2-bit con SpQR que ocupa ~11,0 GiB de VRAM en GPU, pasando por FLUTE 4-bit con SVDQuant, AllPQ4_1 (PolarQuant 4-bit, 4,125 bpw) y Q4_K/Q6_K con imatrix. Todos incluyen la tabla PLE (Per-Layer Embedding) de ~11,6 GiB dentro del GGUF, que Newt descarga a RAM del sistema para reducir drasticamente la VRAM de pesos. Se acompanan de una cabeza de borrador MTP (Multi-Token Prediction) de 1,18 GiB para decodificacion especulativa.
 
-La relevancia actual reside en que demuestra que un MoE de ~42B parametros puede servirse en hardware de consumo manteniendo rendimiento competitivo en generacion de codigo (hasta 63,0 % en LiveCodeBench v6 en la variante Q6_K con esfuerzo `xhigh` y contexto de 40K). La contrapartida es que requiere un runtime especifico, Newt, porque `llama.cpp` upstream no soporta estos formatos.
+Es relevante ahora porque permite ejecutar un MoE de 35B/3B activos con contexto de 40K en GPUs de consumo de 16-24 GB, algo impensable en BF16 (que requeriria ~70 GB), y porque los formatos empleados (FLUTE, QTIP, SpQR, Super-Expert, PLE offload, MTP) no estan soportados por llama.cpp upstream: requieren el runtime Newt del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE tipo transformer con 256 expertos y Multi-Token Prediction (MTP); runtime `qwen4exp` en Newt |
-| Parametros totales | 41.708.381.792 (~41,7B) |
-| Parametros activos | ~3B (segun la nomenclatura A3B del modelo base; cifra exacta no disponible) |
-| Longitud de contexto | 40.960 tokens en los ejemplos de despliegue (`-c 40960`); contexto nativo maximo del modelo base no disponible |
-| Tipos de cuantizacion | Q6_K (imatrix), FLUTE 4-bit + SVDQuant r=16, Q4_K (imatrix), QTIP 2-bit + SpQR; densos en Q8_0/Q6_K; expertos super en Q8_0; cabeza MTP en Q4_K_M |
-| Idiomas soportados | Ingles (en) y chino (zh) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (safetensors del modelo base no incluidos en este repo) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), 256 expertos, con Per-Layer Embedding (PLE) y Multi-Token Prediction (MTP) |
+| Parametros totales | 55.518.065.792 (segun metadatos del Hub; el nombre comercial indica 35B-A3B) |
+| Parametros activos | ~3.000 millones (3B activos, segun denominacion A3B) |
+| Longitud de contexto | 40.960 tokens (configuracion de ejemplo `-c 40960`); contexto nativo no disponible |
+| Tipos de cuantizacion | Q8_0, Q6_K (imatrix), Q4_K (imatrix), FLUTE 4-bit + SVDQuant r=16, AllPQ4_1 (PolarQuant 4-bit, 4,125 bpw, QK=128), QTIP 2-bit + SpQR, Q4_K_M (cabeza MTP); Super-Expert Q8_0 top-4 en builds 4-bit y 2-bit |
+| Idiomas soportados | Ingles (en), chino (zh) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (arquitectura `qwen4exp`), con tabla PLE embebida y cabeza MTP separada |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 256 expertos, de los que se activa un subconjunto por token (aproximadamente 3B de parametros activos sobre 41,7B totales). Una peculiaridad estructural de Qwen4 es la tabla de embeddings por capa (Per-Layer Embedding, PLE), un lookup de n-gramas de unos 11,6 GiB que en estos builds se almacena dentro del GGUF y que Newt puede descargar a RAM del sistema, reduciendo de forma sustancial la huella de pesos en VRAM.
+El modelo base es un transformer MoE de 256 expertos con enrutado disperso (~3B activos de ~35B nominales), al que Qwen4 anade Per-Layer Embedding (PLE): una tabla de lookup de n-gramas de ~11,6 GiB que en estos GGUF se almacena dentro del fichero y que el runtime Newt puede descargar a RAM del sistema. Sobre esa base, jdziat aplica un post-entrenamiento completo sin congelar en BF16: SFT seguido de RLVR de cadena de pensamiento larga con Clipped DAPO, enmascarado de secuencias sobrantes y ancla KL del modelo upstream. Las variantes se etiquetan como RLVR y se evaluan con distintos niveles de esfuerzo de razonamiento (low, high, xhigh_40k, off).
 
-El post-entrenamiento se describe en dos etapas: SFT completo en BF16 con todos los parametros descongelados, cubriendo codigo multilingue, depuracion, razonamiento de cadena larga y tool calling; y despues RLVR con Clipped DAPO, enmascarado de trazas demasiado largas y una ancla KL al modelo previo. La cuantizacion posterior emplea tecnicas especificas por build: FLUTE 4-bit con SVDQuant de rango 16 y top-4 expertos super en Q8_0; QTIP 2-bit con SpQR y top-4 expertos super en Q8_0; y Q6_K/Q4_K con matrices de importancia (imatrix) y densos "curados" en Q6_K. La cabeza MTP habilita decodificacion especulativa emparejada (`-md`).
+La innovacion tecnica principal esta en la cuantizacion multi-precision: FLUTE 4-bit con SVDQuant de rango 16, QTIP 2-bit con SpQR, PolarQuant 4-bit (AllPQ4_1) generado en un solo paso desde el maestro BF16, y una capa de Super-Expert Q8_0 que mantiene en alta precision los 4 expertos mas activos. Ademas se incluye una cabeza MTP de prediccion multi-token (Q4_K_M, 1,18 GiB) para decodificacion especulativa con `-md`, y todas las variantes conservan los 256 expertos sin podar, lo que evita la perdida de capacidad tipica del pruning de expertos.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino, con modo de razonamiento configurable por nivel de esfuerzo (`off`, `low`, `high`, `xhigh`).
-- Generacion y depuracion de codigo en varios lenguajes, con rendimiento medido en HumanEval, HumanEval+, MBPP, MBPP+ y LiveCodeBench v6.
-- Razonamiento matematico (MATH-500) y resolucion de problemas de competicion con trazas largas (hasta 40K tokens en `xhigh_40k`).
-- Tool calling / function calling, segun la descripcion de la etapa de SFT.
-- Decodificacion especulativa mediante cabeza MTP emparejada, con ganancia de velocidad en decodificacion.
-- Offload automatico de la tabla PLE a RAM del sistema para reducir el uso de VRAM.
-- No se mencionan capacidades de vision, audio ni agentes multi-paso explicitas en la informacion disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Razonamiento con cadena de pensamiento configurable en esfuerzo (low, high, xhigh_40k, off).
+- Generacion de codigo de alto rendimiento: LiveCodeBench v6 hasta 63,0%, HumanEval hasta 98,2%, MBPP 94,4%.
+- Razonamiento matematico: MATH-500 hasta 93,0%.
+- Decodificacion especulativa mediante cabeza MTP emparejada (aceleracion de decode).
+- Inferencia con descarga de PLE a CPU para reducir huella de VRAM.
+- Compatible con endpoints (tag `endpoints_compatible`) y pipeline `text-generation`.
+- No se documenta soporte explicito de tool calling, function calling, agentes o vision en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente de programacion en estacion de trabajo con GPU de 24 GB: el build FLUTE 4-bit (~21,0 GiB de pesos en VRAM con PLE en CPU) ofrece 98,2 % en HumanEval en esfuerzo `high` y 54,0 % en LiveCodeBench en `low`, suficiente para autocompletado, explicacion de codigo y refactorizacion interactiva.
-- Servicio de generacion de codigo en produccion con GPU de 32-48 GB: el build Q6_K (~27,3 GiB) alcanza 63,0 % en LiveCodeBench v6 con `xhigh_40k` y 95,7 %/90,2 % en HumanEval/HE+, adecuado para pipelines de CI/CD que generan parches o tests a partir de descripciones e issues.
-- Razonamiento matematico y resolucion de problemas de competicion: MATH-500 en torno al 93,0 % en FLUTE4 y Q6_K, y 91,0 % en QTIP2 con esfuerzo `low`, util para tutoria automatica o generacion de soluciones paso a paso.
-- Despliegue en hardware de consumo de 16 GB: el build QTIP 2-bit (~11,0 GiB con PLE en CPU) permite servir el modelo en una GPU de 16 GB con 46,0 % en LiveCodeBench y 91,0 % en MATH-500 a esfuerzo `low`, apropiado para prototipos, demos y entornos de desarrollo local.
-- Generacion de codigo asistida con tool calling: la etapa de SFT cubre tool calling, de modo que el modelo puede invocar funciones externas (ejecucion de tests, consulta de APIs) dentro de un bucle de agente controlado por el orquestador.
-- Atencion al cliente y soporte tecnico bilingue (ingles/chino): con contexto de hasta 40.960 tokens puede mantener conversaciones multi-turno con historial extenso y documentacion adjunta.
-- Aceleracion de inferencia mediante decodificacion especulativa: emparejando cualquiera de los builds con la cabeza MTP `Q4_K_M` (1,18 GiB, ~1,4 GiB adicionales de VRAM) se reduce la latencia de decodificacion en servidores `llama-server` de Newt.
+- Asistente de codigo en estacion de trabajo con GPU de 24 GB: usar 256E-Q4_K-RLVR (~19,6 GiB de pesos en GPU con PLE en CPU) o 256E-FLUTE4-RLVR (~21,0 GiB) para autocompletado, generacion de funciones y revision de codigo con contexto de 40K tokens.
+- Generacion de codigo en produccion con presupuesto de VRAM de 16 GB: 256E-QTIP2-SE4-RLVR (~11,0 GiB en GPU) permite servir el modelo en una RTX 4090 o similar manteniendo 46,0% en LiveCodeBench y 91,0% en MATH-500.
+- Razonamiento matematico y resolucion de problemas de varios pasos: activar esfuerzo `high` o `xhigh_40k` en FLUTE4 o Q6_K para tareas de competicion o demostraciones formales, aprovechando el RLVR de CoT larga.
+- Servidor de inferencia de alta fidelidad en 48 GB+ o memoria unificada: 256E-Q8_0-RLVR (~34,6 GiB en GPU) como referencia casi sin perdida respecto al maestro BF16 RLVR.
+- Despliegue en hardware de memoria unificada (Strix Halo GFX11): AllPQ4_1 alcanza ~101,65 t/s en `tg128`, un 10% por encima de AllQ4_K-V2, adecuado para prototipado y demos interactivas.
+- Aceleracion de decode en produccion: emparejar cualquiera de los builds con la cabeza MTP-Q4_K_M (`-md`) para reducir latencia de generacion token a token en servicios conversacionales.
+- Evaluacion comparativa de tecnicas de cuantizacion: el repositorio ofrece seis precisiones del mismo maestro RLVR con PPL held-out publicada (3,0237 en QTIP2, 3,1004 en Q4_K, 3,2186 en FLUTE4), util para estudiar el compromiso precision-rendimiento.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (porcentajes sobre el conjunto de evaluacion indicado):
+| Build | LiveCodeBench v6 | HumanEval / HE+ | MBPP / MBPP+ | MATH-500 | PPL held-out |
+|---|---|---|---|---|---|
+| 256E-Q6_K-RLVR | 63,0% (xhigh_40k), 39,1% Hard, 36,0% off | 95,7% / 90,2% | 94,4% / 78,8% | 93,0% | no disponible |
+| 256E-FLUTE4-RLVR | 54,0% (low), 60,0% (xhigh_40k, 100% Easy) | 98,2% (high) / 89,6% | no disponible | 93,0% | 3,2186 |
+| 256E-Q4_K-RLVR | no disponible | no disponible | no disponible | no disponible | 3,1004 |
+| 256E-QTIP2-SE4-RLVR | 46,0% (low, 95,7% Easy) | 90,2% / 85,4% | no disponible | 91,0% | 3,0237 |
+| 256E-AllPQ4_1-RLVR | no disponible | no disponible | no disponible | no disponible | no disponible |
+| 256E-Q8_0-RLVR | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Build | Esfuerzo | LiveCodeBench v6 | HumanEval / HE+ | MBPP / MBPP+ | MATH-500 | PPL held-out |
-|---|---|---|---|---|---|---|
-| 256E-Q6_K-RLVR | xhigh_40k | 63,0 % (Hard 39,1 %) | 95,7 % / 90,2 % | 94,4 % / 78,8 % | 93,0 % | no disponible |
-| 256E-Q6_K-RLVR | off | 36,0 % | no disponible | no disponible | no disponible | no disponible |
-| 256E-FLUTE4-RLVR | low | 54,0 % | 96,3 % / 89,6 % | no disponible | 93,0 % | 3,2186 |
-| 256E-FLUTE4-RLVR | high | no disponible | 98,2 % / no disponible | no disponible | 93,0 % | 3,2186 |
-| 256E-FLUTE4-RLVR | xhigh_40k | 60,0 % (Easy 100 %) | no disponible | no disponible | 93,0 % | 3,2186 |
-| 256E-Q4_K-RLVR | no especificado | no disponible | no disponible | no disponible | no disponible | 3,1004 |
-| 256E-QTIP2-SE4-RLVR | low | 46,0 % (Easy 95,7 %) | 90,2 % / 85,4 % | 90,5 % / 76,7 % | 91,0 % | 3,0237 |
-
-Comparaciones declaradas por el autor frente al build stock `UD-Q4_K_XL`: Q6_K iguala el rendimiento global en LiveCodeBench y lo supera en Hard (39,1 % frente a 34,8 %) y en `off` (36,0 % frente a 34,0 %); FLUTE4 supera al stock en `effort=low` en HumanEval/HE+ (96,3 %/89,6 % frente a 95,7 %/88,4 %) y en LiveCodeBench (54,0 % frente a 52,0 %).
+Comparaciones declaradas por el autor: 256E-Q6_K-RLVR empata con el stock UD-Q4_K_XL en LiveCodeBench overall y lo supera en Hard (39,1% vs 34,8%) y en `off` (36,0% vs 34,0%); 256E-FLUTE4-RLVR supera al stock UD-Q4_K_XL en `effort=low` en HumanEval/HE+ (96,3%/89,6% vs 95,7%/88,4%) y en LiveCodeBench (54,0% vs 52,0%).
 
 ## Requisitos de hardware
 
-- VRAM estimada para pesos en GPU (con tabla PLE descargada a RAM del sistema): ~11,0 GiB para QTIP2, ~19,6 GiB para Q4_K, ~21,0 GiB para FLUTE4 y ~27,3 GiB para Q6_K. La cabeza MTP anade ~1,4 GiB.
-- La tabla PLE ocupa unos 11,6 GiB y reside en el GGUF; Newt la descarga a RAM del sistema cuando es necesario, por lo que hay que prever esa cantidad de RAM adicional.
-- GPU de 16 GB: solo el build QTIP2 entra con holgura. GPU de 24 GB: Q4_K y FLUTE4 caben con margen; QTIP2 puede cargarse integramente en VRAM. GPU de 32-48 GB: Q6_K es el build recomendado.
-- No se especifican modelos concretos de GPU (A100, H100, RTX 4090) en la informacion disponible; la recomendacion del autor se expresa unicamente en funcion de la VRAM.
-- Opciones de despliegue: exclusivamente Newt (repositorio `github.com/jdziat/newt`, con binarios en Releases), que expone `newt check` para verificar encaje de hardware y `llama-server` con soporte de `-md` para decodificacion especulativa. `llama.cpp` upstream no soporta estos formatos.
-- Latencia y throughput: no disponibles. La model card solo indica que la cabeza MTP acelera la decodificacion sin cuantificar el factor de mejora.
+- VRAM de pesos en GPU (con PLE en CPU): ~11,0 GiB (QTIP2-SE4), ~16,0 GiB (AllPQ4_1), ~19,6 GiB (Q4_K), ~21,0 GiB (FLUTE4), ~27,3 GiB (Q6_K), ~34,6 GiB (Q8_0).
+- Cabeza MTP anade ~1,4 GiB adicionales.
+- GPU recomendadas: 16 GB (RTX 4060 Ti 16GB, RTX 4080, RTX 5070 Ti) para QTIP2-SE4; 24 GB (RTX 4090, RTX 3090, RTX 5090) para Q4_K, FLUTE4 y AllPQ4_1; 32-48 GB (A6000, L40S, A100 40GB) para Q6_K y Q8_0.
+- Cabe en GPU de consumo: si, desde 16 GB con QTIP2-SE4; con AllPQ4_1 en 24 GB.
+- Despliegue: requiere la ultima release de Newt (github.com/jdziat/newt/releases), que expone `llama-server` con soporte para `-ngl`, `-ngld`, `-fa on`, `-c 40960` y `-md` para MTP. llama.cpp upstream no soporta estos formatos.
+- Throughput publicado: ~101,65 t/s en `tg128` para AllPQ4_1 en Strix Halo GFX11 (+10% sobre AllQ4_K-V2). Latencia para el resto de builds no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento de referencia | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B (stock `UD-Q4_K_XL`) | ~41,7B totales / ~3B activos | no disponible | LCB v6 ~52,0 % en `low`; HE 95,7 % | Apache-2.0 | GGUF estandar, compatible con llama.cpp |
-| Qwen4-35B-A3B-256E-FLUTE4-RLVR (este repo) | ~41,7B totales / ~3B activos | 40.960 tokens (ejemplo) | LCB v6 54,0 % en `low`, 60,0 % en `xhigh_40k`; HE 98,2 % en `high` | Apache-2.0 | GGUF no estandar, requiere Newt |
-| Qwen4-35B-A3B-256E-QTIP2-SE4-RLVR (este repo) | ~41,7B totales / ~3B activos | 40.960 tokens (ejemplo) | LCB v6 46,0 %; MATH-500 91,0 % | Apache-2.0 | GGUF no estandar, requiere Newt |
+| Qwen4-35B-A3B (BF16 upstream) | 35B nominales / 3B activos | no disponible | Apache 2.0 | HF Qwen/Qwen4-35B-A3B | Requiere ~70 GB en BF16; sin builds GGUF optimizados |
+| Qwen4-35B-A3B-256E-Q6_K-RLVR | 55,5B totales / 3B activos | 40K | Apache 2.0 | HF jdziat | 27,3 GiB GPU; 63,0% LCB v6 |
+| Qwen4-35B-A3B-256E-FLUTE4-RLVR | 55,5B totales / 3B activos | 40K | Apache 2.0 | HF jdziat | 21,0 GiB GPU; 98,2% HE |
+| Qwen4-35B-A3B-256E-QTIP2-SE4-RLVR | 55,5B totales / 3B activos | 40K | Apache 2.0 | HF jdziat | 11,0 GiB GPU; 46,0% LCB |
+| Stock UD-Q4_K_XL (referencia citada) | no disponible | no disponible | no disponible | no disponible | Superado por Q6_K en Hard y por FLUTE4 en low |
 
-No se dispone de datos de otros modelos MoE comparables (por ejemplo de la familia Qwen3 o DeepSeek) en la informacion proporcionada, por lo que la comparativa se limita a las variantes del propio Qwen4-35B-A3B.
+No se dispone de datos de benchmarks de modelos alternativos de terceros (por ejemplo otros MoE de 30-40B) en la informacion proporcionada para una comparativa cruzada rigurosa.
 
 ## Limitaciones y advertencias
 
-- Dependencia de runtime: los builds usan la arquitectura `qwen4exp` con kernels de FLUTE 4-bit + SVDQuant, QTIP 2-bit + SpQR, expertos super Q8_0, offload PLE y MTP. `llama.cpp` upstream no los soporta; sin Newt actualizado el modelo no es ejecutable.
-- El build QTIP2 en 2 bits degrada el rendimiento en esfuerzos altos: el autor advierte de que trazas muy largas (18K+ tokens) aumentan la tasa de truncamiento, por lo que recomienda no usar `high`/`xhigh` sin limite en esa variante.
-- El modelo solo declara soporte de ingles y chino; el rendimiento en castellano no esta documentado.
-- Riesgo de alucinacion inherente a modelos de lenguaje, no cuantificado en la model card; los benchmarks de codigo y matematicas no miden fidelidad factual.
-- Sesgos conocidos: no se documentan en la informacion disponible.
-- Licencia Apache-2.0 en el modelo base y en este repo, permisiva para uso comercial; sin embargo, las dependencias del runtime Newt y las tecnicas de cuantizacion (SVDQuant, SpQR, QTIP) pueden tener condiciones propias que conviene revisar antes de produccion.
-- El repositorio ocupa 249,6 GB, aunque cada archivo individual va de 1,18 GiB a 38,98 GiB; hay que descargar solo el build necesario.
-- Los datos de benchmarks proceden del propio autor del repo y no de una evaluacion independiente.
-- El modelo se publico en diciembre de 2026 con 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion de la comunidad.
+- Requiere un runtime no estandar (Newt); no funciona con llama.cpp, Ollama ni vLLM en sus versiones actuales.
+- Solo soporta ingles y chino; el rendimiento en castellano no esta documentado.
+- El nombre comercial (35B-A3B) no coincide con los parametros totales de los metadatos del Hub (55,5B), lo que puede confundir en planificacion de recursos.
+- Riesgo de alucinacion inherente a modelos generativos; los benchmarks de codigo y matematicas no garantizan fidelidad factual en dominios abiertos.
+- Los formatos de 2 y 4 bits (QTIP2, FLUTE4, AllPQ4_1) degradan capacidad respecto a Q8_0; la PPL held-out es peor en FLUTE4 (3,2186) que en Q4_K (3,1004) pese a su mayor tamano, lo que indica sensibilidad al esquema de cuantizacion.
+- Los resultados de benchmarks son autoinformados por el autor en la model card; no hay evaluacion independiente disponible.
+- El repositorio ocupa 328,9 GB en total; la descarga selectiva de ficheros es imprescindible.
+- La decodificacion especulativa con MTP depende de emparejar correctamente la cabeza Q4_K_M y de usar `-md`; sin ella se pierde la aceleracion.
+- No se documentan politicas de seguridad, mitigaciones de sesgo ni evaluaciones de robustez.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/jdziat/Qwen4-35B-A3B-QTIP-FLUTE-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Runtime Newt: https://github.com/jdziat/newt
-- Binarios de Newt: https://github.com/jdziat/newt/releases
+- Runtime Newt (repositorio): https://github.com/jdziat/newt
+- Releases de Newt: https://github.com/jdziat/newt/releases

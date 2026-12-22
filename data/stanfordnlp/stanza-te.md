@@ -2,51 +2,51 @@
 
 ## Resumen
 
-Stanza-te es el paquete de modelos linguisticos de Stanza para el telugu (codigo ISO `te`), desarrollado por el Stanford NLP Group. Stanza es una coleccion de herramientas para el analisis linguistico de lenguas humanas que cubre desde la tokenizacion hasta el analisis sintactico y el reconocimiento de entidades nombradas, pasando por el etiquetado morfosintactico (POS) y el lematizado. Este repositorio concreto empaqueta los modelos entrenados para el telugu bajo la etiqueta `token-classification`.
+`stanfordnlp/stanza-te` es el paquete de modelos de análisis lingüístico de Stanza para telugu (`te`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de procesamiento del lenguaje natural que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, y este repositorio contiene los modelos entrenados específicamente para telugu en la versión 1.16.0.
 
-El modelo resuelve el problema del procesamiento del lenguaje natural (NLP) para una lengua dravidica de bajos recursos como el telugu, ofreciendo una pipeline completa de anotacion linguistica lista para usar. Es relevante para investigadores y desarrolladores que necesitan procesar texto en telugu con herramientas de calidad academica sin tener que entrenar sus propios modelos desde cero.
+El repositorio se publica con la etiqueta `token-classification` y la librería `stanza`, con un tamaño de 12,0 GB, lo que refleja que agrupa varios componentes del pipeline (tokenizador, etiquetador POS, lematizador, parser de dependencias y reconocedor de entidades) en lugar de un único modelo generativo. No es un modelo de lenguaje generativo: es un conjunto de modelos discriminativos de etiquetado de secuencias y análisis sintáctico.
 
-El repositorio ocupa 10,5 GB, lo que refleja que contiene varios modelos neuronales (tokenizador, etiquetador POS, lematizador, parser de dependencias y reconocedor de entidades) empaquetados conjuntamente. La version del modelo es la 1.16.0 y se distribuye bajo licencia Apache 2.0.
+Su relevancia radica en que ofrece un pipeline lingüístico completo y mantenido para un idioma con recursos limitados como el telugu, con licencia Apache 2.0, lo que facilita su integración en proyectos de investigación y producción sin restricciones comerciales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (pipeline de modelos neuronales de Stanza; la model card no detalla la arquitectura interna) |
+| Arquitectura | Modelos de etiquetado de secuencias y análisis sintáctico (pipeline Stanza; detalles internos no disponibles) |
 | Parametros totales | No disponible |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | No disponible |
 | Idiomas soportados | Telugu (`te`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | No disponible (empaquetado propio de Stanza; el repo pesa 10,5 GB) |
+| Formato de pesos | No disponible (repositorio de la librería Stanza, 12,0 GB) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona detalles sobre la arquitectura interna ni sobre los datos de entrenamiento. Stanza, como proyecto, emplea redes neuronales (historicamente BiLSTM con embeddings de palabras y caracteres, y versiones mas recientes con componentes basados en transformers) para cada una de las tareas de la pipeline: tokenizacion, etiquetado POS, lematizado, analisis de dependencias y reconocimiento de entidades. No se especifica en la informacion disponible el numero de tokens de entrenamiento, la composicion del corpus ni si se aplicaron tecnicas de ajuste como RLHF o DPO.
+Stanza es un toolkit de análisis lingüístico que encadena varios modelos especializados: tokenización, segmentación de frases, etiquetado de partes de la oración, lematización, análisis de dependencias y reconocimiento de entidades nombradas. Los modelos subyacentes de Stanza se basan en redes neuronales de etiquetado de secuencias y parsers de dependencias, aunque la model card no detalla la arquitectura exacta ni los hiperparámetros de esta versión para telugu.
 
-El modelo se distribuye como un paquete versionado (v1.16.0) generado automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, lo que indica que el contenido se produce de forma reproducible a partir del pipeline oficial de Stanza.
+La model card no proporciona información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de ajuste como RLHF o DPO (no aplicables en un modelo discriminativo de este tipo). Tampoco se documentan innovaciones técnicas específicas para esta variante. El repositorio se genera automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la versión corresponde a la etiqueta v1.16.0.
 
 ## Capacidades
 
-- Tokenizacion de texto en telugu.
-- Etiquetado morfosintactico (POS tagging) para telugu.
-- Lematizado de palabras en telugu.
-- Analisis sintactico de dependencias (dependency parsing).
+- Tokenización y segmentación de frases en telugu.
+- Etiquetado de partes de la oración (POS tagging).
+- Lematización.
+- Análisis de dependencias sintácticas.
 - Reconocimiento de entidades nombradas (NER).
-- Analisis linguistico completo de extremo a extremo sobre texto crudo.
-- Integracion con la libreria Stanza (Python) para su uso en pipelines de NLP.
-- No se documentan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes.
+- Procesamiento de texto en telugu exclusivamente.
+- No soporta generación de texto, razonamiento, código, matemáticas ni visión.
+- No dispone de tool calling ni capacidades de agentes.
+- No es un modelo multilingüe: está entrenado solo para telugu.
 
 ## Casos de uso
 
-- Analisis linguistico academico del telugu: investigadores en linguistica pueden obtener anotaciones POS, lemas y arboles de dependencias para corpus en telugu, usando la pipeline completa de Stanza sobre texto crudo.
-- Construccion de corpus anotados: el modelo permite generar automaticamente anotaciones morfosintacticas y sintacticas para grandes volumenes de texto en telugu, acelerando la creacion de recursos linguisticos.
-- Extraccion de entidades en documentos: mediante el componente NER se pueden identificar nombres de personas, organizaciones y lugares en textos en telugu para tareas de indexacion o busqueda.
-- Preprocesamiento para busqueda y recuperacion de informacion: el lematizado y el etiquetado POS facilitan la normalizacion de terminos en motores de busqueda orientados a contenido en telugu.
-- Analisis de sentimiento y mineria de opinion: las anotaciones linguisticas sirven como base para pipelines posteriores que clasifiquen opiniones en redes sociales o resenas en telugu.
-- Ensenanza de idiomas y herramientas educativas: la informacion gramatical generada (POS, dependencias) puede alimentar aplicaciones de aprendizaje del telugu que expliquen la estructura de las frases.
-- Investigacion en lenguas dravidicas de bajos recursos: el modelo sirve como linea base para experimentos comparativos sobre procesamiento del telugu.
+- Análisis lingüístico de corpus en telugu: el pipeline permite tokenizar, etiquetar y analizar sintácticamente textos académicos o periodísticos en telugu para estudios lingüísticos o de corpus.
+- Extracción de entidades nombradas: útil para identificar personas, organizaciones y lugares en documentos en telugu, por ejemplo en tareas de indexación o vigilancia de medios.
+- Preprocesamiento para otros modelos: la tokenización y el etiquetado POS sirven como etapa previa para sistemas de búsqueda, clasificación o traducción que necesiten análisis lingüístico del telugu.
+- Construcción de bases de datos léxicas: la lematización y el etiquetado permiten normalizar formas verbales y nominales para diccionarios o tesauros.
+- Análisis sintáctico para investigación: el parser de dependencias facilita el estudio de estructuras gramaticales del telugu en proyectos de lingüística computacional.
+- Sistemas de accesibilidad o educación: el análisis morfosintáctico puede alimentar herramientas de aprendizaje de idiomas o de corrección gramatical para hablantes de telugu.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el tamano del repositorio (10,5 GB) incluye todos los componentes empaquetados, pero no se detalla el consumo en memoria de cada modelo.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; al tratarse de modelos de anotacion linguistica de tamano moderado, es probable que funcione en CPU, pero no se confirma en la informacion disponible.
-- Opciones de despliegue: la libreria Stanza (Python) es la via oficial de uso; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible en la model card; el repositorio ocupa 12,0 GB en disco, pero el consumo en memoria depende de qué componentes del pipeline se carguen.
+- GPU recomendadas: no disponibles; al tratarse de modelos de etiquetado de secuencias, es habitual que funcionen en GPU consumer, aunque no hay datos específicos para esta variante.
+- Cabe en GPU consumer: no disponible (no se especifica).
+- Opciones de despliegue: la librería Stanza (instalación vía pip) y su integración con Hugging Face; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que no son aplicables a este tipo de modelos.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idiomas | Tareas | Licencia | Disponibilidad |
+| Modelo | Idioma | Tipo | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| stanfordnlp/stanza-te | Telugu | Tokenizacion, POS, lematizado, dependencias, NER | Apache 2.0 | Hugging Face |
-| Otros paquetes Stanza por idioma | Un idioma por paquete | Mismas tareas | Apache 2.0 | Hugging Face |
-| Modelos alternativos para telugu | No disponible | No disponible | No disponible | No disponible |
+| stanfordnlp/stanza-te | Telugu | Pipeline lingüístico (POS, NER, dependencias) | Apache 2.0 | Hugging Face / Stanza |
+| Modelos de spaCy para telugu | Telugu | Pipeline lingüístico | No disponible | No disponible |
+| Otros modelos Stanza por idioma | Varios | Pipeline lingüístico | Apache 2.0 | Hugging Face / Stanza |
 
-No se dispone en la informacion proporcionada de datos sobre modelos alternativos especificos para telugu (parametros, contexto, rendimiento) que permitan una comparacion cuantitativa.
+No se dispone de datos comparativos de rendimiento con alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta sesgos conocidos; al ser un modelo entrenado sobre corpus linguisticos, puede heredar sesgos presentes en los datos de origen.
-- Riesgo de alucinacion no aplicable en el sentido generativo, pero si pueden producirse errores de anotacion (etiquetas POS o entidades incorrectas) en textos fuera del dominio de entrenamiento.
-- El modelo esta especializado exclusivamente en telugu; no procesa otros idiomas.
-- No se documentan limitaciones de longitud de contexto ni de dominio.
-- La licencia Apache 2.0 permite uso comercial, pero se recomienda verificar las condiciones de los corpus de entrenamiento subyacentes, no detalladas en la informacion disponible.
-- No se ofrecen garantias de precision en produccion; conviene validar las anotaciones en el dominio concreto de aplicacion.
-- El repositorio es grande (10,5 GB) y contiene varios componentes, lo que puede complicar el despliegue en entornos con almacenamiento limitado.
+- El modelo está limitado exclusivamente al telugu; no procesa otros idiomas.
+- Al ser un modelo discriminativo de etiquetado y análisis, no genera texto ni responde preguntas; no debe usarse para tareas generativas.
+- La model card no documenta sesgos conocidos ni riesgos de alucinación, aunque como cualquier modelo entrenado con datos reales puede heredar sesgos del corpus.
+- No se especifican limitaciones de longitud de contexto ni de dominio.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones de los componentes internos del pipeline Stanza.
+- El repositorio es grande (12,0 GB), lo que puede suponer un coste de almacenamiento y descarga considerable en producción.
+- La información técnica detallada (arquitectura, parámetros, entrenamiento) no está publicada en la model card, lo que dificulta la reproducibilidad y la evaluación fina.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-te
-- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de generacion de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Repositorio GitHub: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models

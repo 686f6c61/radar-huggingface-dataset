@@ -2,51 +2,46 @@
 
 ## Resumen
 
-Stanza-be es el paquete de modelos de procesamiento del lenguaje natural (NLP) de la Universidad de Stanford para el bielorruso (código ISO `be`). No se trata de un modelo generativo aislado, sino de una coleccion de modelos especializados que cubren el pipeline linguistico completo de Stanza: tokenizacion, lematizacion, etiquetado morfosintactico (POS), analisis de dependencias y reconocimiento de entidades nombradas. Cada componente se publica como un modelo de clasificacion de tokens independiente dentro del repositorio.
+Stanza-be es el paquete de modelos de análisis lingüístico de Stanza para el idioma bielorruso (código ISO `be`), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas NLP que cubre desde la tokenización y el etiquetado morfosintáctico hasta el análisis sintáctico de dependencias y el reconocimiento de entidades nombradas (NER), con modelos entrenados específicamente para cada idioma.
 
-El modelo lo desarrolla el grupo Stanford NLP y se distribuye bajo licencia Apache 2.0, lo que permite uso comercial sin restricciones adicionales. La version empaquetada en este repositorio es la 1.16.0, etiquetada como `v1.16.0`. El repositorio ocupa 8,0 GB, un tamano considerable que refleja la inclusion de todos los componentes del pipeline y sus recursos auxiliares (vectores de palabras, diccionarios y pesos de cada anotador).
+Este repositorio corresponde a la versión 1.16.0 del modelo, etiquetada como `v1.16.0`, y se publica bajo licencia Apache 2.0. El pipeline declarado en Hugging Face es `token-classification`, aunque el paquete Stanza completo para un idioma incluye varios componentes (tokenizer, POS tagger, lemmatizer, dependency parser y NER) que se cargan conjuntamente a través de la librería `stanza`.
 
-Su relevancia radica en que el bielorruso es un idioma de bajos recursos con pocas herramientas NLP de calidad. Stanza ofrece una solucion mantenida y reproducible para tareas de analisis linguistico en este idioma, integrable mediante la libreria `stanza` y compatible con el ecosistema Hugging Face a traves del pipeline `token-classification`.
+Su relevancia radica en que proporciona un pipeline lingüístico completo y mantenido para un idioma de recursos medios como el bielorruso, integrable tanto desde Python como a través de la API de Stanza, con modelos reproducibles y versionados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Redes neuronales recurrentes (BiLSTM) con capas de clasificacion por token, segun el diseno de Stanza; no disponible el detalle exacto por anotador en la informacion proporcionada |
+| Arquitectura | no disponible (pipeline de modelos neuronales de Stanza; el detalle por componente no se especifica en la model card) |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible (no es un modelo MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | bielorruso (be) |
+| Idiomas soportados | bielorruso (`be`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos propios de Stanza (no safetensors ni GGUF); el repositorio incluye los recursos del pipeline |
+| Formato de pesos | no disponible (pesos gestionados por la libreria `stanza`; el repo ocupa 8.8 GB) |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que encadena varios modelos neuronales especializados. Para el bielorruso, el paquete incluye anotadores para tokenizacion, lematizacion, etiquetado POS, morfologia, dependencias y NER. La arquitectura subyacente de Stanza se basa en redes BiLSTM con embeddings de palabras y caracteres, entrenadas de forma supervisada sobre treebanks y corpus anotados. No se dispone en la informacion proporcionada del numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o ajuste fino preferencial, ya que Stanza no es un modelo generativo y no emplea esos paradigmas.
+La model card no detalla la arquitectura interna de los componentes. Stanza se distribuye como un conjunto de modelos neuronales por tarea lingüística (tokenización, etiquetado POS, lematización, análisis de dependencias y NER) que se ejecutan en secuencia sobre el texto de entrada. El paquete corresponde a la versión 1.16.0 del proyecto Stanza, con tag `v1.16.0` en el repositorio.
 
-La innovacion practica del proyecto es la unificacion de un pipeline linguistico completo y multilingue bajo una misma API, con modelos versionados y reproducibles. La version 1.16.0 corresponde a una actualizacion mantenida del paquete, generada automaticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`.
+No se proporcionan en la información disponible datos sobre el número de tokens de entrenamiento, la composición del corpus, ni si se emplearon técnicas de ajuste como RLHF o DPO. El repositorio se generó automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`, y la última actualización registrada es del 20 de diciembre de 2026.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en bielorruso.
-- Lematizacion: reduccion de formas flexionadas a su lema.
-- Etiquetado morfosintactico (POS) y anotacion de rasgos morfologicos.
-- Analisis de dependencias sintacticas (parseo de dependencias).
-- Reconocimiento de entidades nombradas (NER).
-- Clasificacion de tokens como tarea principal expuesta en Hugging Face.
-- Integracion con la libreria `stanza` para procesamiento por lotes y pipelines.
-- No soporta generacion de texto, razonamiento, codigo, vision ni tool calling; no es un modelo generativo.
+- Análisis lingüístico completo del bielorruso: tokenización, segmentación de frases, etiquetado morfosintáctico (POS), lematización, análisis sintáctico de dependencias y reconocimiento de entidades nombradas.
+- Procesamiento de texto plano en bielorruso con salida estructurada (CoNLL-U y objetos Python).
+- Integración con la librería `stanza` para pipelines multi-idioma.
+- No se documentan capacidades de generación de texto, razonamiento, código, matemáticas, visión, tool calling ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Analisis linguistico de corpus en bielorruso: uso del pipeline para anotar grandes colecciones de texto con POS, lemas y dependencias, facilitando estudios linguisticos y de corpus.
-- Construccion de sistemas de busqueda y recuperacion: la lematizacion y el etiquetado permiten normalizar consultas y documentos en bielorruso para motores de busqueda.
-- Extraccion de entidades en documentos: el anotador NER permite identificar personas, organizaciones y lugares en textos administrativos o periodisticos bielorrusos.
-- Preprocesamiento para modelos posteriores: la tokenizacion y el analisis sintactico sirven como etapa previa para tareas de traduccion automatica o clasificacion de texto.
-- Analisis de sentimiento y mineria de opiniones: el etiquetado POS y las dependencias ayudan a extraer sujetos y objetos de opinion en resenas.
-- Ensenanza y aprendizaje de la lengua bielorrusa: la herramienta puede usarse para analizar la estructura gramatical de oraciones y mostrar dependencias.
-- Investigacion en NLP de bajos recursos: sirve como linea base reproducible para experimentos con el bielorruso.
+- Procesamiento de corpus bielorrusos para investigación lingüística: el pipeline permite obtener análisis morfosintácticos y sintácticos anotados en formato CoNLL-U, adecuado para construir corpus anotados y estudios de frecuencia léxica.
+- Extracción de entidades nombradas en documentos bielorrusos: el componente NER identifica personas, organizaciones y lugares en textos como noticias o informes, útil para indexación y búsqueda semántica.
+- Normalización y lematización previa a motores de búsqueda: reducir las formas flexionadas del bielorruso a su lema mejora la recuperación de información en índices invertidos.
+- Análisis de opiniones y redes sociales en bielorruso: el etiquetado POS y el parser de dependencias permiten extraer sintagmas nominales y relaciones sujeto-verbo-objeto para tareas de extracción de aspectos.
+- Enriquecimiento de bases de datos documentales: anotar automáticamente documentos administrativos o legales en bielorruso con categorías gramaticales y dependencias para su posterior consulta estructurada.
+- Preprocesamiento para modelos downstream: generar representaciones lingüísticas (POS, lemas, árboles de dependencias) que alimenten clasificadores o sistemas de traducción automática en bielorruso.
 
 ## Benchmarks y rendimiento
 
@@ -54,35 +49,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada; el repositorio ocupa 8,0 GB en disco, pero la carga en memoria depende de los anotadores utilizados.
-- GPU recomendadas: no disponible; Stanza puede ejecutarse en CPU y en GPU convencionales.
-- Cabe en GPU de consumo: probablemente si, dado que Stanza se ha disenado para ejecutarse en hardware modesto, aunque no se dispone de cifras concretas en la informacion proporcionada.
-- Opciones de despliegue: libreria `stanza` (Python), integracion con Hugging Face mediante el pipeline `token-classification`, y uso del repositorio `stanfordnlp/stanza`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible en la información proporcionada; el tamaño del repositorio es de 8.8 GB, lo que da una cota superior del espacio en disco necesario para todos los componentes.
+- GPU recomendadas: no disponible. Los modelos de Stanza son de tamaño moderado por componente y suelen ejecutarse en CPU, pero no se especifican requisitos concretos.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería `stanza` de Python (instalación vía pip) es la vía oficial; no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tarea | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| stanfordnlp/stanza-be | bielorruso | Pipeline linguistico (tokenizacion, POS, dependencias, NER) | no disponible | Apache 2.0 | Hugging Face, GitHub |
-| spaCy (modelos para lenguas eslavas) | varios | Pipeline linguistico | no disponible | MIT / comercial segun modelo | spaCy, Hugging Face |
-| UDPipe | multilingue | Tokenizacion, POS, dependencias | no disponible | varía | GitHub, web |
+| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| stanfordnlp/stanza-be | Bielorruso | Tokenización, POS, lematización, dependencias, NER | Apache 2.0 | Hugging Face / librería stanza |
+| spaCy (modelos para bielorruso) | Bielorruso | No disponible en la información proporcionada | No disponible | No disponible |
+| UDPipe (modelos UD para bielorruso) | Bielorruso | Tokenización, POS, lematización, dependencias | No disponible | No disponible |
 
-No se dispone de datos de rendimiento comparativo en la informacion proporcionada para establecer una comparacion cuantitativa con estas alternativas.
+No se dispone de datos comparativos de rendimiento entre estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en un unico idioma (bielorruso); no cubre otros idiomas.
-- No es un modelo generativo: no produce texto libre ni responde a instrucciones.
-- Posibles sesgos derivados de los corpus de entrenamiento (dominio, registro y variedad dialectal).
-- Riesgo de errores en textos ruidosos, con ortografia no estandar o dominios alejados de los datos de entrenamiento.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las condiciones de los recursos de terceros incluidos.
-- El repositorio es grande (8,0 GB); el despliegue requiere gestion de almacenamiento y memoria.
-- No se dispone de informacion sobre latencia ni limites de longitud de entrada, por lo que deben validarse en produccion.
+- El modelo está especializado exclusivamente en bielorruso; no debe esperarse un rendimiento adecuado en otros idiomas.
+- No se documentan sesgos conocidos ni evaluaciones de robustez en la model card.
+- El pipeline de token-classification puede producir errores en texto con ruido, ortografía no estándar o mezcla de idiomas, aunque no se cuantifica en la información disponible.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar las dependencias de la librería `stanza` y los modelos auxiliares.
+- El repositorio ocupa 8.8 GB, lo que implica un consumo de disco considerable al descargar todos los componentes.
+- No se especifican límites de longitud de contexto; los documentos largos deben segmentarse manualmente.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stanfordnlp/stanza-be
 - Web oficial de Stanza: https://stanfordnlp.github.io/stanza
-- Repositorio GitHub: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
+- Repositorio de modelos de Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

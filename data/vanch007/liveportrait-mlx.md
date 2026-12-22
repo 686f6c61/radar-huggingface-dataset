@@ -2,95 +2,93 @@
 
 ## Resumen
 
-LivePortrait-MLX es una conversión de los pesos oficiales de KlingTeam/LivePortrait al framework MLX de Apple, pensada para ejecutar animación de retratos y transferencia de expresión facial sin depender de PyTorch ni de ONNXRuntime. Lo desarrolla vanch007 como parte del paquete `mlx-liveportrait`, y su función es habilitar la inferencia nativa en Apple Silicon (GPU unificada vía Metal) de un pipeline clásico de image-to-image compuesto por cuatro subredes: extractor de características, extractor de movimiento, módulo de warping y generador SPADE.
+LivePortrait-MLX es una conversión de los checkpoints de KlingTeam/LivePortrait al formato nativo de MLX para Apple Silicon, publicada por el desarrollador vanch007. El modelo original es un sistema de animación de retratos y transferencia de expresiones faciales que, a partir de una imagen fuente y una imagen o vídeo de conducción, genera una nueva imagen o vídeo donde el rostro de la fuente adopta la expresión y el movimiento de la conducción.
 
-El modelo no es un transformer generativo de lenguaje, sino un conjunto de redes convolucionales especializadas en animar una imagen de retrato estática a partir de un vídeo o imagen "driving" que aporta la expresión. La relevancia actual está en que elimina la capa de PyTorch/ONNX y reempaqueta los pesos en `safetensors` con BatchNorm y SpectralNorm plegadas en `float64` antes de convertir a `float16`/`bfloat16`, con layout `NDHWC`/`NHWC` nativo de MLX. El resultado son checkpoints de 249,90 MiB frente a los 495,90 MiB originales y una aceleración de hasta 23× frente a ONNXRuntime CPU en un Apple M3 Max.
+Esta versión MLX elimina las dependencias de PyTorch y ONNXRuntime, pre-convirtiendo los pesos a safetensors en layout NDHWC/NHWC con BatchNorm y SpectralNorm plegadas en float64 para mayor precisión numérica. El repo ocupa 0,3 GB (250 MiB de checkpoints, frente a los 496 MiB originales) y está pensado para ejecutarse íntegramente en Metal en chips Apple M-series mediante el paquete `mlx-liveportrait`.
 
-La licencia es MIT, heredada del modelo base, y el repositorio ocupa 0,3 GB. No hay información sobre idiomas porque no es un modelo lingüístico: procesa imágenes y vídeo, no texto.
+La relevancia actual radica en que permite animación de retratos en tiempo real (100 ms para warping+SPADE a 512×512 en un M3 Max, con speedups de hasta 23× frente a ONNXRuntime CPU) sin salir del ecosistema Apple Silicon, algo útil para creadores, aplicaciones de vídeo local y prototipado de avatares.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Pipeline convolucional de cuatro subredes (feature extractor, motion extractor, warping module, SPADE generator) |
-| Parámetros totales | no disponible (no se publica el recuento; el tamaño de checkpoints es 249,90 MiB) |
+| Arquitectura | Pipeline de redes neuronales para animación facial: FeatureExtractor, MotionExtractor, WarpingModule y SPADEGenerator (arquitectura interna no detallada en la información disponible) |
+| Parámetros totales | no disponible |
 | Parámetros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión, no de texto) |
-| Tipos de cuantización | `float32`, `float16`, `bfloat16` (según componente; no se documentan GGUF ni int8/int4) |
-| Idiomas soportados | no aplica (procesa imagen/vídeo; no hay idiomas) |
+| Longitud de contexto | no aplica (modelo de imagen a imagen, no de texto) |
+| Tipos de cuantización | float32 (FeatureExtractor), float16 + float32 (MotionExtractor), float16 (WarpingModule), bfloat16 (SPADEGenerator) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | `safetensors` con layout `NDHWC`/`NHWC`, más `config.json` |
+| Formato de pesos | safetensors (layout NDHWC/NHWC nativo MLX) |
 
 ## Arquitectura y entrenamiento
 
-El pipeline replica la arquitectura de LivePortrait: un `feature_extractor` (fp32, 3,19 MiB) que extrae apariencia de la imagen fuente; un `motion_extractor` (fp16 con LayerNorm/GRN/cabezas en fp32, 54,26 MiB) que estima pose de cabeza (pitch/yaw/roll), expresión y parámetros de identidad; un `warping_module` (fp16 con BatchNorm pre-plegada en float64, 86,83 MiB) que deforma las features según el movimiento; y un `spade_generator` (bfloat16 con SpectralNorm pre-horneada en float64, 105,61 MiB) que sintetiza el fotograma animado. No hay transformer, ni atención, ni componentes de lenguaje.
+LivePortrait-MLX replica la arquitectura del LivePortrait original de KlingTeam/KwaiVGI, compuesta por cuatro módulos: `feature_extractor` (extracción de características), `motion_extractor` (estimación de parámetros de movimiento facial: pitch, yaw, roll y expresión), `warping_module` (deformación de la imagen fuente) y `spade_generator` (generación de la imagen final a 512×512). Esta versión no reentrena el modelo: es una conversión de pesos con precisión mixta y plegado de capas de normalización (BatchNorm y SpectralNorm) en float64 para preservar la paridad numérica con el original.
 
-No se documenta en la información disponible el proceso de entrenamiento original (número de tokens, composición del dataset, RLHF/DPO) porque no procede: es un modelo de visión entrenado por el equipo de KwaiVGI. La innovación técnica de esta conversión es el plegado numérico de BatchNorm y SpectralNorm en `float64` antes de bajar a `float16`/`bfloat16`, y el reordenamiento de tensores a `NDHWC`/`NHWC` para ejecución directa en MLX sin capas de compatibilidad. La paridad numérica reportada frente a ONNXRuntime CPU es alta: MAE de 2,6e-6 en el feature extractor, desviación angular de 0,045°/0,020°/0,005° en pitch/yaw/roll, y MAE uint8 de 0,144/255 en el generador.
+Los pesos provienen exclusivamente de los checkpoints MIT de KlingTeam/LivePortrait. No se dispone en la información proporcionada de detalles sobre el dataset de entrenamiento original, número de tokens o técnicas de alineación (RLHF/DPO no aplican a este tipo de modelo). La innovación técnica de esta conversión es la ejecución nativa en MLX con Metal, sin PyTorch ni ONNXRuntime, y la paridad numérica verificada: MAE de 2,6e-6 en FeatureExtractor, desviaciones de ángulo de 0,045°/0,020°/0,005° en MotionExtractor y MAE uint8 de 0,144/255 en el generador.
 
 ## Capacidades
 
-- Animación de retratos: genera un vídeo o imagen animada a partir de una imagen fuente y un "driving" (vídeo o imagen) que aporta la expresión.
-- Transferencia de expresión facial: modo `expression_only=True` que transfiere solo la expresión sin copiar la pose de cabeza.
-- Transferencia de movimiento de cabeza: estima y aplica pitch, yaw y roll del driving sobre el retrato fuente.
-- Reenactment imagen a imagen e imagen a vídeo mediante el comando `mlx-liveportrait reenact`.
-- Ejecución nativa en Apple Silicon con MLX y Metal, sin PyTorch ni ONNXRuntime.
-- Carga en frío con warmup del grafo Metal en 0,311 s y pico de 1.785,7 MiB de memoria unificada.
-- No soporta tool calling, agentes, razonamiento multi-step ni capacidades multilingües; no es un modelo de lenguaje.
+- Animación de retratos: genera una imagen o vídeo animado a partir de una imagen fuente y una señal de conducción (imagen o vídeo).
+- Transferencia de expresiones faciales: replica expresiones, cabeceo, guiño y movimientos de boca del sujeto conductor sobre el rostro fuente.
+- Modo `expression_only`: permite transferir solo la expresión sin copiar la pose de la cabeza.
+- Procesamiento de vídeo: pipeline `reenact` que toma un vídeo de conducción y produce un vídeo animado.
+- Ejecución nativa en Apple Silicon vía MLX, sin dependencias de PyTorch ni ONNXRuntime.
+- No es un modelo de lenguaje: no soporta generación de texto, tool calling, agentes ni capacidades multilingües.
 
 ## Casos de uso
 
-- Animación de retratos para avatares: usar una foto del usuario como fuente y un vídeo corto como driving para generar un avatar animado; el pipeline está optimizado para ejecutarse en local en un Mac con GPU unificada.
-- Transferencia de expresión en postproducción: aplicar la expresión de un actor a un retrato fijo con `expression_only=True`, útil para doblaje o sustitución de caras en vídeo.
-- Prototipado de efectos en apps de macOS/iOS: integrar `mlx-liveportrait` como dependencia Python en una app de escritorio para generar animaciones sin enviar datos a la nube.
-- Investigación en animación facial: usar los checkpoints como referencia reproducible con paridad numérica documentada frente a ONNXRuntime, para comparar pipelines.
-- Generación de contenido para redes sociales: animar retratos estáticos a partir de clips cortos de referencia en un flujo local con latencia de ~100 ms por par warping+SPADE a 512×512.
-- Docencia y demos de MLX: ejemplo práctico de conversión de pesos PyTorch a MLX con plegado de normalizaciones y layout NHWC, útil para enseñar portabilidad de modelos.
-- Automatización de vídeo por lotes: procesar varios retratos con un mismo driving en un Mac Studio o MacBook Pro, aprovechando la memoria unificada para mantener los tres modelos cargados (1,78 GiB).
+- Avatares para videollamadas y streaming: el modelo puede animar un retrato estático con la expresión del usuario en tiempo real (100 ms por frame a 512×512 en M3 Max), adecuado para filtros de cámara locales en macOS.
+- Creación de contenido para redes sociales: generar vídeos cortos animando una foto fija con una grabación de conducción, todo en local sin subir datos a la nube.
+- Prototipado de aplicaciones de vídeo en Apple Silicon: integrar el pipeline `mlx-liveportrait` en apps macOS/iOS nativas aprovechando Metal y la memoria unificada.
+- Edición de vídeo post-producción: transferir la expresión de un actor a un doble o a una imagen de archivo para correcciones de plano.
+- Investigación en animación facial: usar los checkpoints convertidos como referencia reproducible con paridad numérica verificada frente al original ONNX.
+- Demos educativas de MLX: ejemplo práctico de conversión de modelos PyTorch/ONNX a MLX con precisión mixta y plegado de normalización.
+- Animación de retratos para museos o instalaciones interactivas: reaccionar a la expresión del visitante delante de una cámara con latencia baja y sin conexión.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card, medidos en un Apple M3 Max con 128 GiB y `mlx==0.31.0`:
-
-| Componente | ONNXRuntime CPU (8T) | ONNXRuntime CoreML | MLX (mediana) | Aceleración vs ONNX CPU |
+| Componente | ONNXRuntime CPU (8T) | ONNXRuntime CoreML | Pure MLX (mediana) | Speedup vs ONNX CPU |
 |---|---:|---:|---:|---:|
 | FeatureExtractor (fp32) | 117,74 ms | 127,44 ms | 9,88 ms | 11,9× |
-| MotionExtractor (fp16 + cabezas fp32) | 32,97 ms | 83,15 ms | 5,63 ms | 5,86× |
-| Warping + SPADE 512×512 (fp16/bf16) | 2.318,27 ms | — | 100,77 ms | 23,0× |
+| MotionExtractor (fp16 + fp32 heads) | 32,97 ms | 83,15 ms | 5,63 ms | 5,86× |
+| Warping + SPADE 512×512 (fp16/bf16) | 2.318,27 ms | no disponible | 100,77 ms | 23,0× |
 
-Carga en frío más warmup del grafo Metal de los tres modelos: 0,311 s con pico de 1.785,7 MiB de memoria unificada. Paridad numérica frente a ONNXRuntime CPU: FeatureExtractor MAE = 2,6e-6; MotionExtractor desviación de pitch/yaw/roll = 0,045°/0,020°/0,005° y Δexp = 0,000142; Generator MAE float = 0,000559, MAE identidad = 0,000499, MAE uint8 = 0,144/255.
+Medido en Apple M3 Max (128 GiB, mlx==0.31.0). Carga en frío + warmup del grafo Metal de los tres modelos: 0,311 s con 1.785,7 MiB de memoria unificada pico. Paridad numérica frente a ONNXRuntime CPU: FeatureExtractor MAE = 2,6e-6; MotionExtractor |Δpitch/yaw/roll| = 0,045°/0,020°/0,005°, Δexp = 0,000142; Generator float MAE = 0,000559, identity MAE = 0,000499, uint8 MAE = 0,144/255.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: ~1,78 GiB de pico para los tres modelos cargados simultáneamente (dato medido en M3 Max).
-- GPU recomendadas: Apple Silicon con Metal (M1, M2, M3, M4 y variantes Pro/Max/Ultra). El benchmark oficial usa M3 Max de 128 GiB.
-- Cabe en GPU consumer: sí, en cualquier Mac con Apple Silicon; no está pensado para GPUs NVIDIA/AMD porque depende de MLX.
-- Opciones de despliegue: paquete `mlx-liveportrait` (instalación vía `pip install git+https://github.com/vanch007/mlx-liveportrait.git`), CLI `mlx-liveportrait reenact` y API Python `LivePortraitPipeline.from_pretrained`. No hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
-- Latencia y throughput: ~9,88 ms (feature extractor), ~5,63 ms (motion extractor) y ~100,77 ms (warping + SPADE a 512×512) por fotograma en M3 Max; el total por fotograma ronda los 116 ms en ese hardware.
+- VRAM/unified memory estimada: 1.785,7 MiB pico en carga en frío y warmup de los tres modelos (M3 Max, 128 GiB).
+- GPU recomendadas: Apple Silicon M-series (benchmarks en M3 Max). No hay datos para GPUs NVIDIA/AMD porque MLX solo corre en Apple Silicon.
+- Cabe en consumer GPU: sí, en cualquier Mac con chip Apple Silicon y al menos ~2 GB de memoria unificada disponible.
+- Opciones de despliegue: paquete `mlx-liveportrait` (pip install desde GitHub), CLI `mlx-liveportrait reenact` y API Python `LivePortraitPipeline`. No hay soporte para vLLM, llama.cpp, Ollama ni TGI (no es un LLM).
+- Latencia y throughput: 100,77 ms por frame 512×512 en warping+SPADE (M3 Max); 0,311 s de carga en frío de los tres modelos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Framework | Licencia | Tamaño de pesos | Contexto/entrada | Disponibilidad |
-|---|---|---|---|---|---|---|
-| LivePortrait-MLX (este) | Animación de retratos | MLX (Apple Silicon) | MIT | 249,90 MiB | Imagen/vídeo 512×512 | Hugging Face + GitHub |
-| KlingTeam/LivePortrait (upstream) | Animación de retratos | PyTorch | MIT | 495,90 MiB | Imagen/vídeo 512×512 | Hugging Face |
-| ONNXRuntime CoreML (export del upstream) | Animación de retratos | ONNX Runtime | MIT | no disponible | Imagen/vídeo 512×512 | Conversión propia |
+| Modelo | Tipo | Formato | Licencia | Ejecución | Disponibilidad |
+|---|---|---|---|---|---|
+| LivePortrait-MLX (este) | Animación facial | safetensors MLX | MIT | Apple Silicon (MLX/Metal) | HF + GitHub |
+| KlingTeam/LivePortrait (upstream) | Animación facial | PyTorch/ONNX | MIT | CPU/GPU (PyTorch, ONNX) | HF + GitHub |
+| Otros modelos de reenactment facial | Animación facial | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se limita al ecosistema LivePortrait porque no se dispone de información sobre alternativas equivalentes en la búsqueda proporcionada. Frente al upstream, la diferencia clave es el framework (MLX vs PyTorch), el tamaño de pesos (aproximadamente la mitad) y la aceleración medida frente a ONNX CPU y CoreML.
+La comparativa directa con otros modelos de reenactment (p. ej. FOMM, First Order Motion Model o LivePortrait original) no está documentada en la información proporcionada; solo se dispone de los datos del upstream KlingTeam/LivePortrait, que es el mismo modelo sin conversión MLX.
 
 ## Limitaciones y advertencias
 
-- Solo funciona en Apple Silicon con MLX; no hay soporte para CUDA, ROCm ni CPU x86 en esta conversión.
-- Es un modelo de visión especializado en retratos; no genera texto, no razona y no soporta tool calling ni agentes.
-- Depende de la calidad y el encuadre de la imagen fuente y del driving; no se documentan límites de resolución más allá de 512×512 en los benchmarks.
-- Riesgo de artefactos en identidad y expresiones extremas; el MAE uint8 de 0,144/255 indica pequeñas diferencias frente al pipeline ONNX, no una equivalencia exacta.
-- No se documentan sesgos demográficos del modelo base; al ser un modelo facial, puede heredar sesgos de representación del dataset original de KwaiVGI.
-- Licencia MIT permite uso comercial, pero conviene revisar la licencia del modelo base y de los datasets de entrenamiento originales antes de desplegar en producción.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validación comunitaria independiente.
-- No se publican resultados de benchmarks cualitativos (FID, LPIPS) en la información disponible; solo métricas de latencia y paridad numérica.
+- Solo ejecuta en Apple Silicon: MLX no soporta GPUs NVIDIA, AMD ni CPU genéricas, lo que limita el despliegue a Macs M-series.
+- No es un modelo de lenguaje: no tiene capacidades de texto, razonamiento, código ni tool calling.
+- Licencia MIT heredada del upstream: permite uso comercial, pero conviene revisar los términos del proyecto KwaiVGI/LivePortrait por si hubiera restricciones adicionales de uso responsable.
+- Riesgo de artefactos en rostros no humanos, perfiles extremos, oclusiones o iluminación muy adversa (comportamiento típico del modelo original, no documentado específicamente en esta conversión).
+- La paridad numérica es muy alta pero no exacta (MAE uint8 de 0,144/255), por lo que diferencias mínimas frente al original ONNX son esperables.
+- Sin datos sobre sesgos demográficos ni sobre el dataset de entrenamiento original en la información disponible.
+- El repo tiene solo 222 descargas y 0 likes: es un proyecto reciente (creado en diciembre de 2026) y poco validado por la comunidad.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/vanch007/LivePortrait-MLX
+- Modelo en Hugging Face: https://huggingface.co/vanch007/LivePortrait-MLX
 - Repositorio GitHub del paquete: https://github.com/vanch007/mlx-liveportrait
-- Modelo base en Hugging Face: https://huggingface.co/KlingTeam/LivePortrait
-- Repositorio oficial de LivePortrait: https://github.com/KwaiVGI/LivePortrait
+- Upstream en Hugging Face: https://huggingface.co/KlingTeam/LivePortrait
+- Upstream en GitHub: https://github.com/KwaiVGI/LivePortrait
+- Autor en Hugging Face: https://huggingface.co/vanch007
+- Autor en X (Twitter): https://x.com/vanchYe

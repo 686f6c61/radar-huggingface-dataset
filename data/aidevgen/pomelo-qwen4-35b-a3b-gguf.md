@@ -2,97 +2,99 @@
 
 ## Resumen
 
-Pomelo es una cuantización GGUF en dos particiones del modelo Qwen/Qwen4-35B-A3B, publicada por aidevgen como variante de investigación (`R1-B` en sus notas internas). Se trata de un modelo de arquitectura MoE con 56.376.690.560 parámetros totales en el checkpoint base y 35B/A3B en la denominación del autor, orientado a inferencia local en CPU mediante llama.cpp e ik_llama.cpp.
+Pomelo es una cuantización GGUF en dos shards del modelo Qwen4-35B-A3B, publicada por aidevgen como variante de investigación dentro de una ronda de optimización para CPU. No es un modelo nuevo: es un empaquetado cuantizado del modelo base Qwen/Qwen4-35B-A3B, de arquitectura MoE (según los metadatos del Hub, el checkpoint completo tiene 56.376.690.560 parámetros), orientado a inferencia local con llama.cpp, ik_llama.cpp y el motor propio de aidevgen.
 
-La relevancia de esta ficha es acotada: el propio autor declara explícitamente que Pomelo fue evaluado frente a su candidato finalista de CPU (Mango) y **no fue elegido**, por lo que no lo recomienda para producción. Se mantiene público por transparencia investigadora, ya que fue el candidato de CPU con mejor calidad medida en su ronda (menor KL y sin pérdida de precisión estadísticamente significativa), pero su velocidad quedó un 7,1 % por debajo de Mango, lo que incumplió la regla de decisión preinscrita.
+Su relevancia es metodológica más que de producto: aidevgen lo evaluó frente a su finalista para CPU (Mango) y no lo eligió, pero lo mantiene público por transparencia. En las mediciones del autor obtuvo el menor KL de divergencia de todos los candidatos de CPU de esa ronda (0,0804 de media, 89,06 % de coincidencia en el token top-1) y una precisión del 97,7 % frente al 96,0 % del fichero original en un test de 300 preguntas, pero rindió un 7,1 % más lento que Mango (18,55 tok/s frente a 19,97 tok/s en un Ryzen 9 5900X), por lo que el autor lo desaconseja explícitamente para producción.
 
-La receta de cuantización es mixta y protege más bytes de lectura frecuente en precisión alta que Yuzu: `dn_in` (DeltaNet-in-projection) y `hc` (hyper-connection mixers) en Q4_K, `attn` en Q6_K, `head` en Q4_K, y `ssm_out` más `shexp` (shared-expert) en Q8_0 original. Los expertos enrutados no se modifican respecto a la publicación original de Unsloth.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con componentes DeltaNet, hyper-connections y SSM (nombre de arquitectura GGUF: `qwen4exp`) |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); denominación comercial 35B |
-| Parametros activos | 3B (según denominación A3B del modelo base) |
-| Longitud de contexto | No disponible en la información proporcionada; el ejemplo de ejecución usa `-c 8192` |
-| Tipos de cuantizacion | GGUF mixto: Q4_K (`dn_in`, `hc`, `head`), Q6_K (`attn`), Q8_0 (`ssm_out`, `shexp`); expertos enrutados sin cambios respecto al release original |
-| Idiomas soportados | Inglés (`en`) |
-| Licencia | aidevgen-community-license-1.0 (`license: other`) |
-| Formato de pesos | GGUF en 2 particiones (22,79 GB + 11,52 GB; ~34,3 GB totales) |
+| Arquitectura | MoE (arquitectura GGUF `qwen4exp`; mezcla de tensores densos y expertos enrutados) |
+| Parámetros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parámetros activos | no disponible (el nombre del modelo sugiere ~3B activos, sin confirmación en la model card) |
+| Longitud de contexto | no disponible como máximo del modelo; los scripts de ejemplo usan `-c 8192` |
+| Tipos de cuantización | Mezcla: `dn_in` (DeltaNet-in-projection) y `hc` (hyper-connection mixers) en Q4_K; `attn` en Q6_K; `head` (output head) en Q4_K; `ssm_out` y `shexp` (shared-expert) en Q8_0; expertos enrutados sin cambios respecto a la release original de Unsloth |
+| Idiomas soportados | inglés (`en`) |
+| Licencia | aidevgen-community-license-1.0 (etiqueta `other` en el Hub) |
+| Formato de pesos | GGUF, 2 shards (22,79 GB + 11,52 GB; ~34 GB de descarga) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen4-35B-A3B emplea una arquitectura MoE con 56,4 mil millones de parámetros totales y 3 mil millones activos por token, e incorpora bloques DeltaNet (`dn_in`), hyper-connections (`hc`), proyecciones de atención (`attn`), salida SSM (`ssm_out`) y expertos compartidos (`shexp`). Pomelo no reentrena el modelo: es una cuantización de ese checkpoint base con una receta mixta por tipo de tensor, en la que los tensores leídos con más frecuencia se mantienen en Q6_K o Q8_0 y el resto en Q4_K, mientras los expertos enrutados conservan la cuantización del release original de Unsloth.
+El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con componentes híbridos: la receta de cuantización de Pomelo menciona explícitamente proyecciones DeltaNet (`dn_in`), mezcladores de hyper-connection (`hc`) y un shared-expert (`shexp`), además de capas de atención (`attn`) y una output head (`head`). Esto indica una combinación de mecanismos de atención lineal/DeltaNet con capas de atención clásica y expertos enrutados, aunque la model card no detalla el número de capas, la dimensión oculta ni el número de expertos.
 
-No se dispone de información sobre el dataset de entrenamiento, el número de tokens, ni sobre fases de RLHF o DPO del modelo base en la documentación proporcionada. La innovación técnica destacable de esta publicación es la propia receta de cuantización con `imatrix` (etiqueta presente en el repositorio) y la evaluación rigurosa frente al original: KLD medio de 0,0804 y 89,06 % de coincidencia en el token top-1, el valor más bajo de todos los candidatos de CPU medidos en esa ronda.
+No hay información sobre el entrenamiento del modelo base (tokens, composición del dataset, RLHF/DPO) en la documentación disponible. Lo que sí está documentado es el proceso de cuantización: aidevgen aplica una receta mixta de tensores densos que protege más bytes de lectura frecuente en precisión alta que su variante Yuzu (DeltaNet-in y hyper-connections a Q4_K, atención a Q6_K, shared-expert y `ssm_out` a Q8_0), con calibración mediante imatrix (etiqueta `imatrix` en el Hub). El resultado es un coste de 2,32 GB/token leídos frente a los 2,10 GB/token de Mango.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés (pipeline `text-generation`, etiqueta `conversational`).
-- Razonamiento y respuesta a preguntas de cultura general y conocimiento: en la prueba de 300 preguntas del autor obtiene 97,7 % de acierto frente al 96,0 % del archivo original.
-- Decodificación especulativa mediante MTP (multi-token prediction) con vocabulario de borrador de 65.536 tokens (`draft_vocab_65536.txt`), soportada por el motor de aidevgen e ik_llama.cpp.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y servidor HTTP vía `llama-server` con plantilla Jinja (`--jinja`).
-- No se documentan capacidades de visión, audio, tool calling ni modo de razonamiento extendido en la información disponible.
+- Generación de texto conversacional en inglés (tag `conversational`).
+- Razonamiento y respuesta a preguntas de conocimiento: el test interno de 300 preguntas del autor mide precisión del 97,7 % frente al fichero original.
+- Decodificación especulativa mediante MTP (multi-token prediction) con vocabulario de draft de 65.536 tokens (`draft_vocab_65536.txt`), soportada por ik_llama.cpp y el motor de aidevgen.
+- Ejecución en CPU pura (`-dev none`) o con backends CUDA y Vulkan incluidos en el mismo paquete.
+- Compatibilidad con endpoints (`endpoints_compatible`) y plantillas de chat vía `--jinja`.
+- Capacidades de tool calling, agentes, visión, audio o modo de razonamiento con etiquetas think: no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Evaluación comparativa de recetas de cuantización: Pomelo sirve como referencia reproducible para medir el compromiso calidad-velocidad de una receta mixta Q4_K/Q6_K/Q8_0 frente a alternativas como Mango o Yuzu, usando su KLD de 0,0804 y su throughput de 18,55 tok/s como puntos de comparación.
-- Investigación sobre inferencia MoE en CPU: permite estudiar el coste en bytes por token (2,32 GB/token frente a 2,10 GB/token de Mango) y validar modelos analíticos de coste de lectura de tensores en arquitecturas con DeltaNet y SSM.
-- Servidor local de chat en inglés para pruebas de desarrollo: con `llama-server` y contexto de 8192 tokens se puede levantar una API compatible con OpenAI en `127.0.0.1:8080` para prototipos de aplicaciones conversacionales.
-- Banco de pruebas de decodificación especulativa MTP: su configuración con `--spec-type draft-mtp`, `--spec-draft-n-max 1` y vocabulario de borrador reducido permite experimentar con técnicas de aceleración sobre modelos MoE de gran tamaño.
-- Validación de motores de inferencia (llama.cpp b12969+ e ik_llama.cpp): útil para comprobar compatibilidad de la arquitectura `qwen4exp` y de las variables de optimización `AIDEV_*` en distintas plataformas.
-- Referencia académica de transparencia en publicación de modelos: documenta un caso completo de regla de decisión preinscrita (intervalo de confianza de precisión y umbral de velocidad del 97 %) aplicada a la selección de artefactos cuantizados.
+- Investigación de cuantización: reproducir la comparativa de KLD (0,0804) y precisión (97,7 % frente a 96,0 %) contra el fichero original de Qwen4-35B-A3B para validar recetas mixtas de precisión por tensor. Es el uso principal declarado por el autor.
+- Inferencia local en CPU como referencia de calidad: servir el modelo con llama-server en un equipo sin GPU para obtener la mejor calidad medida entre los candidatos de CPU de esa ronda, aceptando el coste de velocidad (18,55 tok/s en Ryzen 9 5900X).
+- Evaluación de decodificación especulativa MTP: usar el vocabulario de draft incluido para medir el impacto de `--spec-draft-n-max 1` en throughput con y sin los flags `AIDEV_*` del motor de aidevgen.
+- Pruebas de regresión de cuantizaciones: integrar el test de 300 preguntas y el cálculo de KLD en un pipeline de CI para detectar degradaciones al cambiar recetas de cuantización.
+- Desarrollo de backends alternativos: al ser GGUF estándar de arquitectura `qwen4exp`, sirve para probar compatibilidad en llama.cpp (b12969 o superior) e ik_llama.cpp.
+- Despliegue en entornos con menos de 40 GB de RAM: con `--cache-ram 0` y contexto de 8192 tokens, el par de shards (~34 GB) cabe en estaciones de trabajo con 40 GB o más de memoria del sistema, sin GPU.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Pomelo | Mango (referencia) | Notas |
-|---|---|---|---|
-| KLD medio vs. original | 0,0804 | 0,099 | Menor es mejor; Pomelo es el mejor de la ronda |
-| Coincidencia token top-1 | 89,06 % | No disponible | Frente al archivo original |
-| Precisión en 300 preguntas | 97,7 % | No disponible | Original: 96,0 %; +1,67 puntos, IC 95 % [+0,00, +3,67], McNemar p = 0,125 (no significativo) |
-| Velocidad CPU (Ryzen 9 5900X, ik_llama.cpp + MTP 1) | 18,55 tok/s | 19,97 tok/s | Medición consecutiva en la misma sesión; Pomelo rinde un 7,1 % menos |
-| Bytes por token leídos | 2,32 GB | 2,10 GB | Coherente con el modelo de coste del autor |
+Datos publicados por el autor en la model card (no son benchmarks estándar tipo MMLU o HumanEval):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Métrica | Pomelo | Mango | Original |
+|---|---|---|---|
+| KLD medio (held-out) | 0,0804 | 0,099 | referencia |
+| Coincidencia token top-1 | 89,06 % | no disponible | referencia |
+| Precisión test 300 preguntas | 97,7 % | no disponible | 96,0 % |
+| Diferencia de precisión | +1,67 puntos (IC 95 % [+0,00, +3,67], McNemar p = 0,125) | no disponible | — |
+| Velocidad CPU (Ryzen 9 5900X, ik_llama.cpp + MTP 1) | 18,55 tok/s | 19,97 tok/s | no disponible |
+| Bytes leídos por token | 2,32 GB | 2,10 GB | no disponible |
+
+La regla de decisión pre-registrada exigía un límite inferior del IC 95 % de precisión ≥ -2 puntos y una velocidad ≥ 97 % de la de Mango. La precisión pasó; la velocidad falló (85-86 % de la de Mango).
 
 ## Requisitos de hardware
 
-- Descarga y almacenamiento: ~34,3 GB en dos archivos GGUF (22,79 GB + 11,52 GB); ambos deben estar en la misma carpeta.
-- Inferencia en CPU: es el escenario principal documentado; el autor midió 18,55 tok/s en un Ryzen 9 5900X con ik_llama.cpp y decodificación especulativa MTP de 1 token.
-- VRAM: no disponible; la configuración de referencia usa `-ngl 0` (sin capas en GPU) y `-dev none`, es decir, ejecución íntegra en CPU con `per_layer_token_embd.weight` fijado en CPU.
-- GPU recomendadas: no disponibles para esta variante; el autor remite a Cherry (variante GPU) para ese caso de uso.
-- Opciones de despliegue: llama.cpp b12969 o superior, ik_llama.cpp, y el motor de aidevgen (lanzador para Windows y Linux con variables `AIDEV_*` de optimización). El lanzador no selecciona Pomelo automáticamente al ser una variante de investigación.
-- Contexto máximo en el ejemplo: `-c 8192` con `-np 1` y `--jinja`; no se documenta una longitud de contexto mayor.
+- VRAM: no aplica en el perfil recomendado; el modelo está pensado para CPU con `-ngl 0` y `-dev none`. El paquete incluye backends CUDA y Vulkan seleccionables con `-dev CUDA0` / `-dev Vulkan0`, pero no se publican requisitos de VRAM para GPU.
+- RAM: ~34 GB de descarga en dos shards; el autor recomienda añadir `--cache-ram 0` en equipos con menos de ~40 GB de RAM, porque la caché de prompt por defecto de 8 GB compite con el modelo.
+- GPU recomendadas: no disponible.
+- ¿Cabe en GPU de consumo? No hay datos; el tamaño de los shards (22,79 + 11,52 GB) supera la VRAM de la mayoría de GPU de consumo, y el perfil documentado es CPU.
+- Opciones de despliegue: llama.cpp b12969 o superior, ik_llama.cpp, el motor aidevgen (con su launcher para Windows y Linux) y llama-server con `--jinja` y decodificación especulativa MTP.
+- Latencia y throughput: 18,55 tok/s en un Ryzen 9 5900X con ik_llama.cpp y MTP de 1 token, medido por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Pomelo-Qwen4-35B-A3B-GGUF | 56,4B totales / 3B activos | No disponible | KLD 0,0804; 97,7 % en 300 preguntas; 18,55 tok/s en CPU | aidevgen-community-license-1.0 | Variante de investigación, no recomendada para producción |
-| Mango-Qwen4-35B-A3B-GGUF | Mismo base (56,4B / 3B) | No disponible | KLD 0,099; 19,97 tok/s en CPU | aidevgen-community-license-1.0 | Finalista elegido para CPU |
-| Yuzu-Qwen4-35B-A3B-GGUF | Mismo base (56,4B / 3B) | No disponible | No disponible | aidevgen-community-license-1.0 | Variante de la misma ronda, con menos tensores en precisión alta |
-| Cherry-Qwen4-35B-A3B-GPU-GGUF | Mismo base (56,4B / 3B) | No disponible | No disponible | aidevgen-community-license-1.0 | Variante orientada a GPU |
+| Pomelo-Qwen4-35B-A3B-GGUF | 56,38 B totales (MoE) | no disponible | KLD 0,0804; 97,7 % en test de 300 preguntas; 18,55 tok/s CPU | aidevgen-community-license-1.0 | Público en HF, 2364 descargas, 1 like |
+| Mango-Qwen4-35B-A3B-GGUF | mismo base | no disponible | KLD 0,099; 19,97 tok/s CPU; finalista elegido por el autor | aidevgen-community-license-1.0 | Público en HF |
+| Yuzu-Qwen4-35B-A3B-GGUF | mismo base | no disponible | misma ronda, menos tensores en precisión alta que Pomelo | aidevgen-community-license-1.0 | Público en HF |
+| Cherry-Qwen4-35B-A3B-GPU-GGUF | mismo base | no disponible | perfil GPU | aidevgen-community-license-1.0 | Público en HF |
 
 ## Limitaciones y advertencias
 
-- El autor indica explícitamente que esta variante **no está recomendada para producción** y que el lanzador de aidevgen no la selecciona; para uso diario remite a Mango (CPU), Cherry (GPU) o Durian (sin censura).
-- Licencia `aidevgen-community-license-1.0` (etiqueta `other`): es necesario revisar el archivo `LICENSE` del repositorio antes de cualquier uso comercial, ya que no es una licencia estándar permisiva.
+- El autor lo marca explícitamente como variante de investigación evaluada y no elegida: no se recomienda para producción.
 - Solo soporta inglés según los metadatos; no hay evidencia de capacidades multilingües.
-- Riesgo de alucinación no cuantificado en la información disponible; la única evaluación de precisión es la prueba interna de 300 preguntas del autor, con diferencia no estadísticamente significativa frente al original.
-- Rendimiento en CPU un 7,1 % inferior a Mango, consecuencia directa de leer 2,32 GB/token frente a 2,10 GB/token.
-- La decisión de descarte se basa en una regla preinscrita con umbral de velocidad del 97 %; la precisión pasó el criterio pero la velocidad no (85-86 % de Mango).
-- Requiere llama.cpp b12969 o superior para cargar la arquitectura `qwen4exp`; versiones anteriores no son compatibles.
-- El contexto de ejemplo es de 8192 tokens; no se documenta la longitud máxima real del modelo base.
+- Licencia aidevgen-community-license-1.0 (etiqueta `other`): las condiciones de uso comercial no están detalladas en la información disponible y deben revisarse en el fichero LICENSE antes de cualquier despliegue.
+- La ganancia de precisión observada (+1,67 puntos) no es estadísticamente significativa (p = 0,125), por lo que no hay evidencia sólida de mejora de calidad frente al fichero original.
+- El modelo base Qwen4-35B-A3B no está documentado aquí: no se conocen sesgos, riesgo de alucinación ni límites de contexto máximos.
+- La cuantización mixta mantiene más tensores en Q6_K/Q8_0, lo que eleva la lectura por token (2,32 GB frente a 2,10 GB) y penaliza la velocidad en CPU; es la causa directa del rechazo.
+- Requiere llama.cpp b12969 o superior para cargar la arquitectura `qwen4exp`; versiones anteriores fallarán.
+- La comparativa de velocidad inicial publicada (18,55 tok/s frente a "velocidad similar" de Mango) no se reprodujo en medición back-to-back; el autor indica que solo vale la cifra back-to-back.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/aidevgen/Pomelo-Qwen4-35B-A3B-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante recomendada para CPU (Mango): https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
-- Variante GPU (Cherry): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
-- Variante sin censura (Durian): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
-- Variante de la misma ronda (Yuzu): https://huggingface.co/aidevgen/Yuzu-Qwen4-35B-A3B-GGUF
+- Mango (finalista CPU): https://huggingface.co/aidevgen/Mango-Qwen4-35B-A3B-GGUF
+- Yuzu: https://huggingface.co/aidevgen/Yuzu-Qwen4-35B-A3B-GGUF
+- Cherry (GPU): https://huggingface.co/aidevgen/Cherry-Qwen4-35B-A3B-GPU-GGUF
+- Durian (uncensored): https://huggingface.co/aidevgen/Durian-Qwen4-35B-A3B-Uncensored-GGUF
 - Motor aidevgen: https://github.com/aiddevgen-dev/aidevgen-engine
 - Releases del motor: https://github.com/aiddevgen-dev/aidevgen-engine/releases/latest
-- Web del autor: https://aidevgen.org
+- Sitio del autor: https://aidevgen.org

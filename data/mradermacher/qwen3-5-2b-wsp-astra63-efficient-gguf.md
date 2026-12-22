@@ -2,52 +2,53 @@
 
 ## Resumen
 
-El repositorio `mradermacher/Qwen3.5-2B-WSP-Astra63-Efficient-GGUF` es una coleccion de cuantizaciones estaticas en formato GGUF generadas a partir del modelo base `jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient`. El autor del repositorio, mradermacher, es conocido en el ecosistema de Hugging Face por producir y publicar conversiones GGUF de modelos populares para su uso en herramientas de inferencia local como llama.cpp, Ollama o LM Studio. Este repositorio no introduce un modelo nuevo, sino que empaqueta en distintos niveles de cuantizacion un modelo derivado de la familia Qwen3.5 de 2B parametros.
+Qwen3.5-2B-WSP-Astra63-Efficient-GGUF es la version cuantizada en formato GGUF del modelo jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient, una variante de Qwen3.5 de 2.000 millones de parametros (1.942.653.248 pesos segun metadatos del Hub) obtenida mediante tecnicas de weight-space programming (WSP), un enfoque de edicion de pesos que busca mejorar la eficiencia de razonamiento y de inferencia sin reentrenar el modelo desde cero. La cuantizacion la firma mradermacher, un autor conocido por publicar versiones GGUF listas para usar con llama.cpp y Ollama.
 
-El modelo subyacente, segun la nomenclatura, parte de Qwen3.5-2B (una variante de 2.000 millones de parametros de la familia Qwen3.5) y ha sido ajustado por el usuario jpacifico con la tecnica o dataset identificado como WSP-Astra63-Efficient. El sufijo "Efficient" sugiere un ajuste orientado a eficiencia, aunque no se dispone de documentacion tecnica detallada en la informacion proporcionada. El tamano del repositorio es de 1,0 GB, lo que resulta coherente con un modelo de 2B parametros cuantizado en varios formatos.
+El modelo esta orientado a razonamiento eficiente en modelos pequenos, con etiquetas que mencionan reasoning-efficiency, inference-efficiency y small-language-model. Su relevancia practica esta en que permite ejecutar un modelo de ~2B con capacidades de razonamiento en hardware de consumo, algo atractivo para despliegues locales, prototipado y entornos con recursos limitados. La licencia Apache 2.0 y el soporte de idiomas en y fr (segun la model card) lo hacen utilizable en produccion sin restricciones comerciales.
 
-La relevancia de este repositorio radica en que ofrece versiones cuantizadas listas para usar en entornos con recursos limitados, incluyendo cuantizaciones de 2 a 8 bits que permiten ejecutar el modelo en GPUs de consumo, portatiles o incluso CPU. Sin embargo, la informacion disponible es minima: no se publican especificaciones tecnicas, licencia, idiomas ni resultados de benchmarks en la model card.
+La informacion publicada por el autor es escasa: la model card del repositorio GGUF se limita a listar las cuantizaciones disponibles y remitir al modelo base. No hay datos de arquitectura detallada, contexto, benchmarks ni proceso de entrenamiento en la informacion proporcionada, por lo que muchos campos de esta ficha se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivada de Qwen3.5, presumiblemente transformer) |
-| Parametros totales | no disponible (el nombre indica 2B, dato no verificado) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base Qwen3.5, transformer; detalles no publicados en la informacion disponible) |
+| Parametros totales | 1.942.653.248 (~2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | en, fr (segun la model card) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base |
+
+Otros datos del repositorio: tamano total del repo 19,7 GB, 3.322 descargas, 2 likes, creado el 2026-12-18, actualizado el 2026-12-19. Biblioteca declarada: transformers. Pipeline: no disponible.
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base en la informacion proporcionada. La nomenclatura indica que deriva de Qwen3.5-2B, lo que sugiere una arquitectura transformer decoder-only de aproximadamente 2.000 millones de parametros, pero este dato no esta verificado en la documentacion disponible. El repositorio es una conversion a GGUF del modelo `jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient`, realizada con una version 2 del esquema de cuantizacion y tipo de conversion `hf`.
+No se dispone de informacion detallada sobre la arquitectura interna en la informacion proporcionada. El modelo deriva de Qwen3.5-2B, un transformer de aproximadamente 2.000 millones de parametros, y ha sido modificado mediante weight-space programming (WSP), una tecnica de edicion de pesos en espacio de pesos que, segun las etiquetas del repositorio, apunta a mejorar la eficiencia del razonamiento y de la inferencia. El autor del modelo base es jpacifico y el sufijo "Astra63-Efficient" sugiere una variante optimizada para eficiencia, aunque no se publican detalles del proceso.
 
-El ajuste WSP-Astra63-Efficient del que toma nombre el modelo no cuenta con documentacion en la informacion proporcionada: se desconoce el dataset de entrenamiento, el numero de tokens, si se aplicaron tecnicas de RLHF, DPO o SFT, y que innovaciones tecnicas incorpora. La model card del repositorio se limita a listar las cuantizaciones generadas y a enlazar el modelo original.
+No hay informacion sobre el numero de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o post-entrenamiento adicional. Tampoco se documentan innovaciones tecnicas concretas mas alla de la mencionada edicion de pesos. La presencia de ficheros mmproj (mmproj-Q8_0 y mmproj-f16) indica soporte multimodal (vision) en el modelo base o en el pipeline de cuantizacion, aunque la model card no lo detalla.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva: capacidad basica esperada de un modelo de la familia Qwen3.5.
-- Razonamiento y resolucion de problemas: presumiblemente soportado por la familia base, no verificado en la documentacion disponible.
-- Generacion de codigo: presumiblemente soportado por la familia base, no verificado.
-- Matematicas: presumiblemente soportado por la familia base, no verificado.
-- Soporte de tool calling y function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
-- Ejecucion local en CPU y GPU mediante llama.cpp y derivados: confirmado por el formato GGUF.
+- Generacion de texto conversacional (tag "conversational" en el repositorio).
+- Razonamiento, segun las etiquetas reasoning y reasoning-efficiency.
+- Edicion de pesos en espacio de pesos (weight-space programming), caracteristica del modelo base.
+- Eficiencia de inferencia, orientada a modelos pequenos (small-language-model).
+- Soporte multimodal probable gracias a los ficheros mmproj incluidos en el repositorio GGUF (vision), aunque no se detalla en la model card.
+- Idiomas: ingles y frances segun la model card.
+- Compatibilidad con endpoints (tag endpoints_compatible).
+- No se documenta soporte explicito de tool calling, function calling, agentes o modo thinking en la informacion disponible.
 
 ## Casos de uso
 
-- Inferencia local en portatil o equipo de sobremesa: al tratarse de un modelo de 2B parametros cuantizado en GGUF, puede ejecutarse en CPU o en GPUs de consumo con 4-8 GB de VRAM, lo que permite prototipar aplicaciones de generacion de texto sin depender de la nube.
-- Asistentes personales offline: el modelo puede integrarse en herramientas como Ollama o LM Studio para ofrecer un asistente conversacional que funcione sin conexion a internet, util en entornos con requisitos de privacidad.
-- Clasificacion y etiquetado de texto: modelos de 2B parametros suelen rendir bien en tareas de clasificacion, extraccion de entidades o resumen corto cuando se ajustan o se guian con prompts, y su bajo coste de inferencia permite procesar volumenes moderados.
-- Generacion de codigo en entornos de desarrollo locales: si el modelo base hereda las capacidades de codigo de Qwen3.5, podria usarse en plugins de editores o scripts de autocompletado que se ejecuten localmente.
-- Prototipado rapido de pipelines de IA generativa: los desarrolladores pueden usar este GGUF para validar prompts, cadenas de razonamiento y flujos de tool calling antes de migrar a modelos mayores o a APIs en produccion.
-- Educacion y experimentacion: el reducido tamano del modelo y la disponibilidad de cuantizaciones de 2 a 8 bits lo hacen adecuado para aprender sobre inferencia cuantizada, medicion de latencia y comparacion de precisiones en un entorno controlado.
-- Procesamiento de texto en dispositivos edge: en escenarios con recursos muy limitados (Raspberry Pi, mini-PC), las cuantizaciones Q2_K o Q3_K permiten ejecutar el modelo con un consumo de memoria reducido.
+- Prototipado local de asistentes conversacionales: con ~2B parametros y cuantizaciones Q4_K_M de 1,4 GB, el modelo se puede cargar en un portatil con GPU de consumo o incluso en CPU, ideal para iterar rapidamente sobre prompts y flujos conversacionales antes de escalar a modelos mayores.
+- Razonamiento en dispositivos con recursos limitados: las etiquetas de reasoning-efficiency sugieren que el modelo esta disenado para mantener capacidades de razonamiento con un coste de inferencia bajo, util en entornos edge o en aplicaciones donde el presupuesto de VRAM es inferior a 4 GB.
+- Integracion en pipelines de llama.cpp u Ollama: al estar en GGUF con multiples cuantizaciones (desde Q2_K de 1,1 GB hasta Q8_0 de 2,2 GB), se puede desplegar con llama.cpp, Ollama o servidores compatibles sin necesidad de GPU dedicada.
+- Aplicaciones multilingues en ingles y frances: la model card declara soporte para en y fr, lo que permite usarlo en asistentes o tareas de generacion de texto en esos dos idiomas.
+- Investigacion sobre edicion de pesos y eficiencia: el modelo sirve como caso de estudio para evaluar el impacto de weight-space programming en modelos pequenos, comparando su comportamiento frente al Qwen3.5-2B original.
+- Clasificacion y extraccion de informacion en texto: modelos de ~2B cuantizados en Q4/Q5 son adecuados para tareas de extraccion estructurada y clasificacion en lotes donde la latencia y el coste importan mas que la calidad maxima.
+- Experimentos multimodales ligeros: la presencia de ficheros mmproj permite probar pipelines de vision-lenguaje con un modelo pequeno, aunque la model card no documenta las capacidades visuales concretas.
 
 ## Benchmarks y rendimiento
 
@@ -55,34 +56,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de 2B parametros en GGUF, las cuantizaciones Q2_K a Q3_K suelen ocupar aproximadamente 1-1,5 GB, Q4_K_M en torno a 1,2-1,5 GB, Q5_K_M alrededor de 1,5-1,8 GB, Q6_K cerca de 1,8-2,1 GB, Q8_0 aproximadamente 2,2-2,5 GB y F16 alrededor de 4 GB. Estos valores son estimaciones generales no confirmadas en la documentacion del repositorio.
-- GPU recomendadas: no disponible. Por tamano, el modelo es apto para GPUs de consumo como RTX 3060, RTX 4060, RTX 4070 o superiores, y para GPUs de datacenter como A100, H100 o L40S si se busca mayor throughput.
-- Cabe en consumer GPU: si, previsiblemente en cualquier GPU con 4 GB o mas de VRAM en cuantizaciones Q4 o inferiores; en cuantizaciones Q8_0 o F16 se recomienda al menos 6-8 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, kobold.cpp y otros motores compatibles con GGUF. vLLM y TGI no son compatibles de forma nativa con GGUF en todas sus versiones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 1,1 GB (Q2_K) y 2,2 GB (Q8_0) para los pesos; con overhead de contexto y KV cache, se recomienda al menos 2-3 GB para Q4_K_M y 3-4 GB para Q8_0.
+- GPU recomendadas: cualquier GPU de consumo con 4 GB o mas de VRAM es suficiente (RTX 3050, RTX 4060, RTX 4090, etc.); tambien funciona en CPU con llama.cpp.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4 GB o mas; en cuantizaciones Q2_K/Q3_K puede ejecutarse incluso en GPUs integradas o en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con GGUF; el repositorio declara compatibilidad con endpoints (endpoints_compatible). Para el modelo base en safetensors, transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- Nota: los ficheros mmproj (0,5-0,8 GB) anaden requisitos si se usa la parte multimodal.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| mradermacher/Qwen3.5-2B-WSP-Astra63-Efficient-GGUF | no disponible (nombre indica 2B) | no disponible | no disponible | GGUF | Hugging Face |
-| jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient | no disponible (nombre indica 2B) | no disponible | no disponible | safetensors (presumible) | Hugging Face |
-| Qwen3.5-2B (modelo base de la familia) | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+| Qwen3.5-2B-WSP-Astra63-Efficient-GGUF | ~2B | no disponible | Apache 2.0 | GGUF | Variante con weight-space programming, cuantizada por mradermacher |
+| Qwen3.5-2B (base) | ~2B | no disponible | no disponible | safetensors | Modelo original sin edicion de pesos |
+| jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient | ~2B | no disponible | Apache 2.0 | safetensors | Modelo base del que deriva esta cuantizacion |
 
-No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa tecnica rigurosa con alternativas concretas. Se recomienda consultar la model card del modelo base y la del ajuste original para obtener especificaciones verificadas.
+No se dispone de datos de rendimiento ni de otros modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible. Al derivar de un modelo base de la familia Qwen3.5, es previsible que herede sesgos presentes en los datos de entrenamiento del modelo original, pero no se documentan en la informacion proporcionada.
-- Riesgo de alucinacion: no disponible de forma especifica. Como todo modelo generativo de 2B parametros, el riesgo de alucinacion es relevante en tareas de conocimiento factual y debe mitigarse con verificacion externa o RAG.
-- Limitaciones de contexto o idioma: no disponible. No se documenta la longitud de contexto soportada ni los idiomas cubiertos.
-- Restricciones de licencia para uso comercial: no disponible. La licencia no aparece en la model card del repositorio, por lo que debe consultarse la del modelo base y la del ajuste original antes de cualquier uso comercial.
-- Caveats para produccion: el repositorio no incluye informacion sobre calidad de las cuantizaciones, degradacion esperada en cada nivel de bits ni validacion de comportamiento del modelo. Las cuantizaciones de baja precision (Q2_K, Q3_K) pueden degradar notablemente la calidad en tareas de razonamiento y codigo. El modelo no cuenta con descargas ni likes en el momento de la consulta, lo que sugiere que no ha sido ampliamente validado por la comunidad.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano real de los pesos ni los requisitos de VRAM a partir del nombre del repositorio.
-- La fecha de creacion del repositorio (2026-12-18) es posterior a la fecha actual en algunos contextos; debe verificarse la vigencia y procedencia del contenido.
+- La model card del repositorio GGUF es minima y no documenta sesgos, alucinacion ni limitaciones conocidas; se recomienda consultar la model card del modelo base (jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient) para mas detalle.
+- Al ser un modelo de ~2B parametros, es esperable una tasa de alucinacion mayor y menor capacidad de razonamiento que modelos de mayor tamano; no hay benchmarks publicados que lo confirmen.
+- Idiomas declarados: en y fr; no se garantiza un buen rendimiento en castellano ni en otros idiomas.
+- La longitud de contexto no esta documentada, lo que impide planificar casos de uso con ventanas largas.
+- Las cuantizaciones Q2_K y Q3_K pueden degradar notablemente la calidad; la propia model card marca Q3_K_M como "lower quality" y recomienda Q4_K_S/Q4_K_M como "fast, recommended".
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base y de los datos de entrenamiento originales, no documentados aqui.
+- El soporte multimodal (mmproj) no esta documentado en la model card; su uso en produccion requeriria validacion adicional.
+- El modelo ha sido modificado mediante weight-space programming, una tecnica poco estandar; no hay evaluaciones publicadas de su robustez ni de posibles artefactos introducidos por la edicion de pesos.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Qwen3.5-2B-WSP-Astra63-Efficient-GGUF
-- Modelo original: https://huggingface.co/jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Modelo base: https://huggingface.co/jpacifico/Qwen3.5-2B-WSP-Astra63-Efficient
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Qwen3.5-2B-WSP-Astra63-Efficient-i1-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#Qwen3.5-2B-WSP-Astra63-Efficient-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

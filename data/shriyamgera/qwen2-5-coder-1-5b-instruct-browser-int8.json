@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "shriyamgera/qwen2.5-coder-1.5b-instruct-browser-int8",
+  "slug": "shriyamgera-qwen2-5-coder-1-5b-instruct-browser-int8",
+  "author": "shriyamgera",
+  "url": "https://huggingface.co/shriyamgera/qwen2.5-coder-1.5b-instruct-browser-int8",
+  "created_at": "2026-12-22T16:38:47.000Z",
+  "updated_at": "2026-12-22T16:42:08.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "onnxruntime-genai",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnxruntime-genai",
+    "onnx",
+    "webgpu",
+    "code-generation",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "base_model:quantized:Qwen/Qwen2.5-Coder-1.5B-Instruct",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1908316254,
+  "storage_human": "1.9 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen2.5-Coder-1.5B-Instruct",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,98 +2,97 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Mistral AI, con 95.192.439.439 parametros totales y aproximadamente 7B parametros activos por token. Emplea una arquitectura hibrida que combina tres flujos residuales anchos (Wide Residual), Delta-Product con compuertas Householder, atencion dispersa al estilo DeepSeek (DeepSeek Sparse Attention) y una capa MoE latente con 512 expertos enrutados. El modelo esta orientado a generacion de texto y razonamiento conversacional.
+NemoChonk-Nano-95B-A7B-Preview-FiskQ-GGUF es una coleccion de cuantizaciones GGUF de llama.cpp del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview, publicado por el usuario 0xref. El modelo original es un transformer de tipo Mixture of Experts (MoE) con arquitectura DeltaNet, 95.192.439.439 parametros totales y aproximadamente 7B parametros activos por token, lo que permite una inferencia mucho mas rapida que un modelo denso del mismo tamano.
 
-La ficha corresponde a una cuantizacion GGUF publicada por el usuario 0xref bajo el esquema FiskQ (Fisher-Knapsack Quantization), derivada del trunk MXFP4 nativo de 53,38 GB publicado por ggml-org. El objetivo de esta publicacion es ofrecer versiones GGUF de formatos estandar (K-quants e I-quants) que funcionen directamente en `llama.cpp` sin forks personalizados, reduciendo el peso del modelo hasta unos 29,6 GB en la variante IQ2_S para poder ejecutarse en GPU de consumo como una RTX 5090 de 32 GB o Macs de 36 GB.
+Este repositorio resuelve el problema de ejecutar un modelo MoE de 95B en hardware de consumo y estaciones de trabajo con VRAM limitada, ofreciendo cinco niveles de cuantizacion desde Q4_K_XL (48,11 GB) hasta IQ2_S (29,63 GB), este ultimo apto para una unica GPU de 32 GB como la RTX 5090. El autor reporta que estas cuantizaciones superan a Unsloth Dynamic 3.1 en todos los tamanos publicados, con metricas de divergencia KL y perplejidad detalladas por dominio.
 
-Su relevancia actual radica en que permite desplegar un MoE de 95B con solo 7B activos en hardware de gama alta de consumo, manteniendo una fidelidad de distribucion medida frente al modelo nativo mediante divergencia KL de vocabulario completo (262k tokens) en cinco dominios, incluido razonamiento conversacional con proteccion especifica en los limites de etiquetas think y fin de turno.
+La relevancia actual radica en que combina un modelo MoE de ultima generacion con cuantizaciones optimizadas para llama.cpp estandar (sin forks personalizados), lo que facilita su despliegue en entornos locales y de produccion con herramientas ampliamente adoptadas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE hibrido: 3-stream Wide Residual + Householder Gated Delta-Product + DeepSeek Sparse Attention + Latent MoE de 512 expertos |
-| Parametros totales | 95.192.439.439 (95B) |
-| Parametros activos | ~7B (A7B) |
-| Longitud de contexto | 131.072 tokens (configuracion de ejemplo en `llama-server`); no se especifica contexto maximo nativo |
-| Tipos de cuantizacion | Q4_K_XL, IQ4_XS, IQ3_S, Q3_K, IQ3_XXS, IQ2_S (formato GGUF, bloques GGML estandar: Q8_0, Q6_K, Q5_K, Q4_K, Q3_K, Q2_K, IQ4_XS, IQ3_S, IQ3_XXS, IQ2_S) |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como `other` en el Hub) |
+| Arquitectura | Transformer MoE con DeltaNet (segun tags del repositorio) |
+| Parametros totales | 95.192.439.439 |
+| Parametros activos | ~7B (A7B en el nombre del modelo) |
+| Longitud de contexto | Hasta 131.072 tokens en la configuracion recomendada de llama-server; 32.768 tokens en la configuracion para GPU de 32 GB |
+| Tipos de cuantizacion | Q4_K_XL, IQ4_XS, Q3_K, IQ3_XXS, IQ2_S (familia FiskQ) |
+| Idiomas soportados | No disponible |
+| Licencia | Mistral 5 Ecosystem Open Weight License (license: other) |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE hibrido de 95B parametros totales con ~7B activos, que integra tres componentes principales: flujos residuales anchos (Wide Residual), un mecanismo Delta-Product con compuertas Householder y atencion dispersa al estilo DeepSeek (DSA con Lightning Indexer top-2048). La capa MoE es de tipo latente y contiene 512 expertos enrutados por capa. El trunk original se distribuye en formato MXFP4 con un tamano de 53,38 GB.
+El modelo base es un Mixture of Experts con arquitectura DeltaNet, segun las etiquetas del repositorio. Con 95.192.439.439 parametros totales y aproximadamente 7B activos por token, el modelo activa solo una fraccion de sus pesos en cada paso de inferencia, lo que reduce el coste computacional frente a un modelo denso equivalente. La arquitectura DeltaNet, asociada a mecanismos de atencion lineal o recurrente, sugiere un diseno orientado a contextos largos con coste subcuadratico.
 
-La cuantizacion FiskQ aplicada por 0xref es un proceso en dos etapas. La etapa 1 realiza una asignacion global de precision mediante un problema de knapsack multiple-choice sobre 369 tensores cuantizables (incluidos los 512 expertos enrutados por capa MoE), optimizando cada tensor con descenso de coordenadas sobre el Hessiano completo (`quantize_cd_vp`), shrinkage Empirical-Bayes por experto y cacheo de activaciones H37, con perfilado sobre sondas de chat multidominio y de razonamiento libres de fuga. La etapa 2 aplica recuperacion end-to-end por divergencia KL, entrenando escalas de superbloque FP16, escalas de salida por experto, normas, hiperconexiones residuales y parametros Delta-Product sobre FineWeb-Edu, Code+Math y trazas de razonamiento de OpenThoughts, con una ponderacion 3x en los limites de etiquetas think y `</s>` para evitar bucles de razonamiento. El codigo de cuantizacion es abierto en `github.com/daboisadasd/fiskq` y se apoya en el trabajo previo de ISTA-DASLab (GSQ+RCO).
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del repositorio de cuantizacion no detalla el proceso de entrenamiento del modelo base. La innovacion destacable de este repositorio es el metodo de cuantizacion FiskQ, construido con llama.cpp estandar (sin forks personalizados) e inspirado en ISTA-DASLab, que produce cuantizaciones con metricas de divergencia KL y perplejidad medidas en cinco dominios: FineWeb, WT2 OOD, Code+Math, LongCtx 4K y Chat.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de un solo turno.
-- Razonamiento multi-paso con modo de pensamiento (etiquetas think) y cierre controlado de turno.
-- Codigo y matematicas, con evaluacion especifica en el dominio Code+Math de la tabla KL.
-- Contexto largo: el ejemplo de despliegue usa `-c 131072` y la evaluacion incluye LongCtx 4K con DSA Lightning Indexer top-2048.
-- Atencion dispersa (DeepSeek Sparse Attention) para eficiencia en contextos extensos.
-- MoE latente con 512 expertos enrutados por capa.
-- Compatibilidad con `llama.cpp` estandar (`llama-server`, `-ngl`, `-fa`, `--jinja`).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
-- Vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional (pipeline text-generation, tag conversational).
+- Razonamiento (tag reasoning en el repositorio).
+- Capacidad de ejecucion en llama.cpp con soporte de plantilla Jinja (--jinja) para chat.
+- Contexto largo de hasta 131.072 tokens en configuraciones con suficiente VRAM.
+- Ejecucion local en GPU de consumo y Apple Silicon mediante cuantizaciones de 2 a 4 bits.
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, vision, audio ni capacidades multilingues especificas.
 
 ## Casos de uso
 
-- Razonamiento conversacional en produccion: el modelo mantiene coherencia en cadenas de pensamiento con KL de 0,01545 y 96,07% de acuerdo Top-1 en el dominio Reasoning Chat frente al modelo nativo, lo que lo hace adecuado para asistentes que necesitan cerrar correctamente el turno (`</s>` KL de 0,00487) sin bucles de pensamiento.
-- Analisis de documentos largos: con ventana de 131.072 tokens y atencion dispersa DSA, puede procesar contratos, informes tecnicos o bases de codigo extensas en una sola pasada sin truncar.
-- Generacion y revision de codigo: el dominio Code+Math alcanza KL de 0,02529 (95,13% Top-1) en la variante Q4_K_XL, adecuado para autocompletado, explicacion de codigo y resolucion de problemas matematicos en pipelines de desarrollo.
-- Despliegue en estacion de trabajo con GPU de consumo: la variante IQ2_S (~29,6 GB) cabe en una RTX 5090 de 32 GB o en un Mac de 36 GB, permitiendo inferencia local de un MoE de 95B sin infraestructura de servidor.
-- Servicio de inferencia con `llama-server`: el ejemplo oficial arranca con `-ngl 99 -fa on -c 131072 --jinja --host 0.0.0.0 --port 8080`, lo que permite exponer una API compatible con clientes OpenAI en una maquina de 64 GB de memoria unificada o doble GPU de 24 GB o mas.
-- Fine-tuning o destilacion sobre dominio especifico: al ser un modelo base con licencia de ecosistema abierto y pesos GGUF, sirve como punto de partida para adaptaciones con LoRA o para generar datos sinteticos en dominios tecnicos.
-- Evaluacion comparativa de cuantizaciones: las recetas de asignacion Fisher-Knapsack y el `kl_summary.json` permiten a investigadores reproducir y comparar tecnicas de cuantizacion MoE sobre un modelo de 95B.
+- Inferencia local en estacion de trabajo con GPU unica: con la cuantizacion IQ2_S (29,63 GB) el modelo cabe en una RTX 5090 de 32 GB, permitiendo ejecutar un MoE de 95B en hardware de consumo con contexto de 32.768 tokens.
+- Despliegue en Mac con Apple Silicon: las cuantizaciones Q4_K_XL (48,11 GB) y Q3_K (39,05 GB) caben en Mac de 64 GB y 48 GB respectivamente, usando llama-server con --ngl 99 y --fa on.
+- Servidor de chat conversacional: la cuantizacion Q4_K_XL ofrece calidad casi sin perdida (0,0133 KL medio, 96,6% Chat Top-1) y es adecuada para atender conversaciones multi-turno con contexto largo en un servidor con 48+ GB de VRAM.
+- Procesamiento de documentos largos: el contexto de hasta 131.072 tokens permite analizar contratos, informes o bases de codigo extensas en una sola pasada, con la cuantizacion IQ4_XS (45,63 GB) como equilibrio entre calidad y VRAM.
+- Generacion de codigo y matematicas: el benchmark de Code+Math KL muestra los mejores valores en Q4_K_XL (0,01048), lo que lo hace apto para asistencia de programacion local con buena fidelidad respecto al modelo original.
+- Evaluacion e investigacion de cuantizaciones: el repositorio publica kl_summary.json y SHA256SUMS.txt, lo que permite reproducir y comparar metricas de calidad entre niveles de cuantizacion en pipelines de investigacion.
+- Prototipado de agentes con razonamiento: el tag reasoning y el soporte de plantilla Jinja en llama-server facilitan integrar el modelo en flujos de razonamiento multi-paso, aunque no se documenta soporte explicito de tool calling.
 
 ## Benchmarks y rendimiento
 
-Los unicos datos publicados en la informacion disponible son las metricas de divergencia KL de vocabulario completo (262k) frente al modelo nativo MXFP4 de 53,38 GB, para la variante Q4_K_XL:
+El autor publica una tabla de benchmarks ciegos en cinco dominios para cada nivel de cuantizacion:
 
-| Tier | Tamano | FineWeb KL↓ (Top-1↑) | WT2 OOD KL↓ (Top-1↑) | Code+Math KL↓ (Top-1↑) | LongCtx 4K KL↓ (Top-1↑) | Reasoning Chat KL↓ (Top-1↑) | think / `</s>` KL↓ | Media 5 dominios KL↓ |
+| Tier | Tamano | FineWeb KL↓ | WT2 OOD KL↓ | WT2 PPL↓ | Code+Math KL↓ | LongCtx 4K KL↓ | Chat KL↓ | Media 5 dominios KL↓ |
 |---|---:|---:|---:|---:|---:|---:|---:|---:|
-| FiskQ-Q4_K_XL (S2) | 48,12 GB | 0,03293 (92,60%) | 0,03096 (91,58%) | 0,02529 (95,13%) | 0,02272 (93,09%) | 0,01545 (96,07%) | 0,04729 / 0,00487 | 0,02547 |
+| Q4_K_XL | 48,11 GB | 0,01635 | 0,01638 | — | 0,01048 | 0,01170 | 0,01176 | 0,01333 |
+| IQ4_XS | 45,63 GB | 0,03473 | 0,03585 | — | 0,02606 | 0,02514 | 0,01619 | 0,02759 |
+| Q3_K | 39,05 GB | 0,06339 | 0,06494 | 9,97 | 0,05257 | 0,04735 | 0,02186 | 0,05002 |
+| IQ3_XXS | 34,60 GB | 0,08978 | 0,10052 | 10,38 | 0,07689 | 0,07037 | 0,03524 | 0,07456 |
+| IQ2_S | 29,63 GB | 0,14644 | 0,15850 | 10,97 | 0,13116 | 0,11023 | 0,05772 | 0,12081 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Las demas variantes (IQ4_XS, IQ3_S, Q3_K, IQ3_XXS, IQ2_S) estaban en construccion o en cola en el momento de la publicacion y no tienen metricas KL publicadas.
+El autor indica que estas cuantizaciones superan a Unsloth Dynamic 3.1 en todos los tamanos publicados. Tambien reporta un 96,6% de Chat Top-1 para Q4_K_XL. No se han publicado resultados de benchmarks estandar como MMLU, HumanEval o GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 48,12 GB para Q4_K_XL, ~45,6 GB para IQ4_XS, ~39,6 GB para IQ3_S, ~39,0 GB para Q3_K, ~34,6 GB para IQ3_XXS y ~29,6 GB para IQ2_S (tamanos de archivo; la VRAM real anade overhead de contexto KV y buffers).
-- GPU recomendadas: 64 GB de memoria unificada o doble GPU de 24 GB o mas para Q4_K_XL; GPU de 48 GB para IQ4_XS e IQ3_S; RTX 5090 de 32 GB o Mac de 36 GB para IQ2_S.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB con la variante IQ2_S; en RTX 4090 de 24 GB no cabe ninguna variante completa en VRAM, aunque puede hacerse offload parcial de expertos a CPU con `-ot ".ffn_.*_exps.=CPU"`.
-- Opciones de despliegue: `llama.cpp` (build reciente de `ggml-org/llama.cpp` master con soporte `nemochonk`), `llama-server` con `-ngl 99 -fa on -c 131072 --jinja`. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia segun cuantizacion: 29,63 GB (IQ2_S), 34,61 GB (IQ3_XXS), 39,05 GB (Q3_K), 45,63 GB (IQ4_XS) y 48,11 GB (Q4_K_XL).
+- GPU recomendadas: RTX 5090 de 32 GB para IQ2_S; configuraciones de 2x24-32 GB para Q4_K_XL; 40-48 GB de VRAM para IQ3_XXS y Q3_K; 48 GB de VRAM para IQ4_XS. No se mencionan A100 ni H100 en la informacion disponible.
+- Cabe en GPU de consumo: si, con IQ2_S en una RTX 5090 de 32 GB. En Apple Silicon cabe desde 36 GB (IQ2_S) hasta 64 GB (Q4_K_XL).
+- Opciones de despliegue: llama.cpp (llama-server), con flags -ngl 99, -fa on, -c 131072 o -c 32768 y --jinja. El repositorio usa llama.cpp estandar sin forks personalizados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (nativo MXFP4) | 95B totales / ~7B activos | no disponible | Referencia (teacher) | mistral-5-ecosystem-open-weight-license | GGUF en ggml-org (53,38 GB) |
-| NemoChonk-Nano-95B-A7B-FiskQ Q4_K_XL (esta ficha) | 95B totales / ~7B activos | 131.072 en ejemplo | KL medio 0,02547 vs nativo; 96,07% Top-1 en razonamiento | mistral-5-ecosystem-open-weight-license | GGUF en 0xref (48,12 GB) |
-| NemoChonk-Nano-95B-A7B-FiskQ IQ2_S | 95B totales / ~7B activos | no disponible | Sin metricas publicadas | mistral-5-ecosystem-open-weight-license | En cola (~29,6 GB) |
-
-No se dispone de datos de modelos comparables de otros fabricantes en la informacion proporcionada, por lo que no se puede establecer una comparativa cuantitativa frente a alternativas de la misma categoria.
+| NemoChonk-Nano-95B-A7B-Preview-FiskQ (este) | 95B totales / 7B activos | Hasta 131.072 tokens | KL medio 0,0133 en Q4_K_XL; supera a Unsloth Dynamic 3.1 segun el autor | Mistral 5 Ecosystem Open Weight License | GGUF en Hugging Face (21.186 descargas) |
+| Unsloth Dynamic 3.1 (cuantizaciones del mismo modelo base) | 95B totales / 7B activos | No disponible | Inferior a FiskQ en todos los tamanos segun el autor | Mistral 5 Ecosystem Open Weight License | GGUF |
+| Modelo base sin cuantizar (mistralai/NemoChonk-Nano-95B-A7B-Preview) | 95B totales / 7B activos | No disponible | Referencia de calidad completa | Mistral 5 Ecosystem Open Weight License | Pesos originales en Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad; la divergencia KL mide fidelidad respecto al modelo nativo, no veracidad.
-- Limitaciones de contexto o idioma: los idiomas soportados no estan declarados; el contexto maximo nativo no se especifica, solo el valor de 131.072 usado en el ejemplo de despliegue.
-- Restricciones de licencia: la licencia `mistral-5-ecosystem-open-weight-license` (etiquetada como `other`) impone condiciones que deben revisarse antes de uso comercial; el enlace a los terminos esta en el repositorio del modelo base.
-- Caveats de produccion: solo la variante Q4_K_XL esta publicada y verificada; las demas variantes estaban en construccion o en cola, por lo que no deben usarse en produccion hasta su publicacion. Requiere un build reciente de `llama.cpp` de `ggml-org/llama.cpp` master con soporte `nemochonk`; no funciona en versiones antiguas.
-- El modelo es una cuantizacion de terceros (0xref) y no una publicacion oficial de Mistral AI; la fidelidad depende del esquema FiskQ y de las sondas de calibracion descritas por el autor.
-- La variante Q4_K_XL presenta mayor error en los limites de etiquetas think (KL 0,04729) que en el resto de dominios, aunque el autor reporta ausencia de bucles de razonamiento.
+- Las cuantizaciones de 2 y 3 bits (IQ2_S, IQ3_XXS, Q3_K) degradan la calidad de forma medible: la media KL pasa de 0,0133 en Q4_K_XL a 0,1208 en IQ2_S, casi diez veces mayor.
+- No hay informacion sobre sesgos conocidos del modelo base ni sobre su comportamiento en idiomas distintos del ingles.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; el tag reasoning sugiere uso en tareas de razonamiento, pero no se documentan tasas de error.
+- La licencia Mistral 5 Ecosystem Open Weight License impone restricciones de uso comercial que deben revisarse antes de desplegar el modelo en produccion; el campo license: other indica que no es una licencia permisiva estandar.
+- La ejecucion en llama.cpp con contexto de 131.072 tokens requiere VRAM adicional significativa por encima del tamano del archivo, por lo que las cifras de VRAM de la tabla son minimas.
+- La cuantizacion Q4_K_XL (48,11 GB) no cabe en una unica GPU de 32 GB; requiere configuraciones multi-GPU o Apple Silicon de 64 GB.
+- El repositorio tiene solo 1 like y fue creado en diciembre de 2026, por lo que la validacion comunitaria es limitada.
+- No se documenta soporte de tool calling ni de agentes, lo que limita su uso directo en pipelines que dependan de function calling.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta cuantizacion: https://huggingface.co/0xref/NemoChonk-Nano-95B-A7B-Preview-FiskQ-GGUF
+- Repositorio Hugging Face: https://huggingface.co/0xref/NemoChonk-Nano-95B-A7B-Preview-FiskQ-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia del modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
-- GGUF nativo MXFP4 de ggml-org: https://huggingface.co/ggml-org/NemoChonk-Nano-95B-A7B-Preview-GGUF
-- Codigo de cuantizacion FiskQ: https://github.com/daboisadasd/fiskq
-- Trabajo previo de ISTA-DASLab (GSQ+RCO): https://huggingface.co/ISTA-DASLab
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview/blob/main/LICENSE.md
+- Codigo FiskQ: https://github.com/daboisadasd/fiskq
+- ISTA-DASLab (inspiracion): https://huggingface.co/ISTA-DASLab
+- Metricas KL: https://huggingface.co/0xref/NemoChonk-Nano-95B-A7B-Preview-FiskQ-GGUF/blob/main/kl_summary.json
+- Checksums: https://huggingface.co/0xref/NemoChonk-Nano-95B-A7B-Preview-FiskQ-GGUF/blob/main/SHA256SUMS.txt

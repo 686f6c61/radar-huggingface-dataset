@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "onearmy756-cmd/GPT-OSS-20B-GGUF",
+  "slug": "onearmy756-cmd-gpt-oss-20b-gguf",
+  "author": "onearmy756-cmd",
+  "url": "https://huggingface.co/onearmy756-cmd/GPT-OSS-20B-GGUF",
+  "created_at": "2026-12-22T02:32:45.000Z",
+  "updated_at": "2026-12-22T08:43:22.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "gpt-oss",
+    "moe",
+    "2nyi-engine",
+    "cpu-inference",
+    "en",
+    "base_model:openai/gpt-oss-20b",
+    "base_model:quantized:openai/gpt-oss-20b",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 11,
+  "trending_score": 0,
+  "parameters": 20914757184,
+  "parameters_human": "20.91B",
+  "storage_bytes": 11501495488,
+  "storage_human": "11.5 GB",
+  "context_length": 131072,
+  "base_model": "openai/gpt-oss-20b",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

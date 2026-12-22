@@ -2,104 +2,105 @@
 
 ## Resumen
 
-`syki-lite` (variante `v5-qwen3`) es un modelo de lenguaje de 4.000 millones de parámetros derivado de `Qwen/Qwen3-4B-Instruct-2507` mediante ajuste fino supervisado (SFT) y optimización directa de preferencias (DPO), y posteriormente cuantizado a `Q4_K_M` en formato GGUF (2,33 GiB). Lo desarrolla el autor `youshinh` como componente de IA local del proyecto `syki`, un bloc de notas Markdown nativo para Windows escrito en Rust.
+syki-lite es un ajuste fino (finetune) del modelo base Qwen/Qwen3.5-2B, publicado por el usuario youshinh y distribuido en formato GGUF para su uso con llama.cpp. Está diseñado como un asistente local en japonés para edición de texto, reescritura, resumen y estructuración en Markdown, con un enfoque explícito en la inferencia rápida en CPU y GPU de consumo sin conexión a la nube. La versión actual del repositorio es la v6, cuantizada en Q4_K_M con un tamaño de 1,20 GiB.
 
-El modelo está diseñado para ejecutarse íntegramente en la CPU de un PC convencional o en una GPU de consumo, sin conexión a servicios en la nube. Su foco no es el razonamiento de frontera, sino tareas acotadas y verificables: reescritura en línea, resumen, respuesta con base documental (RAG con anclaje), rechazo explícito cuando la respuesta no está en el contexto proporcionado y generación de planes de acción en JSON estructurado, todo ello en japonés e inglés.
+El modelo se presenta como un especialista ultraligero: según la model card, alcanza unos 39,9 tok/s en CPU con 4 hilos y unos 241,8 tok/s en una RTX 4070 con Vulkan, y obtiene un 96,7% (58/60) en un conjunto de evaluación de 60 prompts. El repositorio incluye además una versión v5 basada en Qwen3 (2,33 GiB), orientada a conocimiento general en japonés y seguimiento estricto de instrucciones, mientras que la v6 prioriza estabilidad de formato y ausencia de mezcla de chino simplificado y bucles de repetición.
 
-Su relevancia actual radica en la combinación de licencia Apache 2.0, huella de memoria reducida (requiere 4 GB de RAM libre según el autor) y un conjunto de métricas internas publicadas sobre 106 casos de prueba que cuantifican precisamente los comportamientos críticos para asistentes documentales locales: tasa de rechazo fuera de contexto del 100 % y ausencia total de bucles de repetición.
+Su relevancia radica en ofrecer un asistente japonés completamente offline con requisitos de memoria muy bajos (≥ 2,5 GB de RAM libre), licencia Apache 2.0 y compatibilidad con el ecosistema llama.cpp, lo que facilita su integración en aplicaciones de escritorio y entornos sin GPU dedicada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (heredada de Qwen3-4B-Instruct-2507); detalles internos no disponibles |
-| Parámetros totales | 4B (según el modelo base; recuento no verificado en el repositorio) |
-| Parámetros activos | No aplica (no es un modelo MoE) |
-| Longitud de contexto | 4096 tokens en los ejemplos de despliegue del autor; límite máximo del modelo base no disponible |
-| Tipos de cuantización | Q4_K_M (única publicada) |
-| Idiomas soportados | Japonés (ja) e inglés (en); la etiqueta de idioma del repositorio solo declara `ja` |
+| Arquitectura | Transformer (derivada de Qwen/Qwen3.5-2B); detalles internos no disponibles |
+| Parametros totales | 1.881.825.088 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | Hasta 2048 en CPU y 4096 en GPU según los ejemplos de llama-server; contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Q4_K_M (v6 y v5); no se listan otras cuantizaciones |
+| Idiomas soportados | Japonés (ja) y inglés (en) según la model card; el tag del Hub solo indica ja |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3-4B-Instruct-2507`, un transformer decoder-only de 4.000 millones de parámetros de la familia Qwen3. Sobre esa base, el autor aplica un ajuste fino supervisado (SFT) seguido de DPO (Direct Preference Optimization), según las etiquetas del repositorio (`qlora`, `dpo`). Los datos de entrenamiento descritos son flujos de trabajo con notas locales, diálogos sintéticos y corpus públicos; no se especifica el número de tokens, la composición exacta del dataset ni los hiperparámetros de entrenamiento.
+syki-lite v6 es un ajuste fino del modelo Qwen/Qwen3.5-2B, según los metadatos del Hub (`base_model_relation: finetune`). La model card no detalla la arquitectura interna del modelo base ni el proceso de entrenamiento: no se especifican el número de tokens de entrenamiento, la composición del dataset, ni si se emplearon técnicas de RLHF, DPO u otras. Tampoco se documenta ninguna innovación técnica propia más allá del ajuste fino y la cuantización Q4_K_M realizada por youshinh.
 
-La innovación principal no es arquitectónica sino de producto: el modelo se optimiza explícitamente para el comportamiento de "rechazo fuera de contexto", es decir, responder que no sabe cuando la información solicitada no aparece en el contexto suministrado. El autor publica una puerta de calidad interna sobre 106 casos de prueba en japonés e inglés que mide rechazo (100 %), RAG con anclaje (93,75 %), planificación JSON (93,75 %), prompts contrafactuales (65,0 %) y tasa de bucles de repetición (0,0 %). La cuantización final es Q4_K_M, con un archivo de 2.497.278.912 bytes.
+La información disponible se centra en el resultado del ajuste: la v6 reduce el tamaño a 1,20 GiB frente a los 2,33 GiB de la v5, elimina la mezcla de chino simplificado y los bucles de repetición observados en versiones anteriores, y mejora la puntuación en el conjunto de evaluación de 60 prompts (96,7% frente a 88,3%). La model card menciona que el conjunto de evaluación tiene cero coincidencias exactas y cero solapamiento de 15-gramas con los datos de entrenamiento, lo que sugiere un cuidado por evitar contaminación en la evaluación, aunque no se detalla el corpus de entrenamiento.
 
 ## Capacidades
 
-- Generación de texto conversacional en japonés e inglés.
-- Reescritura en línea y resumen de notas o documentos.
-- Respuesta con base documental (RAG con anclaje): contesta utilizando exclusivamente extractos recuperados.
-- Rechazo fuera de contexto: declara desconocimiento cuando la respuesta no está en el material aportado (100 % en la batería interna de 22 casos).
-- Planificación de acciones en JSON estructurado: genera esquemas válidos (96,88 %) y planes semánticamente correctos (93,75 %) sobre 32 casos.
-- Formato de chat compatible con el endpoint `/v1/chat/completions` de OpenAI a través de `llama-server`.
-- Ejecución 100 % local y offline, sin envío de datos a APIs externas.
-- No se documentan capacidades de visión, audio, tool calling nativo ni modo de razonamiento extendido.
+- Generación de texto en japonés e inglés, orientada a respuestas concisas y directas.
+- Reescritura en línea (inline rewriting) y resumen de notas.
+- Estructuración de contenido en Markdown.
+- Generación de notas técnicas concisas.
+- Seguimiento estricto de instrucciones (la v5 se describe como más fuerte en este aspecto que la v6).
+- Modo de razonamiento (thinking) desactivable mediante `--reasoning off` y `--chat-template-kwargs '{"enable_thinking":false}'`; la model card recomienda desactivarlo para respuestas limpias y concisas.
+- Compatibilidad con la API de chat de llama-server (`/v1/chat/completions`), con endpoints compatibles.
+- No se documentan capacidades de visión, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Asistente de notas local: integrado en `syki`, el modelo reescribe, resume y responde preguntas sobre el contenido de archivos Markdown abiertos, sin salir del dispositivo. Es adecuado porque su entrenamiento se centró en flujos de notas y su ventana de 4096 tokens cubre documentos de trabajo típicos.
-- RAG con anclaje documental: en pipelines de recuperación sobre documentación interna, el modelo responde citando solo los extractos recuperados (93,75 % de acierto en la batería interna). Resulta idóneo para entornos donde una respuesta inventada es más costosa que un "no lo sé".
-- Rechazo controlado en atención interna: en asistentes de soporte sobre manuales corporativos, el 100 % de rechazo fuera de contexto reduce el riesgo de alucinación cuando la consulta cae fuera de la base de conocimiento.
-- Generación de planes de acción JSON: para agentes ligeros que necesitan traducir una petición en lenguaje natural a una llamada estructurada (por ejemplo, crear una nota, etiquetarla o buscar), el modelo produce esquemas válidos en el 96,88 % de los casos.
-- Procesamiento de texto en portátiles sin GPU: con 2,33 GiB de pesos en Q4_K_M y 4 GB de RAM libre, puede ejecutarse en CPU con `llama-server -ngl 0 -t 4`, lo que lo hace viable en equipos de oficina sin acelerador.
-- Asistencia multilingüe japonés-inglés: para equipos que trabajan con documentación en japonés y necesitan resúmenes o reescrituras en inglés (o viceversa), el modelo cubre ambos idiomas sin depender de la nube.
-- Filtrado previo de consultas: como primera etapa de un sistema mayor, el modelo puede decidir si una pregunta es respondible con el contexto disponible antes de invocar un modelo más grande, ahorrando coste y latencia.
+- Edición y reescritura de notas en japonés: el modelo está ajustado específicamente para reescritura en línea y respuestas concisas, por lo que puede integrarse en editores de texto o aplicaciones de notas para reformular párrafos sin salir del equipo local.
+- Estructuración de documentos en Markdown: la v6 prioriza la estabilidad de formato y la ausencia de bucles, lo que la hace adecuada para convertir notas desordenadas en listas, tablas o secciones Markdown de forma fiable.
+- Asistente de escritorio offline: con un tamaño de 1,20 GiB y un requisito de ≥ 2,5 GB de RAM libre, puede ejecutarse en portátiles sin GPU dedicada mediante llama-server con 4 hilos de CPU, manteniendo los datos del usuario en local.
+- Resumen de documentación técnica: el modelo puede condensar notas técnicas en japonés en puntos clave, aprovechando su ajuste hacia respuestas breves y directas.
+- Servicio local compatible con OpenAI: al exponer llama-server en `127.0.0.1:8080` con el endpoint `/v1/chat/completions`, puede conectarse a clientes que esperan la API de OpenAI para tareas de generación de texto en japonés.
+- Integración en la aplicación syki: la model card indica que la v6 se descarga desde la interfaz de syki (Ajustes → AI Models), con modo thinking desactivado automáticamente y liberación de memoria en reposo, lo que facilita su uso como asistente integrado en escritorio.
+- Procesamiento por lotes en CPU: con ~40 tok/s en 4 hilos, es viable para tareas de reescritura o resumen de lotes moderados de texto en entornos sin GPU.
 
 ## Benchmarks y rendimiento
 
-El autor publica una puerta de calidad interna sobre 106 casos de prueba en japonés e inglés. No son benchmarks académicos estándar y no hay comparación con otros modelos.
+La model card incluye una comparativa entre la v6 y la v5 medida con `llama-bench` (b12818) en una RTX 4070 (12 GB VRAM, Vulkan) y CPU de 4 hilos:
 
-| Capacidad | Resultado | Qué se evalúa |
+| Metrica | v6 (Q4_K_M) | v5 (Q4_K_M) |
 |---|---|---|
-| Rechazo fuera de contexto | 100,0 % (22/22) | Negarse a alucinar cuando la respuesta no está en las notas |
-| RAG con anclaje | 93,75 % (30/32) | Respuesta precisa en japonés con extractos recuperados |
-| Planificación JSON estructurada | 93,75 % (30/32) | Esquema válido (96,88 %) y plan semánticamente correcto (93,75 %) |
-| Prompts contrafactuales | 65,0 % (13/20) | Seguir restricciones invertidas o inusuales sin recurrir a hábitos |
-| Bucles de repetición / tokens malformados | 0,0 % | Terminación limpia sin bucles infinitos |
+| Tamano del modelo | 1,20 GiB | 2,33 GiB |
+| CPU 4T (`-ngl 0 -t 4`) | 39,9 tok/s | 16,4 tok/s |
+| GPU Vulkan (`-ngl 99`) | 241,8 tok/s | 145,3 tok/s |
+| Evaluacion de 60 prompts | 96,7% (58/60) | 88,3% (53/60) |
+| Mezcla de chino / bucles | 0 / 0 | 0 / 1 |
 
-No se han publicado resultados de benchmarks académicos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
+La model card también menciona que la v5 obtiene JMMLU 60,1% y M-IFEval-Ja 44,0%, significativamente por delante de la v6 en conocimiento general y seguimiento de instrucciones. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) para la v6 en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el archivo Q4_K_M ocupa 2,33 GiB; el autor indica un mínimo de 4 GB de RAM libre para ejecución en CPU.
-- GPU recomendadas: no se especifican modelos concretos; el autor documenta ejecución con Vulkan o CUDA mediante `llama-server -ngl 99`.
-- GPU de consumo: cabe en cualquier GPU con al menos 3 GB de VRAM utilizable; no se publica una lista de tarjetas validadas.
-- Despliegue: `llama.cpp` (`llama-server`) con endpoint compatible con OpenAI; integración de un clic en la aplicación `syki` para Windows x64. No se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles. El autor solo cita cifras de la aplicación `syki` (arranque en caliente de ~300 ms, despertar desde bandeja de ~10 ms, ~1 MB en reposo), no del modelo.
-- El modelo entra en suspensión automática cuando está inactivo para liberar RAM en la aplicación `syki`.
+- VRAM estimada para inferencia: no se especifica; el archivo Q4_K_M ocupa 1,20 GiB, y la model card indica un requisito de ≥ 2,5 GB de RAM libre para uso en CPU.
+- GPU recomendadas: la model card cita una RTX 4070 (12 GB VRAM) con Vulkan para las pruebas de rendimiento; no se enumeran otras GPU concretas.
+- Cabe en GPU de consumo: sí, con 1,20 GiB de pesos en Q4_K_M es viable en GPU de consumo con al menos ~2 GB de VRAM disponible; la model card no detalla el mínimo exacto.
+- Opciones de despliegue: llama.cpp (llama-server, llama-bench), integración en la aplicación syki; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: ~39,9 tok/s en CPU con 4 hilos (`-ngl 0 -t 4`) y ~241,8 tok/s en RTX 4070 con Vulkan (`-ngl 99`), según `llama-bench` b12818.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia estructural, el modelo base declarado es `Qwen/Qwen3-4B-Instruct-2507` (Apache 2.0, 4B parámetros), del que `syki-lite` es un ajuste fino cuantizado; no se dispone de datos de rendimiento de terceros para establecer una comparación cuantitativa con otras alternativas de 4B.
-
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `syki-lite` (v5-qwen3) | 4B | 4096 en ejemplos de despliegue | Apache 2.0 | GGUF Q4_K_M | Ajuste fino con SFT + DPO; métricas internas propias |
-| `Qwen/Qwen3-4B-Instruct-2507` | 4B | No disponible | Apache 2.0 | Safetensors (base) | Modelo base declarado |
-| Otras alternativas de 4B | No disponible | No disponible | No disponible | No disponible | Sin datos en la información proporcionada |
+| syki-lite v6 | 1.881.825.088 | 2048 (CPU) / 4096 (GPU) segun ejemplos | 96,7% en eval de 60 prompts; ~40 tok/s CPU 4T | Apache 2.0 | GGUF en Hugging Face |
+| syki-lite v5 | no disponible | no disponible | 88,3% en eval de 60 prompts; JMMLU 60,1%; M-IFEval-Ja 44,0% | Apache 2.0 | GGUF en Hugging Face |
+| Qwen/Qwen3.5-2B (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+
+No se dispone de datos de benchmarks de modelos comparables de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El propio autor declara que el modelo está fuera de alcance para recuerdo factual de mundo abierto más allá del contexto aportado y para razonamiento multi-paso de escala frontera.
-- La adherencia a instrucciones contrafactuales o invertidas es baja (65,0 %), muy por debajo del RAG con anclaje (93,75 %) y del rechazo (100 %). En producción, las restricciones poco habituales deben reforzarse con prompts explícitos.
-- Al ser una cuantización Q4_K_M de un modelo de 4B, la precisión en tareas abiertas es inferior a la de modelos mayores; no debe usarse como sustituto de un modelo de frontera en razonamiento complejo.
-- El repositorio declara solo `ja` como idioma en los metadatos, aunque la model card indica soporte de japonés e inglés. La cobertura real de otros idiomas no está verificada.
-- El recuento de parámetros de 4B proviene del modelo base y no está verificado en el repositorio; no debe inferirse el tamaño de los pesos ni la VRAM a partir de ese dato.
-- Riesgo de alucinación: aunque el rechazo fuera de contexto es del 100 % en la batería interna, esta se compone de 22 casos y no constituye una garantía general; conviene mantener validación posterior en producción.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las obligaciones de atribución y las condiciones heredadas del modelo base Qwen3-4B-Instruct-2507.
-- No se documentan sesgos conocidos, evaluación de seguridad ni comportamiento en dominios sensibles.
+- La v6 prioriza estabilidad de formato sobre conocimiento general: la propia model card recomienda la v5 para conocimiento general en japonés y seguimiento estricto de instrucciones, ya que la v6 queda por detrás en JMMLU y M-IFEval-Ja.
+- Riesgo de alucinación: no se documenta una evaluación específica de alucinación; al ser un modelo de 2B ajustado, la fiabilidad factual en conocimiento general es limitada.
+- Idiomas: el soporte se limita a japonés e inglés según la model card; el tag del Hub solo declara japonés. No se garantiza un rendimiento adecuado en otros idiomas.
+- Contexto: los ejemplos de llama-server usan 2048 tokens en CPU y 4096 en GPU; no se especifica el contexto nativo máximo del modelo base.
+- Modo thinking: la model card recomienda desactivarlo para respuestas limpias; si se deja activado, el comportamiento puede no ser el esperado.
+- Licencia: Apache 2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3.5-2B, cuya licencia no se detalla en la información disponible.
+- Cuantización: solo se ofrece Q4_K_M; no hay versiones de mayor precisión (Q8, FP16) en el repositorio, lo que limita la evaluación de pérdida de calidad por cuantización.
+- Uso en producción: el modelo está orientado a edición de texto y resumen en japonés; no se documentan capacidades de tool calling, agentes ni visión, por lo que no es adecuado para pipelines que requieran esas funciones.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/youshinh/syki-lite
-- Archivo GGUF (Q4_K_M): https://huggingface.co/youshinh/syki-lite/resolve/main/syki-lite-v5-qwen3-Q4_K_M.gguf
-- Modelo base: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Repositorio del proyecto `syki`: https://github.com/youshinh/syki
-- Releases de `syki` para Windows: https://github.com/youshinh/syki/releases/latest
-- Vídeo de presentación (inglés): https://youtu.be/EKQ3n2gvK8s
-- Vídeo de presentación (japonés): https://youtu.be/Oflt-sd5Lps
-- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0
+- Repositorio GitHub de syki: https://github.com/youshinh/syki
+- Releases de syki (Windows x64): https://github.com/youshinh/syki/releases/latest
+- Vídeo de presentación (JA): https://youtu.be/Oflt-sd5Lps
+- Product Film (EN): https://youtu.be/EKQ3n2gvK8s
+- Descarga directa v6 (Q4_K_M): https://huggingface.co/youshinh/syki-lite/resolve/main/syki-lite-qwen35-2b-edama-Q4_K_M.gguf
+- Descarga directa v5 (Q4_K_M): https://huggingface.co/youshinh/syki-lite/resolve/main/syki-lite-v5-qwen3-Q4_K_M.gguf
+- Checksums: https://huggingface.co/youshinh/syki-lite/blob/main/SHA256SUMS.txt
+- Conjunto de evaluación: https://huggingface.co/youshinh/syki-lite/blob/main/eval_prompts_60.jsonl
 - README en japonés: https://huggingface.co/youshinh/syki-lite/blob/main/README.ja.md
+- Licencia Apache 2.0: https://www.apache.org/licenses/LICENSE-2.0

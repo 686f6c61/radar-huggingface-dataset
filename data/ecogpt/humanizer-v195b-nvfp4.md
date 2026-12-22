@@ -2,99 +2,102 @@
 
 ## Resumen
 
-EcoGPT Humanizer v195b (nvfp4-ptq) es un modelo de generacion de texto especializado en "humanizar" escritura, es decir, reescribir textos para que suenen naturales y eviten los patrones detectables por clasificadores de texto generado por IA. Lo desarrolla Karsten Palmer junto a EcoGPT y parte del modelo base `mistralai/Mistral-Large-Instruct-2411`, sobre el que se ha aplicado un ajuste fino especifico de dominio y una cuantizacion mixta NVFP4 + FP8.
+EcoGPT Humanizer v195b (`nvfp4-ptq`) es un modelo de lenguaje denso de 122.600 millones de parámetros, afinado por Karsten Palmer para EcoGPT a partir de `mistralai/Mistral-Large-Instruct-2411`. Su tarea es concreta y especializada: reescribir borradores generados por IA para que suenen a escritura humana natural, preservando hechos, nombres propios, cifras, citas, URL, encabezados y matices del original. No es un modelo de propósito general, sino un "humanizador" de un solo paso entrenado con RL sobre una plantilla de instrucción exacta.
 
-La arquitectura es un Transformer denso (no MoE) de 122.600 millones de parametros segun la model card (los metadatos del Hub reportan 79.274.520.576 parametros de pesos, cifra coherente con el empaquetado cuantizado). El repositorio ocupa 85,5 GB y distribuye los pesos en formato `safetensors` con `compressed-tensors`, pensado para servirse con vLLM en GPUs Blackwell.
+La relevancia técnica reside en su receta de cuantización híbrida Blackwell (`compressed-tensors`): `lm_head` en BF16, proyecciones de atención y MLPs de frontera en FP8 dinámico, y MLPs densos intermedios (capas 2..83) en NVFP4 con grupo de 16 y escalas `float8_e4m3fn`, calibrado sobre 192 rollouts de dominio disjuntos. El resultado ocupa 79,64 GiB en disco (3,08× menos que BF16) y alcanza 486 tok/s agregados en una B300 con vLLM 0.29.0, un 1,74× más rápido que la variante FP8_BLOCK.
 
-Su relevancia actual es acotada pero clara: es un ejemplo de cuantizacion de precision mixta (FP8 para proyecciones de atencion y MLPs de frontera, NVFP4 para los MLPs centrales) aplicada a un modelo de 122B para reducir huella a 79,64 GiB y casi duplicar el throughput frente a FP8_BLOCK, manteniendo metricas de deteccion de texto IA similares al maestro BF16.
+El modelo está pensado para despliegue en producción con vLLM en GPU Blackwell, con una ventana de contexto operativa de 4096 tokens y soporte únicamente en inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (no MoE) |
-| Parametros totales | 122,6B segun model card (79.274.520.576 en metadatos del Hub) |
+| Arquitectura | Transformer denso (no MoE), derivado de Mistral-Large-Instruct-2411 |
+| Parametros totales | 122,6B (metadatos Hub: 79.274.520.576 pesos almacenados tras cuantización) |
 | Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de servicio usa `--max-model-len 4096`) |
-| Tipos de cuantizacion | NVFP4 + FP8 hibrido (`compressed-tensors`); `lm_head` en BF16, atencion y MLPs de frontera en FP8_DYNAMIC, MLPs centrales en NVFP4 con `group_size=16` |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | EcoGPT Attribution License (`ecogpt-attribution`), con atribucion obligatoria en uso comercial y no comercial |
-| Formato de pesos | `safetensors` con `compressed-tensors` |
+| Longitud de contexto | 4096 tokens (configuración de servicio recomendada) |
+| Tipos de cuantizacion | Híbrida: BF16 (`lm_head`), FP8_DYNAMIC (atención y MLPs de frontera), NVFP4 con `group_size=16` y escalas `float8_e4m3fn` (MLPs capas 2..83) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `other` / `mrl` (ver LICENSE del repo) |
+| Formato de pesos | safetensors (`compressed-tensors`), 85,5 GB de repo, 79,64 GiB en disco |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Transformer denso derivado de `mistralai/Mistral-Large-Instruct-2411` (122,6B parametros totales y activos). Sobre esa base se ha realizado un ajuste fino de dominio orientado a reescritura de voz y humanizacion de texto, con un checkpoint maestro en BF16 de 245,22 GB. No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO.
+El modelo parte de `mistralai/Mistral-Large-Instruct-2411`, un transformer denso de 122,6B parámetros, y se afina con aprendizaje por refuerzo sobre una única plantilla de instrucción (`INST_PARA`) sin bloque de sistema. La plantilla exige reescribir el borrador manteniendo estructura de párrafos, elementos numerados o con viñetas, hechos, nombres propios, números, fechas, citas directas, URL, placeholders, encabezados, salvaguardas y matices verbatim, sin omitir puntos ni inventar detalles, y con longitud cercana al original.
 
-La innovacion tecnica destacable es la receta de cuantizacion post-entrenamiento de precision mixta estilo Unsloth-Dynamic-2.0 para Blackwell: `lm_head` en BF16, todas las proyecciones de atencion (`q/k/v/o_proj`) y los MLPs de frontera (capas 0, 1, 84, 85, 86 y 87) en FP8_DYNAMIC, y los MLPs densos centrales (capas 2 a 83) en NVFP4 con `group_size=16` y escalas `float8_e4m3fn`, calibrados sobre 192 rollouts de dominio disjuntos. El resultado son 79,64 GiB en disco (3,08 veces menos que BF16) y un throughput de 486,0 tok/s agregados en una NVIDIA B300 con vLLM 0.29.0, 1,74 veces mas rapido que FP8_BLOCK.
+La cuantización posterior (`nvfp4-ptq`) sigue una receta de precisión mixta estilo Unsloth-Dynamic-2.0 para Blackwell: `lm_head` permanece en BF16; las proyecciones `q/k/v/o_proj` y los MLPs de las capas 0, 1, 84, 85, 86 y 87 se cuantizan a FP8 dinámico; los MLPs densos intermedios (capas 2..83) pasan a NVFP4 con grupo de 16 y escalas `float8_e4m3fn`, calibrados sobre 192 rollouts de dominio disjuntos. El resultado son 79,64 GiB de pesos, un 3,08× menos que el maestro BF16 de 245,22 GB.
 
 ## Capacidades
 
-- Generacion de texto en ingles orientada a reescritura de voz y humanizacion de prosa.
-- Razonamiento y generacion general heredados del modelo base Mistral-Large-Instruct-2411.
-- Soporte de tool calling y function calling heredado del modelo base (no verificado en la informacion proporcionada para el checkpoint ajustado).
-- Capacidades de agente y razonamiento multi-paso heredadas del modelo base (no verificadas explicitamente en la informacion proporcionada).
-- Multilingue: limitado a ingles segun los metadatos del modelo.
-- Modo de pensamiento (thinking): no disponible en la informacion proporcionada.
-- Vision: no disponible en la informacion proporcionada.
-- Audio: no disponible en la informacion proporcionada.
+- Reescritura de texto para reducir huella de detección de IA ("humanización") en un solo paso, sin bucle iterativo.
+- Preservación explícita de hechos, nombres propios, cifras, fechas, citas directas, URL, placeholders, encabezados y salvaguardas.
+- Mantenimiento de estructura de párrafos, listas numeradas y viñetas.
+- Conservación de voz, registro y punto de vista del borrador original.
+- Control de longitud cercano al original (hasta 2048 tokens de salida, con fórmula dinámica basada en palabras de entrada).
+- Soporte de endpoint `/v1/completions` con plantilla `[INST] ... [/INST]` y de `/v1/chat/completions` mediante `chat_template.jinja` incluido, sin system prompt tipo Le Chat.
+- No soporta tool calling, function calling, agentes multi-paso, visión, audio ni modo de razonamiento extendido.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Humanizacion de textos generados por IA: reescritura de borradores producidos por otros LLM para reducir la detectabilidad por clasificadores como GPTZero 5.0b, con metricas reportadas de 90/112 (80,4%) en el conjunto All-112.
-- Redaccion de memorandos y correos profesionales: el ajuste de dominio cubre memorandos de trabajo y correos, por lo que es adecuado para reescribir comunicaciones internas con tono natural.
-- Contenido editorial y periodistico: la evaluacion incluye periodismo y ensayos, de modo que el modelo puede reescribir articulos manteniendo registro formal.
-- Procesamiento de borradores en vivo: el conjunto de evaluacion incluye borradores en vivo, lo que indica uso previsto en flujos de edicion iterativa con contexto de hasta 4096 tokens en el ejemplo de servicio.
-- Servicio de API de reescritura con vLLM: el checkpoint esta certificado para vLLM 0.29.0 en Blackwell con `--tensor-parallel-size 1`, `--enable-prefix-caching` y parametros de muestreo certificados (`temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09`).
-- Despliegue en una fraccion de GPU B300 (`mig:4g.135gb`): los 79,64 GiB de pesos caben en media B300 con 55 GiB de margen para cache KV, lo que permite servir el modelo en una particion MIG.
-- Reescritura de textos academicos o de estudiantes: la evaluacion incluye `student_docs_30`, con 93,3% de certificacion Live GPTZero 5.0b en el maestro BF16.
-- Integracion en pipelines de contenido: el formato `compressed-tensors` y la compatibilidad con vLLM facilitan su inclusion en servicios de generacion de contenido a escala.
+- Humanización de memorandos internos y correos corporativos: el modelo reescribe borradores generados por IA manteniendo cifras, nombres y salvaguardas verbatim, gracias a la instrucción de preservación estricta y a la ventana de 4096 tokens que cubre documentos de varias páginas.
+- Reescritura de artículos periodísticos y ensayos: la evaluación sobre `All-112` incluye periodismo y ensayos, y el modelo conserva citas directas y URL, lo que lo hace apto para contenidos editoriales con fuentes enlazadas.
+- Procesado de salidas de modelos frontera (Claude, GPT, Gemini): el conjunto de evaluación incluye salidas de estos modelos, y el humanizador las reescribe sin introducir hechos nuevos, útil en pipelines que normalizan voz editorial antes de publicar.
+- Limpieza de documentos académicos y trabajos de estudiantes: el conjunto `student_docs_30` evalúa este caso; el modelo preserva estructura de secciones, listas y referencias, con longitud controlada.
+- Integración en pipelines de publicación vía vLLM: con 486 tok/s en una B300 y soporte de prefix caching, se puede servir como microservicio de reescritura en un flujo editorial o CMS que recibe borradores y devuelve versiones humanizadas.
+- Servicio de chat en producción con `chat_template.jinja`: el repo incluye plantilla de chat que emite exactamente `[INST] {INST_PARA}\n\n{draft}[/INST] `, lo que permite exponerlo como endpoint `/v1/chat/completions` compatible con clientes OpenAI sin system prompt adicional.
+- Evaluación de robustez frente a detectores: el modelo reporta tasas de paso sobre GPTZero 5.0b y DualDet-v3, útil para equipos que necesitan medir la interacción entre humanización y detección antes de desplegar.
 
 ## Benchmarks y rendimiento
 
-| Checkpoint | Tamano | Velocidad (1x B300) | Live GPTZero 5.0b (All-112) | DualDet-v3 All-112 (GZ / PG / Joint) | RegMech / Strict-P2 |
+Evaluación de un solo paso (`K=1`) sobre `All-112` (5 suites: memorandos y correos, periodismo y ensayos, prosa OOD diversa, salidas de Claude/GPT/Gemini y borradores en vivo) y `student_docs_30`:
+
+| Checkpoint | Tamano | Velocidad (1× B300) | Live GPTZero 5.0b (All-112) | DualDet-v3 All-112 (GZ / PG / Joint) | RegMech / Strict-P2 |
 |---|---:|---:|---:|---:|---:|
-| `v195b` BF16 master | 245,22 GB | No disponible | 89/112 (79,5%) | 91 / 104 / 91 | 92,9% / No disponible |
+| `v195b` BF16 master | 245,22 GB | — | 89/112 (79,5%) | 91 / 104 / 91 | 92,9% / — |
 | `v195b` FP8_BLOCK | 114,96 GiB | 279,5 tok/s | 89/112 (79,5%) | 88 / 105 / 88 | 93,8% / 57,1% |
 | `v195b-nvfp4-ptq` (este repo) | 79,64 GiB | 486,0 tok/s | 90/112 (80,4%) | 93 / 104 / 92 | 91,1% / 58,9% |
 
-En `student_docs_30`, el maestro BF16 certifica 93,3% Live GPTZero 5.0b, 90,0% Live PG41, 86,7% Live Joint y 100% Mech. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En `student_docs_30`, el maestro BF16 certifica 93,3% Live GZ5 y 90,0% Live P (dato parcial en la model card). La cuantización NVFP4 mantiene o mejora ligeramente las métricas del maestro en `All-112` con un 3,08× menos de disco y 1,74× más de throughput que FP8_BLOCK.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 79,64 GiB de pesos; con `--gpu-memory-utilization 0.90` y `--max-model-len 4096` se recomienda al menos 90-100 GiB de VRAM.
-- GPU recomendadas: NVIDIA B300 (probado con vLLM 0.29.0); compatible con una particion MIG `mig:4g.135gb` (media B300) que deja 55 GiB de margen para cache KV.
-- Cabe en GPU consumer: no, los 79,64 GiB de pesos exceden la VRAM de cualquier GPU consumer actual (RTX 4090 con 24 GB, RTX 5090 con 32 GB).
-- Opciones de despliegue: vLLM >= 0.29.0 en Blackwell con `compressed-tensors`; no se mencionan llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: 486,0 tok/s agregados en 1x B300 con vLLM 0.29.0, frente a 279,5 tok/s de FP8_BLOCK (1,74 veces mas rapido).
-- Parametros de muestreo certificados: `temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09`, tokens de parada `["[INST]", "</s>"]`.
+- VRAM estimada: 79,64 GiB de pesos; con `--gpu-memory-utilization 0.90` y `--max-model-len 4096` cabe en una sola GPU Blackwell con ≥ 90 GiB utilizables.
+- GPU recomendadas: NVIDIA B300 (referencia de la model card, 486 tok/s agregados en 1× B300). Cabe en una partición `mig:4g.135gb` (media B300) con 55 GiB de margen para KV cache.
+- GPU consumer: no cabe en RTX 4090 (24 GB) ni en GPUs de 48 GB; se requiere hardware Blackwell de centro de datos o al menos ~90 GB de VRAM.
+- Despliegue: vLLM ≥ 0.29.0 en Blackwell, con `--tensor-parallel-size 1 --max-model-len 4096 --gpu-memory-utilization 0.90 --enable-prefix-caching --generation-config vllm`. No se documenta soporte en llama.cpp, Ollama ni TGI por el formato `compressed-tensors` NVFP4/FP8.
+- Latencia y throughput: 486,0 tok/s agregados en 1× B300 con vLLM 0.29.0; 279,5 tok/s para la variante FP8_BLOCK. La model card reporta 0 artefactos de bucle o rarezas y 0 truncamientos.
+- Parámetros de muestreo certificados: `temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09`, `stop=["[INST]", "</s>"]`.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `ecogpt/humanizer-v195b-nvfp4` | 122,6B denso | No disponible (ejemplo con 4096) | 90/112 GPTZero 5.0b; 486 tok/s en B300 | EcoGPT Attribution (atribucion obligatoria) | Hugging Face, safetensors compressed-tensors |
-| `v195b` FP8_BLOCK (mismo autor) | 122,6B denso | No disponible | 89/112 GPTZero 5.0b; 279,5 tok/s en B300 | EcoGPT Attribution | Checkpoint interno del autor, no publicado como repo separado en la informacion disponible |
-| `v195b` BF16 master (mismo autor) | 122,6B denso | No disponible | 89/112 GPTZero 5.0b; 245,22 GB | EcoGPT Attribution | Checkpoint interno del autor, no publicado como repo separado en la informacion disponible |
-| `mistralai/Mistral-Large-Instruct-2411` (base) | 122,6B denso | No disponible en la informacion proporcionada | No disponible en la informacion proporcionada | Licencia Mistral (no detallada) | Hugging Face |
+| `ecogpt/humanizer-v195b-nvfp4` | 122,6B denso (79,64 GiB cuantizado) | 4096 | 90/112 GPTZero 5.0b; 486 tok/s en B300 | `other` / `mrl` | HF, vLLM ≥ 0.29.0 en Blackwell |
+| `mistralai/Mistral-Large-Instruct-2411` (base) | 122,6B denso | No disponible en la información | No disponible en la información | No disponible en la información | HF |
+| `v195b` FP8_BLOCK (misma familia) | 122,6B denso (114,96 GiB) | 4096 | 89/112 GPTZero 5.0b; 279,5 tok/s en B300 | `other` / `mrl` | Variante interna de la familia |
 
-No se dispone de comparativas con otros humanizadores publicos en la informacion proporcionada.
+No se han publicado resultados de benchmarks en la información disponible para modelos humanizadores comparables de otros autores.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles en la informacion proporcionada; al derivar de Mistral-Large-Instruct-2411 hereda los sesgos del modelo base.
-- Riesgo de alucinacion: no se han publicado evaluaciones de factualidad en la informacion disponible; el ajuste a humanizacion no garantiza preservacion de hechos al reescribir.
-- Limitaciones de contexto o idioma: solo ingles (`en`); la longitud de contexto no esta documentada, aunque el ejemplo de servicio limita a 4096 tokens.
-- Restricciones de licencia: la EcoGPT Attribution License exige atribucion prominente en cualquier uso, comercial o no comercial, incluidos productos, APIs, servicios alojados, fine-tunes, cuantizaciones, derivados, benchmarks y publicaciones (por ejemplo, "Powered by EcoGPT" con enlace a ecogpt.com y al repo). Ademas debe respetarse el aviso del modelo base Mistral.
-- Caveat de produccion: los parametros de muestreo certificados son especificos (`temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09`) y el checkpoint esta certificado para vLLM 0.29.0 en Blackwell; otros entornos o parametros no estan validados.
-- El modelo esta disenado para evadir clasificadores de texto generado por IA, lo que puede plantear problemas eticos, academicos o de cumplimiento normativo en determinados contextos.
-- Solo 10 descargas y 0 likes en el Hub en el momento de la consulta: ecosistema de usuarios muy reducido y poca validacion externa.
+- El modelo está entrenado y evaluado solo en inglés; el prompt exige "same language" pero la model card declara `language: en`.
+- La instrucción exacta `INST_PARA` y los parámetros de muestreo certificados son obligatorios: usar el system prompt "Le Chat" de Mistral-Large o prompts genéricos de reescritura degrada significativamente las tasas de paso y la fidelidad.
+- La licencia es `other` con nombre `mrl` y enlace a `LICENSE` del repo; no se detallan en la información disponible las restricciones concretas para uso comercial, por lo que debe revisarse el fichero antes de producción.
+- Riesgo de alucinación: el prompt prohíbe inventar detalles, pero el modelo es un LLM de 122,6B y no hay garantía formal de fidelidad factual; conviene validar hechos, cifras y citas en flujos críticos.
+- La ventana de contexto operativa recomendada es de 4096 tokens; borradores más largos deben trocearse.
+- El modelo está especializado en humanización: no debe usarse como asistente general, para tool calling, agentes o tareas de razonamiento multi-paso.
+- La cuantización NVFP4/FP8 requiere hardware Blackwell y vLLM ≥ 0.29.0; no hay soporte documentado para GPUs anteriores ni para runtimes alternativos.
+- El uso previsto (evadir detectores de IA) puede entrar en conflicto con políticas editoriales, académicas o de plataformas; la responsabilidad de uso recae en el integrador.
+- Las métricas de detección (GPTZero 5.0b, DualDet-v3) son dependientes de versión y pueden degradarse cuando los detectores se actualicen.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
+- Modelo en Hugging Face: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
 - Modelo base: https://huggingface.co/mistralai/Mistral-Large-Instruct-2411
+- Perfil del autor del fine-tuning: https://huggingface.co/karsten-ml
 - EcoGPT: https://ecogpt.com/
-- EcoGPT (version francesa): https://ecogpt.com/fr
-- Perfil del autor: https://huggingface.co/karsten-ml
-- Aplicacion Android de EcoGPT: https://play.google.com/store/apps/details?id=com.ecogpt.app
-- GPT de EcoGPT en ChatGPT: https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt
+- EcoGPT (francés): https://ecogpt.com/fr
+- ecogpt.co — Your AI Wrapped: https://www.ecogpt.co/
+- GPT personalizado EcoGPT en ChatGPT: https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt
+- Artículo WRAL sobre EcoGPT: https://www.wral.com/news/local/eco-gpt-promises-greener-ai-heres-what-we-found-october-2026/

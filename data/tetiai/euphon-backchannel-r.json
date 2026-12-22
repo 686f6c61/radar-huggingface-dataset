@@ -5,7 +5,7 @@
   "author": "tetiai",
   "url": "https://huggingface.co/tetiai/euphon-backchannel-r",
   "created_at": "2026-12-20T23:12:09.000Z",
-  "updated_at": "2026-12-20T23:37:19.000Z",
+  "updated_at": "2026-12-21T14:51:38.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -227,7 +227,7 @@
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 57,
+  "downloads_30d": 96,
   "trending_score": 0,
   "parameters": 60963086,
   "parameters_human": "61.0M",

@@ -2,101 +2,112 @@
 
 ## Resumen
 
-`hub-tldr-v4-qwen35-0.8b` es un modelo de 0,85 mil millones de parametros desarrollado por davanstrien, especializado en generar un resumen de una sola frase (45 palabras maximo) en ingles para tarjetas (model cards y dataset cards) del Hugging Face Hub, orientado a busqueda semantica y por palabras clave (`hf find`). Recibe el texto de la tarjeta junto con un bloque de metadatos del Hub (repo_id, repo_type, task o pipeline_tag, licencia, idioma y tags) y devuelve una unica frase en texto plano. Si la tarjeta es una plantilla vacia o un stub autogenerado, o la informacion es insuficiente, responde exactamente `NOT ENOUGH INFORMATION` en lugar de inventar un resumen.
+`hub-tldr-v4-qwen35-0.8b` es un modelo de 0,85 mil millones de parametros desarrollado por davanstrien, obtenido por destilacion de `Qwen/Qwen3.5-27B` sobre `Qwen/Qwen3.5-0.8B` mediante el `DistillationTrainer` de TRL 1.20.0. Su tarea es muy concreta: generar un resumen de una sola frase en ingles (maximo 45 palabras) a partir de los metadatos de un repositorio del Hugging Face Hub y de los primeros 3000 caracteres de su model card o dataset card.
 
-El modelo es un finetune por destilacion de `Qwen/Qwen3.5-27B` (profesor) hacia `Qwen/Qwen3.5-0.8B` (alumno) usando `DistillationTrainer` de TRL. Su relevancia practica reside en que permite indexar y resumir a gran escala el contenido del Hub con un coste de inferencia muy bajo: 66,2 tarjetas por segundo a concurrencia 32 en una sola RTX PRO 6000 con vLLM, frente a 6,26 segundos por tarjeta del profesor. La arquitectura base es la familia Qwen3.5, con 852.985.920 parametros en bfloat16 (1,7 GB) y licencia Apache 2.0.
+El modelo resuelve un problema de recuperacion de informacion: alimentar indices de busqueda semantica y por palabras clave sobre el Hub, concretamente los proyectos `hf find`, `davanstrien/search-v3-embeddings` y `librarian-bots/huggingface-semantic-search`. Ademas, cuando la card es una plantilla vacia o un stub autogenerado sin contenido informativo, devuelve la cadena `NOT ENOUGH INFORMATION` en lugar de inventar una descripcion.
+
+Su relevancia practica radica en que se ejecuto sobre 1.519.010 cards publicas del Hub (650.299 de datasets y 868.711 de modelos) en 4 GPU RTX PRO 6000 con vLLM 0.35.0, generando 905.903 resumenes y rechazando unas 613.000 cards vacias o de plantilla. La arquitectura subyacente, tamano y contexto del modelo base no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de la familia Qwen3.5 (clase `Qwen3_5ForConditionalGeneration`); detalles internos no disponibles |
-| Parametros totales | 852.985.920 (0,85B) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card; los prompts de entrenamiento se limitaron a 3.584 tokens |
-| Tipos de cuantizacion | no disponible; pesos publicados en bfloat16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (tamano del repo: 5,1 GB) |
+| Arquitectura | no disponible (modelo base `Qwen/Qwen3.5-0.8B`, tipo `qwen3_5`) |
+| Parametros totales | 852.985.920 |
+| Parametros activos | no aplica (no es MoE segun la informacion disponible) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible (pesos publicados en `bfloat16`) |
+| Idiomas soportados | ingles (`en`) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors |
+
+Datos adicionales: tamano del repositorio de 5,1 GB, 240 descargas y 0 likes en el momento de la consulta. El checkpoint en `bfloat16` ocupa aproximadamente 1,7 GB.
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen3.5-0.8B`, un transformer de la familia Qwen3.5, y se ha ajustado mediante destilacion desde `Qwen/Qwen3.5-27B` con `DistillationTrainer` de TRL. La model card no detalla la composicion del dataset de entrenamiento, el numero de tokens ni si se aplicaron etapas de RLHF o DPO; unicamente indica que el constructor de prompts elimina los propietarios y repo_id del conjunto de evaluacion antes del muestreo y falla de forma cerrada si ambos conjuntos se solapan, lo que garantiza que ningun propietario del benchmark aparezca en el pool de entrenamiento.
+El modelo es un ajuste fino (finetune) de `Qwen/Qwen3.5-0.8B`, destilado a partir del modelo profesor `Qwen/Qwen3.5-27B` con el `DistillationTrainer` de TRL 1.20.0. Los datasets de entrenamiento declarados son `librarian-bots/dataset_cards_with_metadata` y `librarian-bots/model_cards_with_metadata`, ambos centrados en cards del Hugging Face Hub con sus metadatos asociados.
 
-El modelo esta ajustado a un unico formato de prompt (v4.0) que espera un bloque de metadatos por encima del texto de la tarjeta. El frontmatter se elimina antes de truncar la tarjeta a 3.000 caracteres; las listas de tags se limitan a 1.200 caracteres y las de idiomas a 240. La decodificacion de referencia usa temperatura 0,0, maximo 128 tokens nuevos y `chat_template_kwargs={"enable_thinking": false}`. La innovacion principal no es arquitectonica sino de destilacion: se traslada el comportamiento de resumen y rechazo del profesor de 27B a un alumno de 0,85B con mejor retencion de identificadores (91,2% frente a 86,2% del profesor en la slice canonica + GLAM).
+El prompt de inferencia (version v4.0) define un protocolo estricto: se elimina el frontmatter YAML, se trunca el cuerpo de la card a 3000 caracteres, se limitan las listas de tags a 1200 caracteres y las de idiomas o tareas a 240, y se desactiva el modo de razonamiento (`enable_thinking=False`). Se pide exactamente una frase en texto plano de 45 palabras como maximo, sin markdown ni saltos de linea, que empiece directamente por la sustancia y preserve literalmente nombres distintivos de repositorios, datasets, modelos y benchmarks. La evaluacion se realizo con decodificacion greedy (`temperature=0.0`, `max_tokens=128`).
 
 ## Capacidades
 
-- Generacion de resumen extractivo en una sola frase (maximo 45-50 palabras) en ingles, en texto plano, sin markdown, sin bullets y sin saltos de linea.
-- Condicionamiento por metadatos del Hub: integra repo_id, repo_type, task o pipeline_tag, licencia, idioma y tags en el resumen.
-- Retencion de identificadores: conserva nombres distintivos de repos, modelos, datasets, benchmarks y colecciones tal como aparecen, para que la busqueda por palabras clave siga funcionando.
-- Rechazo controlado: devuelve `NOT ENOUGH INFORMATION` ante plantillas vacias, stubs autogenerados o informacion insuficiente, con una tasa de falsos rechazos del 0,0% en las slices canonica y GLAM.
-- Capacidad multilingue limitada al ingles (idioma declarado: en).
-- No dispone de tool calling, modo de razonamiento ni capacidades de vision o audio en este uso; aunque la clase base `Qwen3_5ForConditionalGeneration` resuelve subprocesadores de imagen y video, la model card indica que este uso es exclusivamente de texto.
+- Generacion de resumenes de una sola frase en ingles a partir de metadatos estructurados y del prefijo de una card.
+- Extraccion y preservacion de identificadores distintivos: nombres de repositorio, dataset, modelo, benchmark y coleccion.
+- Deteccion de cards de baja calidad: devuelve `NOT ENOUGH INFORMATION` ante plantillas vacias, stubs autogenerados, plantillas con `[More Information Needed]` y espejos de cuantizacion GGUF.
+- Salida controlada en formato: una frase, puntuacion terminal, sin markdown, sin saltos de linea, sin trigramas repetidos y sin bloques de etiquetas think filtrados.
+- Capacidad de rechazo selectivo con cero falsos rechazos en el conjunto canonico y GLAM evaluado.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni razonamiento multi-paso; el modo de razonamiento se desactiva explicitamente en produccion.
 
 ## Casos de uso
 
-- Indexacion masiva del Hugging Face Hub: generar resúmenes de una frase para millones de model cards y dataset cards a 66,2 tarjetas/s con vLLM a concurrencia 32, lo que permite construir un indice semantico y por palabras clave actualizado periodicamente con coste de GPU contenido.
-- Busqueda semantica en `hf find`: alimentar el campo de descripcion de cada repo con la frase generada para mejorar el ranking de busqueda, ya que el modelo conserva los identificadores distintivos que la busqueda por palabras clave necesita.
-- Filtrado de repos de baja calidad: usar la respuesta `NOT ENOUGH INFORMATION` como señal para excluir de los indices plantillas vacias, stubs autogenerados y espejos GGUF o cuantizados (rechaza 20 de 50 en la slice de baja calidad, frente a 0 de la version v3 anterior).
-- Enriquecimiento de metadatos de repositorios internos: aplicar el mismo formato de prompt a tarjetas de modelos y datasets propios para generar descripciones cortas y consistentes en un catalogo interno, siempre que se respete el formato v4.0.
-- Clasificacion y triaje de repos nuevos: ejecutar el modelo sobre cada nuevo repo publicado para decidir si merece indexacion completa o revision manual, aprovechando su velocidad y su comportamiento de rechazo.
-- Deteccion de tarjetas incompletas: auditar un conjunto de repos para localizar aquellos cuya tarjeta no describe su contenido real, usando los rechazos como lista de candidatos a revision.
-- Generacion de snippets para interfaces de exploracion: producir descripciones de una frase para mostrar en listados y resultados de busqueda de una interfaz web sobre el Hub, con latencia media de 0,37 s por tarjeta.
+- Indexacion semantica del Hugging Face Hub: el modelo genera el resumen de cada card que despues se embebe y se indexa en `davanstrien/search-v3-embeddings` y `librarian-bots/huggingface-semantic-search`, permitiendo busqueda por similitud sobre mas de 900.000 repositorios.
+- Busqueda por palabras clave desde linea de comandos: `hf find` utiliza estos resumenes como texto indexable, de modo que los nombres propios de modelos, datasets y benchmarks quedan recuperables por coincidencia literal.
+- Filtrado de ruido en catalogos de modelos: al rechazar cards vacias o de plantilla, el modelo reduce la proporcion de resultados con cero descargas en el conjunto de evaluacion de `hf find` del 30,3 % al 9,0 % sin aplicar ningun prior de popularidad.
+- Curacion de colecciones GLAM y de nicho: el modelo mantiene un 95,0 % de retencion de identificadores en el subconjunto de galerias, bibliotecas, archivos y museos, lo que permite describir repositorios pequenos y poco populares que otros modelos resumen de forma generica.
+- Generacion masiva de descripciones para pipelines de datos: con vLLM y `saturate` se procesaron 1.519.010 cards en unos 53 minutos con 4 GPU RTX PRO 6000, a 145-173 cards por segundo y GPU, con un coste aproximado de 9,80 dolares y cero filas fallidas.
+- Control de calidad de model cards: el modelo puede ejecutarse sobre repositorios propios para detectar cards que no describen su contenido y marcarlas como incompletas antes de publicarlas.
+- Enriquecimiento de metadatos para motores de busqueda internos: cualquier organizacion con un catalogo de repositorios puede reutilizar el formato de prompt v4.0 para producir descripciones uniformes de una frase.
 
 ## Benchmarks y rendimiento
 
-Evaluacion sobre 178 tarjetas del Hub reservadas (datasets y modelos), sin propietarios presentes en el pool de entrenamiento. Decodificacion con temperatura 0,0, maximo 128 tokens nuevos, concurrencia 32, etiquetas think desactivadas y prompt v4.0.
+Evaluacion sobre 178 cards reservadas del Hub (datasets y modelos), sin solapamiento de propietario ni `repo_id` con el conjunto de entrenamiento. El constructor de prompts descarta todo propietario presente en el benchmark antes del muestreo.
 
 | Metrica | `hub-tldr-v3-lfm25-350m` | `Qwen/Qwen3.5-27B` (profesor) | `hub-tldr-v4-qwen35-0.8b` |
 |---|---:|---:|---:|
-| Shape OK | 97,2% | 98,0% | 98,1% |
-| Retencion de identificadores, canonica + GLAM (n=80) | 77,5% | 86,2% | 91,2% |
-| Retencion de identificadores, slice GLAM nicho (n=40) | 87,5% | 85,0% | 95,0% |
-| Rechazo de stubs, slice de baja calidad (n=50) | 0,0% | 44,0% | 40,0% |
-| Falsos rechazos, canonica + GLAM (n=80) | 0,0% | 0,0% | 0,0% |
-| Fidelidad, media p_faithful (juez `LiquidAI/d1-2B`) | 0,613 | 0,755 | 0,778 |
-| Resumenes infieles, p_faithful < 0,5 | 30,7% | 13,0% | 12,2% |
+| Formato correcto (Shape OK) | 97,2 % | 98,0 % | 98,1 % |
+| Retencion de identificadores, canonico + GLAM (n=80) | 77,5 % | 86,2 % | 91,2 % |
+| Retencion de identificadores, solo GLAM de nicho (n=40) | 87,5 % | 85,0 % | 95,0 % |
+| Rechazo de stubs, subconjunto de baja calidad (n=50) | 0,0 % | 44,0 % | 40,0 % |
+| Falsos rechazos, canonico + GLAM (n=80) | 0,0 % | 0,0 % | 0,0 % |
+| Fidelidad, media de `p_faithful` (juez `LiquidAI/d1-2B`) | 0,613 | 0,755 | 0,778 |
+| Resumenes infieles (`p_faithful < 0,5`) | 30,7 % | 13,0 % | 12,2 % |
 
-Notas de la evaluacion: "Shape OK" exige una sola frase de 50 palabras o menos, puntuacion final, sin markdown, sin saltos de linea, sin trigramas repetidos y sin etiquetas think filtradas. La fidelidad se puntua con `LiquidAI/d1-2B` sobre cada salida no rechazada (176 resumenes para v3, 154 para el profesor, 156 para este modelo). La slice de baja calidad contiene 50 tarjetas: 22 stubs autogenerados, 9 plantillas `[More Information Needed]`, 6 plantillas vacias, 4 espejos GGUF o cuantizados y 15 repos de baja confianza. Rendimiento: 66,2 tarjetas/s a concurrencia 32 (media de 0,37 s por tarjeta, 262 s de arranque en frio) en una RTX PRO 6000 con vLLM 0.35.0; el profesor tarda 6,26 s por tarjeta en la misma configuracion.
+Definiciones y notas de la evaluacion:
+
+- Formato correcto: una frase, 50 palabras o menos, puntuacion terminal, sin markdown, sin saltos de linea, sin trigramas repetidos y sin bloques de etiquetas think filtrados.
+- Retencion de identificadores: proporcion de resumenes que conservan un nombre distintivo presente en los metadatos o en la card, sobre 40 repositorios populares canonicos y 40 repositorios de nicho o GLAM con pocas descargas.
+- Fidelidad: puntuada por `LiquidAI/d1-2B` frente a la entrada exacta de metadatos y card truncada, sobre todos los resumenes no rechazados (176 para v3 con 2 errores de peticion, 154 para el profesor y 156 para este modelo). Los rechazos no se puntuan. El estudiante supera ligeramente al profesor de 27B porque se mantiene mas cerca del prefijo de 3000 caracteres en lugar de completar hechos desde su memoria parametrica.
+- Subconjunto de baja calidad (50 cards): 16 stubs autogenerados, 9 plantillas con `[More Information Needed]`, 6 plantillas vacias, 4 espejos GGUF o de cuantizacion y 15 repositorios de baja confianza adicionales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,7 GB en bfloat16 para los pesos; con overhead de KV cache y runtime, cabe holgadamente en GPUs consumer de 8 GB o menos.
-- GPU recomendadas: para evaluacion y desarrollo, cualquier GPU consumer reciente (RTX 3060 8 GB, RTX 4060, RTX 4090); para produccion a gran escala, la configuracion medida usa una RTX PRO 6000 con vLLM.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU con 4-8 GB de VRAM en bfloat16, y en configuraciones de CPU con llama.cpp si se dispone de pesos convertidos (no se publican GGUF en el repo).
-- Opciones de despliegue: vLLM (configuracion medida con la version 0.35.0), transformers con `AutoProcessor` y `Qwen3_5ForConditionalGeneration` (requiere `torchvision` y `pillow` por los subprocesadores de imagen y video de la familia Qwen3.5, aunque el uso es solo de texto). No se mencionan otros backends en la model card.
-- Latencia y throughput: 0,37 s por tarjeta de media a concurrencia 32, 66,2 tarjetas/s, 262 s de arranque en frio en una RTX PRO 6000 con vLLM.
+- VRAM estimada para inferencia: aproximadamente 1,7 GB en `bfloat16` para los pesos; en la practica, entre 2 y 4 GB adicionales para la cache KV y el overhead del runtime, dependiendo de la longitud de contexto y del tamano de lote.
+- GPU recomendadas: el modelo cabe con holgura en cualquier GPU de consumo moderna. En la ejecucion de produccion documentada se usaron 4 GPU RTX PRO 6000, pero no son necesarias para inferencia individual.
+- Cabe en GPU de consumo: si, en tarjetas con 6 GB o mas de VRAM (por ejemplo RTX 3060, RTX 4060, RTX 4070 o superiores). Tambien es viable en CPU con cuantizacion, aunque no se publican pesos GGUF en el repositorio.
+- Opciones de despliegue: vLLM 0.35.0 es el runtime empleado en la ejecucion de produccion; tambien es compatible con el pipeline `text-generation` de Transformers. No se documentan conversiones a GGUF, Ollama ni TGI.
+- Latencia y throughput: 145-173 cards por segundo y GPU con vLLM y ventana adaptativa en la ejecucion sobre 1.519.010 cards, con 4 GPU en paralelo y un tiempo total de unos 53 minutos. No se publican cifras de latencia por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Retencion de identificadores (canonica + GLAM) | Rechazo de stubs (baja calidad) | Fidelidad media | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| `hub-tldr-v4-qwen35-0.8b` | 0,85B | no disponible | 91,2% | 40,0% | 0,778 | Apache 2.0 | Hugging Face |
-| `hub-tldr-v3-lfm25-350m` | ~0,35B | no disponible | 77,5% | 0,0% | 0,613 | no disponible | Hugging Face |
-| `Qwen/Qwen3.5-27B` (profesor) | 27B | no disponible | 86,2% | 44,0% | 0,755 | no disponible | Hugging Face |
-| `Qwen/Qwen3.5-0.8B` (base) | 0,85B | no disponible | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Modelo | Parametros | Contexto | Retencion de identificadores (canonico + GLAM) | Rechazo de stubs | Fidelidad media | Licencia | Disponibilidad |
+|---|---:|---|---:|---:|---:|---|---|
+| `hub-tldr-v4-qwen35-0.8b` | 852.985.920 | no disponible | 91,2 % | 40,0 % | 0,778 | Apache-2.0 | Hugging Face Hub |
+| `hub-tldr-v3-lfm25-350m` | no disponible (aprox. 350M por el nombre) | no disponible | 77,5 % | 0,0 % | 0,613 | no disponible | Hugging Face Hub |
+| `Qwen/Qwen3.5-27B` (profesor) | 27B | no disponible | 86,2 % | 44,0 % | 0,755 | no disponible | Hugging Face Hub |
 
-La comparativa se limita a los modelos incluidos en la evaluacion de la model card; no se han publicado resultados de otros modelos comparables en la informacion disponible.
+El modelo de 0,85B supera al profesor de 27B en retencion de identificadores (91,2 % frente a 86,2 %, y 95,0 % frente a 85,0 % en el subconjunto GLAM) y en fidelidad media (0,778 frente a 0,755), con un coste de rechazo de stubs ligeramente inferior (40,0 % frente a 44,0 %). Frente a la version anterior de 350M, la mejora es sustancial en todas las metricas, especialmente en el rechazo de stubs, que pasa del 0,0 % al 40,0 %.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo esta entrenado y declarado para ingles; no se garantiza calidad en castellano ni en otros idiomas.
-- Formato rigido: esta ajustado a un unico formato de prompt (v4.0) con el bloque de metadatos por encima de la tarjeta; desviarse de ese formato puede degradar la calidad o producir salidas fuera de especificacion.
-- Truncamiento: la tarjeta se recorta a 3.000 caracteres y los prompts de entrenamiento se limitaron a 3.584 tokens, por lo que informacion relevante situada al final de tarjetas largas puede perderse.
-- Alucinacion: aunque el modelo tiene una tasa de resumenes infieles del 12,2% (p_faithful < 0,5), sigue produciendo ocasionalmente afirmaciones no respaldadas por los metadatos o la tarjeta; no debe usarse como fuente de verdad sobre el contenido de un repo.
-- Tasa de rechazo incompleta: en la slice de baja calidad solo rechaza el 40,0% de las tarjetas (frente al 44,0% del profesor), por lo que algunos stubs y plantillas vacias pasaran el filtro con un resumen inventado o generico.
-- Dependencia de la clase base: la carga con transformers requiere `torchvision` y `pillow` por los subprocesadores multimodales de Qwen3.5, aunque el uso sea solo de texto.
-- Uso comercial: la licencia Apache 2.0 permite uso comercial, pero el modelo base `Qwen/Qwen3.5-0.8B` tiene su propia licencia que conviene verificar antes de desplegar en produccion.
-- Sin datos de cuantizacion ni de contexto maximo en la model card; las estimaciones de despliegue en backends distintos de vLLM y transformers no estan validadas.
-- El modelo no soporta tool calling, agentes ni razonamiento multi-paso; su proposito es exclusivamente el resumen de una frase.
+- Idioma: el modelo solo esta entrenado y evaluado en ingles; no hay datos sobre su comportamiento en castellano u otros idiomas.
+- Ambito de aplicacion muy restringido: esta especializado en resumir cards del Hugging Face Hub con el formato de prompt v4.0; fuera de ese dominio su calidad no esta caracterizada.
+- Tasa de rechazo de stubs del 40,0 %: de las 50 cards de baja calidad del conjunto de evaluacion, el modelo rechaza 20, por lo que 30 cards de baja calidad reciben un resumen. El profesor alcanza el 44,0 %, de modo que el estudiante es ligeramente menos conservador.
+- Riesgo de alucinacion: aunque la fidelidad media es de 0,778, un 12,2 % de los resumenes no rechazados obtienen `p_faithful < 0,5` segun el juez `LiquidAI/d1-2B`, lo que indica que una parte de las salidas puede contener afirmaciones no respaldadas por la card.
+- Truncado de entrada: solo se utilizan los primeros 3000 caracteres del cuerpo de la card, y las listas de tags, idiomas y tareas se limitan a 1200 y 240 caracteres respectivamente; la informacion situada mas alla de esos limites se pierde.
+- El modo de razonamiento debe desactivarse explicitamente (`enable_thinking=False`); en caso contrario pueden aparecer bloques de etiquetas think que rompen el formato de una frase.
+- Licencia Apache-2.0: permite uso comercial, pero conviene verificar las condiciones del modelo base `Qwen/Qwen3.5-0.8B` y de los datasets de entrenamiento antes de un despliegue en produccion.
+- No se publican pesos cuantizados (GGUF, AWQ, GPTQ) en el repositorio, por lo que el despliegue en entornos sin GPU requiere conversion manual.
+- El repositorio ocupa 5,1 GB frente a los 1,7 GB de los pesos en `bfloat16`, lo que sugiere la presencia de artefactos adicionales no detallados en la informacion disponible.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/davanstrien/hub-tldr-v4-qwen35-0.8b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
 - Modelo profesor: https://huggingface.co/Qwen/Qwen3.5-27B
-- Juez de fidelidad: https://huggingface.co/LiquidAI/d1-2B
-- Version anterior: https://huggingface.co/davanstrien/hub-tldr-v3-lfm25-350m
-- TRL (DistillationTrainer): https://github.com/huggingface/trl
-- Paper referenciado en los tags (arxiv:2211.12979): https://arxiv.org/abs/2211.12979
+- Dataset de cards de datasets: https://huggingface.co/datasets/librarian-bots/dataset_cards_with_metadata
+- Dataset de cards de modelos: https://huggingface.co/datasets/librarian-bots/model_cards_with_metadata
+- Indice de embeddings de busqueda: https://huggingface.co/datasets/davanstrien/search-v3-embeddings
+- Demo de busqueda semantica: https://huggingface.co/spaces/librarian-bots/huggingface-semantic-search
+- Repositorio `hf find`: https://github.com/davanstrien/hf-find
+- Repositorio `saturate`: https://github.com/davanstrien/saturate
+- Paper referenciado en los tags (arXiv 2211.12979): https://arxiv.org/abs/2211.12979

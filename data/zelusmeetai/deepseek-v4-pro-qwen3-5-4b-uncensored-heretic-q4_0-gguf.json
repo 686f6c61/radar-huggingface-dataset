@@ -41,8 +41,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "zelusmeetai/DeepSeek-V4-Pro-Qwen3.5-4B-xtools-Q4_0-GGUF",
+  "renamed_at": "2026-12-22T14:02:10.613Z",
   "benchmarks": [],
   "sources": []
 }

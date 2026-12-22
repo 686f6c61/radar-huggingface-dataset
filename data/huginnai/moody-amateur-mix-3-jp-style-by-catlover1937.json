@@ -1,0 +1,51 @@
+{
+  "schema": 2,
+  "id": "HuginnAI/Moody-Amateur-Mix-3-JP-Style-by-catlover1937",
+  "slug": "huginnai-moody-amateur-mix-3-jp-style-by-catlover1937",
+  "author": "HuginnAI",
+  "url": "https://huggingface.co/HuginnAI/Moody-Amateur-Mix-3-JP-Style-by-catlover1937",
+  "created_at": "2026-12-21T09:54:50.000Z",
+  "updated_at": "2026-12-21T13:03:28.000Z",
+  "license": "other",
+  "license_family": "oss",
+  "pipeline_tag": "text-to-image",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "fine-tune",
+    "uncensored",
+    "nsfw",
+    "not-for-all-audiences",
+    "safetensors",
+    "text-to-image",
+    "en",
+    "base_model:krea/Krea-2-Turbo",
+    "base_model:finetune:krea/Krea-2-Turbo",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 29643301688,
+  "storage_human": "29.6 GB",
+  "context_length": null,
+  "base_model": "krea/Krea-2-Turbo",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -2,107 +2,121 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-Q8-MXFP4-MTP-MLX es una build pre-cuantizada en formato MLX del modelo mistralai/NemoChonk-Nano-95B-A7B-Preview, un transformer de mezcla de expertos (MoE) de 95,2B parametros totales y 6,7B activos, con 512 expertos enrutados y 10 activos por token. La build la publica el usuario sh0wie y esta pensada para Apple Silicon (mlx-lm / oMLX).
+NemoChonk-Nano-95B-A7B-Preview-Q8-MXFP4-MTP-MLX es una build pre-cuantizada en formato MLX del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicada por el usuario sh0wie. El modelo original es un transformer de arquitectura Mixture-of-Experts (MoE) con 95.200 millones de parametros totales y 6.700 millones activos por token, disenado para ejecucion en Apple Silicon mediante los runtimes `chonkmetal`, `oMLX` y `mlx-lm`.
 
-La particularidad de esta cuantizacion es que mantiene intactos al 100% los expertos MoE nativos en MXFP4 (las 28 capas MoE del tronco mas la capa MTP nativa) y los routers MoE en precision completa, y solo cuantiza a 8 bits afines (group_size=64) el tronco denso. El resultado es una reduccion de ~42,5% en bytes activos leidos por token de decodificacion respecto al BF16 original, con un pico medido de 68,27 tok/s frente a 49,27 tok/s en BF16 sobre un M4 Max de 128 GB.
+La particularidad de esta cuantizacion es selectiva: mantiene intactos al 100% los 512 expertos MoE enrutados en su formato nativo MXFP4 (4 bits), junto con los routers de mezcla en precision completa, y solo cuantiza el tronco denso (trunk) a 8 bits afines con `group_size=64`. Dado que los expertos enrutados representan el 90% del peso en disco pero solo el 17% del ancho de banda activo por token, reducir unicamente el tronco denso permite recortar el trafico de lectura por token un 42,5% respecto a BF16, con una perdida de calidad acotada.
 
-Es relevante porque demuestra que en arquitecturas MoE con expertos ya comprimidos a 4 bits, cuantizar solo el tronco denso maximiza la ganancia de velocidad sin doble cuantizacion de los expertos, y porque incluye pesos MTP nativos (depth-3) para decodificacion especulativa.
+La relevancia de esta build es practica: permite ejecutar un modelo de 95B parametros con ventana de contexto de hasta 512K tokens reales en Macs de 96 GB o 128 GB de memoria unificada, con decodificacion especulativa nativa mediante Multi-Token Prediction (MTP) y velocidades medidas de 68 a 77 tok/s en un M4 Max de 128 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (512 expertos enrutados, 10 activos por token); tronco con 31 capas recurrentes GDP, 9 capas de atencion DSA, expertos compartidos y 4 capas FFN densas |
+| Arquitectura | Transformer MoE hibrido (31 capas recurrentes GDP, 9 capas de atencion DSA, 4 capas FFN densas, 512 expertos enrutados, 10 activos por token) |
 | Parametros totales | 95,2B |
 | Parametros activos | 6,7B |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Tronco denso: 8-bit affine (group_size=64); expertos MoE enrutados: MXFP4 nativo (group_size=32, 4 bits); routers y norms sin cuantizar |
+| Longitud de contexto | Hasta 512K tokens verificados (12/12 multi-needle recall de 64K a 512K); configuracion de servicio por defecto a 32.768 tokens |
+| Tipos de cuantizacion | Tronco denso en 8 bits afines (`group_size=64`); expertos MoE en MXFP4 nativo (4 bits); routers en precision completa |
 | Idiomas soportados | en, fr, de, es, pt, it, ja, ko, ru, zh |
-| Licencia | mistral-5-ecosystem-open-weight-license (other) |
-| Formato de pesos | safetensors (MLX), 12 shards, 51,29 GiB en disco |
+| Licencia | mistral-5-ecosystem-open-weight-license |
+| Formato de pesos | MLX safetensors (12 shards, 51,29 GiB en disco) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer MoE con 95,2B parametros totales y 6,7B activos. El tronco combina 31 capas recurrentes GDP, 9 capas de atencion DSA, expertos compartidos y 4 capas FFN densas, con 512 expertos enrutados de los que se activan 10 por token. Los expertos enrutados representan el 90% del tamano del fichero (47,92 GB) y ya vienen en MXFP4 nativo de origen, mientras que el tronco denso es solo el 10% del fichero pero supone el 80% de los bytes activos leidos en cada paso de decodificacion. Ademas incluye una capa MTP nativa (mtp.layer) con pesos depth-3 para decodificacion especulativa.
+El modelo base emplea una arquitectura MoE con 512 expertos enrutados de los cuales se activan 10 por token. El tronco combina 31 capas recurrentes GDP (probablemente un mecanismo de estado recurrente o hibrilo tipo SSM/linear attention), 9 capas de atencion DSA (atención dispersa o de tipo sparse), 4 capas FFN densas y expertos compartidos, con un `lm_head` de 262.000 entradas de vocabulario. Incluye una capa nativa de Multi-Token Prediction (`mtp.layer`) que habilita decodificacion especulativa sin modelo borrador externo.
 
-Esta build no reentrena el modelo: es una cuantizacion selectiva del checkpoint mistralai/NemoChonk-Nano-95B-A7B-Preview. Se cuantiza unicamente el tronco denso a 8-bit affine (group_size=64) y se dejan intactos los expertos MXFP4 y los routers, evitando doble cuantizacion. La metadata de cuantizacion mixta por capa (group_size=64, bits=8, mode="affine" para el tronco; group_size=32, bits=4, mode="mxfp4" para los switch_mlp) se declara en config.json y se carga directamente con mlx_lm.utils.load_model. Usa el tokenizer tekken.json de Mistral. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si hubo RLHF/DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion de esta build no altera los expertos MXFP4 originales ni los routers, evitando doble cuantizacion. El tronco denso, que representa solo el 10% del tamano en disco pero el 80% de los bytes leidos en cada paso de decodificacion, se reduce a 8 bits, lo que disminuye el ancho de banda activo de 9,61 GB/token (BF16) a 5,53 GB/token.
 
 ## Capacidades
 
-- Generacion de texto en 10 idiomas (en, fr, de, es, pt, it, ja, ko, ru, zh).
-- Razonamiento con modo de pensamiento (etiquetas think) y parametro reasoning_effort.
-- Soporte de tool calling / function calling (los pesos incluyen tool-calling; el encoder de vision se omite).
-- Decodificacion especulativa nativa mediante pesos MTP depth-3 incluidos en los shards.
-- Capacidades de codigo: la model card reporta sondas de codigo deterministas (temperature=0) con resultados de canary 3/4 en el conjunto de 4 sondas para esta build Q8.
-- Razonamiento multi-paso y uso en agentes: no confirmado explicitamente en la informacion disponible.
-- Vision: no disponible (encoder de vision omitido en esta build).
+- Generacion de texto en 10 idiomas (ingles, frances, aleman, espanol, portugues, italiano, japones, coreano, ruso y chino).
+- Razonamiento multi-paso con modo de esfuerzo configurable (`reasoning_effort`, con valores como `low`).
+- Generacion y edicion de codigo, con pruebas de coding canary documentadas por el autor.
+- Decodificacion especulativa nativa via MTP (hasta `mtp-depth 3` en las pruebas).
+- Contexto largo verificado hasta 512K tokens reales con recall multi-needle 12/12.
+- Cache de prefijo multi-turno con tasas de acierto del 99,4% al 99,7%.
+- Ejecucion multi-lane en paralelo (4 a 8 lanes concurrentes) con fork de prefijo GPU zero-copy de 0,32 ms.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de vision o audio: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local en Apple Silicon: cargar el modelo con mlx-lm u oMLX en un Mac con 96-128 GB de memoria unificada para generacion de texto a 68-77 tok/s de decodificacion en un solo stream, aprovechando la cuantizacion selectiva que reduce el ancho de banda activo a 5,53 GB/token.
-- Asistente de codigo en el portatil o estacion de trabajo: con 6,7B parametros activos y tool calling, usar el modelo para autocompletado, generacion de parches y tareas de codigo con reasoning_effort bajo, reservando al menos la mitad de max_tokens para la implementacion porque el modelo puede consumir el presupuesto dentro de las etiquetas think.
-- Servicio de chat multilingue: atender conversaciones en los 10 idiomas soportados con un unico modelo cuantizado, reduciendo el uso de memoria respecto al BF16 (51,25 GiB activos frente a 55,68 GiB).
-- Decodificacion especulativa en produccion local: usar los pesos MTP depth-3 incluidos para acelerar la generacion en un solo stream, que es donde MLX y llama.cpp alcanzan su optimo con mtp_depth=3.
-- Evaluacion de arquitecturas MoE en investigacion: comparar el efecto de cuantizar solo el tronco denso frente a cuantizar todo el modelo, con las builds Q4/Q6/Q8 del mismo autor como referencia controlada.
-- Prototipado de agentes con tool calling en un entorno sin CUDA: aprovechar la compatibilidad con mlx-lm para integrar el modelo en pipelines locales de agentes que invoquen herramientas, siempre que no se requiera vision ni paralelismo multi-slot.
+- Asistente de codigo en local para Apple Silicon: con 68 a 77 tok/s en decodificacion single-stream y 122,6 tok/s en tareas de coding solo con `chonkmetal`, es adecuado para autocompletado, edicion de codigo (205,9 tok/s en code edit) y refactorizacion interactiva sin salir del Mac.
+- Analisis de repositorios completos: la ventana verificada de hasta 512K tokens permite cargar codebases extensos y hacer preguntas multi-needle sobre ellos, con 12/12 de recall exacto entre 64K y 512K tokens.
+- Servicio multi-usuario en estacion de trabajo: con 4 a 8 lanes concurrentes (259,3 tok/s agregados en 4 lanes y 290,4 tok/s en 8 lanes con `chonkmetal`), puede atender a un pequeno equipo de desarrollo con cache de prefijo compartida al 99,4-99,7%.
+- Agentes de codigo con contexto persistente: el fork de prefijo GPU zero-copy de 0,32 ms y la cache multi-turno permiten mantener sesiones largas de agente sin recomputar el prefijo en cada paso.
+- Traduccion y generacion multilingue: soporta 10 idiomas, incluido espanol, con contexto largo para documentos tecnicos completos.
+- Prototipado de pipelines de razonamiento con MTP: la capa MTP nativa permite experimentar con decodificacion especulativa y ajustar la profundidad de borrador (`mtp-depth`) segun el compromiso velocidad/calidad.
+- Inferencia offline en entornos sin GPU dedicada: al ejecutarse sobre Metal y Apple Neural Engine, es viable en portatiles y estaciones Mac sin acceso a CUDA.
 
 ## Benchmarks y rendimiento
 
-| Metrica (M4 Max 128 GB, 546 GB/s, mtp=3) | Esta build Q8 MLX | BF16 safetensors stock |
+El autor publica mediciones de velocidad e infraestructura, no de benchmarks academicos estandar (MMLU, HumanEval, GSM8K). Los datos disponibles son:
+
+| Metrica (M4 Max, 128 GB, 546 GB/s) | Esta build (Q8 MLX) | BF16 stock (MLX) |
 |---|---:|---:|
 | Pesos en disco (12 shards) | 51,29 GiB | 59,0 GiB |
 | Pesos activos en RAM | 51,25 GiB | 55,68 GiB |
-| Pico de memoria MLX medido | 54,3-54,4 GiB | 58,79 GiB |
+| Memoria MLX pico medida (`mtp=3`) | 54,3 - 54,4 GiB | 58,79 GiB |
 | Bytes activos leidos por token | 5,53 GB/tok (-42,5%) | 9,61 GB/tok |
-| Decodificacion single-stream mediana | 68,27 tok/s | 49,27 tok/s |
-| Decodificacion single-stream pico | 77,14 tok/s | 56,07 tok/s |
-| Canary de codigo | 3/4 (conjunto de 4 sondas) | 4/5 |
+| Decodificacion single-stream mediana (`mtp=3`) | 68,27 tok/s | 49,27 tok/s |
+| Decodificacion single-stream pico (`mtp=3`) | 77,14 tok/s | 56,07 tok/s |
 
-Comparativa de variantes del tronco (M4 Max, mtp=3, mismas sondas deterministas de codigo):
+Comparativa de runtimes sobre checkpoint Q4 MLX de 49,0 GiB (temperatura 0, `reasoning_effort=low`, prefill en frio):
 
-| Cuantizacion del tronco | RAM activa | Mediana | Pico | Canary |
+| Runtime | Coding solo (mediana 4 probes) | Code edit | 4 lanes | 8 lanes | Prefill en frio (3,6K a 28K) |
+|---|---:|---:|---:|---:|---:|
+| `chonkmetal` (lossless) | 122,6 tok/s (pico 135,6) | 205,9 tok/s | 259,3 tok/s | 290,4 tok/s | 1.038 - 1.087 tok/s |
+| `chonkmetal --turbo` | 138,8 tok/s (pico 153,8) | 210,9 tok/s | 246,7 tok/s | 308,4 tok/s | 1.038 - 1.087 tok/s |
+| `oMLX v0.8.8` | 100,7 tok/s | 129,7 tok/s | 118,6 tok/s | 171,2 tok/s | 622 - 683 tok/s |
+| `llama.cpp` (Q8_0 GGUF + MTP-3) | 57,4 tok/s | no disponible | 76,8 tok/s | 100,4 tok/s | ~310 tok/s |
+
+Comparativa por cuantizacion del tronco (M4 Max, `mtp=3`, mismos probes deterministas):
+
+| Cuantizacion del tronco | RAM activa | Mediana | Pico | Coding canary |
 |---|---:|---:|---:|---|
-| bf16 (stock) | 55,68 GiB | 49,27 tok/s | 56,07 tok/s | 4/5 |
-| Q8 MLX (esta build) | 51,25 GiB | 68,27 tok/s | 77,14 tok/s | 3/4 |
-| Q6 MLX | 50,13 GiB | 76,8-79,0 tok/s (en caliente) | 85,44 tok/s | 4/5 |
-| Q4 MLX | 48,96 GiB | 81,44 tok/s | 96,23 tok/s | 4/5 |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| `bf16` (stock) | 55,68 GiB | 49,27 tok/s | 56,07 tok/s | 4/5 |
+| `Q8` MLX (esta build) | 51,25 GiB | 68,27 tok/s | 77,14 tok/s | 3/4 |
+| `Q6` MLX | 50,13 GiB | 76,8 - 79,0 tok/s | 85,44 tok/s | 4/5 |
+| `Q4` MLX | 48,96 GiB | 81,44 tok/s | 96,23 tok/s | 4/5 |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 51,29 GiB en disco y 51,25 GiB activos en RAM; pico medido de 54,3-54,4 GiB con mtp=3 en esta build Q8.
-- GPU recomendadas: Apple Silicon con 96 GB o 128 GB de memoria unificada (medido en M4 Max de 128 GB, 546 GB/s). No hay datos para CUDA; el autor remite a builds GGUF companeras para llama.cpp/CUDA.
-- No cabe en GPUs de consumo tipo RTX 4090 (24 GB) ni en Macs de 64 GB.
-- Opciones de despliegue: mlx-lm (con soporte nemochonk) y oMLX con parches nemochonk + MTP nativo. Para llama.cpp/CUDA/multi-slot, builds GGUF companeras del mismo autor.
-- Latencia y throughput: 68,27 tok/s mediana y 77,14 tok/s pico en single-stream con mtp=3 en M4 Max; 5,53 GB/token de ancho de banda activo. En las builds GGUF companeras se reportan hasta 100,4 tok/s con 4-8 carriles concurrentes.
+- Memoria unificada: 51,25 GiB de pesos activos en RAM; pico medido de 54,3-54,4 GiB con `mtp=3`. Encaja en Macs de 96 GB o 128 GB; el autor la recomienda para 96 GB / 128 GB.
+- Hardware de referencia: Apple M4 Max con 128 GB y 546 GB/s de ancho de banda de memoria.
+- Contexto largo: 523.321 tokens reales consumieron 63,0 GB de RAM total en `chonkmetal`.
+- GPU dedicadas (CUDA): no disponibles en esta build; el autor remite a las builds GGUF de la misma coleccion para `llama.cpp`/CUDA.
+- Runtimes de despliegue: `chonkmetal` (recomendado, con carga zero-copy MLX, prefill en ANE y batching multi-lane), `oMLX`, `mlx-lm` y `llama.cpp` via las builds GGUF hermanas.
+- Throughput estimado: 68-77 tok/s single-stream en Q8 con `mtp=3`; hasta 308,4 tok/s agregados en 8 lanes con `chonkmetal --turbo` sobre Q4; prefill en frio de 1.038-1.087 tok/s.
+- Latencia: no se proporcionan valores de latencia por token en milisegundos mas alla de los tok/s indicados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales / activos | Contexto | Rendimiento medido | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Esta build Q8 MLX | 95,2B / 6,7B | no disponible | 68,27 tok/s mediana (M4 Max, mtp=3) | mistral-5-ecosystem-open-weight-license | MLX, safetensors |
-| NemoChonk-Nano-95B-A7B-Preview BF16 | 95,2B / 6,7B | no disponible | 49,27 tok/s mediana (M4 Max) | mistral-5-ecosystem-open-weight-license | safetensors BF16 |
-| NemoChonk-Nano Q6 MLX (mismo autor) | 95,2B / 6,7B | no disponible | 76,8-79,0 tok/s mediana; 85,44 pico | mistral-5-ecosystem-open-weight-license | MLX, safetensors |
-| NemoChonk-Nano Q4 MLX (mismo autor) | 95,2B / 6,7B | no disponible | 81,44 tok/s mediana; 96,23 pico | mistral-5-ecosystem-open-weight-license | MLX, safetensors |
+| NemoChonk-Nano-95B-A7B-Preview-Q8-MXFP4-MTP-MLX (esta build) | 95,2B totales / 6,7B activos | Hasta 512K verificados | 68,27 tok/s mediana (M4 Max, `mtp=3`) | mistral-5-ecosystem-open-weight-license | MLX safetensors, 51,29 GiB |
+| NemoChonk-Nano-95B-A7B-Preview Q6 MLX | 95,2B / 6,7B | No disponible | 76,8-79,0 tok/s mediana | mistral-5-ecosystem-open-weight-license | MLX, 50,13 GiB activos |
+| NemoChonk-Nano-95B-A7B-Preview Q4 MLX | 95,2B / 6,7B | No disponible | 81,44 tok/s mediana, 96,23 pico | mistral-5-ecosystem-open-weight-license | MLX, 48,96 GiB activos |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (BF16 stock) | 95,2B / 6,7B | No disponible | 49,27 tok/s mediana | mistral-5-ecosystem-open-weight-license | Safetensors, 59,0 GiB |
 
-No se dispone de comparativas con modelos de otros fabricantes en la informacion proporcionada.
+No se dispone de comparativas con modelos de otras familias (parametros, contexto y rendimiento de alternativas equivalentes) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Las mediciones de velocidad son de una sola maquina (Apple M4 Max, 128 GB, 546 GB/s) y sobre sondas de codigo deterministas (temperature=0, reasoning_effort=low); no son extrapolables a otro hardware ni a otras cargas.
-- Solo incluye pesos de texto y tool calling; el encoder de vision esta omitido.
-- En turnos de codigo con presupuesto acotado (max_tokens=1536 o 2048), el modelo puede consumir todo el presupuesto dentro de las etiquetas think; conviene reservar aproximadamente la mitad de max_tokens para la implementacion.
-- La build Q8 obtiene 3/4 en el canary de codigo frente a 4/5 de BF16 y Q6/Q4, lo que sugiere una ligera perdida de calidad en esas sondas concretas.
-- Requiere mlx-lm con soporte nemochonk (o parches de oMLX) para cargar la cuantizacion mixta por capa; no funciona con mlx-lm estandar sin ese soporte.
-- Licencia mistral-5-ecosystem-open-weight-license: revisar LICENSE.md antes de uso comercial; no es una licencia permisiva generica.
-- No hay datos publicados sobre sesgos, tasa de alucinacion ni evaluaciones de seguridad en la informacion disponible.
-- El recuento de parametros figura como no verificado en la informacion proporcionada; no se debe inferir el tamano de pesos ni la VRAM a partir de el.
+- Licencia `mistral-5-ecosystem-open-weight-license`: es una licencia "other" con condiciones especificas; conviene revisar `LICENSE.md` antes de cualquier uso comercial o redistribucion.
+- La cuantizacion del tronco a 8 bits reduce calidad frente a BF16: en la prueba coding canary de 4 probes, Q8 obtuvo 3/4 frente a 4/5 de BF16, Q6 y Q4.
+- La opcion `--turbo` de `chonkmetal` introduce una aproximacion ligera del borrador MTP; el modo por defecto es lossless exacto, pero a menor velocidad.
+- El rendimiento esta medido exclusivamente en Apple Silicon (M4 Max, 128 GB); no hay datos de throughput en CUDA ni en GPUs dedicadas para esta build concreta.
+- El contexto de servicio por defecto es de 32.768 tokens; alcanzar 512K requiere configuracion explicita y 63 GB de RAM total, lo que excluye Macs de 64 GB.
+- Riesgo de alucinacion y sesgos conocidos: no disponible en la informacion proporcionada.
+- El recuento de parametros de la ficha de Hugging Face esta marcado como no verificado; los datos de tamano provienen de la model card.
+- La build depende de runtimes especificos (`chonkmetal`, `oMLX`, `mlx-lm`) y de la libreria MLX; no es portable directamente a otros ecosistemas sin conversion.
 
 ## Enlaces
 
-- Hugging Face (esta build): https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q8-MXFP4-MTP-MLX
+- Hugging Face: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q8-MXFP4-MTP-MLX
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
 - Build Q6 MLX: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q6-MXFP4-MTP-MLX
 - Build Q4 MLX: https://huggingface.co/sh0wie/NemoChonk-Nano-95B-A7B-Preview-Q4-MXFP4-MTP-MLX
-- Licencia: LICENSE.md en el repositorio de Hugging Face
+- Runtime chonkmetal: https://github.com/eyaltoledano/chonkmetal
+- Licencia: LICENSE.md (referenciado en la model card del repositorio)

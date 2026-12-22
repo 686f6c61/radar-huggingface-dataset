@@ -2,92 +2,92 @@
 
 ## Resumen
 
-MinervaE-20B-A3B-Instruct es la version post-entrenada para instrucciones y chat de la familia MinervaE-20B-A3B, desarrollada por SapienzaNLP (Universidad La Sapienza de Roma) y Babelscape. Se trata de un transformer decoder-only con arquitectura de mezcla de expertos (MoE) dispersa que sigue el diseno de GPT-OSS-20B: 20.494 millones de parametros totales con solo 3,4 mil millones activos por token, lo que reduce el coste computacional de inferencia frente a un modelo denso del mismo tamano.
+MinervaE-20B-A3B-Instruct es la variante instruida y post-entrenada de la familia MinervaE-20B-A3B, desarrollada por SapienzaNLP (Universidad de La Sapienza) y Babelscape. Se trata de un transformer decoder-only con arquitectura de mezcla de expertos (MoE) dispersa que sigue el diseño de GPT-OSS-20B, con 20,49 mil millones de parámetros totales y aproximadamente 3,4 mil millones activos por token, lo que reduce el coste de inferencia frente a un modelo denso de tamaño equivalente.
 
-El modelo se presenta como un LLM multilingue de datos abiertos con dos idiomas pivote, italiano e ingles, y cobertura de 24 lenguas oficiales de la Union Europea. Fue preentrenado con aproximadamente 8,25 billones de tokens y extendido a una ventana de contexto de 65.536 tokens con 50.000 millones de tokens adicionales. La version Instruct se obtiene mediante fine-tuning supervisado (SFT) sobre conversaciones equilibradas entre italiano e ingles, seguido de DPO sobre pares de preferencia en esos mismos idiomas.
+El modelo se presenta como una propuesta de datos abiertos y multilingüe centrada en el estudio de estrategias de entrenamiento con dos idiomas pivote: italiano e inglés. Fue preentrenado con aproximadamente 8,25 billones de tokens en 24 lenguas europeas y posteriormente extendido a una longitud de contexto de 65.536 tokens con 50 mil millones de tokens adicionales (unos 8,3 billones en total). El post-entrenamiento combina ajuste fino supervisado (SFT) sobre conversaciones equilibradas entre italiano e inglés seguido de optimización directa de preferencias (DPO).
 
-Su relevancia actual radica en ser un modelo totalmente abierto (pesos, datos y documentacion de entrenamiento) con licencia Apache 2.0, disenado para estudiar estrategias de entrenamiento que tratan mas de un idioma como central, y con resultados destacados en benchmarks italianos de conocimiento cultural y QA de contexto largo.
+Su relevancia actual radica en que ofrece pesos abiertos, datos abiertos y documentación completa del proceso de entrenamiento bajo licencia Apache 2.0, con resultados destacados en el ámbito del italiano (mejor modelo italiano de su clase según la model card, líder en seguimiento de instrucciones, código y traducción automática) y en conocimiento cultural italiano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only con mezcla de expertos (MoE) dispersa, diseno GPT-OSS-20B |
-| Parametros totales | 20.494.138.944 (20,49B) |
-| Parametros activos | 3,4B por token |
+| Arquitectura | Transformer decoder-only con mezcla de expertos (MoE) dispersa, basada en GPT-OSS-20B |
+| Parametros totales | 20.494.138.944 (~20,49B) |
+| Parametros activos | ~3,4B por token |
 | Longitud de contexto | 65.536 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | Italiano e ingles (pivote); bulgaro, croata, checo, danes, neerlandes, estonio, finlandes, frances, aleman, griego, hungaro, irlandes, letes, lituano, maltes, polaco, portugues, rumano, eslovaco, esloveno, espanol y sueco |
+| Tipos de cuantizacion | No disponible en la información proporcionada |
+| Idiomas soportados | 24 lenguas europeas: italiano, inglés (pivote), búlgaro, croata, checo, danés, neerlandés, estonio, finés, francés, alemán, griego, húngaro, irlandés, letón, lituano, maltés, polaco, portugués, rumano, eslovaco, esloveno, español y sueco |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | Safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only con capas de mezcla de expertos dispersa, heredando la arquitectura de GPT-OSS-20B. Con 20,49B de parametros totales y 3,4B activos por token, el coste de computo por token es aproximadamente una sexta parte del de un modelo denso equivalente. El tokenizador es un "bi-pivot tokenizer" optimizado para la morfologia del italiano.
+El modelo emplea una arquitectura de transformer decoder-only con mezcla de expertos dispersa que replica el diseño de GPT-OSS-20B, con 20,49B parámetros totales y ~3,4B activos por token. El preentrenamiento se realizó sobre aproximadamente 8,25 billones de tokens en 24 lenguas europeas, con italiano e inglés como idiomas pivote (aproximadamente un tercio de los datos cada uno) y el tercio restante repartido entre las otras 22 lenguas oficiales de la UE, matemáticas y código. Posteriormente se extendió el contexto a 65.536 tokens con 50B tokens adicionales, alcanzando unos 8,3 billones de tokens en total.
 
-El preentrenamiento cubrio unos 8,25 billones de tokens en 24 lenguas europeas, con italiano e ingles como pivotes (aproximadamente un tercio cada uno), y el tercio restante dedicado a las otras 22 lenguas oficiales de la UE, matematicas y codigo. Se empleo un curriculum de preentrenamiento en tres etapas que desplaza progresivamente la mezcla de datos hacia datos de mayor calidad. Posteriormente se extendio el contexto a 65.536 tokens con 50.000 millones de tokens adicionales (en total ~8,3B tokens). El post-entrenamiento consistio en SFT a la longitud completa de 65.536 tokens sobre conversaciones equilibradas entre ingles e italiano, seguido de DPO sobre pares de preferencia en ingles e italiano.
+El diseño incorpora un tokenizador bi-pivote optimizado para la morfología del italiano y un currículo de preentrenamiento en tres etapas que desplaza progresivamente la mezcla de datos hacia datos de mayor calidad. El post-entrenamiento del modelo Instruct consistió en ajuste fino supervisado (SFT) sobre conversaciones equilibradas entre inglés e italiano realizado con la longitud de contexto completa de 65.536 tokens, seguido de optimización directa de preferencias (DPO) sobre pares de preferencia en inglés e italiano. La model card declara que se trata de un modelo totalmente abierto: pesos abiertos, datos abiertos y documentación completa del entrenamiento (fuentes de datos, filtrado y recetas por etapa).
 
 ## Capacidades
 
-- Generacion de texto en 24 lenguas europeas, con especial atencion a italiano e ingles.
-- Seguimiento de instrucciones y conversacion multi-turno (chat).
-- Razonamiento y conocimiento cultural italiano, con los mejores resultados del grupo evaluado en ITALIC-GEN y MultiLoKo.
-- Generacion de codigo, con liderazgo en su clase entre los modelos italianos evaluados.
-- Traduccion automatica entre las lenguas soportadas.
-- QA de contexto largo (mejor puntuacion italiana en INDAQA2 sobre 65.536 tokens).
-- Capacidad de seguir instrucciones en contexto extendido gracias al SFT a longitud completa de 65.536 tokens.
-- Soporte de tool calling / function calling: no disponible (no se menciona en la informacion proporcionada).
-- Capacidades de agente y razonamiento multi-paso: no disponible (no se menciona).
-- Capacidades de vision o audio: no disponibles.
+- Generación de texto y conversación multi-turno en formato chat (pipeline text-generation con plantilla de chat).
+- Seguimiento de instrucciones, destacado como el mejor de su clase en italiano según la model card.
+- Generación de código, con resultados líderes en su categoría para italiano.
+- Traducción automática, también destacada en su clase.
+- Razonamiento de múltiples pasos y soporte para agentes (declarado en la model card como "multi-step reasoning" en las capacidades del modelo).
+- Conocimiento cultural italiano: mejor puntuación entre los modelos evaluados en los benchmarks ITALIC-GEN y MultiLoKo.
+- QA de contexto largo en italiano: mejor puntuación en INDAQA2.
+- Capacidad multilingüe en 24 lenguas europeas, aunque el comportamiento fuera de italiano e inglés no está caracterizado.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Modo de razonamiento (thinking mode): no disponible en la información proporcionada.
+- Visión o audio: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Atencion al cliente en italiano: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 65.536 tokens, lo que permite mantener historiales largos de interaccion y documentacion de producto sin truncar, con la ventaja de un coste de inferencia reducido al activar solo 3,4B parametros por token.
-- Generacion de codigo en produccion: su buen resultado en benchmarks de codigo dentro de su clase y su soporte de conversaciones tecnicas en italiano e ingles lo hacen adecuado para asistentes de programacion y revision de codigo en entornos europeos.
-- Traduccion automatica en la UE: cubre las 24 lenguas oficiales, lo que permite construir pipelines de traduccion multilingue con un unico modelo y sin depender de servicios externos, gracias a la licencia Apache 2.0.
-- QA sobre documentacion larga: con 65.536 tokens de contexto y el mejor resultado italiano en INDAQA2, es util para responder preguntas sobre contratos, normativa o manuales extensos en italiano.
-- Asistentes de conocimiento cultural italiano: su liderazgo en ITALIC-GEN y MultiLoKo lo hace idoneo para aplicaciones educativas, turisticas o de contenido cultural centradas en Italia.
-- Despliegue en infraestructura limitada: al activar solo 3,4B parametros por token, puede servir cargas de trabajo de chat en GPU de gama media-alta con menor coste que un modelo denso de 20B.
-- Investigacion en NLP multilingue: al ser un modelo completamente abierto (pesos, datos y recetas de entrenamiento), sirve como base para estudiar estrategias de entrenamiento bi-pivote y para fine-tuning en lenguas europeas de bajos recursos.
+- Atención al cliente en italiano: el modelo puede gestionar conversaciones multi-turno con hasta 65.536 tokens de contexto, lo que permite mantener historiales largos de cliente y documentación de producto en la misma ventana; su SFT equilibrado entre italiano e inglés lo hace adecuado para mercados italófonos.
+- Generación de código en producción: con resultados líderes en código dentro de su clase en italiano, puede integrarse en pipelines de desarrollo para autocompletado, generación de tests o explicación de código, siempre con revisión humana.
+- Traducción automática italiano-inglés y hacia otras lenguas europeas: su tokenizador bi-pivote optimizado para morfología italiana y su entrenamiento con dos pivotes lo hacen especialmente indicado para pares que involucren el italiano.
+- Asistentes de conocimiento cultural italiano: dado su rendimiento líder en ITALIC-GEN y MultiLoKo, es adecuado para aplicaciones educativas, turísticas o de patrimonio cultural centradas en Italia.
+- QA sobre documentos largos en italiano: con 65.536 tokens de contexto y el mejor resultado en INDAQA2, puede usarse para responder preguntas sobre contratos, normativa o informes extensos en italiano.
+- Procesamiento multilingüe en la UE: al cubrir las 24 lenguas oficiales de la Unión Europea, puede emplearse en tareas de clasificación, resumen o extracción sobre contenidos multilingües, con la cautela de que solo italiano e inglés están caracterizados.
+- Investigación en entrenamiento multilingüe: al ser un modelo totalmente abierto (pesos, datos y recetas), sirve como base para estudiar estrategias de entrenamiento con múltiples idiomas pivote y para reproducir experimentos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados numericos de benchmarks en la informacion disponible. La model card menciona cualitativamente que el modelo obtiene la mejor media entre los modelos italianos evaluados, lidera en seguimiento de instrucciones, codigo y traduccion automatica, y logra la mejor puntuacion en ITALIC-GEN, MultiLoKo e INDAQA2, pero no se proporcionan cifras concretas.
+No se han publicado resultados numéricos de benchmarks en la información disponible. La model card menciona cualitativamente que el modelo obtiene la mejor media entre los modelos italianos evaluados, lidera en seguimiento de instrucciones, código y traducción automática, y logra la mejor puntuación en ITALIC-GEN, MultiLoKo e INDAQA2, pero no se proporcionan cifras concretas en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la informacion proporcionada. Como referencia orientativa, un modelo MoE de 20,49B parametros en safetensors requiere aproximadamente 41 GB en FP16/BF16 para los pesos completos, mas la cache KV para 65.536 tokens; con cuantizacion a 8 bits o 4 bits el requisito baja sustancialmente, pero no se han publicado cifras oficiales.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: no disponible en la informacion proporcionada.
-- Opciones de despliegue: transformers >= 4.57.1 (requisito explicito de la model card); otras opciones como vLLM, llama.cpp, Ollama o TGI no se mencionan en la informacion disponible.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. Como referencia orientativa, un modelo MoE de 20,49B parámetros totales con ~3,4B activos requiere cargar todos los pesos en memoria; en precisión de 16 bits serían aproximadamente 41 GB, y en cuantizaciones de 8 o 4 bits se reduciría sustancialmente, aunque no se confirman cuantizaciones publicadas.
+- GPU recomendadas: no disponible en la información proporcionada. Por tamaño de pesos, cabría esperar despliegue en GPU de centro de datos como A100 o H100; no se confirma compatibilidad con GPU de consumo.
+- Compatibilidad con GPU de consumo: no disponible en la información proporcionada.
+- Opciones de despliegue: la model card indica uso con la librería transformers (versión >= 4.57.1) mediante `AutoModelForCausalLM` y `AutoTokenizer`. No se mencionan vLLM, llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput estimados: no disponible en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| MinervaE-20B-A3B-Instruct | 20,49B totales / 3,4B activos | 65.536 | Apache 2.0 | Hugging Face |
-| GPT-OSS-20B | no disponible | no disponible | no disponible | no disponible |
-| MinervaE-20B-A3B-Base | 20,49B totales / 3,4B activos | 65.536 | Apache 2.0 | Hugging Face |
+| MinervaE-20B-A3B-Instruct | 20,49B totales / ~3,4B activos (MoE) | 65.536 tokens | Apache 2.0 | 24 lenguas europeas, pivotes italiano e inglés, datos abiertos |
+| GPT-OSS-20B | No disponible en la información proporcionada | No disponible | No disponible | Arquitectura de referencia seguida por MinervaE |
+| MinervaE-20B-A3B-Base | 20,49B totales / ~3,4B activos (MoE) | 65.536 tokens | Apache 2.0 | Modelo base sin post-entrenamiento de la misma familia |
 
-La informacion proporcionada no incluye datos de rendimiento ni especificaciones detalladas de modelos comparables alternativos, por lo que la comparativa se limita a la familia MinervaE y a la arquitectura de referencia GPT-OSS-20B.
+No se dispone en la información proporcionada de datos sobre otros modelos comparables de la misma categoría (MoE multilingües de ~20B) para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Sesgos: pese a los esfuerzos de mitigacion durante el post-entrenamiento, el modelo hereda sesgos de sus datos de entrenamiento y puede sobrerrepresentar unos puntos de vista, reforzar estereotipos o generar contenido racista, sexista, odioso, abusivo, violento, discriminatorio o sexualmente explicito.
-- Alucinacion: como modelo probabilistico, puede producir informacion incorrecta presentandola como factual, asi como salidas irrelevantes o repetitivas.
-- Idiomas: el post-entrenamiento esta equilibrado entre italiano e ingles; el comportamiento en las otras 22 lenguas no esta caracterizado, por lo que su calidad en esos idiomas es incierta.
-- Uso responsable: no debe usarse sin evaluacion adicional y supervision humana en decisiones medicas, legales, financieras o de empleo, ni para inferir atributos sensibles de personas ni para generar desinformacion.
-- Licencia: Apache 2.0 permite uso comercial, pero el autor advierte explicitamente de los riesgos anteriores.
-- Requisito tecnico: necesita transformers >= 4.57.1 por seguir la arquitectura GPT-OSS-20B.
-- No se documentan capacidades de tool calling, agentes, vision ni audio, por lo que no deben asumirse en produccion.
+- Sesgos: la model card advierte de que el modelo hereda y puede reproducir sesgos de los datos de entrenamiento, incluyendo sobrerrepresentación de ciertos puntos de vista, refuerzo de estereotipos y generación de contenido racista, sexista, odioso, abusivo, violento, discriminatorio o sexualmente explícito.
+- Alucinación: la model card reconoce que el modelo puede cometer errores, incluida la producción de información incorrecta presentada como factual, así como salidas irrelevantes o repetitivas.
+- Contexto e idioma: el post-entrenamiento está equilibrado entre italiano e inglés; el comportamiento en las otras 22 lenguas europeas no está caracterizado, por lo que su uso en producción en esos idiomas requiere evaluación adicional.
+- Licencia: Apache 2.0 permite uso comercial, pero la model card recomienda no utilizar el modelo sin evaluación adicional y supervisión humana en decisiones médicas, legales, financieras o de empleo, ni para inferir atributos sensibles de individuos ni para generar desinformación.
+- Caveat de producción: como modelo probabilístico, refleja y amplifica los sesgos de sus datos; se requiere filtrado y supervisión humana antes de desplegarlo en entornos sensibles.
+- Dependencia de versión: la arquitectura sigue GPT-OSS-20B, por lo que es necesario transformers >= 4.57.1.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/sapienzanlp/MinervaE-20B-A3B-Instruct
 - Modelo base: https://huggingface.co/SapienzaNLP/MinervaE-20B-A3B-Base
-- Informe tecnico: https://minerva-ai.org/en/docs/tech-page
+- Informe técnico (Minerva-AI): https://minerva-ai.org/en/docs/tech-page
 - SapienzaNLP: https://nlp.uniroma1.it
 - Babelscape: https://babelscape.com
-- Survey sobre sesgos en LLM: https://dl.acm.org/doi/full/10.1145/3597307
-- arXiv referenciado en tags: arxiv:2612.27322
+- Survey sobre sesgos en LLM citado en la model card: https://dl.acm.org/doi/full/10.1145/3597307
+- Referencia arXiv indicada en los tags: arxiv:2612.27322 (no se dispone de URL directa en la información proporcionada)

@@ -2,94 +2,130 @@
 
 ## Resumen
 
-Flint 40B-A2.5B es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por RecursiveSI, con 39.785.299.488 parámetros totales y aproximadamente 2.500 millones activos por token. Está orientado a tareas de programación, uso de herramientas (tool calling) y flujos de agentes, y se distribuye en este repositorio como cuantizaciones GGUF de 4 bits en formato ROCmFP4, optimizadas para el acelerador integrado AMD Ryzen AI Max+ 395 («Strix Halo», gfx1151) bajo ROCm 7.2.4.
+Flint-40B-A2.5B-ROCmFP4-GGUF es una cuantizacion en 4 bits con el formato propietario ROCmFP4 del modelo MoE RecursiveSI/flint (39.785.299.488 parametros totales, unos 2,5B activos), orientada a GPUs AMD con arquitectura gfx1151 (Strix Halo, Ryzen AI Max+ 395). El repositorio lo mantiene el usuario kingjones777 y distribuye tanto el archivo cuantizado ROCmFP4 como una conversion GGUF en BF16 sin perdida, ademas de conservar el archivo de Flint 1.1 (RecursiveSI/flint-v1.1) para no romper enlaces existentes.
 
-El repositorio lo mantiene el usuario kingjones777 y publica dos variantes: Flint 40B-A2.5B y Flint 1.1 (misma arquitectura y base preentrenada, con un post-entrenamiento distinto). El interés actual radica en que demuestra que un MoE de casi 40.000 millones de parámetros puede servirse íntegramente en memoria unificada de un único SoC AMD, con velocidades medidas de hasta 2.567 tok/s en procesamiento de prompt y 70,6 tok/s en generación, lo que abre la inferencia de modelos de gran tamaño sin GPU dedicada.
+El modelo base es un MoE de tipo coding-agent con soporte de tool calling, pensado para ejecutarse en local sobre memoria unificada de 128 GiB. Su relevancia radica en que permite servir un modelo de casi 40B de parametros con solo unos 2,5B activos por token en hardware de consumo AMD, con decodificacion especulativa mediante el drafter Flint DFlash2 y velocidades medidas de hasta 2.567 tok/s de procesamiento de prompt y 70,6 tok/s de generacion en una sola Ryzen AI Max+ 395.
 
-La cuantización ROCmFP4 y el runtime Super ROC (a partir de la versión 0.22.7) son específicos de este ecosistema, por lo que el modelo no es directamente portable a otros backends como llama.cpp o vLLM sin reconversión.
+La ficha se centra en el artefacto cuantizado y su runtime (Super ROC 0.22.7 o superior), ya que los datos de arquitectura interna, entrenamiento e idiomas del modelo base no se detallan en la informacion disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), arquitectura `flint` |
-| Parametros totales | 39.785.299.488 (39,8B) |
+| Arquitectura | MoE (mixture of experts), arquitectura `flint` en el runtime Super ROC |
+| Parametros totales | 39.785.299.488 (~39,8B) |
 | Parametros activos | ~2,5B |
-| Longitud de contexto | 65.536 tokens (configurado con `--context 65536`; el receta por defecto usa 40.960) |
-| Tipos de cuantizacion | ROCmFP4 (4 bits, tipos de tensor ROCmFP4), GGUF BF16 sin pérdida (conversión) |
+| Longitud de contexto | 65.536 tokens (configurado con `--context 65536`; 40.960 con receta por defecto) |
+| Tipos de cuantizacion | ROCmFP4 (4 bits) y BF16 GGUF sin perdida; drafter DFlash2 en Q8_0 |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (variantes ROCmFP4 4-bit y BF16) |
+| Formato de pesos | GGUF (ROCmFP4 y BF16) |
+| Tamano del repositorio | 126,5 GB |
+| Modelo base | RecursiveSI/flint y RecursiveSI/flint-v1.1 |
+| Runtime requerido | Super ROC 0.22.7 o superior (ROCm 7.2.4) |
+| Hardware objetivo | AMD Ryzen AI Max+ 395 (gfx1151, Strix Halo), 128 GiB de memoria unificada |
 
 ## Arquitectura y entrenamiento
 
-Flint es un transformer de tipo MoE con 39,8B parámetros totales y ~2,5B activos por token, lo que reduce drásticamente el coste de cómputo por token respecto a un modelo denso del mismo tamaño. El repositorio incluye cuantizaciones ROCmFP4 de 4 bits (con sufijo `COHERENT-PAS`) y una conversión GGUF BF16 sin pérdida. El modelo base es RecursiveSI/flint y su variante post-entrenada RecursiveSI/flint-v1.1; los detalles de composición del dataset, número de tokens de entrenamiento y si hubo RLHF o DPO no están disponibles en la información proporcionada.
+El modelo base es un transformer de tipo mixture of experts con 39,8B de parametros totales y aproximadamente 2,5B activos por token, lo que reduce el coste computacional por token a pesar del tamano del checkpoint. La informacion disponible no detalla el numero de expertos, la dimension de las capas, el numero de tokens de entrenamiento ni la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se describen innovaciones de atencion mas alla del soporte de contexto largo de 65.536 tokens.
 
-La innovación técnica destacable es el soporte de decodificación especulativa mediante el drafter Flint-DFlash2-Q8_0 (publicado en incoai/Flint-DFlash2-GGUF, 433.467.072 bytes), integrado en el runtime Super ROC con `--speculative dflash2 --draft-policy fixed -d 3 --prompt-lookup`. Cada token redactado se verifica contra la predicción del propio modelo, de modo que las respuestas greedy son idénticas a las del servicio sin drafter (12 de 12 peticiones por archivo). El repositorio documenta además la corrección en la versión 0.22.7 de un fallo que afectaba a repeticiones de prompts de más de 2.048 tokens, y advierte de que una continuación desde prefijo en caché no es bit-idéntica a un servicio en frío.
+La innovacion principal documentada esta en la capa de inferencia: el formato ROCmFP4 de Super ROC, con tipos de tensor especificos para ROCm, y la decodificacion especulativa mediante el drafter Flint DFlash2 (433.467.072 bytes, cuantizado en Q8_0), publicado en incoai/Flint-DFlash2-GGUF. Cada token propuesto por el drafter se verifica contra el siguiente token del modelo principal, de modo que las respuestas con decodificacion greedy son identicas a las del servicio sin drafter (12 de 12 peticiones por archivo). El drafter se usa con `--draft-policy fixed -d 3 --prompt-lookup` y requiere `--recipe tuned` para no degradar el rendimiento con prompts largos.
 
 ## Capacidades
 
-- Generación de texto conversacional con pipeline `text-generation`.
-- Programación: el modelo está etiquetado como `coding` y orientado a tareas de desarrollo de software.
-- Uso de herramientas y function calling (`tool-calling`).
-- Flujos de agentes y razonamiento multi-paso (`agent`).
-- Decodificación especulativa compatible con el drafter DFlash2 para acelerar la generación.
-- Capacidad de contexto largo: hasta 65.536 tokens con `--context 65536`.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- Capacidades de visión o audio: no disponibles.
+- Generacion de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Programacion y asistencia de codigo (tags `coding`).
+- Uso como agente con razonamiento multi-paso (tags `agent`).
+- Tool calling y function calling (tag `tool-calling`).
+- Contexto largo de hasta 65.536 tokens, util para repositorios de codigo y conversaciones extensas.
+- Decodificacion especulativa con drafter DFlash2 para acelerar la generacion.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- Capacidades multilingues: no disponible.
+- Vision, audio o modo de razonamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente de programación en local: el modelo puede integrarse en un IDE o CLI para autocompletado y generación de código, aprovechando su naturaleza MoE (~2,5B activos) para mantener latencias bajas en un único Ryzen AI Max+ 395 con decodificación especulativa DFlash2.
-- Agentes autónomos con tool calling: los tags `agent` y `tool-calling` y su ventana de 65.536 tokens permiten mantener conversaciones multi-paso con historial de herramientas y contexto de repositorio.
-- Atención al cliente automatizada: la ventana de contexto larga y el formato conversacional permiten gestionar diálogos multi-turno con documentación de referencia extensa.
-- Automatización de pipelines de CI/CD: el modelo puede revisar diffs, proponer parches y ejecutar llamadas a herramientas de compilación o test dentro de un flujo de integración continua.
-- Prototipado de aplicaciones de IA sin GPU dedicada: al ejecutarse en memoria unificada de un SoC AMD, permite experimentar con un modelo de 40B en un único equipo sin tarjeta gráfica.
-- Investigación sobre cuantización de bajo bit: el repositorio sirve como referencia medible de cómo afecta ROCmFP4 a la velocidad y a la fidelidad de las respuestas frente a BF16.
-- Generación de documentación técnica y resúmenes de código con prompts de hasta 32K tokens, donde el repositorio reporta 51,5 tok/s de generación sin drafter y 60,0 tok/s con DFlash2.
+- Asistente de programacion en local: el modelo puede integrarse en un IDE o CLI para autocompletar, explicar y refactorizar codigo, aprovechando sus 65.536 tokens de contexto para incluir varios archivos del repositorio en el prompt y su bajo numero de parametros activos para mantener latencias de decenas de tok/s en una sola maquina.
+- Agente autonomo con tool calling: al soportar function calling, puede orquestar llamadas a herramientas (busqueda en el repositorio, ejecucion de tests, consultas a APIs) en bucles de varios pasos, con el runtime Super ROC sirviendo el modelo en local sin depender de la nube.
+- Servidor de codigo para equipos pequenos: un Ryzen AI Max+ 395 con 128 GiB de memoria unificada puede servir el modelo con `superroc serve llm` y contexto de 65.536 tokens, ofreciendo un endpoint compatible con clientes de la API de OpenAI para varios desarrolladores.
+- Revision de pull requests automatizada: con prompts de hasta 32K tokens el modelo mantiene unos 51 tok/s de generacion sin drafter y hasta 60 tok/s con DFlash2, suficiente para analizar diffs grandes y generar comentarios de revision en pipelines de CI.
+- Prototipado de agentes de investigacion: el formato GGUF y el runtime Super ROC permiten experimentar con decodificacion especulativa y politicas de drafting (`--draft-policy fixed -d 3`, `--prompt-lookup`) para medir el impacto en latencia antes de llevar el agente a produccion.
+- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en hardware local con licencia Apache 2.0, es adecuado para procesar codigo propietario o datos sensibles sin enviarlos a servicios externos.
+- Evaluacion de hardware AMD: el repositorio incluye builds de vista previa para RDNA 3, RDNA 3.5 y RDNA 4, por lo que sirve como banco de pruebas para medir el rendimiento de ROCmFP4 en distintas GPUs AMD.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la información disponible. El repositorio sí publica mediciones de velocidad de inferencia en un Ryzen AI Max+ 395 (ROCm 7.2.4, 128 GiB de memoria unificada), con temperatura 0, caché de prompt en frío y 256 tokens generados, versión 0.22.7:
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El autor solo publica mediciones de velocidad en una Ryzen AI Max+ 395 con ROCm 7.2.4, un request a la vez, temperatura 0 y cache de prompt en frio, con 256 tokens generados y medias de dos ejecuciones.
 
-| Tokens de prompt | Flint 1.1: prompt sin drafter (tok/s) | Flint 1.1: prompt con DFlash2 | Flint 1.1: generación sin drafter | Flint 1.1: generación con DFlash2 | Flint: prompt sin drafter | Flint: prompt con DFlash2 | Flint: generación sin drafter | Flint: generación con DFlash2 |
+Release 0.22.5, `--recipe tuned`, contexto 65.536:
+
+| Tokens de prompt | Flint 1.1 prompt sin drafter | Flint 1.1 prompt con DFlash2 | Flint 1.1 generacion sin drafter | Flint 1.1 generacion con DFlash2 | Flint prompt sin drafter | Flint prompt con DFlash2 | Flint generacion sin drafter | Flint generacion con DFlash2 |
 |---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| 832 a 857 | 2.549 | 2.480 | 70,5 | 83,3 | 2.470 | 2.474 | 69,8 | 79,8 |
-| 1.859 a 1.884 | 2.825 | 2.723 | 69,9 | 81,3 | 2.753 | 2.763 | 69,2 | 75,1 |
-| 8.213 a 8.238 | 2.661 | 2.444 | 64,4 | 63,5 | 2.600 | 2.567 | 63,9 | 67,3 |
-| 32.601 a 32.626 | 1.570 | 1.470 | 51,5 | 60,0 | 1.540 | 1.399 | 51,0 | 55,9 |
+| 832-857 | 2.567 | 2.401 | 70,6 | 83,1 | 2.554 | 2.375 | 69,9 | 79,9 |
+| 1.859-1.884 | 2.834 | 2.655 | 70,0 | 81,8 | 2.821 | 2.651 | 69,3 | 75,0 |
+| 8.213-8.238 | 2.676 | 2.531 | 64,5 | 64,1 | 2.674 | 2.456 | 63,9 | 67,3 |
+| 32.601-32.626 | 1.584 | 1.537 | 51,4 | 60,1 | 1.584 | 1.537 | 51,1 | 57,2 |
 
-Con la receta por defecto (sin `--recipe tuned`, `--context 40960`), la generación cae a 35,5 tok/s en Flint 1.1 y 35,1 tok/s en Flint con prompts de ~32K, y el drafter resulta más lento que el servicio sin él a partir de 32K (30,4 tok/s en ambos).
+Todas las cifras en tok/s. Con el drafter, las peticiones individuales van de un 7,6 % mas lentas a un 36,2 % mas rapidas en Flint 1.1, y de un 0,9 % mas lentas a un 33,3 % mas rapidas en Flint.
+
+Release 0.22.5 con receta por defecto (`--context 40960`), generacion en tok/s sin / con drafter:
+
+| Archivo | 832-857 | 1.859-1.884 | 8.213-8.238 | 32.601-32.626 |
+|---|---:|---:|---:|---:|
+| Flint 1.1 | 66,4 / 72,5 | 64,4 / 68,1 | 53,7 / 50,2 | 35,5 / 30,4 |
+| Flint | 65,7 / 71,9 | 63,8 / 70,2 | 53,1 / 57,4 | 35,1 / 30,4 |
+
+Release 0.22.7, archivos ROCmFP4 COHERENT-PAS, `--context 65536 --recipe tuned`:
+
+| Tokens de prompt | Flint 1.1 prompt sin drafter | Flint 1.1 prompt con DFlash2 | Flint 1.1 generacion sin drafter | Flint 1.1 generacion con DFlash2 | Flint prompt sin drafter | Flint prompt con DFlash2 | Flint generacion sin drafter | Flint generacion con DFlash2 |
+|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| 832-857 | 2.549 | 2.480 | 70,5 | 83,3 | 2.470 | 2.474 | 69,8 | 79,8 |
+| 1.859-1.884 | 2.480 | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+La tabla del release 0.22.7 esta truncada en la informacion disponible; solo se dispone de la primera fila completa y el inicio de la segunda.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repositorio completo ocupa 126,5 GB, repartidos entre las distintas cuantizaciones; el archivo ROCmFP4 Q4_0 de 4 bits es el que permite servirlo en 128 GiB de memoria unificada de un Ryzen AI Max+ 395.
-- GPU recomendadas: AMD Ryzen AI Max+ 395 «Strix Halo» (gfx1151, ROCm 7.2.4) es el hardware de referencia medido. No se documentan otras GPU en la información disponible.
-- GPU de consumo: no hay datos de ejecución en RTX 4090 u otras GPU de consumo; el formato ROCmFP4 y el runtime Super ROC son específicos de AMD.
-- Opciones de despliegue: runtime Super ROC (versión 0.22.7 o posterior) con `superroc serve llm`; el repositorio no documenta compatibilidad con llama.cpp, Ollama, vLLM ni TGI.
-- Latencia y throughput: 2.549 tok/s de prompt y 70,5 tok/s de generación en Flint 1.1 con prompt de ~832 tokens; 1.570 tok/s de prompt y 51,5 tok/s de generación con ~32K tokens (sin drafter). Con DFlash2 la generación sube hasta 83,3 tok/s en prompts cortos.
+- Memoria: el repositorio completo ocupa 126,5 GB, pero cada archivo de pesos se sirve individualmente; el hardware medido es una Ryzen AI Max+ 395 con 128 GiB de memoria unificada, que aloja el modelo y el drafter en la misma memoria.
+- GPU recomendada: AMD Ryzen AI Max+ 395 (gfx1151, Strix Halo), unico chip con velocidades publicadas.
+- Otras GPUs AMD: build de vista previa para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201); sin velocidades publicadas. Si la GPU tiene menos memoria que el modelo, algunas capas quedan en memoria del sistema a menor velocidad.
+- GPUs NVIDIA: no soportadas por el runtime Super ROC, que depende de ROCm y de los tipos de tensor ROCmFP4.
+- Consumer GPU: no hay datos de ejecucion en GPUs de consumo con memoria dedicada; el objetivo es memoria unificada de gran capacidad.
+- Despliegue: Super ROC 0.22.7 o superior (`superroc serve llm`), con opciones `--recipe tuned`, `--speculative dflash2`, `--dflash-model`, `--draft-policy fixed -d 3` y `--prompt-lookup`. No se menciona soporte en llama.cpp, Ollama, vLLM ni TGI para el formato ROCmFP4.
+- Latencia y throughput: 2.567 tok/s de prompt y 70,6 tok/s de generacion con prompts de unos 850 tokens; 1.584 tok/s de prompt y 51,4 tok/s de generacion con prompts de unos 32K tokens (release 0.22.5, `--recipe tuned`, sin drafter).
+- Variables de entorno relevantes: `GPU_MAX_HW_QUEUES=2` en el comando de servicio; `SUPERROC_DRAFT_CONTEXT_LIMIT=N` limita la posicion desde la que se deja de redactar.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la información proporcionada. Como referencia estructural, el propio repositorio menciona únicamente las dos variantes del mismo modelo (Flint 40B-A2.5B y Flint 1.1), que comparten arquitectura y base preentrenada pero difieren en el post-entrenamiento. No hay tablas comparativas con otros MoE de tamaño similar ni con modelos densos de 40B.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Flint-40B-A2.5B-ROCmFP4-GGUF (este) | 39,8B totales / ~2,5B activos | 65.536 | 70,6 tok/s gen. y 2.567 tok/s prompt en Ryzen AI Max+ 395 (release 0.22.5) | Apache 2.0 | GGUF ROCmFP4 y BF16 en Hugging Face; runtime Super ROC |
+| Flint-1.1-40B-A2.5B-ROCmFP4-GGUF | 39,8B totales / ~2,5B activos | 65.536 | 70,6 tok/s gen. y 2.567 tok/s prompt en Ryzen AI Max+ 395 (release 0.22.5) | Apache 2.0 | GGUF ROCmFP4 en Hugging Face; pagina propia |
+| RecursiveSI/flint (modelo base) | 39,8B totales / ~2,5B activos | no disponible | no disponible | Apache 2.0 (segun el artefacto derivado) | Hugging Face |
+| RecursiveSI/flint-v1.1 (modelo base) | 39,8B totales / ~2,5B activos | no disponible | no disponible | Apache 2.0 (segun el artefacto derivado) | Hugging Face |
+
+No se dispone de datos de benchmarks de calidad ni de otros modelos de la misma categoria en la informacion proporcionada, por lo que la comparativa se limita a las variantes de la misma familia.
 
 ## Limitaciones y advertencias
 
-- Dependencia de un runtime propietario del ecosistema: los archivos ROCmFP4 solo se ejecutan en Super ROC 0.22.7 o posterior; versiones anteriores a 0.22.6 podían calcular mal parte de un prompt con `--recipe tuned` si otro programa usaba la GPU a la vez.
-- Reproducibilidad: una continuación desde un prefijo en caché no es bit-idéntica a un servicio en frío del mismo historial, porque el punto de corte del pase de prompt cambia y el redondeo difiere; una repetición del mismo prompt sí es idéntica.
-- Decodificación especulativa: el drafter DFlash2 es más lento que el servicio sin él a partir de prompts de 32K si no se usa `--recipe tuned`.
-- Sesgos conocidos: no disponibles en la información proporcionada.
-- Riesgo de alucinación: no se documenta evaluación de fidelidad; el modelo está orientado a código y agentes, donde los errores pueden propagarse a acciones reales.
-- Idiomas soportados: no disponibles; no se garantiza cobertura multilingüe.
-- Licencia Apache 2.0: permite uso comercial, pero el despliegue práctico está condicionado por la disponibilidad de hardware AMD Strix Halo y del runtime Super ROC.
-- Calidad de la cuantización: el repositorio no publica métricas de degradación de calidad de ROCmFP4 frente a BF16, solo mediciones de velocidad.
+- Solo funciona con el runtime Super ROC (ROCm 7.2.4) en GPUs AMD; no hay soporte documentado para llama.cpp, Ollama, vLLM ni GPUs NVIDIA.
+- Se requiere Super ROC 0.22.7 o superior: las versiones anteriores a 0.22.6 podian calcular mal parte de un prompt con `--recipe tuned` si otro programa usaba la GPU a la vez.
+- En la version 0.22.7, un turno que continua desde un prefijo en cache no es bit-igual a un servicio en frio de la conversacion completa, porque el prefijo reutilizado cambia el punto de corte del prompt y el redondeo difiere; ambas respuestas son validas y repetir el mismo prompt da resultados identicos.
+- El drafter DFlash2 solo aporta ventaja con `--recipe tuned`; sin el, es mas lento que el servicio simple tras un prompt de 32K (30,4 frente a 35,5 tok/s en Flint 1.1 con la receta por defecto).
+- Las velocidades publicadas corresponden exclusivamente a la Ryzen AI Max+ 395; en otras GPUs AMD el rendimiento es desconocido y puede degradarse si parte de las capas se aloja en memoria del sistema.
+- No hay datos publicados de sesgos, tasa de alucinacion, calidad de codigo ni evaluaciones de seguridad del modelo base.
+- Idiomas soportados no disponibles; no se garantiza un buen rendimiento fuera del idioma o idiomas de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial, pero el runtime Super ROC es un proyecto independiente del autor del modelo base y sus condiciones deben verificarse por separado.
+- La model card advierte de que las cifras de velocidad fueron medidas por el autor del repositorio y no se han reproducido de forma independiente.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/kingjones777/Flint-40B-A2.5B-ROCmFP4-GGUF
-- Página de Flint 1.1: https://huggingface.co/kingjones777/Flint-1.1-40B-A2.5B-ROCmFP4-GGUF
-- Modelo base: https://huggingface.co/RecursiveSI/flint
-- Modelo base post-entrenado: https://huggingface.co/RecursiveSI/flint-v1.1
-- Drafter DFlash2: https://huggingface.co/incoai/Flint-DFlash2-GGUF
+- Pagina de Flint 1.1: https://huggingface.co/kingjones777/Flint-1.1-40B-A2.5B-ROCmFP4-GGUF
+- Modelo base RecursiveSI/flint: https://huggingface.co/RecursiveSI/flint
+- Modelo base RecursiveSI/flint-v1.1: https://huggingface.co/RecursiveSI/flint-v1.1
+- Drafter Flint DFlash2: https://huggingface.co/incoai/Flint-DFlash2-GGUF
 - Runtime Super ROC: https://github.com/kingjones30/superroc
 - Releases de Super ROC: https://github.com/kingjones30/superroc/releases
+- Build de vista previa para otras GPUs AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes de compatibilidad AMD: https://github.com/kingjones30/superroc/issues/4

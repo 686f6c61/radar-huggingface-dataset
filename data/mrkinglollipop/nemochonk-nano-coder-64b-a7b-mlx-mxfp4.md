@@ -2,87 +2,92 @@
 
 ## Resumen
 
-NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4 es una conversión nativa a Apple Silicon (formato MLX) del modelo mistralai/NemoChonk-Nano, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) con aproximadamente 64.300 millones de parámetros totales y 6.700 millones activos por token. Lo publica el usuario MrKingLollipop como puerto comunitario orientado a codificación y flujos agénticos, manteniendo los pesos en cuantización MXFP4 para los expertos enrutados y 4 bits para el tronco compartido.
+NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4 es un port nativo para Apple Silicon (formato MLX) del modelo MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview`, publicado por el usuario MrKingLollipop. Se trata de un modelo Mixture-of-Experts de aproximadamente 64,3B parametros totales y 6,7B activos por token, con una ventana de contexto de 1M tokens, orientado a generacion de codigo y flujos agenticos.
 
-El modelo resuelve el problema de ejecutar un MoE de gran tamaño en Macs con memoria unificada mediante un runner incluido de un solo archivo que combina inferencia MLX pura con offloading de expertos a NVMe mediante `os.preadv` y una caché de slots con expulsión por frecuencia. Destaca por su ventana de contexto de 1 millón de tokens, su arquitectura híbrida con atención lineal Gated DeltaProduct y atención dispersa SparseMQA, y una cabeza de decodificación especulativa MTP de profundidad 3 integrada.
+El port esta optimizado para hardware Apple: los expertos enrutados se conservan en MXFP4 (E2M1 con escalas E8M0 de bloque 32) de forma bit-identica, el tronco compartido se cuantiza a 4 bits y se recortan los expertos inactivos para codigo (336 de 512 por capa, manteniendo los 512 del drafter MTP). El checkpoint ocupa 33,6 GiB y se distribuye como un unico repositorio de 48,7 GB en safetensors para MLX.
 
-Es relevante ahora porque demuestra que modelos MoE de decenas de miles de millones de parámetros pueden ejecutarse de forma local en hardware Apple Silicon con memoria unificada de 48-128 GB, manteniendo precisión bit a bit en los expertos cuantizados y una caché KV muy reducida (unos 0,25 GiB para más de 106.000 tokens de contexto).
+Es relevante porque combina un contexto de 1M tokens con un cache KV muy reducido (atencion lineal GDP en mas del 75% de las capas y `SparseMQA` con `n_kv_heads=1`) y decodificacion especulativa MTP de profundidad 3, lo que permite ejecutar modelos de decenas de miles de millones de parametros en Macs de 64 GB o 128 GB de memoria unificada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido: 3-stream WideResidual, atención lineal Gated DeltaProduct (3 Householder), NoPE SparseMQA con DSA top-2048 lightning indexer, MistralLatentMoE con 336 expertos top-10, cabeza MTP de profundidad 3 |
-| Parametros totales | ~64,3B (modelo base NemoChonk-Nano) |
-| Parametros activos | ~6,7B (top-10 de 336 expertos) |
+| Arquitectura | Transformer MoE con atencion hibrida: `Gated DeltaProduct` (atencion lineal, 3-Householder), `SparseMQA` NoPE con indexador `DSA` top-2048, `WideResidual` de 3 flujos, `MistralLatentMoE` de 336 expertos top-10 y cabeza MTP de profundidad 3 |
+| Parametros totales | ~64,3B (segun la model card; recuento del Hub sin verificar) |
+| Parametros activos | ~6,7B |
 | Longitud de contexto | 1.000.000 tokens |
-| Tipos de cuantizacion | MXFP4 (E2M1 + escalas E8M0 por bloque de 32) en expertos enrutados; 4 bits MLX (group_size=64) en el tronco compartido; FP32/BF16 en routers, compuertas WideResidual, GDP, normas e indexer DSA |
+| Tipos de cuantizacion | MXFP4 (E2M1, escalas E8M0 de bloque 32) en expertos enrutados; 4 bits con `group_size=64` en el tronco compartido; routers, gates de `WideResidual`, estado recurrente GDP, normas e indexador DSA en FP32/BF16 |
 | Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license |
-| Formato de pesos | safetensors (MLX), checkpoint de 33,0 GiB |
+| Licencia | mistral-5-ecosystem-open-weight-license (categoria "other") |
+| Formato de pesos | safetensors (MLX), tamano de checkpoint 33,6 GiB; repo de 48,7 GB |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer MoE híbrido con innovaciones específicas del ecosistema Mistral 5: un tronco compartido con tres flujos de residuales anchos (WideResidual), atención lineal Gated DeltaProduct con 3 transformaciones de Householder que aporta estado recurrente de coste O(1), y atención dispersa SparseMQA con NoPE (sin codificación posicional) y un indexer DSA top-2048. La capa MoE, denominada MistralLatentMoE, dispone de 336 expertos con top-10 activos, y se acompaña de una cabeza de decodificación especulativa MTP (Multi-Token Prediction) de profundidad 3 integrada en el propio modelo.
+El modelo base es un MoE de tipo `MistralLatentMoE` con 336 expertos enrutados por capa y top-10 activos, sobre una arquitectura hibrida de atencion: mas del 75% de las capas usan `Gated DeltaProduct` (atencion lineal con estado recurrente O(1), implementada con 3 transformaciones de Householder), mientras que las capas restantes emplean `SparseMQA` sin codificacion posicional (NoPE) con `n_kv_heads=1`, `head_dim=256` y un indexador `DSA` de seleccion top-2048. Ademas incorpora `WideResidual` de 3 flujos y una cabeza de decodificacion especulativa MTP de profundidad 3 con 512 expertos enrutados en `mtp.layers.0`.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. La conversión a MLX preserva de forma bit-idéntica los expertos enrutados en MXFP4 mediante slabs `QuantizedSwitchLinear` apilados de forma `[512, out, in]` con `group_size=32` y `bits=4`, mientras que el tronco compartido BF16 se cuantiza a 4 bits MLX con `group_size=64`. El checkpoint resultante ocupa 33,0 GiB.
+Este port concreto no ha sido reentrenado: es una conversion y optimizacion para MLX del checkpoint de Mistral. El autor aplico un perfilado de router sobre trayectorias de codigo en TypeScript, Python, Swift y Rust para recortar expertos inactivos (336 de 512 por capa, reteniendo mas del 96,4% de la masa de enrutamiento de codigo por capa, sin solapamiento con benchmarks), conservando los 512 expertos del drafter MTP. Los expertos MXFP4 se preservan bit a bit en `QuantizedSwitchLinear` de Metal (`mode="mxfp4"`, `group_size=32`, `bits=4`), y el tronco compartido BF16 se cuantiza a 4 bits. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en modo cadena de pensamiento, con niveles de esfuerzo configurables (`reasoning_effort`: low, high, max).
-- Generación y edición de código en múltiples lenguajes, orientado explícitamente a tareas de codificación (etiqueta "coding").
-- Flujos agénticos y razonamiento multi-paso (etiqueta "agentic").
-- Contexto largo real de hasta 1 millón de tokens con caché KV reducida gracias a las capas GDP y SparseMQA con un único cabezal KV (`n_kv_heads=1`, `head_dim=256`).
-- Decodificación especulativa integrada mediante la cabeza MTP de profundidad 3, que acelera la generación en contextos largos.
-- Ejecución nativa en Apple Silicon mediante MLX, con offloading opcional de expertos a NVMe para modelos que no caben completos en memoria unificada.
-- Capacidades multilingües: no disponible (no se especifican idiomas en la model card).
+- Generacion de texto y codigo en TypeScript, Python, Swift y Rust (segun el perfilado de enrutamiento del autor).
+- Razonamiento con niveles configurables mediante `reasoning_effort` (`"low"`, `"high"`, `"max"`).
+- Flujos agenticos y multi-paso (etiquetado `agentic` en el modelo).
+- Contexto largo de hasta 1M tokens con cache KV reducido (~0,25 GiB para 106.000 tokens).
+- Decodificacion especulativa integrada (cabeza MTP de profundidad 3).
+- Inferencia nativa en Apple Silicon mediante MLX, con opcion de offload de expertos a NVMe mediante `SlotCache`.
+- Soporte de tool calling: no disponible (no se menciona en la informacion proporcionada).
+- Capacidades multimodales (vision, audio): no disponibles.
 
 ## Casos de uso
 
-- Asistencia de programación local en Mac: el modelo puede ejecutarse íntegramente en memoria unificada en equipos con 48-64 GB o más, ofreciendo generación de código sin depender de servicios en la nube y con la privacidad que ello implica.
-- Refactorización de repositorios completos: gracias a la ventana de 1 millón de tokens y a una caché KV de unos 0,25 GiB para más de 106.000 tokens, es viable cargar un repositorio entero y pedir cambios coherentes entre archivos.
-- Agentes de código autónomos: las etiquetas "agentic" y el soporte de `reasoning_effort` permiten orquestar bucles de planificación, edición y verificación en pipelines de desarrollo.
-- Generación de código en producción con verificación: la decodificación especulativa MTP mantiene el throughput (unos 70,5 tok/s a 106.000 tokens según mediciones del autor en M5 Max 128 GB) incluso con contextos muy largos, lo que facilita integrarlo en herramientas de revisión o generación de tests.
-- Análisis de documentación técnica extensa: la combinación de contexto de 1M tokens y bajo coste de KV permite resumir o consultar manuales, especificaciones y bases de código sin truncar.
-- Prototipado de algoritmos y resolución de problemas: con prompts como implementaciones de algoritmos clásicos (por ejemplo, Tarjan o una LRU thread-safe en Rust), el modelo está orientado a tareas de razonamiento algorítmico y código.
-- Despliegue en estaciones de trabajo Apple Silicon para equipos de investigación: el runner incluido permite ejecutar variantes más grandes (hasta 422B en modo Flash) con offloading a NVMe en Macs de 64-128 GB sin swap.
+- Asistente de programacion en local para Mac: el modelo puede generar codigo en Rust, Python, TypeScript y Swift directamente en memoria unificada de un Mac de 64 GB o 128 GB, sin depender de la nube, gracias a los 33,6 GiB de checkpoint y a la cuantizacion MXFP4.
+- Refactorizacion y analisis de repositorios completos: con 1M tokens de contexto y solo ~0,25 GiB de cache KV para 106.000 tokens, es viable cargar un repositorio entero y hacer preguntas de arquitectura o buscar dependencias entre modulos.
+- Agentes de codigo multi-paso: la etiqueta `agentic` y el modo de razonamiento configurable permiten encadenar planificacion, edicion y verificacion en pipelines automatizados.
+- Generacion de pruebas unitarias y documentacion tecnica: el modelo puede recibir un modulo completo en el prompt y producir tests o documentacion coherente con el contexto del proyecto.
+- Autocompletado de bajo coste en entornos de desarrollo: con 6,7B parametros activos por token, la latencia es baja incluso sin GPU dedicada, lo que permite integrarlo en editores o servidores locales.
+- Evaluacion de codigo en entornos aislados: al ejecutarse 100% en local con MLX, se pueden procesar bases de codigo propietarias sin enviar datos a servicios externos.
+- Prototipado de investigacion sobre MoE y atencion lineal: el runner incluido (`nemochonk_mlx_runner.py`) permite experimentar con offload de expertos, decodificacion especulativa y perfilado de enrutamiento.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta mediciones de rendimiento de inferencia en un M5 Max de 128 GB: aproximadamente 72-81 tok/s en contexto corto y unos 70,5 tok/s a 106.000 tokens con MTP de profundidad 3, además de un tamaño de caché KV de unos 0,25 GiB para más de 106.000 tokens.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+Los unicos datos de rendimiento proporcionados son de inferencia: en un M5 Max de 128 GB, el modelo Nano 95B alcanza ~72-81 tok/s en contexto corto y ~70,5 tok/s con 106.000 tokens de contexto usando MTP de profundidad 3.
 
 ## Requisitos de hardware
 
-- VRAM/memoria unificada estimada: el checkpoint ocupa 33,0 GiB; el autor recomienda 48 GB o más de memoria unificada para ejecución completa en RAM (Mac de 64 GB o superior). Con offloading de expertos a NVMe, variantes mayores (hasta 422B en modo Flash) pueden ejecutarse en 47-75 GiB de memoria unificada en Macs de 64 o 128 GB sin swap.
-- GPU recomendadas: Apple Silicon con memoria unificada (M-series; el autor cita mediciones en M5 Max de 128 GB). No se proporcionan requisitos para GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: sí, en equipos Apple Silicon de gama alta con 48-64 GB o más de memoria unificada; no aplica a GPUs de consumo convencionales por el formato MLX.
-- Opciones de despliegue: `mlx-lm` (API compatible), el runner incluido `nemochonk_mlx_runner.py` con offloading NVMe y caché de slots, y el ecosistema MLX en general. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: 72-81 tok/s en contexto corto y ~70,5 tok/s a 106.000 tokens con MTP de profundidad 3 en M5 Max 128 GB (datos del autor).
+- VRAM/memoria unificada: 33,6 GiB de checkpoint; el autor recomienda Macs de 48 GB o 64 GB en adelante para cargar el modelo completo en memoria unificada. Con el offloader NVMe `SlotCache` incluido, el modelo base de 95B puede ejecutarse en ~47-75 GiB de memoria unificada en Macs de 64 GB o 128 GB sin swap.
+- GPU recomendadas: Apple Silicon (M-series) con Metal; no hay soporte documentado para GPU NVIDIA o AMD en esta release.
+- GPU de consumo: si, en Macs con 48 GB o 64 GB de memoria unificada (M-series Pro/Max/Ultra).
+- Opciones de despliegue: MLX (`mlx-lm`) con el runner incluido `nemochonk_mlx_runner.py`; no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ~72-81 tok/s en contexto corto y ~70,5 tok/s a 106.000 tokens en M5 Max de 128 GB con MTP de profundidad 3.
+- Cache KV: ~0,25 GiB para 106.000 tokens de contexto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4 | ~64,3B totales / ~6,7B activos | 1.000.000 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face (MLX, safetensors) |
-| mistralai/NemoChonk-Nano (base) | ~64,3B totales / ~6,7B activos | 1.000.000 tokens | mistral-5-ecosystem-open-weight-license | Hugging Face |
-| Alternativas de la misma categoría | no disponible | no disponible | no disponible | no disponible |
+| NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4 | ~64,3B totales / 6,7B activos | 1M tokens | mistral-5-ecosystem-open-weight-license | Hugging Face (MLX) |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview | no disponible | 1M tokens | no disponible | Hugging Face |
+| Alternativas comparables de la misma categoria | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de información sobre otros modelos comparables en la documentación proporcionada. La única comparación posible es frente al modelo base mistralai/NemoChonk-Nano, del que esta ficha es un puerto MLX cuantizado.
+La unica comparacion directa disponible es con el modelo base del que deriva: el port MLX reduce el numero de expertos enrutados de 512 a 336 por capa (manteniendo 512 en el drafter MTP) y cuantiza a MXFP4, lo que reduce el checkpoint a 33,6 GiB. No se dispone de datos de benchmarks que permitan comparar rendimiento con otros modelos.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al ser un derivado de un modelo base, hereda los sesgos de este, que no se detallan.
-- Riesgo de alucinación: no se reportan evaluaciones de fiabilidad o tasas de alucinación; en tareas de código y razonamiento conviene validar las salidas.
-- Limitaciones de contexto o idioma: aunque el contexto es de 1M tokens, no se especifican idiomas soportados ni evaluaciones multilingües.
-- Restricciones de licencia: la licencia mistral-5-ecosystem-open-weight-license es de tipo "other"; el uso comercial está sujeto a las condiciones de LICENSE.md, que no se detallan en la información proporcionada. Es imprescindible revisar el texto completo antes de un uso comercial.
-- Caveat de producción: el modelo está empaquetado exclusivamente para MLX/Apple Silicon; no hay pesos GGUF ni safetensors estándar para otras plataformas en esta ficha. El runner incluido es de un solo archivo y dependiente de `mlx-lm`, `transformers`, `mistral-common` y `huggingface_hub`.
-- El offloading a NVMe introduce latencia dependiente del almacenamiento; el rendimiento reportado asume SSD rápido y memoria unificada suficiente.
-- La cuantización MXFP4 de los expertos es sin pérdida respecto al original, pero el tronco compartido sí se cuantiza a 4 bits, lo que puede afectar ligeramente a la calidad frente al modelo base en BF16.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es un puerto comunitario sin validación externa publicada.
+- El recorte de expertos a 336/512 esta perfilado exclusivamente para codigo en TypeScript, Python, Swift y Rust; el rendimiento en otras tareas o lenguajes (por ejemplo, matematicas, prosa o idiomas distintos del ingles) puede degradarse respecto al modelo base.
+- Los idiomas soportados no estan documentados; no hay garantia de calidad multilingue.
+- Licencia `mistral-5-ecosystem-open-weight-license` con condiciones especificas en `LICENSE.md`; es necesario revisar el texto completo antes de uso comercial.
+- El recuento de parametros del Hub esta sin verificar y el tamano del repo (48,7 GB) no coincide con el checkpoint declarado (33,6 GiB); conviene verificar el contenido antes de desplegar.
+- No hay benchmarks publicados, por lo que no se puede validar el rendimiento frente a alternativas.
+- El modelo esta orientado exclusivamente a Apple Silicon (MLX); no es portable directamente a entornos NVIDIA sin reconversion.
+- Riesgo de alucinacion: no disponible (no se documenta).
+- Sesgos conocidos: no disponibles.
+- El runner de offload NVMe requiere almacenamiento rapido y puede introducir latencia adicional segun la tasa de aciertos de la cache de expertos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MrKingLollipop/NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4
-- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano
-- Runner incluido (referenciado en la model card): `nemochonk_mlx_runner.py` dentro del repositorio
-- Licencia (referenciada en la model card): `LICENSE.md` dentro del repositorio
+- Modelo en Hugging Face: https://huggingface.co/MrKingLollipop/NemoChonk-Nano-Coder-64B-A7B-MLX-MXFP4
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Licencia: `LICENSE.md` en el repositorio del modelo
+- Runner incluido: `nemochonk_mlx_runner.py` en el repositorio del modelo

@@ -2,53 +2,51 @@
 
 ## Resumen
 
-Stanza-kk es el paquete de modelos de procesamiento del lenguaje natural (NLP) que el proyecto Stanza de la Universidad de Stanford publica para el idioma kazajo (codigo ISO `kk`). No se trata de un modelo generativo unico, sino de una coleccion de modelos especializados que cubren la cadena clasica de analisis linguistica: tokenizacion, etiquetado morfosintactico (POS), lematizacion, analisis de dependencias y reconocimiento de entidades nombradas. Se distribuye como un repositorio de la libreria Stanza, con version 1.16.0 y licencia Apache 2.0.
+Stanza-kk es el paquete de modelos de procesamiento lingüístico de Stanza para el idioma kazajo (código ISO 639-1: kk), desarrollado por el Stanford NLP Group. Stanza es una colección de herramientas de análisis lingüístico que cubre desde la tokenización hasta el análisis sintáctico y el reconocimiento de entidades nombradas, ofreciendo modelos de estado del arte para múltiples idiomas.
 
-El modelo resuelve el problema del analisis linguistico estructurado del kazajo, una lengua turquica de unos 13 millones de hablantes, para la que existen pocos recursos NLP de calidad. Su relevancia radica en que permite integrar un pipeline completo de anotacion linguistica en aplicaciones de investigacion y produccion sin necesidad de entrenar modelos propios, y en que forma parte de un ecosistema maduro y mantenido (Stanza) con cobertura de mas de 70 idiomas.
+Este repositorio concreto contiene los modelos entrenados para kazajo, etiquetados como token-classification en Hugging Face y distribuidos bajo licencia Apache 2.0. La versión del modelo es la 1.16.0. El paquete permite realizar un pipeline completo de análisis lingüístico sobre texto en kazajo: segmentación de frases, tokenización, lematización, etiquetado morfosintáctico (POS), análisis de dependencias y reconocimiento de entidades nombradas.
 
-A diferencia de los modelos de lenguaje de gran tamano, Stanza-kk no genera texto libre: es un conjunto de clasificadores de tokens y analizadores sintacticos orientados a tareas. El repositorio ocupa 8.7 GB, lo que refleja el peso de los multiples componentes (embeddings, modelos de etiquetado y parsers) que lo integran.
+Su relevancia radica en que el kazajo es un idioma de recursos limitados, y Stanza proporciona una infraestructura unificada y mantenida activamente para su análisis lingüístico, con integración directa en la librería Python `stanza`. El tamaño del repositorio es de 9,8 GB, lo que refleja el conjunto completo de modelos y recursos lingüísticos incluidos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Pipeline de modelos neuronales de Stanza (tokenizacion, POS, lematizacion, dependencias y NER basados en redes neuronales) |
+| Arquitectura | Redes neuronales profundas (pipeline de Stanza: tokenización, POS, lematización, dependencias, NER); arquitectura concreta no disponible |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | kazajo (kk) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | pesos de la libreria Stanza (no safetensors ni GGUF) |
+| Formato de pesos | pesos de Stanza (librería `stanza`); no disponible en safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-Stanza es un toolkit de analisis linguistico que combina tokenizacion, etiquetado de partes de la oracion, lematizacion, analisis de dependencias y reconocimiento de entidades nombradas en un pipeline secuencial. Los componentes de Stanza se basan en redes neuronales (historicamente BiLSTM con embeddings de palabras y caracteres, y en versiones recientes arquitecturas tipo transformer) entrenadas sobre treebanks y corpus anotados. El modelo kk se entrena sobre los datos disponibles para kazajo en el ecosistema Universal Dependencies y corpus complementarios gestionados por el proyecto.
+Stanza es un toolkit de análisis lingüístico que emplea modelos neuronales profundos organizados en un pipeline secuencial: segmentación de frases, tokenización, lematización, etiquetado de partes de la oración (POS), análisis de dependencias sintácticas y reconocimiento de entidades nombradas (NER). Los modelos se entrenan sobre corpus anotados del idioma correspondiente. La información específica sobre la arquitectura exacta de cada componente, el número de tokens de entrenamiento y la composición del dataset para el modelo kazajo no está disponible en la información proporcionada.
 
-La model card no detalla el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO (no procede en un modelo de etiquetado). La innovacion principal es la integracion de todos los pasos del analisis en un unico pipeline coherente y multilingue, con modelos especificos por idioma y una API uniforme. El repositorio se regenera automaticamente con cada version de Stanza (aqui, v1.16.0).
+El repositorio corresponde a la versión 1.16.0 del modelo, etiquetada como `v1.16.0`. La tarjeta indica que fue preparada automáticamente mediante el script `hugging_stanza.py` del repositorio `stanfordnlp/huggingface-models`. No se dispone de detalles sobre técnicas de entrenamiento como RLHF, DPO o innovaciones específicas para este modelo.
 
 ## Capacidades
 
-- Tokenizacion y segmentacion de oraciones en kazajo.
-- Etiquetado morfosintactico (POS) con conjuntos de etiquetas Universal Dependencies.
-- Lematizacion de formas superficiales.
-- Analisis de dependencias sintacticas (parseo de arboles).
+- Segmentación de frases y tokenización de texto en kazajo.
+- Lematización de palabras.
+- Etiquetado morfosintáctico (partes de la oración, POS tagging).
+- Análisis de dependencias sintácticas.
 - Reconocimiento de entidades nombradas (NER).
-- Procesamiento por lotes y anotacion de documentos completos.
-- No soporta generacion de texto, razonamiento, codigo ni vision.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- Capacidades multilingues limitadas al kazajo dentro de este paquete.
+- Procesamiento de texto en kazajo (kk) como único idioma soportado.
+- Integración con la librería Python `stanza` para construir pipelines de análisis lingüístico.
+- No se dispone de información sobre soporte de tool calling, agentes, modo de razonamiento ni capacidades multimodales.
 
 ## Casos de uso
 
-- Analisis linguistico de corpus en kazajo: investigadores pueden anotar grandes colecciones de textos con POS, lemas y dependencias para estudios morfosintacticos y de sintaxis.
-- Construccion de treebanks y recursos anotados: el pipeline genera anotaciones automaticas que luego se revisan manualmente, acelerando la creacion de corpus para el kazajo.
-- Extraccion de informacion y entidades: el modulo NER permite identificar personas, organizaciones y lugares en documentos kazajos para sistemas de gestion documental.
-- Preprocesamiento para busqueda y recuperacion: la lematizacion y el etiquetado POS mejoran la normalizacion de terminos en motores de busqueda en kazajo.
-- Ensenanza de lenguas asistida por ordenador: el analisis de dependencias y POS sirve para generar ejercicios gramaticales y feedback sintactico.
-- Integracion en pipelines de NLP multilingue: al compartir la API de Stanza, el modelo kk se puede combinar con otros idiomas en aplicaciones que procesan contenido multilingue de forma uniforme.
-- Analisis de sentimiento y mineria de opiniones a nivel de aspecto: las anotaciones POS y de dependencias facilitan la extraccion de relaciones sujeto-predicado en resenas.
+- Análisis lingüístico de corpus en kazajo: el pipeline de Stanza permite procesar grandes volúmenes de texto kazajo para obtener anotaciones morfosintácticas y sintácticas, útil en investigación lingüística y construcción de corpus anotados.
+- Extracción de entidades nombradas en documentos kazajos: el componente NER permite identificar personas, organizaciones y lugares en textos administrativos, noticias o documentos legales en kazajo.
+- Preprocesamiento para sistemas de búsqueda y recuperación de información: la tokenización, lematización y etiquetado POS facilitan la normalización de texto kazajo antes de indexarlo en motores de búsqueda.
+- Análisis de dependencias para traducción automática: las estructuras sintácticas generadas pueden alimentar sistemas de traducción o postprocesamiento de traducciones hacia y desde el kazajo.
+- Construcción de herramientas educativas de idioma kazajo: el etiquetado gramatical y la lematización permiten desarrollar aplicaciones de aprendizaje de la lengua kazaja con análisis gramatical automático.
+- Procesamiento de documentos oficiales en kazajo: dado que el kazajo es idioma oficial de Kazajistán, el pipeline puede emplearse para analizar y estructurar documentación administrativa y legal.
+- Investigación en lingüística computacional de lenguas túrquicas: Stanza-kk sirve como base para estudios comparativos entre lenguas de la familia túrquica.
 
 ## Benchmarks y rendimiento
 
@@ -56,37 +54,35 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; depende del componente concreto cargado (tokenizador, POS, parser o NER).
-- GPU recomendadas: no especificadas por el autor; el pipeline de Stanza puede ejecutarse en CPU para volumenes moderados y en GPU (por ejemplo, A100, H100 o RTX 4090) para procesamiento por lotes a gran escala.
-- Cabe en GPU de consumo: si, los componentes individuales son ligeros en comparacion con modelos generativos, aunque el repositorio completo ocupa 8.7 GB en disco.
-- Opciones de despliegue: libreria Stanza (Python), con soporte de ejecucion en CPU y GPU; no esta pensado para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible en la información proporcionada. El tamaño del repositorio es de 9,8 GB, lo que incluye todos los componentes del pipeline.
+- GPU recomendadas: no disponible.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la librería `stanza` de Python (instalable vía pip) es el método principal de uso; no se dispone de información sobre despliegue con vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Idioma | Tareas | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Stanza-kk | kazajo | Tokenizacion, POS, lemas, dependencias, NER | Apache 2.0 | Hugging Face / Stanza |
-| spaCy para kazajo | kazajo | Tokenizacion, POS, dependencias, NER (cobertura limitada) | MIT (libreria) | No hay modelo oficial completo para kk |
-| UDPipe (modelos UD) | multiidioma, incluye kk | Tokenizacion, POS, lemas, dependencias | Modelos derivados de UD (varia) | Repositorio LINDAT |
-| Stanza para otros idiomas turquicos (p. ej., turco) | turco | Pipeline completo | Apache 2.0 | Hugging Face / Stanza |
+| Modelo | Idioma | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| stanza-kk | kazajo (kk) | no disponible | no disponible | Apache 2.0 | Hugging Face (stanfordnlp/stanza-kk) |
+| Otros modelos Stanza para lenguas túrquicas | turco, azerí, etc. | no disponible | no disponible | Apache 2.0 | Hugging Face (organización stanfordnlp) |
+| Modelos NER multilingües (p. ej. spaCy, XLM-R) | multilingüe | no disponible | no disponible | variable | Hugging Face / librerías |
 
-La comparacion detallada de rendimiento entre estos sistemas para kazajo no esta disponible en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento entre stanza-kk y alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Cobertura limitada a un unico idioma (kazajo); no procesa otros idiomas.
-- La calidad depende de los datos anotados disponibles para kazajo, que son escasos en comparacion con lenguas mejor dotadas; puede haber errores en morfologia aglutinante compleja.
-- Riesgo de errores en NER y en el parseo de oraciones largas o con estructuras poco frecuentes.
-- No es un modelo generativo: no produce texto, no responde preguntas ni mantiene conversaciones.
-- No dispone de ventana de contexto en el sentido de los LLM; procesa documentos por oraciones y depende de la segmentacion previa.
-- Licencia Apache 2.0 permite uso comercial, pero conviene verificar las licencias de los corpus subyacentes utilizados en el entrenamiento.
-- El repositorio se regenera automaticamente; las versiones pueden cambiar sin aviso detallado en la model card.
-- No apto para tareas que requieran razonamiento semantico profundo o generacion.
+- El modelo está entrenado exclusivamente para kazajo (kk); no debe esperarse un rendimiento adecuado en otros idiomas.
+- Al ser un modelo de análisis lingüístico (token classification y pipeline de Stanza), no es un modelo generativo de texto; no debe usarse para generación, razonamiento o conversación.
+- El riesgo de alucinación en el sentido de generación de texto no aplica directamente, pero sí existe riesgo de errores de anotación en textos con dominio léxico alejado del corpus de entrenamiento.
+- No se dispone de información sobre sesgos conocidos ni sobre la composición del dataset de entrenamiento.
+- La licencia Apache 2.0 permite uso comercial con las obligaciones habituales de atribución y aviso de cambios.
+- El repositorio tiene un tamaño de 9,8 GB, lo que puede suponer requisitos significativos de almacenamiento y descarga.
+- La información sobre la arquitectura concreta, parámetros y requisitos de hardware no está disponible, lo que limita la planificación de despliegues en producción.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/stanfordnlp/stanza-kk
-- Web de Stanza: https://stanfordnlp.github.io/stanza
+- Hugging Face: https://huggingface.co/stanfordnlp/stanza-kk
+- Sitio web de Stanza: https://stanfordnlp.github.io/stanza
 - Repositorio GitHub de Stanza: https://github.com/stanfordnlp/stanza
-- Repositorio de modelos para Hugging Face: https://github.com/stanfordnlp/huggingface-models
+- Repositorio de modelos Hugging Face de Stanza: https://github.com/stanfordnlp/huggingface-models

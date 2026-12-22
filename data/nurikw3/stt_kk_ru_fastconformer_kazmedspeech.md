@@ -2,117 +2,122 @@
 
 ## Resumen
 
-`nurikw3/stt_kk_ru_fastconformer_kazmedspeech` es un modelo de reconocimiento automatico del habla (ASR) en kazajo y ruso, especializado en discurso medico con alternancia de idiomas (code-switching kazajo-ruso). Lo desarrolla el usuario nurikw3 como un fine-tuning de `nvidia/stt_kk_ru_fastconformer_hybrid_large`, un modelo FastConformer hibrido con cabezales TDT y CTC de 115 millones de parametros, entrenado sobre el split `recorded` del dataset KazMedSpeech (132,8 horas de audio).
+`nurikw3/stt_kk_ru_fastconformer_kazmedspeech` es un modelo de reconocimiento automático del habla (ASR) para kazajo y ruso, especializado en habla médica con alternancia de idiomas (code-switching) entre ambas lenguas. Lo publica el usuario nurikw3 como ajuste fino del modelo base `nvidia/stt_kk_ru_fastconformer_hybrid_large`, entrenado sobre la partición `recorded` del conjunto de datos KazMedSpeech (132,8 horas, 31.891 clips; no se usó el subconjunto sintético).
 
-El modelo resuelve un problema muy concreto: transcribir consultas y dictados medicos en un entorno bilingue donde el hablante mezcla kazajo y ruso dentro de la misma frase, algo frecuente en la practica clinica de Kazajistan. Su relevancia radica en que iguala o supera ligeramente al mejor sistema publicado en el paper del dataset (Whisper large-v3-turbo fine-tuned, ~809M de parametros) con un modelo aproximadamente 7 veces mas pequeno, lo que facilita el despliegue en infraestructura modesta.
+El modelo tiene 115 millones de parámetros y emplea una arquitectura FastConformer híbrida con cabezas TDT (Transducer) y CTC. Su relevancia radica en que iguala o supera ligeramente al mejor sistema publicado con el conjunto de datos (Whisper large-v3-turbo ajustado, ~809 millones de parámetros) con un modelo aproximadamente 7 veces más pequeño, lo que reduce de forma notable los requisitos de cómputo y memoria para despliegue en producción.
 
-Se distribuye en formato NeMo (`.nemo`) junto con un modelo de lenguaje n-grama opcional (`kmed_tok6.arpa`) para decodificacion con beam search y shallow fusion. La licencia es CC-BY-4.0, lo que permite uso comercial con atribucion.
+El repositorio incluye, además del checkpoint en formato NeMo, un modelo de lenguaje n-grama de 6-gramas a nivel de tokens (`kmed_tok6.arpa`) para decodificación con beam search y fusión superficial, y los ficheros JSON con las métricas de cada configuración evaluada.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | FastConformer hibrido con cabezales TDT (Transducer) y CTC |
-| Parametros totales | 115M |
+| Arquitectura | FastConformer híbrida con cabezas TDT (Transducer) y CTC |
+| Parametros totales | 115 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo de audio; ventana no especificada en la informacion) |
+| Longitud de contexto | no disponible (modelo ASR; entrada de audio de 16 kHz mono) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kazajo (kk), ruso (ru), con soporte de code-switching entre ambos |
+| Idiomas soportados | kazajo (kk), ruso (ru), con code-switching kazajo-ruso |
 | Licencia | cc-by-4.0 |
-| Formato de pesos | NeMo (`.nemo`); incluye `kmed_tok6.arpa` como LM opcional |
+| Formato de pesos | `.nemo` (checkpoint NeMo); LM auxiliar en `.arpa` |
 | Tamano del repositorio | 0,6 GB |
-| Frecuencia de muestreo de entrada | 16 kHz mono |
-| Tokenizer | SentencePiece unigram, 1024 tokens |
-| Libreria | NeMo (`nemo_toolkit[asr]`) |
+| Tokenizador | SentencePiece unigram, 1024 tokens |
+| Frecuencia de muestreo | 16 kHz mono |
+| Modelo base | nvidia/stt_kk_ru_fastconformer_hybrid_large |
+| Conjunto de datos de ajuste | NU-UWaterloo-MedAI/KazMedSpeech (split `recorded`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `nvidia/stt_kk_ru_fastconformer_hybrid_large`, un FastConformer (variante de Conformer con downsampling de atencion) de 115M de parametros con dos cabezales de decodificacion: TDT (Token-and-Duration Transducer), que predice simultaneamente tokens y duraciones, y CTC, mucho mas rapido pero algo menos preciso. El fine-tuning se realizo exclusivamente sobre el split `recorded/train` de KazMedSpeech: 31.891 clips y 132,8 horas de audio; el subconjunto sintetico del dataset no se utilizo. Los objetivos se normalizaron con el normalizador oficial `kk-v1` y se mantuvo el tokenizer original (SentencePiece unigram de 1024 tokens, con un 0,3 % de tokens `<unk>` en entrenamiento).
+El modelo se basa en FastConformer, una variante de Conformer con downsampling de la secuencia de entrada que reduce el coste computacional del codificador. Sobre el codificador se sitúan dos cabezas de decodificación: una cabeza TDT (Token-and-Duration Transducer), que predice conjuntamente tokens y duraciones, y una cabeza CTC, aproximadamente 40 veces más rápida en inferencia con un coste de ~0,5 puntos de WER. Ambas cabezas comparten el codificador, lo que permite elegir el compromiso entre velocidad y precisión en tiempo de despliegue.
 
-La funcion de perdida es hibrida (TDT + CTC), segun la model card. Ademas del checkpoint se publica `kmed_tok6.arpa`, un modelo de lenguaje de 6-gramas a nivel de token construido con Kneser-Ney interpolado a partir de las transcripciones de `train`, pensado para beam search con shallow fusion en NeMo (`NGramGPULanguageModel`). El ARPA almacena cada id BPE `i` como el caracter `chr(i + 100)` (offset por defecto de NeMo). Se probo tambien phrase boosting de terminos medicos con arbol de boosting en GPU, pero empeoro tanto WER como TER en todos los pesos probados, probablemente porque las formas superficiales aglutinantes del kazajo no coinciden con las formas listadas; no se recomienda con este modelo.
+El ajuste fino se realizó exclusivamente sobre la partición `recorded/train` de KazMedSpeech (31.891 clips, 132,8 horas). Los objetivos se normalizaron con el normalizador oficial `kk-v1` del conjunto de datos y se conservó el tokenizador original del modelo base (SentencePiece unigram, 1024 tokens). No se empleó el subconjunto sintético del dataset. No se dispone de información sobre el uso de RLHF, DPO u otras técnicas de alineación, ni sobre el número total de tokens de audio procesados durante el ajuste.
+
+Como innovación práctica, el repositorio distribuye un modelo de lenguaje de 6-gramas a nivel de tokens (interpolación Kneser-Ney) construido a partir de las transcripciones de entrenamiento, utilizable con el `NGramGPULanguageModel` de NeMo para beam search con fusión superficial (α = 0,05). El autor advierte que pesos de LM ≥ 0,1 empeoran los resultados en dev, probablemente porque el LM se solapa con el LM interno de la red de predicción del modelo.
 
 ## Capacidades
 
-- Reconocimiento automatico del habla en kazajo, ruso y frases con code-switching kazajo-ruso dentro de un mismo enunciado.
-- Transcripcion de vocabulario medico especializado (terminos clinicos), con metrica especifica de term error rate (TER).
-- Decodificacion dual: cabezal TDT (mayor precision) y cabezal CTC (~40 veces mas rapido con un coste de ~0,5 puntos de WER).
-- Decodificacion con beam search y modelo de lenguaje n-grama integrado mediante shallow fusion.
-- Salida en cirilico en minusculas (se conserva latin donde el corpus de entrenamiento lo tiene), sin puntuacion.
-- No soporta tool calling, agentes, vision ni audio generativo: es exclusivamente un modelo ASR.
+- Reconocimiento automático del habla en kazajo y ruso, incluyendo enunciados con alternancia de idiomas dentro de la misma frase.
+- Transcripción de vocabulario médico especializado (términos clínicos), con métrica específica de tasa de error en términos (TER).
+- Dos modos de decodificación seleccionables: TDT (mayor precisión) y CTC (mayor velocidad, ~40× más rápida).
+- Decodificación con beam search y LM n-grama de 6-gramas mediante fusión superficial.
+- Salida en cirílico en minúsculas, sin puntuación; se conservan caracteres latinos cuando aparecen en los datos de entrenamiento.
+- Entrada de audio a 16 kHz mono.
+- No soporta tool calling, agentes, visión, audio de salida ni modo de razonamiento extendido (es un modelo ASR puro).
 
 ## Casos de uso
 
-- Dictado clinico en consulta: transcribir notas medicas dictadas por profesionales que alternan kazajo y ruso, usando el cabezal TDT para maxima precision en terminologia clinica (TER de 21,10 % en test con beam + LM).
-- Sistemas de historia clinica electronica: integrar la transcripcion como paso previo a la extraccion de entidades medicas, aprovechando que el modelo esta afinado sobre vocabulario del dominio.
-- Telemedicina y consultas remotas: procesar grabaciones de 16 kHz mono en servidores modestos gracias a los 115M de parametros, con opcion de usar CTC para transcripcion rapida de grandes volumenes.
-- Subtitulado y documentacion de sesiones clinicas: generar transcripciones en tiempo casi real con el cabezal CTC (~40 veces mas rapido que TDT) cuando la latencia prima sobre la precision.
-- Investigacion en NLP medico bilingue: usar las transcripciones como corpus de entrada para estudios de terminologia o modelos posteriores, con la ventaja de que el modelo ya maneja el cambio de idioma intra-frase.
-- Procesamiento por lotes de archivos historicos: decodificar horas de audio archivado con beam search + 6-grama en GPU para obtener la mejor calidad posible sin intervencion manual.
-- Asistencia a la accesibilidad: transcripcion de contenido hablado en kazajo y ruso para personas con discapacidad auditiva en contextos sanitarios.
+- Dictado clínico en consulta: transcripción de notas médicas dictadas por profesionales sanitarios en kazajo, ruso o mezcla de ambos, aprovechando el ajuste específico sobre vocabulario médico y la ventana de audio sin límite fijo del codificador FastConformer.
+- Documentación hospitalaria automatizada: conversión de grabaciones de anamnesis y evolución de pacientes en texto estructurado, con la cabeza TDT y beam search + LM para maximizar la precisión en términos clínicos (TER de 21,10 % en test).
+- Sistemas de transcripción en tiempo real o de baja latencia: uso de la cabeza CTC, ~40× más rápida que TDT, en aplicaciones donde el coste de ~0,5 puntos de WER adicional es aceptable, como subtitulado en directo de sesiones clínicas.
+- Asistentes de voz para personal sanitario: integración en aplicaciones de historia clínica electrónica que permiten dictar diagnósticos y tratamientos en un entorno bilingüe kazajo-ruso.
+- Análisis de llamadas o grabaciones de telemedicina: transcripción por lotes de conversaciones médico-paciente para posterior extracción de información, con despliegue en GPU mediante NeMo.
+- Investigación en ASR multilingüe y code-switching: el modelo sirve como referencia reproducible (checkpoint y LM incluidos) para estudiar alternancia de idiomas en dominios especializados.
+- Evaluación de calidad asistencial: transcripción masiva de grabaciones para auditar terminología médica, usando la métrica TER como indicador de fidelidad en términos clínicos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor sobre el split `recorded` de KazMedSpeech (normalizacion oficial `kk-v1`; errores en %). El split de test tiene 719 clips (3,0 h) y el de dev 645 clips (2,7 h). Los ajustes de decodificacion (beam, peso del LM) se eligieron solo en dev y test se decodifico una unica vez con la configuracion elegida.
+Resultados declarados por el autor (no verificados) sobre la partición `recorded/test` de KazMedSpeech (719 clips, 3,0 h), tras la normalización oficial `kk-v1`. Errores en %, menor es mejor.
 
-Test (719 clips, 3,0 h):
-
-| Sistema | Parametros | Decodificacion | WER | TER |
+| Sistema | Parámetros | Decodificación | WER | TER |
 |---|---:|---|---:|---:|
-| Este modelo, cabezal TDT | 115M | beam 4 + LM 6-grama (α = 0,05) | 15,41 | 21,10 |
-| Este modelo, cabezal TDT | 115M | greedy | 15,67 | 21,68 |
-| Este modelo, cabezal CTC | 115M | greedy | 16,16 | 23,26 |
-| Whisper large-v3-turbo fine-tuned (paper del dataset) | ~809M | greedy | 15,8 | 21,9 |
-| OmniASR LLM 1B v2 fine-tuned (paper del dataset) | ~1B | greedy | 17,6 | 23,8 |
-| MMS 1B fine-tuned (paper del dataset) | ~1B | greedy | 23,1 | 35,0 |
-| `nvidia/stt_kk_ru_fastconformer_hybrid_large` (antes del fine-tuning), TDT | 115M | greedy | 22,43 | 27,69 |
+| Este modelo, cabeza TDT | 115 M | beam 4 + LM 6-gramas (α = 0,05) | 15,41 | 21,10 |
+| Este modelo, cabeza TDT | 115 M | greedy | 15,67 | 21,68 |
+| Este modelo, cabeza CTC | 115 M | greedy | 16,16 | 23,26 |
+| Whisper large-v3-turbo ajustado (paper del dataset) | ~809 M | greedy | 15,8 | 21,9 |
+| OmniASR LLM 1B v2 ajustado (paper del dataset) | ~1 B | greedy | 17,6 | 23,8 |
+| MMS 1B ajustado (paper del dataset) | ~1 B | greedy | 23,1 | 35,0 |
+| Modelo base sin ajustar, TDT | 115 M | greedy | 22,43 | 27,69 |
 
-Dev (645 clips, 2,7 h):
+Partición `recorded/dev` (645 clips, 2,7 h):
 
-| Sistema | Decodificacion | WER | TER |
+| Sistema | Decodificación | WER | TER |
 |---|---|---:|---:|
-| Este modelo, TDT | beam 4 + LM 6-grama (α = 0,05) | 14,82 | 20,41 |
+| Este modelo, TDT | beam 4 + LM 6-gramas (α = 0,05) | 14,82 | 20,41 |
 | Este modelo, TDT | greedy | 14,94 | 20,93 |
 | Este modelo, CTC | greedy | 15,51 | 21,73 |
-| Modelo base (antes del fine-tuning), TDT | greedy | 22,28 | 28,53 |
+| Modelo base sin ajustar, TDT | greedy | 22,28 | 28,53 |
 
-Desglose del test por idioma con TDT greedy: kazajo dominante sin cambio de idioma 14,02 WER; ruso dominante 12,68; code-switched 17,94. La ventaja sobre el mejor sistema publicado es pequena (−0,4 WER / −0,8 TER con beam + LM; −0,1 / −0,2 greedy en 719 clips) y debe leerse como "igual o ligeramente mejor", no como una mejora decisiva.
+Desglose por idioma en test (TDT greedy): kazajo dominante sin alternancia 14,02 WER; ruso dominante 12,68 WER; code-switching 17,94 WER.
+
+Notas del autor: los ajustes de decodificación (tamaño de beam, peso del LM) se eligieron solo en dev y test se decodificó una única vez. La ventaja sobre el mejor sistema publicado es pequeña (−0,4 WER / −0,8 TER con beam + LM; −0,1 / −0,2 greedy) y debe interpretarse como "igual o ligeramente mejor", no como una mejora decisiva. El phrase boosting de términos médicos con el árbol de boosting de NeMo empeoró tanto WER como TER en todos los pesos probados y no se recomienda con este modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la informacion proporcionada. Con 115M de parametros en precision completa (fp32) el checkpoint ocupa del orden de 0,5 GB, y el repositorio completo pesa 0,6 GB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican en la model card. Por tamano, cualquier GPU consumer moderna (por ejemplo RTX 3060 o superior) deberia ser suficiente; el LM n-grama usa `NGramGPULanguageModel`, que requiere CUDA para el beam search con LM.
-- Cabe en GPU consumer: si, previsiblemente, dado el tamano de 115M de parametros; no hay datos oficiales de consumo de VRAM.
-- Opciones de despliegue: NeMo (`pip install "nemo_toolkit[asr]"`) con `ASRModel.from_pretrained`. No se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo NeMo de ASR).
-- Latencia y throughput: el cabezal CTC es aproximadamente 40 veces mas rapido que TDT, con un coste de ~0,5 puntos de WER. No se publican cifras absolutas de latencia ni de RTF.
+- VRAM estimada para inferencia: el checkpoint ocupa ~0,6 GB en disco (115 M de parámetros); la VRAM real depende del framework y del tamaño de lote, pero cabe holgadamente en cualquier GPU con 4 GB o más.
+- GPU recomendadas: cualquier GPU NVIDIA con soporte CUDA es suficiente; modelos como A100, H100, L4 o RTX 4090 son sobredimensionados para este modelo, aunque permiten lotes grandes. Una RTX 3060 o superior es más que suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con al menos 4 GB de VRAM.
+- Opciones de despliegue: NeMo (`pip install "nemo_toolkit[asr]"`), con `ASRModel.from_pretrained`. El LM n-grama requiere `NGramGPULanguageModel` de NeMo (GPU). No se indica soporte para llama.cpp, Ollama ni vLLM, ya que el formato `.nemo` no es GGUF.
+- Latencia y throughput: la cabeza CTC es ~40× más rápida que TDT, con un coste de ~0,5 puntos de WER. No se publican cifras absolutas de latencia ni de throughput (RTF, segundos de audio por segundo) en la información disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Idiomas | WER test (greedy) | TER test | Licencia | Disponibilidad |
-|---|---:|---|---:|---:|---|---|
-| Este modelo (TDT, beam + LM) | 115M | kk, ru (code-switching) | 15,41 | 21,10 | CC-BY-4.0 | Hugging Face |
-| Este modelo (TDT, greedy) | 115M | kk, ru (code-switching) | 15,67 | 21,68 | CC-BY-4.0 | Hugging Face |
-| Whisper large-v3-turbo fine-tuned | ~809M | multilingue | 15,8 | 21,9 | no disponible en la informacion | paper del dataset |
-| OmniASR LLM 1B v2 fine-tuned | ~1B | multilingue | 17,6 | 23,8 | no disponible en la informacion | paper del dataset |
-| MMS 1B fine-tuned | ~1B | multilingue | 23,1 | 35,0 | no disponible en la informacion | paper del dataset |
-| `nvidia/stt_kk_ru_fastconformer_hybrid_large` (base) | 115M | kk, ru | 22,43 | 27,69 | no disponible en la informacion | Hugging Face |
+| Modelo | Parámetros | Idiomas | WER test (KazMedSpeech) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (TDT, beam + LM) | 115 M | kk, ru | 15,41 | cc-by-4.0 | Hugging Face (NeMo) |
+| Whisper large-v3-turbo ajustado | ~809 M | multilingüe | 15,8 | no disponible en la información | paper del dataset |
+| OmniASR LLM 1B v2 ajustado | ~1 B | multilingüe | 17,6 | no disponible en la información | paper del dataset |
+| MMS 1B ajustado | ~1 B | multilingüe | 23,1 | no disponible en la información | paper del dataset |
+| nvidia/stt_kk_ru_fastconformer_hybrid_large | 115 M | kk, ru | 22,43 | no disponible en la información | Hugging Face |
 
-La comparativa muestra que el fine-tuning reduce el WER del modelo base en unos 7 puntos y que el modelo iguala a sistemas 7 veces mayores con una fraccion de los parametros.
+La comparativa muestra que este modelo obtiene el mejor WER y TER de la tabla con el menor número de parámetros, aproximadamente 7 veces menos que Whisper large-v3-turbo.
 
 ## Limitaciones y advertencias
 
-- Margen de mejora muy estrecho frente a Whisper large-v3-turbo fine-tuned (−0,4 WER / −0,8 TER con beam + LM): no debe presentarse como una mejora decisiva.
-- El modelo de lenguaje 6-grama se construyo con las mismas transcripciones de entrenamiento, por lo que solapa con el LM interno (prediction network) del modelo; pesos de LM ≥ 0,1 empeoraron los resultados en dev.
-- El phrase boosting de terminos medicos empeoro WER y TER en todos los pesos probados; no se recomienda con este modelo.
-- Salida sin puntuacion y en minusculas (cirilico, con latin donde el corpus lo tiene); no genera mayusculas ni signos.
-- Entrenado solo con el split `recorded` (132,8 h); el subconjunto sintetico del dataset no se uso, lo que puede limitar la cobertura de acentos o condiciones acusticas no representadas.
-- El code-switching presenta peor rendimiento que los enunciados monolingues (17,94 WER frente a 14,02 en kazajo y 12,68 en ruso).
-- Riesgo de alucinacion y errores en terminos medicos: el TER de ~21 % implica que una de cada cinco apariciones de terminos clinicos de referencia no aparece en la hipotesis, lo que exige revision humana en contextos clinicos.
-- Licencia CC-BY-4.0: permite uso comercial con atribucion; no se indican restricciones adicionales en la informacion disponible.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y los resultados de benchmarks estan marcados como no verificados (`verified: false`) en el model-index.
+- El margen sobre el mejor sistema publicado es muy pequeño (−0,1 WER greedy, −0,4 WER con beam + LM en 719 clips); no debe presentarse como una mejora decisiva.
+- El modelo está especializado en habla médica kazajo-rusa; su rendimiento fuera de ese dominio no está documentado y probablemente sea inferior al de modelos generalistas.
+- El WER en code-switching (17,94) es notablemente peor que en kazajo dominante (14,02) o ruso dominante (12,68).
+- La salida es en minúsculas y sin puntuación; si se necesita texto con puntuación o mayúsculas, hay que aplicar un postprocesado externo.
+- El phrase boosting de términos médicos empeora los resultados y no se recomienda con este modelo.
+- Pesos del LM ≥ 0,1 empeoran los resultados en dev por solapamiento con el LM interno del modelo.
+- Riesgo de alucinación y errores en términos médicos: el TER de 21,10 % implica que aproximadamente uno de cada cinco términos médicos de referencia no aparece en la hipótesis, lo que exige revisión humana en contextos clínicos.
+- Licencia cc-by-4.0: permite uso comercial con atribución, pero no se incluye información sobre sesgos demográficos ni sobre el origen exacto de los datos de entrenamiento del modelo base.
+- Los resultados de benchmarks están marcados como no verificados (`verified: false`) en el model-index.
+- No se dispone de información sobre cuantización ni sobre despliegue en entornos sin GPU.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/nurikw3/stt_kk_ru_fastconformer_kazmedspeech
 - Modelo base: https://huggingface.co/nvidia/stt_kk_ru_fastconformer_hybrid_large
-- Dataset KazMedSpeech: https://huggingface.co/datasets/NU-UWaterloo-MedAI/KazMedSpeech
-- No se han encontrado otros enlaces (paper, blog, repositorio o demo) en la informacion proporcionada.
+- Conjunto de datos KazMedSpeech: https://huggingface.co/datasets/NU-UWaterloo-MedAI/KazMedSpeech
+- Ficheros del repositorio: `stt_kk_ru_fastconformer_kazmedspeech.nemo`, `kmed_tok6.arpa`, `eval/*.json` (disponibles en la misma URL del modelo)
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs o demos.

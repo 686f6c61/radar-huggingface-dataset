@@ -2,50 +2,57 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-BF16-MXFP4-3MPER0RR-Abliterated-GGUF es una conversión a formato GGUF del checkpoint abliterado de KitaniAI, derivado a su vez del modelo Mistral NemoChonk Nano 95B A7B Preview de Mistral AI. Se trata de un modelo de mezcla de expertos (MoE) con 95.200 millones de parámetros totales y 6.700 millones activos por token, lo que permite una inferencia mucho más económica que un modelo denso de tamaño equivalente. La conversión, realizada por el usuario 3MPER0RR, preserva los pesos de expertos en MXFP4 y exporta el resto de tensores en BF16 y F32.
+NemoChonk Nano 95B A7B Abliterated (GGUF) es una conversión a formato GGUF del modelo MoE NemoChonk Nano 95B A7B de Mistral AI, pasada por un proceso de "abliteration" (eliminación de rechazos) realizado por KitaniAI y empaquetada por 3MPER0RR. El modelo original pertenece a la familia Mistral 5 NemoChonk y emplea una arquitectura de mezcla de expertos con 95,2B parámetros totales y 6,7B activos por token, junto con 512 expertos latentes y una ventana de contexto anunciada de hasta 1M tokens.
 
-El modelo está pensado para su uso en `llama.cpp` y herramientas compatibles, con una ventana de contexto heredada de la especificación original de hasta 1 millón de tokens. La variante "Abliterated" indica que se ha aplicado una técnica de abliteración para eliminar direcciones de rechazo en el espacio de activaciones, lo que suele reducir las negativas del modelo a responder ciertas peticiones. El pipeline declarado es `image-text-to-text`, lo que sugiere capacidades multimodales, aunque la model card advierte que el soporte de imagen no ha sido validado de forma independiente para esta conversión concreta.
+La contribución de este repositorio es doble: por un lado, ofrece el checkpoint abliterado en GGUF listo para llama.cpp; por otro, conserva los tensores expertos originales en formato MXFP4 (58 tensores que representan el 82,88% del almacenamiento) mientras exporta el resto en BF16/F32 o Q4_K_M. Esta conversión híbrida permite ejecutar un modelo de ~95B con huella de memoria muy reducida en comparación con una cuantización uniforme, lo que resulta relevante para despliegues locales en hardware con VRAM limitada.
 
-La relevancia de esta ficha radica en que documenta una conversión comunitaria reciente (diciembre de 2026) de un modelo MoE de gran tamaño a un formato cuantizado híbrido que cabe en 55,8 GiB, lo que lo hace desplegable en hardware de gama alta de consumo o en servidores con una o dos GPU profesionales. No obstante, al tratarse de una conversión sin validación de inferencia extremo a extremo, debe evaluarse con cautela antes de usarla en producción.
+El modelo hereda las especificaciones de Mistral 5 Nano Preview (tokenizer Tekken, multimodalidad texto+imagen de entrada, salida de texto) y está orientado a uso conversacional sin filtros de contenido, lo que lo hace interesante para investigación sobre alineación y para casos donde los rechazos del modelo base son un obstáculo.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | NemoChonk (MoE, identificada como `nemochonk` por el lector GGUF) |
-| Parámetros totales | 95,2B (98.492.739.727 según metadatos del Hub) |
-| Parámetros activos | 6,7B |
-| Longitud de contexto | Hasta 1M tokens (especificación upstream; el soporte real depende de la implementación) |
-| Tipos de cuantización | Híbrida: MXFP4 (expertos), BF16 y F32 (resto de tensores); no es una cuantización uniforme tipo Q4_K_M |
+| Arquitectura | NemoChonk (Mixture of Experts, familia Mistral 5) |
+| Parametros totales | 95,2B (98.492.739.727 segun metadatos del Hub) |
+| Parametros activos | 6,7B |
+| Longitud de contexto | Hasta 1M tokens (especificacion upstream; depende del backend) |
+| Tipos de cuantizacion | MXFP4 (expertos originales), BF16, F32, Q4_K_M (hibrida) |
 | Idiomas soportados | No disponible |
-| Licencia | `mistral-5-ecosystem-open-weight-license` (etiquetada como `other` en el Hub) |
-| Formato de pesos | GGUF (2 shards, 55,784 GiB totales) |
+| Licencia | mistral-5-ecosystem-open-weight-license (etiquetada como "other") |
+| Formato de pesos | GGUF (dos variantes: BF16+MXFP4 y Q4_K_M+MXFP4) |
+| Expertos latentes | 512 |
+| Tokenizer | Mistral Tekken |
+| Modalidades de entrada | Texto e imagen |
+| Modalidad de salida | Texto |
+| Precision original | MXFP4 |
+| Formato original | Safetensors |
+| Tamano del repo | 112,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura de mezcla de expertos denominada NemoChonk, con 512 expertos enrutados y 6,7B de parámetros activos sobre un total de 95,2B. Esta proporción de activación (aproximadamente el 7% del total) es coherente con diseños MoE de tipo sparse, donde cada token activa solo un subconjunto de expertos, reduciendo el coste computacional por token frente a un modelo denso del mismo tamaño. La conversión GGUF conserva los pesos de expertos originales en MXFP4 (58 tensores, 46,219 GiB, ~82,88% del almacenamiento) y exporta los 405 tensores restantes en BF16 (9,367 GiB) y 612 tensores en F32 (0,180 GiB), sumando 1.075 tensores en total.
+El modelo sigue la arquitectura NemoChonk de Mistral AI, un transformer de mezcla de expertos con 512 expertos latentes, 95,2B parámetros totales y 6,7B activos por token. Los pesos originales se distribuyen en precisión MXFP4, un formato de coma flotante de 4 bits con escala de bloque, lo que reduce drásticamente el espacio de almacenamiento de los expertos. El tokenizer es Mistral Tekken, el mismo empleado en la familia Mistral reciente.
 
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La variante "Abliterated" implica una modificación post-entrenamiento orientada a suprimir comportamientos de rechazo, pero la model card no detalla el método exacto ni el impacto en capacidades. La conversión fue validada estructuralmente con el lector GGUF de `llama.cpp` (cabeceras, metadatos de arquitectura, enumeración de tensores y auditoría de distribución), pero no se ha realizado una evaluación de perplejidad, benchmarks ni inferencia extremo a extremo.
+Sobre el entrenamiento del modelo base no se dispone de información en la model card ni en los metadatos del Hub: no se detalla el número de tokens, la composición del dataset, ni si hubo fases de RLHF o DPO. La model card únicamente indica que las especificaciones se heredan de Mistral 5 Nano Preview. El checkpoint ha sido modificado mediante "abliteration" (técnica que elimina o atenúa las direcciones de activación asociadas al rechazo) por KitaniAI antes de su conversión a GGUF. La conversión a Q4_K_M se realizó directamente desde el GGUF BF16+MXFP4, con sobrescrituras por tensor para preservar los 58 tensores MXFP4 originales y sin habilitar `--allow-requantize`, evitando una doble cuantización.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline declarado: `image-text-to-text`).
-- Razonamiento y generación de código: capacidades esperables por herencia del modelo base Mistral, aunque no validadas en esta conversión.
-- Capacidades multimodales (entrada de imagen): el pipeline lo declara, pero la model card advierte que el soporte de imagen no ha sido validado independientemente para este GGUF.
-- Soporte de tool calling / function calling: no disponible (no confirmado en la información).
-- Soporte de agentes y razonamiento multi-paso: no disponible (no confirmado).
-- Capacidades multilingües: no disponible.
-- Modo "thinking" o etiquetas think: no disponible.
-- Contexto largo: hasta 1M tokens según especificación upstream, sujeto a la implementación de inferencia.
+- Generación de texto conversacional en modo chat.
+- Razonamiento y matemáticas (capacidad heredada del modelo base, sin benchmarks publicados).
+- Generación y edición de código (heredada del modelo base, sin datos concretos).
+- Procesamiento de imágenes como entrada (image-text-to-text), con salida de texto.
+- Capacidad multilingüe: no documentada explícitamente en la información disponible.
+- Comportamiento "uncensored/abliterated": el modelo no aplica los filtros de rechazo del modelo original.
+- Soporte de tool calling y agentes: no documentado en la información disponible.
+- Modo "thinking" o razonamiento extendido: no documentado.
 
 ## Casos de uso
 
-- **Inferencia local en hardware de gama alta**: con 55,8 GiB en dos shards, el modelo puede cargarse en una GPU con 64-80 GB de VRAM o en un sistema con dos GPU de 48 GB, usando `llama.cpp` con soporte de arquitectura NemoChonk. Es adecuado para desarrolladores que quieren probar un MoE de 95B sin infraestructura de centro de datos.
-- **Procesamiento de documentos largos**: la ventana de hasta 1M tokens (si la implementación la soporta) permite resumir, extraer información o responder preguntas sobre contratos, informes o bases de código extensas en una sola pasada.
-- **Asistentes conversacionales autoalojados**: el pipeline conversacional y la variante abliterada lo hacen apto para despliegues donde se quiere un asistente con menos restricciones de rechazo, siempre que se asuma la responsabilidad sobre el contenido generado.
-- **Experimentación con arquitecturas MoE sparse**: investigadores pueden estudiar el comportamiento de un MoE con 512 expertos y 6,7B activos en un formato cuantizado híbrido, comparando la calidad frente al checkpoint original en safetensors.
-- **Prototipado de pipelines multimodales**: si se valida el soporte de imagen, podría emplearse en tareas de descripción de imágenes o VQA, aunque requiere verificación previa.
-- **Evaluación de conversiones comunitarias**: este repositorio sirve como caso de estudio para auditar cómo una conversión híbrida BF16+MXFP4 afecta al rendimiento respecto al modelo base, dado que el autor documenta la distribución de tensores pero no los benchmarks.
+- Investigación sobre alineación y seguridad: el checkpoint abliterado permite estudiar cómo se distribuyen las direcciones de rechazo en un MoE de 95B y evaluar el impacto de eliminarlas, algo útil para equipos que analizan técnicas de abliteration.
+- Despliegue local de un MoE grande en hardware limitado: gracias a la conservación de los expertos en MXFP4 y a la cuantización Q4_K_M del resto, el modelo puede ejecutarse con llama.cpp en estaciones con 48-64 GB de VRAM o RAM, algo inviable con una cuantización uniforme de 95B.
+- Generación de texto creativo sin restricciones editoriales: para casos donde los rechazos del modelo base interrumpen la generación (ficción, guiones, contenido sensible legítimo), el checkpoint abliterado ofrece continuidad sin negativas.
+- Análisis de imágenes con descripción textual: el pipeline image-text-to-text permite pasar una imagen y obtener descripciones, resúmenes o respuestas en lenguaje natural, útil en prototipos de visión por computador.
+- Evaluación comparativa de cuantizaciones híbridas: el repositorio publica dos variantes (BF16+MXFP4 y Q4_K_M+MXFP4) con auditoría de tensores, lo que permite medir el impacto de la cuantización en calidad y latencia sobre un mismo modelo.
+- Chat multi-turno con contexto largo: la ventana anunciada de hasta 1M tokens (sujeta al backend) permite mantener conversaciones extensas o procesar documentos largos, aunque el rendimiento real depende de la implementación de llama.cpp.
 
 ## Benchmarks y rendimiento
 
@@ -53,36 +60,37 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: aproximadamente 56 GiB solo para los pesos (55,784 GiB en dos shards), más overhead de contexto KV y buffers de runtime; con contexto largo, la VRAM adicional puede ser considerable.
-- **GPU recomendadas**: A100 80 GB, H100 80 GB, o configuraciones multi-GPU (por ejemplo, 2x RTX 4090 24 GB no son suficientes por separado; se requeriría al menos 2x A6000 48 GB o similar).
-- **¿Cabe en consumer GPU?**: no en una sola GPU de consumo; en configuraciones multi-GPU de gama alta (2x RTX 4090 con offload parcial a CPU) podría ser viable con `llama.cpp`, a costa de latencia.
-- **Opciones de despliegue**: `llama.cpp` (requiere build reciente con soporte de arquitectura `nemochonk`), y potencialmente servidores compatibles con GGUF; vLLM, TGI u Ollama no están confirmados para esta arquitectura.
-- **Latencia y throughput**: no disponible.
+- VRAM estimada para BF16+MXFP4: ~55,8 GiB de almacenamiento GGUF; en inferencia se necesita esa cifra más overhead de contexto KV, por lo que se recomienda al menos 64 GB de VRAM o RAM combinada.
+- VRAM estimada para Q4_K_M+MXFP4: ~49,4 GiB de almacenamiento GGUF; con contexto KV se recomienda al menos 56-64 GB.
+- GPU recomendadas: H100 (80 GB), A100 (80 GB), RTX 6000 Ada (48 GB con offload parcial), o configuraciones multi-GPU con 2x RTX 4090 (48 GB totales) usando offload a RAM.
+- Consumer GPU: no cabe en una RTX 4090 (24 GB) ni en una RTX 3090 (24 GB) sin offload agresivo a RAM del sistema; con 128 GB de RAM es viable ejecutarlo con llama.cpp en modo CPU+GPU.
+- Opciones de despliegue: llama.cpp (soporte de arquitectura NemoChonk en versiones recientes), llama-cli, llama-server; no se documenta compatibilidad con vLLM, TGI ni Ollama en la información disponible.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Activos | Contexto | Licencia | Formato |
 |---|---|---|---|---|---|
-| NemoChonk Nano 95B A7B (este GGUF) | 95,2B | 6,7B | Hasta 1M (upstream) | Mistral 5 Ecosystem Open Weight | GGUF (BF16+MXFP4) |
-| NemoChonk Nano 95B A7B Abliterated (KitaniAI) | 95,2B | 6,7B | Hasta 1M (upstream) | Mistral 5 Ecosystem Open Weight | Safetensors |
-| Mistral NemoChonk Nano 95B A7B Preview | 95,2B | 6,7B | Hasta 1M | Mistral 5 Ecosystem Open Weight | Safetensors |
+| NemoChonk Nano 95B A7B Abliterated (este) | 95,2B | 6,7B | 1M (upstream) | mistral-5-ecosystem-open-weight-license | GGUF (BF16+MXFP4, Q4_K_M+MXFP4) |
+| NemoChonk Nano 95B A7B Preview (Mistral AI) | 95,2B | 6,7B | 1M | mistral-5-ecosystem-open-weight-license | Safetensors (MXFP4) |
+| KitaniAI NemoChonk Nano 95B A7B Abliterated | 95,2B | 6,7B | 1M | no disponible | Safetensors (checkpoint base) |
 
-No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada.
+No se dispone de datos de rendimiento comparativo entre estas variantes en la información proporcionada. Las alternativas de la misma categoría (MoE de ~95B con ~7B activos) no están documentadas en la búsqueda.
 
 ## Limitaciones y advertencias
 
-- **Validación incompleta**: la conversión solo ha sido validada estructuralmente con el lector GGUF; no hay evaluación de perplejidad, benchmarks ni inferencia extremo a extremo. El soporte de imagen no está verificado.
-- **Cuantización no uniforme**: el layout híbrido BF16+MXFP4 no equivale a una cuantización estándar; el comportamiento de calidad puede diferir del checkpoint original y no es directamente comparable con Q4_K_M.
-- **Abliteración**: la variante "Abliterated" reduce los rechazos del modelo, lo que puede aumentar el riesgo de generar contenido inapropiado o sesgado; requiere filtros y políticas de uso adicionales en producción.
-- **Sesgos conocidos**: no disponibles en la información proporcionada.
-- **Riesgo de alucinación**: no cuantificado; los modelos de este tamaño suelen alucinar en contextos largos y tareas factuales, pero no hay datos específicos.
-- **Idiomas**: no se especifican los idiomas soportados; el rendimiento multilingüe es incierto.
-- **Licencia**: `mistral-5-ecosystem-open-weight-license`; deben revisarse los términos exactos en `LICENSE.md` antes de uso comercial, ya que la etiqueta del Hub es `other`.
-- **Soporte de runtime**: depende de una build reciente de `llama.cpp` con arquitectura `nemochonk`; otras herramientas (vLLM, TGI, Ollama) no están confirmadas.
-- **Contexto de 1M**: es una especificación upstream; el soporte real en esta conversión GGUF no está verificado y puede verse limitado por la VRAM disponible.
+- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; el proceso de abliteration puede degradar la coherencia en tareas sensibles.
+- Sesgos: el modelo hereda los sesgos del base Mistral 5 Nano Preview, y la eliminación de rechazos puede aumentar la probabilidad de generar contenido ofensivo o incorrecto.
+- Idiomas: no se documenta qué idiomas soporta; no asumir cobertura multilingüe sin verificar.
+- Licencia: la licencia "mistral-5-ecosystem-open-weight-license" (etiquetada como "other") impone condiciones específicas de uso comercial; es obligatorio revisar el LICENSE.md del repositorio antes de un despliegue en producción.
+- Contexto: la ventana de 1M tokens es una especificación upstream; el contexto real depende del backend (llama.cpp) y del consumo de memoria KV.
+- Multimodalidad: aunque el pipeline es image-text-to-text, la model card advierte que el funcionamiento multimodal real depende de la implementación del backend; no está garantizado en todas las versiones de llama.cpp.
+- Cuantización híbrida: la variante Q4_K_M no cuantiza todos los tensores a 4 bits; algunos usan tipos de fallback (Q6_K, etc.), por lo que el rendimiento puede variar respecto a una cuantización uniforme.
+- Requiere una versión reciente de llama.cpp con soporte explícito de la arquitectura NemoChonk; versiones antiguas fallarán al cargar el GGUF.
+- El modelo es "uncensored/abliterated": no es apto para aplicaciones donde se requieran salvaguardas de contenido sin capas adicionales de moderación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/3MPER0RR/NemoChonk-Nano-95B-A7B-BF16-MXFP4-3MPER0RR-Abliterated-GGUF
-- Modelo base (KitaniAI): https://huggingface.co/kitaniai/NemoChonk-Nano-95B-A7B-Abliterated
-- Modelo original (Mistral AI): https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Repositorio Hugging Face: https://huggingface.co/3MPER0RR/NemoChonk-Nano-95B-A7B-BF16-MXFP4-3MPER0RR-Abliterated-GGUF
+- Modelo base abliterado: https://huggingface.co/kitaniai/NemoChonk-Nano-95B-A7B-Abliterated
+- Modelo original Mistral AI: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview

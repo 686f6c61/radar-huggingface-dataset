@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "ianlebot/handpainted-single-view-qwen-edit-2511",
+  "slug": "ianlebot-handpainted-single-view-qwen-edit-2511",
+  "author": "ianlebot",
+  "url": "https://huggingface.co/ianlebot/handpainted-single-view-qwen-edit-2511",
+  "created_at": "2026-12-22T14:06:06.000Z",
+  "updated_at": "2026-12-22T14:06:34.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-image",
+  "library": null,
+  "languages": [],
+  "tags": [
+    "lora",
+    "comfyui",
+    "game-art",
+    "hand-painted",
+    "texturing",
+    "image-to-image",
+    "base_model:Qwen/Qwen-Image-Edit-2511",
+    "base_model:adapter:Qwen/Qwen-Image-Edit-2511",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2359632736,
+  "storage_human": "2.4 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen-Image-Edit-2511",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "YouTube",
+      "url": "https://music.youtube.com/channel/UCBR8-60-B28hp2BmDPdntcQ",
+      "snippet": "Sep 12, 2024 · Everyday Calm 🌿 Peaceful Ambient Sounds to Relax, Study, and Unwind | 1 Hour YouTube • 1.4M views \"Theater Kid …"
+    }
+  ]
+}

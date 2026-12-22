@@ -2,55 +2,49 @@
 
 ## Resumen
 
-El modelo `mradermacher/role-gen-qwen3-0.6b-offer-GGUF` es una coleccion de cuantizaciones GGUF estaticas del modelo base `anujs/role-gen-qwen3-0.6b-offer`, un ajuste fino de Qwen3-0.6B orientado a tareas de extraccion de informacion y abstención (abstention) sobre cartas de oferta (offer letters). Lo publica mradermacher, un conocido empaquetador de cuantizaciones GGUF en Hugging Face, no el autor original del modelo. El modelo base deriva de la familia Qwen3, con aproximadamente 596 millones de parametros totales segun los pesos en safetensors.
+`mradermacher/role-gen-qwen3-0.6b-offer-GGUF` es la coleccion de cuantizaciones GGUF del modelo `nirmimite/role-gen-qwen3-0.6b-offer`, un modelo de 596 millones de parametros derivado de la familia Qwen3 y ajustado para una tarea muy concreta: la extraccion de informacion y la abstencion en el dominio de cartas de oferta (offer letters). El modelo base fue entrenado sobre el dataset `nirmimite/role-contrast-offer-letters` y esta etiquetado como research y baseline, lo que indica que su proposito principal es servir como referencia experimental mas que como asistente generalista.
 
-El objetivo declarado del modelo base es servir como linea base (baseline) de investigacion para tareas de extraccion de informacion estructurada a partir de documentos de tipo offer letter, incluyendo la capacidad de abstenerse cuando la informacion no esta presente en el texto. Esta especializacion lo aleja de un uso generalista: no esta pensado como asistente conversacional amplio, sino como componente de un pipeline de extraccion con control de incertidumbre.
+La relevancia de esta publicacion radica en que mradermacher ha generado cuantizaciones estaticas en formatos que van de Q2_K (0,4 GB) a f16 (1,3 GB), lo que permite ejecutar el modelo en hardware muy modesto, incluso en CPU o en GPUs de consumo con poca VRAM. Al estar disponible en GGUF, es compatible con llama.cpp, Ollama y otros motores de inferencia local, lo que facilita su uso en pipelines de extraccion de informacion sobre documentos.
 
-La relevancia de esta publicacion es practica: al ofrecer cuantizaciones GGUF en multiples niveles (desde Q2_K hasta f16), permite ejecutar un modelo de ~0,6B en hardware muy modesto, incluso en CPU, lo que facilita reproducir el baseline de investigacion o integrarlo en entornos con recursos limitados. La licencia Apache 2.0 y el soporte de endpoints compatibles amplian su uso potencial en produccion, siempre con las cautelas propias de un modelo pequeno y especializado.
+No obstante, conviene subrayar que se trata de un modelo pequeno, monolingue (ingles) y especializado, sin datos publicados de benchmarks en la informacion disponible, por lo que debe evaluarse con cautela antes de usarlo en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (derivado de Qwen3) |
-| Parametros totales | 596.049.920 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (derivado de Qwen3, segun el nombre del modelo; detalles no disponibles) |
+| Parametros totales | 596.049.920 (aproximadamente 0,6B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base en safetensors |
-| Tamano del repo | 5,7 GB |
-| Modelo base | anujs/role-gen-qwen3-0.6b-offer |
-| Dataset de entrenamiento | anujs/role-contrast-offer-letters |
-| Libreria | transformers |
-| Pipeline | no disponible |
+| Formato de pesos | GGUF (cuantizaciones) y safetensors en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un ajuste fino de Qwen3-0.6B, una arquitectura transformer decoder-only de la familia Qwen3. No se dispone en la informacion proporcionada de detalles sobre el numero de tokens de entrenamiento, la composicion exacta del dataset ni si se aplicaron tecnicas de RLHF o DPO. El dataset declarado es `anujs/role-contrast-offer-letters`, lo que sugiere un entrenamiento centrado en pares de contraste (contrast) sobre cartas de oferta, probablemente para ensenar al modelo a distinguir informacion presente de informacion ausente y a abstenerse en este ultimo caso.
+El modelo deriva de la familia Qwen3, segun indica el identificador `role-gen-qwen3-0.6b-offer`, con 596 millones de parametros totales. La model card del repositorio de cuantizaciones no aporta detalles sobre el numero de capas, dimensiones, mecanismo de atencion ni si se emplearon tecnicas como atencion lineal o decodificacion especulativa. Tampoco se especifica la longitud de contexto soportada.
 
-Las etiquetas del modelo (`information-extraction`, `abstention`, `offer-letters`, `research`, `baseline`) confirman que se trata de un modelo de investigacion orientado a extraccion con capacidad de abstención. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa, attention lineal o modos de razonamiento explicitos. Las cuantizaciones publicadas por mradermacher son estaticas (no ponderadas ni con imatrix), segun indica la propia model card, y no se han publicado variantes ponderadas en el momento de la publicacion.
+El ajuste se realizo sobre el dataset `nirmimite/role-contrast-offer-letters`, orientado a tareas de extraccion de informacion y abstencion en cartas de oferta. Los tags `information-extraction`, `abstention`, `offer-letters`, `research` y `baseline` sugieren que el entrenamiento busco que el modelo aprenda a extraer campos estructurados de documentos de oferta y a abstenerse de responder cuando la informacion no esta presente. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o similares.
 
 ## Capacidades
 
-- Extraccion de informacion estructurada a partir de cartas de oferta (offer letters) en ingles.
-- Abstención explicita: el modelo esta entrenado para no inventar datos cuando la informacion solicitada no aparece en el documento.
-- Generacion de texto conversacional basica, heredada de Qwen3-0.6B.
-- Capacidad multilingue limitada al ingles segun la model card.
-- No se documenta soporte de tool calling ni function calling.
-- No se documenta soporte de agentes ni razonamiento multi-paso.
-- No se documenta vision, audio ni modo thinking explicito.
-- Uso previsto como baseline de investigacion en pipelines de extraccion.
+- Generacion de texto en ingles, orientada a tareas de extraccion de informacion.
+- Extraccion de campos estructurados de cartas de oferta (offer letters).
+- Capacidad de abstencion: el modelo esta entrenado para no responder cuando la informacion solicitada no aparece en el documento, segun los tags del repositorio.
+- Soporte conversacional (tag `conversational`).
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de razonamiento extendido (etiquetas think).
 
 ## Casos de uso
 
-- Extraccion de campos de offer letters en un pipeline de RR. HH.: el modelo puede recibir el texto de una carta de oferta y devolver campos estructurados (salario, puesto, fecha de inicio), absteniendose cuando un campo no aparece, lo que reduce falsos positivos en la base de datos.
-- Validacion de documentos incompletos: al estar entrenado para abstenerse, puede usarse como primer filtro para detectar offer letters que carecen de informacion obligatoria antes de escalar a revision humana.
-- Baseline de investigacion reproducible: investigadores pueden ejecutar el modelo cuantizado en Q4_K_M o Q8_0 en hardware modesto para comparar metodos de extraccion con abstención frente a sus propias propuestas.
-- Prototipado rapido en CPU: con cuantizaciones de 0,5 GB (Q4_K_M), es viable desplegar un prototipo de extraccion en un portatil o en un contenedor sin GPU para validar la viabilidad de un producto.
-- Etiquetado asistido de datasets: el modelo puede pre-etiquetar grandes volumenes de offer letters y marcar casos de abstención para revision humana, acelerando la construccion de conjuntos de datos supervisados.
-- Integracion en entornos con endpoints compatibles: al declararse `endpoints_compatible`, puede servirse detras de una API compatible con OpenAI para integrarse en sistemas existentes de gestion documental.
+- Extraccion de campos de cartas de oferta en pipelines de RRHH: el modelo puede procesar documentos de oferta y devolver campos estructurados como salario, puesto, fecha de inicio o beneficios, aprovechando su entrenamiento especifico en el dominio.
+- Deteccion de informacion ausente (abstencion): en lugar de inventar datos cuando un campo no aparece en la carta, el modelo esta disenado para abstenerse, lo que reduce el riesgo de alucinacion en flujos automatizados de extraccion.
+- Clasificacion y contraste de ofertas: el dataset `role-contrast-offer-letters` sugiere que el modelo puede comparar o contrastar roles y condiciones entre distintas ofertas, util en herramientas de comparacion para candidatos.
+- Prototipado de investigacion en NLP: al estar etiquetado como `research` y `baseline`, sirve como punto de partida para experimentos sobre extraccion de informacion y abstencion en documentos legales o de RRHH.
+- Inferencia local en entornos con recursos limitados: gracias a las cuantizaciones Q4_K_S y Q4_K_M (0,5 GB), puede ejecutarse en portatiles o CPUs sin GPU dedicada para tareas de extraccion por lotes.
+- Integracion en pipelines de CI/CD o backend ligero: su tamano reducido y formato GGUF permiten desplegarlo con llama.cpp u Ollama en contenedores pequenos para procesar documentos de forma asincrona.
+- Filtrado previo en sistemas de gestion documental: puede actuar como primera etapa para identificar si un documento es una carta de oferta y extraer campos clave antes de pasar a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
@@ -58,41 +52,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,5 GB en Q4_K_M, 0,7 GB en Q8_0 y 1,3 GB en f16.
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM es suficiente; una RTX 3060, RTX 4060 o superior ofrece margen de sobra. En GPU de datacenter (A100, H100) el modelo queda muy sobredimensionado en cuanto a memoria, aunque puede ejecutarse sin problema.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna e incluso en iGPU con memoria compartida suficiente.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores GGUF compatibles; el modelo base puede servirse con vLLM o TGI en formato safetensors.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano (~0,6B), se espera baja latencia en CPU y muy alta en GPU, pero no se aportan cifras concretas.
+- VRAM estimada para inferencia: entre 0,4 GB (Q2_K, Q3_K_S) y 0,7 GB (Q8_0) para las cuantizaciones mas habituales; 1,3 GB para f16. El modelo base en safetensors ocuparia aproximadamente 1,2 GB en f16.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el modelo cabe holgadamente en RTX 3060, RTX 4090, A100 o H100, aunque estas ultimas estan sobredimensionadas para un modelo de 0,6B.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna e incluso en GPUs integradas con 2 GB o mas de memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base es compatible con transformers.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; por el tamano del modelo (0,6B) se espera una latencia muy baja en GPU y aceptable en CPU, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| role-gen-qwen3-0.6b-offer (este) | ~0,6B | no disponible | Apache 2.0 | Extraccion + abstención en offer letters | GGUF y safetensors |
-| Qwen3-0.6B (base) | ~0,6B | no disponible | Apache 2.0 | Modelo generalista | safetensors y GGUF |
-| Otros ajustes de extraccion de ~0,5-1B | no disponible | no disponible | variable | Extraccion de informacion | variable |
+| role-gen-qwen3-0.6b-offer-GGUF | 0,6B | no disponible | apache-2.0 | GGUF | Especializado en extraccion de ofertas y abstencion, solo ingles |
+| Qwen3-0.6B (base) | 0,6B | no disponible | apache-2.0 | safetensors, GGUF | Modelo generalista del que deriva; sin ajuste especifico |
+| Modelos de extraccion de informacion de 0,5-1B | no disponible | no disponible | variable | variable | No se dispone de datos concretos de alternativas comparables en la informacion proporcionada |
 
-La comparativa detallada con alternativas especificas de extraccion con abstención no esta disponible en la informacion proporcionada. Frente a Qwen3-0.6B generico, este modelo intercambia capacidades generalistas por una especializacion en extraccion y abstención sobre un dominio concreto.
+No se dispone de informacion suficiente para establecer una comparativa cuantitativa con alternativas concretas; la comparacion con Qwen3-0.6B es cualitativa y se basa en que el modelo deriva de esa familia.
 
 ## Limitaciones y advertencias
 
-- Modelo pequeno (~0,6B): capacidad de razonamiento y conocimiento general limitados en comparacion con modelos de mayor tamano.
-- Especializado en un dominio estrecho (offer letters en ingles); su rendimiento fuera de ese dominio no esta documentado y probablemente sea pobre.
-- Solo soporta ingles segun la model card; no se garantiza calidad en castellano ni en otros idiomas.
-- Riesgo de alucinacion: aunque el entrenamiento busca la abstención, no se han publicado metricas que cuantifiquen la tasa de falsos positivos ni de abstención incorrecta.
-- Sesgos conocidos: no documentados en la informacion proporcionada; al derivar de Qwen3, puede heredar sesgos del modelo base.
-- Licencia Apache 2.0 permite uso comercial, pero el modelo se publica como baseline de investigacion; no hay garantias de idoneidad para produccion.
-- Las cuantizaciones son estaticas (sin imatrix), por lo que las variantes de baja calidad (Q2_K, Q3_K) pueden degradar notablemente el rendimiento.
-- No se documentan limitaciones de contexto concretas, pero al ser un modelo de 0,6B es previsible una ventana de contexto modesta.
+- Modelo especializado y de investigacion: los tags `research` y `baseline` indican que no esta pensado como producto final; su rendimiento fuera del dominio de cartas de oferta no esta garantizado.
+- Monolingue: solo soporta ingles (`en`), por lo que no es adecuado para documentos en castellano u otros idiomas.
+- Riesgo de alucinacion: aunque esta entrenado para abstenerse, un modelo de 0,6B tiene capacidad limitada y puede producir extracciones incorrectas en documentos complejos o fuera de distribucion.
+- Longitud de contexto desconocida: no se especifica la ventana de contexto, lo que dificulta planificar su uso con documentos largos.
+- Sin benchmarks publicados: no hay datos objetivos de rendimiento (MMLU, HumanEval, etc.) que permitan validar su calidad frente a alternativas.
+- Licencia Apache 2.0: permite uso comercial, pero conviene revisar las condiciones del modelo base y del dataset de entrenamiento por si hubiera restricciones adicionales no reflejadas en la model card.
+- Cuantizaciones de baja calidad: las variantes Q2_K y Q3_K_M estan marcadas como de menor calidad; para produccion se recomienda Q4_K_S, Q4_K_M o superiores.
+- Sin cuantizaciones ponderadas (imatrix): el autor indica que no estan disponibles en el momento de la publicacion, lo que puede afectar a la calidad de las cuantizaciones pequenas.
 
 ## Enlaces
 
-- Modelo GGUF en Hugging Face: https://huggingface.co/mradermacher/role-gen-qwen3-0.6b-offer-GGUF
-- Modelo base: https://huggingface.co/anujs/role-gen-qwen3-0.6b-offer
-- Dataset: https://huggingface.co/datasets/anujs/role-contrast-offer-letters
-- Pagina de descargas de mradermacher: https://hf.tst.eu/model#role-gen-qwen3-0.6b-offer-GGUF
-- FAQ y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/role-gen-qwen3-0.6b-offer-GGUF
+- Modelo base: https://huggingface.co/nirmimite/role-gen-qwen3-0.6b-offer
+- Dataset de entrenamiento: https://huggingface.co/datasets/nirmimite/role-contrast-offer-letters
+- Pagina de descargas del autor: https://hf.tst.eu/model#role-gen-qwen3-0.6b-offer-GGUF
 - Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafico de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Solicitudes de cuantizacion del autor: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
 - Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Empresa de mradermacher: https://www.nethype.de/

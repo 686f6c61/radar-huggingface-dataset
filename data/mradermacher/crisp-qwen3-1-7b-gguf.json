@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "mradermacher/CRISP-Qwen3-1.7B-GGUF",
+  "slug": "mradermacher-crisp-qwen3-1-7b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/CRISP-Qwen3-1.7B-GGUF",
+  "created_at": "2026-12-22T19:51:29.000Z",
+  "updated_at": "2026-12-22T19:58:49.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "math",
+    "knowledge-distillation",
+    "arxiv:2612.15491",
+    "en",
+    "dataset:yunjae-won/openthoughts_math_30k_opsd_split",
+    "base_model:yunjae-won/CRISP-Qwen3-1.7B",
+    "base_model:quantized:yunjae-won/CRISP-Qwen3-1.7B",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1720574976,
+  "parameters_human": "1.72B",
+  "storage_bytes": 15960043392,
+  "storage_human": "16.0 GB",
+  "context_length": 40960,
+  "base_model": "yunjae-won/CRISP-Qwen3-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

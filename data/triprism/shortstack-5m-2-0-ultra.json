@@ -1,0 +1,134 @@
+{
+  "schema": 2,
+  "id": "TriPrism/ShortStack-5M-2.0-Ultra",
+  "slug": "triprism-shortstack-5m-2-0-ultra",
+  "author": "TriPrism",
+  "url": "https://huggingface.co/TriPrism/ShortStack-5M-2.0-Ultra",
+  "created_at": "2026-12-22T14:12:39.000Z",
+  "updated_at": "2026-12-22T16:53:20.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en",
+    "fr"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "gpt2",
+    "text-generation",
+    "small-language-model",
+    "causal-language-model",
+    "decoder-only",
+    "compact-llm",
+    "research",
+    "educational",
+    "shortstack",
+    "triprism",
+    "en",
+    "fr",
+    "dataset:HuggingFaceFW/fineweb",
+    "dataset:openai/gsm8k",
+    "dataset:roneneldan/TinyStories",
+    "dataset:open-web-math/open-web-math",
+    "dataset:wikimedia/wikipedia",
+    "base_model:TriPrism/ShortStack-5M-1-Medium",
+    "base_model:finetune:TriPrism/ShortStack-5M-1-Medium",
+    "license:apache-2.0",
+    "model-index",
+    "text-generation-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 4639104,
+  "parameters_human": "4.6M",
+  "storage_bytes": 18894019,
+  "storage_human": "19 MB",
+  "context_length": null,
+  "base_model": "TriPrism/ShortStack-5M-1-Medium",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Generation",
+      "dataset": "HellaSwag",
+      "metric": "Normalized Accuracy",
+      "value": 29.53
+    },
+    {
+      "task": "ARC-Easy",
+      "dataset": "ARC-Easy",
+      "metric": "Normalized Accuracy",
+      "value": 36.7
+    },
+    {
+      "task": "ARC-Challenge",
+      "dataset": "ARC-Challenge",
+      "metric": "Normalized Accuracy",
+      "value": 25.43
+    },
+    {
+      "task": "PIQA",
+      "dataset": "PIQA",
+      "metric": "Accuracy",
+      "value": 55.44
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "ArithMark-4",
+      "metric": "Experimental Mean Scoring",
+      "value": 29.74
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "ArithMark-3.0",
+      "metric": "Experimental Sum Scoring",
+      "value": 31.2
+    },
+    {
+      "task": "Mathematical Reasoning",
+      "dataset": "ArithMark-2.0",
+      "metric": "Experimental Sum Scoring",
+      "value": 25.84
+    },
+    {
+      "task": "Theory of Mind",
+      "dataset": "Tiny Theory of Mind",
+      "metric": "Custom Evaluation",
+      "value": 31.5
+    },
+    {
+      "task": "General Language Evaluation",
+      "dataset": "BananaMind Base Bench 1.1",
+      "metric": "Accuracy",
+      "value": 32.57
+    },
+    {
+      "task": "General Language Evaluation",
+      "dataset": "BananaMind Base Bench 1.1",
+      "metric": "Weighted Accuracy",
+      "value": 30.84
+    },
+    {
+      "task": "General Language Evaluation",
+      "dataset": "BananaMind Base Bench 1.1",
+      "metric": "Overall Elo",
+      "value": 860
+    }
+  ],
+  "sources": []
+}

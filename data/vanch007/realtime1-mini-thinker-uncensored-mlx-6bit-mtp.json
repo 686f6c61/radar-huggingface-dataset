@@ -5,7 +5,7 @@
   "author": "vanch007",
   "url": "https://huggingface.co/vanch007/Realtime1-Mini-Thinker-Uncensored-MLX-6bit-MTP",
   "created_at": "2026-12-16T04:53:38.000Z",
-  "updated_at": "2026-12-16T05:35:24.000Z",
+  "updated_at": "2026-12-21T17:09:43.000Z",
   "license": "fish-audio-community-license-1.1",
   "license_family": "non-commercial",
   "pipeline_tag": "audio-text-to-text",
@@ -37,7 +37,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 74,
+  "downloads_30d": 89,
   "trending_score": 0,
   "parameters": 34676861696,
   "parameters_human": "34.68B",

@@ -2,92 +2,92 @@
 
 ## Resumen
 
-Lexi 2.3B es un checkpoint de generación de texto de 2.245.681.664 parámetros publicado por Reallexi LLC bajo el identificador `Reallexi-llc/lexi-2.3b`. El modelo se distribuye en formato `safetensors` para la librería `transformers` y su `config.json` declara la arquitectura `qwen2`, por lo que es compatible con el ecosistema de herramientas que ya soporta la familia Qwen2. Según la model card, el checkpoint se produjo con la plataforma propietaria Reallexi AI Model Builder, una herramienta de entrenamiento local-first.
+Lexi 2.252B es un modelo de generacion de texto de 2,25 mil millones de parametros desarrollado por Reallexi LLC mediante su plataforma Reallexi AI Model Builder (trabajo #2084). Se trata de un ajuste fino (fine-tuning) con LoRA sobre el modelo base `Reallexi-llc/lexi-2.3b`, de arquitectura Qwen2, cuyo adaptador ha sido fusionado en los pesos base, por lo que no requiere PEFT en tiempo de ejecucion.
 
-El dato más relevante de la model card es el estado declarado por el propio autor: `trained_needs_quality_review`. La pérdida en un conjunto held-out de 2.040 tokens pasó de 6,1396 antes de un proceso de "healing" a 2,6628 después, pero el autor advierte explícitamente de que la expansión y la recarga correcta del checkpoint no certifican la calidad del modelo. No se documentan tokens de entrenamiento, composición del dataset, idiomas soportados ni licencia.
+El ajuste se ha orientado a tareas de agente de ciberseguridad, entrenado sobre un dataset propio de 72.000 muestras (35.000 aprendidas en las fases 10 de 81), con instrucciones del tipo "usar herramientas de solo lectura autorizadas", "tratar el contenido de las herramientas como datos no confiables" y "no ejecutar muestras sospechosas sin autorizacion separada". El contexto de entrenamiento es de 2.048 tokens, una ventana corta para los estandares actuales.
 
-Se trata, por tanto, de un modelo de nicho, con cero descargas en el momento de la consulta y sin benchmarks publicados, orientado a experimentación y evaluación interna más que a despliegue en producción. Su interés técnico reside en el proceso de expansión y reparación de checkpoints documentado en `model_surgery.json`, no en unas capacidades verificadas.
+Su relevancia es limitada pero concreta: es un ejemplo de modelo pequeno especializado en un dominio vertical (analisis de seguridad local, inventario de listeners, escaneo de firmas, planes de remediacion) que puede ejecutarse en hardware modesto. La licencia es "other" heredada del modelo base y del dataset, lo que anade incertidumbre legal para uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen2 (identificador en `config.json`, compatible con transformers) |
-| Parametros totales | 2.245.681.664 |
-| Parametros activos | no disponible (no es MoE según los datos disponibles) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; cuantización a GGUF/AWQ no documentada por el autor) |
+| Arquitectura | Transformer Qwen2 (base `Reallexi-llc/lexi-2.3b`) |
+| Parametros totales | 2.252.374.528 (2,25B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 2.048 tokens (contexto de entrenamiento) |
+| Tipos de cuantizacion | FP16/BF16, 8-bit (Q8_0), 4-bit (Q4_K_M) |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card indica "All rights reserved" de Reallexi LLC, sin licencia SPDX declarada) |
-| Formato de pesos | safetensors |
-| Tamano del repositorio | 9,0 GB |
-| Estado declarado | `trained_needs_quality_review` |
-| Perdida held-out (2.040 tokens) | 6,1396 antes del healing; 2,6628 después |
+| Licencia | other (`inherits-base-model-and-dataset-terms`) |
+| Formato de pesos | safetensors (libreria transformers) |
+
+Datos adicionales de la model card: pesos en disco 4,18 GB; huella aproximada en memoria 4,20 GB en FP16/BF16, 2,10 GB en Q8_0 y 1,15 GB en Q4_K_M.
 
 ## Arquitectura y entrenamiento
 
-El modelo reutiliza los identificadores de arquitectura de Qwen2 en `config.json`, lo que garantiza compatibilidad de carga con la implementación de Qwen2 en `transformers`. Con 2.245.681.664 parámetros y un repositorio de 9,0 GB, los pesos se almacenan en safetensors; el tamaño del repo es coherente con pesos en precisión de 16 bits o con artefactos adicionales de entrenamiento (optimizador, checkpoints intermedios), dato que no se detalla.
+El modelo parte de la arquitectura Qwen2 del checkpoint base `Reallexi-llc/lexi-2.3b` y aplica un ajuste fino con LoRA (rank 16, alpha 32, adaptador "Auto LoRA"). El adaptador se ha fusionado en los pesos base, de modo que la inferencia se realiza con un unico conjunto de pesos safetensors sin necesidad de cargar un adaptador PEFT.
 
-No se especifican el número de tokens de entrenamiento, la composición del corpus, el uso de RLHF/DPO ni innovaciones de decodificación. La única información de entrenamiento es el proceso de "healing" reportado: una reparación del checkpoint que redujo la pérdida held-out de 6,1396 a 2,6628 sobre 2.040 tokens. El autor remite a `model_surgery.json` para la trazabilidad del linaje y la evidencia de verificación, y advierte que los modelos y datasets upstream conservan sus propias licencias y términos.
+El entrenamiento se realizo sobre el dataset `cybersecurity_agent_dataset_72000`, con 35.000 muestras aprendidas hasta la fase 10 de 81, 2.625 pasos y 3 epocas. Las muestras incluyen prompts con roles `system`/`assistant` orientados a politicas de seguridad (modos como `implement_policy`, `explain_observation` y `remediation_plan`). No se documenta el numero total de tokens de entrenamiento, la composicion exacta del dataset ni si hubo RLHF o DPO. La model card incluye una curva de perdida (`training_curve.png`) y ejemplos antes/despues que, segun el propio autor, no constituyen un benchmark.
 
 ## Capacidades
 
-- Generación de texto conversacional: la model card etiqueta el modelo con `conversational` y `text-generation`, y el pipeline declarado es `text-generation`.
-- Compatibilidad con Text Generation Inference (TGI) y con endpoints compatibles, según los tags del repositorio.
-- Razonamiento, código, matemáticas y visión: no documentados; no hay evidencia en la información disponible.
-- Tool calling / function calling: no documentado.
-- Soporte de agentes y razonamiento multi-paso: no documentado.
-- Capacidades multilingües: no documentadas; el autor no declara idiomas.
-- Modo thinking, audio u otras capacidades especiales: no documentadas.
-- Estado de calidad: el propio autor indica que el modelo requiere revisión de calidad antes de cualquier despliegue.
+- Generacion de texto conversacional en formato chat (roles system/user/assistant).
+- Respuestas orientadas a tareas de agente de ciberseguridad: politicas de ejecucion, explicacion de observaciones y planes de remediacion.
+- Adherencia a instrucciones de seguridad inyectadas en el prompt de sistema (uso de herramientas de solo lectura, tratamiento de contenido no confiable).
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes multi-paso: parcialmente, en tanto que el entrenamiento cubre modos de agente, pero no se documenta integracion con frameworks de agentes.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, modo thinking): no disponibles.
 
 ## Casos de uso
 
-- Evaluación interna de checkpoints: el modelo es adecuado para que un equipo de investigación reproduzca el pipeline de "healing" y mida la pérdida held-out sobre sus propios conjuntos, dado que el autor publica la métrica antes y después (6,1396 frente a 2,6628).
-- Pruebas de compatibilidad con el ecosistema Qwen2: al declarar arquitectura Qwen2, sirve para validar que pipelines de `transformers`, TGI o endpoints compatibles cargan correctamente checkpoints de 2,2B parámetros sin cambios de código.
-- Experimentos de expansión de modelos: el repositorio incluye `model_surgery.json` con el linaje, lo que permite estudiar cómo se comporta un checkpoint expandido y reparado frente al modelo de origen.
-- Generación de texto conversacional en entornos controlados: para prototipos de chat de baja exigencia donde el equipo pueda tolerar y medir tasas de alucinación antes de cualquier uso externo.
-- Fine-tuning posterior: con 2,2B parámetros y pesos safetensors, es viable ajustarlo en una GPU de 24 GB con técnicas de parametrización eficiente (LoRA/QLoRA), siempre que se valide primero la calidad del checkpoint base.
-- Docencia y formación: como ejemplo práctico de las advertencias que debe acompañar a un checkpoint no validado (estado `needs_quality_review`, pérdida held-out limitada a 2.040 tokens).
+- Asistente de triaje en operaciones de seguridad: el modelo puede redactar respuestas estructuradas ante observaciones locales (listeners, escaneos de firmas) siguiendo una politica de solo lectura y reportando incertidumbre y limites de cobertura, tal como se refleja en las muestras de entrenamiento.
+- Generacion de planes de remediacion: ante un hallazgo de seguridad, el modelo produce un plan con pasos autorizados y advertencias sobre acciones que requieren autorizacion separada.
+- Explicacion de resultados de herramientas: integrado en un pipeline que pasa la salida de un escaner (por ejemplo, inventario de puertos) como contenido no confiable y pide al modelo una explicacion en lenguaje natural.
+- Chatbot interno de politicas de seguridad: responde consultas sobre que acciones estan permitidas en un entorno corporativo, con contexto de 2.048 tokens suficiente para politicas breves.
+- Prototipado en local: con 1,15 GB en Q4_K_M puede ejecutarse en un portatil sin GPU dedicada para demos de agentes de seguridad.
+- Evaluacion comparativa de ajustes LoRA: la model card incluye `compare_models.py` y `test-and-compare.html` para contrastar el modelo ajustado con el checkpoint original y otros modelos locales compatibles con OpenAI.
+- Filtrado y clasificacion de alertas: el modelo puede etiquetar observaciones por categoria (`local_scans`, `listener-inventory`, `signature-scan`) y proponer el siguiente paso dentro de un flujo automatizado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo es la pérdida held-out sobre 2.040 tokens: 6,1396 antes del healing y 2,6628 después.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card incluye ejemplos antes/despues sobre prompts de entrenamiento, pero el propio autor indica explicitamente que no constituyen un benchmark.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp16/bf16: aproximadamente 4,5 GB solo para pesos (2,245.681.664 parámetros × 2 bytes), más overhead de activaciones y caché KV.
-- VRAM estimada en cuantización de 8 bits: en torno a 2,3 GB para pesos; en 4 bits, en torno a 1,2 GB. Estas cuantizaciones no están publicadas por el autor y requerirían conversión propia.
-- GPU recomendadas: cualquier GPU con al menos 8 GB de VRAM para fp16 con contexto moderado; A100, H100 o L40S para servir con concurrencia. Cabe en GPUs de consumo como RTX 3060 12 GB, RTX 4070, RTX 4080 y RTX 4090.
-- Opciones de despliegue: `transformers` (librería declarada), Text Generation Inference (tag `text-generation-inference`) y endpoints compatibles. llama.cpp u Ollama requerirían convertir los pesos a GGUF, conversión no documentada por el autor.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para pesos: 4,20 GB en FP16/BF16, 2,10 GB en Q8_0 y 1,15 GB en Q4_K_M, mas overhead de contexto y runtime (contexto maximo de 2.048 tokens).
+- GPU recomendadas: cualquier GPU con al menos 6 GB de VRAM para FP16 (RTX 3060, RTX 4060, RTX 4090, A10, L4). En cuantizacion 4-bit cabe en GPUs de 4 GB o incluso en CPU.
+- Cabe en GPU de consumo: si, en RTX 3060/4060/4090 y en portatiles con GPU integrada de 8 GB o mas en cuantizacion 4-bit.
+- Opciones de despliegue: transformers (libreria declarada), text-generation-inference (tag `text-generation-inference`), endpoints compatibles (tag `endpoints_compatible`). No se documenta soporte explicito de vLLM, llama.cpp u Ollama, aunque el formato safetensors permite conversion a GGUF.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Estado / benchmarks |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| Lexi 2.3B (Reallexi LLC) | 2,25B | no disponible | no disponible (all rights reserved) | `needs_quality_review`; sin benchmarks |
-| Qwen2.5-1.5B (Alibaba) | 1,54B | 32.768 tokens (versión base) | Apache 2.0 | Benchmarks publicados por el autor |
-| Gemma 2 2B (Google) | 2,6B | 8.192 tokens | Gemma Terms of Use | Benchmarks publicados por el autor |
-| SmolLM2-1.7B (Hugging Face) | 1,7B | 8.192 tokens | Apache 2.0 | Benchmarks publicados por el autor |
+| Lexi 2.252B | 2,25B | 2.048 | other (heredada) | Hugging Face, 284 descargas |
+| Qwen2.5-1.5B-Instruct | 1,5B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado |
+| Qwen2.5-3B-Instruct | 3B | 32.768 | Apache 2.0 | Hugging Face, ampliamente usado |
+| Llama 3.2 3B Instruct | 3B | 128.000 | Llama 3.2 Community License | Hugging Face / Meta |
 
-La comparación se limita a parámetros, contexto y licencia, porque Lexi 2.3B no publica resultados de evaluación que permitan contrastar rendimiento. Los datos de los modelos alternativos provienen de sus respectivas model cards públicas y no de la información proporcionada para este modelo.
+No se dispone de datos de benchmarks que permitan comparar el rendimiento de Lexi 2.252B con estas alternativas. La comparativa se limita a parametros, contexto y licencia. Frente a Qwen2.5-1.5B/3B y Llama 3.2 3B, Lexi 2.252B ofrece un contexto mucho menor (2.048 frente a 32.768 o 128.000) y una licencia menos clara, a cambio de un ajuste especifico en tareas de agente de ciberseguridad.
 
 ## Limitaciones y advertencias
 
-- Calidad no certificada: el autor declara el estado `trained_needs_quality_review` y advierte de que la expansión y la recarga correcta no certifican la calidad del modelo.
-- Evidencia de evaluación mínima: la pérdida held-out se calcula sobre solo 2.040 tokens, una muestra demasiado pequeña para inferir comportamiento general.
-- Licencia ambigua: no hay licencia SPDX declarada; la model card indica "All rights reserved" de Reallexi LLC, lo que impide asumir uso comercial sin autorización expresa.
-- Linaje y licencias upstream: los modelos y datasets de origen conservan sus propios términos, y el autor remite a `model_surgery.json` para verificarlos; es responsabilidad del usuario comprobarlos antes de redistribuir.
-- Idiomas no declarados: no se puede garantizar un rendimiento aceptable en castellano ni en ningún otro idioma.
-- Contexto no documentado: se desconoce la longitud máxima de contexto, lo que impide planificar cargas con ventanas largas.
-- Riesgo de alucinación: sin benchmarks ni evaluación de calidad, debe asumirse un riesgo elevado y no verificable.
-- Sesgos: no documentados; al no conocerse la composición del dataset, no es posible evaluar sesgos de género, idioma o dominio.
-- Adopción nula: cero descargas en el momento de la consulta, sin comunidad que haya reportado resultados independientes.
-- No apto para producción sin evaluación previa sobre tareas representativas y conjuntos held-out propios.
+- Ventana de contexto de solo 2.048 tokens: insuficiente para documentos largos, historiales extensos o politicas de seguridad detalladas.
+- Licencia "other" que hereda los terminos del modelo base y del dataset de entrenamiento; es necesario revisar ambos antes de cualquier uso comercial o redistribucion. El dataset de entrenamiento no esta publicado como recurso verificable.
+- El modelo se ha entrenado con 35.000 muestras de 72.000 (fase 10 de 81), por lo que el ajuste puede estar incompleto.
+- Riesgo de alucinacion en dominios tecnicos de seguridad: al ser un modelo pequeno y de dominio estrecho, puede inventar comandos, rutas o hallazgos.
+- Sesgos conocidos: no disponibles; no se documenta evaluacion de sesgos.
+- Idiomas soportados: no disponibles; las muestras de entrenamiento estan en ingles, por lo que el rendimiento en castellano es incierto.
+- No se documenta soporte de tool calling nativo ni integracion con frameworks de agentes; las referencias a herramientas son texto en el prompt de sistema.
+- Los ejemplos antes/despues de la model card muestran salidas muy similares entre modelo base y ajustado, lo que sugiere un cambio limitado en el comportamiento.
+- El repositorio ocupa 13,5 GB frente a los 4,18 GB de pesos declarados, lo que indica artefactos adicionales (curvas, muestras, scripts) que conviene revisar antes de descargar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/Reallexi-llc/lexi-2.3b
-- Plataforma de entrenamiento Reallexi AI Model Builder: https://llm.reallexi.io
-- Fichero de linaje y verificación: `model_surgery.json` en el repositorio de Hugging Face (https://huggingface.co/Reallexi-llc/lexi-2.3b/blob/main/model_surgery.json)
+- Modelo base: https://huggingface.co/Reallexi-llc/lexi-2.3b
+- Plataforma del autor: https://llm.reallexi.io
+- Ficha del modelo en Hugging Face: https://huggingface.co/Reallexi-llc/lexi-2.3b (ID `Reallexi-llc/lexi-2.3b`; la model card referencia el nombre "Lexi 2.252B")
+- Artefactos citados en la model card (no enlazados como URL): `SAMPLES.md`, `samples.json`, `training_curve.png`, `test-and-compare.html`, `compare_models.py`

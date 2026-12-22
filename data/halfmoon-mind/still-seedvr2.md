@@ -2,93 +2,102 @@
 
 ## Resumen
 
-Still-seedvr2 es una conversión a Core ML de SeedVR2-3B, un diffusion transformer (DiT) de un solo paso para restauración de vídeo e imagen desarrollado por ByteDance Seed. El modelo original sintetiza detalle en fotogramas degradados mediante un proceso de difusión adversarial de un único paso, y esta versión lo empaqueta como ML Programs ejecutables en iOS 18 y macOS sobre Apple Silicon, con pesos del DiT cuantizados a 4 bits en bloques de 32 y el VAE en FP16. El repositorio lo publica el usuario halfmoon-mind como parte de la app iOS *Still (한컷)*, donde se descarga bajo demanda desde un menú de desarrollador.
+still-seedvr2 es una conversión a Core ML del modelo SeedVR2-3B de ByteDance-Seed, un diffusion transformer de un solo paso para restauración de vídeo e imagen. El modelo original se publicó junto al artículo SeedVR2: One-Step Video Restoration via Diffusion Adversarial Post-Training (arXiv:2506.05301). halfmoon-mind ha adaptado los pesos a paquetes ML Program ejecutables en iOS 18+ y macOS, cuantizando el DiT a 4 bits y fijando la resolución de salida a un único fotograma de 512 × 512 píxeles.
 
-La relevancia de esta ficha es doble. Por un lado, demuestra que un modelo de restauración de 3.000 millones de parámetros puede ejecutarse en un iPhone 14 Pro (A16) en unos 8,7 segundos por fotograma de 512 × 512, con un pico de memoria de 0,6 GiB para una captura de cuatro teselas. Por otro, expone con detalle los compromisos técnicos de la conversión: reescritura de la atención como productos matriciales, precomputación de constantes del paso de difusión, división del DiT en siete trozos y sustitución de los upsamplers del decodificador por convoluciones transpuestas equivalentes para evitar operaciones en CPU.
-
-No es un modelo de propósito general ni un LLM: es un componente de superresolución y restauración de imagen fija, con una interfaz estricta de una sola resolución de salida (512 × 512) y sin soporte de texto, audio ni tool calling. La licencia Apache 2.0 del modelo base se mantiene, y el autor documenta explícitamente las modificaciones conforme a la sección 4(b) de dicha licencia.
+La relevancia de esta conversión es que traslada un modelo de restauración de aproximadamente 3.000 millones de parámetros a dispositivos Apple, incluyendo iPhone 14 Pro (A16) y posteriores, con un pico de memoria de unos 0,6 GiB en GPU. La app Still (한컷) lo descarga bajo demanda y lo aplica fotograma a fotograma. El modelo sintetiza detalle: el detalle restaurado es una predicción, no evidencia del detalle capturado originalmente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion transformer (DiT) de un solo paso con VAE encoder/decoder; conversión a Core ML ML Program |
-| Parametros totales | 3B (modelo base SeedVR2-3B); desglose por componente no disponible |
+| Arquitectura | Diffusion transformer (DiT) con VAE encoder/decoder; conversión Core ML ML Program |
+| Parametros totales | ~3B (modelo base SeedVR2-3B); pesos cuantizados a 4 bits en el DiT |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no aplica; entrada fija de 512 × 512 px (latente [4096, 16]) |
-| Tipos de cuantizacion | DiT: 4 bits lineal en bloques de 32 pesos; VAE: FP16; entradas/salidas: float16 |
-| Idiomas soportados | no disponible (modelo de imagen, sin entrada de texto) |
+| Longitud de contexto | no aplica (image-to-image, fotograma fijo 512 × 512) |
+| Tipos de cuantizacion | 4-bit linear con bloques de 32 pesos (GPU DiT); 4-bit grouped palette con grupo 16 y bloques 0 y 31 en FP16 (ANE DiT); FP16 en encoder y decoder |
+| Idiomas soportados | no disponible (modelo de imagen) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | Core ML `.mlpackage` (ML Program, iOS 18+); `manifest.json` con SHA-256; repo de 2,8 GB |
-| Modelo base | ByteDance-Seed/SeedVR2-3B |
+| Formato de pesos | Core ML ML Program (.mlpackage); pesos originales en safetensors |
+| Tamano del repo | 4,9 GB |
+| Resolucion de salida | 512 × 512 (fotograma único) |
+| Libreria | coreml |
 | Pipeline | image-to-image |
-| Hardware objetivo | Apple Neural Engine y GPU (A16, A18, M4 y posteriores) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es SeedVR2, un diffusion transformer de un solo paso entrenado con post-entrenamiento adversarial para restauración de vídeo, descrito en el paper arXiv:2506.05301. La inferencia se organiza en tres etapas: un encoder VAE que comprime el fotograma de baja calidad (previamente escalado por interpolación bilineal a 512 × 512) en un latente de forma [4096, 16]; un DiT de 32 bloques que aplica un único paso de Euler (x0 = ruido − v); y un decoder VAE que reconstruye la imagen. En esta conversión, los índices de ventana y las posiciones rotatorias se fijan como constantes para esa resolución, y se precomputan el embedding de timestep para t = 1000, el embedding de condicionamiento textual positivo (pos_emb.pt tras txt_in) y el ruido con semilla 42.
+El modelo subyacente, SeedVR2-3B, es un diffusion transformer de un solo paso entrenado con post-entrenamiento adversario (diffusion adversarial post-training) para restauración de vídeo. La conversión a Core ML separa el pipeline en tres componentes: un VAE encoder que convierte el fotograma de baja calidad en un latente de forma [4096, 16]; un DiT de 32 bloques que aplica un único paso Euler (x0 = noise − v) sobre ese latente; y un VAE decoder que reconstruye la imagen a 512 × 512. Los índices de ventana y las posiciones rotatorias se fijan como constantes para ese tamaño.
 
-La conversión introduce varias modificaciones numéricas relevantes. RMSNorm divide cada token por su magnitud máxima antes de elevar al cuadrado, porque el flujo de texto alcanza 28.640 y x² desborda FP16. La modulación de timestep se emite como broadcast en lugar de repetirse por token, y la atención se reescribe como productos matriciales más softmax; en FP32, los trozos resultantes igualan el forward original con una diferencia máxima de 0. El DiT se divide en siete chunks (bloques 0–2, 3–5, 6–8, 9–14, 15–20, 21–26 y 27–31), y el último aplica el paso de Euler. Los tres upsamplers del decoder se reformulan como convoluciones transpuestas 2 × 2 con stride 2 que incorporan los pesos de la convolución 1 × 1 original, evitando que Core ML genere reshapes de hasta 16.777.216 dimensiones que se ejecutaban en CPU entre segmentos del Neural Engine. La cuantización a 4 bits se realizó con coremltools 9.0; en un fotograma de prueba, la imagen decodificada queda a 34,5 dB de la del modelo FP32, y la salida en iPhone 14 Pro a 56 dB de la del Mac.
+El DiT se divide en 7 chunks para GPU (SeedVR2DiT0…6) y 10 chunks más pequeños para Neural Engine (SeedVR2DiTANE0…9). Se precalculan y almacenan algunos términos fijos del paso único: el timestep embedding para t = 1000, el embedding de condicionamiento de texto tras txt_in y el ruido con semilla 42. El encoder y el decoder usan convoluciones 3D causales plegadas a 2D, lo que reduce su tamaño y el coste de compilación e inferencia en Neural Engine en torno a 3–5×. La atención se reescribe como productos matriciales con softmax y RMSNorm divide cada token por su magnitud máxima antes de elevar al cuadrado, para evitar desbordamiento en FP16. En FP32 estas modificaciones igualan la pasada original con diferencia máxima 0.
 
 ## Capacidades
 
-- Restauración y superresolución de imagen fija: sintetiza detalle en fotogramas degradados y devuelve una salida de 512 × 512 px.
-- Procesamiento por teselas: la app divide áreas mayores en teselas de 512 px con solapamiento de 64 px y costura cruzada de 32 px en el centro del solapamiento.
-- Restauración de vídeo en el modelo original (un paso por fotograma); esta conversión está fijada a un único fotograma de 512 × 512.
-- Ejecución en dispositivo: encoder y decoder en el Neural Engine, DiT en la GPU, sin dependencia de servidores.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, texto, audio ni diálogo multilingüe.
-- No acepta prompts de texto en tiempo de inferencia: el condicionamiento textual está precomputado y fijado en los pesos.
+- Restauración y superresolución de imagen a partir de un fotograma de baja calidad, con salida fija de 512 × 512.
+- Síntesis de detalle mediante un único paso de difusión (one-step restoration).
+- Procesamiento por teselas para imágenes mayores: la app corta en teselas de 512 px con solapamiento de 64 px y cruce en una costura de 32 px.
+- Ejecución en dispositivo (on-device) en iOS 18+ y macOS sobre GPU o Neural Engine, sin dependencia de servidor.
+- Selección de variante según hardware: GPU DiT en A16/A17, ANE DiT en A18+ y M4+.
+- No soporta tool calling, agentes, razonamiento multilingüe ni capacidades de texto; es exclusivamente image-to-image.
 
 ## Casos de uso
 
-- Restauración de fotos antiguas o de baja resolución en iOS: la app *Still* descarga el paquete bajo demanda y restaura capturas teselando la imagen; encaja por su ejecución local y su pico de 0,6 GiB en cuatro teselas.
-- Mejora de fotogramas extraídos de vídeo: al ser una conversión de un modelo de restauración de vídeo, cada fotograma puede procesarse de forma independiente para recuperar detalle en grabaciones comprimidas.
-- Preprocesado para pipelines de visión por computador: aumentar la calidad aparente de imágenes antes de tareas de detección o segmentación, asumiendo que el detalle añadido es una predicción y no evidencia capturada.
-- Prototipado de restauración en macOS sobre Apple Silicon: los ML Programs se ejecutan también en el Neural Engine de un M4, con 0,12 s por fotograma en el encoder tras la primera compilación, lo que permite iterar sin GPU dedicada.
-- Aplicaciones de archivo y patrimonio digital: recuperación de material escaneado o digitalizado a baja resolución, con la advertencia de que el resultado no debe tratarse como prueba documental del detalle original.
-- Investigación sobre cuantización extrema en dispositivos: el repositorio documenta el impacto de 4 bits en bloques de 32 (34,5 dB frente a FP32), útil como referencia para estudiar la viabilidad de DiT de 3B en móvil.
-- Demos educativas de difusión de un solo paso: la separación en siete chunks y la precomputación de constantes facilitan explicar el coste real de un paso de difusión en hardware móvil.
+- Mejora de fotografías en apps móviles: la app Still descarga el modelo bajo demanda y restaura capturas de baja resolución en 512 × 512 en unos 5 s por fotograma en iPhone 14 Pro (GPU) o unos 2,3 s en iPhone 16 Pro (ANE).
+- Restauración de fotogramas de vídeo antiguo o comprimido: al operar fotograma a fotograma con un paso único, permite procesar secuencias sin el coste de un muestreo iterativo.
+- Digitalización de documentos y fotos escaneadas: el pipeline de teselas con solapamiento de 64 px permite recomponer imágenes mayores manteniendo coherencia en las costuras.
+- Herramientas de edición fotográfica on-device: al ejecutarse íntegramente en Neural Engine o GPU local, evita subir imágenes privadas a la nube.
+- Investigación en restauración de imagen: los paquetes Core ML permiten reproducir el forward pass del modelo original (diferencia máxima 0 en FP32) en entornos Apple.
+- Prototipado de pipelines de superresolución en iOS: la interfaz de tensores float16 documentada ([1,3,512,512] → [4096,16] → [1024,2560]/[58,2560] → [1,3,512,512]) facilita integrar el modelo en apps Swift.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor únicamente reporta métricas de latencia y memoria en dispositivo:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card sí reporta métricas de rendimiento en dispositivo y fidelidad de la cuantización:
 
-| Medicion (iPhone 14 Pro, A16, iOS 18.4, segunda ejecucion) | Carga | Ejecucion por fotograma |
-|---|---:|---:|
-| Encoder (Neural Engine) | 0,3 s | 1,7 s |
-| DiT, siete chunks (GPU) | 2,8 s | 5,0 s |
-| Decoder (Neural Engine) | 0,1 s | 2,0 s |
+| Metrica | Valor |
+|---|---|
+| Encoder (Neural Engine, 2D-folded) | carga 0,1 s; ejecución 0,2 s por fotograma |
+| DiT, 7 chunks (A16 GPU) | carga 2,8 s; ejecución 5,0 s por fotograma |
+| DiT, 10 chunks (A18+ / M4+ ANE) | carga ~2,7 s; ejecución ~2,3 s por fotograma |
+| Decoder (Neural Engine, 2D-folded) | carga 0,05 s; ejecución 0,37 s por fotograma |
+| Pico de memoria (A16 GPU, captura de cuatro teselas) | ~0,6 GiB para toda la app |
+| Pico de memoria (decoder plegado) | 151 MiB (vs 290 MiB del decoder 3D-conv y 1,7 GiB del original) |
+| Pico de memoria por chunk ANE DiT | ~20–110 MiB, sin uso de GPU |
+| Fidelidad de cuantización GPU DiT (4-bit) | 34,5 dB respecto a la salida del modelo FP32 en un fotograma de prueba |
+| Diferencia en FP32 frente a la pasada original | 0 (máxima diferencia) |
 
-- Memoria: una captura de cuatro teselas alcanzó un pico de 0,6 GiB para toda la app; la revisión anterior del decoder retenía 1,4 GB y elevaba el pico a 1,8 GiB.
-- Fidelidad numérica: 34,5 dB entre la salida decodificada cuantizada a 4 bits y la del modelo FP32 en un fotograma de prueba; 56 dB entre la salida del iPhone 14 Pro y la del Mac.
-- Encoder en Apple Silicon más reciente: 0,07 s de carga tras la primera compilación y 0,12 s por fotograma en un M4; no medido en iPhone 14 Pro con la revisión actual.
+## Requisitos de hardware
+
+- Inferencia en dispositivo Apple con iOS 18+ o macOS; no se documenta despliegue en GPU NVIDIA.
+- GPU DiT (SeedVR2DiT0…6): recomendado en A16/A17; pico de memoria ~0,6 GiB para la app completa con captura de cuatro teselas.
+- ANE DiT (SeedVR2DiTANE0…9): requiere A18+ o M4+; cada chunk cabe en el presupuesto del compilador de Neural Engine (≤ 269 MB, ≤ 4 bloques) con un pico de ~20–110 MiB por chunk.
+- Encoder y decoder en Neural Engine: 66 MB y 108 MB respectivamente en FP16 plegado a 2D.
+- No cabe en GPU de consumo tipo RTX 4090 mediante esta conversión: los paquetes son ML Program y no hay formato GGUF ni safetensors listos para llama.cpp, vLLM u Ollama en este repositorio.
+- Opciones de despliegue: Core ML en apps iOS/macOS; el modelo base SeedVR2-3B puede ejecutarse en PyTorch en hardware con GPU, pero sus requisitos no se detallan en la información disponible.
+- Latencia: 5,0 s por fotograma en iPhone 14 Pro (GPU) y ~2,3 s en iPhone 16 Pro / Mac M4 (ANE), en carga en caliente con un modelo residente a la vez.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Enfoque | Resolucion de salida | Licencia | Ejecucion en dispositivo |
-|---|---|---|---|---|---|
-| still-seedvr2 (esta ficha) | 3B (DiT cuantizado a 4 bits) | Difusion de un paso, Core ML | 512 × 512 fija | Apache 2.0 | Si (A16, A18, M4) |
-| ByteDance-Seed/SeedVR2-3B | 3B | Difusion de un paso, PyTorch | no disponible | Apache 2.0 | No (requiere GPU) |
-| numz/SeedVR2_comfyUI | 3B (repackaging FP16) | Difusion de un paso, ComfyUI | no disponible | Apache 2.0 | No (GPU de escritorio) |
+| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| still-seedvr2 (esta ficha) | ~3B (DiT 4-bit) | fotograma fijo 512 × 512 | Apache 2.0 | Core ML en HF |
+| ByteDance-Seed/SeedVR2-3B | ~3B | vídeo e imagen, resolución variable | Apache 2.0 | PyTorch en HF |
+| numz/SeedVR2_comfyUI | ~3B (FP16) | imagen, integración ComfyUI | Apache 2.0 | safetensors en HF |
 
-No se dispone de datos de benchmarks que permitan comparar la calidad de restauración frente a alternativas de la misma categoría; la comparativa se limita a parametros, formato y plataforma de ejecución.
+La comparativa se limita al linaje del propio modelo: no se dispone de datos de benchmarks frente a alternativas de superresolución como Real-ESRGAN o SwinIR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El detalle restaurado es una predicción, no evidencia del detalle capturado; no debe usarse como prueba forense o documental del contenido original.
-- Resolución de salida fija de 512 × 512 px; las imágenes mayores requieren teselado con solapamiento de 64 px y costura de 32 px, lo que puede introducir artefactos en las uniones.
-- El condicionamiento textual está precomputado y fijado; no es posible guiar la restauración con prompts en tiempo de inferencia.
-- El DiT debe ejecutarse en GPU (`.cpuAndGPU`): el Neural Engine del A16 con iOS 18 calcula incorrectamente estos pesos comprimidos. FP16 y el VAE sí funcionan en el Neural Engine.
-- El encoder de la revisión anterior no compilaba para el Neural Engine de un M4 ni de un A18 (`ANECCompile() FAILED`); la revisión actual corrige el problema, pero no se ha medido en iPhone 14 Pro.
-- La cuantización a 4 bits introduce una diferencia de 34,5 dB respecto a FP32; en aplicaciones sensibles a la fidelidad radiométrica conviene validar la salida.
-- No hay información sobre sesgos del modelo base ni sobre su comportamiento en dominios distintos al fotográfico.
-- La licencia Apache 2.0 permite uso comercial, pero el autor documenta las modificaciones conforme a la sección 4(b); deben conservarse los avisos correspondientes.
-- El repositorio tiene 188 descargas y 0 likes, lo que indica una validación comunitaria muy limitada.
+- El detalle restaurado es una predicción del modelo, no evidencia del detalle capturado; puede introducir artefactos o rasgos inexistentes.
+- Resolución de salida fija a 512 × 512; imágenes mayores requieren teselado con solapamiento de 64 px y costura de 32 px, lo que puede generar discontinuidades.
+- La cuantización 4-bit del DiT introduce una pérdida de fidelidad de 34,5 dB respecto al modelo FP32 en el fotograma de prueba.
+- En A16/A17 el Neural Engine de iOS 18 calcula mal los pesos comprimidos sub-byte, por lo que esos dispositivos deben usar la variante GPU.
+- El modelo no procesa texto ni idiomas; no es adecuado para tareas de lenguaje.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la conversión declara modificaciones bajo la sección 4(b) y depende de los pesos originales de ByteDance-Seed.
+- El ruido está fijado a la semilla 42 y el condicionamiento de texto al prompt positivo publicado; no hay control de prompt en esta conversión.
+- El decoder se usa antes del clamp y la corrección de color de la CLI; la app toma color y luz de la entrada por debajo de ~16 px, lo que puede alterar el resultado si se integra fuera de esa app.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/halfmoon-mind/still-seedvr2
+- Hugging Face: https://huggingface.co/halfmoon-mind/still-seedvr2
 - Modelo base: https://huggingface.co/ByteDance-Seed/SeedVR2-3B
-- Paper SeedVR2: https://arxiv.org/abs/2506.05301
-- Codigo oficial: https://github.com/ByteDance-Seed/SeedVR
-- Repackaging FP16 de referencia: https://huggingface.co/numz/SeedVR2_comfyUI (revision `09ced71023636e9bc8cdf9cdecfb2625d1e691e8`)
+- Artículo: https://arxiv.org/abs/2506.05301
+- Código: https://github.com/ByteDance-Seed/SeedVR
+- Repackaging FP16 de referencia: https://huggingface.co/numz/SeedVR2_comfyUI

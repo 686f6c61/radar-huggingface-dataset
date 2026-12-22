@@ -2,100 +2,96 @@
 
 ## Resumen
 
-Carangas-0.8B-GGUF es la distribución cuantizada en formato GGUF del modelo Carangas-0.8B, desarrollado por Carangueijo Labs. Se trata de un modelo denso de 752 millones de parámetros (aproximadamente 0,75B) orientado a portugués de Brasil e inglés, pensado para despliegue en dispositivos móviles, entornos edge y máquinas con recursos limitados. Deriva del modelo base Qwen/Qwen3.5-0.8B y se ha refinado mediante destilación de logits desde un modelo profesor denso de mayor tamaño (Qwen/Qwen3.8-27B).
+Carangas-0.8B-GGUF es la distribución en formato GGUF del modelo Carangas-0.8B, desarrollado por Carangueijo Labs. Se trata de un modelo denso de 752 millones de parámetros (0,75B) obtenido por destilación de logits desde un modelo profesor de 27B (Qwen/Qwen3.8-27B) sobre el modelo base Qwen/Qwen3.5-0.8B. Su objetivo es ofrecer un modelo ultra-ligero para CPU, dispositivos edge y máquinas modestas, con especial énfasis en portugués de Brasil y en tareas de código, razonamiento y tool calling.
 
-La relevancia del modelo radica en su relación entre tamaño y rendimiento en tareas en portugués: según la model card, alcanza un 52,30% en el benchmark ENEM (frente al 40,71% del modelo base, una mejora de 11,59 puntos porcentuales), un 45,07% en BLUEX y un 37,20% en HumanEval pass@1. Todo ello con un peso de apenas 535 MB en cuantización Q4_K_M, lo que permite ejecutarlo en CPU o en GPU de consumo muy modestas.
+El modelo se distribuye bajo licencia Apache-2.0 y está pensado para ejecutarse localmente con llama.cpp, Ollama o LM Studio. Según la model card, alcanza 52,30% en ENEM, 45,07% en BLUEX y 37,20% en HumanEval, con una media de 39,89% frente al 34,14% del modelo base Qwen3.5-0.8B. El repositorio ocupa 1,3 GB e incluye dos cuantizaciones GGUF: q8_0 (812 MB, recomendada) y Q4_K_M (535 MB, ultracompacta).
 
-El repositorio incluye dos archivos GGUF (Q4_K_M y q8_0) y está publicado bajo licencia Apache-2.0, lo que facilita su uso comercial y su integración en herramientas como llama.cpp, Ollama o LM Studio.
+Su relevancia actual radica en la combinación de tamaño sub-1B, licencia permisiva y soporte declarado para portugués de Brasil e inglés, lo que lo hace apto para despliegues en entornos sin GPU dedicada donde se prioriza la latencia y el consumo de memoria sobre el rendimiento máximo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer denso (derivado de Qwen/Qwen3.5-0.8B) |
-| Parametros totales | 752.393.024 (aproximadamente 0,75B) |
+| Parametros totales | 752.393.024 (0,75B) |
 | Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M (535 MB) y q8_0 (812 MB) |
-| Idiomas soportados | Portugues (pt-BR) e ingles (en) |
+| Tipos de cuantizacion | q8_0 (812 MB) y Q4_K_M (535 MB) |
+| Idiomas soportados | Portugues (pt, pt-BR) e ingles (en) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura transformer densa heredada de Qwen/Qwen3.5-0.8B, con 752 millones de parámetros. El proceso de entrenamiento se basa en destilación de logits por buckets (Per-Bucket Top-64 Logit Distillation) desde el modelo profesor denso Qwen/Qwen3.8-27B, con valores reportados de 0,70 de divergencia KL en código y razonamiento y 0,65 de entropía cruzada en portugués de Brasil.
+Carangas-0.8B es un modelo transformer denso de 752 millones de parámetros construido sobre Qwen/Qwen3.5-0.8B. El entrenamiento se realizó mediante destilación de logits Per-Bucket Top-64 desde el modelo profesor Qwen/Qwen3.8-27B. La model card indica que se eligió el checkpoint solo-KD (sin DPO/RPO) tras comprobar mediante ablación que aplicar DPO/RPO en un modelo de 0,8B degrada el conocimiento general.
 
-El corpus de entrenamiento, denominado Super-Corpus v3, contiene 44.531 ejemplos curados con la siguiente composición: 41,5% portugués de Brasil y cultura brasileña, 34,1% código, 16,1% razonamiento y matemáticas, y 8,2% tool calling. La model card indica que no se empleó destilación de modelos cerrados y que todos los datos y profesores son de pesos abiertos bajo Apache-2.0. También se menciona una política anti-sobrerrechazo (anti-over-refusal) y la ausencia de clichés y guiones largos en los datos generados.
+El corpus de entrenamiento declarado es el Super-Corpus v3, con 44.531 ejemplos curados y la siguiente composición: 41,5% portugués de Brasil y cultura brasileña, 34,1% código, 16,1% razonamiento y matemáticas, y 8,2% tool calling. La model card afirma que no se empleó destilación de modelos cerrados y que todos los datos y profesores son de pesos abiertos bajo Apache-2.0. El modelo se entrenó con `enable_thinking=False`, es decir, orientado a respuestas directas y rápidas para uso local.
 
 ## Capacidades
 
 - Generación de texto conversacional en portugués de Brasil e inglés.
-- Razonamiento y resolución de problemas matemáticos de nivel escolar (evaluado en ENEM y BLUEX).
-- Generación de código (evaluado en HumanEval con 37,20% pass@1).
-- Soporte de tool calling y function calling, según la composición del corpus de entrenamiento (8,2% de ejemplos dedicados).
+- Razonamiento y conocimiento general orientado a pruebas brasileñas (ENEM, BLUEX).
+- Generación de código, con 37,20% de pass@1 en HumanEval.
+- Soporte de tool calling y function calling, según la model card.
+- Capacidad de agentes multi-turno (la model card reporta 7/8 en una suite de 8 sondas para la variante 4B de la familia; no se reporta resultado específico para 0.8B).
+- Modo de razonamiento desactivado por defecto; activar el modo de razonamiento largo puede producir bloques de etiquetas think vacíos.
 - Capacidad multilingüe limitada a portugués e inglés.
-- Modo conversacional (etiqueta `conversational` en los metadatos del Hub).
-- Compatibilidad con endpoints de inferencia (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de visión, audio ni modo de razonamiento extendido (thinking).
+- Sin capacidades de visión, audio ni multimodalidad declaradas.
 
 ## Casos de uso
 
-- Asistente conversacional en portugués de Brasil para aplicaciones móviles: con 535 MB en Q4_K_M, el modelo cabe en un teléfono de gama media y puede gestionar diálogos multi-turno sin conexión a la nube.
-- Generación de código en entornos con recursos limitados: su 37,20% en HumanEval lo hace adecuado para autocompletado y sugerencias en IDE ligeros o en entornos de desarrollo embebidos.
-- Tutoría educativa en portugués: el rendimiento en ENEM (52,30%) y BLUEX (45,07%) permite usarlo como apoyo en preguntas de bachillerato y preparación de exámenes brasileños.
-- Automatización de tool calling en agentes ligeros: el 8,2% de ejemplos de tool calling en el corpus le permite invocar funciones en flujos simples de automatización.
-- Procesamiento de texto en edge computing: despliegue en Raspberry Pi, mini-PC o dispositivos IoT para tareas de clasificación, resumen o extracción de información en portugués.
-- Prototipado rápido de aplicaciones conversacionales: gracias a su licencia Apache-2.0 y a la compatibilidad con llama.cpp y Ollama, se puede integrar en prototipos sin coste de licencia.
-- Filtrado y moderación de contenido en portugués: la política anti-sobrerrechazo documentada lo hace apto para tareas de clasificación y respuesta directa en entornos de moderación.
+- Atención al cliente en portugués de Brasil: el modelo puede gestionar conversaciones multi-turno en pt-BR con un consumo de memoria de 535-812 MB, adecuado para despliegues en servidores sin GPU o en dispositivos edge.
+- Generación de código asistida en entornos locales: con 37,20% en HumanEval y soporte de tool calling, puede integrarse en flujos de autocompletado o generación de fragmentos en IDE sobre CPU.
+- Clasificación y extracción de información en portugués: tareas de etiquetado, resumen y extracción estructurada con baja latencia en máquinas modestas.
+- Prototipado rápido de agentes: la familia Carangas declara soporte de tool calling multi-turno; la variante 0.8B permite validar flujos agénticos sin coste de GPU.
+- Educación y práctica de portugués: generación de explicaciones y ejercicios en pt-BR, aprovechando el entrenamiento sobre datos de ENEM y BLUEX.
+- Procesamiento en edge y dispositivos embebidos: con Q4_K_M (535 MB) puede ejecutarse en Raspberry Pi o portátiles sin GPU mediante llama.cpp.
+- Evaluación comparativa de técnicas de destilación: como referencia reproducible de destilación de logits en modelos sub-1B con licencia Apache-2.0.
 
 ## Benchmarks y rendimiento
 
-| Modelo | Parametros | ENEM (1.432) | BLUEX (812) | MMLU-Pro (500) | HumanEval pass@1 (164) | Media |
-|---|---:|---:|---:|---:|---:|---:|
-| Carangas-4B | 4,2B denso | 76,68% | 67,00% | 48,60% | 76,83% (126/164) | 67,28% |
-| Carangas-26B | 26,4B MoE (5,4B act) | 67,18% | 65,64% | 55,00% | 78,05% (128/164) | 66,47% |
-| maritaca-ai/S5-nano | 4,2B denso | 79,50% | 69,50% | 45,80% | 65,80% (108/164) | 65,15% |
-| Polygl0t/Tucano3-4B-Instruct | 4B denso | 74,49% | 65,39% | 29,60% | 49,39% (81/164) | 54,72% |
-| Carangas-0.8B | 0,75B denso | 52,30% | 45,07% | 25,00% | 37,20% (61/164) | 39,89% |
-| Qwen/Qwen3.5-0.8B (base) | 0,75B denso | 40,71% | 36,33% | 26,60% | 32,93% (54/164) | 34,14% |
-| Polygl0t/Tucano3-0.5B-Instruct | 0,5B denso | 52,34% | 40,91% | 15,80% | 14,02% (23/164) | 30,77% |
+Datos tomados de la model card (evaluación en modo instruct, `enable_thinking=False`, splits completos, decodificación greedy en HumanEval):
 
-Los datos proceden de la model card del autor, en modo `instruct` y con los splits completos de cada benchmark.
+| Modelo | Params | ENEM Full (1.431) | BLUEX Full (809) | MMLU-Pro (500) | HumanEval pass@1 (164) | Media |
+|---|---:|---:|---:|---:|---:|---:|
+| Carangas-0.8B | 0,75B dense | 52,30% | 45,07% | 25,00% | 37,20% (61/164) | 39,89% |
+| Qwen/Qwen3.5-0.8B (base) | 0,75B dense | 40,71% | 36,33% | 26,60% | 32,93% (54/164) | 34,14% |
+| Polygl0t/Tucano3-0.5B-Instruct | 0,5B dense | 52,34% | 40,91% | 15,80% | 14,02% (23/164) | 30,77% |
+
+La model card también incluye resultados de modelos de mayor tamaño de la misma familia (Carangas-4B, Carangas-26B) y de referencia (Qwen3.5-4B, Qwen3-4B, S5-nano, Tucano3-4B) para contextualizar la familia, pero no son comparables directamente por tamaño.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,6 GB en Q4_K_M y 0,9 GB en q8_0, incluyendo overhead de contexto.
-- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM libre; funciona en RTX 3050, GTX 1650, iGPU modernas y GPUs de portátil.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU de consumo actual y también en CPU (inferencia en CPU viable con llama.cpp).
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), Ollama, LM Studio y cualquier runtime compatible con GGUF; el repositorio incluye la etiqueta `endpoints_compatible`.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM/RAM para inferencia: aproximadamente 535 MB con Q4_K_M y 812 MB con q8_0, más overhead del runtime (llama.cpp/Ollama).
+- GPU recomendadas: no requiere GPU; puede ejecutarse íntegramente en CPU. En GPU, cualquier tarjeta con más de 1 GB de VRAM es suficiente.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer (RTX 3060, RTX 4090, etc.) e incluso en iGPU.
+- Opciones de despliegue: llama.cpp (llama-server, llama-cli), Ollama, LM Studio; la model card muestra ejemplos con `llama-server -hf` y `llama-cli -hf`.
+- Latencia y throughput: no disponibles en la información proporcionada.
+- Nota de la model card: para tareas factuales o estructuradas en el 0.8B se recomienda q8_0 o MLX 8-bit; Q4_K_M puede degradar hechos en modelos sub-1B.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | ENEM | HumanEval | Licencia | Disponibilidad |
-|---|---|---:|---:|---:|---|---|
-| Carangas-0.8B | 0,75B denso | No disponible | 52,30% | 37,20% | Apache-2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3.5-0.8B | 0,75B denso | No disponible | 40,71% | 32,93% | No disponible | Hugging Face |
-| Polygl0t/Tucano3-0.5B-Instruct | 0,5B denso | No disponible | 52,34% | 14,02% | No disponible | Hugging Face |
-| maritaca-ai/S5-nano | 4,2B denso | No disponible | 79,50% | 65,80% | No disponible | Hugging Face |
+| Modelo | Params | Contexto | ENEM | BLUEX | MMLU-Pro | HumanEval | Licencia |
+|---|---:|---|---:|---:|---:|---:|---|
+| Carangas-0.8B | 0,75B dense | No disponible | 52,30% | 45,07% | 25,00% | 37,20% | Apache-2.0 |
+| Qwen/Qwen3.5-0.8B | 0,75B dense | No disponible | 40,71% | 36,33% | 26,60% | 32,93% | No disponible |
+| Polygl0t/Tucano3-0.5B-Instruct | 0,5B dense | No disponible | 52,34% | 40,91% | 15,80% | 14,02% | No disponible |
 
-Frente al modelo base Qwen/Qwen3.5-0.8B, Carangas-0.8B mejora 11,59 puntos en ENEM, 8,74 en BLUEX y 4,27 en HumanEval. Frente a Tucano3-0.5B, mejora 4,16 puntos en BLUEX y 23,18 en HumanEval, aunque queda ligeramente por debajo en ENEM (52,30% frente a 52,34%). El modelo de 4,2B maritaca-ai/S5-nano es de otra categoría de tamaño y supera a Carangas-0.8B en todos los benchmarks, como es esperable por su mayor número de parámetros.
+Carangas-0.8B supera al modelo base Qwen3.5-0.8B en ENEM (+11,59 pp), BLUEX (+8,74 pp) y HumanEval (+4,27 pp), aunque queda ligeramente por debajo en MMLU-Pro (-1,60 pp). Frente a Tucano3-0.5B, mejora en BLUEX, MMLU-Pro y HumanEval, y empata en ENEM.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; al estar entrenado con un 41,5% de datos de cultura brasileña, puede presentar sesgo hacia ese contexto cultural.
-- Riesgo de alucinación: no se reportan tasas de alucinación; al ser un modelo de 0,75B, el riesgo de fabricar información en tareas de conocimiento abierto es relativamente alto, especialmente en MMLU-Pro (25,00%).
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada; el soporte multilingüe se limita a portugués e inglés, sin cobertura de otras lenguas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, modificación y redistribución con atribución y aviso de licencia; no hay restricciones adicionales documentadas.
-- Caveats para producción: el modelo tiene 0 descargas y 0 likes en el Hub en el momento de la consulta, lo que indica un uso comunitario muy limitado; conviene validar su comportamiento en el dominio concreto antes de desplegarlo. La model card menciona una política anti-sobrerrechazo que puede reducir la negativa a peticiones sensibles, algo a considerar en entornos con requisitos de seguridad estrictos. No se documentan detalles sobre el tokenizador, la ventana de contexto ni el rendimiento en tool calling medido con benchmarks.
+- Modo de razonamiento: el modelo se entrenó con `enable_thinking=False`; activar el razonamiento largo puede generar bloques de etiquetas think vacíos.
+- Matemáticas: la model card señala que es el área más débil de la familia (aproximadamente 24% en el 0.8B en ENEM), al no disponer de cadena de pensamiento larga.
+- Cuantización 4-bit: Q4_K_M puede degradar precisión factual en modelos sub-1B; se recomienda q8_0 para tareas factuales o estructuradas.
+- Idiomas: cobertura limitada a portugués de Brasil e inglés; no se declara soporte para otros idiomas.
+- Contexto: la longitud de contexto no está especificada en la información disponible.
+- Alucinación: como todo modelo sub-1B, el riesgo de alucinación en tareas factuales es elevado, especialmente en cuantización 4-bit.
+- Licencia: Apache-2.0 permite uso comercial, pero se recomienda revisar las condiciones del modelo base Qwen/Qwen3.5-0.8B.
+- Tool calling: el resultado reportado de 7/8 en la suite agéntica corresponde a la variante 4B de la familia; no se reporta resultado específico para 0.8B.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Carangueijo-Labs/Carangas-0.8B-GGUF
+- Documentación de la familia y apéndice de experimentos: https://github.com/Carangueijo-Labs/carangas-docs
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-0.8B
-- Modelo profesor mencionado: https://huggingface.co/Qwen/Qwen3.8-27B
-- Referencia comparativa: https://huggingface.co/Polygl0t/Tucano3-0.5B-Instruct
-- Referencia comparativa: https://huggingface.co/maritaca-ai/S5-nano
-- Repositorio llama.cpp: https://github.com/ggerganov/llama.cpp
-- Ollama: https://ollama.com
-- LM Studio: https://lmstudio.ai

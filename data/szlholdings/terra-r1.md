@@ -2,90 +2,84 @@
 
 ## Resumen
 
-Terra-r1 es un adaptador LoRA de tipo PEFT desarrollado por SZL Holdings (línea "a11oy estate") sobre el modelo base `unsloth/Qwen3.5-0.8B`. Se presenta como un ajuste fino orientado a la vertical de "estate-terrain" (datos de propiedad inmobiliaria y territorial) bajo una doctrina de diseño que el autor denomina "fail-closed": las decisiones gobernadas llevan estados de verdad explícitos y los efectos quedan en espera (HOLD) hasta que se completa la validación humana. El repositorio pesa 0.0 GB y contiene principalmente los pesos del adaptador junto con ficheros de recibos de entrenamiento y evaluación.
+Terra-r1 (denominado "Llamk'aq terra-r1" en la model card) es un adaptador LoRA publicado por SZL Holdings sobre el modelo base `unsloth/Qwen3.5-0.8B`. Se presenta como la "vertical de terreno" (estate-terrain vertical) de la familia a11oy de SZL Holdings, orientada a tareas de localización física, cobertura regional y honestidad de coordenadas dentro del ecosistema de su organización. No es un modelo completo, sino un adaptador PEFT que debe cargarse junto al modelo base para funcionar.
 
-El modelo resuelve un problema acotado: dotar a un modelo pequeño (0,8B parámetros) de comportamiento especializado en un dominio concreto mediante un ajuste de bajo rango, en lugar de entrenar un modelo completo. El entrenamiento registrado en el recibo interno consta de 120 pasos sobre un conjunto de datos de 51 filas (`SZLHOLDINGS/szl-1-doctrine-sft`), con una pérdida final de entrenamiento de 0,7002. Es relevante ahora como ejemplo de adaptadores de dominio muy pequeños y de la práctica de publicar recibos verificables (manifiestos firmados, hashes SHA-256) junto a los pesos.
+El adaptador se entrenó con el patrón QLoRA de Unsloth durante 120 pasos sobre un conjunto de datos propio de SZL Holdings (`SZLHOLDINGS/szl-1-doctrine-sft`, 51 filas), con una pérdida de entrenamiento final de 0,7002 según el recibo de entrenamiento incluido en el repositorio. Su relevancia es limitada fuera de su nicho: se trata de un ajuste muy pequeño (r=8, alpha=16) sobre un modelo de 0,8B de parámetros, pensado para inyectar una "doctrina" operativa concreta (fail-closed, estados de verdad explícitos, retención de efectos hasta confirmación humana) más que para mejorar capacidades generales.
 
-La información pública disponible es escasa: la model card está dominada por elementos de presentación (banners, insignias, gráficos holográficos) y no documenta idiomas soportados, contexto, benchmarks ni datos de evaluación de calidad más allá de un fichero `smoke_eval.json` que el autor declara como "salidas medidas, sin puntuaciones reclamadas".
+La model card está dominada por artefactos de auditoría y trazabilidad (recibos, manifiestos firmados, gráficos holográficos) más que por documentación técnica convencional. No se publican resultados de benchmarks ni detalles sobre el conjunto de datos de entrenamiento más allá del número de filas y pasos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelo base Qwen3.5-0.8B) con adaptador LoRA (PEFT) |
-| Parametros totales | No disponible (el adaptador LoRA es de rango r=8, alpha=16; el base es de 0,8B) |
+| Arquitectura | LoRA (PEFT) sobre transformer decoder-only (modelo base `unsloth/Qwen3.5-0.8B`) |
+| Parametros totales | No disponible (adaptador LoRA con r=8, alpha=16; el modelo base es de 0,8B) |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; el base admite las cuantizaciones de Qwen3.5-0.8B, no documentadas en la ficha) |
+| Longitud de contexto | No disponible (heredada del modelo base, no especificada en la ficha) |
+| Tipos de cuantizacion | No disponible (el adaptador se distribuye en safetensors; la cuantizacion depende del modelo base) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (adaptador PEFT/LoRA); el modelo base en sus formatos habituales |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un adaptador LoRA de bajo rango (r=8, alpha=16) montado sobre el transformer `unsloth/Qwen3.5-0.8B`. El autor indica que se siguió el "patrón de casa QLoRA de unsloth", lo que implica cuantización de 4 bits durante el entrenamiento y el uso de las optimizaciones de memoria de Unsloth para ajustar el modelo base. No se documenta en la información disponible la arquitectura interna del base (número de capas, atención, etc.) ni si incorpora innovaciones como decodificación especulativa o atención lineal.
+El modelo es un adaptador LoRA de rango 8 y alpha 16 entrenado con el patrón QLoRA de Unsloth sobre `unsloth/Qwen3.5-0.8B` (revisión base `2fc06364715b967f1860aea9cf38778875588b17`). El entrenamiento se realizó durante 120 pasos sobre el dataset `SZLHOLDINGS/szl-1-doctrine-sft` (revisión `091bf9a5df693649d129974e20af2014e78a4e1e`), que contiene 51 filas, alcanzando una pérdida de entrenamiento de 0,7002 según el recibo `training_receipt.json` incluido en el repositorio.
 
-El recibo de entrenamiento (`training_receipt.json`, esquema `szl.training_receipt.v2`) registra: modelo base `Qwen/Qwen3.5-0.8B` en la revisión `2fc06364…`, conjunto de datos `SZLHOLDINGS/szl-1-doctrine-sft` en la revisión `091bf9a5…`, 51 filas, 120 pasos y pérdida de entrenamiento de 0,7002. No se especifica el número de tokens de entrenamiento, la composición del dataset, ni si hubo fases de RLHF o DPO. La doctrina "fail-closed" sugiere que los datos de ajuste codifican estados de verdad explícitos y reglas de bloqueo de efectos, pero los detalles no están publicados.
+La "doctrina" que el adaptador pretende inyectar se describe en la model card como fail-closed: las decisiones gobernadas llevan estados de verdad explícitos y los efectos quedan en espera (HOLD) hasta que se completa la confirmación humana. No se documenta el proceso de recogida de datos, la composición del dataset ni si hubo etapas de RLHF o DPO. El repositorio incluye un `smoke_eval.json` con salidas medidas pero sin puntuaciones declaradas, y varios artefactos de auditoría (manifiestos firmados, cadenas de recibos) que verifican que el entrenamiento y la medición se produjeron, sin aportar métricas de calidad.
 
 ## Capacidades
 
-- Generación de texto conversacional (pipeline `text-generation`, etiqueta `conversational`).
-- Especialización declarada en la vertical "estate-terrain" (datos de propiedad y territorio) mediante ajuste de dominio.
-- Comportamiento "fail-closed": según el autor, las decisiones gobernadas llevan estados de verdad explícitos y los efectos quedan en HOLD hasta la validación humana.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (no se declaran idiomas).
-- Capacidades especiales (modo thinking, visión, audio): no disponible; el modelo base podría heredar capacidades de Qwen3.5, pero no se documentan en esta ficha.
+- Generación de texto conversacional (pipeline `text-generation`, tag `conversational`).
+- Ajuste específico para la "vertical de terreno" de SZL Holdings: localización física, cobertura regional y honestidad de coordenadas según la descripción de la model card.
+- Aplicación de la doctrina fail-closed: estados de verdad explícitos y retención de efectos hasta confirmación humana.
+- Capacidades heredadas del modelo base Qwen3.5-0.8B (no detalladas en la ficha del adaptador).
+- Soporte de tool calling, agentes, razonamiento multi-paso o capacidades multilingües: no disponible en la información proporcionada.
+- Modo de razonamiento o visión: no disponible.
 
 ## Casos de uso
 
-- Clasificación y anotación de datos de propiedad: el adaptador puede emplearse para etiquetar registros territoriales con estados de verdad explícitos, aprovechando la doctrina fail-closed del ajuste para marcar campos inciertos en lugar de inventarlos.
-- Validación previa a efectos jurídicos: en flujos donde una decisión sobre una parcela no debe ejecutarse sin revisión humana, el modelo puede generar la propuesta y dejarla en estado HOLD, tal como describe el autor.
-- Extracción de entidades en documentos inmobiliarios: con un modelo de 0,8B el coste por inferencia es bajo, lo que permite procesar grandes volúmenes de fichas y contratos en pipelines por lotes.
-- Asistente interno de consultas territoriales: conversaciones de un solo turno o pocos turnos sobre cobertura y límites administrativos, con la cautela de que no se documenta la ventana de contexto.
-- Prototipado rápido de verticales de dominio: sirve como plantilla de adaptador LoRA pequeño (51 filas, 120 pasos) para equipos que quieran replicar el patrón sobre otros dominios.
-- Despliegue en entornos con recursos limitados: al ser un adaptador sobre un base de 0,8B, puede ejecutarse en CPU o GPU de gama baja, útil para demos y pruebas de integración.
-- Auditoría de reproducibilidad: los recibos firmados y los hashes permiten verificar que los pesos corresponden al entrenamiento declarado, caso de uso relevante en entornos regulados.
+- Clasificación de consultas sobre cobertura regional: el adaptador puede etiquetar solicitudes según si la región está cubierta por fuentes nombradas, aplicando la regla de "cobertura nunca reclamada sin fuentes nombradas" descrita en la model card.
+- Validación de coordenadas y límites administrativos: en pipelines de datos geoespaciales, el modelo puede señalar cuándo una coordenada carece de fuente o fecha, forzando un estado de verdad explícito antes de aceptar el registro.
+- Flujos con confirmación humana obligatoria: adecuado para integrarse en sistemas donde las decisiones no deben ejecutarse hasta que un operador confirme, gracias a la doctrina fail-closed inyectada.
+- Asistente interno de documentación de terreno: para responder preguntas sobre la doctrina operativa de SZL Holdings en el ámbito de su vertical, con respuestas que citan estados de verdad en lugar de asumir.
+- Enrutado de casos dudosos: el adaptador puede marcar entradas como "no verificables" y derivarlas a revisión humana, útil en triaje de solicitudes con datos incompletos.
+- Prototipado rápido en entornos con recursos muy limitados: al ser un adaptador de 0,8B, puede ejecutarse en CPU o en GPU de gama baja para pruebas de concepto de la doctrina antes de escalar a modelos mayores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un fichero `smoke_eval.json` cuyo estado declarado es "MEASURED outputs, no scores claimed" (salidas medidas, sin puntuaciones reclamadas), por lo que no constituye una evaluación de calidad comparable.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye un `smoke_eval.json` con salidas medidas pero sin puntuaciones declaradas, y la model card indica explícitamente "no scores claimed".
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia, un modelo base de 0,8B en FP16 requiere aproximadamente 1,6 GB de pesos, y en cuantización de 4 bits alrededor de 0,5 GB; el adaptador LoRA añade una cantidad marginal.
-- GPU recomendadas: no documentadas por el autor. Por tamaño, cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) debería poder ejecutar el modelo base con el adaptador.
-- Cabe en GPU consumer: sí, previsiblemente, dado el tamaño del base (0,8B), aunque no hay confirmación oficial en la ficha.
-- Opciones de despliegue: no documentadas. Al ser un adaptador PEFT sobre un base de la familia Qwen, cabría esperar compatibilidad con transformers + PEFT; para llama.cpp/Ollama sería necesario fusionar el adaptador con el base y convertir a GGUF, procedimiento no descrito en la información disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al tratarse de un adaptador sobre un modelo base de 0,8B, la huella es la del modelo base más el adaptador (del orden de unos pocos GB en fp16/bf16, menor aún cuantizado).
+- GPU recomendadas: no especificadas en la ficha. Por el tamaño del modelo base, cualquier GPU consumer moderna (RTX 3060 o superior) es suficiente; también cabe en CPU.
+- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM, aunque el dato no está confirmado en la información proporcionada.
+- Opciones de despliegue: al ser un adaptador PEFT, debe cargarse con la librería `peft` junto al modelo base; no se documentan opciones de despliegue como vLLM, llama.cpp, Ollama o TGI.
 - Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---|---|---|---|
-| SZLHOLDINGS/terra-r1 | Adaptador LoRA sobre base 0,8B | No disponible | Apache 2.0 | Hugging Face (208 descargas) | Ajuste de dominio "estate-terrain", doctrina fail-closed |
-| Qwen3.5-0.8B (base) | 0,8B | No disponible en esta ficha | Según el modelo base | Hugging Face | Modelo generalista sin especialización de dominio |
-| Adaptadores LoRA de dominio comparables | Variable | Variable | Variable | Hugging Face | No se dispone de alternativas concretas documentadas en la información proporcionada |
-
-No se dispone de datos de rendimiento comparativo entre terra-r1 y otras alternativas, por lo que la comparación se limita a parámetros, licencia y disponibilidad.
+No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (adaptadores LoRA sobre modelos de 0,8B orientados a una vertical organizativa concreta).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados; al derivar de un base generalista y de un dataset de 51 filas, puede heredar sesgos del base y del corpus de ajuste.
-- Riesgo de alucinación: presente como en cualquier modelo generativo; la doctrina fail-closed pretende mitigarlo marcando estados de verdad, pero no se aportan métricas que lo demuestren.
-- Limitaciones de contexto e idioma: no se declaran idiomas soportados ni longitud de contexto; no debe asumirse cobertura multilingüe ni ventanas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base `Qwen3.5-0.8B` y de los datos de ajuste, cuyas licencias no se detallan.
-- Calidad no verificada: el único artefacto de evaluación es un smoke test sin puntuaciones; no hay benchmarks públicos que respalden el rendimiento.
-- Dataset muy pequeño: 51 filas y 120 pasos implican un ajuste limitado; el riesgo de sobreajuste y de generalización pobre es alto.
-- Documentación incompleta: la ficha carece de especificaciones técnicas básicas (contexto, cuantizaciones, idiomas), lo que dificulta su evaluación en producción.
-- Nomenclatura y presentación: el nombre display "Llamk'aq" es solo de presentación y no altera el identificador del repositorio; los elementos gráficos de la card no aportan información técnica verificable.
+- El adaptador se entrenó con solo 51 filas y 120 pasos, lo que limita severamente su generalización fuera del dominio de la doctrina de SZL Holdings.
+- No se publican benchmarks ni métricas de calidad; el `smoke_eval.json` no declara puntuaciones.
+- La model card está dominada por artefactos de auditoría y trazabilidad, con poca documentación técnica convencional sobre datos, evaluación o comportamiento esperado.
+- Riesgo de alucinación: no evaluado en la información disponible; al estar ajustado sobre un modelo base pequeño, el riesgo es relevante en tareas fuera de su nicho.
+- Idiomas soportados no disponibles; no se garantiza un comportamiento multilingüe.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el adaptador depende del modelo base `unsloth/Qwen3.5-0.8B`, cuyas condiciones deben verificarse por separado.
+- La "doctrina fail-closed" descrita es una convención operativa del autor, no una garantía técnica verificable del comportamiento del modelo en producción.
+- El nombre "Llamk'aq" es un nombre de visualización en quechua propuesto en el registro de nombres de Chakana; el identificador del repositorio no cambia.
+- No se documentan opciones de cuantización ni formatos de despliegue alternativos al adaptador PEFT.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/SZLHOLDINGS/terra-r1
-- Organización en Hugging Face: https://huggingface.co/SZLHOLDINGS
-- GitHub de la organización: https://github.com/szl-holdings
+- Repositorio en Hugging Face: https://huggingface.co/SZLHOLDINGS/terra-r1
 - Modelo base: https://huggingface.co/unsloth/Qwen3.5-0.8B
+- Organización SZL Holdings en Hugging Face: https://huggingface.co/SZLHOLDINGS
+- Organización SZL Holdings en GitHub: https://github.com/szl-holdings
+- Dataset de entrenamiento: https://huggingface.co/datasets/SZLHOLDINGS/szl-1-doctrine-sft
 - Recibo de entrenamiento: https://huggingface.co/SZLHOLDINGS/terra-r1/blob/2c03645a9a3b0a885728260d95bde8433424f610/training_receipt.json
 - Evaluación smoke: https://huggingface.co/SZLHOLDINGS/terra-r1/blob/2c03645a9a3b0a885728260d95bde8433424f610/smoke_eval.json
 - Manifiesto holográfico: https://huggingface.co/SZLHOLDINGS/terra-r1/blob/2c03645a9a3b0a885728260d95bde8433424f610/holo/holo-manifest-v1-1.json

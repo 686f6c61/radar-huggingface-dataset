@@ -2,114 +2,98 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) publicado por el usuario loom-fun, que empaqueta el checkpoint GGUF cuantizado en IQ2_XXS de DeepSeek-V4.1-Flash-1214, originalmente distribuido por unsloth, junto con un drafter DSpark Q8_0 para decodificacion especulativa. No es un modelo nuevo: es una distribucion optimizada para ejecutar el modelo base en hardware AMD con memoria unificada.
+DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-loom es un paquete de despliegue en formato Loom (programas `.loom` y una tarjeta `model.json`) creado por el usuario loom-fun para ejecutar el checkpoint GGUF cuantizado `unsloth/DeepSeek-V4.1-Flash-1214-GGUF` (variante `UD-IQ2_XXS`, 6 shards) sobre hardware AMD, concretamente el Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151) con 192 GB de memoria unificada.
 
-El paquete esta orientado especificamente a la APU AMD Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151) con 192 GB de memoria unificada, y se sirve mediante el runtime `hrx-loom 0.3.0` con el comando `loom-serve`. Ofrece cuatro presets de inferencia: decodificacion especulativa acoplada Gumbel-Max a 256K de contexto (`igpu-dspark`, por defecto), generacion autoregresiva simple a 256K (`igpu-dt140`), autoregresiva nativa a 1M de contexto (`igpu-dt140-1m`) y una referencia Gumbel-AR (`igpu-gumbel-ar`).
+No se trata de un modelo nuevo ni de un fine-tune: los pesos son los del GGUF original sin modificar. El aporte del paquete es el runtime y los presets de inferencia optimizados para iGPU AMD (ROCm), con decodificacion especulativa acoplada Gumbel-Max mediante un drafter DSpark Q8_0, y soporte de contexto de 256K y 1M tokens.
 
-Su relevancia radica en que demuestra la viabilidad de ejecutar un modelo de gran tamano cuantizado a 2 bits con contexto de hasta 1.048.576 tokens en una APU de consumo profesional con memoria unificada, alcanzando entre 28 y 32 tokens por segundo en decodificacion especulativa y mas de 1.400 tokens por segundo en prefill.
+Su relevancia practica es acotada pero concreta: permite ejecutar un modelo de gran tamano cuantizado a IQ2_XXS en una APU con memoria unificada de 192 GB usando el runtime `hrx-loom 0.3.0`, algo que no es posible con GPUs de consumo convencionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con capas MoE (se infieren kernels MoE WMMA en la model card; detalles exactos no disponibles) |
+| Arquitectura | no disponible (el paquete no documenta la arquitectura del modelo base; el modelo usa capas MoE, inferido por los kernels de prefill MoE mencionados en la model card) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | 262.144 tokens (presets por defecto); 1.048.576 tokens en `igpu-dt140-1m` |
-| Tipos de cuantizacion | IQ2_XXS (checkpoint base); drafter DSpark en Q8_0; KV cache FP4/FP8 en presets AR |
+| Longitud de contexto | 262.144 tokens (presets `igpu-dspark`, `igpu-dt140`, `igpu-gumbel-ar`); 1.048.576 tokens (preset `igpu-dt140-1m`) |
+| Tipos de cuantizacion | UD-IQ2_XXS (backbone GGUF, 6 shards); drafter DSpark en Q8_0; kernels de prefill mencionados para IQ2_XXS, IQ2_XS, IQ1_S y Q2_K |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | GGUF (6 shards) + drafter GGUF Q8_0 + tokenizer, empaquetados como programa Loom (`.loom` + `model.json`) |
+| Formato de pesos | GGUF (shards `DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-00001-of-00006.gguf` a `00006`) + drafter `dspark-DeepSeek-V4.1-Flash-1214-Q8_0.gguf`; empaquetado en formato Loom (`.loom` + `model.json`) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base DeepSeek-V4.1-Flash-1214 ni su proceso de entrenamiento (numero de tokens, composicion del dataset, si hubo RLHF o DPO). La model card del paquete Loom menciona explicitamente la existencia de kernels MoE WMMA para IQ2_XXS, IQ2_XS, IQ1_S y Q2_K, lo que confirma que el modelo emplea capas de mezcla de expertos, pero no se especifica el numero de expertos ni los parametros activos por token.
+La model card no describe la arquitectura del modelo base ni su proceso de entrenamiento: no hay datos sobre numero de tokens, composicion del dataset, RLHF/DPO ni innovaciones del modelo original. Lo unico deducible del texto es que el modelo emplea capas MoE (los kernels de prefill citados son "IQ2_XXS, IQ2_XS, IQ1_S, and Q2_K MoE WMMA kernels") y que soporta KV cache en FP4/FP8 en los presets AR.
 
-La innovacion tecnica destacable de este paquete es la decodificacion especulativa acoplada Gumbel-Max con un drafter DSpark Q8_0 (`draft_depth=5`), que combina kernels de verificacion densos y MoE por lotes con muestreo de tokens especulativos. El preset `igpu-dspark` sirve como modo por defecto y logra entre 28 y 32 tok/s en decodificacion, frente a los aproximadamente 20 tok/s del modo autoregresivo simple. El paquete tambien incluye kernels de prefill denso Q8_0 y lineal BF16 WMMA optimizados para el iGPU gfx1151.
+El componente tecnico destacable de este paquete es el runtime de inferencia, no el modelo: decodificacion especulativa acoplada Gumbel-Max con un drafter DSpark Q8_0 (`draft_depth=5`), kernels WMMA para cuantizaciones de muy baja precision (IQ2_XXS, IQ2_XS, IQ1_S, Q2_K) en MoE, kernels de prefill denso Q8_0 y BF16, y verificacion multi-token en lote para denso y MoE. Los presets `igpu-dspark` y `igpu-gumbel-ar` estan emparejados como referencia de decodificacion especulativa frente a AR pura.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo texto (la entrada de imagen esta anunciada para una actualizacion posterior mediante el preset `igpu-vision`, no disponible en esta release).
-- Razonamiento y generacion de codigo: capacidades inferidas del modelo base DeepSeek-V4.1-Flash-1214, aunque no se documentan explicitamente en la model card del paquete.
-- Contexto largo: soporte nativo de hasta 1.048.576 tokens en el preset `igpu-dt140-1m`, validado con una prueba de recuperacion de aguja en 999.989 tokens.
-- Decodificacion especulativa con drafter DSpark Q8_0 y profundidad de borrador 5.
-- Modos de muestreo configurables (`temperature`, `top_p`) y decodificacion greedy.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Generacion de texto autoregresiva (presets `igpu-dt140` y `igpu-dt140-1m`).
+- Decodificacion especulativa acoplada Gumbel-Max con drafter DSpark Q8_0 (`igpu-dspark`, `draft_depth=5`).
+- Contexto largo: 262.144 tokens en los presets estandar y 1.048.576 tokens en `igpu-dt140-1m`, con verificacion de recuperacion tipo needle a 999.989 tokens.
+- KV cache en FP4/FP8 en los presets AR (`igpu-dt140`, `igpu-dt140-1m`).
+- Capacidad multimodal de imagen: anunciada para una actualizacion posterior (preset `igpu-vision`), no disponible en esta release.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-- Procesamiento de documentos extensos en local: con 1.048.576 tokens de contexto en `igpu-dt140-1m`, el modelo puede ingerir libros completos, expedientes o bases de codigo en una sola pasada y responder preguntas sobre ellos sin fragmentacion, todo en una APU AMD con memoria unificada.
-- Asistentes de codigo sobre repositorios grandes: el contexto de 256K por defecto permite cargar varios modulos y ficheros de un proyecto en la ventana de contexto para tareas de refactorizacion, explicacion o generacion de pruebas, manteniendo la inferencia en hardware local.
-- Analisis de contratos y documentacion legal: la combinacion de contexto largo y decodificacion a 28-32 tok/s permite resumir y extraer clausulas de documentos de cientos de paginas en tiempos interactivos.
-- Servicio de chat local con baja latencia: el preset `igpu-dspark` con decodificacion especulativa ofrece unos 30 tok/s, suficiente para conversaciones multi-turno fluidas en un entorno de escritorio o estacion de trabajo.
-- Prototipado de agentes con contexto acumulado: la ventana de 256K permite mantener historiales largos de herramientas y observaciones sin truncar, util para iterar sobre flujos de razonamiento multi-paso.
-- Investigacion sobre cuantizacion extrema: el checkpoint IQ2_XXS sirve como banco de pruebas para evaluar la degradacion de calidad a 2 bits en tareas de recuperacion de aguja y generacion, comparando los presets especulativos y autoregresivos.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse integramente en una APU local con memoria unificada, el paquete evita el envio de datos a la nube, adecuado para datos sensibles.
+- Inferencia local de contexto largo en APU AMD: ejecutar prompts de hasta 256K tokens (o 1M en `igpu-dt140-1m`) sobre un Ryzen AI Max+ 495 con 192 GB de memoria unificada, sin GPU dedicada. Es el escenario principal para el que se construyo el paquete.
+- Analisis de documentos extensos: con 1.048.576 tokens de contexto nativo y verificacion de recuperacion a ~1M tokens, el modelo puede procesar libros completos, expedientes o bases de codigo en una sola pasada.
+- Servidor de texto local con `loom-serve`: exponer un endpoint de generacion de texto en la propia maquina mediante `loom-serve --preset=igpu-dspark` o `igpu-dt140`, con `max_tokens` por defecto de 16.384.
+- Evaluacion comparativa de decodificacion especulativa: los presets `igpu-dspark` (draft_depth=5) e `igpu-gumbel-ar` (draft_depth=0) estan emparejados para medir la ganancia de la decodificacion especulativa Gumbel-Max frente a AR pura sobre el mismo modelo y hardware.
+- Experimentacion con cuantizaciones extremas: el paquete sirve para probar en produccion local un backbone en IQ2_XXS (2 bits por peso aproximadamente) con kernels WMMA especificos para MoE, midiendo el impacto en calidad y velocidad.
+- Integracion en pipelines de investigacion sobre ROCm: al requerir `hrx-loom 0.3.0` de PyPI y usar `amdgpu://` como dispositivo, encaja en entornos de investigacion que ya trabajan con el stack ROCm en APUs gfx1151.
 
 ## Benchmarks y rendimiento
 
-Los datos de rendimiento publicados corresponden a la APU AMD Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151), 192 GB de memoria unificada, `hrx-loom 0.3.0`, perfil de energia `performance`, `prefill_capacity=4096`, `rows=1`, C1 y prefill en frio (sin caches de prefijo ni de sesion).
+Rendimiento medido en AMD Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151), 192 GB de memoria unificada, `hrx-loom 0.3.0`, perfil de energia performance, `prefill_capacity=4096`, `rows=1`, C1, cold prefill (caches de prefijo y sesion desactivadas).
 
 Decodificacion especulativa (`igpu-dspark`, `draft_depth=5`, `temperature=1.0`, `top_p=1.0`, 128 tokens de salida):
 
-| Tokens de prompt | Preset | Prefill tok/s | Decode tok/s | Ejecuciones |
+| Tokens de prompt | Preset | Prefill tok/s | Decode tok/s | Runs |
 |---:|---|---:|---:|---:|
-| 2.065 | `igpu-dspark` | 1146,5 (1120,5-1148,1) | 28,84 (28,83-32,52) | 3 |
-| 8.206 | `igpu-dspark` | 1329,9 (1319,8-1340,0) | 30,38 (29,59-31,17) | 2 |
-| 32.782 | `igpu-dspark` | 1427,2 | 31,97 | 1 |
-| 65.550 | `igpu-dspark` | 1436,9 (1432,4-1437,9) | 31,76 (28,71-36,82) | 3 |
-| 131.086 | `igpu-dspark` | 1394,2 | 29,54 | 1 |
-| 255.014 | `igpu-dspark` | 1269,3 | 28,42 | 1 |
+| 2.065 | `igpu-dspark` | 1147,1 (1144,6-1150,8) | 28,72 (28,69-32,40) | 3 |
+| 8.206 | `igpu-dspark` | 1341,6 (1339,1-1344,0) | 30,24 (29,50-30,98) | 2 |
+| 32.782 | `igpu-dspark` | 1448,2 | 31,76 | 1 |
+| 65.550 | `igpu-dspark` | 1447,9 (1447,6-1448,3) | 31,56 (28,59-36,49) | 3 |
+| 131.086 | `igpu-dspark` | 1405,1 | 29,48 | 1 |
+| 255.014 | `igpu-dspark` | 1320,9 | 28,32 | 1 |
 
-Autoregresivo simple (`igpu-dt140` / `igpu-dt140-1m`, `draft_depth=0`):
+AR pura (`igpu-dt140` / `igpu-dt140-1m`, `draft_depth=0`): la model card incluye una tabla adicional, pero el contenido proporcionado esta truncado (solo se alcanza a ver la primera fila con 2.05x tokens de prompt), por lo que no se reproducen sus cifras. Se menciona que `igpu-dt140` se midio a 2.052 y 6.148 tokens y `igpu-dt140-1m` a 999.989 tokens (fila de recuperacion needle con 11 tokens de salida, sin cifra de decode).
 
-| Tokens de prompt | Preset | Prefill tok/s | TTFT | Decode tok/s | Ejecuciones |
-|---:|---|---:|---:|---:|---:|
-| 2.052 (muestreo por defecto) | `igpu-dt140` | no disponible | no disponible | 20,05 (20,03-20,05) | 3 |
-| 2.052 (greedy) | `igpu-dt140` | 1094,1 (1088,7-1100,3) | 1,88 s | 20,15 (20,08-20,16) | 3 |
-| 6.148 (greedy) | `igpu-dt140` | 1338,8 (1338,3-1340,1) | 4,59 s | no disponible | 3 |
-| 999.989 | `igpu-dt140-1m` | 930,99 | 1074,1 s | no disponible | 1 |
-
-Tiempo de carga del modelo (`igpu-dt140-1m`, contexto de 1.048.576, en frio): 9,33 s.
-
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K u otros) en la informacion disponible.
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Memoria unificada libre requerida antes del lanzamiento, para preservar al menos 8 GiB de margen del sistema:
-  - `igpu-dspark`: >= 177 GiB libres (153,29 GiB de backbone residente + 7,43 GiB de drafter Q8_0 + KV/workspace de 256K; huella pico aproximada de 168,6 GiB).
-  - Presets AR simples (`igpu-dt140`, `igpu-dt140-1m`, `igpu-gumbel-ar`): >= 170 GiB libres (huella pico aproximada de 160,4 GiB).
-- GPU/APU objetivo: AMD Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151) con 192 GB de memoria unificada. No se documenta soporte para otras GPU (A100, H100, RTX 4090, etc.).
-- No cabe en GPU de consumo con VRAM discreta convencional (24 GB o menos); requiere el entorno de memoria unificada de la APU objetivo.
-- Opciones de despliegue: runtime `hrx-loom 0.3.0` (compilacion desde fuente; release `hrx-loom[hf]==0.3.0` pendiente de publicacion) con `loom-fetch` y `loom-serve`, dispositivo `amdgpu://`. No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill de 930 a 1.437 tok/s segun preset y longitud de prompt; decodificacion de 28 a 32 tok/s con `igpu-dspark` y de aproximadamente 20 tok/s en modo AR simple; TTFT de 1,88 s para 2.052 tokens y de 1.074,1 s para 999.989 tokens en `igpu-dt140-1m`.
+- Hardware obligatorio: AMD Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151) con 192 GB de memoria unificada. No hay soporte documentado para otras GPUs ni para CUDA.
+- Memoria unificada libre necesaria antes del arranque (para preservar >= 8 GiB de headroom del sistema): >= 177 GiB para `igpu-dspark` (153,29 GiB de backbone residente + 7,43 GiB de drafter Q8_0 + KV/workspace de 256K; huella pico ~168,6 GiB) y >= 170 GiB para los presets AR (`igpu-dt140`, `igpu-dt140-1m`, `igpu-gumbel-ar`; huella pico ~160,4 GiB).
+- No cabe en GPU de consumo convencional (RTX 4090, etc.): el backbone residente ocupa 153,29 GiB.
+- Despliegue: runtime `hrx-loom 0.3.0` desde PyPI (`pip install "hrx-loom[hf]==0.3.0"`), descarga con `loom-fetch` y servicio con `loom-serve --device=amdgpu://... --preset=...`. No se documenta soporte para vLLM, llama.cpp, Ollama o TGI.
+- Latencia: la primera peticion tras arrancar el servidor carga los pesos y compila los kernels, con ~75-80 s hasta el primer token. Las peticiones posteriores no se ven afectadas.
+- Throughput medido (ver tabla de benchmarks): prefill entre ~1147 y ~1448 tok/s; decode entre ~28,3 y ~31,8 tok/s con `igpu-dspark` en prompts de 2K a 255K tokens.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks de calidad ni de especificaciones completas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con modelos alternativos.
-
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-loom | no disponible | 262.144 (1.048.576 en `igpu-dt140-1m`) | MIT | Hugging Face, formato Loom |
-| unsloth/DeepSeek-V4.1-Flash-1214-GGUF (modelo base) | no disponible | no disponible | no disponible | Hugging Face, formato GGUF |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible |
+No disponible. La informacion proporcionada no incluye datos de modelos comparables (ni el modelo base DeepSeek-V4.1-Flash-1214 sin empaquetar, ni otras cuantizaciones del mismo checkpoint, ni alternativas de la misma categoria) con parametros, contexto, rendimiento o licencia que permitan una comparacion rigurosa. El unico punto de comparacion interno son los propios presets del paquete (`igpu-dspark` frente a `igpu-gumbel-ar` y `igpu-dt140`), ya recogidos en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion IQ2_XXS a 2 bits implica una degradacion de calidad potencialmente significativa frente al modelo en precision completa; no se publican evaluaciones de calidad que la cuantifiquen.
-- La release actual es solo de texto: la entrada de imagen (`igpu-vision`) esta anunciada para una actualizacion posterior y no esta disponible.
-- Requiere hardware muy especifico (AMD Ryzen AI Max+ 495 "Gorgon Halo" con 192 GB de memoria unificada) y el runtime `hrx-loom 0.3.0`, que debe compilarse desde fuente; no hay soporte documentado para otras GPU ni runtimes.
-- La huella de memoria pico (aproximadamente 168,6 GiB en `igpu-dspark`) deja un margen reducido sobre los 192 GB totales, lo que limita la ejecucion concurrente de otras cargas.
-- El preset de 1M de contexto (`igpu-dt140-1m`) desactiva las caches y presenta un TTFT de 1.074,1 s para prompts de casi un millon de tokens, lo que lo hace inadecuado para uso interactivo.
-- No se documentan sesgos conocidos, idiomas soportados ni resultados de benchmarks de calidad; el riesgo de alucinacion es el propio del modelo base y no se ha evaluado en esta distribucion.
-- La licencia MIT del paquete no exime de verificar las condiciones de licencia del modelo base DeepSeek-V4.1-Flash-1214 y del checkpoint de unsloth antes de un uso comercial.
-- El paquete tiene 386 descargas y 0 likes en el momento de la consulta, lo que indica una validacion comunitaria muy limitada.
+- Dependencia de hardware muy especifica: solo esta documentado para AMD Ryzen AI Max+ 495 "Gorgon Halo" (gfx1151) con 192 GB de memoria unificada; no hay garantia de funcionamiento en otras APUs o GPUs AMD.
+- Requisito de memoria extrema: >= 177 GiB libres para el preset por defecto; en la practica el sistema debe estar practicamente dedicado a la inferencia.
+- Cuantizacion muy agresiva (UD-IQ2_XXS, ~2 bits por peso): cabe esperar degradacion de calidad frente al modelo en precision completa, aunque la model card no publica evaluaciones de calidad que la cuantifiquen.
+- La model card no documenta sesgos, tasas de alucinacion, idiomas soportados ni comportamiento en contextos distintos del texto en ingles (idioma no disponible en los metadatos).
+- Capacidad de vision anunciada pero no incluida en esta release (preset `igpu-vision` pendiente).
+- El paquete es un empaquetado de terceros (loom-fun) de un GGUF de unsloth; la licencia MIT declarada aplica al paquete, pero no se detalla en la informacion disponible si existen restricciones adicionales heredadas del modelo base.
+- Arranque lento en la primera peticion (~75-80 s) por carga de pesos y compilacion de kernels.
+- La documentacion de rendimiento esta parcialmente truncada en la informacion proporcionada (tabla AR incompleta), lo que impide verificar las cifras de AR pura.
 
 ## Enlaces
 
-- Hugging Face del paquete: https://huggingface.co/loom-fun/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-loom
+- Hugging Face (paquete Loom): https://huggingface.co/loom-fun/DeepSeek-V4.1-Flash-1214-UD-IQ2_XXS-loom
 - Modelo base GGUF (unsloth): https://huggingface.co/unsloth/DeepSeek-V4.1-Flash-1214-GGUF
 - Documentacion de Loom: https://loom-fun.github.io/loom-dev/
 - Repositorio loom-skills: https://github.com/loom-fun/loom-skills
+- Runtime en PyPI: `pip install "hrx-loom[hf]==0.3.0"` (no se proporciona URL directa en la informacion disponible)

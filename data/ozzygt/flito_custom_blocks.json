@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "OzzyGT/flito_custom_blocks",
+  "slug": "ozzygt-flito_custom_blocks",
+  "author": "OzzyGT",
+  "url": "https://huggingface.co/OzzyGT/flito_custom_blocks",
+  "created_at": "2026-12-21T19:44:58.000Z",
+  "updated_at": "2026-12-21T19:47:42.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-3d",
+  "library": "diffusers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "diffusers",
+    "flito",
+    "modular-diffusers",
+    "image-to-3d",
+    "gaussian-splatting",
+    "en",
+    "base_model:apple/FLiTo",
+    "base_model:finetune:apple/FLiTo",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 10,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 0,
+  "storage_human": null,
+  "context_length": null,
+  "base_model": "apple/FLiTo",
+  "formats": [
+    "diffusers"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

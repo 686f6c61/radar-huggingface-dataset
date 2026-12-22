@@ -2,106 +2,107 @@
 
 ## Resumen
 
-Qwen3.5-4B-Flexible-Chat-Template-SuperRoc-GGUF es una cuantizacion GGUF en formato ROCm-FP4 del modelo distil-labs/Qwen3.5-4B-flexible-chat-template, publicada por el usuario kingjones777. No es un modelo nuevo, sino un artefacto de despliegue optimizado para el motor de inferencia Super Roc sobre hardware AMD Strix Halo (Ryzen AI Max+ 395, gfx1151), con el objetivo de maximizar el rendimiento en prompt processing y generacion sobre GPU integrada con memoria unificada.
+Qwen3.5-4B-Flexible-Chat-Template-SuperRoc-GGUF es una cuantización en formato GGUF ROCm-FP4 del modelo distil-labs/Qwen3.5-4B-flexible-chat-template, publicada por el usuario kingjones777. Está optimizada para ejecutarse en Super Roc, un motor de inferencia local orientado a Strix Halo (Ryzen AI Max+ 395, gfx1151), y se distribuye como un único archivo de 2,5 GB con cuantización Q4_0 combinada con ROCm-FP4.
 
-El modelo base es un Qwen3.5 de 4B de parametros con plantilla de chat flexible, orientado a generacion de texto conversacional. La cuantizacion emplea el formato ROCm-FP4 con imatrix (calibracion de importancia de matrices), empaquetado en un unico archivo GGUF de aproximadamente 2,5 GB. La relevancia actual radica en que demuestra que modelos de 4B pueden ejecutarse a velocidades competitivas (hasta 74 tok/s de generacion y 2440 tok/s de prompt processing) en hardware de consumo con memoria unificada, sin necesidad de GPUs dedicadas de datacenter.
+El paquete es relevante porque ofrece un build listo para usar en hardware AMD con memoria unificada, con decodificación especulativa MTP (multi-token prediction) y soporte de contexto de hasta 131.072 tokens en la configuración medida. Incluye además instrucciones de integración con Lemonade y una build preliminar para otras GPU AMD (RDNA 3, RDNA 3.5 y RDNA 4).
 
-La ficha se centra en lo que la informacion publicada permite verificar: el artefacto de cuantizacion, sus metricas de rendimiento medidas y su integracion con Super Roc y Lemonade. Los detalles del modelo base (arquitectura exacta, datos de entrenamiento, benchmarks) no estan disponibles en la informacion proporcionada.
+No se dispone de datos sobre la arquitectura interna, el número de parámetros totales ni los idiomas soportados del modelo base en la información proporcionada; el recuento de parámetros del repositorio no está verificado y no debe usarse para inferir tamaño de pesos ni VRAM.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Qwen3.5-4B; arquitectura no detallada en la informacion proporcionada) |
-| Parametros totales | no disponible (el nombre indica 4B, pero no se verifica en la informacion) |
+| Arquitectura | no disponible (modelo base: distil-labs/Qwen3.5-4B-flexible-chat-template; cuantización GGUF con decodificación especulativa MTP) |
+| Parametros totales | no disponible (el nombre del modelo indica 4B, pero el dato no está verificado) |
 | Parametros activos | no disponible |
-| Longitud de contexto | 131072 tokens (contexto cargado en la medicion de Super Roc) |
-| Tipos de cuantizacion | ROCm-FP4 (Q4_0 con imatrix, variante FAST) |
+| Longitud de contexto | 131.072 tokens (configuración medida en Super Roc) |
+| Tipos de cuantizacion | Q4_0 con ROCm-FP4 (archivo único: Qwen3.5-4B-Flexible-Chat-Template-MTP-Q4_0-ROCmFP4-FAST-imatrix.gguf) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (un unico archivo de 2505533056 bytes) |
+| Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible no detalla la arquitectura interna del modelo base distil-labs/Qwen3.5-4B-flexible-chat-template. Por el nombre y la familia Qwen3.5, se trata de un transformer de aproximadamente 4B de parametros, pero no se confirma en la documentacion proporcionada si emplea atencion estandar, atencion lineal u otra variante, ni si es denso o MoE.
+La información disponible no detalla la arquitectura del modelo base ni su proceso de entrenamiento (datos, número de tokens, RLHF/DPO). Lo que sí se documenta es el proceso de cuantización: el modelo base se ha convertido a GGUF con cuantización Q4_0 combinada con formatos ROCm-FP4, usando una matriz de importancia (imatrix) para preservar la calidad. El archivo resultante integra un drafter MTP para decodificación especulativa, que acelera la generación al proponer varios tokens por paso.
 
-El artefacto publicado es una cuantizacion ROCm-FP4 con imatrix, generada a partir del modelo base. La model card menciona que el archivo incluye soporte para decodificacion especulativa mediante un drafter MTP (multi-token prediction), activado con `--speculative mtp -d 2 --min-draft-tokens 1` en Super Roc. Tambien se menciona soporte de "thinking" controlable por peticion mediante `chat_template_kwargs.enable_thinking`, lo que indica que el modelo base incorpora un modo de razonamiento con etiquetas think. No se proporcionan datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO.
+La cuantización mantiene una perplejidad de 9,50 sobre un documento técnico en inglés de 11.000 tokens (contexto 4096), frente a 9,46 de la cuantización Q4_K_M estándar del mismo modelo, lo que indica una degradación mínima de calidad. El build está afinado para el chip Strix Halo (gfx1151) y existe una build preliminar para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201).
 
 ## Capacidades
 
-- Generacion de texto conversacional multi-turno, con plantilla de chat flexible.
-- Modo de razonamiento ("thinking") activable o desactivable por peticion mediante `chat_template_kwargs.enable_thinking`.
-- Soporte de tool calling / function calling: la model card reporta 7/8 en tool calls requeridos y 7/8 en modo automatico en las mediciones realizadas.
-- Decodificacion especulativa con drafter MTP (multi-token prediction) en Super Roc.
-- Prompt caching: en la medicion, el turno 2 reutilizo 6961 de 6986 tokens de prompt.
-- Contexto largo: se cargo un contexto de 131072 tokens en la medicion.
-- Capacidades multilingues: no disponible.
+- Generación de texto conversacional (pipeline text-generation, etiqueta conversational).
+- Modo de razonamiento ("thinking") activable por petición mediante chat_template_kwargs.enable_thinking; en el comando de ejemplo se desactiva con --think off.
+- Soporte de tool calling: en las mediciones se reportan 7/8 llamadas correctas tanto en modo required como auto.
+- Decodificación especulativa con drafter MTP (--speculative mtp) para acelerar la generación.
+- Caché de prompt: en el segundo turno se reutilizaron 6.961 de 6.986 tokens del prompt.
+- Contexto largo de hasta 131.072 tokens en la configuración medida.
+- Capacidades multilingües: no disponible.
 - Vision, audio u otras modalidades: no disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local en hardware Strix Halo: el modelo puede gestionar conversaciones multi-turno con contexto de hasta 131072 tokens, aprovechando el prompt caching (6961 de 6986 tokens reutilizados en el turno 2) para reducir la latencia en interacciones sucesivas sobre el mismo documento o hilo.
-- Generacion de codigo en estaciones de trabajo AMD: con 107 tok/s medidos en generacion de codigo, es adecuado para autocompletado y generacion de fragmentos en entornos de desarrollo locales sin GPU dedicada, integrándose via la API compatible con endpoints de Super Roc o Lemonade.
-- Agentes con tool calling en local: el modelo reporta 7/8 en tool calls requeridos y automaticos, por lo que puede usarse en pipelines de agentes que invocan funciones externas (busqueda, calculo, acceso a ficheros) en un entorno local con memoria unificada.
-- Procesamiento de documentos tecnicos largos: con perplexity de 9.50 en un documento tecnico en ingles de 11K tokens (contexto 4096) y soporte de contexto de 131072 tokens, es viable para resumen, extraccion y preguntas sobre documentacion extensa.
-- Razonamiento con modo thinking bajo demanda: al poder activar o desactivar el modo de razonamiento por peticion, el mismo modelo sirve tanto para respuestas rapidas (thinking off) como para tareas que requieren cadena de razonamiento (thinking on) sin cambiar de modelo.
-- Despliegue via Lemonade para usuarios finales: la integracion documentada con `lemonade pull` y `lemonade chat` permite a usuarios no tecnicos ejecutar el modelo en local con una configuracion minima.
-- Evaluacion comparativa de cuantizaciones: al publicarse la perplexity (9.50) frente a un Q4_K_M estandar (9.46), sirve como referencia para medir la perdida de calidad de ROCm-FP4 frente a cuantizaciones convencionales.
+- Asistente conversacional local en equipos con Ryzen AI Max+ 395: el modelo se ejecuta íntegramente en memoria unificada con Super Roc y ofrece 74,23 tok/s de generación con contexto de 1K, suficiente para chat interactivo sin dependencia de la nube.
+- Generación de código en local: con 107,0 tok/s de media en dos prompts de código y soporte de tool calling, es adecuado para autocompletado y asistencia de programación en entornos de desarrollo sin conexión.
+- Agentes con llamadas a herramientas: la tasa de 7/8 llamadas correctas en modo required y auto permite construir flujos de agente que invocan funciones externas, aunque conviene validar las respuestas por la tasa de fallo observada.
+- Procesamiento de documentos técnicos largos: el contexto de 131.072 tokens y la perplejidad de 9,50 en documentos técnicos en inglés lo hacen apto para resumen y preguntas sobre documentación extensa.
+- Integración en Lemonade: el modelo se puede instalar y usar desde Lemonade con los comandos documentados (lemonade pull y lemonade chat), lo que facilita su despliegue en estaciones de trabajo AMD.
+- Servidor local compatible con API de endpoints: la etiqueta endpoints_compatible y el comando superroc serve permiten exponer el modelo en 127.0.0.1:8080 como servicio HTTP para aplicaciones locales.
+- Evaluación de cuantizaciones ROCm-FP4: el paquete sirve como referencia para comparar calidad (perplejidad 9,50 frente a 9,46 de Q4_K_M) y velocidad en hardware AMD.
 
 ## Benchmarks y rendimiento
 
-La model card reporta metricas de rendimiento medidas en Ryzen AI Max+ 395 con 128 GB, Super Roc 0.20.3, una peticion a la vez, el 2026-11-24:
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible. Sí se publican métricas de rendimiento y calidad del build:
 
 | Metrica | Valor |
 |---|---|
-| Tiempo de carga (s) | 2 |
-| Prompt tok/s (p1k) | 2440.9 |
-| Prompt tok/s (p8k) | 2321.3 |
-| Generacion tok/s (p1k) | 74.23 |
-| Generacion tok/s (p8k) | 57.82 |
-| Generacion de codigo tok/s | 107.0 (media de 2 prompts de codigo) |
-| Tool calls (requeridos / auto) | 7/8 / 7/8 |
-| Prompt cache turno 2 (cacheado / tokens de prompt) | 6961 / 6986 |
-| Contexto cargado | 131072 tokens |
-| Drafter | mtp |
-| Perplexity (documento tecnico en ingles de 11K tokens, contexto 4096) | 9.50 |
-| Perplexity de referencia (Q4_K_M estandar del mismo modelo) | 9.46 |
+| Perplejidad (documento técnico inglés de 11K tokens, contexto 4096) | 9,50 (Q4_K_M estándar del mismo modelo: 9,46) |
+| Prompt tok/s (p1k) | 2440,9 |
+| Prompt tok/s (p8k) | 2321,3 |
+| Generación tok/s (p1k) | 74,23 |
+| Generación tok/s (p8k) | 57,82 |
+| Generación de código tok/s | 107,0 (media de 2 prompts) |
+| Tool calls (required / auto) | 7/8 / 7/8 |
+| Caché de prompt turno 2 (cached / prompt tokens) | 6961 / 6986 |
+| Tiempo de carga | 2 s |
+| Contexto cargado | 131.072 tokens |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Mediciones realizadas en Ryzen AI Max+ 395, 128 GB, Super Roc 0.20.3, una petición a la vez, el 2026-11-24.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; el archivo GGUF ocupa 2505533056 bytes (aproximadamente 2,5 GB), por lo que la memoria necesaria para los pesos ronda ese tamano, mas la memoria para el contexto KV (que a 131072 tokens puede ser sustancial y no se cuantifica en la informacion).
-- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB de memoria unificada, que es el hardware en el que se midieron las cifras.
-- Cabe en GPU de consumo: si, en hardware con memoria unificada como Strix Halo; no hay datos sobre GPUs dedicadas de consumo (RTX 4090, etc.) en la informacion proporcionada.
-- Opciones de despliegue: Super Roc (motor de inferencia para Strix Halo), Lemonade (con `llamacpp.rocm_bin=/opt/superroc/lemonade`), y por herencia de llama.cpp/ggml. No se documentan vLLM ni TGI para este artefacto.
-- Latencia y throughput estimados: prompt processing 2440.9 tok/s (p1k) y 2321.3 tok/s (p8k); generacion 74.23 tok/s (p1k) y 57.82 tok/s (p8k); generacion de codigo 107.0 tok/s; tiempo de carga 2 s. Medido con una peticion a la vez.
+- VRAM/memoria: el archivo GGUF ocupa 2.505.533.056 bytes (aproximadamente 2,5 GB); el repositorio completo mide 2,5 GB. La memoria necesaria para inferencia con contexto de 131.072 tokens es mayor que el tamaño de los pesos, pero no se publica una cifra exacta.
+- GPU recomendadas: Ryzen AI Max+ 395 (Strix Halo, gfx1151) con 128 GB, el chip para el que está afinado Super Roc.
+- Otras GPU AMD: build preliminar para RDNA 3 (gfx1100, gfx1101, gfx1102, gfx1103), RDNA 3.5 (gfx1150, gfx1152) y RDNA 4 (gfx1200, gfx1201), sin velocidades publicadas. En GPU con menos memoria que el modelo, algunas capas se mantienen en memoria del sistema a menor velocidad.
+- GPU consumer: no se documenta compatibilidad con GPU NVIDIA ni con GPU consumer de AMD distintas de las listadas; no disponible.
+- Opciones de despliegue: Super Roc (superroc serve), Lemonade (llamacpp.rocm_bin apuntando a /opt/superroc/lemonade) y, por el formato GGUF, potencialmente llama.cpp/ggml, aunque solo Super Roc está documentado para este build.
+- Latencia y throughput: prompt processing de 2440,9 tok/s (p1k) y 2321,3 tok/s (p8k); generación de 74,23 tok/s (p1k) y 57,82 tok/s (p8k); carga en 2 s; decodificación especulativa MTP con --min-draft-tokens 1 y --draft-depth 2.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-Flexible-Chat-Template-SuperRoc-GGUF | no disponible (nombre indica 4B) | 131072 (cargado en medicion) | GGUF ROCm-FP4 | Apache 2.0 | Optimizado para Super Roc / Strix Halo; perplexity 9.50 |
-| distil-labs/Qwen3.5-4B-flexible-chat-template | no disponible | no disponible | no disponible | no disponible | Modelo base sin cuantizar del que deriva este artefacto |
-| Cuantizacion Q4_K_M estandar del mismo modelo | no disponible | no disponible | GGUF Q4_K_M | no disponible | Perplexity de referencia 9.46; sin datos de velocidad en la informacion |
+| Qwen3.5-4B-Flexible-Chat-Template-SuperRoc-GGUF | no disponible (nombre indica 4B) | 131.072 tokens (configuración medida) | Perplejidad 9,50; 74,23 tok/s generación en Strix Halo | Apache 2.0 | GGUF en Hugging Face, ejecutable con Super Roc y Lemonade |
+| distil-labs/Qwen3.5-4B-flexible-chat-template | no disponible | no disponible | no disponible | no disponible | Modelo base en Hugging Face |
+| Cuantización Q4_K_M estándar del mismo modelo | no disponible | no disponible | Perplejidad 9,46 | Apache 2.0 (según modelo base) | GGUF genérico |
 
-No se dispone de datos de benchmarks ni de especificaciones completas de alternativas comparables en la informacion proporcionada.
+No se dispone de datos de benchmarks comparativos con modelos de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Riesgo de alucinacion: no cuantificado; el modelo base no incluye evaluaciones de fidelidad en la documentacion disponible.
-- Limitaciones de contexto o idioma: el contexto maximo verificado es de 131072 tokens cargados, pero la perplexity se midio con contexto 4096; el comportamiento mas alla de ese punto no esta evaluado. Los idiomas soportados no estan disponibles.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, pero se debe verificar la licencia del modelo base distil-labs/Qwen3.5-4B-flexible-chat-template, que no se detalla en la informacion.
-- Dependencia de hardware y motor: el artefacto esta optimizado para Super Roc sobre Strix Halo (gfx1151); su rendimiento en otros motores o GPUs no esta documentado.
-- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir del nombre.
-- Las metricas de rendimiento se midieron con una sola peticion a la vez; el throughput bajo carga concurrente no esta documentado.
-- El modo thinking se controla por peticion; en el comando de ejemplo esta desactivado por defecto, lo que puede afectar a tareas de razonamiento si no se activa explicitamente.
+- El build está afinado para Strix Halo (gfx1151); en otras GPU AMD solo existe una build preliminar sin velocidades publicadas y con posibles fallos.
+- Si la GPU tiene menos memoria que el modelo, parte de las capas se mantienen en memoria del sistema, lo que reduce la velocidad.
+- La tasa de tool calling medida es de 7/8 (87,5 %), por lo que en producción conviene validar y reintentar las llamadas fallidas.
+- No se dispone de información sobre sesgos, riesgo de alucinación, idiomas soportados ni datos de entrenamiento del modelo base.
+- La licencia Apache 2.0 permite uso comercial, pero debe verificarse que el modelo base distil-labs/Qwen3.5-4B-flexible-chat-template mantenga la misma licencia.
+- El recuento de parámetros del repositorio no está verificado; no debe usarse para inferir tamaño de pesos ni VRAM.
+- Las mediciones de rendimiento se hicieron con una sola petición a la vez; el throughput con concurrencia no está documentado.
+- El modo "thinking" está desactivado por defecto en el comando de ejemplo y debe activarse por petición con chat_template_kwargs.enable_thinking.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/kingjones777/Qwen3.5-4B-Flexible-Chat-Template-SuperRoc-GGUF
 - Modelo base: https://huggingface.co/distil-labs/Qwen3.5-4B-flexible-chat-template
-- Repositorio Super Roc: https://github.com/kingjones30/superroc
-- Documentacion de Lemonade para Super Roc: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
+- Super Roc (motor de inferencia): https://github.com/kingjones30/superroc
+- Build preliminar para otras GPU AMD: https://github.com/kingjones30/superroc/releases/tag/amd-preview-1
+- Issue de reportes de compatibilidad: https://github.com/kingjones30/superroc/issues/4
+- Documentación de Lemonade: https://github.com/kingjones30/superroc/blob/main/docs/LEMONADE.md
 - ROCmFPX: https://github.com/charlie12345/ROCmFPX

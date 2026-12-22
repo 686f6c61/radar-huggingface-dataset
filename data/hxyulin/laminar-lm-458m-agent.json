@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "hxyulin/laminar-lm-458m-agent",
+  "slug": "hxyulin-laminar-lm-458m-agent",
+  "author": "hxyulin",
+  "url": "https://huggingface.co/hxyulin/laminar-lm-458m-agent",
+  "created_at": "2026-12-21T12:26:22.000Z",
+  "updated_at": "2026-12-21T12:28:46.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "laminar-lm",
+    "tool-use",
+    "function-calling",
+    "grpo",
+    "jepa",
+    "webgpu",
+    "wasm",
+    "small-language-model",
+    "text-generation",
+    "en",
+    "license:other",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 35,
+  "trending_score": 0,
+  "parameters": 451502172,
+  "parameters_human": "451.5M",
+  "storage_bytes": 1180109704,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

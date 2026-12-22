@@ -1,0 +1,57 @@
+{
+  "schema": 2,
+  "id": "Mqleet/code-start-sft-4B",
+  "slug": "mqleet-code-start-sft-4b",
+  "author": "Mqleet",
+  "url": "https://huggingface.co/Mqleet/code-start-sft-4B",
+  "created_at": "2026-12-21T13:27:34.000Z",
+  "updated_at": "2026-12-21T15:50:03.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5",
+    "image-text-to-text",
+    "task-generation",
+    "supervised-fine-tuning",
+    "text-generation",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-4B",
+    "base_model:finetune:Qwen/Qwen3.5-4B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 62,
+  "trending_score": 0,
+  "parameters": 4659865088,
+  "parameters_human": "4.66B",
+  "storage_bytes": 26155745174,
+  "storage_human": "26.2 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-4B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Crypto DEX Aggregators: 9 Best Ranked 2026 | CoinCodeCap",
+      "url": "https://coincodecap.com/best-crypto-dex-aggregator",
+      "snippet": "May 23, 2026 · Compare the best crypto DEX aggregators tested with $300K of real swaps. See live quote spreads, MEV defense, …"
+    }
+  ]
+}

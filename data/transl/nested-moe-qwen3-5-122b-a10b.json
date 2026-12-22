@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "Transl/Nested-MoE-Qwen3.5-122B-A10B",
+  "slug": "transl-nested-moe-qwen3-5-122b-a10b",
+  "author": "Transl",
+  "url": "https://huggingface.co/Transl/Nested-MoE-Qwen3.5-122B-A10B",
+  "created_at": "2026-12-21T19:15:48.000Z",
+  "updated_at": "2026-12-22T17:35:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-text-to-text",
+  "library": "transformers",
+  "languages": [],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "qwen3_5_moe",
+    "image-text-to-text",
+    "mixture-of-experts",
+    "nested-moe",
+    "multimodal",
+    "distillation",
+    "conversational",
+    "base_model:Qwen/Qwen3.5-122B-A10B",
+    "base_model:finetune:Qwen/Qwen3.5-122B-A10B",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 122562817776,
+  "parameters_human": "122.56B",
+  "storage_bytes": 245138708429,
+  "storage_human": "245.1 GB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3.5-122B-A10B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Google Translate",
+      "url": "https://translate.google.com/",
+      "snippet": "Google's service, offered free of charge, instantly translates words, phrases, and web pages between English and over 100 other …Read more"
+    },
+    {
+      "title": "DeepL Translator | World's Most Accurate Translator",
+      "url": "https://www.deepl.com/en/translator",
+      "snippet": "Translate texts & full document files instantly. Accurate translations for individuals and Teams. Millions translate with DeepL every day."
+    },
+    {
+      "title": "Google Translate",
+      "url": "https://translate.google.com/details",
+      "snippet": "Some sentences may contain gender-specific alternatives. Click a sentence to see alternatives. Learn more"
+    },
+    {
+      "title": "Reverso | Free translation, dictionary",
+      "url": "https://www.reverso.net/text-translation",
+      "snippet": "Reverso's free online translation service that translates your texts between English and French, Spanish, Italian, German, Russian, …Read more"
+    },
+    {
+      "title": "Translate from English to French with DeepL",
+      "url": "https://www.deepl.com/en/translator/l/en/fr",
+      "snippet": "Translate texts & files instantly from English to French with the world’s most accurate translator. Millions translate with DeepL every day."
+    }
+  ]
+}

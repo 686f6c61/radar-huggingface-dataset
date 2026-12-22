@@ -1,0 +1,103 @@
+{
+  "schema": 2,
+  "id": "At1uri/merton-cds-credit-basis-engine",
+  "slug": "at1uri-merton-cds-credit-basis-engine",
+  "author": "At1uri",
+  "url": "https://huggingface.co/At1uri/merton-cds-credit-basis-engine",
+  "created_at": "2026-12-22T14:55:19.000Z",
+  "updated_at": "2026-12-22T14:55:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "tabular-regression",
+  "library": "numpy",
+  "languages": [],
+  "tags": [
+    "numpy",
+    "safetensors",
+    "merton_cds_credit_basis",
+    "quantitative-finance",
+    "credit-risk",
+    "merton-model",
+    "cds-bond-basis",
+    "hazard-rate",
+    "structural-credit",
+    "tabular-regression",
+    "dataset:At1uri/merton-cds-credit-benchmarks",
+    "license:mit",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 2581,
+  "parameters_human": "2581",
+  "storage_bytes": 11100,
+  "storage_human": "11100 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "20-Day Negative CDS-Bond Basis Return Prediction (bps)",
+      "dataset": "At1uri/merton-cds-credit-benchmarks",
+      "metric": "Out-of-Sample Information Coefficient (Pearson IC)",
+      "value": 0.9955
+    },
+    {
+      "task": "20-Day Negative CDS-Bond Basis Return Prediction (bps)",
+      "dataset": "At1uri/merton-cds-credit-benchmarks",
+      "metric": "Negative-Basis Package Hit Rate",
+      "value": 99.31
+    },
+    {
+      "task": "20-Day Negative CDS-Bond Basis Return Prediction (bps)",
+      "dataset": "At1uri/merton-cds-credit-benchmarks",
+      "metric": "Prediction MSE (bps^2)",
+      "value": 1.6953
+    },
+    {
+      "task": "20-Day Negative CDS-Bond Basis Return Prediction (bps)",
+      "dataset": "At1uri/merton-cds-credit-benchmarks",
+      "metric": "Net Mean PnL (bps/trade)",
+      "value": 13.144
+    }
+  ],
+  "sources": [
+    {
+      "title": "9 Best Business Loans for Bad Credit - Fit Small Business",
+      "url": "https://fitsmallbusiness.com/bad-credit-business-loans/",
+      "snippet": "Mar 17, 2025 · Getting a business loan with bad credit isn’t easy, but some lenders will offer financing at higher rates. Here are the …Read more"
+    },
+    {
+      "title": "Bad Credit Business Loans | Options For Low Credit Scores - Capitalise",
+      "url": "https://capitalise.com/gb/business-finance/business-loans/bad-credit-business-loans",
+      "snippet": "Nov 11, 2026 · Looking for a business loan with bad credit? Capitalise matches UK businesses with 130+ specialist lenders. Fast …Read more"
+    },
+    {
+      "title": "How to Get a Small Business Loan With Bad Credit - Experian",
+      "url": "https://www.experian.com/blogs/ask-experian/how-to-get-a-small-business-loan-with-bad-credit/?msockid=03a7f146d2a767850e6ee971d3aa66ff",
+      "snippet": "Aug 31, 2019 · Learn how to get approved for a small business loan with bad credit. Read what to consider before applying for a …Read more"
+    },
+    {
+      "title": "Best Small Business Loans For Bad Credit | Merchant Maverick",
+      "url": "https://www.merchantmaverick.com/best-loans-bad-credit/",
+      "snippet": "Jun 30, 2026 · Learn about the best business loans for bad credit, so you can get the funding your business needs, even if your …Read more"
+    },
+    {
+      "title": "Reddit",
+      "url": "https://www.reddit.com/r/debtfree/comments/1pzmn1l/best_business_loans_with_bad_credit/",
+      "snippet": "Nous voudrions effectuer une description ici mais le site que vous consultez ne nous en laisse pas la possibilité."
+    }
+  ]
+}
