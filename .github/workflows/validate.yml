@@ -54,6 +54,8 @@ jobs:
           echo "README OK"
       - name: dist/ ignorado
         run: grep -q "^dist/" .gitignore || { echo ".gitignore no cubre dist/"; exit 1; }
+      - name: Pruebas de frescura y publicacion (sin publicar)
+        run: python3 -m unittest discover -s scripts/tests -v
 
   freshness:
     # Red de seguridad del worker de Contabo: si deja de publicar (en sep-2026
@@ -75,13 +77,7 @@ jobs:
         # en build-bulk o gh release): se mide el asset, no solo el repo
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          MAX_H=20
-          AT=$(gh release view latest --json assets -q '.assets[] | select(.name == "models.jsonl.gz") | .updatedAt')
-          [ -n "$AT" ] || { echo "::error::latest sin models.jsonl.gz"; exit 1; }
-          AGE_H=$(( ($(date +%s) - $(date -d "$AT" +%s)) / 3600 ))
-          echo "Bulk de latest subido hace ${AGE_H} h"
-          [ "$AGE_H" -le "$MAX_H" ] || { echo "::error::Bulk de latest obsoleto: ${AGE_H} h (max ${MAX_H} h)"; exit 1; }
+        run: bash scripts/check-latest-bulk.sh
       - name: Datos del radar con movimiento en 48 h
         # updated_at del manifiesto cambia en cada export aunque la BD del
         # radar este congelada (pipeline horario caido): se mira el modelo
@@ -116,33 +112,14 @@ jobs:
           node-version: 22
       - name: Construir models.jsonl.gz
         run: node scripts/build-bulk.mjs
-      - name: Actualizar release latest (flotante)
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: |
-          if gh release view latest >/dev/null 2>&1; then
-            gh release upload latest dist/models.jsonl.gz --clobber
-          else
-            gh release create latest dist/models.jsonl.gz --title latest --notes "Bulk mas reciente del dataset"
-          fi
-      - name: Release numerada (push con cambios de datos, o dispatch manual)
-        if: github.event_name == 'push' || github.event_name == 'workflow_dispatch'
+      - name: Publicar release numerada antes de latest
+        # La numerada conserva el corte incluso si falla el reemplazo
+        # destructivo (--clobber) del bulk flotante. Si falla la numerada,
+        # latest se conserva. Ambos fallos son visibles.
         env:
           GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           FORCED_SLOT: ${{ github.event.inputs.slot }}
-        run: |
-          set -e
-          chmod +x scripts/next-version.sh
-          NEXT=$(scripts/next-version.sh "${FORCED_SLOT:-auto}")
-          if [ -z "$NEXT" ]; then
-            echo "No toca release"
-            exit 0
-          fi
-          TOTAL=$(node -e "console.log(JSON.parse(require('fs').readFileSync('index.json','utf8')).models)")
-          gh release create "$NEXT" dist/models.jsonl.gz \
-            --title "$NEXT" \
-            --notes "Snapshot del dataset: $TOTAL modelos ($(date -u +%Y-%m-%d)). El release \`latest\` siempre apunta a la version mas reciente."
-          echo "Release $NEXT creada ($TOTAL modelos)"
+        run: bash scripts/publish-bulk.sh
       - name: Tablas Parquet en latest (desde Hugging Face)
         # El worker sube las tablas a Hugging Face antes del push. Aqui se
         # descargan, se comprueba su SHA-256 contra el manifiesto y se
