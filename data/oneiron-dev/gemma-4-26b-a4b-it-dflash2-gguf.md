@@ -2,120 +2,95 @@
 
 ## Resumen
 
-DFlash2 es un modelo borrador (*draft model*) en formato GGUF diseñado para decodificación especulativa sobre el modelo objetivo `google/gemma-4-26B-A4B-it`. Lo publica el usuario `oneiron-dev` y no es un modelo conversacional autónomo: su función es acelerar la inferencia del modelo Gemma 4 26B-A4B (un MoE de 26B parámetros totales con 4B activos) generando propuestas de tokens que el modelo objetivo verifica en paralelo dentro de `llama.cpp`.
+DFlash2 es un modelo borrador (drafter) para decodificacion especulativa en llama.cpp, disenado especificamente para acelerar la inferencia de Gemma 4 26B A4B IT de Google. Lo publica el usuario oneiron-dev en Hugging Face bajo licencia Apache 2.0 y en formato GGUF. Su funcion es proponer hasta 6 tokens candidatos que el modelo principal verifica en un solo paso, lo que permite multiplicar el throughput de generacion sin cambiar la calidad del modelo base.
 
-La arquitectura del borrador es ligera: 5 capas, `block_size=16`, ventana deslizante de 2048 tokens y 6 *target taps*, con convoluciones causales agrupadas injertadas y un selector de candidatos *pairwise* de bajo rango atado (*tied*). Se entrenó a partir de `z-lab/gemma-4-26B-A4B-it-DFlash` con trayectorias *on-policy* en BF16 completo y destilación dispersa top-64, cubriendo modos estándar y *thinking*.
+Segun la model card del autor, el borrador aporta una aceleracion de 1,60x sobre Gemma 4 26B A4B en una RTX 4090 con un solo usuario, pasando de 157,51 a 252,30 tokens/s en una prueba con 80 prompts de MT-Bench y decodificacion greedy. El modelo ocupa unos 861 millones de parametros de pesos completos y el repositorio pesa 5,2 GB. Requiere aproximadamente 1,5 GB adicionales de VRAM sobre lo que consume Gemma 4 26B A4B.
 
-El dato clave para evaluar la ficha es que esta versión está marcada como **superseded**: el autor recomienda migrar a `oneiron-dev/gemma-4-26B-A4B-it-MTP-v1-GGUF` (publicado el 2026-12-18), que alcanza 281 tok/s en una RTX 4090 (1,72x frente a decodificación plana y un 6,6 % más rápido que este DFlash2). La licencia es Apache 2.0 y los pesos del repositorio suman unos 953,8 M de parámetros en 5,2 GB.
+Es relevante ahora porque la decodificacion especulativa se ha consolidado como la tecnica estandar para reducir la latencia en inferencia local de modelos grandes, y este borrador demuestra el soporte de llama.cpp para el metodo DFlash2. No obstante, el propio autor lo marca como superseded: existe una version posterior (MTP-GGUF) que mide 1,72x y consume menos memoria, por lo que este repositorio solo tiene sentido si se necesita DFlash2 de forma especifica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2 draft model: 5 capas, block_size=16, 6 target taps, ventana deslizante 2048, convoluciones causales agrupadas injertadas |
-| Parametros totales | 953.794.816 (metadatos del Hub) |
-| Parametros activos | no disponible (no es MoE; el modelo objetivo sí lo es) |
-| Longitud de contexto | no disponible de forma explícita; ventana deslizante de 2048 en el borrador, contexto de servicio de 4096 en los benchmarks |
-| Tipos de cuantizacion | Q4_0_D2, Q4_0-mix, con variantes VocaTrim d2t-65K/98K/131K en Q4_0 y Q8_0; selector y convoluciones en F16 |
+| Arquitectura | Modelo borrador para decodificacion especulativa DFlash2 sobre Gemma 4 26B A4B (arquitectura interna no detallada) |
+| Parametros totales | 861.487.360 (metadatos del Hub) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible para el borrador; el ejemplo de ejecucion usa 4096 tokens en llama-server |
+| Tipos de cuantizacion | Q4_0 (archivo `gemma-4-26B-A4B-it-dflash2-Q4_0_D2-d2t98k-Q4_0.gguf`) |
 | Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (librería `gguf`, compatible con llama.cpp) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El borrador implementa el esquema DFlash2 de decodificación especulativa: predice bloques de hasta 16 tokens que el modelo objetivo valida en una sola pasada. Consta de 5 capas con ventana deslizante de 2048, 6 *target taps* que inyectan representaciones intermedias del modelo objetivo y convoluciones causales agrupadas injertadas sobre el borrador base. Incluye escalado de embeddings de Gemma 4 (`sqrt(2816)`), *softcapping* de logits a 30,0 y un selector de candidatos *pairwise* de bajo rango atado.
+El modelo es un borrador de decodificacion especulativa que se ejecuta en paralelo al modelo principal Gemma 4 26B A4B IT. Propone hasta 6 tokens candidatos por paso, que Gemma verifica simultaneamente y conserva solo cuando coincide con su propia prediccion. El autor no detalla la arquitectura interna del borrador ni los datos de entrenamiento empleados para producirlo.
 
-El entrenamiento parte de `z-lab/gemma-4-26B-A4B-it-DFlash` (calentamiento) y continúa con trayectorias *on-policy* en BF16 completo en modos de chat estándar y *thinking*, más destilación dispersa top-64 en BF16 ajustada a las profundidades de verificación del MoE. Las variantes VocaTrim reducen el vocabulario del borrador (65K, 98K y 131K entradas) preservando caracteres atómicos, lo que reduce el coste de la cabeza de salida.
+La innovacion tecnica destacable es el metodo DFlash2 integrado en llama.cpp mediante la opcion `--spec-type draft-dflash2`. La model card advierte de un efecto secundario: verificar varios tokens a la vez puede alterar empates cercanos entre tokens y tambien la eleccion de expertos del modelo MoE, lo que produjo 9 cambios mayores en los 80 prompts de prueba incluso con decodificacion greedy. El autor indica que esos cambios provienen del mecanismo de verificacion y no del borrador en si, y que el borrador MTP de Unsloth mostro los mismos 9 cambios.
 
 ## Capacidades
 
-- Generación especulativa de tokens para el modelo objetivo `google/gemma-4-26B-A4B-it`; no es un modelo conversacional por sí mismo.
-- Aceleración de decodificación en `llama.cpp` upstream mediante `--spec-type draft-dflash2`, sin parches de motor ni cambios en el cliente.
-- Soporte de modos de chat estándar y *thinking* del modelo objetivo (etiquetas think) durante el entrenamiento del borrador.
-- Compatibilidad con decodificación voraz y con muestreo no voraz (`--spec-draft-sampling greedy` o `probabilistic`).
-- Integración con cabezas VocaTrim (d2t-65K, d2t-98K, d2t-131K) para reducir el coste del vocabulario.
-- Idiomas del modelo objetivo: inglés y japonés (según metadatos); el borrador no añade capacidades lingüísticas propias.
-- No soporta tool calling, agentes ni visión por sí mismo; esas capacidades dependen del modelo objetivo.
+- Aceleracion de inferencia de Gemma 4 26B A4B IT mediante decodificacion especulativa (1,60x medido en RTX 4090 con un usuario).
+- Propuesta de hasta 6 tokens candidatos por paso de decodificacion (`--spec-draft-n-max 6`).
+- Compatibilidad con decodificacion greedy y, con `--spec-draft-sampling probabilistic`, con muestreo no greedy.
+- Integracion con llama-server y llama.cpp mediante las opciones `-md`, `-hfd` y `--spec-type draft-dflash2`.
+- Soporte de los idiomas declarados por el modelo base y por la model card: ingles y japones.
+- No es un modelo de proposito general: no genera texto por si mismo ni soporta tool calling, agentes o vision de forma independiente.
 
 ## Casos de uso
 
-- Servicio de inferencia local de Gemma 4 26B-A4B en una RTX 4090: cargando el borrador con `-md` junto al objetivo `UD-Q4_K_M`, se obtiene 1,60x de velocidad frente a decodificación plana (252,30 tok/s ponderados) con 18.588 MiB de VRAM pico, lo que permite servir el MoE en una GPU de consumo.
-- Generación de código asistida en IDE o CI: la categoría *coding* alcanza 313,69 tok/s (1,984x) y longitud aceptada media de 3,77 tokens, útil para completado de código de baja latencia en pipelines de revisión.
-- Extracción estructurada de datos: la categoría *extraction* logra 370,81 tok/s (2,391x) y 4,43 tokens aceptados, adecuada para parsear documentos y formularios en lote.
-- Razonamiento matemático y STEM en local: *math* alcanza 396,25 tok/s (2,553x) y *stem* 238,73 tok/s (1,498x), escenarios donde la decodificación especulativa rinde más por la alta previsibilidad del texto.
-- Evaluación de modelos en entornos con presupuesto de GPU: permite comparar configuraciones de cuantización del objetivo con un borrador de solo 1,5 GB de sobrecoste de VRAM.
-- Servicio multiusuario con muestreo no voraz: con `T=1.0`, `top_p=0.95`, `top_k=64` y `--spec-draft-sampling greedy` se mantiene 1,553x frente a plano (246,81 tok/s), válido para chat con temperatura.
-- Referencia histórica de ingeniería: útil para reproducir los benchmarks de la model card o comparar DFlash2 frente a MTP y ngram-mod en el mismo hardware.
+- Acelerar la inferencia local de Gemma 4 26B A4B IT en una unica GPU: el borrador se carga junto al modelo principal en llama-server y reduce la latencia por token en un 60% aproximado, lo que mejora la experiencia en asistentes conversacionales de un solo usuario.
+- Servidores de desarrollo y pruebas de prompt: al necesitar solo 1,5 GB extra de VRAM, permite iterar sobre prompts de Gemma 4 con mayor throughput sin cambiar de hardware.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: el repositorio incluye comandos y resultados de referencia que sirven para reproducir y comparar DFlash2 frente a MTP en llama.cpp.
+- Generacion de texto en japones o ingles con baja latencia: al heredar los idiomas del modelo base, es util en aplicaciones conversacionales en esos dos idiomas donde la velocidad de decodificacion es el cuello de botella.
+- Pipelines de generacion por lotes pequenos con un solo usuario activo: es el escenario donde el autor confirma que el borrador aporta ganancia; para multiples usuarios recomienda valorar batch decoding en su lugar.
+- Integracion en entornos con llama.cpp ya compilado con soporte DFlash2: permite activar la aceleracion mediante flags de linea de comandos sin modificar el codigo de la aplicacion.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (RTX 4090, `llama.cpp` upstream, `question.jsonl` con 80 prompts MT-Bench, decodificación voraz, `-c 4096`, KV cache `q8_0`, `--spec-draft-n-max 6`):
+| Metrica | Gemma 4 26B A4B solo | Con DFlash2 | Contexto de la medicion |
+|---|---|---|---|
+| Throughput de decodificacion (tokens/s) | 157,51 | 252,30 | RTX 4090, un usuario, 80 prompts MT-Bench, greedy, tasas ponderadas con ajustes de benchmark |
+| Aceleracion | 1,00x | 1,60x | Mismas condiciones |
+| Comparativa con MTP de Unsloth | no disponible | 1,65x (MTP) | Mismo test segun el autor; el MTP fue ligeramente mas rapido |
 
-| Arm | Weighted tok/s | vs Plain | Live acc. len |
-|---|---:|---:|---:|
-| Plain target (dos ejecuciones en frío) | 157,51 | baseline | — |
-| `ngram-mod` | 158,82 | 1,008x | — |
-| Unsloth MTP Q8_0 | 259,87 | 1,650x | 3,22 |
-| Anbeeld DFlash v1 Q4_K_M | 166,99 | 1,060x | 2,65 |
-| DFlash2 Q4_0_D2 (262K full) | 244,06 | 1,550x | 2,83 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-98K Q4_0 | 252,30 | 1,602x | 2,99 |
-| DFlash2 Q4_0_D2 + VocaTrim d2t-131K Q4_0 | 249,41 | 1,584x | 3,02 |
-
-Desglose por categoría del brazo ganador (d2t-98K Q4_0):
-
-| Categoría | Weighted tok/s | vs Plain | Live acc. len |
-|---|---:|---:|---:|
-| coding | 313,69 | 1,984x | 3,77 |
-| extraction | 370,81 | 2,391x | 4,43 |
-| humanities | 204,69 | 1,283x | 2,40 |
-| math | 396,25 | 2,553x | 4,87 |
-| reasoning | 271,93 | 1,706x | 3,26 |
-| roleplay | 193,67 | 1,245x | 2,27 |
-| stem | 238,73 | 1,498x | 2,81 |
-| writing | 205,15 | 1,311x | 2,39 |
-
-Comprobación con muestreo no voraz (`T=1.0`, `top_p=0.95`, `top_k=64`, 16 prompts MT-Bench): plano 158,90 tok/s; borrador ganador con `--spec-draft-sampling greedy` 246,81 tok/s (1,553x, 2,92 tokens aceptados); con `probabilistic` 233,42 tok/s (1,469x, 2,78 tokens aceptados).
-
-VRAM pico con objetivo `UD-Q4_K_M`, borrador ganador y KV cache `q8_0`: 18.588 MiB (objetivo solo: 17.028 MiB; sobrecoste del borrador: 1.560 MiB).
+El autor indica que la version posterior MTP-GGUF midio 1,72x, pero advierte que los numeros provienen de prompts de prueba distintos y no deben compararse como una diferencia exacta. No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K) en la informacion disponible, ya que el borrador no se evalua como modelo independiente.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 18.588 MiB en pico con objetivo `gemma-4-26B-A4B-it-UD-Q4_K_M`, borrador ganador y KV cache `q8_0` a `-c 4096`; el borrador añade 1.560 MiB sobre los 17.028 MiB del objetivo.
-- GPU recomendada: RTX 4090 (24 GB) es el hardware de referencia de todos los benchmarks; GPUs con 24 GB o más son necesarias para el objetivo en Q4_K_M.
-- No cabe en GPUs de consumo de 16 GB con esta configuración; requeriría cuantizaciones más agresivas del objetivo no documentadas en la ficha.
-- Despliegue: `llama.cpp` upstream con soporte `--spec-type draft-dflash2`; ejemplo con `llama-server -m ... -md ... -ngl 99 -ngld 99 -c 4096 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-type draft-dflash2 --spec-draft-n-max 6 --spec-draft-p-min 0`.
-- Descarga de pesos: `hf download oneiron-dev/gemma-4-26B-A4B-it-DFlash2-GGUF gemma-4-26B-A4B-it-dflash2-Q4_0_D2-d2t98k-Q4_0.gguf` (724.085.440 bytes, SHA-256 `a80d2cc0190ea1ec14a587d66830ef03bffa26853bd9aa4bdb9ff0cc112066bd`).
-- Throughput de referencia: 252,30 tok/s ponderados (1,602x sobre plano) en RTX 4090 con el brazo ganador.
-- vLLM, Ollama y TGI no están documentados como soportados para este borrador.
+- VRAM adicional estimada para el borrador: aproximadamente 1,5 GB sobre lo que consume Gemma 4 26B A4B IT.
+- GPU de referencia en las mediciones: una RTX 4090 con un solo usuario.
+- Caben en GPU de consumo: si, siempre que quede margen de 1,5 GB tras cargar Gemma 4 26B A4B (por ejemplo, en RTX 4090 o GPUs con VRAM suficiente para el modelo principal en Q4_K_M).
+- Opciones de despliegue: llama.cpp y llama-server con soporte para `--spec-type draft-dflash2`; se descarga el borrador con `-hfd` o con `hf download`.
+- Ajustes recomendados en el ejemplo del autor: `-ngl 99 -ngld 99 -c 4096 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-draft-n-max 6 --spec-draft-p-min 0`.
+- Latencia y throughput: 252,30 tokens/s con DFlash2 frente a 157,51 tokens/s sin el, en las condiciones de benchmark indicadas.
+- Advertencia de despliegue: el autor senala que la decodificacion especulativa suele beneficiar a un solo usuario; con multiples usuarios puede ser mas rapido usar batch decoding.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Rendimiento (RTX 4090, mismo test) | Licencia | Estado |
+| Modelo | Tipo | Parametros | Aceleracion medida | Licencia | Estado |
 |---|---|---|---|---|---|
-| DFlash2 (este) | Borrador DFlash2 | 953,8 M | 252,30 tok/s (1,602x) | apache-2.0 | Superseded |
-| gemma-4-26B-A4B-it-MTP-v1-GGUF | Borrador MTP | no disponible | 281 tok/s (1,72x) | no disponible | Recomendado por el autor |
-| Unsloth MTP Q8_0 | Borrador MTP | no disponible | 259,87 tok/s (1,650x) | no disponible | Referencia pública |
-| Anbeeld DFlash v1 Q4_K_M | Borrador DFlash v1 | no disponible | 166,99 tok/s (1,060x) | no disponible | Referencia pública |
-| ngram-mod | Borrador n-grama | no aplica | 158,82 tok/s (1,008x) | no disponible | Línea base |
+| oneiron-dev/gemma-4-26B-A4B-it-DFlash2-GGUF | Borrador DFlash2 para Gemma 4 26B A4B | 861.487.360 | 1,60x | Apache 2.0 | Superseded |
+| oneiron-dev/gemma-4-26B-A4B-it-MTP-GGUF | Borrador MTP para Gemma 4 26B A4B | no disponible | 1,72x (prompts distintos) | no disponible | Version recomendada por el autor |
+| Borrador MTP de Unsloth para Gemma 4 26B A4B | Borrador MTP | no disponible | 1,65x | no disponible | Alternativa en el mismo test |
 
-Nota de la propia model card: las comparaciones entre DFlash2 y MTP-v1 no son *like-for-like* (distintos conjuntos de test o medidas); dentro del mismo test, MTP-v1 supera a DFlash2 en un 6,6 %.
+El autor indica que el borrador MTP de Unsloth fue ligeramente mas rapido que DFlash2 (1,65x frente a 1,60x) en el mismo test, y que la version MTP de oneiron-dev es mas rapida y consume menos VRAM. No hay datos disponibles sobre otros borradores comparables.
 
 ## Limitaciones y advertencias
 
-- **Versión obsoleta**: la model card marca explícitamente el release como *superseded* y recomienda `oneiron-dev/gemma-4-26B-A4B-it-MTP-v1-GGUF` (281 tok/s, 1,72x, 6,6 % más rápido). No usar en producción nueva.
-- No es un modelo autónomo: requiere el objetivo `google/gemma-4-26B-A4B-it` y `llama.cpp` upstream con `--spec-type draft-dflash2`; no funciona en vLLM, Ollama ni TGI según la información disponible.
-- Los benchmarks se midieron con decodificación voraz; con muestreo no voraz la aceleración baja a 1,553x (greedy draft) o 1,469x (probabilístico).
-- La aceleración depende de la categoría: *roleplay* (1,245x) y *humanities* (1,283x) rinden muy por debajo de *math* (2,553x) o *extraction* (2,391x).
-- El sobrecoste de VRAM del borrador (1.560 MiB) puede impedir el despliegue en GPUs de 24 GB con contextos o cuantizaciones del objetivo más exigentes.
-- Idiomas declarados: inglés y japonés; no hay evidencia de soporte multilingüe adicional.
-- Licencia Apache 2.0 en los pesos del borrador; el uso comercial del modelo objetivo Gemma 4 depende de los términos de Google, no cubiertos en esta ficha.
-- Riesgo de alucinación y sesgos: no evaluados en la model card; el borrador no genera contenido final por sí mismo, pero puede degradar la calidad si la verificación del objetivo acepta tokens erróneos.
-- Solo 0 *likes* y 2.423 descargas en el Hub; sin revisión comunitaria significativa.
+- Modelo marcado como superseded: el autor recomienda usar gemma-4-26B-A4B-it-MTP-GGUF, mas rapido y con menor consumo de memoria.
+- Solo funciona con Gemma 4 26B A4B; no es compatible con otros modelos.
+- La verificacion de varios tokens puede alterar empates entre tokens y la eleccion de expertos del modelo MoE, produciendo diferencias de texto respecto a la generacion sin borrador (9 cambios mayores en 80 prompts con greedy). Si se necesita exactamente el texto de Gemma sin borrador, hay que prescindir de la decodificacion especulativa.
+- Requiere una build de llama.cpp con soporte para `--spec-type draft-dflash2`; no funciona con versiones sin esa opcion.
+- Necesita aproximadamente 1,5 GB extra de VRAM, lo que puede impedir su uso en configuraciones donde Gemma ya ocupa casi toda la memoria disponible.
+- La ganancia de velocidad se mide con un solo usuario; en serving multiusuario el batch decoding puede ser preferible.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion propias del borrador ni evaluaciones de calidad independientes; los riesgos de alucinacion y sesgo son los del modelo base Gemma 4 26B A4B.
+- Los idiomas declarados (ingles y japones) son los del modelo base; no hay evidencia de soporte para otros idiomas en la informacion disponible.
+- La licencia Apache 2.0 del repositorio aplica al borrador; el uso del modelo base Gemma 4 26B A4B se rige por su propia licencia, que no se detalla en la informacion proporcionada.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-DFlash2-GGUF
-- Versión recomendada (MTP-v1): https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-MTP-v1-GGUF
-- Modelo base objetivo: https://huggingface.co/google/gemma-4-26B-A4B-it
-- Borrador DFlash original de z-lab: https://huggingface.co/z-lab/gemma-4-26B-A4B-it-DFlash
-- Cuantización del objetivo usada en los benchmarks: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF
+- Repositorio Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-DFlash2-GGUF
+- Modelo base: https://huggingface.co/google/gemma-4-26B-A4B-it
+- Version recomendada (MTP): https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-MTP-GGUF
+- GGUF de Gemma 4 26B A4B usado en los ejemplos: https://huggingface.co/unsloth/gemma-4-26B-A4B-it-GGUF
+- Metadatos de la release en JSON: https://huggingface.co/oneiron-dev/gemma-4-26B-A4B-it-DFlash2-GGUF/resolve/main/oneiron-release.json

@@ -5,7 +5,7 @@
   "author": "wojciechdrezek",
   "url": "https://huggingface.co/wojciechdrezek/x1emb-qwen3-embedding-4b-fp8",
   "created_at": "2026-12-10T16:10:31.000Z",
-  "updated_at": "2026-12-10T16:10:48.000Z",
+  "updated_at": "2026-12-20T15:14:19.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -23,7 +23,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 59,
   "trending_score": 0,
   "parameters": 4022880256,
   "parameters_human": "4.02B",

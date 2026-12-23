@@ -35,7 +35,7 @@
     "region:us"
   ],
   "likes": 5,
-  "downloads_30d": 748,
+  "downloads_30d": 803,
   "trending_score": 0,
   "parameters": 31719205488,
   "parameters_human": "31.72B",
@@ -57,29 +57,29 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Introducing dots - OpenAI",
-      "url": "https://openai.com/index/introducing-dots/",
-      "snippet": "Sep 29, 2026 · Dots by OpenAI are proactive assistants that can keep working across complex projects and everyday tasks. Learn …"
-    },
-    {
       "title": "Découvrez les dots | OpenAI",
       "url": "https://openai.com/fr-FR/index/introducing-dots/",
-      "snippet": "Sep 29, 2026 · Les dots d’OpenAI sont des assistants proactifs qui travaillent sur vos projets complexes et tâches quotidiennes. …"
+      "snippet": "Sep 29, 2026 · Les dots d’OpenAI sont des assistants proactifs qui travaillent sur vos projets complexes et tâches quotidiennes. …Read more"
+    },
+    {
+      "title": "Introducing dots - OpenAI",
+      "url": "https://openai.com/index/introducing-dots/",
+      "snippet": "Sep 29, 2026 · Dots by OpenAI are proactive assistants that can keep working across complex projects and everyday tasks. Learn …Read more"
     },
     {
       "title": "dots.",
       "url": "https://dotsactive.com/",
-      "snippet": "Le style sans concession Née d’un amour pour le sport et la mode, dots. insuffle confiance et liberté à chaque femme grâce à des …"
+      "snippet": "Le style sans concession Née d’un amour pour le sport et la mode, dots. insuffle confiance et liberté à chaque femme grâce à des …Read more"
     },
     {
       "title": "On a testé ChatGPT Dots, l'assistant IA proactif qui va vous ... - 01net",
       "url": "https://www.01net.com/actualites/test-chatgpt-dots-nouvel-assistant-personnel-ia.html",
-      "snippet": "Dec 2, 2026 · OpenAI lance Dots, un assistant personnel intégré à ChatGPT. Capable de traiter des mails, utiliser des applications à …"
+      "snippet": "Dec 2, 2026 · OpenAI lance Dots, un assistant personnel intégré à ChatGPT. Capable de traiter des mails, utiliser des applications à …Read more"
     },
     {
-      "title": "Dots | Dots",
-      "url": "https://www.dots.com/",
-      "snippet": "something exciting is happening. Notify me"
+      "title": "Meet your dot, your personal AI assistant | ChatGPT",
+      "url": "https://chatgpt.com/dots/",
+      "snippet": "Get going with dots Think of your dot as an extension of you. It learns how you work, spots what needs attention, and uses its own …Read more"
     }
   ]
 }

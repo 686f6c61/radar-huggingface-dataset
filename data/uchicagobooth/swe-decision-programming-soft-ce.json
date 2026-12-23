@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "uchicagobooth/SWE-Decision-Programming-Soft-CE",
+  "slug": "uchicagobooth-swe-decision-programming-soft-ce",
+  "author": "uchicagobooth",
+  "url": "https://huggingface.co/uchicagobooth/SWE-Decision-Programming-Soft-CE",
+  "created_at": "2026-12-23T18:57:38.000Z",
+  "updated_at": "2026-12-23T19:00:30.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "swe_decision_projection",
+    "swe-decision",
+    "decision-model",
+    "projection-heads",
+    "programming",
+    "calibration",
+    "en",
+    "dataset:uchicagobooth/SWE-Decision",
+    "base_model:Contrastive-LM/CLM-v0.1-8B",
+    "base_model:finetune:Contrastive-LM/CLM-v0.1-8B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 18887680,
+  "parameters_human": "18.9M",
+  "storage_bytes": 3626614352,
+  "storage_human": "3.6 GB",
+  "context_length": null,
+  "base_model": "Contrastive-LM/CLM-v0.1-8B, Qwen/Qwen3-8B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

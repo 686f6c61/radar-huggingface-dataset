@@ -2,92 +2,83 @@
 
 ## Resumen
 
-Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF es un repositorio de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16. Se trata de un modelo de aproximadamente 23.572 millones de parametros (23,57 B) etiquetado como "merge", lo que indica que el modelo original se construyo combinando pesos de otros modelos mediante mergekit. El sufijo "Abliterated" sugiere que se ha aplicado una tecnica de eliminacion de rechazos (abliteration) sobre el modelo fusionado.
+Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF es un conjunto de cuantizaciones GGUF publicadas por mradermacher sobre el modelo Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16. El modelo original es un merge de aproximadamente 23,57 mil millones de parametros (bf16) generado con mergekit, orientado a uso conversacional. El repositorio contiene únicamente ficheros GGUF en varias precisiones estáticas (de Q2_K a Q8_0), destinados a su ejecución con herramientas de inferencia local compatibles con GGUF.
 
-El repositorio no contiene un modelo entrenado desde cero, sino una coleccion de ficheros GGUF derivados del checkpoint en bf16 del autor original, destinados a su uso con motores de inferencia como llama.cpp u Ollama. La relevancia practica es la habitual en este tipo de publicaciones: permitir ejecutar un modelo de 23 B en hardware de consumo mediante cuantizacion de 2 a 8 bits, reduciendo el peso de 161,4 GB (repositorio completo) a ficheros individuales de entre 9,0 GB y 25,2 GB.
-
-No se dispone de informacion sobre arquitectura interna, datos de entrenamiento, contexto o licencia en los metadatos proporcionados, por lo que la ficha se limita a documentar lo verificable: identificador, parametros, cuantizaciones disponibles y el modelo base del que derivan.
+La relevancia de esta publicación radica en que permite ejecutar un modelo de ~24B en hardware de consumo o semiprofesional mediante cuantización, sin depender del checkpoint bf16 original. Las cuantizaciones Q4_K_S y Q4_K_M (13,6 GB y 14,4 GB) son las opciones que el autor recomienda por equilibrio entre tamaño y velocidad. El modelo no declara licencia, benchmarks ni una longitud de contexto definida en la información disponible, por lo que su evaluación productiva requiere pruebas adicionales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (etiquetado como merge; sin detalle de arquitectura interna) |
-| Parametros totales | 23.572.403.200 (23,57 B) |
-| Parametros activos | no disponible (no se indica que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (estaticas); disponibles tambien quants ponderados/imatrix en repositorio separado |
-| Idiomas soportados | en (ingles) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Arquitectura | Transformer (merge de modelos generado con mergekit; detalles de arquitectura no disponibles) |
+| Parametros totales | 23.572.403.200 |
+| Parametros activos | No disponible (no consta que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | No disponible |
+| Formato de pesos | GGUF (repositorio comprimido en cuantizaciones estáticas); el modelo base se distribuye en bf16 |
 
 ## Arquitectura y entrenamiento
 
-No se han publicado detalles de arquitectura en la informacion disponible. Las etiquetas del repositorio indican "mergekit" y "merge", lo que apunta a que el modelo base Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16 se obtuvo mediante fusion de pesos de otros modelos, y el termino "Abliterated" indica que se aplico una tecnica de eliminacion de comportamientos de rechazo. No hay datos sobre el numero de tokens de entrenamiento, composicion del dataset ni si se empleo RLHF o DPO.
+El modelo base es un merge producido con mergekit a partir de otros modelos; el repositorio de Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16 indica esta procedencia mediante la etiqueta `merge`. El nombre sugiere una combinación de modelos de 1.6B y 3.2B con "abliteration" (eliminación de mecanismos de rechazo), pero no hay documentación disponible que confirme metodología, pesos o datos de entrenamiento. No se dispone de información sobre número de tokens de entrenamiento, composición del dataset, ni si hubo RLHF, DPO u otras fases de ajuste.
 
-Este repositorio concreto no entrena ni modifica el modelo: mradermacher aplica cuantizacion estatica sobre el checkpoint en bf16 y publica los ficheros GGUF resultantes. La model card indica que se han generado quants estaticos y que existen quants ponderados/imatrix en un repositorio aparte. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
+La contribución de mradermacher consiste en la cuantización estática a GGUF de dicho checkpoint. El proceso se aplica a tensores de un único modelo (output_tensor_quantised: 1) y se generan once variantes en diferentes precisiones, incluyendo quants IQ (IQ4_XS). El autor también publica una versión aparte con cuantizaciones ponderadas/imatrix (`-i1-GGUF`), que suele ofrecer mejor calidad por bit para un mismo tamaño.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (pipeline etiquetado como conversational y endpoints_compatible).
-- Uso como modelo base para cuantizacion y despliegue local mediante GGUF.
-- Compatibilidad con el ecosistema transformers/llama.cpp para inferencia.
-- Capacidades de razonamiento, codigo, matematicas o tool calling: no disponibles en la informacion proporcionada.
-- Capacidades multilingues: solo ingles segun los metadatos.
-- Capacidades especiales (modo thinking, vision, audio): no disponibles.
+- Generacion de texto conversacional en ingles, dado que la model card original declara el modelo como conversacional y la libreria de uso es transformers.
+- No hay evidencia documentada de razonamiento matemático avanzado, generación de código, visión, audio o tool calling.
+- Multilingüe: no; el idioma declarado es únicamente inglés.
+- No se documenta soporte específico de agentes, function calling ni cadenas de razonamiento multi-paso.
+- Capacidades "abliterated": por el nombre del checkpoint original podría experimentarse con menor rechazo en ciertos temas, pero no hay documentación que lo confirme ni mida.
+- Ejecutable en pipelines estándar de GGUF (llama.cpp, Ollama, etc.) gracias al formato.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: el fichero Q4_K_M (14,4 GB) permite ejecutar un modelo de 23 B en una GPU de 16 GB o en una GPU de 12 GB con offload parcial, gracias a la reduccion de peso frente al bf16 original.
-- Despliegue en portatiles con GPU de consumo: el Q3_K_S (10,5 GB) o el Q4_K_S (13,6 GB) caben en tarjetas como RTX 4070 Ti o RTX 4080, facilitando pruebas de modelos fusionados sin infraestructura de servidor.
-- Experimentacion con modelos fusionados y abliterated: util para investigadores que quieran evaluar el efecto de la fusion de pesos y la eliminacion de rechazos en un modelo de 23 B sin necesidad de descargar el checkpoint bf16 completo.
-- Servicio de chat conversacional en ingles en entornos con recursos limitados: el modelo esta etiquetado como conversational y endpoints_compatible, por lo que puede exponerse mediante una API compatible con OpenAI en llama.cpp o vLLM con backend GGUF.
-- Evaluacion comparativa de cuantizaciones: los diez niveles de cuantizacion permiten medir el impacto de la precision en perplejidad y calidad de generacion sobre un mismo modelo base.
-- Prototipado de pipelines de generacion de texto en ingles: uso en tareas de redaccion, resumen o generacion conversacional cuando no se requiere multilingue y se dispone de VRAM limitada.
+- Desarrollo y pruebas de prompt en inglés en máquinas personales: usar los quants Q4_K_M (14,4 GB) o Q4_K_S (13,6 GB) con llama.cpp permite ejecutar un modelo de ~24B en una GPU de 16-24 GB de VRAM o incluso en CPU con 32 GB de RAM, adecuado para experimentar con un merge conversacional.
+- Prototipado de chat conversacional en inglés: con el quant Q6_K (19,4 GB) en una RTX 4090 o A6000 se obtiene calidad alta para pruebas de diálogo sin desplegar el checkpoint bf16.
+- Evaluación comparativa de merges: las distintas cuantizaciones permiten medir el impacto de la compresión (Q2_K a Q8_0) sobre la calidad conversacional del merge original, lo que resulta útil para quienes investigan técnicas de merge.
+- Despliegue en entornos sin conexión: el formato GGUF y la disponibilidad de quants ligeros (Q2_K, 9,0 GB) facilitan el uso en entornos air-gapped con una sola GPU consumer.
+- Integración en aplicaciones de rol o escritura creativa en inglés: el modelo base es conversacional y su naturaleza "abliterated" puede encajar en escenarios donde se busca menor censura, si bien hay que validar el comportamiento real porque no hay datos de seguridad.
+- Experimentación académica con mergekit: sirve como referencia práctica para estudiar cómo se comportan modelos fusionados de ~24B cuando se cuantizan a distintos niveles, empleando los quants como material reproducible.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. No hay cifras de MMLU, HumanEval, GSM8K ni de otras evaluaciones en la信息资源 proporcionada. Tampoco se reportan mediciones de perplejidad para las distintas cuantizaciones; el autor enlaza una gráfica externa de ikawrakow sobre calidad relativa de quants, pero no aporta valores para este modelo concreto.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, segun tamano del fichero GGUF y overhead de contexto): Q2_K ~9-10 GB; Q3_K_S ~11 GB; Q3_K_M ~12 GB; Q3_K_L ~13 GB; Q4_K_S ~14 GB; Q4_K_M ~15 GB; Q5_K_S ~17 GB; Q5_K_M ~17,5 GB; Q6_K ~20 GB; Q8_0 ~26 GB.
-- GPU recomendadas: A100 40/80 GB, H100 80 GB para Q6_K y Q8_0 sin offload; RTX 4090 (24 GB) para Q5_K_M y Q6_K; RTX 4080/4070 Ti (12-16 GB) para Q3 y Q4; RTX 3060 12 GB para Q3_K_S y Q4_K_S con contexto reducido.
-- Cabe en GPU de consumo: si, en tarjetas de 12 GB o superiores con cuantizaciones Q3/Q4; en 8 GB solo con offload parcial o contextos muy cortos.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, vLLM (con soporte GGUF), text-generation-webui y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles.
+- Q2_K (9,0 GB): inferencia viable en GPU de 12 GB (RTX 3060 12 GB, RTX 4070) o en CPU con 16 GB de RAM.
+- Q4_K_S / Q4_K_M (13,6 / 14,4 GB): cabe en GPU de 16-24 GB; RTX 4080, RTX 4090, A10G, L4 o similar. También en CPU con 32 GB de RAM.
+- Q5_K_S / Q5_K_M (16,4 / 16,9 GB): requiere GPU de ~24 GB o CPU con suficiente RAM; en RTX 4090 puede necesitar offloading parcial por overhead de contexto.
+- Q6_K (19,4 GB) y Q8_0 (25,2 GB): recomendables en A100 40 GB, H100 o configuraciones con dos GPUs de 24 GB; Q8_0 no cabe en una RTX 4090 de 24 GB con contexto largo.
+- Opciones de despliegue: llama.cpp, Ollama, kobold.cpp y cualquier runtime compatible con GGUF; también podría usarse Transformers para el checkpoint bf16 original, aunque este repositorio solo proporciona GGUF.
+- Latencia y throughput: no disponibles; dependen del hardware y del quant. Como referencia general, un modelo de ~24B en Q4_K_M en una RTX 4090 suele producir decenas de tokens por segundo, pero no hay datos específicos del autor.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas estructurales frente a otros modelos de tamano similar en formato GGUF.
-
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF | 23,57 B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| Alternativas de ~24 B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
-
-No se identifican en la informacion proporcionada modelos comparables concretos con datos verificables.
+No disponible. La información proporcionada no incluye modelos comparables ni datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16 antes de desplegarlo en produccion.
-- Modelo derivado de una fusion: la calidad y el comportamiento dependen por completo del modelo base y del proceso de merge, que no esta documentado en este repositorio.
-- Etiqueta "Abliterated": indica eliminacion de rechazos, lo que puede aumentar la probabilidad de generar contenido no deseado o inapropiado; requiere filtros y moderacion en produccion.
-- Solo ingles: no hay soporte multilingue declarado, por lo que no es adecuado para aplicaciones en castellano u otros idiomas.
-- Sin datos de contexto: se desconoce la ventana maxima, lo que impide planificar cargas de contexto largo.
-- Sin benchmarks: no hay evidencia publicada de rendimiento en tareas de razonamiento, codigo o matematicas.
-- Riesgo de alucinacion: no cuantificado; al ser un modelo fusionado sin evaluacion publica, debe validarse antes de uso en dominios sensibles.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay comunidad que haya validado su funcionamiento.
-- Tamano del repositorio de 161,4 GB: la descarga completa es costosa; conviene descargar solo el fichero GGUF necesario.
+- Licencia no declarada: no queda claro bajo qué términos puede usarse el modelo y su cuantización; no es recomendable su uso comercial sin aclaración previa con el autor del modelo base.
+- Modelo derivado de un merge y etiquetado como "abliterated": puede presentar menor adherencia a salvaguardas, comportamientos sesgados o respuestas inadecuadas; no hay documentación de seguridad.
+- Solo inglés: la información no respalda uso en castellano ni otros idiomas.
+- Sin benchmarks: no se puede garantizar calidad frente a alternativas de ~24B ampliamente evaluadas.
+- Longitud de contexto desconocida: dificulta planificar aplicaciones de contexto largo.
+- Riesgo de alucinación inherente a modelos conversacionales sin evaluación; las cuantizaciones Q2_K y Q3 pueden degradar calidad significativamente.
+- El repositorio ocupa 161,4 GB por alojar once variantes; descargar selectivamente el quant deseado.
+- El autor recomienda Q4_K_S y Q4_K_M como opciones "fast, recommended", lo que refleja que las variantes de menor precisión son un compromiso.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF
-- Modelo base: https://huggingface.co/Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16
-- Quants ponderados/imatrix: https://huggingface.co/mradermacher/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-i1-GGUF
-- Pagina de resumen del modelo: https://hf.tst.eu/model#Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF
-- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizacion de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Peticiones de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
-- Empresa patrocinadora: https://www.nethype.de/
+- Modelo base (bf16): https://huggingface.co/Yrkelia/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-i1-GGUF
+- Página resumen del autor: https://hf.tst.eu/model#Weird-Small-1.6-3.2-24B-Abliterated-v1-bf16-GGUF
+- Guía de uso de GGUF (TheBloke, referencia): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Respuestas a peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Gráfica de calidad de quants (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantización (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del autor: https://www.nethype.de/

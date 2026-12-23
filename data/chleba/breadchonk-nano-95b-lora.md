@@ -2,106 +2,103 @@
 
 ## Resumen
 
-`breadchonk-nano-95b-lora` es un adaptador LoRA de PEFT publicado por el usuario chleba sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Se trata de un ajuste puramente de razonamiento (RLVR, sin pasos de SFT) orientado a mejorar tareas de razonamiento matemático, resolución de restricciones (CSP) y seguimiento de instrucciones en un modelo Mixture-of-Experts de gran tamaño.
+`breadchonk-nano-95b-lora` es un adaptador LoRA (formato PEFT, `rsLoRA`) publicado por el usuario chleba sobre el modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`, un modelo de tipo MoE con 95.000 millones de parámetros totales y 7.000 millones activos segun la nomenclatura del checkpoint base. El adaptador no es un modelo autonomo: pesa 69,5 MB en BF16 y aplica cambios de rango 32 sobre 88 matrices objetivo (32 de atencion DSA Sparse MQA y 56 de expertos compartidos), dejando el resto de pesos identicos al base. El autor distribuye tambien una version fusionada y verificada bit a bit (`chleba/breadchonk-nano-95b`).
 
-El adaptador es extremadamente compacto: 32 matrices de proyección de atención (Global DSA Sparse MQA) con rango r=24 y alfa=48, lo que suma 4.030.464 parámetros entrenables y un fichero `adapter_model.safetensors` de 16 MB en FP32. El bundle incluye además un verificador JEPA contrastivo (`contrastive_jepa_verifier.pt`, 21 MB) entrenado con stop-gradient, pensado para validar trayectorias latentes de razonamiento.
+El objetivo declarado es mejorar el razonamiento de tipo "thinking" (etiquetas think) mediante tecnicas de entrenamiento auto-supervisado: un world model temporal JEPA sobre bloques de 64 tokens de traza de pensamiento, recompensas de proceso a nivel de paso, DPO contrastivo centrado en derivaciones erroneas y alineamiento de estados ocultos con doble sonda anti-Goodhart. Segun la model card, estas mejoras se integran en los pesos BF16 sin requerir hooks de inferencia personalizados, de modo que el adaptador funciona en cualquier motor compatible con PEFT.
 
-La relevancia de esta ficha es metodológica: el autor documenta un pipeline de RLVR on-policy (Dr. GRPO + DAPO, KL adaptativo, sampling dinámico de grupos activos) sobre 4× NVIDIA CMP 170HX, con resultados medidos en un canario propio de 80 ejemplos. El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que debe tratarse como un experimento de investigación reproducible más que como un artefacto listo para producción.
+Es relevante ahora porque propone una via poco comun en la literatura abierta: aplicar JEPA y recompensas latentes a nivel de paso sobre trazas de razonamiento, con verificacion de transferencia independiente, y publicar el adaptador bajo licencia Apache 2.0 con un motor de inferencia propio en Rust y CUDA (BreadGin). La model card reporta mejoras moderadas en un conjunto propio de 24 benchmarks ("Matilda-24") y una reduccion del 32,5 % en tokens generados, si bien estos datos proceden exclusivamente del autor y no de evaluaciones independientes.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (PEFT) sobre transformer MoE con atención DSA Sparse MQA; 32 matrices objetivo en `layers.{5,12,21,30,39,48,57,64}.attention.{wq,wk,wv,wo}` |
-| Parametros totales | No disponible para el adaptador; 4.030.464 parámetros entrenables en la LoRA (el modelo base es de 95B totales / A7B activos según su nombre) |
-| Parametros activos | No disponible (el modelo base se etiqueta como A7B, 7B activos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base usa expertos enrutados MXFP4 y matrices BF16 nativas |
+| Arquitectura | Adaptador LoRA (PEFT, `rsLoRA`) sobre modelo base MoE `mistralai/NemoChonk-Nano-95B-A7B-Preview` (routed experts MXFP4, atencion DSA Sparse MQA, capas GDP, vision Pixtral y drafter MTP-3 en el base) |
+| Parametros totales | 95.000 millones en el modelo base (el adaptador LoRA pesa 69,5 MB en BF16, r=32, alfa=64) |
+| Parametros activos | 7.000 millones en el modelo base (segun nomenclatura A7B) |
+| Longitud de contexto | 1M tokens (segun la model card, via motor BreadGin); no disponible de forma independiente para el base |
+| Tipos de cuantizacion | No disponible para el adaptador (BF16 nativo); el base usa expertos enrutados en MXFP4 |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (LoRA PEFT, FP32, 16 MB) + `contrastive_jepa_verifier.pt` (PyTorch, 21 MB) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (adaptador PEFT/LoRA; existe version fusionada `chleba/breadchonk-nano-95b`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador actúa exclusivamente sobre 8 capas Global DSA Sparse MQA del modelo base, concretamente sobre las proyecciones `wq`, `wk`, `wv` y `wo`. Según la model card, esas proyecciones son 100 % BF16 nativas en el checkpoint base, de modo que el merge se realiza en FP32 (`W_merged = round_bf16(W_base + (α/r) · B @ A)`) sin dequantización ni requantización, y sin tocar los 512 expertos enrutados MXFP4, la torre ViT de visión ni las capas MTP-3. El rango es r=24 con α=48 y se aplican 32 matrices objetivo.
+El adaptador se entrena sobre el modelo base sin modificar ("100% untouched Base") y aplica `rsLoRA` con rango 32 y alfa 64 sobre 88 matrices BF16 del shard 1: 32 correspondientes a atencion DSA Sparse MQA global y 56 a expertos compartidos. Los shards 2, 3 y 4 del base (los 512 expertos enrutados en MXFP4, las 32 capas GDP, el ViT de vision Pixtral de 30 capas y el drafter MTP-3) permanecen identicos bit a bit al modelo original. El autor reporta una fusion ortogonal con la version v2.0 (`0.80 * v2.0 + 0.80 * v3.0`, rango 32 sin perdida, `bf16_changed = 63,58 %`, `rel_dW = 0,43 %`) y una verificacion bit a bit de la version fusionada (`88/88`, `max_abs_diff = 0.0`).
 
-El entrenamiento es RLVR on-policy puro (0 pasos de SFT) con el algoritmo denominado Universal v5.4. Incluye Goldilocks Deadzone Hinge (knee=0,70, cap_pen=-0,35, penalización por etiquetas think sin cerrar), Anti-Loop (-0,20), Dr. GRPO con `std_floor=0,25` y normalización por tokens constantes, DAPO con clipping asimétrico (0,20/0,28), Dynamic Active-Group Sampling, KL adaptativo con `target_kl=0,04` y un Dev Canary Gate cada 2 ciclos que seleccionó `cycle_006` sobre `cycle_008`. El hardware de entrenamiento fueron 4× NVIDIA CMP 170HX (256 GiB HBM2e total) con pipeline paralelo PP4 `[20, 18, 18, 16]`, motor `glm53f-sm80` y autograd MXFP4 en Triton. El bundle incluye un verificador JEPA contrastivo de 8 salidas DSA (`hidden=3072`, `bottleneck=768`, `fiber_rank=24`) con stop-gradient estricto.
+El entrenamiento combina varias tecnicas descritas en la model card: (1) un world model temporal JEPA multi-horizonte con EMA y VICReg entrenado sobre 38.451 bloques densos de 64 tokens de traza think en 18 dominios no vistos; (2) recompensas de proceso latentes a nivel de paso (`Delta U_k`) que ponderan hasta 1,75x los avances latentes genuinos y 0,55x los desvios, con cierre condicional de la etiqueta think (2,5x) solo en trazas de 900 tokens o mas; (3) DPO contrastivo focalizado en el punto de 64 tokens donde divergen las trazas fallidas; y (4) alineamiento de estados ocultos en las posiciones 38 y 71 con doble sonda (Probe A de entrenamiento, Probe B independiente con `seed=137`), reportando `+0,511` de alineamiento tangencial, `-89 %` de probabilidad de espiral y una brecha Goodhart de `+0,0018` con `true_eval_KL = 0,0059`. No se indica el volumen total de tokens de entrenamiento ni la composicion exacta del dataset.
 
 ## Capacidades
 
-- Razonamiento matemático de nivel competitivo y de investigación: el autor reporta mejoras en `deepmath_frontier` (problemas de dificultad 6,8–9,2 de DeepMath-103K) y en `numina_olympiad`.
-- Resolución de problemas de satisfacción de restricciones (CSP) con pistas mínimas, evaluado en `zebra_hard_5x5` con tableros 5×4 y 5×5.
-- Seguimiento estricto de instrucciones multi-restricción (`ifeval_rlvr`).
-- Inducción de reglas simbólicas en dos etapas (`rule_induction_sym`, cifrados).
-- Modo de razonamiento extendido con etiquetas think, con control explícito de bucles de pensamiento (penalización Anti-Loop y métrica `loop_rate`).
-- Herencia de capacidades del modelo base (visión ViT y MTP-3) según la model card, aunque el adaptador no las modifica.
-- Soporte de tool calling y de agentes multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Generacion de texto y razonamiento con modo "thinking" (etiquetas think) y cierre condicional segun la longitud de la traza.
+- Razonamiento matematico: el autor reporta AIME 2025 en 96,7 % en la version fusionada.
+- Generacion y verificacion de codigo: LiveCodeBench 72,5 %, MBPP+ 95,8 %, HumanEval+ 94,5 %, CRUXEval 92,0 % (datos del autor).
+- Tool calling y function calling: BFCL 91,1 % segun la model card.
+- Capacidades de vision heredadas del base (Pixtral Vision ViT de 30 capas), aunque el adaptador no modifica el ViT.
+- Razonamiento espacial y geometria 3D, incluyendo generacion de codigo Three.js (suiten propia "3D-55", 96,4 % en v3.0).
+- Capacidades multilingues: no disponible.
+- Razonamiento agente multi-paso: no se detalla de forma especifica mas alla del soporte de tool calling.
 
 ## Casos de uso
 
-- Investigación en RLVR sobre modelos MoE: el bundle incluye logs completos (`v5_4_metrics.jsonl`) y registros por tarea del canario, lo que permite reproducir el pipeline de entrenamiento y auditar la curva de mejora frente al base.
-- Evaluación de técnicas de razonamiento con presupuesto de tokens fijo: los resultados se reportan a presupuestos emparejados de `[1536, 3072]` tokens, útil para comparar métodos de RL sin inflación por truncamiento.
-- Resolución de problemas combinatorios con pistas escasas (CSP tipo zebra): el incremento de 80 % a 100 % en `zebra_hard_5x5` lo hace adecuado para prototipos de solucionadores lógicos sobre el modelo base.
-- Razonamiento matemático de dificultad alta en pipelines de evaluación interna: el adaptador mejora `deepmath_frontier` de 68 % a 72 % con 25 ejemplos, útil como punto de partida para ajustes específicos de dominio.
-- Despliegue con hot-swap de adaptadores: el motor `glm53f-sm80` permite cargar y descargar la LoRA en menos de 0,5 s sin reiniciar, lo que facilita servir variantes de razonamiento en un mismo endpoint.
-- Merge sin pérdida para distribución: al residir las 32 proyecciones en un único shard (`consolidated-00001-of-00004.safetensors`), el merge reescribe solo 1 shard y enlaza los 40,33 GiB restantes, lo que simplifica empaquetar una versión standalone (`chleba/breadchonk-nano-95b`).
-- Seguimiento de instrucciones con múltiples restricciones: útil para validar que un ajuste de razonamiento no degrada el cumplimiento de formato (en el canario se mantiene en 66,7 %).
+- Atencion al cliente automatizada: el modelo base soporta 1M tokens de contexto segun la model card, lo que permite conversaciones multi-turno con historial extenso y documentos adjuntos; el adaptador reduce el consumo medio de tokens (-32,5 % segun el autor), lo que abarata el coste por conversacion.
+- Generacion de codigo en produccion: con BFCL al 91,1 % y HumanEval+ al 94,5 % reportados, puede integrarse en pipelines de CI/CD como generador de parches o tests, usando el adaptador sobre el base sin cambiar de motor de inferencia.
+- Agentes con tool calling: el soporte de function calling y el modo thinking permiten construir agentes que planifican, invocan herramientas y verifican resultados; el cierre condicional de la etiqueta think evita trazas excesivamente largas en dominios sencillos.
+- Asistencia matematica y cientifica: con AIME 2025 al 96,7 % y GPQA Diamond al 83,8 % (datos del autor), es adecuado para tutoria o resolucion asistida de problemas de nivel competitivo, siempre con verificacion humana.
+- Generacion de escenas 3D y codigo grafico: la suite 3D-55 reporta 100 % en geometria solida, rotacion espacial y Three.js, lo que lo hace util para prototipado de escenas interactivas o herramientas de autoria 3D.
+- Investigacion sobre recompensas latentes: al publicarse el adaptador y su metodologia (JEPA temporal, DPO a nivel de paso), sirve como caso de estudio reproducible para quienes investigan RLVR y verificacion de trazas de razonamiento.
+- Despliegue en infraestructura existente: al ser un adaptador PEFT estandar, puede cargarse sobre el base en motores compatibles (vLLM, TGI, transformers) sin hooks personalizados, lo que facilita pruebas A/B frente al base.
 
 ## Benchmarks y rendimiento
 
-Resultados del canario propio del autor (`n=80`, greedy `temp=0.0`, presupuestos emparejados `[1536, 3072]`, motor `glm53f-sm80`):
+Los datos proceden exclusivamente de la model card del autor (evaluacion "Matilda-24", n=2.396, 24 benchmarks, temperatura 1,0, sin juez LLM). No hay evaluaciones independientes disponibles.
 
-| Metrica / Benchmark | Base NemoChonk-Nano-95B | breadchonk-nano-95b (v1.0 / cycle_006) | Delta vs. base |
-|---|---:|---:|---:|
-| Precisión global (n=80) | 57,50 % (46/80) | 61,25 % (49/80) | +3,75 % |
-| `zebra_hard_5x5` (n=10) | 80,0 % (8/10) | 100,0 % (10/10) | +20,0 % |
-| `deepmath_frontier` (n=25) | 68,0 % (17/25) | 72,0 % (18/25) | +4,0 % |
-| `ifeval_rlvr` (n=15) | 66,7 % (10/15) | 66,7 % (10/15) | 0,0 % |
-| `numina_olympiad` (n=20) | 40,0 % (8/20) | 40,0 % (8/20) | 0,0 % |
-| `rule_induction_sym` (n=10) | 30,0 % (3/10) | 30,0 % (3/10) | 0,0 % |
-| Tasa de truncamiento | 33,75 % | 33,75 % | 0,0 % |
-| Tasa de bucles de pensamiento | 20,00 % | 16,25 % | -3,75 % |
-| Tokens medios de finalización | 1.723,3 | 1.702,9 | -20,4 tokens (-1,2 %) |
-| Rango efectivo residual medio | 314,87 (c1) | 330,76 (pico) | +15,89 |
-| KL medio frente al base congelado | 0,0000 | 0,00080 | Anclaje muy estrecho |
+| Metrica (n=2.396, Matilda-24) | Base NemoChonk-Nano-95B | breadchonk v3.0 (fusionado) | Delta |
+|---|---|---|---|
+| Macro-24 | 83,74 % | 84,90 % | +1,16 % |
+| Micro | 83,60 % | 84,85 % | +1,25 % |
+| Problemas extra resueltos | 0 | +30 | — |
+| Fallos por limite de contexto | 176 | 93 | -47,2 % |
+| Tokens medios | 1.446 | 975 | -32,5 % |
+| Code & Tools (5 benchmarks) | 84,8 % | 89,2 % | +4,4 % |
+| Fixed 3D-55 | 96,4 % (53/55) | 96,4 % (53/55) | 0 |
+| Maths (media de 5) | 90,2 % | 91,7 % | +1,5 % |
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Resultados individuales reportados para v3.0: AIME 2025 96,7 %, LiveCodeBench 72,5 % (+11,2 %), MBPP+ 95,8 %, HumanEval+ 94,5 %, BFCL 91,1 %, CRUXEval 92,0 %, GPQA Diamond 83,8 %, SuperGPQA 65,8 %. En la suite 3D-55: geometria solida 15/15, rotacion espacial 15/15, Three.js 15/15, codigo de graficos y robotica 8/10.
 
 ## Requisitos de hardware
 
-- VRAM para el adaptador: 16 MB en FP32 más 21 MB del verificador JEPA; el coste real lo determina el modelo base de 95B.
-- VRAM para el modelo base: no disponible en la información proporcionada; el merge necesita espacio para los 40,33 GiB enlazados y el shard reescrito.
-- GPU de entrenamiento documentadas: 4× NVIDIA CMP 170HX con 256 GiB HBM2e totales en PP4 `[20, 18, 18, 16]`.
-- GPU recomendadas para inferencia: no disponible; el autor cita un motor propio `glm53f-sm80` con 301 tok/s, visión y MTP-3.
-- Cabe en GPU de consumo: no disponible; un modelo de 95B totales (7B activos) en MXFP4 requiere varios aceleradores o cuantización adicional, dato no confirmado en la información.
-- Opciones de despliegue: `glm53f-sm80 serve` con `--lora-dir` (hot-swap vía `/v1/load_lora_adapter` en menos de 0,5 s) y merge standalone con `jepa_rsi/merge_nemochonk_safetensors.py --verify`. Compatibilidad con vLLM, llama.cpp, Ollama o TGI: no disponible.
-- Latencia y throughput: 301 tok/s reportados en `glm53f-sm80`; latencia no disponible.
+- VRAM estimada: no disponible de forma explicita. El modelo base tiene 95.000 millones de parametros totales con 7.000 millones activos; con expertos enrutados en MXFP4, una estimacion razonable ronda los 50-60 GB en BF16/MXFP4, pero el autor no publica cifras de VRAM.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El motor BreadGin menciona soporte para `sm_80` (A100) y `sm_120` (RTX 50xx), lo que sugiere despliegue en A100/H100 o GPUs consumer de ultima generacion.
+- Cabe en GPU consumer: no disponible; con 95B totales y expertos cuantizados en MXFP4 es posible en GPUs de 24-48 GB solo con cuantizacion adicional no documentada.
+- Opciones de despliegue: PEFT estandar (compatible con transformers, vLLM y TGI al ser un adaptador sin hooks), y el motor propietario BreadGin (Rust + CUDA) con hot-swapping de LoRA, paralelismo PP2/PP4/DP1, vision Pixtral y drafter MTP-3.
+- Latencia y throughput: no disponibles. El autor reporta una reduccion del 32,5 % en tokens generados (975 frente a 1.446 de media), lo que implica menor coste por consulta, pero sin cifras de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `breadchonk-nano-95b-lora` | 4,03M entrenables (base 95B/A7B) | No disponible | 61,25 % en canario propio (n=80) | Apache-2.0 | Hugging Face (0 descargas) |
-| `mistralai/NemoChonk-Nano-95B-A7B-Preview` | 95B totales / 7B activos | No disponible | 57,50 % en el mismo canario | No disponible en la información | Hugging Face (modelo base) |
-| `chleba/breadchonk-nano-95b` | Modelo fusionado standalone | No disponible | 61,25 % en el mismo canario | Apache-2.0 (según el adaptador) | Hugging Face (merge del adaptador) |
+| `chleba/breadchonk-nano-95b-lora` (v3.0) | 95B totales / 7B activos (base) + LoRA r=32 | 1M (segun autor) | Macro-24 84,90 % (autor) | Apache 2.0 | Hugging Face, 78 descargas, 1 like |
+| `mistralai/NemoChonk-Nano-95B-A7B-Preview` (base) | 95B totales / 7B activos | No disponible | Macro-24 83,74 % (mismo harness del autor) | No disponible | Hugging Face |
+| `chleba/breadchonk-nano-95b` (fusionado v3.0) | 95B totales / 7B activos | 1M (segun autor) | Identico bit a bit al adaptador fusionado | Apache 2.0 | Hugging Face |
 
-No se dispone de comparativas con modelos de la misma categoría fuera del ecosistema NemoChonk en la información proporcionada.
+No se dispone de datos de modelos comparables de terceros en la informacion proporcionada; la unica comparacion posible es frente al propio modelo base y a la version fusionada del mismo autor.
 
 ## Limitaciones y advertencias
 
-- Las métricas provienen de un canario propio de 80 ejemplos con un motor personalizado (`glm53f-sm80`), no de benchmarks públicos independientes; la generalización es incierta.
-- La tasa de truncamiento se mantiene en 33,75 % en ambos modelos: un tercio de las respuestas agota el presupuesto de tokens en el canario.
-- La tasa de bucles de pensamiento sigue siendo del 16,25 % tras el ajuste.
-- `ifeval_rlvr`, `numina_olympiad` y `rule_induction_sym` no muestran mejora alguna (delta 0,0 %), por lo que el ajuste no es uniforme entre dominios.
-- El adaptador solo modifica 8 de las capas de atención; no toca los expertos MXFP4, la torre de visión ni las capas MTP-3, de modo que las capacidades heredadas no se han reentrenado.
-- El despliegue depende de un motor propietario del autor (`glm53f-sm80`); en la información disponible no se documenta compatibilidad con vLLM, TGI, llama.cpp u Ollama.
-- Licencia Apache-2.0 declarada en la model card, pero no se detalla la licencia del modelo base (`mistralai/NemoChonk-Nano-95B-A7B-Preview`), dato relevante para uso comercial.
-- Repositorio con 0 descargas y 0 likes: no hay evidencia de validación por terceros.
-- Idiomas soportados y riesgo de sesgo: no disponibles en la información proporcionada.
+- Todos los benchmarks proceden del autor y de un harness propio ("Matilda-24"), sin evaluacion independiente ni juez LLM; las cifras deben tratarse como no verificadas.
+- El adaptador solo modifica 88 matrices del shard 1; cualquier mejora fuera de atencion DSA y expertos compartidos no esta cubierta.
+- El modelo base es un "Preview" de Mistral AI con licencia no disponible en la ficha; la licencia Apache 2.0 del adaptador no aclara los terminos del base subyacente, lo que es un riesgo para uso comercial.
+- El contexto de 1M tokens se atribuye al motor BreadGin y no esta verificado de forma independiente en el base.
+- Riesgo de alucinacion no cuantificado; el autor reporta reduccion de "espirales" de razonamiento (-89 % de probabilidad segun su sonda), pero sin medicion de fidelidad factual.
+- Idiomas soportados no disponibles; no hay garantia de rendimiento en castellano.
+- La metodologia (JEPA temporal, sondas anti-Goodhart, DPO a nivel de paso) es compleja y dificil de reproducir sin el codigo de entrenamiento, que no se enlaza en la informacion proporcionada.
+- El modelo base usa expertos enrutados en MXFP4, lo que limita el hardware compatible y complica el despliegue en motores que no soporten ese formato.
+- El proyecto tiene muy poca traccion (78 descargas, 1 like) y fue creado en diciembre de 2026; no hay evidencia de mantenimiento a largo plazo.
+- La model card incluye afirmaciones de rendimiento muy especificas (por ejemplo, AIME 2025 al 96,7 %) que conviene contrastar antes de usar el modelo en produccion.
 
 ## Enlaces
 
-- [chleba/breadchonk-nano-95b-lora (Hugging Face)](https://huggingface.co/chleba/breadchonk-nano-95b-lora)
-- [mistralai/NemoChonk-Nano-95B-A7B-Preview (modelo base)](https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview)
-- [chleba/breadchonk-nano-95b (modelo fusionado standalone)](https://huggingface.co/chleba/breadchonk-nano-95b)
+- Adaptador LoRA: https://huggingface.co/chleba/breadchonk-nano-95b-lora
+- Modelo fusionado: https://huggingface.co/chleba/breadchonk-nano-95b
+- Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
+- Motor de inferencia BreadGin: https://github.com/Chleba/breadgin

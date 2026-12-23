@@ -5,7 +5,7 @@
   "author": "subtitleking",
   "url": "https://huggingface.co/subtitleking/qwen3-asr-0.6b-onnx",
   "created_at": "2026-11-16T21:29:36.000Z",
-  "updated_at": "2026-11-16T21:30:29.000Z",
+  "updated_at": "2026-12-18T20:54:35.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "automatic-speech-recognition",
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 22,
+  "downloads_30d": 30,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

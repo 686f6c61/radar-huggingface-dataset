@@ -2,120 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Heretic-JP-Enhanced-YASAKANI es un ajuste fino (fine-tune) en japonés del modelo `yanauto/Qwen4-35B-A3B-Heretic`, a su vez derivado de `Qwen/Qwen4-35B-A3B`. Lo publica el usuario `xxPetrouchkaxx` en Hugging Face bajo licencia Apache 2.0 y en el formato propietario `.yq4` de YASAKANI, un motor de inferencia con decodificación especulativa DFlash2. El objetivo declarado es mejorar el rendimiento en japonés, inglés y código sin degradar la velocidad de decodificación del modelo base.
+Qwen4-35B-A3B-Heretic-JP-Enhanced-YASAKANI es un ajuste fino en japonés del modelo base `yanauto/Qwen4-35B-A3B-Heretic` (a su vez derivado de `Qwen/Qwen4-35B-A3B`), publicado por el usuario `xxPetrouchkaxx`. Se trata de un modelo de mezcla de expertos (MoE) de 35.000 millones de parámetros totales con 3.000 millones activos, orientado a tareas de generación de texto, razonamiento y código en japonés e inglés.
 
-El modelo conserva la arquitectura MoE del Qwen4-35B-A3B (35B parámetros totales, ~3B activos) con atención lineal GatedDeltaNet y atención completa en capas concretas. El ajuste se aplica como LoRA (`r=32, alpha=32`, 16,2M parámetros entrenables) sobre las capas 20 a 39, que incluyen 80 tensores Q8_32: expertos compartidos, GatedDeltaNet y atención completa. El resultado se re-quantiza y se empaqueta en un único archivo `.yq4` de 19,2 GB.
+La contribución principal del autor es un LoRA denominado "JP-Enhanced v6" aplicado sobre las capas 20 a 39 (las 20 capas finales del modelo) y fusionado en los pesos, entrenado con un conjunto de datos predominantemente japonés (creatividad literaria, instrucciones, matemáticas, código y conversación sintética). El modelo se distribuye en un formato propietario denominado YASAKANI (extensiones `.yskn` y `.yq4`), con cuatro niveles de cuantización (P1-v2 a P4-v2) más un archivo legado en formato Q8_32.
 
-Es relevante para quienes despliegan modelos en japonés con el runtime YASAKANI: el archivo es un reemplazo directo (mismo nombre, tamaño y estructura de tensores) del `qwen4_p1_max32.yq4` original, y el autor reporta mejoras de perplejidad en JSQuAD y en inglés/código, así como mayor velocidad en `yasakani bench` respecto al baseline y a la versión oficial.
+El modelo es relevante para la comunidad hispanohablante interesada en modelos abliterated (sin rechazo) y en ajustes finos de idiomas no ingleses, aunque su ecosistema de ejecución es muy específico (requiere el runtime YASAKANI) y su adopción es muy reducida (82 descargas, 0 likes en el momento de la consulta). La licencia Apache 2.0 permite uso comercial, pero el formato de pesos no es estándar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE híbrido (GatedDeltaNet atención lineal + atención completa en capas L23, L27, L31, L35, L39) |
-| Parametros totales | 35B (según nombre del modelo) |
-| Parametros activos | 3B (según nombre del modelo, MoE) |
-| Longitud de contexto | 524.288 tokens (según `--max-ctx 524288` usado en los benchmarks) |
-| Tipos de cuantizacion | Q8_32 (formato nativo `.yq4`); no se documentan otras |
-| Idiomas soportados | Japonés (ja), inglés (en) |
+| Arquitectura | Mezcla de expertos (MoE), transformer; detalles de capas y atención no disponibles |
+| Parametros totales | 35B (según el nombre del modelo) |
+| Parametros activos | 3B (según el nombre del modelo) |
+| Longitud de contexto | Hasta 524.288 tokens (configuración `--max-ctx 524288` usada en benchmarks) |
+| Tipos de cuantizacion | YASAKANI v2 `.yskn` en 4 niveles: P1-v2 (17,92 GiB), P2-v2 (16,59 GiB), P3-v2 (14,59 GiB), P4-v2 (10,84 GiB); legado `.yq4` Q8_32 (17,89 GiB) |
+| Idiomas soportados | Japonés (ja) e inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.yq4` (YASAKANI, archivo único `qwen4_p1_max32.yq4`, 19.206.526.656 bytes, SHA-256 `8e69d6d9...b570d`) |
+| Formato de pesos | YASAKANI `.yskn` (v2) y `.yq4` (legado Q8_32); no safetensors ni GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `yanauto/Qwen4-35B-A3B-Heretic`, una variante "abliterated" (Heretic) del Qwen4-35B-A3B oficial. La arquitectura es MoE con expertos compartidos (`sh.gu`, `sh.down`) y dos tipos de atención: GatedDeltaNet (atención lineal) en 15 capas y atención completa (`qsa.qkv`, `qsa.o`) en 5 capas (L23, L27, L31, L35, L39). El ajuste LoRA se aplica a las capas 20–39 (80 tensores Q8_32) con `r=32, alpha=32` y 16.220.160 parámetros entrenables. Se regulariza con KL-divergencia (`KL=0.3`) frente a la salida del modelo base congelado (`.orig`). El entrenamiento fue de 1 época, learning rate 1.5e-4, acumulación de gradiente 8 y 286 pasos.
+El modelo hereda la arquitectura MoE de `Qwen/Qwen4-35B-A3B` a través del modelo intermedio `yanauto/Qwen4-35B-A3B-Heretic`, que a su vez es una variante abliterated (con los mecanismos de rechazo eliminados). El autor no documenta en detalle la arquitectura interna (número de capas, dimensión de atención, estrategia de enrutamiento de expertos), pero sí indica que el ajuste fino se aplica sobre las capas 20 a 39 mediante LoRA, fusionado posteriormente en los pesos en formato Q8_32 antes de la conversión a YASAKANI v2.
 
-Los datos de entrenamiento suman 2.287 ejemplos (1.149.828 tokens, 839.904 tokens con etiqueta de entrenamiento): 1.800 ejemplos sin modo thinking (650 de diálogo multi-turno en japonés de `llm-jp-4.1-thinking-sft-data` y `SyntheticTalk-jp`; 500 de escritura creativa de `Japanese-Creative-Writing-39.6k`; 350 de instrucciones en japonés de `magpie-sft-v1.0`, `aya_dataset` y `llm-jp-instructions`; 300 de replay de CodeAlpaca y MBPP) y 487 ejemplos en japonés con etiquetas think generados por un checkpoint previo (L20 v5) y filtrados para eliminar mezcla de inglés o chino y razonamientos demasiado cortos. Tras el entrenamiento, la LoRA se fusiona en los 80 tensores y se re-quantiza en Q8_32; el resto de tensores (expertos enrutados, `lm_head`, embeddings, capas 0–19) es idéntico byte a byte al modelo base.
+El entrenamiento del LoRA "JP-Enhanced v6" utiliza ocho conjuntos de datos: `Aratako/Japanese-Creative-Writing-39.6k` (escritura creativa en japonés), `llm-jp/llm-jp-4.1-thinking-sft-data`, `llm-jp/magpie-sft-v1.0`, `KeisukeMiyamoto/SyntheticTalk-jp`, `CohereLabs/aya_dataset`, `llm-jp/llm-jp-instructions`, `sahil2801/CodeAlpaca-20k` y `google-research-datasets/mbpp`. No se documenta el número total de tokens de entrenamiento, la composición porcentual, ni si hubo fases de RLHF o DPO. La innovación técnica destacable es la integración con decodificación especulativa DFlash2 (borrador `q4_dflash2_q8.yskn` en Q8), que el autor exige que no se degrade al fusionar el LoRA.
 
 ## Capacidades
 
-- Generación de texto en japonés e inglés, con especial énfasis en japonés conversacional, escritura creativa y respuestas instructivas.
-- Razonamiento con modo thinking (etiquetas think) entrenado específicamente en japonés; el autor recomienda activarlo para problemas aritméticos de varios pasos.
-- Generación y edición de código (entrenado con CodeAlpaca y MBPP; evaluado en tareas `code`, `edit_code`, `edit_jsonl` y `edit_jsonl_long` de `yasakani bench`).
-- Razonamiento matemático básico (evaluado en MGSM japonés; 80% de acierto con thinking desactivado).
-- Capacidades multilingües limitadas a japonés e inglés según la model card.
-- Compatible con decodificación especulativa DFlash2 del runtime YASAKANI (el ajuste se diseñó para no degradar el throughput).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
+- Generación de texto en japonés e inglés, con entrenamiento específico en escritura creativa en japonés.
+- Razonamiento con modo de pensamiento activable o desactivable mediante la plantilla de chat (`enable_thinking`).
+- Generación de código, con entrenamiento sobre CodeAlpaca y MBPP; resultados de HumanEval de hasta 96,95% pass@1 en los niveles P1-v2 y P3-v2.
+- Matemáticas en japonés (mgsm ja: 87-91% de acierto según el nivel).
+- Seguimiento de instrucciones (IFEval prompt strict: 77,45-80,78%).
+- Comprensión lectora en japonés (JSQuAD: EM 81,0-82,6%, F1 91,35-92,19%).
+- Conocimiento general en japonés (JMMLU: 73,38-75,28%).
+- Evaluación de calidad de respuesta abierta en japonés (ELYZA-tasks-100: 3,52-3,83 sobre 5).
+- Compatibilidad con decodificación especulativa DFlash2 para acelerar la generación.
+- No se documenta soporte de tool calling, function calling, agentes multi-paso, visión ni audio.
 
 ## Casos de uso
 
-- Atención al cliente en japonés: el modelo está afinado con 650 ejemplos de diálogo multi-turno en japonés y mantiene la ventana de 524.288 tokens del base, lo que permite conversaciones largas con historial extenso sin truncar.
-- Escritura creativa y generación de contenido editorial en japonés: los 500 ejemplos de `Japanese-Creative-Writing-39.6k` y la mejora medida en la tarea `story` de `yasakani bench` (120,7 tok/s frente a 85,9 tok/s de la versión JP39) lo hacen adecuado para generación de narrativa y textos largos.
-- Asistentes de programación en japonés: el modelo mantiene capacidades de código (PPL en inglés/código 2,602) y puede integrarse en editores o pipelines que requieran respuestas en japonés con fragmentos de código.
-- Edición estructurada de código y JSONL: las tareas `edit_code`, `edit_jsonl` y `edit_jsonl_long` de `yasakani bench` muestran throughput de 450–511 tok/s, útil para herramientas de refactorización o transformación de datos por lotes.
-- Razonamiento matemático escolar en japonés: con thinking activado, el modelo afronta problemas de varios pasos (MGSM); con thinking desactivado la tasa de acierto cae al 80%, por lo que debe configurarse el modo thinking en producción.
-- Despliegue como reemplazo directo en instalaciones YASAKANI existentes: el archivo `.yq4` es un drop-in del `qwen4_p1_max32.yq4` original, con el mismo nombre, tamaño y estructura de tensores, lo que simplifica la actualización sin cambios en la configuración del runtime.
-- Evaluación comparativa interna de modelos en japonés: los benchmarks publicados (JSQuAD, JCommonsenseQA, MGSM, `yasakani bench`) permiten usar este modelo como referencia en pruebas de calidad lingüística.
+- Generación de contenido creativo en japonés: el modelo se entrenó con `Japanese-Creative-Writing-39.6k` y alcanza 3,83/5 en ELYZA-tasks-100, lo que lo hace adecuado para redacción literaria, guiones y textos de marketing en japonés.
+- Evaluación comparativa de cuantizaciones: los cuatro niveles P1-v2 a P4-v2 permiten medir el compromiso entre tamaño (10,84-17,92 GiB) y calidad (JMMLU 73,38-75,28%) en una misma GPU de 24 GB, útil para decidir qué nivel desplegar en producción.
+- Asistencia de código en entornos con restricciones de contenido: al ser una variante abliterated, puede usarse en pipelines de generación de código donde los filtros de rechazo del modelo base interfieren con tareas legítimas (HumanEval 96,95% pass@1 en P1-v2 y P3-v2).
+- Razonamiento matemático en japonés: con modo de pensamiento activado y `temperature=0.6`, logra 91% en mgsm ja (P3-v2), adecuado para tutores o asistentes educativos en japonés.
+- Investigación sobre ajuste fino multilingüe: la combinación de datasets japoneses e ingleses y la técnica de LoRA en capas 20-39 sirve como referencia metodológica para otros ajustes de idiomas de bajos recursos.
+- Despliegue en GPU de consumo con contexto largo: el nivel P4-v2 (10,84 GiB) cabe en una RTX 3090 de 24 GB con margen para el contexto de hasta 524.288 tokens, útil para procesar documentos largos en japonés.
+- Evaluación de seguridad y sesgos en modelos abliterated: el modelo permite estudiar el efecto de eliminar los mecanismos de rechazo sobre benchmarks de instrucciones (IFEval) y calidad (ELYZA-tasks-100).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor, medidos en una RTX 3090 de 24 GB con YASAKANI 0.7.7 (v6) y 0.7.5 (resto), decodificación greedy, seed 42 y thinking desactivado salvo indicación.
+Resultados medidos en una NVIDIA GeForce RTX 3090 (24 GB) con YASAKANI 0.7.7, DFlash2 q8, `--max-ctx 524288`:
 
-| Benchmark | Metrica | Heretic Baseline | Official Standard (P1 v2) | Variant D (JP39) | JP-Enhanced v6 |
+| Benchmark | Métrica | P1-v2 | P2-v2 | P3-v2 | P4-v2 |
 |---|---|---|---|---|---|
-| JSQuAD (n=128) | PPL ↓ | 14,297 | 13,882 | 11,696 | 10,983 |
-| JSQuAD | PPL extracción QA ↓ | 2,220 | 1,788 | 1,568 | 1,313 |
-| JSQuAD | PPL continuación ↓ | 16,393 | 16,137 | 13,556 | 12,837 |
-| Inglés y código (n=32) | PPL ↓ | 3,510 | 3,448 | 2,926 | 2,602 |
-| JCommonsenseQA (n=200) | Acierto estricto ↑ | 88,5% | 96,0% | 93,5% | 94,0% |
-| JCommonsenseQA | Formato válido ↑ | 94,0% | 99,5% | 99,0% | 100,0% |
-| JCommonsenseQA | Acierto tolerante ↑ | 92,0% | 96,0% | 94,5% | 94,0% |
-| MGSM ja (n=100, sin thinking) | Acierto exacto ↑ | 84,0% | 84,0% | 84,0% | 80,0% |
-| MGSM ja | Velocidad ↑ | 212,6 tok/s | 209,1 tok/s | 206,4 tok/s | 234,2 tok/s |
-| `yasakani bench --n 512` | Media 4 tareas ↑ | 160,1 tok/s | 154,0 tok/s | 154,9 tok/s | 172,8 tok/s |
-| `yasakani bench --edit` | Media 3 tareas ↑ | 467,5 tok/s (2/3) | 444,6 tok/s (3/3) | 458,4 tok/s (2/3) | 472,8 tok/s (3/3) |
+| JSQuAD (PPL ↓, n=128) | PPL | 10,973 | 11,052 | 11,046 | 11,686 |
+| Inglés y código (PPL ↓, n=32) | PPL | 2,607 | 2,601 | 2,620 | 2,656 |
+| JMMLU (n=7.536) | Accuracy | 74,44% | 74,84% | 75,28% | 73,38% |
+| JSQuAD val (n=500) | EM / F1 | 81,4% / 91,35% | 81,2% / 91,97% | 82,6% / 92,19% | 81,0% / 91,72% |
+| IFEval (n=541) | prompt strict / inst strict | 79,11% / 85,01% | 80,78% / 85,85% | 77,45% / 83,93% | 77,45% / 84,29% |
+| mgsm ja (n=100) | Accuracy | 90,0% | 88,0% | 91,0% | 87,0% |
+| HumanEval (n=164) | pass@1 | 96,95% | 94,51% | 96,95% | 93,90% |
+| ELYZA-tasks-100 (n=100) | Media 1-5 | 3,77 | 3,83 | 3,83 | 3,52 |
+| Velocidad `bench --n 512` | tok/s (4 tareas) | 145,2 | 207,4 | 166,2 | 187,3 |
+| Velocidad `bench --edit` | tok/s (3 tareas) | 447,2 | 456,8 | 461,1 | 477,0 |
 
-Desglose por tarea de `yasakani bench` (tok/s, `qwen4.ple8` mmap, `--max-ctx 524288`):
-
-| Tarea | Baseline | Official | JP39 | v6 |
-|---|---|---|---|---|
-| `explain` | 143,4 | 139,4 | 122,0 | 137,3 |
-| `code` | 213,4 | 226,2 | 201,4 | 223,0 |
-| `story` | 83,3 | 76,3 | 85,9 | 120,7 |
-| `proof` | 200,2 | 174,1 | 210,4 | 210,3 |
-| `edit_code` | 511,5 | 485,1 | 497,1 | 511,5 |
-| `edit_jsonl` | 452,7 | 429,4 | 449,8 | 456,6 |
-| `edit_jsonl_long` | 438,4 | 419,3 | 428,2 | 450,3 |
-
-El autor advierte de que las diferencias de entorno (YASAKANI 0.7.7 frente a 0.7.5) pueden explicar menos del 0,1% de las diferencias de PPL y parte de las diferencias de velocidad. No se midieron EM/F1 de extracción QA para v6.
+Notas: P3-v2 obtiene el mejor JMMLU, JSQuAD EM/F1 y mgsm; P2-v2 el mejor IFEval prompt strict y la mayor velocidad en `bench --n 512`; P4-v2 la mayor velocidad en `bench --edit`. No hay comparación directa con modelos externos en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el archivo `.yq4` ocupa 19,2 GB, por lo que la inferencia requiere al menos ~20 GB de VRAM o memoria unificada.
-- GPU recomendadas: RTX 3090 de 24 GB es la plataforma en la que se midieron los benchmarks; cabe con margen en RTX 4090 (24 GB), A100 (40/80 GB) y H100 (80 GB).
-- Cabe en GPU de consumo de 24 GB (RTX 3090, RTX 4090) con el formato Q8_32 del runtime YASAKANI; no se documenta compatibilidad con GPUs de menos VRAM ni cuantizaciones más agresivas.
-- Opciones de despliegue: runtime YASAKANI (versión 0.7.7 recomendada por el autor). No se documenta soporte en vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento medido: 172,8 tok/s de media en `yasakani bench --n 512`, 234,2 tok/s en MGSM ja, hasta 511,5 tok/s en `edit_code`. La decodificación especulativa DFlash2 depende de que el archivo mantenga el tamaño y la estructura de tensores del original.
+- VRAM estimada para inferencia: entre 10,84 GiB (P4-v2) y 17,92 GiB (P1-v2) solo para los pesos; hay que añadir la caché KV para el contexto elegido (hasta 524.288 tokens) y el borrador DFlash2 q8.
+- GPU recomendadas: RTX 3090 de 24 GB es la GPU usada en los benchmarks del autor; cualquier GPU con 24 GB o más (RTX 4090, A100, H100) es adecuada para los niveles P1-v2 a P3-v2; P4-v2 podría caber en GPUs de 16 GB si se reduce el contexto.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 (24 GB) con los cuatro niveles; en GPUs de 16 GB solo P4-v2 con contexto reducido.
+- Opciones de despliegue: exclusivamente el runtime YASAKANI (versión 0.7.7 usada en los benchmarks) con los formatos `.yskn` y `.yq4`; no hay versiones GGUF, safetensors ni soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 145,2-207,4 tok/s en `bench --n 512` y 447,2-477,0 tok/s en `bench --edit` con DFlash2 q8, greedy y pensamiento desactivado, medidos en RTX 3090.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Heretic-JP-Enhanced-YASAKANI (v6) | 35B totales / 3B activos | 524.288 | Apache 2.0 | `.yq4` | Ajuste japonés en capas 20–39; PPL JSQuAD 10,983 |
-| yanauto/Qwen4-35B-A3B-Heretic (baseline) | 35B / 3B | 524.288 | Apache 2.0 | `.yq4` | Base sin ajuste japonés; PPL JSQuAD 14,297 |
-| xxPetrouchkaxx/Qwen4-35B-A3B-Heretic-JP39-YASAKANI (Variant D) | 35B / 3B | 524.288 | Apache 2.0 | `.yq4` | Versión previa, ajuste solo en capa 39 y `lm_head`; PPL JSQuAD 11,696 |
-| Official Standard (P1 v2, `qwen4-35b-a3b-max-quality-32gb-v2.yskn`) | 35B / 3B | 524.288 | Apache 2.0 | `.yskn` | Versión oficial previa al proceso Heretic; acierto estricto 96,0% en JCommonsenseQA |
+| Qwen4-35B-A3B-Heretic-JP-Enhanced-YASAKANI | 35B totales / 3B activos | 524.288 tokens | Apache 2.0 | YASAKANI `.yskn` / `.yq4` | 82 descargas, 0 likes |
+| Qwen4-35B-A3B-Heretic (base) | 35B totales / 3B activos | no disponible | Apache 2.0 (heredada) | no disponible | no disponible |
+| Qwen4-35B-A3B-Heretic-JP39-YASAKANI (versión anterior) | 35B totales / 3B activos | no disponible | Apache 2.0 | YASAKANI | no disponible |
+| Qwen/Qwen4-35B-A3B (modelo original) | 35B totales / 3B activos | no disponible | Apache 2.0 | no disponible | no disponible |
 
-No se dispone de datos comparativos con modelos de otros ecosistemas (por ejemplo, Qwen2.5 o Llama 3 en japonés) en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no es posible establecer comparaciones de rendimiento.
 
 ## Limitaciones y advertencias
 
-- El modelo es una variante "abliterated" (Heretic): se ha eliminado o reducido el comportamiento de rechazo del modelo original, lo que aumenta el riesgo de generar contenido sensible o inapropiado sin filtros adicionales.
-- Riesgo de alucinación: como cualquier modelo de 35B con cuantización Q8_32, puede inventar hechos; no se han publicado evaluaciones de factualidad.
-- El modo thinking desactivado reduce el acierto en MGSM ja al 80% (frente al 84% de los modelos comparados) y acorta las respuestas (~25% más cortas que JP39); para razonamiento matemático de varios pasos debe activarse el modo thinking.
-- El formato `.yq4` es propietario de YASAKANI y no es compatible con los runtimes habituales (vLLM, llama.cpp, TGI); la portabilidad del modelo está limitada a ese ecosistema.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el autor es un usuario individual sin trayectoria verificada; conviene validar el modelo en el caso de uso propio antes de llevarlo a producción.
-- Solo se documentan japonés e inglés; el rendimiento en otros idiomas no está evaluado.
-- El autor advierte de que las mediciones de v6 se realizaron con YASAKANI 0.7.7 y las del resto con 0.7.5, por lo que parte de las diferencias puede deberse al entorno y no al modelo.
-- No se documentan resultados de tool calling, agentes ni capacidades multimodales; no asumir su disponibilidad.
+- Modelo abliterated: al eliminar los mecanismos de rechazo, puede generar contenido que otros modelos filtrarían; requiere moderación adicional en producción.
+- Riesgo de alucinación no cuantificado: no se han publicado métricas de fidelidad factual ni de calibración.
+- Idiomas limitados a japonés e inglés; el rendimiento en español u otros idiomas no está documentado.
+- El formato de pesos YASAKANI es propietario y requiere un runtime específico; no es compatible con las herramientas estándar del ecosistema (transformers, llama.cpp, vLLM).
+- El repositorio ocupa 83,6 GB y contiene cinco archivos de pesos con el mismo LoRA fusionado; es necesario descargar solo el nivel deseado.
+- Adopción muy baja (82 descargas, 0 likes) y fecha de creación en diciembre de 2026; no hay validación independiente de los benchmarks publicados por el autor.
+- Los benchmarks se midieron en una única RTX 3090 con configuración greedy en la mayoría de tareas; el rendimiento con muestreo o en otras GPU puede diferir.
+- No se documenta el número de tokens de entrenamiento ni la composición exacta del dataset, lo que dificulta evaluar posibles sesgos o contaminación.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base abliterated puede heredar restricciones no documentadas.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/xxPetrouchkaxx/Qwen4-35B-A3B-Heretic-JP-Enhanced-YASAKANI
-- Versión previa (JP39 / Variant D): https://huggingface.co/xxPetrouchkaxx/Qwen4-35B-A3B-Heretic-JP39-YASAKANI
-- Modelo base: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
-- Modelo original Qwen4-35B-A3B: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Versión oficial YASAKANI: `yasakani-dev/Qwen4-35B-A3B-YASAKANI` (referenciada en la model card)
-- Datasets de entrenamiento: `Aratako/Japanese-Creative-Writing-39.6k`, `llm-jp/llm-jp-4.1-thinking-sft-data`, `llm-jp/magpie-sft-v1.0`, `KeisukeMiyamoto/SyntheticTalk-jp`, `CohereLabs/aya_dataset`, `llm-jp/llm-jp-instructions`, `sahil2801/CodeAlpaca-20k`, `google-research-datasets/mbpp` (todos en Hugging Face)
-- Benchmarks utilizados: `sbintuitions/JSQuAD`, `sbintuitions/JCommonsenseQA`, `juletxara/mgsm` (todos en Hugging Face)
-- No se han encontrado papers, blogs ni demos adicionales en la información proporcionada.
+- Hugging Face: https://huggingface.co/xxPetrouchkaxx/Qwen4-35B-A3B-Heretic-JP-Enhanced-YASAKANI
+- Versión anterior: https://huggingface.co/xxPetrouchkaxx/Qwen4-35B-A3B-Heretic-JP39-YASAKANI
+- Modelo base intermedio: https://huggingface.co/yanauto/Qwen4-35B-A3B-Heretic
+- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la información proporcionada.

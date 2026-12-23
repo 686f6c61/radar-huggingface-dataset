@@ -2,90 +2,95 @@
 
 ## Resumen
 
-Este repositorio de Hugging Face, identificado como AI-KSK/ksk-video-198-comfyui-workflows, no contiene un modelo de IA en sentido estricto, sino una coleccion de flujos de trabajo (workflows) exportados en formato JSON para ComfyUI, la interfaz de nodos para generacion de imagenes y video. Lo publica el autor AI-KSK como material complementario del episodio 198 de su serie de tutoriales, centrado en esta ocasion en los modelos LTX 2.3 para generacion de video a partir de imagen o texto, con tecnicas de muestreo en dos etapas y destilacion.
+AI-KSK/ksk-video-198-comfyui-workflows no es un modelo de IA, sino un repositorio de grafos de ComfyUI (7 archivos JSON, 269 nodos en total) publicados como parte del episodio 198 de la serie AI-KSK. Los flujos implementan generación de vídeo con audio y sincronización labial (lip sync) sobre el stack LTX-2, de terceros, con un encoder de texto Gemma-3 y variantes de 22B en cuantización Q4_K_S GGUF y fp8.
 
-El contenido se orienta a la generacion de video (text-to-video e image-to-video) y a la produccion de "digital humans" o avatares con sincronizacion labial (lip-sync) a partir de imagen y audio, segun describe la propia model card. Los siete workflows incluidos cubren variantes de una y dos etapas, con y sin destilacion, y combinaciones de muestreo dual-track y ampliacion en segunda etapa. No se trata de pesos de un modelo entrenado, sino de configuraciones de nodos que hacen referencia a modelos que deben existir previamente en el entorno de ComfyUI.
+El valor del repositorio está en el cableado, los ajustes y la documentación de fallos: 17 nodos `LoraLoaderModelOnly`, 12 `SamplerCustomAdvanced`, 10 `LTXVImgToVideoConditionOnly`, y una etapa dedicada de upscale/restore y repintado enmascarado. No redistribuye pesos ni reclama autoría sobre los modelos base; todo el contenido propio (grafos y notas) se publica bajo Apache-2.0.
 
-El repositorio tiene un tamano de 0.0 GB (contenido practicamente vacio salvo los JSON y portadas), cero descargas y cero likes en el momento de la consulta. La model card incluye enlaces de afiliado y codigos de invitacion a plataformas externas (RunningHub, 88API), y aclara explicitamente que son flujos de trabajo de tutorial, no productos empaquetados, y que no existe afiliacion con los autores de los modelos referenciados. Esta ficha describe, por tanto, un artefacto de configuracion y no un modelo con parametros, arquitectura o benchmarks propios.
+Es relevante porque documenta una ruta concreta ("三阶段采样": tres etapas de muestreo con imagen y audio como entrada) para mejorar la tasa de éxito del lip sync, la nitidez y la consistencia, con la configuración exacta que se ejecutó y los problemas conocidos explícitos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio contiene workflows JSON para ComfyUI, no pesos de un modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (depende de los modelos LTX 2.3 referenciados en cada workflow) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | JSON (workflows de ComfyUI); no incluye safetensors ni GGUF |
+| Arquitectura | No aplica: repositorio de grafos ComfyUI sobre el stack LTX-2 (transformer de vídeo LTX-2.3 22B + encoder de texto Gemma-3 12B) |
+| Parametros totales | No disponible como modelo propio; los pesos referenciados incluyen LTX-2.3 22B y Gemma-3 12B (terceros) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Pesos referenciados en bf16, fp8 (e4m3fn) y GGUF Q4_K_S |
+| Idiomas soportados | en, zh (según etiquetas del repositorio) |
+| Licencia | Apache-2.0 para los grafos y notas; los pesos de terceros se rigen por sus propios términos |
+| Formato de pesos | Grafos JSON de ComfyUI; pesos referenciados en safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No aplica en el sentido habitual: el repositorio no contiene un modelo entrenado ni pesos. Lo que incluye son exportaciones de grafos de ComfyUI (archivos `.json`) que describen la conexion de nodos para ejecutar pipelines de generacion de video con los modelos LTX 2.3. La model card menciona tecnicas de muestreo en tres etapas para "digital humans" (imagen mas audio), con mejoras declaradas en tasa de exito de lip-sync, nitidez y consistencia, asi como variantes de muestreo dual-track, destilacion y ampliacion en segunda etapa.
+El repositorio no entrena ni define arquitectura propia. Los grafos se construyen sobre LTX-2, el stack de vídeo de 19B/22B con encoder de texto Gemma-3, y combinan nodos nativos de ComfyUI para LTX-2 con nodos de terceros (VideoHelperSuite, KJNodes). La composición de nodos de los grafos analizados es: `LoraLoaderModelOnly` ×17, `CLIPTextEncode` ×14, `LTXVSeparateAVLatent` ×12, `RandomNoise` ×12, `SamplerCustomAdvanced` ×12 y `LTXVImgToVideoConditionOnly` ×10.
 
-No se proporciona informacion sobre datos de entrenamiento, numero de tokens, composicion del dataset, RLHF, DPO ni innovaciones de arquitectura propias del autor, porque el autor no entrena ningun modelo aqui. Cualquier detalle arquitectonico relevante pertenece a los modelos LTX 2.3 subyacentes, sobre los que este repositorio no aporta especificaciones.
+Los flujos cubren rutas de imagen a vídeo y de texto a vídeo, en variantes de una etapa ("单阶段") y de dos etapas con destilación y ampliación ("蒸馏二阶段放大"), más una ruta recomendada de texto a vídeo en una etapa no acelerada seguida de ampliación en segunda etapa. Se referencian pesos concretos por nombre de archivo: `LTX-2-Image2Vid-Adapter.safetensors`, `LTX23_audio_vae_bf16.safetensors`, `LTX23_video_vae_bf16.safetensors`, `gemma_3_12B_it_fp8_e4m3fn.safetensors`, `ltx-2-3-22b-dev-Q4_K_S.gguf`, `ltx-2.3-22b-dev_transformer_fp8.safetensors`, `ltx-2.3-22b-distilled-lora-384.safetensors`, `ltx-2.3-spatial-upscaler-x2-1.0.safetensors` y `ltx-2.3_text_projection_bf16.safetensors`. No se documentan datos de entrenamiento, tokens, RLHF ni innovaciones de arquitectura propias.
 
 ## Capacidades
 
-- Generacion de video a partir de texto (text-to-video) mediante los workflows `ltx 2.3文生视频单阶段双轨.json`, `ltx 2.3文生视频蒸馏二阶段放大.json` y `（荐）ltx 2.3文生视频一阶段非加速+二阶段放大.json`.
-- Generacion de video a partir de imagen (image-to-video) mediante `ltx 2.3图生视频单阶段双轨.json`, `ltx 2.3图生视频蒸馏二阶段放大.json`, `（荐）ltx 2.3图生视频单阶段最优.json` y `（荐）ltx 2.3图生视频单阶段蒸馏最优.json`.
-- Generacion de avatares parlantes o "digital humans" con sincronizacion labial a partir de imagen y audio, segun la descripcion de la model card.
-- Muestreo en una y dos etapas, con opciones de destilacion para acelerar la inferencia y ampliacion en segunda etapa para mejorar resolucion.
-- No se documentan capacidades de texto, razonamiento, codigo, matematicas, tool calling, agentes ni multilingue, porque el artefacto no es un modelo de lenguaje.
+- Generación de vídeo a partir de imagen (image-to-video) y de texto (text-to-video) mediante grafos de ComfyUI.
+- Sincronización labial (lip sync) guiada por audio, con tres etapas de muestreo según el título original del episodio.
+- Etapa dedicada de ampliación y restauración (upscale/restore) con `ltx-2.3-spatial-upscaler-x2-1.0.safetensors`.
+- Repintado enmascarado (masked repaint) para corregir regiones concretas.
+- Carga de adaptadores LoRA sin recablear el grafo (17 nodos `LoraLoaderModelOnly`).
+- Ensamblaje de salida a MP4 mediante `VHS_VideoCombine` (VideoHelperSuite).
+- Entradas: una o varias imágenes fijas, prompts de texto y audio; salidas: vídeo MP4.
+- Idiomas de prompt: inglés y chino según las etiquetas del repositorio.
 
 ## Casos de uso
 
-- Prototipado rapido de pipelines de video generativo: cargar los JSON en ComfyUI para reproducir el flujo del tutorial del episodio 198 sin tener que reconstruir los nodos a mano.
-- Generacion de clips a partir de una imagen fija: usar el workflow de image-to-video de una etapa para animar retratos o ilustraciones en produccion de contenido para redes sociales.
-- Creacion de avatares parlantes para videos explicativos: emplear el esquema imagen mas audio descrito en la model card para generar presentadores sinteticos con lip-sync.
-- Experimentacion con destilacion y muestreo en dos etapas: comparar los workflows "distilado" frente a los "no acelerados" para medir el compromiso entre velocidad y calidad en el hardware disponible.
-- Aprendizaje de tecnicas de ComfyUI: usar los grafos como referencia didactica para entender como se encadenan nodos de muestreo, ampliacion y acondicionamiento en pipelines de video.
-- Base para adaptaciones propias: partir de estos JSON y sustituir los modelos referenciados por otras versiones de LTX u otros modelos compatibles para experimentar con variantes del pipeline.
-- Reproduccion de demos de terceros: los enlaces a RunningHub permiten ejecutar versiones alojadas de estos flujos sin montar el entorno local.
+- Vídeo con personaje hablante a partir de una foto y una pista de audio: los grafos de imagen a vídeo con tres etapas de muestreo están diseñados para producir lip sync a partir de una imagen fija y audio, lo que sirve para avatares y presentadores virtuales.
+- Publicación de contenido corto en redes: la ruta recomendada "图生视频单阶段最优" (32 nodos) reduce el coste de render manteniendo una sola etapa, adecuada para iterar rápido sobre clips breves.
+- Restauración y ampliación de clips generados: la ruta de dos etapas con destilación y `ltx-2.3-spatial-upscaler-x2-1.0.safetensors` permite reescalar y limpiar un render previo sin regenerar desde cero.
+- Corrección localizada de artefactos: el repintado enmascarado permite rehacer solo una región del fotograma o del clip en lugar de repetir todo el render.
+- Automatización por lotes en ComfyUI: al ser grafos JSON exportados con el layout original, se pueden encolar en un servidor ComfyUI y reproducir con una semilla fija para obtener resultados consistentes.
+- Evaluación comparativa de rutas de muestreo: los siete grafos (una etapa frente a dos etapas, con y sin destilación) permiten medir en la misma máquina qué configuración da mejor relación calidad/tiempo.
+- Integración en pipelines de producción de vídeo: la salida MP4 vía VideoHelperSuite encaja en un pipeline posterior de montaje o codificación sin conversiones intermedias.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de reloj ("No wall-clock benchmark is published with this repository") y que el tiempo de ejecución depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la model card; depende enteramente de los modelos LTX 2.3 que se carguen en cada workflow y de la resolucion y duracion del video.
-- GPU recomendadas: no disponible. La generacion de video con modelos tipo LTX suele requerir GPUs con VRAM alta (gama profesional o consumer de gama alta), pero el autor no especifica minimos.
-- Compatibilidad con GPU consumer: no confirmada por el autor; debe verificarse segun la variante del modelo LTX 2.3 utilizada.
-- Opciones de despliegue: ComfyUI como entorno principal; los workflows pueden ejecutarse tambien en la plataforma alojada RunningHub a traves de los enlaces proporcionados.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explícita. Los pesos referenciados incluyen un transformer LTX-2.3 de 22B en fp8 y en GGUF Q4_K_S, además de Gemma-3 12B en fp8, lo que implica requisitos altos; la model card no da cifras.
+- GPU recomendadas: no disponible en la información proporcionada; la model card solo señala que el rendimiento depende de la GPU, la resolución, el número de pasos y los ajustes de offload.
+- GPU de consumo: la existencia de una variante GGUF Q4_K_S (`ltx-2-3-22b-dev-Q4_K_S.gguf`) sugiere soporte para cuantización de baja precisión, pero no se confirma qué tarjetas concretas pueden ejecutarlo.
+- Despliegue: ComfyUI (build reciente), ComfyUI-VideoHelperSuite, nodos nativos LTX-2 de ComfyUI y ComfyUI-KJNodes. También hay copias ejecutables en RunningHub.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Artefacto | Tipo | Contenido | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| AI-KSK/ksk-video-198-comfyui-workflows | Workflows de ComfyUI para LTX 2.3 | 7 JSON de text-to-video e image-to-video, portadas y enlaces | no disponible | Hugging Face, ModelScope, Civitai, RunningHub |
-| Workflows oficiales de ComfyUI (repositorio del proyecto) | Ejemplos de grafos para diversos modelos | Flujos de ejemplo mantenidos por la comunidad | segun el proyecto ComfyUI | GitHub de ComfyUI |
-| Modelos LTX 2.3 (referenciados por estos workflows) | Modelos generativos de video | Pesos del modelo propiamente dicho | no disponible en esta ficha | no disponible en esta ficha |
-
-La comparacion con modelos de IA no procede, dado que este repositorio no es un modelo. Frente a otros repositorios de workflows, su valor diferencial es la seleccion curada de variantes para LTX 2.3 y la documentacion en video del episodio 198.
+No disponible. El repositorio no es un modelo con benchmarks comparables; las alternativas serían otros conjuntos de grafos de ComfyUI para LTX-2 u otros stacks de vídeo, y no se aportan datos de rendimiento para comparar.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, no se puede cargar con transformers, vLLM ni llama.cpp, y no genera nada por si mismo sin los modelos LTX 2.3 instalados en el entorno.
-- Dependencia de terceros: los workflows referencian modelos que "deben existir en el entorno"; si falta alguno, los grafos fallaran al ejecutarse.
-- Licencia no especificada: al no indicarse licencia, no hay garantia de uso comercial; debe consultarse al autor o a los terminos de los modelos subyacentes.
-- Contenido promocional: la model card incluye enlaces de afiliado (RunningHub con codigo de invitacion, 88API) que pueden beneficiar economicamente al autor; conviene tenerlo en cuenta al evaluar recomendaciones.
-- Enlaces a almacenamiento externo: se incluye un enlace a Quark (pan.quark.cn) para recursos compartidos de LTX, un servicio que puede requerir cuenta y no es un canal oficial de distribucion.
-- Sin garantias de calidad: el autor declara que son "flujos de tutorial, no productos empaquetados", por lo que no hay soporte, versionado ni pruebas de robustez.
-- Cero adopcion verificable: 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- Posible desactualizacion: los workflows dependen de versiones concretas de nodos y modelos; cambios en ComfyUI o en LTX 2.3 pueden romper la compatibilidad.
+- Los grafos resuelven los pesos por nombre de archivo exacto; si los archivos se renombran o se colocan en otra subcarpeta, los loaders fallan, en silencio o con error según el nodo. Es la causa más común de fallo según la model card.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo a la vez.
+- Los resultados dependen del hardware y de la versión: un grafo que funciona en un build de ComfyUI puede fallar en otro sin cambios en el JSON.
+- No se redistribuyen los pesos: hay que obtener LTX-2.3, Gemma-3 y los LoRA por separado y bajo sus propios términos de licencia, que pueden restringir el uso comercial.
+- No hay benchmarks publicados, por lo que no se puede estimar rendimiento ni calidad de forma objetiva.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin señales de validación por parte de la comunidad.
+- Los grafos están documentados en chino e inglés; los nombres de archivo y las notas están en chino en su mayoría.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-198-comfyui-workflows
-- Tutorial original en YouTube: https://youtu.be/GTuHi9KdNg0
-- Otro video de YouTube citado: https://youtu.be/m5Mg3OHFPHg
-- Video en Bilibili: https://www.bilibili.com/video/BV18NNuzqEix/
-- Recursos LTX compartidos en Quark: https://pan.quark.cn/s/211fdd2355a7
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-198-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV18NNuzqEix/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=GTuHi9KdNg0
+- Tutorial en YouTube: https://www.youtube.com/watch?v=m5Mg3OHFPHg
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999207721803776?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999208971706368?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999209751846912?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999210192248832?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999210750091264?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999211182104576?inviteCode=rh-v1111
+- Paquete en Quark drive: https://pan.quark.cn/s/211fdd2355a7
 - Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-198-comfyui-workflows
-- Workflows en Civitai: https://civitai.com/models/3066038, https://civitai.com/models/3066039, https://civitai.com/models/3066040, https://civitai.com/models/3066041, https://civitai.com/models/3066042, https://civitai.com/models/3066043, https://civitai.com/models/3066044
-- Ejecucion alojada en RunningHub: https://www.runninghub.ai/post/2072999211639283712?inviteCode=rh-v1111, https://www.runninghub.ai/post/2072999211182104576?inviteCode=rh-v1111, https://www.runninghub.ai/post/2072999210750091264?inviteCode=rh-v1111, https://www.runninghub.ai/post/2072999210192248832?inviteCode=rh-v1111, https://www.runninghub.ai/post/2072999209751846912?inviteCode=rh-v1111, https://www.runninghub.ai/post/2072999208971706368?inviteCode=rh-v1111, https://www.runninghub.ai/post/2072999207721803776?inviteCode=rh-v1111
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Civitai (flujo recomendado de imagen a vídeo, destilado): https://civitai.com/models/3066038
+- Civitai (flujo de imagen a vídeo, doble vía): https://civitai.com/models/3066039
+- Civitai (flujo recomendado de imagen a vídeo): https://civitai.com/models/3066040
+- Civitai (flujo recomendado de texto a vídeo, una etapa + ampliación): https://civitai.com/models/3066041
+- Civitai (flujo de imagen a vídeo, destilado en dos etapas): https://civitai.com/models/3066042
+- Civitai (flujo de texto a vídeo, doble vía): https://civitai.com/models/3066043

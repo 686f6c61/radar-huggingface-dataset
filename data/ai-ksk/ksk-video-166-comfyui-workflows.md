@@ -2,87 +2,84 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-166-comfyui-workflows` no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados por el canal AI-KSK como material complementario del episodio 166 de su serie de tutoriales. Los archivos JSON incluidos orquestan dos modelos distintos: Qwen3-TTS, para síntesis de voz con clonación de timbre y diálogo multiparlante, y LTX-2, para animación con sincronización labial (lip-sync) sobre una imagen fija de personaje.
+`AI-KSK/ksk-video-166-comfyui-workflows` no es un modelo de pesos, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como episodio 166 de la serie AI-KSK. Los grafos orquestan Qwen3-TTS para síntesis de voz con voces predefinidas, diseño de voz y clonación de voz zero-shot a partir de referencias de 3 a 10 segundos, y encadenan la salida con una pasada de lip-sync mediante LTX-2 para convertir audio y una imagen fija en un plano hablado. El repositorio incluye separación vocal previa con MelBandRoFormer en todas las rutas de clonación.
 
-El repositorio tiene un tamaño de 0,0 GB, sin descargas ni likes registrados en el momento de la consulta, y no declara licencia, idiomas ni pipeline. Su valor es exclusivamente práctico: sirve como plantilla reproducible para quien quiera montar un pipeline de generación de vídeo con voz sintética en ComfyUI, no como artefacto de pesos entrenados.
+El interés del material es de integración más que de investigación: documenta cómo montar escenas multi-hablante con asignación de líneas por rol, separar los modos de fallo en grafos independientes y medir tiempos de generación en una máquina concreta. El autor no entrena ni redistribuye pesos; los modelos subyacentes (Qwen3-TTS, MelBandRoFormer, LTX-2, Gemma-3) son releases de terceros con sus propias condiciones.
 
-Es relevante ahora porque documenta un flujo de trabajo completo de TTS a vídeo con modelos abiertos recientes (Qwen3-TTS y LTX-2) y porque incluye variantes de segmentación y fusión de audio para japonés, coreano, portugués y español, lo que facilita su adaptación a producciones multilingües.
+El dato de rendimiento que aporta el episodio es 167 segundos de audio generados en 145 segundos en modo normal, es decir, ligeramente más rápido que tiempo real en el equipo de grabación. El repositorio ocupa 0.0 GB y registra 0 descargas y 0 likes en el momento de la consulta.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (repositorio de workflows JSON, no contiene pesos) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponible en el repo; los workflows incluyen variantes para japonés, coreano, portugués y español |
-| Licencia | no disponible |
-| Formato de pesos | no aplica; los archivos son JSON de ComfyUI |
+| Arquitectura | No disponible (repositorio de workflows de ComfyUI; el TTS subyacente es Qwen3-TTS, arquitectura no detallada en la información) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible para Qwen3-TTS; los grafos de lip-sync cargan LTX-2 y Gemma-3 en fp8 (`ltx-2-19b-dev-fp8.safetensors`, `gemma_3_12B_it_fp8_e4m3fn.safetensors`) y MelBandRoFormer en fp16 (`MelBandRoformer_fp16.safetensors`) |
+| Idiomas soportados | Inglés (en) y chino (zh), según las etiquetas de la model card |
+| Licencia | Apache-2.0 (para los archivos del repositorio; los pesos de terceros se rigen por sus propias condiciones) |
+| Formato de pesos | No redistribuye pesos; los grafos referencian checkpoints safetensors de terceros y archivos JSON de workflow |
 
 ## Arquitectura y entrenamiento
 
-El repositorio no contiene ningún modelo entrenado ni pesos. Se compone de 23 archivos JSON que describen grafos de nodos de ComfyUI. Los flujos principales son cuatro: diseño de voz con timbres predefinidos y personalizados, clonación de timbre con Qwen3-TTS, diálogo multiparlante con Qwen3-TTS y sincronización labial con LTX-2. El resto de archivos son utilidades de segmentación y fusión de audio (`merge_segments`, `segment_manifest`, `tts_pending`) con variantes por idioma.
+El repositorio no contiene entrenamiento ni pesos propios. Su contenido son cuatro grafos JSON de ComfyUI con distinto número de nodos: `Qwen3 TTS&预设声音&自定义声音设计.json` (11 nodos, voces predefinidas y voz diseñada con salida única), `Qwen3 TTS克隆音色.json` (40 nodos, cuatro rutas de clonación, cada una con su separador y su nodo de guardado), `Qwen3 TTS多人对话.json` (21 nodos, banco de roles e inferencia de diálogo con separadores por rol) y `ltx 2对口型.json` (83 nodos, audio más imagen fija a vídeo con lip-sync).
 
-Según la model card, el flujo de Qwen3-TTS en modo normal generó 2 minutos y 47 segundos de audio en 2 minutos y 25 segundos de cómputo, es decir, una velocidad superior a tiempo real. El flujo de LTX-2 toma el audio final y una imagen fija del personaje para verificar pausas y cierre de labios. No se documentan detalles de entrenamiento, datasets ni técnicas de alineación, porque el repositorio no entrena nada: solo encadena modelos de terceros.
+Qwen3-TTS se describe como un modelo TTS zero-shot: un clip de referencia corto junto con su transcripción define una voz, y el mismo modelo puede aceptar una descripción de voz diseñada en lugar de una referencia. La salida multi-hablante no es una única llamada: el nodo de banco de roles almacena prompts por hablante y el nodo de inferencia de diálogo renderiza las líneas en orden. El grafo de diálogo es deliberadamente redundante, con tres `MelBandRoFormerSampler`, tres `FB_Qwen3TTSVoiceClonePrompt`, tres `LoadAudio` y tres `PurgeVRAM`, uno por hablante, para evitar quedarse sin VRAM a mitad de renderizado.
+
+Todas las rutas de TTS ejecutan MelBandRoFormer antes de la clonación, porque las referencias extraídas de vídeo suelen arrastrar música o ruido de sala y la contaminación se copia al timbre de la voz clonada.
 
 ## Capacidades
 
-- Síntesis de voz (TTS) mediante Qwen3-TTS con timbres predefinidos y diseño de voz personalizado.
-- Clonación de timbre a partir de una referencia de audio de aproximadamente 3 segundos, según el título del episodio.
-- Diálogo multiparlante: asignación de líneas de guion a distintos hablantes antes de ejecutar la síntesis.
-- Sincronización labial sobre imagen fija mediante LTX-2, con comprobación de pausas y cierre de boca.
-- Segmentación y fusión de audio multilingüe: pipelines específicos para japonés, coreano, portugués y español, además del flujo base.
-- Conversión de subtítulos SRT a segmentos ordenados (`source_segments_from_srt_sorted`).
-- Generación de vídeo de una sola toma a partir de audio y personaje, orientada a producción de contenido narrado.
+- Síntesis de voz con voces predefinidas y con voces diseñadas por descripción, en grafos separados.
+- Clonación de voz zero-shot a partir de un clip de referencia de 3 a 10 segundos más su transcripción exacta.
+- Diálogo multi-hablante con asignación de líneas por rol y audio de referencia por rol.
+- Separación vocal previa obligatoria mediante MelBandRoFormer en todas las rutas de clonación.
+- Generación de vídeo con lip-sync a partir de audio y una imagen fija mediante LTX-2, con codificador de texto Gemma-3.
+- Nodos de previsualización de audio en los grafos, de modo que nada se renderiza a ciegas.
+- Idiomas: inglés y chino según las etiquetas del repositorio.
+- Utilidades de subtítulos (`merge_segments*.json`) incluidas en el repositorio, que no son grafos.
 
 ## Casos de uso
 
-- Producción de vídeos narrados con personaje animado: el flujo encadena TTS y LTX-2 para obtener un clip con voz y lip-sync a partir de un guion y una imagen, sin salir de ComfyUI.
-- Doblaje multilingüe de contenido existente: los workflows `merge_segments_spanish`, `_japanese`, `_korean` y `_portuguese` permiten segmentar un SRT, sintetizar cada segmento en el idioma destino y volver a fusionar el audio.
-- Creación de locuciones con voz clonada: el flujo de clonación de Qwen3-TTS permite generar narración con un timbre de referencia de pocos segundos, útil para series con voz de marca consistente.
-- Podcasts y audiolibros multiparlante: el flujo de diálogo asigna líneas a hablantes distintos y genera una pista única con turnos de voz diferenciados.
-- Prototipado rápido de escenas para animación: el flujo de LTX-2 sirve para validar timing de diálogo y sincronía labial antes de una producción más costosa.
-- Automatización de contenido para redes: al superar el tiempo real (2:47 de audio en 2:25), el pipeline es viable para generar lotes de clips cortos en una sola GPU de consumo.
-- Docencia y divulgación técnica: los JSON sirven como plantilla editable para enseñar composición de pipelines multimodales en ComfyUI.
+- Doblaje de escenas multi-personaje sin cabina de grabación: el grafo de diálogo asigna cada línea a un rol con su propia referencia y produce una mezcla WAV, lo que permite generar conversaciones de varios hablantes con una sola máquina.
+- Producción de vídeo corto con personaje hablante: el WAV resultante y un retrato se introducen en `ltx 2对口型.json` para obtener un MP4 con la boca sincronizada, reutilizando el mismo audio ya validado en TTS.
+- Prototipado de voces de producto: el grafo de voz diseñada permite iterar descripciones de voz sin necesidad de grabar referencias, útil para pruebas de concepto de asistentes o narradores.
+- Clonación de voz para contenido formativo: con referencias limpias de 3 a 10 segundos y transcripción exacta, se puede reproducir la voz de un locutor para guiones nuevos, siempre que la licencia y el consentimiento lo permitan.
+- Limpieza de material de archivo: el paso de MelBandRoFormer sirve por sí solo para obtener referencias secas a partir de vídeos con música o ruido de sala antes de cualquier clonación.
+- Automatización de audiolibros o podcast con varios personajes: el banco de roles permite mantener un timbre consistente por personaje a lo largo de varias líneas, renderizando secuencialmente cuando no hay solapamiento.
+- Integración en pipelines de ComfyUI para equipos de contenido: los grafos son archivos JSON versionables, lo que facilita reproducir la misma configuración de nodos entre máquinas y revisar cambios en control de versiones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de rendimiento es el de la model card: 2 minutos y 47 segundos de audio generados en 2 minutos y 25 segundos con Qwen3-TTS en modo normal, sin especificar el hardware empleado.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato medido es una prueba de existencia en una máquina concreta: 167 segundos de audio generados en 145 segundos en modo normal, sin detalles de GPU ni de lote registrados junto al número. El autor indica explícitamente que no debe tratarse como benchmark general.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. Depende de los modelos que carguen los nodos (Qwen3-TTS y LTX-2), no del repositorio en sí.
-- GPU recomendadas: no disponible. La model card no indica el hardware usado en la demostración.
-- GPU de consumo: no confirmado; el hecho de que el flujo se ejecute en ComfyUI sugiere viabilidad en GPUs de consumo con VRAM suficiente para LTX-2, pero no hay dato oficial.
-- Despliegue: ComfyUI es el único entorno soportado; los workflows requieren que los modelos referenciados existan en el entorno local.
-- Latencia y throughput: superior a tiempo real en TTS (ratio aproximado de 1,15x según el dato de la model card); sin datos para LTX-2.
+- VRAM estimada para inferencia: no disponible de forma numérica. El grafo de diálogo incluye tres nodos `PurgeVRAM` (uno por hablante) precisamente para no agotar la VRAM durante el renderizado, lo que indica que el consumo es sensible al número de roles activos.
+- GPU recomendadas: no disponibles en la información. Los grafos de lip-sync cargan LTX-2 de 19B en fp8 y Gemma-3 de 12B en fp8 e4m3fn, lo que exige GPU con soporte de fp8 para ese tramo.
+- Cabe en GPU consumer: no disponible; el autor no registra el hardware usado en la medición de 145 segundos.
+- Opciones de despliegue: ComfyUI con el pack de nodos de Qwen3-TTS (`Qwen3TTSModelLoader`, `Qwen3TTSVoiceClone`, nodos de diálogo), nodos de MelBandRoFormer y nodos de LTX-2 para el acabado. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 167 segundos de audio en 145 segundos en modo normal, ligeramente por encima de tiempo real, en la máquina del autor y para ese texto concreto.
 
 ## Comparativa con modelos similares
 
-No disponible. Este repositorio no es un modelo, por lo que no procede compararlo con modelos de la misma categoría. Como referencia de los componentes que orquesta, la model card menciona Qwen3-TTS e IndexTTS2 como alternativas de TTS abierto, y LTX-2 como modelo de vídeo, pero no se aportan datos comparativos de parámetros, contexto ni rendimiento.
+No disponible. La información proporcionada no incluye comparaciones con otros repositorios de workflows ni con otros modelos TTS.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no contiene pesos, tokenizador ni configuración de inferencia; es un conjunto de workflows de tutorial.
-- Los JSON referencian modelos que deben existir previamente en el entorno de ComfyUI; sin ellos los flujos no se ejecutan.
-- Sin licencia declarada: no se puede asumir permiso de uso comercial sobre los archivos del repositorio.
-- Los enlaces a RunningHub y 88API incluyen códigos de referido del autor; el propio autor declara que puede recibir una compensación.
-- El repositorio no está afiliado a los autores de Qwen3-TTS ni de LTX-2, según sus propias notas.
-- Calidad y sesgos del TTS y del lip-sync dependen de los modelos subyacentes, no de este repositorio; no se documentan evaluaciones de fidelidad de clonación ni de sincronía.
-- Fecha de creación futura (2026-11-15) en los metadatos de Hugging Face, lo que conviene verificar antes de citar el recurso.
-- Sin descargas ni likes: no hay evidencia de uso comunitario ni de mantenimiento continuado.
+- Clonar desde una referencia contaminada con música copia la música en el timbre; la separación con MelBandRoFormer es obligatoria, no opcional.
+- Las referencias largas degradan la estabilidad de la clonación: 3 a 10 segundos funcionan mejor que 30.
+- El nodo de diálogo es secuencial; el habla solapada debe renderizarse por hablante y mezclarse después.
+- El lip-sync de LTX-2 anima fielmente una línea mal pronunciada; la pronunciación debe corregirse en TTS, no en el grafo de vídeo.
+- Una transcripción parafraseada de la referencia desplaza la prosodia más que cambiar de referencia; hay que escribirla exactamente.
+- Un rol vacío en el banco de roles cae silenciosamente en la primera voz.
+- Los archivos `merge_segments*.json` son utilidades de subtítulos, no grafos.
+- Los pesos de Qwen3-TTS, MelBandRoFormer, LTX-2 y Gemma-3 son de terceros y se rigen por sus propias licencias; la Apache-2.0 del repositorio cubre los archivos de workflow y notas, no los pesos.
+- No se redistribuyen pesos y el autor no reclama autoría sobre los modelos subyacentes.
+- El repositorio no incluye datos de entrenamiento, arquitectura ni parámetros del TTS, por lo que no permite evaluar el modelo subyacente por sí mismo.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-166-comfyui-workflows
-- Vídeo en YouTube: https://youtu.be/iHM2VOtUAZ0
-- Vídeo en Bilibili: https://www.bilibili.com/video/BV132zxBsEAX/
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-166-comfyui-workflows
-- Civitai, Qwen3-TTS Voice Reference and Synthesis: https://civitai.com/models/3068285
-- Civitai, Qwen3-TTS Multi-Speaker Dialogue: https://civitai.com/models/3068288
-- RunningHub, clonación de voz Qwen3-TTS: https://www.runninghub.ai/post/2072999281348616192?inviteCode=rh-v1111
-- RunningHub, diálogo multiparlante Qwen3-TTS: https://www.runninghub.ai/post/2072999281814183936?inviteCode=rh-v1111
-- RunningHub, timbres predefinidos y diseño de voz: https://www.runninghub.ai/post/2072999280904019968?inviteCode=rh-v1111
-- RunningHub, lip-sync con LTX-2: https://www.runninghub.ai/post/2072999289884024832?inviteCode=rh-v1111
+- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-166-comfyui-workflows
+- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información disponible.

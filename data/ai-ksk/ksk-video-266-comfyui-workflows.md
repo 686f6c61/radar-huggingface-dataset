@@ -2,89 +2,92 @@
 
 ## Resumen
 
-ksk-video-266-comfyui-workflows es un repositorio publicado por el usuario AI-KSK en Hugging Face que, pese a su nombre y a su etiqueta de pipeline text-to-image, no contiene pesos de un modelo generativo. Se trata de un paquete de recursos asociados a un tutorial en vídeo sobre el modelo Boogu 0.1, en el que se muestran tres flujos de trabajo de ComfyUI: edición de imagen única, Turbo text-to-image y Base text-to-image. El repositorio actúa como espejo de enlaces y material auxiliar del tutorial original, alojado en Bilibili y YouTube.
+AI-KSK/ksk-video-266-comfyui-workflows no es un modelo de IA, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados por el autor AI-KSK como parte del episodio 266 de su serie de tutoriales. El repositorio contiene tres grafos exportados (34 nodos en total) y siete imágenes de portada, pero **no incluye los pesos de los modelos** ni archivos JSON de workflow, tal y como advierte la propia model card ("No workflow JSON shipped").
 
-La model card indica explícitamente que no se distribuye ningún archivo JSON de workflow, por lo que el contenido útil se reduce a enlaces a demos alojadas en RunningHub (versión de China continental e internacional) y a un espejo en ModelScope. El tamaño del repositorio es de 0,0 GB, lo que confirma la ausencia de artefactos de modelo.
+Los grafos están orientados a generación y edición de imágenes con la familia de modelos Boogu Image 0.1 (versiones Base, Turbo y Edit), cargados mediante nodos `UNETLoader`, `CLIPLoader` y `VAELoader` junto con un codificador de texto Qwen3-VL 8B. El repositorio actúa como material didáctico y de comparación entre tres rutas: edición de imagen única, text-to-image Turbo y text-to-image Base.
 
-Por tanto, esta ficha describe un repositorio de tutorial y no un modelo con arquitectura, parámetros o contexto definidos. Cualquier evaluación de capacidades, rendimiento o requisitos de hardware debe remitirse al modelo Boogu 0.1 referenciado, del cual este repositorio no aporta especificaciones técnicas. La relevancia actual es limitada: sirve como índice de recursos para quienes sigan el tutorial, no como artefacto desplegable.
+Su relevancia es limitada desde el punto de vista de evaluación de modelos: no aporta arquitectura, entrenamiento ni benchmarks propios, y su licencia es "other" con contenido del repositorio bajo Apache-2.0 según la model card. Es útil únicamente como referencia de configuración de ComfyUI para quienes ya dispongan de los pesos de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene pesos de modelo) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | en |
-| Licencia | other |
-| Formato de pesos | no disponible (el repositorio no incluye pesos; tamano 0,0 GB) |
+| Arquitectura | No disponible (repositorio de workflows, no de modelo) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian pesos bf16 y fp8_scaled de terceros) |
+| Idiomas soportados | en (según etiqueta de la model card) |
+| Licencia | other (contenido del repo bajo Apache-2.0 según la model card; pesos de terceros con sus propias condiciones) |
+| Formato de pesos | No aplica (no se redistribuyen pesos); los grafos referencian archivos .safetensors de terceros |
 
 ## Arquitectura y entrenamiento
 
-No disponible. El repositorio no contiene un modelo entrenado ni documentación sobre arquitectura, dataset, número de tokens o técnicas de alineación como RLHF o DPO. La model card se limita a describir tres flujos de ComfyUI (edición de imagen única, Turbo T2I y Base T2I) asociados al modelo Boogu 0.1, sin detallar la arquitectura de dicho modelo.
+No se trata de un modelo entrenado por AI-KSK. La model card indica explícitamente que los grafos se ensamblan a partir de nodos y modelos de ComfyUI de terceros y que el autor no ha entrenado los modelos subyacentes ni redistribuye sus pesos. Por tanto, no hay información sobre arquitectura, número de tokens de entrenamiento, composición del dataset ni técnicas de alineación (RLHF/DPO) atribuible a este repositorio.
 
-Tampoco se documenta el proceso de entrenamiento del modelo referenciado. La única información técnica implícita es el uso de ComfyUI como entorno de ejecución de grafos de nodos para generación y edición de imágenes, y la existencia de una variante Turbo, que en la práctica habitual de difusión sugiere destilación para pocos pasos, aunque esto no se confirma en la información disponible.
+La composición de nodos de los grafos parseados es: `CLIPLoader` ×3, `PreviewImage` ×3, `UNETLoader` ×3, `EmptyLatentImage` ×3, `CLIPTextEncode` ×3 y `VAELoader` ×3. Los grafos referencian por nombre exacto de archivo los siguientes pesos de terceros: `ae.safetensors`, `boogu_image_base_bf16.safetensors`, `boogu_image_edit_fp8_scaled.safetensors`, `boogu_image_turbo_bf16.safetensors` y `qwen3vl_8b_fp8_scaled.safetensors`. La model card advierte que si los archivos locales se renombran o se colocan en otra subcarpeta, los loaders deben editarse, siendo esta la causa más común de fallo de un grafo correcto.
 
 ## Capacidades
 
-- Generación de texto a imagen (text-to-image) mediante flujos de ComfyUI, según la etiqueta de pipeline del repositorio.
-- Edición de imagen única (single-image editing), según la descripción de la model card.
-- Variante Turbo T2I, orientada a generación rápida en pocos pasos.
-- Variante Base T2I, presumiblemente de mayor calidad o fidelidad.
-- Comparación de modelos (tag model-comparison), aunque no se detalla qué modelos se comparan.
-- Soporte de tool calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: limitadas a inglés según el campo language.
-- Capacidades especiales (thinking mode, visión, audio): no disponible.
+- Generación de imágenes text-to-image mediante los grafos Base y Turbo de Boogu Image 0.1.
+- Edición de imagen única (single-image editing) mediante el grafo de edición con `boogu_image_edit_fp8_scaled.safetensors`.
+- Codificación de prompts de texto con Qwen3-VL 8B en precisión fp8 escalada.
+- Ejecución en ComfyUI con nodos estándar de carga de UNET, CLIP y VAE.
+- Vista previa intermedia mediante nodos `PreviewImage` antes de lanzar renderizados largos.
+- No dispone de capacidades de tool calling, agentes, razonamiento multi-paso ni multimodalidad de audio o vídeo propias del repositorio.
 
 ## Casos de uso
 
-- Seguimiento de tutoriales de ComfyUI: el repositorio sirve como punto de entrada a los vídeos de Bilibili y YouTube, donde se explica cómo montar los tres grafos (edición, Turbo y Base) paso a paso.
-- Evaluación de flujos de edición de imagen: un desarrollador puede usar los enlaces a RunningHub para probar la edición de imagen única sin instalar ComfyUI localmente, comparando resultados antes de invertir en infraestructura.
-- Pruebas de generación rápida con Turbo T2I: útil para prototipar ideas visuales con pocos pasos de inferencia a través de la demo alojada, sin necesidad de GPU propia.
-- Comparación Base frente a Turbo: permite contrastar calidad y velocidad entre ambas variantes usando las demos de RunningHub enlazadas en la model card.
-- Referencia para documentación interna: equipos que documentan pipelines de generación de imagen pueden citar este repositorio como ejemplo de organización de recursos de un tutorial, aunque no contiene los JSON de workflow.
-- Acceso desde China continental: el enlace a RunningHub en su versión china y el espejo en ModelScope facilitan el acceso a las demos en redes restringidas, un caso práctico relevante para equipos con esa restricción de red.
+- Tutorial de configuración de ComfyUI: el repositorio sirve para reproducir paso a paso los grafos del episodio 266, comparando las rutas Base, Turbo y Edit con los mismos nodos de carga.
+- Comparación de variantes Boogu Image 0.1: los tres grafos permiten enfrentar en la misma instalación las versiones Base (bf16), Turbo (bf16) y Edit (fp8_scaled) para evaluar velocidad y calidad subjetiva.
+- Edición de imagen única en flujo local: el grafo de 14 nodos está pensado para cargar una imagen de entrada y un prompt de edición, generando una imagen PNG de salida.
+- Generación rápida de imágenes de prueba: el grafo Turbo de 10 nodos está orientado a text-to-image con menos pasos, útil para iterar prompts antes de lanzar el grafo Base.
+- Integración con pipelines de ComfyUI en producción: al usar nodos estándar (`UNETLoader`, `CLIPLoader`, `VAELoader`), los grafos pueden adaptarse a instalaciones existentes que ya dispongan de los pesos referenciados.
+- Reproducción de resultados: la model card indica que las siete imágenes de portada son fotogramas de la ejecución registrada, por lo que fijando la semilla pueden reproducirse las salidas mostradas.
+- Uso como referencia de dependencias: la lista de nombres de archivo de pesos y la advertencia sobre rutas exactas sirven como checklist para diagnosticar errores de carga en ComfyUI.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que no se publica ningún benchmark de tiempo de ejecución ("No wall-clock benchmark is published with this repository") y que el rendimiento depende de la GPU, la resolución, el número de pasos y la configuración de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el repositorio no contiene pesos).
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: ComfyUI (entorno previsto por los flujos descritos); las demos se ejecutan en RunningHub, lo que evita despliegue local. No se documentan opciones como vLLM, llama.cpp, Ollama o TGI, que además no aplican a un repositorio de este tipo.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: no disponible. La model card no publica cifras; depende de los pesos de terceros referenciados (Boogu Image 0.1 en bf16 y fp8_scaled, más Qwen3-VL 8B en fp8_scaled), de la resolución y de los ajustes de offload.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; no se especifica en la documentación.
+- Opciones de despliegue: ComfyUI (build reciente) con los nodos personalizados nombrados dentro de los grafos. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que el repositorio no distribuye un modelo de lenguaje.
+- Latencia y throughput estimados: no disponibles; la model card descarta publicar números sin parámetros de hardware y configuración.
+- Almacenamiento: el repositorio ocupa 0.0 GB; los pesos de terceros deben obtenerse por separado (la model card enlaza un paquete en Quark drive y copias ejecutables en RunningHub).
 
 ## Comparativa con modelos similares
 
-No disponible. No se identifican en la información proporcionada modelos comparables, ya que el repositorio no contiene un modelo con parámetros, contexto o rendimiento medibles. La comparación pertinente sería entre el modelo Boogu 0.1 y otros modelos de difusión para texto a imagen, pero este repositorio no aporta datos al respecto.
+No disponible. El repositorio no es un modelo y no se han encontrado alternativas comparables en la información proporcionada. Como referencia interna del propio repositorio, se pueden contrastar sus tres grafos:
+
+| Grafo | Nodos | Ruta |
+|---|---|---|
+| `Boogu Image 0.1 Turbo 极速文生图.json` | 10 | Text-to-image Turbo |
+| `Boogu Image 0.1 单图编辑.json` | 14 | Edición de imagen única |
+| `Boogu Image Base 文生图工作流.json` | 10 | Text-to-image Base |
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos ni archivos JSON de workflow, pese a lo que sugiere el nombre "comfyui-workflows"; la model card lo indica de forma explícita ("No workflow JSON shipped").
-- El tamaño de 0,0 GB confirma que no hay artefactos descargables de modelo.
-- La licencia es "other", sin texto de licencia incluido en la información disponible; es imprescindible verificar las condiciones antes de cualquier uso comercial.
-- La model card incluye enlaces de afiliado (RunningHub y 88API) que pueden beneficiar al autor; deben tratarse como contenido promocional, no como documentación técnica neutral.
-- El contenido está en inglés y orientado a un tutorial en vídeo en chino, lo que puede limitar su utilidad para lectores que no sigan ese formato.
-- Riesgo de confusión: la etiqueta de pipeline text-to-image y el nombre del repositorio pueden llevar a esperar un modelo desplegable; no lo es.
-- No hay información sobre sesgos, alucinación o limitaciones del modelo Boogu 0.1 en esta fuente.
-- Los enlaces a plataformas externas (RunningHub, Quark, ModelScope) pueden cambiar o dejar de estar disponibles sin aviso.
+- El repositorio no incluye los pesos de los modelos; sin descargar los archivos de terceros referenciados, los grafos no funcionan.
+- La model card advierte que "No workflow JSON shipped", aunque la sección de estructura de workflows lista tres archivos JSON; esta contradicción debe verificarse antes de asumir el contenido del repositorio.
+- Los grafos resuelven los pesos por nombre exacto de archivo; renombrar o mover los archivos rompe los loaders de forma silenciosa o ruidosa según el nodo.
+- Los resultados dependen del hardware y de la versión de ComfyUI; un grafo que funciona en una build puede fallar en otra sin cambios en el JSON.
+- Licencia "other" en los metadatos de Hugging Face; la model card indica Apache-2.0 para el contenido del repositorio, pero los pesos de terceros se rigen por sus propias condiciones, que no se detallan.
+- No hay información sobre sesgos, riesgo de alucinación ni limitaciones idiomáticas más allá de la etiqueta de idioma "en".
+- El repositorio incluye un enlace de afiliado a 88API con divulgación de comisión; no afecta al contenido técnico pero conviene tenerlo en cuenta.
+- Descargas y likes registrados: 0 en el momento de la consulta; no hay evidencia de validación comunitaria del material.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-266-comfyui-workflows
-- Tutorial original en Bilibili: https://www.bilibili.com/video/BV17ujH6eEZk/
-- Tutorial original en YouTube: https://youtu.be/wqJu2HlSiUo
-- RunningHub, China continental: https://www.runninghub.cn/post/2067856537388933122/?inviteCode=rh-v1111
-- RunningHub, internacional: https://www.runninghub.ai/post/2072998833342423040?inviteCode=rh-v1111
-- Demo de edición: https://www.runninghub.ai/post/2067856537388933122/?inviteCode=rh-v1111
-- Demo Turbo: https://www.runninghub.ai/post/2067853157933338626/?inviteCode=rh-v1111
-- Demo Base: https://www.runninghub.ai/post/2067856528262127617/?inviteCode=rh-v1111
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-266-comfyui-workflows
-- Enlace de afiliado 88API: https://88api.ai/sign-up?aff=usx3
-- Compartición en Quark: https://pan.quark.cn/s/a05dbb0bb3f7?pwd=uFGY#/list/share
+- Mirror en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-266-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV17ujH6eEZk/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=wqJu2HlSiUo
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2067853157933338626?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2067856528262127617?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2067856537388933122?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072998833342423040?inviteCode=rh-v1111
+- Paquete de pesos en Quark drive: https://pan.quark.cn/s/a05dbb0bb3f7

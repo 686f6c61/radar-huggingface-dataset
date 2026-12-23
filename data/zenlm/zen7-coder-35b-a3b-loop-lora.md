@@ -2,95 +2,99 @@
 
 ## Resumen
 
-Zen7-Coder-35B-A3B es un adaptador LoRA para generacion de codigo orientado a agentes, desarrollado por Hanzo AI y Zoo Labs Foundation sobre el modelo base Qwen/Qwen4-35B-A3B. El adaptador tiene rango 16, escala 16.0 y 5.014 millones de parametros entrenables (aproximadamente 19 MB), y se combina con un esquema de profundidad recurrente ("looped transformer") que aplica tres pasadas sobre las capas 12 a 27 del modelo base, produciendo 72 capas virtuales efectivas.
+Zen7-Coder-35B-A3B Loop LoRA (`zenlm/zen7-coder-35b-a3b-loop-lora`) es un adaptador LoRA de investigación publicado por Hanzo AI y Zoo Labs Foundation sobre el checkpoint base `zenlm/zen7-35b-a3b-mlx-3bit`, derivado a su vez de `Qwen/Qwen4-35B-A3B` (arquitectura `qwen4_moe` con 40 capas físicas y 256 expertos MoE enrutados). El adaptador añade profundidad recurrente ("looped depth") sobre las capas físicas L12–27 con 3 pasadas, generando 72 capas virtuales, y se empaqueta junto a un adaptador de bucle Open-Channel v4.
 
-El modelo resuelve el problema de especializar un MoE grande en tareas de programacion agentica (Rust, TypeScript, Go, Python y flujos MCP) sin reentrenar los pesos completos, manteniendo compatibilidad con el modelo base en BF16, en cuantizacion de 3 bits y en una variante ternaria. Su relevancia radica en que demuestra un flujo de ajuste eficiente en parametros sobre Apple Silicon con MLX, con un adaptador de menos de 20 MB que se puede intercambiar en caliente.
+El objetivo declarado es especializar el modelo base en generación de código agéntico mediante un LoRA de rango 16 entrenado durante 180 iteraciones sobre `hanzoai/zen-agentic-dataset`. Es relevante como artefacto de investigación reproducible: publica SHA-256 de cada fichero, commits inmutables de los repos de origen y recibos de entrenamiento medidos en una Apple M1 Max con MLX, incluyendo un fallo de generación de código documentado explícitamente.
 
-La arquitectura subyacente es qwen4_moe: 40 capas fisicas, 256 expertos MoE enrutados y una mezcla de atencion lineal Gated DeltaNet con atencion completa. El entrenamiento se realizo en 180 iteraciones con una longitud maxima de secuencia de 384 tokens, lo que limita el contexto efectivo observado en las pruebas publicadas.
+No obstante, el propio autor lo etiqueta como "Pinned Research Adapter Bundle" y remite a `zenlm/zen7-coder-35b-a3b-mlx-4bit` como la release canónica de lanzamiento. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y el tamaño reportado del repo es 0.0 GB (los pesos del adaptador suman ~44.6 MB según la model card).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen4-35B-A3B (qwen4_moe, 40 capas fisicas, 256 expertos MoE enrutados, Gated DeltaNet hibrido con atencion completa, PLE) con profundidad recurrente L12..27, T=3 (72 capas virtuales) |
-| Parametros totales | 35B en el modelo base (no disponible el desglose exacto); adaptador LoRA de 5.014M parametros entrenables |
-| Parametros activos | No disponible (el modelo base es MoE con 256 expertos enrutados, pero no se especifica el numero de parametros activos) |
-| Longitud de contexto | No disponible en la model card; el entrenamiento uso max_seq_length=384 |
-| Tipos de cuantizacion | No disponible para el adaptador; el modelo base se distribuye en 3 bits (mlx-community/Qwen4-35B-A3B-3bit-text), BF16 y variante ternaria (1.58-bit AbsMean) |
+| Arquitectura | Adaptador LoRA sobre `qwen4_moe` (transformer MoE híbrido Gated DeltaNet + atención completa, PLE) con profundidad recurrente ("looped depth") en capas L12–27 |
+| Parametros totales | No disponible para el adaptador completo; el LoRA tiene 5.014M parámetros entrenables (~0.009% del base) y el adaptador de bucle 54 tensores (24.515.568 bytes). El modelo base se denomina 35B-A3B |
+| Parametros activos | No disponible en la información proporcionada (el sufijo A3B del base sugiere ~3B activos, pero no se confirma) |
+| Longitud de contexto | No disponible en la información proporcionada (la API alojada del autor anuncia 1M de contexto, pero no se especifica para este adaptador) |
+| Tipos de cuantizacion | Base en 3-bit MLX (ternario AbsMean 1.58-bit según la model card); el adaptador se publica en safetensors MLX |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (metadatos upstream loop_adapter_mlx.json bajo MIT) |
-| Formato de pesos | adapters.safetensors (MLX LoRA), adapter_config.json (mlx_lm.lora), loop_adapter_mlx.json |
+| Licencia | Apache-2.0 (adaptador LoRA y bucle; el `loop_adapter_mlx.safetensors` se marca además como MIT) |
+| Formato de pesos | `adapters.safetensors` (20.076.542 bytes) y `loop_adapter_mlx.safetensors` (24.515.568 bytes), ambos MLX |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con 40 capas fisicas y 256 expertos enrutados que combina atencion lineal Gated DeltaNet con atencion completa. El LoRA tiene rango 16, escala 16.0 y 24 capas objetivo, y afecta a las proyecciones self_attn.{q,k,v,o}_proj y mlp.shared_expert.{gate,up,down}_proj. Los expertos MoE dispersos y las capas GDN permanecen congelados, de modo que solo el 0.009% de los parametros se entrena. Sobre las capas 12 a 27 se aplica un bucle recurrente con tres pasadas (core_start=12, core_end=28, num_passes=3, mixer_layers=[15, 19, 23, 27]) y Open-Channel v4 con delta_rms_match=true, lo que da 72 capas virtuales efectivas.
+El adaptador se aplica sobre `Qwen/Qwen4-35B-A3B` (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`), un MoE con 40 capas físicas, 256 expertos enrutados, combinación de Gated DeltaNet (atención lineal) y atención completa, y PLE. Sobre ese base, Zen7 añade profundidad recurrente: las capas físicas L12–27 (`core_start=12`, `core_end=28`) se ejecutan con `num_passes=3` (`max_trained_passes=3`), con mixers en las capas 15, 19, 23 y 27 y Open-Channel v4 con `delta_rms_match=true`, produciendo 72 capas virtuales (12 + 3×16 + 12). Las pasadas superiores a 3 son experimentales: las puertas de bucle se saturan en `max_trained_passes - 1`.
 
-El entrenamiento se realizo en Apple M1 Max con MLX: 180 iteraciones sobre un dataset agentico de Rust, TypeScript, Go, Python y MCP, con AdamW, decaimiento coseno de 1e-4 a 1e-5, warmup de 15 pasos, max_seq_length=384, seed=43, grad_checkpoint=true y mask_prompt=true. La perdida de validacion paso de 4.286 a 1.245/1.267 (reduccion de 3.04 nats en el mejor punto y 3.02 nats al final). El adaptador es intercambiable en caliente entre Qwen4-35B-A3B-3bit-text, Qwen4-35B-A3B en BF16 y Zen7-35B-A3B-Ternary-Base, ya que las formas de las proyecciones densas self_attn y shared_expert son identicas.
+El LoRA tiene `rank=16`, `scale=16.0`, 24 capas, y ataca `self_attn.{q,k,v,o}_proj` y `mlp.shared_expert.{gate,up,down}_proj`; los expertos MoE dispersos y el GDN permanecen congelados. El entrenamiento se realizó con MLX en Apple M1 Max: 180 iteraciones sobre `hanzoai/zen-agentic-dataset` (config `configs/zen7_coder_35b_a3b_lora.yaml`), AdamW, decaimiento coseno de 1e-4 a 1e-5 con 15 de warmup, `max_seq_length=384`, `seed=43`, `grad_checkpoint=true` y `mask_prompt=true`. La pérdida de validación bajó de 4.286 a 1.245/1.267 (−3.04 nats mejor, −3.02 nats final). El runner `zen7_qwen4_loop_ternary.py` bloquea la carga sobre bases con cuantización distinta salvo que se pase `--allow-parent-mismatch`.
 
 ## Capacidades
 
-- Generacion de codigo en Rust, TypeScript, Go y Python, con ejemplos publicados de funciones Rust concisas (empaquetado de trits en un byte).
-- Razonamiento agentico y flujos multi-paso orientados a tareas de programacion y MCP.
-- Identidad de modelo declarada en respuestas sin system prompt (se identifica como Zen7-Coder-35B-A3B, creado por Hanzo AI y Zoo Labs Foundation).
-- Capacidad de operar con profundidad recurrente configurable (T=3 por defecto, 72 capas virtuales).
-- Compatibilidad con cuantizacion de 3 bits y variantes ternarias del modelo base.
-- No se documentan capacidades de vision, audio, tool calling explicito ni modo de razonamiento extendido en la informacion disponible.
+- Generación de texto y código en el dominio de programación agéntica para el que fue entrenado el LoRA.
+- Especialización declarada en "agentic coding" mediante el dataset `zen-agentic-dataset`.
+- Profundidad recurrente configurable (hasta 3 pasadas entrenadas sobre L12–27; más pasadas son experimentales).
+- No se documenta soporte de tool calling ni function calling en la información disponible.
+- No se documenta soporte multimodal (visión, audio) en la información disponible.
+- Capacidades multilingües: no disponibles; la model card no lista idiomas.
+- El autor menciona enlaces a una API alojada con contexto de 1M y modo "thinking" implícito en el ecosistema Zen7, pero no se detalla para este adaptador concreto.
 
 ## Casos de uso
 
-- Generacion de codigo Rust en local sobre Apple Silicon: el adaptador se ejecuta con MLX sobre el modelo base cuantizado a 3 bits, con un consumo de 24.69-24.71 GB de RAM unificada y 16.3 tok/s en generacion de codigo Rust, lo que permite asistencia de codigo sin GPU dedicada.
-- Asistencia de programacion en flujos MCP: el adaptador fue entrenado especificamente con datos de MCP y lenguajes Rust, TypeScript, Go y Python, por lo que encaja en pipelines de herramientas conectadas a servidores MCP.
-- Experimentacion con arquitecturas looped transformer: al aplicar tres pasadas sobre las capas 12 a 27, sirve para investigar el efecto de la profundidad recurrente en tareas de codigo sin reentrenar el modelo base.
-- Prototipado de agentes de codigo en entornos con memoria limitada: el adaptador de 19 MB se puede intercambiar en caliente entre variantes del modelo base (3 bits, BF16, ternaria) sin descargar pesos adicionales.
-- Evaluacion de cuantizacion ternaria en produccion: combinado con Zen7-35B-A3B-Ternary-Base, permite medir el impacto de la compresion 1.58-bit en tareas de generacion de codigo.
-- Formacion y demostraciones tecnicas: el flujo de entrenamiento reproducible (180 iteraciones, seed=43, configuracion documentada) sirve como referencia para ajustar LoRA sobre MoE en MLX.
+- Investigación de profundidad recurrente en transformers: el adaptador permite reproducir experimentos de "looped depth" sobre capas intermedias (L12–27) con 3 pasadas y comparar frente al base sin bucle, gracias a los SHA-256 y commits inmutables publicados.
+- Evaluación de adaptadores LoRA de bajo rango sobre MoE: con 5.014M parámetros entrenables (~0.009% del base) y solo 20 MB de pesos, es un caso de estudio de ajuste eficiente sobre un modelo de 35B.
+- Reproducción de entrenamiento en hardware de consumo: el schedule completo (180 iteraciones, `max_seq_length=384`, `grad_checkpoint=true`) y los recibos de memoria (24.69–24.71 GB en M1 Max) permiten replicar el pipeline en Apple Silicon con MLX.
+- Estudio de modos de fallo en generación de código: la model card documenta un fallo concreto (empaquetado de trits en `u8` con desplazamientos en lugar de acumulación en base 3), útil como caso de análisis de errores de modelos cuantizados.
+- Integración en pipelines de MLX: el adaptador y el runner `zen7_qwen4_loop_ternary.py` están pensados para cargarse junto al checkpoint base 3-bit en entornos MLX, no en ecosistemas CUDA.
+- Base para experimentos de ajuste posterior: al ser un LoRA de rango 16 con configuración portable (`adapter_config.json` sin rutas locales), puede servir como punto de partida para fine-tuning adicional en tareas de código.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. Los unicos datos empiricos publicados son de entrenamiento e inferencia en Apple M1 Max:
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente pruebas de humo sin puntuación ("Observed Ungraded Smoke Outputs"), que el propio autor aclara que no constituyen un benchmark de capacidades:
 
-| Metrica | Valor |
-|---|---|
-| Perdida de validacion (inicial) | 4.286 |
-| Perdida de validacion (mejor) | 1.245 |
-| Perdida de validacion (final) | 1.267 |
-| Throughput de generacion (T=3, 72 capas virtuales) | 16.1-16.4 tok/s |
-| Throughput en generacion de codigo Rust | 16.3 tok/s |
-| Memoria pico unificada | 24.69-24.71 GB |
-| Throughput de prompt (identidad) | 25.9 tok/s |
-| Throughput de prompt (codigo Rust) | 110.0 tok/s |
+| Prueba | Resultado | Notas |
+|---|---|---|
+| Identidad ("Who are you?") | Generación coherente de 82 tokens | 16.1 tok/s, 24.69 GB de memoria pico |
+| Rust: empaquetar 5 trits en un `u8` | FAIL | Emplea desplazamientos `<< (i * 3)` en lugar de acumulación en base 3; desborda `u8` para `i >= 3` |
+
+Rendimiento medido en Apple M1 Max con MLX (Looped T=3, 72 capas virtuales): 16.1–16.4 tok/s de generación (16.3 tok/s en generación de código Rust) y 24.69–24.71 GB de RAM unificada pico. Pérdida de validación: 4.286 → 1.245/1.267 tras 180 iteraciones.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 24.69-24.71 GB de memoria unificada en Apple M1 Max con el modelo base en 3 bits y T=3 (72 capas virtuales). En BF16 el requisito sera sustancialmente mayor (no disponible).
-- GPU recomendadas: Apple Silicon con al menos 32 GB de memoria unificada para la configuracion de 3 bits; no se documentan requisitos para GPU NVIDIA.
-- Cabe en GPU consumer: si, en Apple Silicon de gama alta (M1 Max o superior con 32 GB o mas); no hay datos para RTX 4090 u otras GPU consumer.
-- Opciones de despliegue: MLX (mlx_lm.lora) con el script zen7_qwen4_loop_ternary.py; no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 16.1-16.4 tok/s en generacion y hasta 110 tok/s en procesamiento de prompt sobre M1 Max.
+- VRAM/RAM estimada: ~24.7 GB de memoria unificada pico en Apple M1 Max con el base 3-bit MLX y el bucle T=3 (dato medido por el autor).
+- GPU recomendadas: Apple Silicon con MLX (el autor reporta M1 Max); no se documentan requisitos para GPU NVIDIA.
+- Cabe en GPU de consumo: sí en Apple Silicon de gama alta con al menos ~25 GB de memoria unificada; no hay datos para RTX 4090 u otras GPU consumer NVIDIA.
+- Opciones de despliegue: MLX (`mlx_lm.lora` para el adaptador; runner `zen7_qwen4_loop_ternary.py` para el bucle). No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: 16.1–16.4 tok/s de generación y 25.9–110.0 tok/s de prefill según la prueba, medidos en M1 Max.
+- Requiere el checkpoint base `zenlm/zen7-35b-a3b-mlx-3bit` (commit `0616102dbedf4746b6f5174344029de1a59f9a6e`) por separado; el adaptador no es autocontenido.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zen7-Coder-35B-A3B | 35B base + 5.014M LoRA | No disponible (entrenado a 384) | 16.3 tok/s en M1 Max, perdida 1.245 | Apache-2.0 | Hugging Face (0 descargas) |
-| Qwen/Qwen4-35B-A3B | 35B MoE | No disponible | No disponible | Apache-2.0 | Hugging Face (modelo base) |
-| Looped-Qwen4-35B-A3B | 35B MoE con bucle T=3 | No disponible | No disponible | MIT (metadatos del loop adapter) | Hugging Face (sliderforthewin) |
-| Zen7-35B-A3B-Ternary-Base | 35B MoE ternario | No disponible | No disponible | No disponible | Referenciado en la model card |
+| `zenlm/zen7-coder-35b-a3b-loop-lora` | LoRA 5.014M sobre base 35B-A3B | No disponible | Sin benchmarks; smoke test con un FAIL documentado | Apache-2.0 (bucle MIT) | Hugging Face, 0 descargas |
+| `zenlm/zen7-coder-35b-a3b-mlx-4bit` | Base 35B-A3B en 4-bit MLX | No disponible | No disponible | Apache-2.0 (según la model card) | Release canónica recomendada por el autor |
+| `Qwen/Qwen4-35B-A3B` | 35B-A3B (MoE) | No disponible | No disponible | No disponible en la información | Upstream en Hugging Face |
+| `zenlm/zen7-35b-a3b-mlx-3bit` | Base 35B-A3B en 3-bit MLX | No disponible | No disponible | No disponible en la información | Checkpoint base requerido por este adaptador |
 
 ## Limitaciones y advertencias
 
-- El adaptador tiene 0 descargas y 0 likes en Hugging Face, y el repositorio ocupa 0.0 GB en el momento de la consulta; no hay evidencia de uso en produccion.
-- El entrenamiento se realizo con max_seq_length=384, por lo que el rendimiento en contextos largos no esta validado.
-- No se documentan benchmarks estandar, lo que impide comparar de forma objetiva con otros modelos de codigo.
-- El ejemplo de codigo Rust publicado en la model card contiene una nota del propio autor indicando que la implementacion de empaquetado de trits no es correcta para base-3 PTQ1_0 y propone una alternativa con Horner; conviene revisar las salidas de codigo antes de usarlas.
-- La arquitectura depende de MLX y de Apple Silicon; no hay soporte documentado para CUDA, vLLM ni llama.cpp.
-- La licencia Apache-2.0 permite uso comercial, pero el adaptador depende del modelo base Qwen4-35B-A3B y del loop adapter de terceros (MIT); hay que verificar las condiciones de ambos.
-- No se especifican idiomas soportados ni sesgos conocidos.
-- El modelo base es MoE con 256 expertos, pero no se detalla el numero de parametros activos, lo que dificulta estimar costes de inferencia en otros entornos.
+- Artefacto de investigación: el autor lo etiqueta como "Pinned Research Adapter Bundle" y remite a `zenlm/zen7-coder-35b-a3b-mlx-4bit` como release canónica; no está pensado como release de producción.
+- Vinculación estricta al checkpoint base: el runner bloquea la carga sobre bases con cuantización distinta (por ejemplo, ternaria) salvo `--allow-parent-mismatch`; usar el adaptador con otro base puede producir resultados inválidos.
+- Pasadas de bucle superiores a 3 son experimentales: las puertas se saturan en `max_trained_passes - 1`.
+- Modo de fallo documentado en código: la prueba de humo en Rust produce un empaquetado incorrecto de trits en `u8` (desplazamientos en lugar de acumulación en base 3), con desbordamiento para `i >= 3`.
+- Sin benchmarks de capacidades: no hay MMLU, HumanEval, GSM8K ni equivalentes; no se puede evaluar su rendimiento frente a alternativas con datos publicados.
+- Entrenamiento muy corto: 180 iteraciones con `max_seq_length=384` sobre un único dataset; la cobertura de tareas y la generalización son limitadas.
+- Idiomas no especificados: la model card no lista idiomas soportados.
+- Sesgos y alucinaciones: no se documentan análisis de sesgo ni tasas de alucinación; al tratarse de un LoRA de código agéntico, el riesgo de alucinación en APIs y librerías es relevante en producción.
+- Licencia: Apache-2.0 para el adaptador y MIT para el bucle; el uso comercial depende también de la licencia del modelo base `Qwen/Qwen4-35B-A3B`, no detallada en la información disponible.
+- Ecosistema limitado: solo MLX; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI.
+- Repositorio sin tracción: 0 descargas y 0 likes; tamaño de repo reportado como 0.0 GB, lo que puede indicar un empaquetado incompleto o mal reportado.
 
 ## Enlaces
 
-- Hugging Face del modelo: https://huggingface.co/zenlm/zen7-coder-35b-a3b-loop-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Loop adapter: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Modelo base cuantizado a 3 bits: https://huggingface.co/mlx-community/Qwen4-35B-A3B-3bit-text
+- Hugging Face: https://huggingface.co/zenlm/zen7-coder-35b-a3b-loop-lora
+- Checkpoint base 3-bit MLX: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Release canónica recomendada: https://huggingface.co/zenlm/zen7-coder-35b-a3b-mlx-4bit
+- Repositorio del autor: https://huggingface.co/zenlm
+- Dataset, configs y runner: `hanzoai/zen-agentic-dataset` (commit `935aaa93a52055ee78cb96961c42dcf95a9a6533`)
+- API alojada: https://api.hanzo.ai

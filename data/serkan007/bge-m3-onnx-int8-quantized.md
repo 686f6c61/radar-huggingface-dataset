@@ -2,47 +2,50 @@
 
 ## Resumen
 
-BGE-M3-ONNX-INT8-Quantized es una conversión a formato ONNX con cuantización INT8 del modelo BGE-M3, un modelo de embeddings de texto desarrollado originalmente por el Beijing Academy of Artificial Intelligence (BAAI). El repositorio, publicado por el usuario Serkan007, no incluye model card descriptiva ni documentación técnica propia: únicamente declara la licencia MIT.
+Serkan007/BGE-M3-ONNX-INT8-Quantized es una versión cuantizada a INT8 en formato ONNX del modelo de embeddings BGE-M3 de BAAI. El modelo base, BAAI/bge-m3, es un modelo de extracción de características basado en la arquitectura XLM-RoBERTa, diseñado para generar representaciones vectoriales densas de texto multilingüe. Esta variante concreta aplica cuantización INT8 y exportación a ONNX para reducir el consumo de memoria y acelerar la inferencia en CPU.
 
-BGE-M3 es conocido en la comunidad por su capacidad multilingüe (más de 100 idiomas), su soporte de secuencias largas de hasta 8192 tokens y su enfoque multi-funcional (dense retrieval, sparse retrieval y multi-vector retrieval). Esta versión cuantizada en ONNX INT8 está pensada para reducir el tamaño del modelo y acelerar la inferencia en CPU o entornos con recursos limitados, a costa de una posible pérdida mínima de precisión en las representaciones.
+El modelo resuelve tareas de generación de embeddings de texto, útiles para búsqueda semántica, recuperación de información, sistemas RAG (Retrieval-Augmented Generation), clustering y similitud entre documentos. La reducción de precisión a INT8 y el formato ONNX lo hacen especialmente adecuado para despliegues en entornos con recursos limitados o sin GPU dedicada.
 
-La relevancia de esta ficha es limitada: el repositorio no aporta información sobre el proceso de cuantización, los datos de evaluación ni las métricas de degradación. Cualquier uso en producción debería validarse contra el modelo original BGE-M3 antes de adoptarlo.
+El repositorio ocupa aproximadamente 0,6 GB, lo que refleja la reducción de tamaño respecto al modelo base original. La licencia es MIT, lo que facilita su uso comercial y su integración en pipelines de producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (encoder), basada en BGE-M3; detalles de la conversión ONNX no disponibles |
-| Parametros totales | No disponible (el modelo original BGE-M3 tiene aproximadamente 568M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la ficha; el modelo original BGE-M3 soporta hasta 8192 tokens |
-| Tipos de cuantizacion | INT8 (formato ONNX) |
-| Idiomas soportados | No disponible en la ficha; el modelo original BGE-M3 soporta más de 100 idiomas |
+| Arquitectura | XLM-RoBERTa (transformer encoder) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | INT8 (ONNX) |
+| Idiomas soportados | no disponible (el modelo base BGE-M3 es multilingüe) |
 | Licencia | MIT |
-| Formato de pesos | ONNX (cuantizado a INT8) |
+| Formato de pesos | ONNX |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura específica de esta conversión en la model card. El modelo base, BGE-M3, es un encoder transformer diseñado para generación de embeddings y recuperación de información, con soporte para tres modos de recuperación (dense, sparse y multi-vector) y entrenado sobre datos multilingües.
+El modelo base BAAI/bge-m3 está construido sobre la arquitectura XLM-RoBERTa, un transformer encoder preentrenado de forma multilingüe. BGE-M3 se entrena específicamente para la generación de embeddings densos de alta calidad, con capacidad de manejar textos multilingües y de distintas longitudes. Esta versión concreta ha sido exportada a formato ONNX y cuantizada a INT8, un proceso que reduce el tamaño de los pesos y acelera la inferencia en CPU a costa de una pequeña pérdida de precisión numérica.
 
-Tampoco se dispone de datos sobre el proceso de cuantización aplicado (calibración, método de cuantización, dataset de calibración) ni sobre el entrenamiento del modelo original en esta ficha. No hay información sobre RLHF, DPO ni innovaciones técnicas específicas de esta versión.
+No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de ajuste como RLHF o DPO. Tampoco se detallan innovaciones técnicas específicas de esta variante cuantizada más allá de la cuantización INT8 y la exportación ONNX.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
-- Soporte multilingüe heredado del modelo base (más de 100 idiomas, según la documentación de BGE-M3).
-- Capacidad de manejar secuencias largas (hasta 8192 tokens en el modelo original).
-- Modos de recuperación dense, sparse y multi-vector (según el modelo base).
-- No se dispone de información sobre tool calling, agentes, visión, audio ni modos de razonamiento en esta ficha.
+- Generación de embeddings de texto densos para búsqueda semántica y recuperación de información.
+- Extracción de características (feature-extraction) mediante la librería transformers.
+- Inferencia optimizada en CPU gracias a la cuantización INT8 y el formato ONNX.
+- Compatibilidad con Text Embeddings Inference (TEI) y endpoints compatibles, según las etiquetas del repositorio.
+- Capacidad multilingüe heredada del modelo base BGE-M3 (aunque los idiomas concretos no se listan en esta ficha).
+- Uso en pipelines de similitud semántica, clustering y sistemas RAG.
+- No se documentan capacidades de generación de texto, tool calling, agentes ni razonamiento multi-paso, ya que se trata de un modelo de embeddings.
 
 ## Casos de uso
 
-- Búsqueda semántica en aplicaciones web: el modelo puede generar embeddings de documentos y consultas para implementar búsqueda por similitud en un motor vectorial, aprovechando su cuantización INT8 para reducir el consumo de memoria en servidores CPU.
-- Sistemas de recuperación aumentada (RAG): integración en pipelines de RAG para indexar y recuperar fragmentos de documentos multilingües, con la ventaja de un formato ONNX ligero para despliegue en entornos con recursos limitados.
-- Clasificación de textos por similitud: uso de los embeddings para agrupar o clasificar documentos en función de su cercanía semántica, útil en tareas de moderación o organización de contenido.
-- Recomendación de contenido: generación de embeddings de ítems y usuarios para sistemas de recomendación basados en similitud, con despliegue en CPU gracias a la cuantización.
-- Deduplicación de documentos: comparación de embeddings para detectar contenidos duplicados o casi duplicados en grandes corpus, reduciendo el coste computacional frente al modelo en precisión completa.
-- Búsqueda multilingüe: recuperación de información entre idiomas distintos aprovechando las capacidades multilingües heredadas del modelo base, aunque la ficha no aporta métricas específicas de esta versión cuantizada.
+- Búsqueda semántica en aplicaciones web: el modelo genera vectores de documentos y consultas para recuperar resultados relevantes por similitud, con inferencia en CPU que reduce costes de infraestructura.
+- Sistemas RAG (Retrieval-Augmented Generation): se utiliza para indexar y recuperar fragmentos de documentos que alimentan a un modelo generativo, aprovechando la reducción de memoria de la cuantización INT8.
+- Clustering y agrupación de documentos: los embeddings permiten agrupar textos similares en corpus grandes sin necesidad de GPU dedicada.
+- Detección de duplicados y similitud entre textos: comparación de vectores para identificar contenido repetido o relacionado en bases de datos documentales.
+- Recomendación de contenido: generación de representaciones de ítems y usuarios para sistemas de recomendación basados en similitud semántica.
+- Clasificación de textos mediante embeddings: uso de los vectores como características de entrada para clasificadores ligeros en tareas de moderación o etiquetado.
+- Despliegue en entornos con recursos limitados: al estar en ONNX INT8, puede ejecutarse en servidores sin GPU o en dispositivos edge, reduciendo el coste operativo.
 
 ## Benchmarks y rendimiento
 
@@ -50,36 +53,33 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible en la ficha. Al ser un modelo cuantizado a INT8 en ONNX, se espera un consumo de memoria reducido (aproximadamente 1 byte por parámetro), pero no se confirma el tamaño exacto del archivo.
-- GPU recomendadas: no disponible. La cuantización INT8 y el formato ONNX sugieren compatibilidad con CPU y GPUs de gama media, pero no hay datos oficiales.
-- Cabida en GPU de consumo: probable en GPUs con al menos 2-4 GB de VRAM, aunque no se dispone de confirmación.
-- Opciones de despliegue: ONNX Runtime (CPU/GPU), posible integración con frameworks que soporten ONNX; no se confirma compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; al ser ONNX INT8 y estar optimizado para CPU, el consumo de memoria es reducido (el repositorio ocupa 0,6 GB).
+- GPU recomendadas: no se especifican; el modelo está optimizado para CPU, aunque puede ejecutarse en GPU si el runtime ONNX lo soporta.
+- Cabe en GPU de consumo: sí, por el tamaño reducido del repositorio (0,6 GB), aunque no se confirma compatibilidad con modelos concretos como RTX 4090.
+- Opciones de despliegue: ONNX Runtime, Text Embeddings Inference (TEI), endpoints compatibles según las etiquetas del repositorio; no se mencionan vLLM, llama.cpp ni Ollama.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| BGE-M3-ONNX-INT8-Quantized (este) | No disponible (base ~568M) | No disponible (base 8192) | MIT | ONNX INT8 | Conversión no documentada |
-| BGE-M3 (original, BAAI) | ~568M | 8192 | MIT | PyTorch/safetensors | Modelo de referencia, multilingüe, multi-función |
-| BGE-large-en-v1.5 | ~335M | 512 | MIT | PyTorch/safetensors | Solo inglés, contexto corto |
-| E5-large-v2 | ~335M | 512 | MIT | PyTorch/safetensors | Multilingüe, contexto corto |
+| Serkan007/BGE-M3-ONNX-INT8-Quantized | no disponible | no disponible | ONNX INT8 | MIT | Hugging Face |
+| BAAI/bge-m3 (base) | no disponible | no disponible | safetensors | MIT | Hugging Face |
+| Otros modelos de embeddings multilingües | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparativa se basa en conocimiento general del ecosistema; no se dispone de datos de rendimiento de esta versión cuantizada para comparar métricas.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa detallada con alternativas concretas.
 
 ## Limitaciones y advertencias
 
-- La model card no incluye información sobre el proceso de cuantización ni sobre la degradación de precisión respecto al modelo original.
-- No se han publicado benchmarks ni evaluaciones de esta versión, por lo que su rendimiento real es desconocido.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que no ha sido validado por la comunidad.
-- No se especifican los idiomas soportados en esta ficha, aunque el modelo base es multilingüe.
-- La licencia MIT permite uso comercial, pero se recomienda verificar la licencia del modelo base BGE-M3 (también MIT según la documentación pública).
-- Riesgo de alucinación: no aplica directamente a un modelo de embeddings, pero la calidad de las representaciones puede verse afectada por la cuantización.
-- No se dispone de información sobre sesgos conocidos ni sobre limitaciones específicas de esta conversión.
-- Para uso en producción, se recomienda validar la calidad de los embeddings frente al modelo original antes de adoptarlo.
+- La cuantización INT8 puede introducir una pérdida de precisión en los embeddings respecto al modelo base en punto flotante.
+- No se documentan los idiomas soportados en esta ficha, aunque el modelo base es multilingüe; conviene verificar el rendimiento en el idioma de interés.
+- No se dispone de información sobre sesgos conocidos ni sobre el riesgo de alucinación (al ser un modelo de embeddings, no genera texto, pero los vectores pueden reflejar sesgos del corpus de entrenamiento).
+- La licencia MIT permite uso comercial, pero se recomienda revisar las condiciones del modelo base BAAI/bge-m3.
+- El repositorio tiene pocas descargas (16) y ningún like, lo que sugiere que no ha sido ampliamente validado por la comunidad.
+- No se especifican requisitos de hardware ni benchmarks, por lo que el rendimiento real en producción debe validarse empíricamente.
+- Al ser un modelo de extracción de características, no es adecuado para tareas generativas ni de razonamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Serkan007/BGE-M3-ONNX-INT8-Quantized
-- Modelo base BGE-M3 (BAAI): no se proporciona enlace en la información disponible, pero se puede localizar en Hugging Face como BAAI/bge-m3.
-- No se han encontrado otros enlaces (papers, blogs, repos, demos) en la información proporcionada.
+- Modelo base: https://huggingface.co/BAAI/bge-m3

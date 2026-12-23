@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "mahdikh1265/muse-lm",
+  "slug": "mahdikh1265-muse-lm",
+  "author": "mahdikh1265",
+  "url": "https://huggingface.co/mahdikh1265/muse-lm",
+  "created_at": "2026-12-23T09:17:42.000Z",
+  "updated_at": "2026-12-23T10:08:09.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers.js",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "llama",
+    "text-generation",
+    "poetry",
+    "en",
+    "base_model:HuggingFaceTB/SmolLM2-135M",
+    "base_model:quantized:HuggingFaceTB/SmolLM2-135M",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 136587453,
+  "storage_human": "137 MB",
+  "context_length": null,
+  "base_model": "HuggingFaceTB/SmolLM2-135M",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

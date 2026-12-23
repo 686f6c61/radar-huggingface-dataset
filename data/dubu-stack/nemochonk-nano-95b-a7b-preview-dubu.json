@@ -1,0 +1,117 @@
+{
+  "schema": 2,
+  "id": "dubu-stack/NemoChonk-Nano-95B-A7B-Preview-DUBU",
+  "slug": "dubu-stack-nemochonk-nano-95b-a7b-preview-dubu",
+  "author": "dubu-stack",
+  "url": "https://huggingface.co/dubu-stack/NemoChonk-Nano-95B-A7B-Preview-DUBU",
+  "created_at": "2026-12-19T05:15:19.000Z",
+  "updated_at": "2026-12-23T17:05:08.000Z",
+  "license": "mistral-5-ecosystem-open-weight-license",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "dubu",
+    "quantized",
+    "base_model:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "base_model:quantized:mistralai/NemoChonk-Nano-95B-A7B-Preview",
+    "license:other",
+    "model-index",
+    "eval-results",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 100012323403,
+  "storage_human": "100.0 GB",
+  "context_length": null,
+  "base_model": "mistralai/NemoChonk-Nano-95B-A7B-Preview",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (n=28)",
+      "metric": "exact_match",
+      "value": 75
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (n=25)",
+      "metric": "prompt_level_strict_acc",
+      "value": 76
+    },
+    {
+      "task": null,
+      "dataset": "Minerva MATH-500 (n=25)",
+      "metric": "exact_match",
+      "value": 68
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K flex (n=25)",
+      "metric": "exact_match",
+      "value": 80
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+ (n=25)",
+      "metric": "pass@1",
+      "value": 84
+    },
+    {
+      "task": null,
+      "dataset": "BBH CoT zero-shot (n=27)",
+      "metric": "exact_match",
+      "value": 92.6
+    },
+    {
+      "task": null,
+      "dataset": "MMLU-Pro (n=28)",
+      "metric": "exact_match",
+      "value": 78.6
+    },
+    {
+      "task": null,
+      "dataset": "IFEval (n=25)",
+      "metric": "prompt_level_strict_acc",
+      "value": 64
+    },
+    {
+      "task": null,
+      "dataset": "Minerva MATH-500 (n=25)",
+      "metric": "exact_match",
+      "value": 92
+    },
+    {
+      "task": null,
+      "dataset": "GSM8K flex (n=25)",
+      "metric": "exact_match",
+      "value": 72
+    },
+    {
+      "task": null,
+      "dataset": "HumanEval+ (n=25)",
+      "metric": "pass@1",
+      "value": 88
+    },
+    {
+      "task": null,
+      "dataset": "BBH CoT zero-shot (n=27)",
+      "metric": "exact_match",
+      "value": 81.5
+    }
+  ],
+  "sources": []
+}

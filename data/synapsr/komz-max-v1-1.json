@@ -69,19 +69,19 @@
     },
     {
       "task": null,
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (2,865 clips)",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (2,865 clips, 0% leak)",
       "metric": "WER (INT8)",
       "value": 10.93
     },
     {
       "task": null,
-      "dataset": "Mozilla Common Voice 22.0 Breton Test (2,865 clips)",
+      "dataset": "Mozilla Common Voice 22.0 Breton Test (2,865 clips, 0% leak)",
       "metric": "WER (FP16)",
       "value": 11
     },
     {
       "task": null,
-      "dataset": "Vannetais RBG Human Test (559 clips)",
+      "dataset": "Vannetais / Gwenedeg Blind Test (559 clips)",
       "metric": "WER (FP16)",
       "value": 10.3
     },

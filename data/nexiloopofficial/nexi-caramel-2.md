@@ -2,92 +2,106 @@
 
 ## Resumen
 
-NEXI-Caramel-2 es un runtime portable en PyTorch del modelo de síntesis de voz Caramel-2 desarrollado por Cloudy (publicado originalmente por naklecha en Hugging Face). No es un modelo nuevo: es un port que reproduce fielmente los pesos acústicos originales en BF16, el acondicionamiento de voz y el vocoder FP32, con el objetivo de hacer Caramel-2 ejecutable en Windows, Linux y macOS sin depender del runtime original MLX de Apple Silicon.
+NEXI-Caramel-2 es un runtime portable en PyTorch del modelo de síntesis de voz Caramel-2, desarrollado originalmente por Cloudy (repositorio base `naklecha/caramel-2`). El autor de esta ficha, `nexiloopofficial`, empaqueta los pesos acústicos BF16 originales sin modificaciones, la condicionante de voz y el vocoder FP32, junto con scripts de instalación y ejecución para Windows, Linux y macOS. No se trata de un modelo nuevo ni de un fine-tuning: es una reimplementación de inferencia que preserva la matemática de síntesis de un solo candidato del modelo original.
 
-El modelo resuelve la síntesis de voz en inglés con dos voces predefinidas (`caramel-2-female` y `caramel-2-male`), seis tonos (`normal`, `thinking`, `happy`, `excited`, `serious`, `shout`) y tokens de pausa (`<p:200>`, `<p:500>`, `<p:900>`). Su relevancia radica en que ofrece un modo exacto sin pérdida (BF16) con gestión agresiva de memoria (memory-mapping de proyecciones y KV cache dimensionada al prompt) y un modo opcional `--lite` con cuantización int8 para reducir el uso de RAM.
+El modelo resuelve la generación de audio hablado a partir de texto en inglés, con dos voces fijas (`caramel-2-female` y `caramel-2-male`), seis tonos (`normal`, `thinking`, `happy`, `excited`, `serious`, `shout`) y tokens de pausa (`<p:200>`, `<p:500>`, `<p:900>`). Su relevancia radica en que permite ejecutar Caramel-2 en equipos sin GPU Apple Silicon (el runtime original era MLX en Mac), incluyendo Windows x64 con CPU y GPUs NVIDIA Ampere o superiores con soporte BF16.
 
-El repositorio ocupa 3,5 GB e incluye los pesos originales (2.390.171.130 bytes) más un checkpoint int8 opcional de 1.135.703.400 bytes. La licencia es Apache 2.0.
+El repositorio ocupa 3,5 GB y los metadatos del Hub reportan 1.100.845.632 parámetros de pesos completos. La licencia es Apache 2.0 y el idioma soportado es únicamente inglés.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de síntesis de voz basado en flujo, con vocoder FP32 separado) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible (síntesis por utterance completa; KV cache dimensionada al prompt y al límite de generación) |
-| Tipos de cuantización | BF16 (modo exacto, por defecto) e int8 (modo `--lite`, opcional y con pérdida) |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | Modelo de texto a voz (acústico + vocoder) en PyTorch; arquitectura interna detallada no disponible |
+| Parametros totales | 1.100.845.632 (metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16 (modo exacto por defecto) e INT8 opcional (`--lite`, con pérdida) |
+| Idiomas soportados | Inglés (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (`model.safetensors`; `lite/model-int8.safetensors` como opcional) |
+| Formato de pesos | safetensors (`model.safetensors`) y runtime PyTorch |
+| Vocoder | FP32 |
+| Pasos de flujo | 16 por defecto (4 en smoke test) |
+| Voces | 2 (`caramel-2-female`, `caramel-2-male`) |
+| Tonos | 6 (`normal`, `thinking`, `happy`, `excited`, `serious`, `shout`) |
+| Tamano del repo | 3,5 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible no detalla la arquitectura interna del modelo base Caramel-2 más allá de que se trata de un sistema de text-to-speech con pesos acústicos en BF16, un módulo de acondicionamiento de voz y un vocoder en FP32 que decodifica la utterance completa para preservar la numerica de referencia. El runtime emplea 16 pasos de flujo por defecto y permite selección best-of-N (por defecto best-of-one; `--best-of 4` reproduce el comportamiento del CLI original).
+La ficha no proporciona detalles sobre la arquitectura interna de Caramel-2 (tipo de red acústica, diseño del vocoder, mecanismo de condicionamiento de voz o número de capas). Lo que sí se documenta es el pipeline de inferencia: un modelo acústico en BF16 que genera representaciones intermedias a partir de texto y condicionantes de voz/tono, seguido de un vocoder FP32 que decodifica la locución completa para preservar la numerica de referencia. El proceso de síntesis usa 16 pasos de flujo por defecto y selección best-of-one con semilla fija; el CLI original de MLX usaba best-of-four, replicable aquí con `--best-of 4`.
 
-No se han publicado datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicó RLHF o DPO. La innovación técnica destacable de este repositorio es de ingeniería de inferencia: memory-mapping de las proyecciones fuente BF16 con fusión bajo demanda (sin mantener una copia fusionada del tamaño del modelo), KV cache dimensionada al prompt, offload opcional en CPU Linux que expulsa páginas mapeadas tras cada proyección, y un modo int8 opcional que comparte configuración, voces, vocoder y tokenizador con los pesos raíz. El puerto usa un RNG con semilla distinta al runtime MLX original, por lo que la salida no es bit-a-bit idéntica entre plataformas.
+No hay información sobre datos de entrenamiento, número de tokens, composición del dataset ni si hubo RLHF o DPO. Tampoco se documenta ninguna innovación técnica del modelo base más allá de la del propio runtime: memory-mapping de las proyecciones fusionadas, dimensionado del KV cache al prompt y al límite de generación, y la opción `--offload` que expulsa páginas mapeadas en Linux o solicita recorte del working set en Windows. El modo exacto no aplica compresión ni fine-tuning; el checkpoint INT8 (`--lite`) es con pérdida y no se selecciona automáticamente.
 
 ## Capacidades
 
-- Síntesis de voz (text-to-speech) en inglés con dos voces: `caramel-2-female` y `caramel-2-male`.
-- Control de tono mediante `--tone`: `normal`, `thinking`, `happy`, `excited`, `serious` y `shout`.
-- Inserción de pausas mediante tokens `<p:200>`, `<p:500>` y `<p:900>` (son sugerencias, no duraciones exactas).
-- Generación de WAV reproducible en local sin conexión a internet tras la instalación.
-- Ejecución en CPU (modo exacto de referencia), CUDA con GPU Ampere o superior compatible con BF16, y MPS en Apple Silicon con macOS 14 o superior.
-- Modo `--lite` con pesos int8 para reducir el uso de RAM (con pérdida de calidad, no se activa automáticamente).
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, visión, audio de entrada ni capacidades multilingües más allá del inglés.
+- Síntesis de voz en inglés a partir de texto, con salida en WAV.
+- Dos voces predefinidas: `caramel-2-female` y `caramel-2-male`.
+- Seis estilos de entonación: `normal`, `thinking`, `happy`, `excited`, `serious` y `shout`.
+- Control de pausas mediante tokens `<p:200>`, `<p:500>` y `<p:900>` (son sugerencias, no duraciones exactas).
+- Selección best-of-N configurable (`--best-of 4` para replicar el comportamiento del CLI original).
+- Ejecución en CPU (Linux y Windows), Apple Silicon vía MPS (macOS 14 o superior) y NVIDIA CUDA con BF16 (Ampere o superior).
+- Modo `--offload` para reducir el working set en CPU a costa de mayor tiempo de generación.
+- Checkpoint INT8 opcional con `--lite` para menor uso de RAM (con pérdida de calidad).
+- Funcionamiento sin conexión a internet una vez instalado.
+- No soporta tool calling, agentes, visión, audio de entrada ni razonamiento multi-paso: es exclusivamente un modelo de texto a voz.
 
 ## Casos de uso
 
-- Audiolibros y narración automatizada: el modelo sintetiza utterances completas en inglés con control de tono y pausas, adecuado para generar capítulos narrados con una voz consistente (`caramel-2-female` o `caramel-2-male`) y ajustar la expresividad por sección con `--tone`.
-- Generación de avisos y locuciones para aplicaciones de escritorio en Windows: el script `setup_windows.ps1` instala el runtime con Python 3.12 x64 y permite invocar `caramel_lite.py` desde PowerShell para producir WAV locales sin dependencias en la nube.
-- Prototipado de asistentes de voz en entornos sin GPU: el modo exacto en CPU funciona con un pico de RSS de generación de aproximadamente 3,1 GiB para prompts de 5 palabras (3,2 GiB para 32 palabras), lo que permite desarrollar en portátiles o servidores sin acelerador.
-- Integración en pipelines de producción con GPU NVIDIA: en GPUs Ampere o superiores con soporte BF16 se puede usar `--device cuda` para acelerar la síntesis manteniendo el modo exacto, útil para generar lotes de locuciones en servicios de contenido.
-- Despliegue con restricciones de memoria: el modo `--lite` con pesos int8 (1,1 GB adicionales) y el `--offload` en CPU Linux (que reduce el pico de generación a aproximadamente 1,4 GiB para prompts de 5 palabras) permiten ejecutar el modelo en máquinas con RAM limitada.
-- Evaluación comparativa de runtimes TTS: el repositorio incluye un smoke test de 4 pasos de flujo que verifica instalación y formato WAV, útil para validar entornos antes de desplegar el modo exacto de 16 pasos.
-- Generación de contenido accesible: la combinación de dos voces y seis tonos permite producir material de audio para personas con discapacidad visual o para sistemas de lectura en pantalla con control de énfasis.
+- **Locución de contenido en inglés para vídeo o pódcast**: el modelo permite generar narraciones con dos voces y seis tonos, ajustando pausas con tokens `<p:...>` para marcar respiraciones o cambios de sección. Es adecuado porque no requiere GPU dedicada en modo CPU con `--offload`.
+- **Prototipado de asistentes de voz en Windows**: un desarrollador puede instalar el runtime con `setup_windows.ps1` y generar WAVs de prueba sin depender de servicios en la nube, útil para validar guiones y flujos antes de integrar un TTS en producción.
+- **Accesibilidad y lectura de textos**: conversión de documentos o avisos en inglés a audio para usuarios con discapacidad visual, aprovechando la licencia Apache 2.0 que permite uso comercial y redistribución.
+- **Generación de audios de prueba en CI/CD**: el smoke test de cuatro pasos (`smoke_test.py`) verifica instalación y formato WAV en pipelines, sin necesidad de evaluar calidad de voz, lo que permite detectar regresiones de entorno.
+- **Evaluación comparativa de runtimes TTS**: investigadores pueden medir el impacto de BF16 frente a INT8 (`--lite`) y de `--offload` frente a modo por defecto en un mismo hardware, con la advertencia de que los WAV pueden diferir entre dispositivos por redondeo de kernels y RNG distinto.
+- **Generación de voces para videojuegos o demos interactivas**: los seis tonos permiten variar la expresividad de un mismo personaje sin entrenar un modelo nuevo, siempre que el guion esté en inglés y las necesidades de latencia no sean estrictas (el modo CPU es 17-26 veces más lento que tiempo real en el hardware medido).
+- **Investigación sobre cuantización de modelos TTS**: el checkpoint INT8 opcional sirve para estudiar la degradación de calidad frente a BF16 en un modelo acústico con vocoder FP32 fijo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad de voz (MOS, WER, etc.) en la información disponible. Sí se publican mediciones de memoria y tiempo de inferencia en modo exacto frente a una referencia BF16 en PyTorch, sobre Linux CPU (Xeon Platinum 8259CL, PyTorch 2.16.0+cpu, un hilo, semilla 697, 16 pasos de flujo, best-of-one):
+No se han publicado resultados de benchmarks de calidad de voz (MOS, WER, etc.) en la información disponible. Sí se documentan mediciones de rendimiento en CPU:
 
-| Runtime | Prompt | Pico RSS carga | Pico RSS generación | Tiempo de generación |
-|---|---|---:|---:|---:|
-| Referencia BF16 simple | 5 palabras | 2.936,6 MiB | 3.870,0 MiB | 81,68 s |
-| Exacto | 5 palabras | 696,5 MiB | 3.111,0 MiB | 97,98 s |
-| Exacto, offload Linux | 5 palabras | 697,5 MiB | 1.412,2 MiB | 99,69 s |
-| Referencia BF16 simple | 32 palabras | 2.917,8 MiB | 4.210,8 MiB | 486,02 s |
-| Exacto | 32 palabras | 696,5 MiB | 3.247,8 MiB | 456,52 s |
+| Modo (Windows Server 2022, Xeon Platinum 8559C, 8 vCPU, 32 GB RAM, CPU only, prompt corto de 1,6 s de audio) | Working set pico | Commit privado pico | Tiempo de generación |
+|---|---:|---:|---:|
+| Exacto por defecto | 2,787 GB | 5,240 GB | 27,4 s |
+| Exacto con `--offload` | 0,707 GB | 5,240 GB | 42,4 s |
+
+Los WAV generados en ambos modos fueron idénticos byte a byte (SHA-256 `092e8187…3837`). Ninguno de los dos modos alcanzó tiempo real (17-26 veces más lento). Estas cifras corresponden a una VM y un prompt concretos y no deben interpretarse como límite de memoria para otras máquinas o pasajes más largos.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el modo exacto en CPU requiere aproximadamente 696 MiB de pico en carga y entre 3,1 y 3,2 GiB de pico durante la generación (prompts de 5 a 32 palabras). Con `--offload` en CPU Linux el pico de generación baja a aproximadamente 1,4 GiB para 5 palabras.
-- GPU recomendadas: NVIDIA Ampere o superior con soporte BF16 para `--device cuda`; Apple Silicon con macOS 14 o superior para `--device mps`. En GPUs NVIDIA T4/Turing o anteriores a BF16 se recomienda usar CPU en modo exacto.
-- Cabe en GPU de consumo: no se especifican requisitos de VRAM para CUDA en la información disponible; el tamaño del repositorio (3,5 GB) sugiere que una GPU con al menos 4-6 GB de VRAM podría alojar los pesos BF16, pero no hay confirmación.
-- Opciones de despliegue: runtime propio en PyTorch (`caramel_lite.py`, `smoke_test.py`, `setup_windows.ps1`), con soporte para CPU, CUDA y MPS. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: en CPU Xeon Platinum 8259CL con un hilo, 81,68 s (referencia) o 97,98 s (exacto) para un prompt de 5 palabras; 486,02 s (referencia) o 456,52 s (exacto) para 32 palabras. No hay datos de latencia en GPU.
+- **VRAM/RAM estimada**: en modo exacto CPU, working set pico de 2,787 GB (por defecto) o 0,707 GB con `--offload`, con commit privado pico de 5,240 GB en ambos casos. Se recomienda mantener activa la página de intercambio de Windows.
+- **GPU recomendadas**: NVIDIA Ampere o superior con soporte BF16 (por ejemplo A100, H100, RTX 30/40) usando el wheel CUDA 12.8 de PyTorch. En GPUs NVIDIA previas a BF16 (T4/Turing) debe usarse CPU para el modo exacto.
+- **Apple Silicon**: modo exacto BF16 vía `--device mps` en macOS 14 o superior.
+- **Consumer GPU**: no se documenta VRAM necesaria en GPU; el modelo cabe en CPU con 16 GB de RAM en Windows 11 (Core i7) usando `--device cpu --offload` y pasajes cortos.
+- **Opciones de despliegue**: runtime propio `caramel_lite.py` con PyTorch; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo TTS de este tipo).
+- **Latencia y throughput**: 27,4 s (por defecto) y 42,4 s (`--offload`) para 1,6 s de audio en el hardware medido; 17-26 veces más lento que tiempo real.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia estructural, el modelo base es `naklecha/caramel-2` (revisión `c9d3330b16626cbbf49339387c67386326aed792`), del que este repositorio es un port de inferencia; no se incluyen datos de otros sistemas TTS para comparar parámetros, contexto, rendimiento o licencia.
+No se dispone de datos de benchmarks ni de comparativas publicadas en la información proporcionada para enfrentar NEXI-Caramel-2 con alternativas TTS como XTTS, Bark, Piper o Coqui TTS. Los únicos datos comparativos disponibles son internos al propio runtime (BF16 por defecto frente a `--offload` y frente al CLI original de MLX en Mac), ya recogidos en la sección de rendimiento.
+
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| NEXI-Caramel-2 | 1.100.845.632 | No disponible | Inglés | Apache 2.0 | Hugging Face (44 descargas, 0 likes) |
+| Alternativas TTS | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües.
-- El modo exacto no garantiza WAV idénticos entre dispositivos: los kernels del backend redondean de forma distinta, el RNG con semilla difiere del runtime MLX original y el backend de audio de escritorio puede variar.
-- El modo `--lite` (int8) es con pérdida y no se selecciona automáticamente; hay que activarlo explícitamente con `--lite`.
-- Los tokens de pausa (`<p:200>`, `<p:500>`, `<p:900>`) son sugerencias, no duraciones exactas.
-- El smoke test de 4 pasos de flujo solo verifica instalación y formato WAV, no la calidad del habla; para calidad real se usan los 16 pasos por defecto.
-- El script de instalación de Windows no instala Python ni los drivers de GPU; requiere Python 3.12 x64 y el lanzador `py`.
-- El `--offload` en CPU Linux no elimina la caché de ficheros del sistema operativo, solo expulsa páginas mapeadas del proceso.
-- Solo se ha probado Linux CPU en el repositorio; Windows y macOS se documentan pero no se confirma su validación completa.
-- Licencia Apache 2.0: permite uso comercial, pero se recomienda revisar las condiciones del modelo base `naklecha/caramel-2` y del proyecto original de Cloudy.
-- No hay datos publicados sobre sesgos, tasa de alucinación (en TTS, errores de pronunciación) ni evaluación de calidad subjetiva.
+- **Solo inglés**: el modelo no soporta otros idiomas según los metadatos.
+- **Dos voces fijas**: no hay clonación de voz ni voces adicionales; solo `caramel-2-female` y `caramel-2-male`.
+- **Modo exacto no garantiza WAV idénticos entre dispositivos**: los kernels de backend redondean de forma distinta, el RNG con semilla del port PyTorch difiere del runtime MLX original y el backend de audio de escritorio puede cambiar la salida.
+- **Modo INT8 con pérdida**: `--lite` degrada la calidad y no se activa automáticamente; debe solicitarse explícitamente.
+- **Rendimiento lejos de tiempo real en CPU**: 17-26 veces más lento que tiempo real en el hardware medido, lo que limita su uso en aplicaciones interactivas sin GPU.
+- **Pausas aproximadas**: los tokens `<p:200>`, `<p:500>` y `<p:900>` son sugerencias, no duraciones exactas.
+- **Smoke test no evalúa calidad**: el test de cuatro pasos solo verifica instalación y formato WAV.
+- **Dependencia de Python 3.12 x64 en Windows**: el script de instalación no instala Python ni drivers de GPU.
+- **Riesgo de alucinación y sesgos**: no se documentan sesgos conocidos ni evaluaciones de fidelidad; al ser un TTS, el riesgo principal es de pronunciación incorrecta o entonación inadecuada, no de contenido inventado.
+- **Licencia Apache 2.0**: permite uso comercial y redistribución, pero conviene verificar las condiciones del modelo base `naklecha/caramel-2` y del proyecto Cloudy.
+- **Poca tracción**: 44 descargas y 0 likes en el Hub; no hay evidencia de validación por parte de la comunidad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/nexiloopofficial/NEXI-Caramel-2
+- Hugging Face: https://huggingface.co/nexiloopofficial/NEXI-Caramel-2
 - Modelo base: https://huggingface.co/naklecha/caramel-2
-- Proyecto original de Cloudy: https://cloudy.so/caramel
-- Descarga de PyTorch: https://pytorch.org/get-started/locally/
+- Proyecto original Caramel-2 (Cloudy): https://cloudy.so/caramel
 - Descarga de Python para Windows: https://www.python.org/downloads/windows/
+- Instalación de PyTorch: https://pytorch.org/get-started/locally/

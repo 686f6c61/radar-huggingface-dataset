@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kiteml/v1-tray-pick-place-smolvla",
+  "slug": "kiteml-v1-tray-pick-place-smolvla",
+  "author": "kiteml",
+  "url": "https://huggingface.co/kiteml/v1-tray-pick-place-smolvla",
+  "created_at": "2026-06-07T23:19:45.000Z",
+  "updated_at": "2026-12-23T13:54:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "smolvla",
+    "dataset:kiteml2/so101-pickup-tray",
+    "arxiv:2506.01844",
+    "base_model:lerobot/smolvla_base",
+    "base_model:finetune:lerobot/smolvla_base",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": 450046176,
+  "parameters_human": "450.0M",
+  "storage_bytes": 1197796776,
+  "storage_human": "1.2 GB",
+  "context_length": null,
+  "base_model": "lerobot/smolvla_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "La convention bancaire, dénoncée cette semaine, selon l’Aleba",
+      "url": "https://paperjam.lu/article/laleba-veut-sa-place-a-la-table-du-dialogue-social",
+      "snippet": "Nov 23, 2026 · La dénonciation des conventions collectives de la banque et des assurances est prévue cette semaine du 23 …Read more"
+    }
+  ]
+}

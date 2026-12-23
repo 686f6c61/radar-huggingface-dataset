@@ -2,105 +2,103 @@
 
 ## Resumen
 
-Magenta RealTime 3 Q4_K para audio.cpp es una cuantización en formato GGUF del modelo google/magenta-realtime-3, una arquitectura de generación musical en tiempo real de Google orientada a tareas de audio-a-audio. La conversión la ha realizado el usuario strangelab (Strange Lab) de forma independiente, con el objetivo de reducir el peso del paquete de referencia Q8_0 de audio.cpp (3,59 GB) hasta 2,46 GB, un ahorro de 1,13 GB.
+Magenta RealTime 3 Q4_K para audio.cpp es una cuantización en formato GGUF del modelo google/magenta-realtime-3, publicada por el usuario strangelab. Se trata de un modelo de generación musical en tiempo real orientado a tareas de audio-a-audio, en concreto acompañamiento instrumental: a partir de una grabación de guitarra genera una línea de bajo. El paquete incluye el códec y el codificador de texto, por lo que puede ejecutarse de forma autónoma en local.
 
-El modelo resuelve un caso concreto: generar acompañamiento instrumental (por ejemplo, una línea de bajo) a partir de una grabación de guitarra, en modo offline, sobre hardware de consumo. El paquete incluye el códec y el codificador de texto, por lo que no requiere componentes externos. Con 2.582.965.736 parámetros en los metadatos del Hub, está pensado para ejecutarse en Apple Silicon con Metal mediante el CLI de audio.cpp v0.9.8.
+El modelo base tiene 2.582.965.736 parámetros (aproximadamente 2,58 mil millones) y esta versión cuantizada ocupa 2,46 GB en disco, lo que supone un ahorro de 1,13 GB respecto a la versión Q8_0 del proyecto audio.cpp. Está pensado para inferencia offline en Apple Silicon (probado en Apple M4 con 24 GB de memoria y backend Metal), con un pipeline de audio-a-audio y licencia CC-BY-4.0.
 
-Es relevante porque demuestra que es posible ejecutar modelos de generación musical de ~2,6 mil millones de parámetros en un Mac M4 con 24 GB de RAM unificada, aunque a un ritmo más lento que el tiempo real: seis clips de ocho segundos tardaron 118,68 s en total con Q4_K.
+Su relevancia actual radica en que permite generar acompañamiento musical de forma local y sin conexión en hardware de consumo, con un coste de memoria y de cómputo reducido gracias a la cuantización Q4_K. No obstante, el propio autor advierte de que la velocidad es inferior al tiempo real en el M4 probado y de que las salidas pueden incluir sonidos percusivos no deseados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base google/magenta-realtime-3, audio-a-audio) |
+| Arquitectura | no disponible (modelo base google/magenta-realtime-3) |
 | Parametros totales | 2.582.965.736 |
-| Parametros activos | No disponible (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K (este repo); Q8_0 y F16 disponibles en repos de audio.cpp |
-| Idiomas soportados | No disponible (modelo de audio; el prompt de texto del ejemplo está en inglés) |
-| Licencia | CC BY 4.0 |
-| Formato de pesos | GGUF (audio.cpp); 201 matrices convertidas a Q4_K, 863 tensores sin cambios |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | Q4_K (esta versión); el proyecto audio.cpp dispone también de Q8_0 |
+| Idiomas soportados | no disponible (modelo de audio; admite prompts de texto en inglés en los ejemplos) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | GGUF (audio.cpp) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna del modelo base en la documentación proporcionada. Se sabe que el modelo original es google/magenta-realtime-3, un modelo de generación musical en tiempo real con pipeline audio-to-audio, y que este repositorio es una cuantización Q4_K del paquete F16 de audio.cpp.
+No se proporciona información detallada sobre la arquitectura interna del modelo base google/magenta-realtime-3 en la información disponible. Se sabe que es un modelo de audio-a-audio para generación musical en tiempo real, que el paquete GGUF incluye el códec de audio y el codificador de texto, y que el pipeline declarado es audio-to-audio. El número total de parámetros es de 2.582.965.736.
 
-La conversión afecta a 201 matrices (pasadas de F16 a Q4_K) y deja 863 tensores intactos. El autor advierte de que convertir F16 a Q4_K durante el arranque produce muestras distintas, por lo que la cuantización debe hacerse una sola vez y reutilizar el archivo resultante. El paquete incluye el códec y el codificador de texto. No se han publicado datos sobre tokens de entrenamiento, composición del dataset, RLHF/DPO ni innovaciones técnicas del modelo base.
+Tampoco se detallan los datos de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) ni innovaciones técnicas específicas como decodificación especulativa o atención lineal. La cuantización Q4_K se aplicó sobre los pesos del modelo base; el autor advierte de que convertir de F16 a Q4_K en el arranque produce muestras distintas a las de la versión original, tanto en un clip de guitarra como en un prompt solo de texto.
 
 ## Capacidades
 
-- Generación de acompañamiento musical audio-a-audio: a partir de una grabación de guitarra genera una pista de bajo estéreo a 48 kHz.
-- Control mediante prompt de texto (por ejemplo, "Warm electric bass guitar") y opciones de petición como `target_role=bass` y `seed`.
-- Modo offline por lotes: procesa un archivo de audio y devuelve otro archivo WAV.
-- Salida de 7,96 segundos por cada 8 segundos de entrada (se descarta el primer frame de 40 ms).
-- Ejecución local en Apple Silicon con backend Metal y número de hilos configurable.
-- No se documentan capacidades de tool calling, agentes, visión, razonamiento multilingüe ni modo de pensamiento.
+- Generación de acompañamiento musical audio-a-audio: a partir de una grabación de guitarra genera una línea de bajo estéreo.
+- Control mediante prompt de texto (por ejemplo, "Warm electric bass guitar") para orientar el timbre o el rol instrumental.
+- Control del rol objetivo mediante opciones de petición (`target_role=bass`) y de semilla (`seed`) para reproducibilidad.
+- Salida de audio a 48 kHz; cada entrada de ocho segundos devuelve 7,96 segundos de audio (el cliente descarta el primer fotograma de 40 ms).
+- Funcionamiento completamente offline en local.
+- No dispone de capacidades de visión, tool calling, agentes ni razonamiento multi-paso; es un modelo especializado exclusivamente en audio.
 
 ## Casos de uso
 
-- Añadir una línea de bajo a una grabación de guitarra: el modelo toma un WAV a 48 kHz y devuelve una pista de bajo estéreo que se importa como pista separada en la DAW; es adecuado porque el paquete incluye códec y codificador de texto y funciona sin conexión.
-- Maquetas musicales en local: un músico puede generar acompañamiento en un Mac M4 con 24 GB sin depender de servicios en la nube, a costa de un procesado más lento que el tiempo real.
-- Prototipado de arreglos: generar varias tomas con distintas semillas (`seed`) y prompts de texto para explorar variaciones antes de grabar en estudio.
-- Investigación en generación musical: usar el modelo como referencia reproducible con un benchmark publicado (GuitarSet, 192 intervalos de cuarto de segundo) para comparar cuantizaciones Q4_K frente a Q8_0.
-- Evaluación de cuantizaciones: el repositorio incluye métricas comparativas entre Q4_K y Q8_0 (tiempo de ejecución, acierto de acorde y raíz), útil para estudiar el impacto de la cuantización en modelos de audio.
-- Integración en pipelines de audio offline: el CLI de audio.cpp permite automatizar la generación por lotes de pistas de acompañamiento sobre un directorio de grabaciones.
+- Acompañamiento de bajo para grabaciones de guitarra: el modelo toma un WAV de guitarra a 48 kHz y devuelve una pista de bajo estéreo que se importa como pista separada en el DAW. Es adecuado porque está entrenado específicamente para generar partes de acompañamiento a partir de audio real.
+- Producción musical casera en Apple Silicon: permite generar pistas de acompañamiento sin conexión en un Mac con M4 y 24 GB de memoria, sin depender de servicios en la nube ni de GPU dedicadas.
+- Prototipado rápido de arreglos: con prompts de texto como "Warm electric bass guitar" se pueden explorar variantes de timbre y rol instrumental antes de grabar la versión definitiva.
+- Generación de clips instrumentales mediante ACE Music: el GGUF se integra en el servicio ACE Music 0.3.4 con un recetario JSON (`family: magenta_realtime_3`, `kind: music`, `mode: offline`, `backend: metal`) para producir clips instrumentales desde línea de comandos.
+- Docencia e investigación sobre modelos generativos de audio: al ser un modelo pequeño (2,58 mil millones de parámetros) y con licencia CC-BY-4.0, es útil para estudiar generación musical condicionada por audio y texto en entornos académicos.
+- Evaluación de cuantización en audio: el propio autor publica un banco de pruebas (GuitarSet) que permite comparar Q4_K frente a Q8_0 en métricas de contenido armónico y tiempo de ejecución, útil para estudiar el impacto de la cuantización en modelos de audio.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados), sobre seis interpretaciones de GuitarSet (un extracto de ocho segundos por intérprete, 192 intervalos de cuarto de segundo, Apple M4 con 24 GB, Metal, audio.cpp v0.9.8, un proceso por clip):
+Datos declarados por el autor del modelo sobre seis interpretaciones de GuitarSet (un extracto de ocho segundos por intérprete, 192 intervalos de un cuarto de segundo, proxy espectral únicamente), ejecutados en Apple M4, Metal, audio.cpp v0.9.8, en modo offline y un proceso por clip:
 
-| Metrica | Q8_0 (referencia) | Q4_K (este repo) |
+| Métrica | Q8_0 (stock) | Q4_K (este) |
 |---|---:|---:|
-| Tamano de descarga GGUF (bytes) | 3.594.652.384 | 2.460.582.048 |
-| Intervalos en acorde (de 192) | 101 | 116 |
-| Intervalos en la raiz del acorde (de 192) | 44 | 48 |
-| Tiempo total para seis clips, con arranque (s) | 160,40 | 118,68 |
+| Descarga del GGUF (bytes) | 3.594.652.384 | 2.460.582.048 |
+| Intervalos en el acorde (de 192) | 101 | 116 |
+| Intervalos en la raíz del acorde (de 192) | 44 | 48 |
+| Tiempo para seis clips, incluyendo arranque (s) | 160,40 | 118,68 |
 | Audio estéreo devuelto (s) | 47,76 | 47,76 |
-| Muestras con amplitud absoluta >= 0,9999 | 0 | 0 |
-| Intervalos silenciosos por debajo de -60 dBFS RMS | 1 / 192 | 3 / 192 |
+| Muestras con amplitud absoluta ≥ 0,9999 | 0 | 0 |
 
-El autor señala que la métrica de acorde es un proxy espectral (frecuencia dominante entre 35 y 180 Hz frente al acorde anotado) y no permite juzgar qué toma suena mejor. Ambos archivos funcionaron más lentos que el tiempo real en ese Mac.
+El autor indica además que ambos ficheros funcionaron más lentos que el tiempo real en el Mac probado, que Q4_K terminó antes en los seis clips y que las salidas incluyeron sonidos percusivos. La métrica de acorde es un proxy espectral que compara la frecuencia más fuerte entre 35 y 180 Hz con el acorde anotado, y se ve afectada por armónicos y notas de paso. No hay otros benchmarks publicados en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM: el archivo Q4_K ocupa 2,46 GB en disco; en ejecución se añaden el códec, el codificador de texto y buffers de audio. El autor lo probó en un Apple M4 con 24 GB de memoria unificada.
-- GPU recomendadas: Apple Silicon con Metal (M4 probado). No se documentan pruebas en GPU NVIDIA ni AMD.
-- GPU de consumo: cabe en un Mac con 24 GB; no hay datos para GPUs consumer discretas.
-- Despliegue: CLI de audio.cpp v0.9.8 (release Mac arm64 Metal), con selección manual de modelo mediante `--model`, backend `metal`, `--threads 4`, `--mode offline`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: seis clips de ocho segundos (47,76 s de audio) tardaron 118,68 s con Q4_K y 160,40 s con Q8_0, incluyendo arranque; es decir, más lento que el tiempo real.
-- Requisitos adicionales: FFmpeg para convertir a 48 kHz (`pcm_s16le`) y libsoxr para el remuestreo en el binario de Mac.
+- VRAM/memoria estimada para inferencia: el fichero Q4_K ocupa 2,46 GB; con el códec y el codificador de texto incluidos, se ejecutó en un Apple M4 con 24 GB de memoria unificada.
+- GPU recomendadas: el autor probó el backend Metal en Apple M4. No se especifican GPU NVIDIA ni AMD en la información disponible.
+- Cabe en GPU de consumo: sí, al menos en Apple Silicon (M4 con 24 GB). No hay datos para tarjetas gráficas de consumo de NVIDIA o AMD.
+- Opciones de despliegue: audio.cpp v0.9.8 (binario arm64 Metal para Mac) mediante `audiocpp_cli`; servicio ACE Music 0.3.4 con el motor audio.cpp y un recetario JSON. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: 118,68 segundos para seis clips de ocho segundos (47,76 segundos de audio devuelto) en M4 con Metal y cuatro hilos de CPU, incluyendo el arranque de proceso. Es decir, más lento que el tiempo real en ese hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Formato | Tamano | Licencia | Notas |
-|---|---|---:|---:|---|---|
-| Magenta RealTime 3 Q4_K (este repo) | 2.582.965.736 | GGUF Q4_K | 2,46 GB | CC BY 4.0 | audio.cpp, Metal en Mac |
-| audio.cpp Magenta RealTime 3 Q8_0 | No disponible | GGUF Q8_0 | 3,59 GB | CC BY 4.0 | Referencia de audio.cpp |
-| audio.cpp Magenta RealTime 3 F16 | No disponible | GGUF F16 | No disponible | CC BY 4.0 | Paquete original del que se parte |
-| thepatch/Magenta-RealTime-3-GGUF (mrt.cpp) | No disponible | GGUF | No disponible | No disponible | Componentes separados, runtime distinto |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Magenta RealTime 3 Q4_K (este) | 2.582.965.736 | no disponible | 116/192 intervalos en acorde; 118,68 s en seis clips (M4) | CC-BY-4.0 | GGUF para audio.cpp |
+| Magenta RealTime 3 Q8_0 (audio.cpp) | 2.582.965.736 (mismo base) | no disponible | 101/192 intervalos en acorde; 160,40 s en seis clips (M4) | CC-BY-4.0 (según el proyecto audio.cpp) | GGUF para audio.cpp |
+| google/magenta-realtime-3 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
 
-No se dispone de datos de benchmarks de los modelos comparables más allá de los del Q8_0 incluidos en la tabla de rendimiento.
+No se dispone de datos sobre otros modelos comparables de generación musical audio-a-audio en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo funciona más lento que el tiempo real en el hardware probado (M4, 24 GB): 118,68 s para 47,76 s de audio.
-- La salida puede incluir sonidos percusivos; el autor recomienda escuchar antes de mezclar.
-- La nueva pista de bajo puede sonar distinta incluso con la misma semilla.
-- La métrica de acorde es un proxy espectral: los armónicos y notas de paso pueden afectarla y no mide calidad subjetiva.
-- Convertir F16 a Q4_K en el arranque produce muestras distintas; hay que usar el archivo ya cuantizado.
-- El binario de Mac requiere libsoxr para remuestrear y falla sin él.
-- El modelo base está entrenado con datos de audio: hay que usar audio sobre el que se tenga derecho a procesar.
-- Licencia CC BY 4.0: permite uso comercial con atribución; se aplican los términos originales de Google (NOTICE).
-- No hay información sobre sesgos, alucinación, idiomas soportados ni contexto máximo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta; es una conversión independiente no oficial.
+- El autor advierte de que las salidas pueden incluir sonidos percusivos; recomienda escuchar antes de mezclar.
+- La nueva parte de bajo puede sonar distinta incluso con la misma semilla.
+- El rendimiento es inferior al tiempo real en el Apple M4 probado (118,68 s para 47,76 s de audio).
+- La conversión de F16 a Q4_K durante el arranque produce muestras distintas a las de la versión original.
+- El binario para Mac necesitó libsoxr para remuestrear grabaciones a 44,1 kHz y se detuvo sin ella; es necesario convertir las entradas a 48 kHz previamente.
+- La métrica de evaluación de acordes es solo un proxy espectral y no determina qué versión suena mejor.
+- El modelo es exclusivamente de audio-a-audio; no soporta texto generativo, visión, tool calling ni agentes.
+- Riesgo de alucinación y sesgos: no disponible en la información proporcionada.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; no se indican restricciones adicionales.
+- La CLI requiere selección manual de fichero con `--model`; no hay detección automática.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/strangelab/Magenta-RealTime-3-audio.cpp-GGUF-Q4_K
+- Hugging Face: https://huggingface.co/strangelab/Magenta-RealTime-3-audio.cpp-GGUF-Q4_K
 - Modelo base: https://huggingface.co/google/magenta-realtime-3
-- Paquete Q8_0 de audio.cpp: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF
-- Paquete F16 de audio.cpp (árbol de archivos): https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF/tree/fb49737d6362de908cd4528406252ca534791cd1
-- Alternativa mrt.cpp: https://huggingface.co/thepatch/Magenta-RealTime-3-GGUF
-- Release de audio.cpp v0.9.8: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic
-- Documentación de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
-- Dataset GuitarSet: https://doi.org/10.5281/zenodo.3371780
+- Versión Q8_0 de audio.cpp: https://huggingface.co/audio-cpp/Magenta-RealTime-3-GGUF
+- Release de audio.cpp v0.9.8 para Mac arm64 Metal: https://github.com/0xShug0/audio.cpp/releases/tag/v0.9.8-mr3-acemusic
+- Release de ACE Music 0.3.4: https://github.com/ACE-Music/ACE-Music-V1-Flash/releases/tag/v0.3.4
+- Documentación de audio.cpp en ACE Music: https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/v0.3.4/docs/AUDIOCPP.md
+- Catálogo de modelos de ACE Music: https://github.com/ACE-Music/ACE-Music-V1-Flash/blob/v0.3.4/docs/catalog/models.md
+- GuitarSet 1.1.0 (dataset): https://doi.org/10.5281/zenodo.3371780
+- Guía de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli

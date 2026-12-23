@@ -2,101 +2,96 @@
 
 ## Resumen
 
-`gemma-4-E4B-it-MTP-MLX` es un drafter de decodificacion especulativa basado en multi-token prediction (MTP) para el modelo `google/gemma-4-E4B-it`, desarrollado por oneiron-dev y distribuido en formato MLX para Apple Silicon. Su funcion no es generar texto de forma autonoma, sino proponer varios tokens candidatos por paso que el modelo objetivo (el Gemma 4 E4B-it cuantizado a 4 bits) valida, acelerando la decodificacion sin alterar la salida greedy.
+Gemma-4-E4B-it-MTP-MLX es un modelo "drafter" (borrador) de decodificacion especulativa para Gemma 4 E4B, publicado por oneiron-dev. No es un modelo generativo autonomo: es un asistente ligero de 45,2 MB en cuantizacion 4-bit que propone hasta cuatro tokens por paso mientras el modelo objetivo (Gemma 4 E4B) los verifica en una sola pasada, acelerando la generacion en Apple Silicon con MLX.
 
-El modelo parte del asistente oficial de Google (`gemma-4-E4B-it-qat-q4_0-unquantized-assistant`, licencia Apache-2.0) y aplica destilacion on-policy en dos etapas (R9 y R10) contra el modelo objetivo cuantizado a 4 bits, congelando la tabla de embeddings, los 2.048 centroides del router y el orden de tokens. El resultado es un cuerpo asistente de 4 capas y anchura 256 exportado en un layout MLX de 98 tensores en 4 bits (45.233.384 bytes).
+El drafter parte del asistente sin cuantizar de Google, congela la tabla de embeddings y un router de 2048 centroides, y destila un cuerpo de 4 capas directamente contra el objetivo 4-bit de MLX. Segun el autor, alcanza 128,721 tok/s en un M4 Max de 64 GB (2,15x frente a decodificacion plana y 1,03x frente al asistente 4-bit de mlx-community), con una longitud media aceptada de 2,9 tokens por ronda.
 
-Su relevancia es practica: la cuantizacion post-entrenamiento del asistente oficial a 4 bits degrada la longitud de aceptacion frente a los estados ocultos reales del objetivo cuantizado. Este drafter corrige esa brecha y consigue 128,721 tok/s en un Apple M4 Max de 64 GB, frente a 59,866 tok/s de decodificacion plana (2,1502x de aceleracion).
+Su relevancia actual es practica: permite acelerar inferencia local de Gemma 4 E4B en Mac sin cambiar el modelo base ni la calidad de salida en decodificacion greedy (0 diferencias en 32 prompts de prueba). Requiere un runner Python especifico incluido en el repositorio, ya que un cargador MLX generico no interpreta el layout del router.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Asistente MTP tipo transformer de 4 capas y anchura 256, con router de dos etapas top-32 sobre 2.048 centroides y vocabulario de 262.144 tokens |
-| Parametros totales | No disponible (el repo declara un layout de 98 tensores en 4 bits de 45.233.384 bytes; no se publica el recuento de parametros) |
-| Parametros activos | No disponible (no es MoE; el router opera sobre clusters de vocabulario, no sobre expertos) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | 4 bits (layout MLX `public-bf16`, 98 tensores); tabla de embeddings congelada |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors en layout MLX (libreria `mlx`) |
+| Arquitectura | Transformer destilado de 4 capas con router de 2048 centroides y embeddings congelados (drafter de decodificacion especulativa MTP) |
+| Parametros totales | no disponible (peso en disco: 45,2 MB en 4-bit) |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible (probado hasta 256 tokens incluyendo prefill) |
+| Tipos de cuantizacion | 4-bit |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (libreria MLX) |
 
 ## Arquitectura y entrenamiento
 
-El drafter es un asistente de prediccion multi-token de 4 capas con anchura 256, derivado del asistente oficial de Google. Mantiene congelados siete tensores: la tabla de embeddings en 4 bits, los 2.048 centroides del router y el orden de tokens, de modo que los 262.144 tokens del vocabulario siguen siendo alcanzables mediante el router nativo de dos etapas con top-32 por cluster. Solo se entrena el cuerpo del asistente, que propone tokens candidatos que el modelo objetivo valida; unicamente el objetivo confirma tokens, por lo que la salida greedy coincide con la decodificacion plana (0 de 32 prompts con diferencias).
+El modelo es un drafter de prediccion multi-token (MTP) disenado para decodificacion especulativa. Propone hasta cuatro tokens por ronda; el objetivo Gemma 4 E4B los verifica en un solo paso y conserva el prefijo coincidente. La arquitectura consta de un cuerpo de 4 capas, una tabla de embeddings congelada y un router de 2048 centroides tambien congelado, todo en 4-bit y con un peso total de 45,2 MB.
 
-El entrenamiento se realizo en dos A100 con destilacion on-policy contra el objetivo emparejado (`lmstudio-community/gemma-4-E4B-it-MLX-4bit`, revision `ce713a0013bb7090305edfb8e3773a07ccae35c1`). La etapa R9 duro 1.200 pasos (checkpoint conservado en el paso 900, semilla R9 `e3cfbb3c...`) y la etapa R10 aplico destilacion de prefijos de stream durante 1.440 pasos con `peak_lr=1.5e-05`, conservando el checkpoint EMA del paso 1440 por menor numero de rondas en el conjunto de desarrollo de 64 prompts (4.797 -> 4.741). En la comprobacion previa de promocion en el entrenador (64 prompts emparejados, n=4, 9.624 tokens), el checkpoint R10 EMA paso frente a `stock_bf16` (4.519 -> 4.370 rondas, reduccion relativa del 3,30%, cota inferior unilateral del 95% de +2,48%) pero no supero la barra de promocion del 2% frente a la semilla R9 (4.415 -> 4.370 rondas, +1,02%, cota inferior de +0,20% > 0); se acepto para confirmacion sellada en M4 bajo `allow_stat_sig_vs_seed`.
+El entrenamiento se realizo por destilacion on-policy contra el objetivo 4-bit de MLX, partiendo del asistente sin cuantizar de Google. No se especifican en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO. El autor indica que el drafter solo funciona con Gemma 4 E4B y que requiere el runner Python incluido en el repositorio (example_mlx.py o run_drafter.py), porque un cargador MLX generico no usa el layout del router.
 
 ## Capacidades
 
-- Prediccion multi-token (MTP) como drafter de decodificacion especulativa para `google/gemma-4-E4B-it` cuantizado a 4 bits en MLX.
-- Aceleracion de la decodificacion greedy sin cambios en la salida: el objetivo es el unico que confirma tokens.
-- Router de dos etapas top-32 sobre 2.048 centroides que mantiene accesibles los 262.144 tokens del vocabulario.
-- Compatibilidad con el runner MLX incluido (`example_mlx.py` y `run_drafter.py`) con profundidad especulativa configurable (`n_max`).
-- Soporte de decodificacion determinista con `temperature=0.0` y semilla fija.
-- No es un modelo generativo autonomo: no se le debe usar sin el modelo objetivo emparejado.
-- Soporte multilingue limitado al ingles segun la model card.
-- No se documentan capacidades de tool calling, agentes, vision ni audio en la informacion disponible.
+- Decodificacion especulativa: propone hasta 4 tokens por ronda para acelerar Gemma 4 E4B en MLX sobre Apple Silicon.
+- Generacion de texto en ingles (heredada del modelo objetivo Gemma 4 E4B).
+- Verificacion de prefijos coincidentes por parte del objetivo, con 0 diferencias en salida greedy frente a decodificacion plana en 32 prompts de prueba.
+- Soporte de decodificacion greedy; no se probo muestreo no greedy.
+- No es un modelo autonomo: no genera texto por si mismo sin el objetivo emparejado.
+- No se probaron contextos largos ni entradas multimodales.
+- No se documenta soporte de tool calling, agentes ni capacidades multilingues propias del drafter.
 
 ## Casos de uso
 
-- Inferencia local acelerada en Apple Silicon: emparejar este drafter con `lmstudio-community/gemma-4-E4B-it-MLX-4bit` en un Mac con chip M-series para reducir la latencia de decodificacion en torno a 2,15x respecto a decodificacion plana, manteniendo salidas greedy identicas.
-- Asistentes de chat en local con presupuesto de memoria ajustado: el drafter ocupa 45,2 MB en 4 bits, por lo que anadir la aceleracion especulativa apenas incrementa el consumo de memoria del objetivo.
-- Generacion de codigo interactiva en portatiles: al mantener la salida identica a la decodificacion plana, es adecuado para completar codigo en editores locales sin riesgo de divergencia en las sugerencias.
-- Evaluacion comparativa de tecnicas de decodificacion especulativa: sirve como referencia reproducible para medir longitud de aceptacion y speed-up frente a asistentes cuantizados post-entrenamiento.
-- Pipelines de generacion por lotes pequenos en estaciones de trabajo Mac: con `n_max=4` y panel de 32 prompts se observa una longitud media de aceptacion de 2,900 tokens por ronda.
-- Prototipado de servidores de inferencia MLX: el runner incluido permite integrar el drafter en scripts de Python 3.12 con MLX 0.33.0 para pruebas de rendimiento controladas.
+- Aceleracion de inferencia local en Mac: usar el drafter junto con Gemma 4 E4B 4-bit en MLX para reducir la latencia de generacion en un factor de 2,15x en M4 Max, manteniendo la calidad en decodificacion greedy.
+- Asistentes de codigo en Apple Silicon: integrar el par objetivo+drafter en editores o CLIs locales para completado de codigo con respuesta mas rapida.
+- Prototipado de aplicaciones de texto en Mac: desplegar un chatbot local en ingles con menor tiempo por token sin depender de GPU dedicada.
+- Evaluacion de decodificacion especulativa: usar el repositorio como referencia para medir accept length, accept rate y speedup en distintos chips Apple Silicon.
+- Pipelines de generacion por lotes en local: reducir el coste por token en tareas de generacion corta (hasta 256 tokens) con un solo usuario.
+- Comparacion de drafters: emplear el runner incluido para comparar este drafter frente al asistente 4-bit de mlx-community en el mismo hardware y configuracion.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados, `verified: false`) en un panel held-out de 32 prompts, decodificacion especulativa greedy de un solo usuario en Apple M4 Max de 64 GB con MLX, hasta 256 tokens generados incluyendo prefill, cuatro bloques simetricos ABBA, dispersion A/A del 0,263%, `slab_take` identico y profundidad congelada `n_max=4`:
+Resultados declarados por el autor (no verificados), decodificacion especulativa, un usuario, greedy, Apple M4 Max, MLX, panel de 32 prompts held-out, hasta 256 tokens incluyendo prefill:
 
 | Metrica | Valor |
 |---|---|
-| Velocidad de decodificacion (tok/s) | 128,721 |
-| Aceleracion frente a decodificacion plana | 2,1502x (IC bootstrap emparejado del 95%: [1,9990, 2,3110]x) |
-| Aceleracion frente a `mlx-community/gemma-4-E4B-it-qat-assistant-4bit` | 1,0326x (IC emparejado del 95%: [1,0185, 1,0478]x) |
-| Tokens aceptados medios por ronda | 2,900 (frente a 2,829 del asistente rival) |
-| Prompts con diferencias frente a decodificacion plana | 0/32 |
+| Decode speed (tok/s) | 128,721 |
+| Speed-up vs decodificacion plana | 2,1502x |
+| Speed-up vs asistente 4-bit de mlx-community | 1,0326x |
+| Longitud media aceptada por ronda | 2,9 tokens |
+| Tasa de aceptacion | 47,87% |
+| Diferencias greedy vs plana | 0/32 |
 
-Referencia de la decodificacion plana del objetivo: 59,866 tok/s. El asistente rival alcanza 124,653 tok/s. En la comprobacion previa del entrenador (64 prompts, n=4, 9.624 tokens) el checkpoint R10 EMA redujo las rondas de 4.519 a 4.370 frente a `stock_bf16` (+3,30% relativo, cota inferior unilateral del 95% de +2,48%) y de 4.415 a 4.370 frente a la semilla R9 (+1,02% relativo, cota inferior de +0,20%).
+Referencia de comparacion en la misma prueba: decodificacion plana 59,866 tok/s; asistente de mlx-community 124,653 tok/s. Memoria pico del objetivo y drafter juntos: 6810,9 MiB MLX (7044,6 MiB RSS).
 
 ## Requisitos de hardware
 
-- VRAM/ memoria unificada: el drafter ocupa 45.233.384 bytes (45,2 MB) en 4 bits; el modelo objetivo `gemma-4-E4B-it-MLX-4bit` debe cargarse adicionalmente y su huella no se detalla en la informacion disponible.
-- Hardware de referencia: Apple M4 Max con 64 GB de memoria unificada; requiere Apple Silicon con Python 3.12 y MLX.
-- GPU recomendadas: Apple Silicon (M-series) con MLX; no se documenta soporte para A100, H100 ni RTX 4090 en este formato.
-- Cabe en GPU de consumo: si, en chips Apple Silicon; no se confirma compatibilidad con GPUs NVIDIA de consumo en este repositorio.
-- Despliegue: MLX 0.33.0 con los runners incluidos (`example_mlx.py`, `run_drafter.py`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 128,721 tok/s en M4 Max de 64 GB con `n_max=4` y decodificacion greedy de un solo usuario.
-- Dependencias: `mlx==0.33.0`, `numpy==2.5.3`, `tokenizers==0.22.2`, `huggingface_hub`.
+- VRAM/memoria unificada: el drafter pesa 45,2 MB en 4-bit; el objetivo Gemma 4 E4B 4-bit se descarga aparte. Memoria pico conjunta medida: 6810,9 MiB MLX (7044,6 MiB RSS) en M4 Max de 64 GB.
+- GPU recomendadas: Apple Silicon con MLX (medido en Apple M4 Max de 64 GB). No se probaron otros chips Apple Silicon.
+- Cabe en consumer GPU: si, en Mac con memoria unificada suficiente; no aplica a GPU NVIDIA/AMD porque el formato es MLX.
+- Opciones de despliegue: MLX con el runner incluido (example_mlx.py o run_drafter.py); requiere Python 3.12, mlx==0.33.0, numpy==2.5.3, tokenizers==0.22.2 y huggingface_hub. Existe una version GGUF para llama.cpp en oneiron-dev/gemma-4-E4B-it-MTP-GGUF.
+- Latencia y throughput: 128,721 tok/s en M4 Max con greedy, un usuario, hasta 256 tokens incluyendo prefill.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Cuantizacion | Velocidad en M4 Max | Tokens aceptados/ronda | Licencia |
+| Modelo | Tipo | Tamano | Contexto | Rendimiento | Licencia |
 |---|---|---|---|---|---|
-| `oneiron-dev/gemma-4-E4B-it-MTP-MLX` | Drafter MTP destilado on-policy | 4 bits MLX | 128,721 tok/s | 2,900 | Apache-2.0 |
-| `mlx-community/gemma-4-E4B-it-qat-assistant-4bit` | Asistente oficial cuantizado post-entrenamiento | 4 bits MLX | 124,653 tok/s | 2,829 | No disponible en la informacion proporcionada |
-| `google/gemma-4-E4B-it-qat-q4_0-unquantized-assistant` | Asistente oficial sin cuantizar (159 MB) | BF16 | No disponible | No disponible | Apache-2.0 |
-| Decodificacion plana del objetivo | Sin drafter | 4 bits MLX | 59,866 tok/s | No aplica | No aplica |
+| oneiron-dev/gemma-4-E4B-it-MTP-MLX | Drafter MTP 4-bit MLX | 45,2 MB | no disponible | 128,721 tok/s (2,15x vs plana) | apache-2.0 |
+| mlx-community/gemma-4-E4B-it-qat-assistant-4bit | Asistente 4-bit MLX | no disponible | no disponible | 124,653 tok/s | no disponible |
+| oneiron-dev/gemma-4-E4B-it-MTP-GGUF | Drafter MTP GGUF (llama.cpp) | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Solo funciona emparejado con `google/gemma-4-E4B-it` en la revision concreta del objetivo MLX 4 bits (`ce713a0013bb7090305edfb8e3773a07ccae35c1`); con otros objetivos o cuantizaciones el rendimiento de aceptacion puede degradarse.
-- Los resultados de benchmarks estan declarados por el autor y marcados como no verificados (`verified: false`); se obtuvieron en un unico entorno (Apple M4 Max de 64 GB) y con un panel de 32 prompts.
-- La mejora frente al asistente rival de mlx-community es modesta (1,0326x) y la ganancia frente a la semilla R9 no supero la barra de promocion del 2% del entrenador.
-- El drafter no genera texto por si mismo: no debe desplegarse sin el modelo objetivo y sin un runner que implemente la verificacion especulativa.
-- Idioma limitado al ingles segun la model card; el comportamiento en otros idiomas no esta documentado.
-- No se redistribuyen los pesos del objetivo ni los tokenizers en este repositorio; deben descargarse por separado (ver NOTICE y LICENSE).
-- Licencia Apache-2.0 permite uso comercial, pero las obligaciones de atribucion y el NOTICE deben respetarse; el asistente base de Google tambien es Apache-2.0.
-- No se documentan sesgos, tasas de alucinacion ni evaluaciones de seguridad; al ser un drafter, la calidad del texto depende integramente del modelo objetivo.
-- Requiere Apple Silicon y MLX; no hay soporte documentado para CUDA ni para otros runtimes de inferencia.
+- Solo funciona con Gemma 4 E4B; no es compatible con otros modelos.
+- Requiere el runner Python incluido; un cargador MLX generico no interpreta el layout del router.
+- Probado unicamente con un usuario, texto, decodificacion greedy y hasta 256 tokens incluyendo prefill en un M4 Max de 64 GB.
+- No se probaron muestreo no greedy, contextos largos, imagenes ni otros chips Apple Silicon.
+- La equivalencia de salida greedy (0/32 diferencias) es valida para esa prueba y no garantiza el mismo resultado en todos los prompts.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados.
+- El modelo esta orientado a ingles; no se documentan capacidades multilingues.
+- No es un modelo autonomo: sin el objetivo emparejado no genera texto.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-MTP-MLX
+- Hugging Face: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-MTP-MLX
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Asistente oficial de Google (origen): https://huggingface.co/google/gemma-4-E4B-it-qat-q4_0-unquantized-assistant
-- Objetivo MLX 4 bits emparejado: https://huggingface.co/lmstudio-community/gemma-4-E4B-it-MLX-4bit
-- Asistente rival de mlx-community: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-assistant-4bit
-- Fuente de la evaluacion sellada en M4 Max: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-MTP-MLX
+- Asistente 4-bit de mlx-community: https://huggingface.co/mlx-community/gemma-4-E4B-it-qat-assistant-4bit
+- Version GGUF para llama.cpp: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-MTP-GGUF
+- Metadatos de release: https://huggingface.co/oneiron-dev/gemma-4-E4B-it-MTP-MLX/resolve/main/oneiron-release.json

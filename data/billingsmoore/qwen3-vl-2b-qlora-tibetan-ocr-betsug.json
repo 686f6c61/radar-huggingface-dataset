@@ -1,0 +1,78 @@
+{
+  "schema": 2,
+  "id": "billingsmoore/qwen3-vl-2b-qlora-tibetan-ocr-betsug",
+  "slug": "billingsmoore-qwen3-vl-2b-qlora-tibetan-ocr-betsug",
+  "author": "billingsmoore",
+  "url": "https://huggingface.co/billingsmoore/qwen3-vl-2b-qlora-tibetan-ocr-betsug",
+  "created_at": "2026-12-21T19:44:05.000Z",
+  "updated_at": "2026-12-23T15:41:32.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "peft",
+  "languages": [
+    "bo"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "ocr",
+    "image-to-text",
+    "tibetan",
+    "low-resource",
+    "qwen3",
+    "optical-character-recognition",
+    "benchmark",
+    "research",
+    "bo",
+    "dataset:openpecha/OCR-Betsug",
+    "arxiv:2611.21303",
+    "arxiv:2511.21631",
+    "base_model:Qwen/Qwen3-VL-2B-Instruct",
+    "base_model:adapter:Qwen/Qwen3-VL-2B-Instruct",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 34922600,
+  "storage_human": "35 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen3-VL-2B-Instruct",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Betsug (semi-cursive handwriting)",
+      "metric": "CER",
+      "value": 0.1824
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Betsug (semi-cursive handwriting)",
+      "metric": "SER",
+      "value": 0.3284
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Betsug (semi-cursive handwriting)",
+      "metric": "BoTok-SWER",
+      "value": 0.4115
+    }
+  ],
+  "sources": []
+}

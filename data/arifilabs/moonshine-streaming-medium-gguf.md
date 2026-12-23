@@ -2,99 +2,97 @@
 
 ## Resumen
 
-Moonshine Streaming Medium (GGUF) es una cuantización en formato GGUF del modelo de reconocimiento automático de voz `moonshine-ai/moonshine-streaming-medium`, publicada por ArifiLabs. El modelo original, desarrollado por Useful Sensors / Moonshine AI, es un sistema de speech-to-text en inglés de aproximadamente 266 millones de parámetros con una arquitectura de codificador Conformer de ventana deslizante y decodificador Transformer con RoPE parcial, diseñado específicamente para transcripción en streaming con baja latencia.
+Moonshine-Streaming-Medium-GGUF es la conversion a formato GGUF del modelo de reconocimiento automatico del habla (ASR) moonshine-ai/moonshine-streaming-medium, desarrollado originalmente por Useful Sensors / Moonshine AI y quantizado por ArifiLabs. Se trata de un modelo de 265.898.113 parametros (~266M) especializado en transcripcion de audio en ingles con capacidad de streaming, pensado para ejecutarse en local mediante el runtime nativo en C++20 llama-voice.cpp con backend ggml-vulkan.
 
-El problema que resuelve es ofrecer ASR de alta precisión en inglés ejecutable en hardware modesto y sin dependencias de Python, gracias a la conversión a GGUF y al runtime nativo en C++20 `llama-voice.cpp` de ArifiLabs, que utiliza `ggml-vulkan` para aceleración por GPU. La relevancia actual radica en que permite desplegar transcripción en tiempo real en dispositivos de borde, portátiles o servidores sin GPU dedicada, con pesos de apenas 200-282 MiB y velocidades de 30x a 36x tiempo real en una GPU integrada.
+El modelo resuelve el problema de la transcripcion de voz en tiempo real en dispositivos sin dependencia de Python ni de infraestructura cloud: los ficheros GGUF ocupan entre 199,9 MiB (Q5_0) y 282,1 MiB (Q8_0), lo que permite desplegarlo en equipos consumer con GPU integrada o discreta. La relevancia actual radica en su licencia MIT sobre los pesos y en el rendimiento reportado por el autor de la conversion: entre 30,4x y 36,3x tiempo real en Vulkan sobre un SER7, con paridad exacta de 0,00% de WER respecto al baseline C++ de referencia.
 
-El repositorio incluye dos cuantizaciones: `Q8_0` (282,1 MiB, recomendada por precisión) y `Q5_0` (199,9 MiB, más compacta), ambas con paridad exacta de WER (0,00%) respecto a la línea base en C++ de referencia.
+La arquitectura subyacente es un encoder Conformer con ventana deslizante y un decoder Transformer con partial-RoPE. El modelo esta restringido al idioma ingles y su pipeline en el Hub es automatic-speech-recognition.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Codificador Conformer de ventana deslizante + decodificador Transformer con RoPE parcial |
-| Parametros totales | 265.898.113 (~266 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (modelo de streaming por ventana deslizante) |
+| Arquitectura | Encoder Conformer con ventana deslizante + decoder Transformer con partial-RoPE |
+| Parametros totales | 265.898.113 (~266M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
 | Tipos de cuantizacion | Q8_0 (282,1 MiB) y Q5_0 (199,9 MiB) |
-| Idiomas soportados | Inglés (en) |
-| Licencia | MIT (pesos upstream); runtime y conversores bajo MITNC-1.0 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | MIT (pesos); runtime y scripts de conversion MITNC-1.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo original emplea un codificador Conformer de ventana deslizante, una variante del Transformer que combina auto-atención con convoluciones para capturar dependencias locales y globales en audio, optimizada para procesamiento incremental de flujo de audio. El decodificador es un Transformer con RoPE parcial (rotary position embeddings aplicados solo a una fracción de las dimensiones), lo que reduce el coste computacional manteniendo la modelización posicional. El conjunto suma unos 266 millones de parámetros.
+El modelo original es un sistema ASR de tipo encoder-decoder: un encoder Conformer con atencion de ventana deslizante que procesa el audio de forma incremental, adecuado para transcripcion en streaming, y un decoder Transformer con partial-RoPE que genera la secuencia de texto. La conversion de ArifiLabs preserva esta arquitectura en pesos GGUF compatibles con ggml-vulkan, con dos niveles de cuantizacion (Q8_0 y Q5_0) que segun el autor mantienen paridad de 0,00% de WER frente al baseline C++ de referencia.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de RLHF o DPO. La cuantización a GGUF fue realizada por ArifiLabs mediante scripts de conversión propios y recetas de cuantización documentadas en su repositorio `llama-voice.cpp`. La innovación destacable de esta ficha es la integración con el runtime nativo C++20 `llama-voice.cpp` con backend `ggml-vulkan`, que reporta una aceleración de 1,12x a 1,48x frente a la línea base C++ de referencia, alcanzando de 30,4x a 36,3x tiempo real en un SER7 con Vulkan, con paridad exacta de WER (0,00%).
+No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo original empleo RLHF, DPO u otras tecnicas de alineacion. La innovacion destacable de esta publicacion es de ingenieria de runtime: implementacion nativa en C++20 sobre ggml-vulkan con decodificacion en streaming, reportada como 1,12x a 1,48x mas rapida que el baseline C++ de referencia (30,4x a 36,3x tiempo real en Vulkan sobre SER7) y 39,3x tiempo real en llama-voice.cpp v0.7.3 (110,2 ms para 4,34 s de audio, 0,0% WER).
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en inglés con soporte de streaming (procesamiento incremental de audio).
-- Transcripción de audio a texto con precisión equivalente a la línea base en C++ (0,00% de diferencia de WER).
-- Ejecución sin Python mediante CLI nativa (`llama-voice-cli`) en C++20.
-- Aceleración por GPU vía `ggml-vulkan`.
-- Descarga integrada de modelos verificados mediante checksums SHA-256.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio de salida (es un modelo puramente ASR).
+- Reconocimiento automatico del habla en ingles, con soporte de streaming (procesamiento incremental del audio).
+- Transcripcion de ficheros de audio WAV mediante la CLI de llama-voice.cpp.
+- Inferencia local en C++20 sin dependencias de Python.
+- Aceleracion GPU via backend ggml-vulkan.
+- No se reportan capacidades de generacion de texto, razonamiento, codigo, matematicas, vision, tool calling ni agentes: es un modelo exclusivamente ASR.
+- Capacidad multilingue: no disponible; el modelo solo soporta ingles.
 
 ## Casos de uso
 
-- Transcripción en tiempo real en dispositivos de borde: el modelo procesa audio en streaming con ventana deslizante y pesos de 200-282 MiB, lo que permite ejecutarlo en mini-PC, Raspberry Pi con GPU integrada o portátiles sin GPU dedicada para subtitulado en directo o dictado.
-- Atención al cliente con voz: integrado en pipelines de telefonía o VoIP, transcribe llamadas en inglés con baja latencia (30x-36x tiempo real en hardware modesto) para alimentar sistemas de análisis de sentimiento o resumen posterior.
-- Subtitulado automático de vídeo en inglés: el runtime C++20 sin dependencias de Python facilita su despliegue en servidores de transcodificación o en pipelines de edición de vídeo para generar subtítulos con marcas de tiempo.
-- Dictado por voz en aplicaciones de escritorio: al ser un binario nativo con CLI, puede embeberse en herramientas de productividad o entornos de escritorio Linux/Windows sin instalar el stack de Python ni PyTorch.
-- Transcripción de reuniones y notas: el soporte de streaming permite transcribir audio de micrófono en directo con consumo reducido de memoria (menos de 300 MiB de pesos), adecuado para aplicaciones de actas automáticas en inglés.
-- Procesamiento por lotes en servidores sin GPU: con cuantización Q5_0 (199,9 MiB) y ejecución en CPU vía `ggml`, es viable transcribir archivos de audio en servidores de bajo coste o contenedores ligeros.
-- Integración en sistemas de accesibilidad: transcripción en tiempo real para personas con discapacidad auditiva en entornos con hardware limitado, aprovechando la licencia MIT y la ausencia de dependencias pesadas.
+- Subtitulado en tiempo real en local: el modelo procesa audio en streaming con arquitectura Conformer de ventana deslizante y alcanza entre 30,4x y 36,3x tiempo real en Vulkan, lo que permite generar subtitulos con margen amplio incluso en hardware consumer.
+- Transcripcion de reuniones y notas de voz en escritorio: con 282,1 MiB en Q8_0 cabe en cualquier equipo y se ejecuta sin Python mediante llama-voice-cli, adecuado para entornos donde no se quiere enviar audio a la nube.
+- Dictado por voz en aplicaciones de escritorio: la latencia de 110,2 ms para 4,34 s de audio en llama-voice.cpp v0.7.3 permite integrar dictado en editores y herramientas ofimaticas.
+- Pipelines de accesibilidad para personas con discapacidad auditiva: transcripcion continua de audio en ingles con licencia MIT, sin coste por minuto ni dependencia de API externas.
+- Procesamiento por lotes de grabaciones en ingles: el rendimiento de 30x-36x tiempo real reduce el tiempo de transcripcion de horas de audio a minutos en un solo equipo.
+- Integracion en dispositivos embebidos o mini-PC con GPU integrada (el autor reporta pruebas sobre un SER7): el fichero Q5_0 de 199,9 MiB es viable en equipos de baja capacidad de memoria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Los unicos datos de rendimiento publicados en la informacion disponible son los reportados por el autor de la conversion:
 
-Los únicos datos de rendimiento aportados por el autor son métricas de velocidad y paridad de precisión del runtime:
+| Metrica | Valor | Condiciones |
+|---|---|---|
+| Velocidad relativa vs baseline C++ | 1,12x a 1,48x mas rapido | Runtime propio C++20 / ggml-vulkan |
+| Throughput | 30,4x a 36,3x tiempo real | SER7, Vulkan |
+| Throughput en llama-voice.cpp v0.7.3 | 39,3x tiempo real (110,2 ms / 4,34 s de audio) | GPU, +9% vs v0.7.2 |
+| Paridad de WER | 0,00% | Frente al baseline C++ de referencia |
+| WER en v0.7.3 | 0,0% | Memoria: 283 MiB Q8_0 con F16 KV cache |
 
-| Metrica | Valor |
-|---|---|
-| Aceleración vs. línea base C++ | 1,12x a 1,48x |
-| Velocidad en SER7 con Vulkan | 30,4x a 36,3x tiempo real |
-| Paridad de WER vs. referencia | 0,00% |
-| Tamaño Q8_0 | 282,1 MiB |
-| Tamaño Q5_0 | 199,9 MiB |
+No se han publicado resultados de benchmarks estandar (MLU, HumanEval, GSM8K u otros) en la informacion disponible. Tampoco se reportan valores absolutos de WER sobre corpus de referencia (LibriSpeech, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; los pesos ocupan 282,1 MiB (Q8_0) o 199,9 MiB (Q5_0), más buffers de activación y contexto de audio.
-- GPU recomendadas: cualquier GPU compatible con Vulkan, incluidas integradas (el autor reporta 30,4x-36,3x tiempo real en un SER7 con GPU integrada Vulkan). No se requieren A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en cualquier GPU de consumo con soporte Vulkan; también es viable en CPU pura mediante `ggml`.
-- Opciones de despliegue: `llama-voice-cli` (runtime nativo C++20 de ArifiLabs con backend `ggml-vulkan`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un modelo ASR y no de un LLM.
-- Latencia y throughput estimados: 30,4x a 36,3x tiempo real en SER7 con Vulkan (según el autor); no se proporcionan cifras de latencia absoluta en milisegundos ni throughput en tokens por segundo.
+- VRAM estimada: aproximadamente 283 MiB para el fichero Q8_0 con KV cache en F16 (dato del autor); el Q5_0 de 199,9 MiB requiere menos memoria.
+- GPU recomendadas: el autor reporta pruebas en un mini-PC SER7 con GPU integrada y backend Vulkan; por el tamano, cualquier GPU con soporte Vulkan o CPU moderna es suficiente, incluidas RTX 4090, A100 o H100 sin aprovechar su capacidad.
+- Cabe en cualquier GPU consumer, incluida GPU integrada, dado que el modelo completo ocupa menos de 300 MiB.
+- Opciones de despliegue: llama-voice.cpp (runtime nativo C++20/ggml-vulkan, version verificada v0.7.3). No se menciona soporte en la informacion disponible para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: 110,2 ms para 4,34 s de audio (39,3x tiempo real) en llama-voice.cpp v0.7.3 sobre GPU; 30,4x-36,3x tiempo real en Vulkan sobre SER7.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Rendimiento |
-|---|---|---|---|---|---|---|
-| Moonshine Streaming Medium (GGUF) | ~266 M | No disponible (streaming) | Inglés | MIT | GGUF | 30,4x-36,3x RT en SER7 Vulkan; 0,00% WER parity |
-| Cohere-Transcribe-2.0-Nano-GGUF (citado por el autor) | No disponible | No disponible | 14 idiomas | No disponible | GGUF | 56x-177x RT; mayor robustez a ruido lejano |
-| moonshine-ai/moonshine-streaming-medium (original) | ~266 M | No disponible (streaming) | Inglés | MIT | No disponible (pesos originales) | Línea base C++ de referencia |
+| Modelo | Parametros | Idiomas | Licencia | Throughput reportado | Notas |
+|---|---|---|---|---|---|
+| Moonshine-Streaming-Medium-GGUF | ~266M | Ingles | MIT | 30,4x-36,3x RT (Vulkan SER7); 39,3x RT (v0.7.3) | Streaming Conformer, 200-282 MiB |
+| Cohere-Transcribe-2.0-Nano-GGUF | no disponible | 14 | no disponible | 56x-177x RT | Mas rapido y robusto en ruido lejano, segun el autor |
 
-El propio autor recomienda elegir este modelo si se necesita un Conformer de streaming en inglés con licencia MIT y tamaño de 200-282 MiB, y sugiere `Cohere-Transcribe-2.0-Nano-GGUF` si se prioriza velocidad (56x-177x RT), cobertura de 14 idiomas y robustez frente a ruido en campo lejano.
+El autor de la conversion recomienda Moonshine-Streaming-Medium-GGUF cuando se necesita especificamente un Conformer en streaming en ingles con licencia MIT de 200-282 MiB, y Cohere-Transcribe-2.0-Nano-GGUF cuando priman la velocidad, el multilingue (14 idiomas) y la robustez frente a ruido de campo lejano. No se dispone de datos de otros modelos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay capacidades multilingües documentadas.
-- Es un modelo exclusivamente ASR: no genera texto libre, no hace razonamiento, tool calling ni agentes.
-- El rendimiento reportado (30x-36x tiempo real) se ha medido en un hardware concreto (SER7 con Vulkan); no se garantiza en otras configuraciones.
-- La licencia de los pesos es MIT, pero el runtime, conversores y documentación de ArifiLabs están bajo MITNC-1.0 (MIT + exclusión para Anthropic/Claude). Equipos con escáneres de cumplimiento que marquen `LicenseRef-MITNC-1.0` deben solicitar confirmación por escrito al autor.
-- No se han publicado benchmarks estándar (WER en datasets como LibriSpeech, Common Voice, etc.) en la información disponible, por lo que la calidad objetiva frente a otros ASR no puede verificarse más allá de la paridad con la línea base del autor.
-- Riesgo de alucinación en transcripción: como todo modelo ASR, puede producir texto plausible en segmentos de audio con ruido, silencio o acentos no representados en el entrenamiento; no se documentan tasas de error por condición.
-- El modelo está pensado para streaming con ventana deslizante; no se especifica el tamaño máximo de ventana ni el comportamiento en audios muy largos.
-- La cuantización Q5_0 reduce el tamaño un 29% pero el autor recomienda Q8_0 para máxima precisión; no se detalla la degradación de WER de Q5_0 frente a Q8_0.
+- Solo soporta ingles; no es adecuado para transcripcion multilingue.
+- Es un modelo exclusivamente ASR: no genera texto libre, no hace razonamiento ni soporta tool calling.
+- El autor indica que Cohere-Transcribe-2.0-Nano-GGUF es mas robusto frente a ruido de campo lejano; Moonshine Streaming Medium puede degradarse en esas condiciones, aunque no se aportan metricas concretas.
+- Riesgo de alucinacion en transcripcion: no se reportan tasas de insercion de texto o errores en audio no verbal; deben validarse en el dominio de uso.
+- Los pesos son MIT, pero el runtime llama-voice.cpp y los scripts de conversion son MITNC-1.0, con condiciones adicionales que deben revisarse antes de uso comercial del runtime.
+- No se documenta la longitud de contexto ni la ventana maxima de audio procesable de forma continua.
+- La cuantizacion Q5_0 reduce el tamano un 29% respecto a Q8_0, pero no se proporcionan datos de WER especificos para Q5_0 mas alla de la mencion de paridad del autor.
+- El modelo tiene 0 likes y 1.130 descargas en el Hub en el momento de la consulta: es una publicacion reciente (creada el 2026-12-17) con validacion limitada por parte de la comunidad.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Moonshine-Streaming-Medium-GGUF
-- Modelo base original: https://huggingface.co/moonshine-ai/moonshine-streaming-medium
-- Runtime C++20: https://github.com/ArifiLabs/llama-voice.cpp
-- Implementación del modelo en el runtime: `src/models/moonshine_stt.cpp` (en el repositorio anterior)
-- Colección completa de Voice GGUFs: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
-- Product Hub: https://arifilabs.com/llama-voice-cpp/
-- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
+- Hugging Face: https://huggingface.co/ArifiLabs/Moonshine-Streaming-Medium-GGUF
+- Modelo base: https://huggingface.co/moonshine-ai/moonshine-streaming-medium
+- Runtime llama-voice.cpp v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space de demostracion: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion de GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Product hub: https://arifilabs.com/llama-voice-cpp/

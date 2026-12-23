@@ -5,7 +5,7 @@
   "author": "sojufx",
   "url": "https://huggingface.co/sojufx/NemoChonk-Nano-95B-A7B-Preview-NVFP4",
   "created_at": "2026-12-17T18:36:03.000Z",
-  "updated_at": "2026-12-22T10:03:16.000Z",
+  "updated_at": "2026-12-23T10:00:35.000Z",
   "license": "mistral-5-ecosystem-open-weight-license",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -28,7 +28,7 @@
     "region:us"
   ],
   "likes": 11,
-  "downloads_30d": 656,
+  "downloads_30d": 756,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

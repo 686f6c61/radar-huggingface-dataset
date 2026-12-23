@@ -21,7 +21,7 @@
     "draft-model",
     "long-context",
     "base_model:moonshotai/Kimi-K3",
-    "base_model:finetune:moonshotai/Kimi-K3",
+    "base_model:drafter:moonshotai/Kimi-K3",
     "license:other",
     "endpoints_compatible",
     "region:us"

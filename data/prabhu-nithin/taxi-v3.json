@@ -5,7 +5,7 @@
   "author": "prabhu-nithin",
   "url": "https://huggingface.co/prabhu-nithin/Taxi-v3",
   "created_at": "2026-12-14T12:27:21.000Z",
-  "updated_at": "2026-12-14T12:27:24.000Z",
+  "updated_at": "2026-12-23T07:10:14.000Z",
   "license": null,
   "license_family": "unknown",
   "pipeline_tag": "reinforcement-learning",
@@ -13,6 +13,7 @@
   "languages": [],
   "tags": [
     "Taxi-v4",
+    "Taxi-v3",
     "q-learning",
     "reinforcement-learning",
     "custom-implementation",

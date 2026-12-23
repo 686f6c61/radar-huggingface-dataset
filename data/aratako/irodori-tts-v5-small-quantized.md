@@ -2,87 +2,88 @@
 
 ## Resumen
 
-Irodori-TTS-v5-Small-Quantized es la variante cuantizada del modelo de síntesis de voz (text-to-speech) en japonés Irodori-TTS-v5-Small, desarrollado por Aratako. El modelo base resuelve el problema de generar habla natural en japonés a partir de texto, con capacidades adicionales de clonación de voz, diseño de voz mediante texto (con captions separadas de Voice y Style), control por etiquetas y continuación de audio existente. Esta versión cuantizada emplea las herramientas de post-training quantization de torchao para reducir el peso del checkpoint desde los 4.528 MiB del original en FP32 hasta aproximadamente 1.2-1.4 GiB según la variante.
+Irodori-TTS-v5-Small-Quantized es la version cuantizada mediante torchao de Irodori-TTS-v5-Small, un modelo de sintesis de voz (text-to-speech) en japones desarrollado por Aratako. El modelo base incorpora clonacion de voz, diseno de voz a partir de texto con captions separadas de Voice y Style, control basado en etiquetas y continuacion de audio existente. Esta variante cuantizada reduce el checkpoint FP32 del modelo base (4.528 MiB) a entre 1.213 y 1.424 MiB segun el esquema de cuantizacion, manteniendo las mismas entradas y opciones que el original.
 
-La relevancia de esta ficha radica en que permite desplegar un sistema TTS japonés con clonación de voz en GPUs de consumo, algo que el checkpoint FP32 dificulta. Se ofrecen cinco variantes de cuantización (INT8 W8A16, INT8 W8A8, INT4 W4A16, FP8 weights-only y FP8 dynamic), todas validadas en tiempo de ejecución sobre NVIDIA CUDA. El modelo base es un sistema de difusión con codificadores de texto, captions, referencia de hablante y un transformer de difusión, aunque la model card no detalla el número exacto de parámetros ni la longitud de contexto.
-
-La licencia es MIT, lo que facilita el uso comercial, pero se añaden restricciones éticas explícitas contra la suplantación de identidad y la generación de desinformación. El modelo está pensado exclusivamente para japonés y no se han publicado benchmarks de calidad de audio para las variantes cuantizadas.
+La relevancia de esta publicacion radica en que permite desplegar un sistema TTS completo con clonacion de voz en GPUs NVIDIA de gama consumer y en entornos con VRAM limitada, gracias a variantes INT8, INT4 y FP8. El modelo esta publicado bajo licencia MIT, con restricciones eticas adicionales explicitas contra la suplantacion de identidad y la generacion de deepfakes. El repositorio tiene 7,0 GB de tamano total y 4 likes en el momento de la consulta.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | TTS basado en difusión con text encoder, caption encoder, speaker reference encoder, prefix encoder y diffusion Transformer; cuantización torchao sobre capas Linear compatibles |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | INT8 W8A16, INT8 W8A8, INT4 W4A16 (group size 128), FP8 weights-only (BF16 activations), FP8 dynamic |
-| Idiomas soportados | japonés (ja) |
-| Licencia | MIT (con restricciones éticas adicionales) |
-| Formato de pesos | safetensors (checkpoints torchao) |
+| Arquitectura | No disponible (el modelo base incluye text encoder, caption encoder, speaker reference encoder, prefix encoder y diffusion Transformer) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | W8A16 (int8-weight-only), W8A8 (int8-dynamic), W4A16 group size 128 (int4-weight-only), FP8 weights con activaciones BF16 (float8-weight-only), FP8 dinamico (float8-dynamic) |
+| Idiomas soportados | Japones (ja) |
+| Licencia | MIT, con restricciones eticas adicionales |
+| Formato de pesos | safetensors (cuantizacion torchao) |
+| Tamano del checkpoint | 1.213 MiB (int4) a 1.424 MiB (float8-dynamic); base FP32: 4.528 MiB |
+| Pipeline | text-to-speech |
+| Repositorio | 7,0 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Irodori-TTS-v5-Small es un sistema de síntesis de voz que combina varios componentes: un codificador de texto, un codificador de captions (para las descripciones de Voice y Style), un codificador de referencia de hablante (para clonación de voz), un codificador de prefijo y un transformer de difusión. La generación de audio se realiza mediante difusión, y el modelo admite continuación de audio existente además de generación desde cero.
+El modelo base emplea una arquitectura de difusion para TTS que integra varios componentes: un text encoder, un caption encoder, un speaker reference encoder, un prefix encoder y un diffusion Transformer. La cuantizacion post-entrenamiento con torchao actua sobre las capas Linear compatibles de atencion y MLP en todos esos backbones, mientras que los projectors, AdaLN, el timestep embedding, la prediccion de duracion y otras capas no soportadas permanecen en BF16.
 
-La versión cuantizada aplica quantización post-entrenamiento con torchao sobre las capas Linear compatibles de los backbones del text encoder, caption encoder, speaker reference encoder, prefix encoder y diffusion Transformer. Las capas no soportadas (projectors, AdaLN, timestep embedding, duration prediction y otras) permanecen en BF16. Los checkpoints se generaron con el script `quantize_checkpoint.py` del repositorio, usando el perfil `core` por defecto. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
+Los checkpoints cuantizados se generaron con el script `quantize_checkpoint.py` del repositorio oficial usando su perfil por defecto `core`. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La validacion en tiempo de ejecucion se realizo exclusivamente con NVIDIA CUDA: todas las variantes se cargaron y generaron voz, aunque la calidad de salida no se evaluo con benchmarks.
 
 ## Capacidades
 
-- Síntesis de voz en japonés a partir de texto.
-- Clonación de voz usando audio de referencia del hablante.
-- Diseño de voz mediante texto, con captions separadas de Voice y Style.
-- Control por etiquetas (tags) para modular la generación.
-- Continuación de audio existente.
-- Inferencia con precisión BF16 (`--model-precision bf16`).
-- Variantes cuantizadas con el mismo conjunto de entradas y opciones que el modelo base.
-- No se documenta soporte de tool calling, function calling, agentes ni razonamiento multi-paso (no es un modelo de lenguaje).
-- Capacidad multilingüe limitada al japonés.
+- Sintesis de voz en japones a partir de texto.
+- Clonacion de voz mediante audio de referencia.
+- Diseno de voz basado en texto con captions separadas de Voice y Style.
+- Control basado en etiquetas (por ejemplo, `[calm, measured narration]`).
+- Continuacion de audio existente.
+- Cuantizacion selectiva que mantiene capas criticas en BF16 para preservar calidad.
+- Compatibilidad con CLI, Gradio, LoRA y flujos de control del repositorio oficial.
+- No se documentan capacidades de tool calling, agentes, vision ni audio de entrada mas alla de la referencia de voz.
 
 ## Casos de uso
 
-- Generación de audiolibros en japonés: el modelo puede sintetizar narraciones largas con control de estilo mediante captions de Voice y Style, y continuar audio existente para mantener coherencia entre fragmentos.
-- Clonación de voz para doblaje personal: con un audio de referencia del hablante, se puede generar nuevo contenido hablado en japonés con su timbre, útil para proyectos de accesibilidad o contenido personal.
-- Asistentes de voz embebidos: la variante INT4 W4A16 (1.213 MiB) cabe en GPUs de consumo con compute capability 8.0 o superior, lo que permite desplegar TTS local en estaciones de trabajo sin depender de la nube.
-- Prototipado de interfaces conversacionales en japonés: el control por etiquetas permite ajustar el tono (por ejemplo, `[calm, measured narration]`) sin reentrenar, acelerando la iteración de UX de voz.
-- Generación de contenido para videojuegos y animación: el diseño de voz por texto permite crear voces de personajes sin necesidad de actores de doblaje, con captions que definen estilo y timbre.
-- Investigación en TTS y cuantización: las cinco variantes permiten comparar el impacto de INT8, INT4 y FP8 en la calidad de audio y en el uso de VRAM, usando el mismo pipeline de inferencia.
-- Accesibilidad: conversión de texto a voz para personas con discapacidad visual en entornos japoneses, con la ventaja de ejecución local y licencia MIT.
+- Narracion y audiolibros en japones: el modelo permite generar voz con estilo controlado mediante captions de Style, adecuado para produccion de contenido largo con consistencia de voz.
+- Clonacion de voz con consentimiento: a partir de un audio de referencia se puede replicar una voz concreta para doblaje o asistencia personal, siempre respetando las restricciones eticas de no suplantacion.
+- Asistentes de voz embebidos en japones: las variantes INT4 e INT8 reducen el checkpoint a unos 1,2-1,4 GB, lo que permite desplegar el modelo en GPUs consumer con VRAM limitada.
+- Continuacion de audio para edicion: la capacidad de continuar audio existente facilita tareas de doblaje, correccion de tomas o extension de clips sin regenerar desde cero.
+- Generacion de voces sinteticas para videojuegos y contenido interactivo: el control por etiquetas permite asignar estilos (calmado, medido, etc.) a distintos personajes sin reentrenar.
+- Prototipado rapido de interfaces TTS en investigacion: la licencia MIT y la disponibilidad de variantes cuantizadas facilitan experimentos academicos con requisitos de hardware modestos.
+- Integracion en pipelines de generacion de contenido en japones: el soporte CLI y Gradio permite automatizar la produccion de locuciones para videos o podcasts.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explícitamente que la calidad de salida de las variantes cuantizadas no se evaluó con benchmarks; solo se validó que cada variante se carga y genera habla en NVIDIA CUDA.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que la calidad de salida no se evaluo con benchmarks y que la validacion se limito a comprobar que cada variante carga y genera voz en NVIDIA CUDA. Para benchmarks del modelo base, se remite a la model card de Aratako/Irodori-TTS-v5-Small.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1.2-1.4 GiB para los pesos cuantizados, más overhead de activaciones y del resto de componentes en BF16.
-- GPU recomendadas: NVIDIA CUDA en general; para INT4 W4A16 se requiere Ampere o superior (compute capability 8.0+); para FP8 se requiere Ada, Hopper o Blackwell (compute capability 8.9+).
-- Cabe en GPU de consumo: sí, especialmente la variante INT4 W4A16 en GPUs Ampere o más recientes (por ejemplo, RTX 30xx/40xx).
-- Opciones de despliegue: el repositorio oficial Irodori-TTS con entorno CUDA 12.8 (`uv sync --extra cu128`), CLI (`infer.py`), Gradio y soporte de LoRA y control según la guía de inferencia. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
+- VRAM estimada: el checkpoint cuantizado ocupa entre 1.213 MiB (int4-weight-only) y 1.424 MiB (float8-dynamic), a lo que hay que sumar el overhead de activaciones y runtime; el modelo base FP32 ocupa 4.528 MiB.
+- GPU recomendadas: NVIDIA CUDA en general; int4-weight-only requiere Ampere o superior (compute capability 8.0+); float8-weight-only y float8-dynamic requieren Ada, Hopper o Blackwell (compute capability 8.9+).
+- Cabe en GPU consumer: si, las variantes INT8 e INT4 son aptas para GPUs NVIDIA consumer con suficiente VRAM para el checkpoint mas overhead.
+- Opciones de despliegue: script `infer.py` del repositorio Irodori-TTS, interfaz Gradio, soporte LoRA; requiere entorno CUDA 12.8 (`uv sync --extra cu128`) y `--model-precision bf16` en inferencia.
+- CPU, ROCm e Intel XPU: no validados en esta release; dependen de los kernels disponibles de PyTorch y torchao.
 - Latencia y throughput: no disponibles.
-- CPU, ROCm e Intel XPU: dependen de los kernels disponibles de PyTorch y torchao y no han sido validados para esta release.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. La model card no incluye comparativas con otros sistemas TTS. Se indica "no disponible".
+No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan una comparativa rigurosa. Como referencia interna, la unica comparacion disponible es entre las propias variantes cuantizadas y el modelo base FP32 (4.528 MiB).
 
 ## Limitaciones y advertencias
 
-- Solo soporta japonés; no es multilingüe.
-- No se han evaluado benchmarks de calidad de audio para las variantes cuantizadas, por lo que el impacto de la cuantización en la naturalidad y fidelidad de la voz es desconocido.
-- La ejecución en CPU, ROCm e Intel XPU no está validada.
+- Solo soporta japones; no hay evidencia de capacidades multilingues.
+- Riesgo de alucinacion y artefactos de sintesis no evaluado con benchmarks en esta release.
+- La cuantizacion puede degradar la calidad de la voz respecto al modelo base FP32; no se han publicado mediciones objetivas.
+- Restricciones eticas adicionales a la licencia MIT: prohibido clonar o suplantar voces de personas sin consentimiento explicito; prohibido generar deepfakes o discursos sinteticos enganosos.
+- La generacion de voz solo desde texto o captions puede parecerse coincidentemente a una persona real; es un artefacto probabilistico del espacio latente.
+- Los desarrolladores no asumen responsabilidad por mal uso; el usuario es responsable del cumplimiento legal.
+- Ejecucion en CPU, ROCm e Intel XPU no validada.
 - Las variantes FP8 requieren hardware Ada, Hopper o Blackwell; las INT4 requieren Ampere o superior.
-- Riesgo de alucinación en el sentido de que una voz generada solo desde texto o captions puede parecerse por coincidencia a una persona real; la model card lo describe como un artefacto probabilístico del espacio latente.
-- Restricciones éticas adicionales a la licencia MIT: prohibición de suplantar la voz de individuos sin consentimiento explícito, prohibición de generar deepfakes o discursos sintéticos engañosos, y exención de responsabilidad para los desarrolladores.
-- Uso comercial permitido por MIT, pero sujeto a las restricciones éticas y a la legislación aplicable en la jurisdicción del usuario.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica poca validación comunitaria.
-- No se documentan sesgos específicos más allá de los derivados del dataset de entrenamiento, que no se detalla.
+- No se documentan capacidades de tool calling, agentes ni vision.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-Quantized
+- Hugging Face: https://huggingface.co/Aratako/Irodori-TTS-v5-Small-Quantized
 - Modelo base: https://huggingface.co/Aratako/Irodori-TTS-v5-Small
-- Repositorio de código: https://github.com/Aratako/Irodori-TTS
-- Guía de inferencia y control: https://github.com/Aratako/Irodori-TTS/blob/main/docs/inference.md
+- Paper (arXiv): https://arxiv.org/abs/2612.20156
+- Repositorio GitHub: https://github.com/Aratako/Irodori-TTS
+- Guia de inferencia y control: https://github.com/Aratako/Irodori-TTS/blob/main/docs/inference.md
 - torchao: https://github.com/pytorch/ao
 - Licencia MIT: https://choosealicense.com/licenses/mit/

@@ -2,48 +2,48 @@
 
 ## Resumen
 
-OpenWAM-ARX-X5-5Task-Sim2Real-Eval-r178 es un adaptador LoRA sobre el modelo fundacional OpenWAM-Alpha-Pretrain-Foundation-Model, desarrollado por el usuario zoecitron y publicado bajo licencia Apache 2.0. Se trata de un world-action model (WAM) orientado a robótica, concretamente afinado para el brazo robótico ARX-X5 en un escenario de evaluación sim2real (transferencia de simulación a realidad) que cubre cinco tareas. El modelo combina modelado del mundo (predicción de la evolución del entorno) con generación de acciones, un paradigma que está ganando tracción frente a las políticas puramente reactivas porque permite planificar y anticipar consecuencias antes de actuar.
+OpenWAM-ARX-X5-5Task-Sim2Real-Eval-r178 es un adaptador LoRA sobre el modelo fundacional OpenWAM-Alpha-Pretrain-Foundation-Model, desarrollado por el usuario zoecitron y publicado bajo el paraguas del proyecto OpenWAM (world-action model para robotica). El modelo esta disenado para la evaluacion sim2real (transferencia simulacion-a-realidad) de tareas de manipulacion sobre el brazo robotico ARX-X5, cubriendo un conjunto de cinco tareas. Se enmarca en la categoria de world-action models, una linea de investigacion que combina modelado del mundo con prediccion de acciones para control robotico.
 
-El repositorio es de pequeño tamaño (0,2 GB), lo que es coherente con un adaptador LoRA y no con un modelo completo. Está etiquetado para los idiomas chino e inglés y se distribuye con acceso restringido (gated), por lo que es necesario aceptar condiciones en Hugging Face antes de descargarlo. La librería asociada es `openwam`, específica de este ecosistema.
+El repositorio ocupa 1,5 GB y se distribuye bajo licencia Apache 2.0, con acceso restringido (gated) que exige aceptar condiciones en Hugging Face. Los idiomas declarados son chino (zh) e ingles (en). La informacion publica disponible es escasa: no se detallan el numero de parametros, la longitud de contexto ni los datos de entrenamiento, por lo que muchos campos de esta ficha se marcan como no disponibles.
 
-La relevancia de esta ficha es acotada: se trata de un artefacto de evaluación muy específico (un checkpoint de un experimento sim2real sobre un robot concreto), sin descargas ni interacciones publicadas en el momento de redactarla. No obstante, sirve como ejemplo del ecosistema OpenWAM y de cómo se estructuran los adaptadores de tarea sobre un modelo fundacional robótico.
+Su relevancia radica en que documenta un pipeline completo de adaptacion LoRA con Flow-GRPO (una variante de optimizacion por politica para modelos generativos de flujo) aplicado a un modelo fundacional de robotica, un enfoque emergente para reducir la brecha sim2real en manipulacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | world-action model (WAM) sobre transformer; adaptador LoRA sobre OpenWAM-Alpha-Pretrain-Foundation-Model |
-| Parametros totales | no disponible (el adaptador LoRA ocupa 0,2 GB en el repo; los parámetros del modelo base no se detallan) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | chino (zh), inglés (en) |
+| Arquitectura | World-action model (adaptador LoRA sobre OpenWAM-Alpha-Pretrain-Foundation-Model); arquitectura interna no disponible |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Chino (zh), ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | no disponible (repo de 0,2 GB, presumiblemente safetensors para el adaptador; no confirmado) |
+| Formato de pesos | No disponible (repositorio de 1,5 GB; probablemente safetensors, no confirmado) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de un adaptador LoRA (Low-Rank Adaptation) construido sobre OpenWAM-Alpha-Pretrain-Foundation-Model, un modelo fundacional de tipo world-action model. Los WAM combinan un módulo de predicción del estado futuro del entorno (world model) con un módulo de generación de acciones (action model), de modo que la política puede condicionarse en representaciones anticipadas del mundo. No se detalla en la información proporcionada la arquitectura interna del modelo base (número de capas, dimensión oculta, mecanismo de atención, etc.).
+El modelo es un adaptador LoRA (Low-Rank Adaptation) montado sobre el checkpoint base OpenWAM/OpenWAM-Alpha-Pretrain-Foundation-Model. Los tags indican el uso de Flow-GRPO, una tecnica de optimizacion por politica disenada para modelos generativos basados en flujo, y la inclusion de etapas sim2real y real2sim, lo que sugiere un ciclo de entrenamiento que alterna datos simulados y reales para mejorar la transferencia al robot fisico ARX-X5.
 
-El entrenamiento del adaptador se orienta a cinco tareas sobre el brazo ARX-X5 en un régimen sim2real/real2sim, es decir, con datos y evaluación que cruzan el dominio de simulación y el físico. No se especifican el número de tokens, la composición del dataset, ni si hubo RLHF o DPO. Tampoco se documentan innovaciones técnicas concretas más allá del propio paradigma WAM y del uso de LoRA para especializar el modelo fundacional a un robot y conjunto de tareas específicos.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF/DPO ni innovaciones tecnicas concretas mas alla de las mencionadas en los tags. El nombre del checkpoint (5Task-Sim2Real-Eval-r178) indica que corresponde a una evaluacion de cinco tareas y a la iteracion o revision 178 del proceso de entrenamiento.
 
 ## Capacidades
 
-- Generación de acciones robóticas para el brazo ARX-X5 en cinco tareas de manipulación definidas en el experimento.
-- Modelado del mundo: predicción de la evolución del entorno para condicionar la política de acción.
-- Transferencia sim2real y real2sim, evaluada explícitamente en el nombre del checkpoint.
-- Especialización mediante LoRA sobre un modelo fundacional, lo que permite reutilizar el conocimiento del preentrenamiento.
-- Soporte de los idiomas chino e inglés en las etiquetas del repositorio (relevante si el modelo base incluye componentes de lenguaje).
-- No se documentan en la información disponible capacidades de tool calling, function calling, agentes multi-paso, visión general, audio ni modo de razonamiento explícito.
+- Control robotico de manipulacion sobre el brazo ARX-X5 en cinco tareas especificas (no se detallan cuales).
+- Evaluacion sim2real: el modelo esta orientado a medir y facilitar la transferencia de politicas entrenadas en simulacion al entorno real.
+- World-action modeling: combinacion de prediccion del estado del mundo con generacion de acciones.
+- Adaptacion eficiente mediante LoRA, lo que permite ajustar el modelo fundacional con un coste computacional reducido.
+- Soporte multilingue limitado a chino e ingles en la documentacion y prompts.
+- No se ha confirmado soporte de tool calling, function calling, agentes multi-paso ni modos de razonamiento extendido.
 
 ## Casos de uso
 
-- Evaluación de políticas sim2real en investigación: el checkpoint sirve para medir la brecha entre simulación y realidad en cinco tareas concretas sobre el ARX-X5, comparando el rendimiento del adaptador frente al modelo base sin afinar.
-- Prototipado de manipulación con un brazo ARX-X5: un laboratorio con este robot puede cargar el adaptador para probar de inmediato políticas especializadas en las tareas del experimento, sin entrenar desde cero.
-- Punto de partida para fine-tuning adicional: al ser un LoRA sobre un modelo fundacional, es reutilizable como inicialización para nuevas tareas del mismo robot o de robots similares.
-- Estudio de world-action models: permite analizar cómo el componente de predicción del mundo influye en la ejecución de acciones en un entorno físico real.
-- Reproducción de experimentos: dado que el nombre codifica la ronda de evaluación (r178), facilita la replicación de resultados en publicaciones o informes internos.
-- Integración en pipelines de la librería `openwam`: sirve como ejemplo funcional de cómo se empaqueta y carga un adaptador de tarea dentro de ese ecosistema.
+- Evaluacion de transferencia sim2real en manipulacion: el checkpoint sirve para medir el exito de politicas entrenadas en simulacion al ejecutarse sobre el ARX-X5 real, comparando la revision r178 con iteraciones anteriores.
+- Ajuste fino de politicas roboticas con LoRA: al ser un adaptador, permite adaptar el modelo fundacional OpenWAM-Alpha a nuevas tareas o morfologias sin reentrenar el modelo completo.
+- Investigacion en world-action models: util como referencia reproducible para estudiar el efecto de Flow-GRPO en la calidad de las acciones generadas.
+- Desarrollo de pipelines real2sim: los tags indican uso en real2sim, por lo que el modelo puede emplearse para generar datos sinteticos a partir de demostraciones reales.
+- Benchmarking interno de brazos ARX-X5: permite comparar configuraciones de control y variantes de entrenamiento sobre un conjunto fijo de cinco tareas.
+- Prototipado en laboratorio de robotica: adecuado para equipos que ya dispongan de un ARX-X5 y quieran validar rapidamente un adaptador preentrenado antes de invertir en entrenamiento propio.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +51,32 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El adaptador LoRA ocupa 0,2 GB, pero el consumo real depende del modelo base, cuyos parámetros no se detallan.
+- VRAM estimada para inferencia: no disponible. El repositorio ocupa 1,5 GB, lo que sugiere que el adaptador y los artefactos asociados son ligeros, pero el modelo base sobre el que se monta no esta cuantificado en la informacion proporcionada.
 - GPU recomendadas: no disponible.
-- ¿Cabe en GPU de consumo? No se puede determinar sin conocer el tamaño del modelo base.
-- Opciones de despliegue: la librería indicada es `openwam`; no se documentan integraciones con vLLM, llama.cpp, Ollama o TGI.
+- Compatibilidad con GPU de consumo: no confirmada; depende del modelo base OpenWAM-Alpha, cuyos requisitos no se detallan.
+- Opciones de despliegue: no se especifican (vLLM, llama.cpp, Ollama o TGI no aparecen en la informacion). La libreria declarada es `openwam`, lo que implica un runtime propio del proyecto.
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OpenWAM-ARX-X5-5Task-Sim2Real-Eval-r178 | LoRA de world-action model para ARX-X5 | no disponible (adaptador 0,2 GB) | no disponible | Apache 2.0 | gated en Hugging Face |
-| OpenWAM-Alpha-Pretrain-Foundation-Model | Modelo fundacional WAM (base) | no disponible | no disponible | no disponible en la información | Hugging Face |
-| Políticas de imitación específicas por tarea (p. ej. ACT, Diffusion Policy) | Políticas reactivas | típicamente decenas de millones | ventana de observación corta | habitualmente permisivas | repositorios públicos |
+No se dispone de datos suficientes para establecer una comparativa rigurosa con alternativas de la misma categoria (world-action models para robotica). Los campos de parametros, contexto y rendimiento del modelo no estan publicados, y no se han identificado en la informacion proporcionada modelos comparables con metricas verificables.
 
-La comparación con alternativas genéricas de robótica es cualitativa: no se dispone de datos de rendimiento del checkpoint ni del modelo base que permitan una comparación numérica rigurosa.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| OpenWAM-ARX-X5-5Task-Sim2Real-Eval-r178 | No disponible | No disponible | No disponible | Apache 2.0 | Gated en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Artefacto muy específico: está afinado para un robot (ARX-X5) y cinco tareas concretas; su uso fuera de ese dominio probablemente dé resultados pobres.
-- Acceso restringido: requiere aceptar condiciones en Hugging Face, lo que puede limitar la reproducibilidad inmediata.
-- Documentación mínima: no hay información sobre arquitectura interna, datos de entrenamiento, benchmarks ni requisitos de hardware, lo que dificulta evaluar su calidad.
-- Sin tracción publicada: cero descargas y cero likes en el momento de redactar, por lo que no hay evidencia comunitaria de su funcionamiento.
-- Riesgo de sobreajuste al simulador: al ser un checkpoint sim2real, el rendimiento en el mundo físico puede diferir del reportado en simulación.
-- Idiomas limitados a chino e inglés en las etiquetas; no se garantiza un comportamiento multilingüe más amplio.
-- Licencia Apache 2.0 permite uso comercial del adaptador, pero conviene verificar las condiciones del modelo base, cuya licencia no se detalla en la información proporcionada.
-- No se documentan sesgos, tasas de alucinación ni límites de contexto; en robótica, el riesgo principal es la ejecución de acciones inseguras, que debe mitigarse con capas de seguridad externas.
+- Sesgos conocidos: no disponibles; al ser un modelo de robotica especializado en un brazo concreto (ARX-X5), su generalizacion a otras morfologias no esta documentada.
+- Riesgo de alucinacion: no aplica en el sentido de generacion de texto libre, pero si existe riesgo de predicciones de accion erroneas en entornos fuera de la distribucion de entrenamiento.
+- Limitaciones de contexto o idioma: solo se declaran chino e ingles; no hay informacion sobre longitud de contexto ni sobre el formato de prompts aceptado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el acceso al repositorio es gated y requiere aceptar condiciones adicionales en Hugging Face, que pueden imponer restricciones no reflejadas en la licencia.
+- Caveats para produccion: el checkpoint esta etiquetado como Eval (evaluacion) y corresponde a una revision concreta (r178), por lo que no debe asumirse como version estable para despliegue. La ausencia de benchmarks publicados impide validar su rendimiento antes de integrarlo.
+- Dependencia del modelo base: el adaptador LoRA requiere cargar OpenWAM-Alpha-Pretrain-Foundation-Model, cuyos requisitos y licencia deben verificarse por separado.
 
 ## Enlaces
 
-- Repositorio del modelo: https://huggingface.co/zoecitron/OpenWAM-ARX-X5-5Task-Sim2Real-Eval-r178
+- Hugging Face: https://huggingface.co/zoecitron/OpenWAM-ARX-X5-5Task-Sim2Real-Eval-r178
 - Modelo base: https://huggingface.co/OpenWAM/OpenWAM-Alpha-Pretrain-Foundation-Model
+- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.

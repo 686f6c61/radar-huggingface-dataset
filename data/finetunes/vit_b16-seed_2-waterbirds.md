@@ -2,56 +2,56 @@
 
 ## Resumen
 
-`vit_b16-seed_2-waterbirds` es un modelo de clasificación de imágenes basado en Vision Transformer (ViT-B/16) afinado por el usuario `finetunes` sobre el dataset Waterbirds. Parte del checkpoint `google/vit-base-patch16-224-in21k` y se ha entrenado con un ajuste completo (full fine-tune) con una nueva cabeza de clasificación de dos clases (ave terrestre frente a ave acuática). El modelo tiene 85.800.194 parámetros y procesa imágenes de 224 px con parches de 16x16.
+`vit_b16-seed_2-waterbirds` es un modelo de clasificacion de imagenes basado en Vision Transformer (ViT-B/16) afinado por el usuario `finetunes` sobre el conjunto de datos Waterbirds (`grodino/waterbirds`), una tarea binaria que distingue aves terrestres de aves acuaticas. El modelo parte del checkpoint preentrenado `google/vit-base-patch16-224-in21k` y se ha sometido a un ajuste completo (full fine-tune) con una nueva cabeza de clasificacion de dos clases.
 
-Su relevancia no reside en el rendimiento bruto, sino en su propósito experimental: es una de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros que difieren únicamente en la semilla de fine-tuning. El conjunto está diseñado para estudiar multiplicidad predictiva (predictive multiplicity), es decir, cuánto varían las predicciones de modelos entrenados de forma idéntica salvo por la aleatoriedad. El repositorio incluye además `eval_logits.npy` con los logits de todos los ejemplos del split de test en orden del dataset, lo que facilita ese análisis.
+Su relevancia no reside en el rendimiento bruto, sino en su caracter reproducible: forma parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparametros que difieren unicamente en la semilla de ajuste, disenadas para estudiar multiplicidad predictiva (predictive multiplicity). Ademas, el repositorio incluye los logits de evaluacion de todo el split de test (`eval_logits.npy`), lo que facilita analisis de desacuerdo entre modelos.
 
-El modelo se publica bajo licencia Apache 2.0, con pesos en formato safetensors y compatibilidad con la librería `transformers` y con endpoints de Hugging Face.
+El modelo tiene 85,8 millones de parametros, entrada de 224 px, licencia Apache 2.0 y un tamano de repositorio de 0,3 GB. No es un modelo generativo ni multimodal conversacional: es un clasificador de imagenes especializado en una tarea concreta de investigacion sobre sesgo de atributos espurios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16), backbone `google/vit-base-patch16-224-in21k` |
+| Arquitectura | Vision Transformer (ViT-B/16), patch 16, entrada 224x224 |
 | Parametros totales | 85.800.194 |
-| Parametros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | no aplica (clasificación de imágenes, entrada de 224x224 px con parches de 16x16) |
-| Tipos de cuantizacion | no disponible (los pesos se distribuyen en safetensors; no se documentan cuantizaciones oficiales) |
-| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; no disponible) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors, sin variantes GGUF publicadas) |
+| Idiomas soportados | no disponible (clasificacion de imagenes, sin componente linguistico) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (tamaño del repo: 0,3 GB) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea la arquitectura ViT-B/16 del checkpoint `google/vit-base-patch16-224-in21k` (commit `b4569560a39a0f1af58e3ddaf17facf20ab919b0`), con fine-tuning completo y una cabeza de clasificación nueva para dos clases. La entrada es de 224 px; durante el entrenamiento se aplica `RandomResizedCrop` con escala [0.5, 1.0] y flip horizontal, y en evaluación se redimensiona a 256 px con recorte central.
+El modelo es un ViT-B/16 estandar: transformer de vision con parches de 16x16 sobre imagenes de 224x224, preentrenado en ImageNet-21k (`google/vit-base-patch16-224-in21k`, commit `b4569560...`) y ajustado completamente con una cabeza de clasificacion nueva de dos clases. El ajuste se realizo sobre el split `train` de `grodino/waterbirds` (commit `e9856c71...`) y se evaluo sobre `test`.
 
-El entrenamiento se realizó sobre el split `train` del dataset `grodino/waterbirds` (commit `e9856c710d0da2e4029d116cdd9d5fce7cc2bc80`) durante 10 épocas, con batch de 32, optimizador AdamW con lr 3e-05, weight decay 0.05 (sin aplicar a biases ni normas), 10 % de warmup seguido de decaimiento coseno, gradient clipping de 1.0 y autocast bf16. No hubo selección de modelo: se publica el modelo tras la última época. El tiempo de entrenamiento fue de 2,7 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2 y cuDNN 92801.
+El pipeline de entrenamiento usa `RandomResizedCrop` con escala [0.5, 1.0] y flip horizontal en entrenamiento; en evaluacion, resize a 256 y center crop. Se entrenaron 10 epocas con batch 32, AdamW con learning rate 3e-05, weight decay 0.05 (sin aplicar a biases ni normas), warmup del 10 % seguido de decaimiento coseno, gradient clipping de 1.0 y autocast en bf16. No hubo seleccion de modelo: se publica el checkpoint tras la ultima epoca. El entrenamiento completo duro 2,7 minutos en una NVIDIA GeForce RTX 5070 Ti.
 
-La reproducibilidad es un rasgo central: la semilla de fine-tuning (inicialización de la cabeza, aumentación, dropout y orden de datos) es 2. El código, la configuración y el `uv.lock` completos están en el directorio `training/` del repositorio. Se activaron algoritmos deterministas, aunque la igualdad bit a bit solo se garantiza en la misma GPU y pila de software.
+La reproducibilidad es el eje del proyecto. La semilla de ajuste (inicializacion de cabeza, aumentacion, dropout y orden de datos) es `2`. El codigo, la configuracion y el `uv.lock` estan en el directorio `training/` del repositorio. Se activaron algoritmos deterministas, aunque la igualdad bit a bit solo se garantiza en la misma GPU y pila de software. Un detalle tecnico relevante: `transformers` 5 sustituye la activacion GELU por el kernel del Hub `kernels-community/activation`; su forward coincide bit a bit con `torch.nn.functional.gelu`, pero en float32 el gradiente difiere hasta ~1e-6, por lo que la reproduccion exacta requiere la misma revision del kernel (o `USE_HUB_KERNELS=0`, con diferencias ligeras).
 
 ## Capacidades
 
-- Clasificación de imágenes en dos clases (ave terrestre frente a ave acuática) sobre el dominio de Waterbirds.
-- Inferencia mediante el pipeline `image-classification` de `transformers`.
-- Compatibilidad con endpoints de Hugging Face (`endpoints_compatible`).
-- Salida de logits por ejemplo, disponible en el archivo `eval_logits.npy` para el split de test.
-- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, capacidades de agente ni soporte multilingüe.
-- No dispone de modo de razonamiento ni de capacidades de audio.
+- Clasificacion de imagenes binaria (aves terrestres frente a aves acuaticas) sobre entradas de 224x224 px.
+- Inferencia directa mediante `transformers.pipeline("image-classification")`.
+- Evaluacion reproducible con logits por ejemplo (`eval_logits.npy`) para analisis de multiplicidad predictiva y desacuerdo entre semillas.
+- No soporta generacion de texto, razonamiento, codigo, matematicas, tool calling, agentes ni capacidades multilingues.
+- No dispone de modo thinking, vision generativa, audio ni otras modalidades.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
 
 ## Casos de uso
 
-- Estudio de multiplicidad predictiva: comparar las predicciones de esta semilla (2) con las de las semillas 0, 1, 3 y 4 sobre los mismos ejemplos de test permite cuantificar la varianza entre ejecuciones idénticas salvo por la semilla, usando los logits de `eval_logits.npy`.
-- Investigación sobre robustez y sesgo de atributos espurios: Waterbirds está construido para evaluar la dependencia de correlaciones espurias (fondo terrestre frente a acuático); el modelo sirve como punto de partida para analizar la precisión por grupo (worst-group accuracy de 0,8255).
-- Clasificación de aves en imágenes de 224 px en pipelines de visión: integrable con el pipeline de `transformers` para etiquetar lotes de imágenes en dos categorías.
-- Línea base reproducible en experimentos de fine-tuning: al documentar semilla, commits, versiones de paquetes y hardware, puede usarse como referencia para comparar métodos de entrenamiento alternativos sobre el mismo backbone y dataset.
-- Validación de infraestructura de entrenamiento determinista: el repositorio permite verificar que un entorno concreto reproduce los resultados declarados, útil para auditar pipelines de ML.
-- Docencia y experimentación sobre Vision Transformers: el coste de entrenamiento (2,7 minutos en una GPU consumer) y el código incluido lo hacen adecuado para demostrar fine-tuning completo de ViT en un entorno reducido.
+- Investigacion sobre multiplicidad predictiva: el modelo es una de cinco semillas con identico backbone y datos; comparando sus logits en `eval_logits.npy` se cuantifica el desacuerdo entre modelos igualmente validos.
+- Estudio de sesgo de atributos espurios: Waterbirds esta disenado para medir dependencia del fondo (agua vs. tierra); la accuracy por grupo (landbird/water 0,8705 frente a landbird/land 0,9969) permite analizar el sesgo del clasificador.
+- Linea base en experimentos de robustez: sirve como referencia ViT-B/16 para comparar tecnicas de mitigacion de sesgo (reweighting, group DRO, etc.) sobre el mismo split de test.
+- Validacion de pipelines reproducibles: el repositorio incluye codigo, configuracion, `uv.lock` y versiones exactas de paquetes, util para auditar la reproducibilidad de un fine-tune completo en menos de 3 minutos.
+- Clasificacion de aves en imagenes de campo (prototipo): con 0,926 de accuracy global en test, puede usarse como componente de demostracion en una aplicacion de identificacion de aves, siempre que las imagenes se parezcan a la distribucion de Waterbirds.
+- Docencia y formacion: ejemplo compacto (85,8 M de parametros, 0,3 GB) para ensenar fine-tuning de ViT, evaluacion por grupos y gestion de semillas en entornos con una sola GPU consumer.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+Resultados declarados por el autor en el model-index (split `test` de `grodino/waterbirds`, no verificados):
 
-| Metrica (split test) | Valor |
+| Metrica | Valor |
 |---|---|
 | Accuracy | 0,9260 |
 | Macro F1 | 0,8974 |
@@ -61,38 +61,40 @@ Resultados declarados por el autor en el `model-index` de la model card (no veri
 | Accuracy, waterbird/land | 0,8255 |
 | Accuracy, waterbird/water | 0,9720 |
 
-No se han publicado en la información disponible resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) ni comparaciones con modelos similares.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible, ya que el modelo es un clasificador de imagenes y no un modelo de lenguaje.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 85,8 M de parámetros en fp32 los pesos ocupan aproximadamente 0,34 GB, y en bf16/fp16 alrededor de 0,17 GB, a lo que se suma el coste de activaciones para entradas de 224x224.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM es suficiente; el entrenamiento documentado se realizó en una NVIDIA GeForce RTX 5070 Ti.
-- Cabe en GPU consumer: sí, en cualquier GPU consumer moderna (por ejemplo, series RTX 30/40/50); el tamaño del repo es de 0,3 GB.
-- Opciones de despliegue: pipeline de `transformers`, endpoints de Hugging Face; no se documentan opciones como vLLM, llama.cpp, Ollama o TGI para este modelo.
-- Latencia y throughput estimados: no disponible; solo se conoce el tiempo de entrenamiento (2,7 minutos para 10 épocas).
+- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 (85,8 M de parametros) mas el overhead de activaciones para lotes pequenos; inferior a 1 GB en la practica.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el entrenamiento se realizo en una NVIDIA GeForce RTX 5070 Ti (2,7 minutos para 10 epocas).
+- Cabe holgadamente en GPU consumer: RTX 3060, RTX 4060, RTX 4090 e incluso GPUs de gama baja; tambien es viable en CPU para inferencia puntual.
+- Opciones de despliegue: `transformers` (pipeline de image-classification), endpoints de Hugging Face; no se han publicado variantes GGUF para llama.cpp ni recetas especificas para vLLM o TGI.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento de modelos comparables en la información proporcionada. Como referencia estructural, el propio backbone base `google/vit-base-patch16-224-in21k` comparte arquitectura y número de parámetros (85,8 M), pero está preentrenado en ImageNet-21k y no afinado sobre Waterbirds; no se han proporcionado métricas de ese checkpoint para comparar.
+| Modelo | Parametros | Tarea | Contexto / entrada | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `vit_b16-seed_2-waterbirds` | 85,8 M | Clasificacion binaria Waterbirds | Imagen 224x224 | Apache 2.0 | Hugging Face (30 descargas) |
+| `google/vit-base-patch16-224-in21k` | ~86 M | Backbone ViT preentrenado en ImageNet-21k | Imagen 224x224 | Apache 2.0 | Hugging Face |
+| Otras semillas de la serie (seed 0-4) | 85,8 M | Clasificacion binaria Waterbirds | Imagen 224x224 | Apache 2.0 | Hugging Face (mismo autor) |
 
-| Modelo | Parametros | Contexto / entrada | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| `finetunes/vit_b16-seed_2-waterbirds` | 85,8 M | Imagen 224x224 (parches 16x16) | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| `google/vit-base-patch16-224-in21k` | 85,8 M | Imagen 224x224 (parches 16x16) | no disponible en la información | Hugging Face (modelo base) |
-| Otras semillas del mismo estudio (0, 1, 3, 4) | 85,8 M | Imagen 224x224 | Apache 2.0 | no disponible en la información |
+No se dispone de datos comparativos de rendimiento frente a otros clasificadores especializados en Waterbirds en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el dataset Waterbirds está diseñado para exponer correlaciones espurias entre el objeto y el fondo; la precisión por grupo muestra una brecha notable (0,9969 en landbird/land frente a 0,8255 en waterbird/land), lo que indica dependencia del contexto de fondo.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar una de las dos clases con alta confianza a imágenes fuera de dominio sin mecanismo de abstención.
-- Limitaciones de contexto o idioma: no procesa texto; solo clasifica imágenes de 224x224 en dos clases del dominio Waterbirds.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo está pensado para investigación sobre multiplicidad predictiva y su uso en producción fuera de ese dominio no está validado.
-- Caveats para producción: no hubo selección de modelo (se publica el checkpoint de la última época); las métricas del `model-index` están marcadas como no verificadas; la reproducibilidad bit a bit solo se garantiza en la misma GPU y pila de software; el modelo tiene 0 descargas y 0 likes, sin validación de la comunidad.
-- El modelo es una de cinco ejecuciones experimentales; usar una sola semilla sin considerar las demás puede llevar a conclusiones sesgadas sobre su comportamiento.
+- Sesgo de atributos espurios: la accuracy en landbird/water (0,8705) y waterbird/land (0,8255) es notablemente inferior a la de los grupos mayoritarios, lo que indica dependencia del fondo; la worst-group accuracy es 0,8255.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero el modelo puede asignar una de las dos clases con alta confianza a imagenes fuera de la distribucion de Waterbirds.
+- Dominio muy restringido: solo clasifica dos clases de aves; no generaliza a otras tareas de vision sin reentrenamiento.
+- Limitaciones de idioma: no aplica; el modelo no procesa texto.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo es un artefacto de investigacion sin garantias de produccion.
+- Caveat de reproducibilidad: la igualdad bit a bit depende de la GPU, la pila de software y la revision del kernel GELU del Hub; con `USE_HUB_KERNELS=0` los resultados difieren ligeramente.
+- No se ha realizado seleccion de modelo por validacion: se publica el checkpoint de la ultima epoca, lo que puede no ser el optimo.
+- Metrica no verificada: los resultados del model-index estan marcados como `verified: false`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finetunes/vit_b16-seed_2-waterbirds
 - Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
 - Dataset: https://huggingface.co/datasets/grodino/waterbirds
-- Código de entrenamiento: directorio `training/` dentro del repositorio del modelo (https://huggingface.co/finetunes/vit_b16-seed_2-waterbirds/tree/main/training)
+- Kernel GELU del Hub: https://huggingface.co/kernels-community/activation

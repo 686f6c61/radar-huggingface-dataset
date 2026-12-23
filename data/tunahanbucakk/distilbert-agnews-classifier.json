@@ -1,0 +1,66 @@
+{
+  "schema": 2,
+  "id": "tunahanbucakk/distilbert-agnews-classifier",
+  "slug": "tunahanbucakk-distilbert-agnews-classifier",
+  "author": "tunahanbucakk",
+  "url": "https://huggingface.co/tunahanbucakk/distilbert-agnews-classifier",
+  "created_at": "2026-12-23T16:01:19.000Z",
+  "updated_at": "2026-12-23T17:39:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "ag-news",
+    "text-classification",
+    "semantic-search",
+    "pytorch",
+    "en",
+    "dataset:fancyzhx/ag_news",
+    "base_model:distilbert/distilbert-base-uncased",
+    "base_model:finetune:distilbert/distilbert-base-uncased",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66956548,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267838720,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": "distilbert/distilbert-base-uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Text Classification",
+      "dataset": "AG News (2,000 held-out test subset)",
+      "metric": "Accuracy",
+      "value": 0.9085
+    },
+    {
+      "task": "Text Classification",
+      "dataset": "AG News (2,000 held-out test subset)",
+      "metric": "Macro F1",
+      "value": 0.9094
+    }
+  ],
+  "sources": []
+}

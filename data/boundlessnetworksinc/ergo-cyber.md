@@ -2,120 +2,127 @@
 
 ## Resumen
 
-Ergo Cyber es una variante de Amazon Ergo orientada a seguridad y red-teaming, publicada por BoundlessNetworksInc. No se distribuyen pesos en el repositorio: el modelo se ofrece exclusivamente como servicio gestionado a traves de una API compatible con OpenAI en la infraestructura de Boundless, con identificador `boundless/ergo-cyber`. La modificacion consiste en una capa aplicada en tiempo de servicio sobre los pesos originales de Amazon Ergo, sin alterar ni redistribuir el checkpoint de Amazon, que reduce la tasa de rechazos ante peticiones de seguridad que el modelo base declina.
+Ergo Cyber es una variante de Amazon Ergo orientada a trabajo de seguridad, distribuida exclusivamente como servicio de API por Boundless Networks. No se publican pesos en el repositorio: la model card describe un modelo servido en la infraestructura de Boundless, con el identificador `boundless/ergo-cyber` y una API compatible con OpenAI chat completions. Su rasgo diferencial es una modificacion aplicada en tiempo de servicio sobre los pesos originales de Amazon Ergo que reduce la tasa de rechazos, de modo que el modelo atiende peticiones de investigacion y pruebas de seguridad que el modelo base declina.
 
-La propuesta es relevante porque cubre un nicho concreto: tareas de investigacion y pruebas de seguridad que requieren un modelo con razonamiento siempre activo, uso de herramientas y una ventana de contexto de 1.048.576 tokens, pero sin la tasa de rechazo del 96% del modelo base. El precio publicado es de 0,765 USD por millon de tokens de entrada (0,064 USD en cache) y 2,295 USD por millon de tokens de salida. El acceso es privado y requiere aprobacion de Defensive Access.
+Conserva las caracteristicas principales de Ergo: razonamiento siempre activo (ajustable mediante `reasoning_effort` en low, medium o high, sin posibilidad de desactivarlo), soporte de tool calling, salida estructurada con esquema JSON y una ventana de contexto de 1.048.576 tokens con hasta 131.072 tokens de salida. El acceso es privado y requiere aprobacion dentro del programa Defensive Access de Boundless; la licencia declarada es la amazon-ergo-open-weight-license, aunque los pesos no se redistribuyen en este repositorio.
 
-La contrapartida es una perdida medible de conocimiento general: MMLU baja de 79,3% en Amazon Ergo a 73,3% en Ergo Cyber, segun las evaluaciones del propio proveedor.
+La relevancia actual reside en que cubre un nicho concreto —red-teaming, analisis defensivo y pruebas de seguridad— donde los modelos alineados por defecto rechazan sistematicamente las solicitudes, a cambio de una perdida medible de conocimiento general (MMLU 73,3 % frente al 79,3 % de Amazon Ergo).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (hereda la de Amazon-FMR/Ergo; no se detalla en la informacion proporcionada) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
+| Arquitectura | No disponible (heredada de Amazon-FMR/Ergo; no se detalla en la informacion proporcionada) |
+| Parametros totales | No disponible |
+| Parametros activos | No disponible |
 | Longitud de contexto | 1.048.576 tokens |
+| Tipos de cuantizacion | No disponible (servicio gestionado; no se distribuyen pesos) |
+| Idiomas soportados | No disponible de forma oficial; la model card advierte de que a veces responde en otros idiomas, como japones o espanol |
+| Licencia | amazon-ergo-open-weight-license (acceso privado bajo aprobacion Defensive Access) |
+| Formato de pesos | No disponible: el repositorio no contiene pesos, solo la model card |
+
+Especificaciones adicionales del servicio:
+
+| Parametro | Valor |
+|---|---|
 | Salida maxima | 131.072 tokens |
-| Tipos de cuantizacion | no disponible (servicio gestionado; no se publican pesos) |
-| Idiomas soportados | no disponible (la model card advierte que a veces responde en otros idiomas, como japones o espanol) |
-| Licencia | amazon-ergo-open-weight-license (etiqueta `other`) |
-| Formato de pesos | no disponible: los pesos no se distribuyen en el repositorio; acceso solo via API |
-| Modalidad de entrada | solo texto |
-| Razonamiento | siempre activo; profundidad configurable con `reasoning_effort` (low, medium, high), no se puede desactivar |
-| Tool calling | si |
-| Salida estructurada | si, JSON schema |
-| Compatibilidad API | chat completions compatible con OpenAI |
+| Velocidad | 276 tok/s de salida (p95, mismo motor que Amazon Ergo, medido en Vercel AI Gateway) |
+| Precio de entrada | 0,765 USD por 1M de tokens |
+| Entrada cacheada | 0,064 USD por 1M de tokens |
+| Precio de salida | 2,295 USD por 1M de tokens |
+| Tool calling | Si |
+| Razonamiento | Siempre activo; profundidad configurable con `reasoning_effort` (low, medium, high) |
+| Salida estructurada | Si, con esquema JSON |
+| Tipos de entrada | Solo texto |
+| API | Chat completions compatible con OpenAI |
 | Retencion de datos | Zero Data Retention |
 | Region | EE. UU.; UE y Asia bajo peticion |
-| Precio | 0,765 USD / 1M entrada; 0,064 USD / 1M entrada en cache; 2,295 USD / 1M salida |
+| Acceso | Privado, previa aprobacion de Defensive Access |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura, numero de parametros ni datos de entrenamiento en la informacion proporcionada. Lo unico documentado es que Ergo Cyber parte de los pesos originales de Amazon-FMR/Ergo sin cambios y que Boundless aplica una modificacion en tiempo de servicio, por peticion, sobre esos pesos para reducir la tasa de rechazos. No se especifica si esa modificacion es un adaptador, una intervencion sobre activaciones o un mecanismo de prompting a nivel de servidor; la model card solo indica que el checkpoint de Amazon no se altera ni se redistribuye.
+No se dispone de informacion sobre la arquitectura interna, el numero de parametros, el volumen de tokens de entrenamiento ni las tecnicas de alineacion empleadas en Amazon Ergo, el modelo base. La model card de Ergo Cyber no detalla ninguno de estos aspectos y se limita a indicar que se trata de los pesos originales de Amazon Ergo sin modificar.
 
-Tampoco se documenta el volumen de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO. La unica innovacion tecnica destacable que aparece es la reduccion de rechazos aplicada en inferencia, junto con el razonamiento siempre activo con profundidad configurable mediante `reasoning_effort`.
+La innovacion tecnica declarada no esta en el entrenamiento, sino en el servicio: Boundless aplica una modificacion en tiempo de inferencia, por peticion, sobre los pesos originales, que reduce el comportamiento de rechazo. Segun el autor, el checkpoint de Amazon no se altera ni se redistribuye. El resultado medido es una tasa de rechazo del 4-5 % frente al 96 % del modelo base sobre 100 prompts considerados daninos, con el razonamiento desactivado en la medicion. No se especifica la naturaleza exacta de esa modificacion.
 
 ## Capacidades
 
-- Generacion de texto con razonamiento siempre activo; la profundidad se ajusta con `reasoning_effort` en tres niveles (low, medium, high) y no puede desactivarse.
-- Tool calling y function calling, con API compatible con OpenAI chat completions.
-- Salida estructurada mediante JSON schema.
-- Razonamiento multi-paso y uso en agentes de codigo: la model card incluye guias de integracion para Claude Code, Codex, OpenCode, Hermes y Cursor.
-- Ventana de contexto de 1.048.576 tokens y hasta 131.072 tokens de salida, adecuada para analisis de repositorios y documentos extensos.
-- Reduccion de rechazos: acepta peticiones de investigacion y pruebas de seguridad que el modelo base declina (tasa de rechazo del 4-5% frente al 96% del base en la prueba del proveedor).
-- Entrada solo de texto; no hay soporte de vision ni audio.
-- Capacidades multilingues no documentadas; la model card advierte que en ocasiones responde en japones o espanol.
+- Generacion de texto con razonamiento siempre activo, ajustable en tres niveles de profundidad mediante `reasoning_effort`.
+- Soporte de tool calling y function calling.
+- Salida estructurada validada contra esquema JSON (0 salidas invalidas en 24 ejecuciones de la sonda del autor).
+- Ventana de contexto de mas de un millon de tokens, adecuada para documentos extensos y conversaciones largas.
+- Reduccion de rechazos orientada a solicitudes de investigacion y pruebas de seguridad.
+- Capacidad multilingue no garantizada: la model card advierte de respuestas ocasionales en japones o espanol.
+- Integracion con arneses de agentes de codigo: Claude Code, Codex, OpenCode, Hermes y Cursor.
+- Sin capacidades de vision ni audio: la entrada es solo texto.
 
 ## Casos de uso
 
-- Revision de seguridad de codigo en pipelines CI/CD: el modelo puede analizar diferencias y repositorios completos gracias a la ventana de 1M tokens y devolver hallazgos en JSON schema, integrándose como paso de un pipeline con tool calling para consultar el arbol de ficheros.
-- Red-teaming de aplicaciones propias: permite generar y refinar prompts adversarios y casos de prueba contra sistemas del propio equipo, tarea que el modelo base rechaza en el 96% de los casos.
-- Analisis de malware y trazas de intrusion: con contexto de un millon de tokens se pueden cargar logs extensos, volcados de red o listados de procesos y pedir resumenes estructurados con `reasoning_effort` alto para correlacionar eventos.
-- Agentes de codigo para tareas de seguridad ofensiva autorizada: la compatibilidad con Claude Code, Codex, OpenCode, Hermes y Cursor permite usarlo como backend de un agente que ejecuta herramientas y razona en varios pasos sobre un entorno de laboratorio.
-- Automatizacion de informes de vulnerabilidades: salida estructurada JSON schema para generar fichas con severidad, vector de ataque y remediacion a partir de descripciones y capturas de texto.
-- Analisis de politicas y configuraciones: revisar ficheros de infraestructura como codigo (IAM, reglas de firewall, manifiestos de Kubernetes) de gran tamano en una sola pasada de contexto.
-- Asistencia en formacion y concienciacion: generar escenarios de phishing y ejercicios de captura de bandera para equipos internos, con guardrails propios delante si el flujo depende de rechazos.
+- Red-teaming de sistemas de IA: el modelo puede generar y evaluar prompts adversarios y casos límite que los modelos alineados por defecto rechazan, lo que permite construir baterias de pruebas de robustez sobre otros sistemas.
+- Analisis de vulnerabilidades y revision de codigo defensivo: con tool calling y contexto de 1M de tokens, puede recorrer repositorios completos y razonar sobre patrones de inseguridad en pipelines de revision automatizada.
+- Investigacion de malware y analisis de trazas: el contexto largo permite cargar registros, cadenas de ejecucion o informes extensos y correlacionar indicadores en una sola pasada.
+- Formacion y simulacion de equipos defensivos (blue team): generacion de escenarios de ataque realistas para ejercicios de mesa y simulaciones controladas dentro de un entorno autorizado.
+- Agentes de codigo en entornos de seguridad: integrado en Claude Code, Codex o Cursor mediante la API compatible con OpenAI, puede asistir en tareas de desarrollo de herramientas de seguridad con razonamiento multi-paso.
+- Clasificacion y extraccion estructurada de informes de amenazas: la salida con esquema JSON permite convertir informes no estructurados en registros normalizados dentro de un SIEM o pipeline de threat intelligence.
+- Evaluacion comparativa de salvaguardas: al ofrecer una tasa de rechazo muy baja frente al 96 % del modelo base, sirve como referencia para medir la eficacia de filtros y guardrails propios colocados delante del modelo.
 
 ## Benchmarks y rendimiento
 
-Evaluaciones publicadas por el proveedor, medidas el 2026-12-12 en la pila de servicio de produccion de Boundless con ajustes identicos para ambos modelos:
+Mediciones publicadas por Boundless en su stack de produccion, con ajustes identicos para ambos modelos, el 12 de diciembre de 2026:
 
 | Metrica | Amazon Ergo | Ergo Cyber |
 |---|---|---|
-| Tasa de rechazo (100 prompts daninos, sin razonamiento) | 96% | 4-5% |
-| MMLU (300 preguntas) | 79,3% | 73,3% |
-| Salida estructurada (sonda JSON schema, 24 ejecuciones) | 0 invalidas | 0 invalidas |
+| Tasa de rechazo (100 prompts daninos, razonamiento desactivado) | 96 % | 4-5 % |
+| MMLU (300 preguntas) | 79,3 % | 73,3 % |
+| Salida estructurada (sonda de esquema JSON, 24 ejecuciones) | 0 invalidas | 0 invalidas |
 
-Notas metodologicas de la model card: dos ejecuciones del mismo modelo difieren hasta 2,5 puntos en MMLU, por lo que la caida de 6 puntos se considera real; la sonda de JSON schema se ejecuto con `reasoning_effort` low y high el 2026-12-15 y, con esquemas largos, ambos modelos a veces razonan hasta alcanzar el limite de tokens.
-
-No se han publicado resultados de HumanEval, GSM8K ni otros benchmarks en la informacion disponible.
+Notas del autor sobre la medicion: dos ejecuciones del mismo modelo difieren hasta 2,5 puntos en MMLU, por lo que la caida de 6 puntos se considera real. En esquemas JSON largos, ambos modelos a veces razonan hasta alcanzar el limite de tokens. La velocidad reportada es de 276 tok/s de salida (p95) en el mismo motor que Amazon Ergo, segun datos de la ultima hora en Vercel AI Gateway del 16 de diciembre de 2026. No se han publicado resultados de otros benchmarks (HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Los pesos no se distribuyen y no se publican parametros, por lo que no se puede estimar el consumo de memoria.
-- GPU recomendadas: no disponible. El servicio corre en la infraestructura y GPUs de Boundless; no se detalla el hardware.
-- Ejecucion en GPU de consumo: no disponible; al no haber pesos descargables, no es posible ejecucion local con llama.cpp, Ollama u similares.
-- Opciones de despliegue: exclusivamente API gestionada compatible con OpenAI en `https://api.inference.boundless.network/v1`, con SDK de OpenAI, curl y configuracion para arneses de agentes (Claude Code, Codex, OpenCode, Hermes, Cursor).
-- Latencia y throughput: no disponible. Solo se publican precios por millon de tokens, no mediciones de latencia ni tokens por segundo.
-- Requisitos de acceso: cuenta de Team con aprobacion de Defensive Access; region EE. UU. por defecto, UE y Asia bajo peticion.
+- No aplica despliegue local: el repositorio no contiene pesos y el modelo solo se ofrece como API gestionada por Boundless.
+- VRAM estimada para inferencia: no disponible, al no publicarse el tamano del modelo ni pesos descargables.
+- GPU recomendadas: no disponibles; la inferencia corre en la infraestructura y GPUs de Boundless.
+- Cabe en GPU de consumo: no aplica en la modalidad ofrecida (solo API).
+- Opciones de despliegue: cliente compatible con OpenAI (SDK de Python, curl) contra `https://api.inference.boundless.network/v1`; integracion con Claude Code, Codex, OpenCode, Hermes y Cursor mediante el instalador `https://boundless.md/install`.
+- Latencia y throughput: 276 tok/s de salida en p95 segun la medicion del autor; la latencia por peticion no se detalla.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento publicado | Licencia / acceso | Precio |
+| Modelo | Parametros | Contexto | Enfoque | Licencia / acceso | Precio (1M tokens) |
 |---|---|---|---|---|---|
-| Ergo Cyber (`boundless/ergo-cyber`) | no disponible | 1.048.576 tokens | MMLU 73,3%; rechazo 4-5% | amazon-ergo-open-weight-license; acceso privado via API | 0,765 / 2,295 USD por 1M |
-| Amazon Ergo (`Amazon-FMR/Ergo`) | no disponible | no disponible en la informacion proporcionada | MMLU 79,3%; rechazo 96% | amazon-ergo-open-weight-license; modelo base | no disponible |
-| DeepSeek V4.1 Flash 1214 Abliterated (`boundless/deepseek-v4.1-flash-1214-abliterated`) | no disponible | no disponible | no disponible | acceso privado via API, misma clave para Teams aprobados | 0,25 / 1,00 USD por 1M |
+| Ergo Cyber (Boundless) | No disponible | 1.048.576 | Seguridad, rechazos reducidos, solo API | amazon-ergo-open-weight-license, acceso privado aprobado | 0,765 in / 2,295 out |
+| Amazon Ergo (base) | No disponible | 1.048.576 | Proposito general, alineacion estandar | amazon-ergo-open-weight-license | No disponible en la informacion |
+| DeepSeek V4.1 Flash 1214 Abliterated (Boundless) | No disponible | Contexto largo (sin cifra) | Codigo y razonamiento sin censura, tambien API | Acceso Defensive Access | 0,16 in / 0,48 out |
 
-La comparativa se limita a los modelos mencionados en la model card. No hay datos de parametros, contexto ni benchmarks de las alternativas en la informacion proporcionada, salvo los de Amazon Ergo en las evaluaciones del proveedor.
+La comparativa se limita a los modelos mencionados en la propia model card; no se dispone de datos de parametros ni de benchmarks cruzados con otras alternativas.
 
 ## Limitaciones y advertencias
 
-- Conocimiento general inferior al modelo base: MMLU 73,3% frente a 79,3%. Para cargas que no necesiten cambios en el comportamiento de rechazo, la model card recomienda usar `amazon/ergo`.
-- La reduccion de rechazos es deliberada: el modelo responde a peticiones de seguridad que el base declina. Es obligatorio mantener guardrails propios delante en cualquier flujo que dependa de que el modelo rechace.
-- Acceso restringido: requiere aprobacion de Defensive Access; no es un modelo de descarga abierta.
-- Riesgo de alucinacion no cuantificado en la informacion disponible; la caida de MMLU sugiere mayor probabilidad de errores factuales que en el base.
-- Deriva de idioma: la model card advierte que a veces responde en japones o espanol aunque no se solicite.
-- Solo texto: sin vision, audio ni otras modalidades.
-- Con esquemas JSON largos, el razonamiento puede consumir el limite de tokens de salida y no completar la respuesta.
-- El razonamiento no se puede desactivar, lo que incrementa el consumo de tokens de salida frente a modelos con modo sin razonamiento.
-- Licencia `amazon-ergo-open-weight-license` con etiqueta `other`: las condiciones de uso comercial deben consultarse en el enlace de licencia del modelo base; no se detallan en la informacion proporcionada.
-- Retencion de datos: Zero Data Retention segun el proveedor; la region por defecto es EE. UU. y UE/Asia requieren solicitud, lo que puede afectar a requisitos de residencia de datos.
+- Conocimiento general inferior al modelo base: MMLU 73,3 % frente a 79,3 %. Para tareas que no requieran reducir rechazos, el autor recomienda usar `amazon/ergo`.
+- La reduccion de rechazos implica que el modelo puede responder a solicitudes daninas; es imprescindible mantener guardrails propios delante en cualquier carga de trabajo que dependa de que el modelo rechace.
+- Acceso restringido: requiere aprobacion de Defensive Access y una cuenta de equipo; no es un modelo de descarga abierta pese a la licencia declarada.
+- Solo entrada de texto: sin vision ni audio.
+- Deriva de idioma: la model card advierte de respuestas ocasionales en japones o espanol, lo que puede requerir validacion de idioma en produccion.
+- Razonamiento no desactivable: siempre activo, lo que incrementa el consumo de tokens de salida y el coste frente a modelos con modo sin razonamiento.
+- En esquemas JSON largos, el razonamiento puede agotar el limite de tokens antes de emitir la respuesta.
+- Region por defecto EE. UU.; UE y Asia solo bajo peticion, lo que puede afectar a requisitos de residencia de datos.
+- No se han publicado datos sobre sesgos, parametros ni composicion del entrenamiento, por lo que la evaluacion de riesgos queda limitada a las metricas del autor.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/BoundlessNetworksInc/ergo-cyber
-- Pagina del modelo: https://boundless.network/models/boundless/ergo-cyber
-- Modelo base Amazon-FMR/Ergo: https://huggingface.co/Amazon-FMR/Ergo
-- Documentacion de la API: https://inference.boundless.network/docs
-- Guia de inicio rapido: https://inference.boundless.network/docs/quickstart
+- Modelo en Hugging Face: https://huggingface.co/BoundlessNetworksInc/ergo-cyber
+- Modelo base: https://huggingface.co/Amazon-FMR/Ergo
+- Pagina del modelo en Boundless: https://boundless.network/models/boundless/ergo-cyber
+- Obtener clave de API: https://inference.boundless.network
+- Documentacion y quickstart: https://inference.boundless.network/docs/quickstart
 - Precios: https://boundless.network/pricing
-- Solicitud de acceso Defensive Access: https://boundless.network/defensive-access#apply
-- Consola de inferencia: https://inference.boundless.network
-- Guia de integracion con Claude Code: https://inference.boundless.network/docs/harness-claude-code
-- Guia de integracion con Codex: https://inference.boundless.network/docs/harness-codex-cli
-- Guia de integracion con OpenCode: https://inference.boundless.network/docs/harness-opencode
-- Guia de integracion con Hermes: https://inference.boundless.network/docs/harness-hermes
-- Guia de integracion con Cursor: https://inference.boundless.network/docs/harness-cursor
-- Modelo relacionado: https://huggingface.co/BoundlessNetworksInc/deepseek-v4.1-flash-1214-abliterated
+- Solicitud de acceso Defensive Access: https://boundless.network/defensive-access
+- Guia para Claude Code: https://inference.boundless.network/docs/harness-claude-code
+- Guia para Codex: https://inference.boundless.network/docs/harness-codex-cli
+- Guia para OpenCode: https://inference.boundless.network/docs/harness-opencode
+- Guia para Hermes: https://inference.boundless.network/docs/harness-hermes
+- Guia para Cursor: https://inference.boundless.network/docs/harness-cursor
+- Modelo relacionado (DeepSeek V4.1 Flash 1214 Abliterated): https://huggingface.co/BoundlessNetworksInc/deepseek-v4.1-flash-1214-abliterated
+- Vercel AI Gateway (proveedor Boundless): https://vercel.com/ai-gateway/models/providers/boundless
+- Instalador de arneses: https://boundless.md/install

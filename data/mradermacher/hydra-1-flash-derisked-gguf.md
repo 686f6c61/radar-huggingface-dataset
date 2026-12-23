@@ -2,50 +2,54 @@
 
 ## Resumen
 
-HYDRA-1-FLASH-DERISKED-GGUF es la version cuantizada en formato GGUF del modelo HYDRA-1-FLASH-DERISKED, publicado por Blackfrost-Research y convertida por mradermacher. Se trata de un modelo de pesos abiertos con arquitectura MoE (Mixture of Experts) orientada a razonamiento, ambito legal y ciberseguridad, segun las etiquetas declaradas en la model card del repositorio.
+HYDRA-1-FLASH-DERISKED-GGUF es la version cuantizada en formato GGUF del modelo HYDRA-1-FLASH-DERISKED, desarrollado por Blackfrost-Research y convertida por el usuario mradermacher. Se trata de un modelo de lenguaje de arquitectura MoE (Mixture of Experts) orientado a razonamiento, con etiquetas que indican especializacion en ambito legal y ciberseguridad, y que incorpora tecnicas experimentales de "soft-derisking" y eliminacion de sesgos. El modelo base esta publicado bajo licencia MIT.
 
-El modelo destaca por su caracter experimental: incorpora tecnicas descritas como "soft-derisking" y eliminacion de sesgos ("bias-removal"), con pesos "baked" (fusionados) y una cuantizacion base en FP8 antes de la conversion a GGUF. La licencia MIT permite uso comercial y modificacion sin restricciones significativas.
+La relevancia de esta ficha radica en que ofrece cuantizaciones GGUF listas para usar en entornos de inferencia local (llama.cpp, Ollama y similares), con un rango de cuantizaciones que va desde Q2_K (118 GB) hasta Q5_K_S, lo que permite desplegar el modelo en hardware de gama alta o en configuraciones multi-GPU. El repositorio tiene un tamano total de 2183,6 GB, lo que refleja la magnitud del modelo subyacente.
 
-La relevancia de esta ficha radica en que el repositorio ofrece un amplio abanico de cuantizaciones GGUF (desde Q2_K hasta Q8_0, ademas de IQ4_XS y ficheros mmproj multimodales), lo que facilita el despliegue en entornos con recursos limitados mediante llama.cpp u Ollama, aunque el tamano total del repositorio (2183,6 GB) indica un modelo de gran escala.
+No obstante, la informacion disponible es limitada: la model card del cuantizador es escueta y no detalla parametros, contexto ni datos de entrenamiento del modelo base. Esta ficha recoge unicamente los datos verificables y marca explicitamente como "no disponible" aquellos que no se han publicado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (Mixture of Experts), segun etiquetas del repositorio |
+| Arquitectura | MoE (Mixture of Experts), segun etiquetas del modelo; detalles no disponibles |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (segun lista de quants del README) |
-| Idiomas soportados | ingles (en) |
+| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 (lista de quants declarada en la model card) |
+| Idiomas soportados | en (ingles) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (con ficheros mmproj para multimodal) |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers/HF |
+| Tamano del repo | 2183,6 GB |
+| Modelo base | Blackfrost-Research/HYDRA-1-FLASH-DERISKED |
+| Cuantizador | mradermacher |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo emplea una arquitectura MoE (Mixture of Experts) con pesos base cuantizados en FP8 antes de la conversion a GGUF. Las etiquetas del repositorio mencionan caracteristicas como "glm5_next", "hydra", "soft-derisking", "bias-removal", "baked-weights" y "dwm", lo que sugiere que el modelo deriva de una familia GLM y ha sido sometido a procesos de ajuste orientados a reducir sesgos y riesgos.
+El modelo base se etiqueta como MoE (Mixture of Experts) y se asocia a la familia "glm5_next", lo que sugiere una arquitectura de tipo transformer con mezcla de expertos. Las etiquetas tambien indican el uso de FP8 en el modelo original, razonamiento (reasoning), "soft-derisking", eliminacion de sesgos (bias-removal), pesos "baked" (baked-weights) y capacidades de ciberseguridad. Se trata, por tanto, de un modelo experimental con modificaciones sobre el modelo base orientadas a reducir riesgos y sesgos.
 
-No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detalla si existe decodificacion especulativa u otras innovaciones tecnicas especificas. La model card del repositorio cuantizado no incluye informacion adicional sobre el proceso de entrenamiento del modelo base.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se detallan innovaciones tecnicas concretas como decodificacion especulativa o atencion lineal. La model card del cuantizador no incluye estos datos y el modelo base no ha sido descrito en la informacion proporcionada.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento, segun las etiquetas "reasoning" del repositorio.
-- Capacidades orientadas al ambito legal ("legal") y ciberseguridad ("cybersecurity").
-- Soporte multimodal: el repositorio incluye ficheros mmproj (Q8_0 y f16) que actuan como suplemento multimodal, lo que indica capacidad de procesamiento de imagenes o entrada multimodal.
-- Modo de razonamiento con etiquetas think, segun la etiqueta "reasoning" y la naturaleza del modelo.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas al ingles segun el campo "language: en".
+- Generacion de texto y razonamiento, segun las etiquetas "reasoning" y "glm5_next".
+- Capacidades multimodales: el repositorio incluye ficheros mmproj (mmproj-Q8_0 y mmproj-f16), lo que indica soporte de entrada multimodal (probablemente vision) en el modelo base.
+- Especializacion en ambito legal ("legal") y ciberseguridad ("cybersecurity").
+- Modo de razonamiento ("reasoning"); no se especifica si emplea etiquetas think.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: limitadas al ingles ("en").
+- Tecnicas experimentales de reduccion de sesgo y "soft-derisking".
 
 ## Casos de uso
 
-- Analisis de documentacion legal: el modelo esta etiquetado como "legal" y puede emplearse para resumir contratos, extraer clausulas o responder consultas sobre normativa, aprovechando su modo de razonamiento para justificar conclusiones.
-- Asistencia en ciberseguridad: con la etiqueta "cybersecurity", puede utilizarse para analizar informes de vulnerabilidades, explicar CVEs o generar recomendaciones de mitigacion en entornos controlados.
-- Razonamiento multi-paso en tareas tecnicas: su naturaleza MoE y las etiquetas "reasoning" lo hacen adecuado para descomponer problemas complejos en pasos intermedios, aunque no se confirma soporte explicito de agentes.
-- Procesamiento multimodal: los ficheros mmproj permiten integrar entrada de imagenes, util para extraer informacion de capturas, diagramas o documentos escaneados en flujos de analisis.
-- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K (118 GB) y Q3_K_S (139,5 GB) permiten ejecutar el modelo en infraestructura con VRAM reducida respecto a la version f16, aunque siguen siendo tamanos elevados.
-- Investigacion sobre eliminacion de sesgos: el modelo incorpora "bias-removal" y "soft-derisking", lo que lo convierte en un caso de estudio para evaluar tecnicas de mitigacion de sesgos en modelos MoE de gran escala.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece multiples niveles de cuantizacion (Q2 a Q8), util para estudiar el impacto de la cuantizacion en calidad y rendimiento en tareas de razonamiento.
+- Analisis de documentacion legal: el modelo esta etiquetado como "legal" y puede emplearse para resumir contratos, extraer clausulas o responder consultas sobre textos normativos en ingles, aprovechando su modo de razonamiento para justificar conclusiones.
+- Asistencia en ciberseguridad: con la etiqueta "cybersecurity", puede apoyar tareas de triaje de alertas, analisis de informes de vulnerabilidades o generacion de explicaciones tecnicas sobre incidentes, siempre con supervision humana.
+- Razonamiento experimental en investigacion: al tratarse de un modelo con "soft-derisking" y eliminacion de sesgos, es adecuado para estudios comparativos sobre comportamiento de modelos MoE y efectos de las tecnicas de desriesgo.
+- Inferencia local con llama.cpp u Ollama: las cuantizaciones GGUF (desde Q2_K hasta Q5_K_S) permiten desplegar el modelo en estaciones de trabajo con multiples GPU, integrandolo en pipelines locales sin dependencia de API externa.
+- Evaluacion de cuantizaciones: el repositorio ofrece un abanico amplio de quants (Q2_K a Q5_K_S, IQ4_XS, mmproj), util para medir el impacto de la cuantizacion en calidad y latencia antes de elegir una version para produccion.
+- Procesamiento multimodal en ingles: los ficheros mmproj habilitan el uso de imagenes como entrada junto con texto, por ejemplo para extraer informacion de capturas o documentos escaneados en flujos internos.
+- Generacion de codigo y tareas tecnicas: aunque no se detalla soporte de tool calling, el modelo puede emplearse para asistencia de codigo en ingles, con validacion manual de las salidas.
 
 ## Benchmarks y rendimiento
 
@@ -53,30 +57,34 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en los tamanos de los ficheros GGUF, la cuantizacion Q2_K ocupa 118,0 GB, Q4_K_M 193,9 GB y Q8_0 (segun lista de quants) seria aun mayor; se requiere infraestructura de multiples GPU para la mayoria de configuraciones.
-- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de los pesos, se necesitarian configuraciones multi-GPU de gama alta (A100, H100 o similares) para las cuantizaciones superiores.
-- Cabe en GPU consumer: no, dado que incluso la cuantizacion mas pequena (Q2_K, 118,0 GB) excede la VRAM de cualquier GPU consumer individual.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y potencialmente otros runners compatibles con GGUF. El repositorio indica "endpoints_compatible".
+- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el tamano de los ficheros GGUF, la cuantizacion Q2_K ocupa 118 GB, Q3_K_S 139,5 GB, Q3_K_M 153,8 GB, Q3_K_L 167,2 GB, IQ4_XS 172,7 GB, Q4_K_S 182,5 GB, Q4_K_M 193,9 GB y Q5_K_S por encima de 200 GB. El modelo no cabe en una unica GPU consumer.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano de los pesos, se requeririan configuraciones multi-GPU de gama alta (varias A100/H100 o equivalentes) o sistemas con gran cantidad de memoria unificada.
+- Cabe en consumer GPU: no, salvo configuraciones extremas con multiples GPU de gran memoria; no se especifican modelos concretos.
+- Opciones de despliegue: llama.cpp y Ollama (formato GGUF); el modelo base es compatible con transformers. vLLM y TGI no se mencionan en la informacion disponible.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria ni datos de rendimiento que permitan establecer una comparativa rigurosa.
+No se dispone de datos suficientes para comparar este modelo con alternativas concretas (parametros, contexto y benchmarks no publicados). A continuacion se indica la comparativa posible unicamente con los datos disponibles:
+
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| HYDRA-1-FLASH-DERISKED-GGUF | no disponible (MoE) | no disponible | MIT | GGUF | Cuantizaciones de 118 GB a >200 GB; multimodal (mmproj); ingles |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | No se han identificado modelos equivalentes en la informacion proporcionada |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: las etiquetas "experimental" y "soft-derisking" indican que no es un modelo de produccion consolidado.
-- Idioma: solo se declara soporte de ingles ("en"), por lo que el rendimiento en castellano u otros idiomas no esta garantizado.
-- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; como modelo de razonamiento sin benchmarks publicos, el riesgo de alucinacion es desconocido.
-- Sesgos: aunque el modelo declara "bias-removal", no se documenta la metodologia ni la eficacia de dicha eliminacion.
-- Restricciones de licencia: licencia MIT, que permite uso comercial, modificacion y redistribucion con atribucion; no obstante, al ser un modelo derivado de un base model, conviene verificar las condiciones del modelo original Blackfrost-Research/HYDRA-1-FLASH-DERISKED.
-- Requisitos de hardware muy elevados: incluso las cuantizaciones mas agresivas superan los 100 GB, lo que limita su despliegue a infraestructura especializada.
-- Falta de documentacion: no se dispone de informacion sobre contexto maximo, parametros activos, datos de entrenamiento ni benchmarks, lo que dificulta evaluar su idoneidad para casos de uso concretos.
-- Cuantizaciones ponderadas/imatrix no disponibles: el README indica que las cuantizaciones weighted/imatrix no estan disponibles en el momento de la publicacion.
+- Sesgos conocidos: el modelo incorpora tecnicas de "bias-removal" y "soft-derisking", pero no se documenta su eficacia ni los sesgos residuales; al ser experimental, el comportamiento puede ser impredecible.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fiabilidad; en tareas legales y de ciberseguridad, el riesgo de alucinacion es especialmente critico y requiere verificacion humana.
+- Limitaciones de contexto o idioma: solo se declara soporte de ingles ("en"); la longitud de contexto no esta disponible.
+- Restricciones de licencia: licencia MIT, que permite uso comercial con atribucion; no obstante, el modelo base y las tecnicas de desriesgo son experimentales y no se detallan condiciones adicionales.
+- Caveats para produccion: el modelo es experimental ("experimental"), con etiquetas de "open-weights" y "baked-weights"; el tamano del repositorio (2183,6 GB) y de las cuantizaciones (desde 118 GB) exige infraestructura muy costosa; las cuantizaciones Q3_K_M se marcan como "lower quality"; no hay benchmarks publicados que respalden su rendimiento en produccion.
+- El recuento de parametros no esta verificado y no debe inferirse el tamano de pesos ni la VRAM a partir de el.
 
 ## Enlaces
 
-- Repositorio Hugging Face (GGUF): https://huggingface.co/mradermacher/HYDRA-1-FLASH-DERISKED-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/HYDRA-1-FLASH-DERISKED-GGUF
 - Modelo base: https://huggingface.co/Blackfrost-Research/HYDRA-1-FLASH-DERISKED
-- Pagina de descarga de cuantizaciones: https://hf.tst.eu/model#HYDRA-1-FLASH-DERISKED-GGUF
-- README de referencia para uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones weighted/imatrix: https://huggingface.co/mradermacher/HYDRA-1-FLASH-DERISKED-i1-GGUF
+- Pagina de descarga del cuantizador: https://hf.tst.eu/model#HYDRA-1-FLASH-DERISKED-GGUF
+- Referencia de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -2,89 +2,101 @@
 
 ## Resumen
 
-Whisper-Large-v3-Turbo-GGUF es una cuantización en formato GGUF del modelo de reconocimiento automático del habla openai/whisper-large-v3-turbo, publicada por ArifiLabs. Se trata de la variante "turbo" de Whisper Large v3, en la que OpenAI podó el decodificador a 4 capas, reduciendo los parámetros a aproximadamente 809 millones manteniendo cobertura multilingüe de 99 idiomas.
+Whisper Large-v3-Turbo (GGUF) es una cuantizacion en formato GGUF del modelo de reconocimiento automatico del habla openai/whisper-large-v3-turbo, publicada por ArifiLabs. Se trata de la variante "turbo" de Whisper Large v3, en la que OpenAI reduce el decodificador a 4 capas, manteniendo cobertura multilingue de 99 idiomas con 808.903.808 parametros totales. El resultado es un modelo de transcripcion mas ligero y rapido que la version completa, pensado para entornos donde el coste de inferencia importa.
 
-El artefacto concreto que distribuye ArifiLabs es un único fichero GGUF nativo en cuantización Q5_0 de 581,8 MiB, pensado para integrarse en el runtime C++20 llama-voice.cpp mediante la opción `--lazy-whisper-stt`. La propuesta de valor es doble: por un lado, ofrece una alternativa ligera y sin dependencias de Python para transcripción multilingüe; por otro, permite cargar el modelo bajo demanda (0 MiB de VRAM en reposo) para usarlo como respaldo de 99 idiomas cuando el STT principal no cubre el idioma solicitado.
+La version de ArifiLabs se distribuye como un unico archivo GGUF `Q5_0` de 581,8 MiB, integrado en el runtime nativo en C++20 `llama-voice.cpp` (v0.7.3) bajo la opcion `--lazy-whisper-stt`. La propuesta diferencial es que el modelo permanece cargado de forma perezosa: consume 0 MiB de VRAM en reposo y solo se carga cuando llega una peticion en un idioma fuera de los 14 cubiertos por el modelo principal Cohere Transcribe 2.0 Nano, que actua como STT primario.
 
-Es relevante ahora porque reduce el coste de despliegue de un ASR multilingüe de calidad a un fichero de menos de 600 MB ejecutable en CPU o GPU modesta, con licencia MIT heredada del modelo base y un runtime abierto para integración en servidores locales.
+Es relevante para desarrolladores que despliegan ASR en local o en servidores con GPUs compartidas: permite anadir cobertura de 99 idiomas con un coste de VRAM ausente hasta que se necesita, sin depender de Python ni de la libreria de OpenAI. El repo ocupa 0,6 GB y usa licencia MIT, heredada del modelo original.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder-decoder (Whisper), decodificador podado a 4 capas en la variante turbo |
-| Parametros totales | 808.903.808 (metadatos del Hub) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible en la información proporcionada (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | Q5_0 (único fichero publicado, 581,8 MiB) |
-| Idiomas soportados | 99 idiomas (según la model card del autor, heredado de Whisper Large v3 Turbo) |
-| Licencia | MIT (pesos upstream); runtime y conversores bajo MITNC-1.0 |
-| Formato de pesos | GGUF (nativo para llama-voice.cpp) |
+| Arquitectura | Transformer encoder-decoder (Whisper), decodificador reducido a 4 capas (variante turbo) |
+| Parametros totales | 808.903.808 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible en la informacion proporcionada (Whisper procesa ventanas de audio de 30 s) |
+| Tipos de cuantizacion | Q5_0 (unico archivo publicado, 581,8 MiB) |
+| Idiomas soportados | 99 idiomas (segun la model card); lista concreta no disponible |
+| Licencia | MIT (pesos); runtime y scripts de conversion MITNC-1.0 |
+| Formato de pesos | GGUF (`whisper-large-v3-turbo-q5_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es openai/whisper-large-v3-turbo, un sistema de reconocimiento automático del habla de tipo encoder-decoder basado en transformer. La variante turbo reduce el decodificador de 32 a 4 capas respecto a Whisper Large v3, lo que rebaja el total de parámetros a unos 809 millones y acelera la inferencia a costa de una pequeña pérdida de precisión en tareas de transcripción y traducción. El codificador mantiene la capacidad de procesar ventanas de audio de 30 segundos y el modelo conserva la cobertura multilingüe de 99 idiomas del original.
+Whisper Large-v3-Turbo deriva de Whisper Large v3, un transformer encoder-decoder para reconocimiento automatico del habla. La variante turbo reduce el decodificador de 32 capas a 4, lo que disminuye el numero de parametros hasta 808.903.808 y acelera la decodificacion manteniendo el encoder intacto. El modelo procesa audio en ventanas de 30 segundos y genera transcripciones con marcas de tiempo.
 
-ArifiLabs no ha reentrenado el modelo: ha realizado una conversión a GGUF y una cuantización Q5_0 del checkpoint original. No se dispone de información sobre el dataset de entrenamiento, el número de tokens de audio vistos ni sobre si hubo ajuste fino con RLHF o DPO, ya que esos detalles pertenecen al modelo upstream y no se detallan en la información proporcionada. La innovación destacable de este repositorio es de ingeniería de despliegue: el GGUF está preparado para cargarse de forma perezosa (`--lazy-whisper-stt`) en llama-voice-server, de modo que no ocupa VRAM hasta que llega una petición en un idioma no cubierto por el STT principal.
+Este repositorio no entrena un modelo nuevo: es una conversion y cuantizacion a GGUF Q5_0 del checkpoint original de OpenAI. La model card no detalla el dataset de entrenamiento, el numero de tokens de audio/horas procesadas, ni si hubo etapas de ajuste (RLHF, DPO u otras). Tampoco especifica los detalles de la cuantizacion Q5_0 mas alla del tamano final del archivo y de que se uso una cache KV en F16 en las pruebas de referencia.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) multilingüe en 99 idiomas.
-- Transcripción de audio en ventanas de 30 segundos, con la precisión característica de Whisper Large v3 Turbo.
-- Traducción de audio a inglés (capacidad heredada de Whisper, aunque la model card no la detalla explícitamente).
-- Carga perezosa bajo demanda en llama-voice-server: 0 MiB de VRAM en reposo y auto-carga solo cuando se solicita un idioma fuera de los 14 cubiertos por Cohere Transcribe 2.0 Nano.
-- Ejecución sin Python mediante llama-voice-cli y llama-voice-server (runtime C++20/ggml).
-- Integración como fallback de 99 idiomas junto a un STT primario de menor latencia.
-- No se documentan capacidades de tool calling, agentes, visión, audio de salida ni modo de razonamiento, por tratarse de un modelo exclusivamente ASR.
+- Reconocimiento automatico del habla (ASR) multilingue en 99 idiomas.
+- Transcripcion de audio con marcas de tiempo (funcion estandar de la familia Whisper).
+- Integracion como fallback perezoso en `llama-voice-server` mediante `--lazy-whisper-stt`, con carga bajo demanda y 0 MiB de VRAM en reposo.
+- Ejecucion sin Python mediante el CLI `llama-voice-cli` y el runtime C++20 `llama-voice.cpp`.
+- Cobertura de idiomas complementaria al modelo primario Cohere Transcribe 2.0 Nano (14 idiomas).
+- No dispone de capacidades de vision, generacion de texto libre, tool calling ni agentes; su tarea es exclusivamente STT.
+- No se documenta modo "thinking" ni etiquetas think en la model card.
 
 ## Casos de uso
 
-- Transcripción multilingüe en servidores locales: desplegar llama-voice-server con este GGUF como STT principal cuando se necesita cubrir 99 idiomas sin depender de servicios en la nube, aprovechando que el fichero pesa menos de 600 MB y corre en CPU o GPU modesta.
-- Respaldo de idiomas en pipelines de voz: usar Cohere Transcribe 2.0 Nano para los 14 idiomas principales (hasta 10 veces menor latencia en comandos cortos) y este Whisper como fallback automático cuando llega audio en un idioma no cubierto, gracias a `--lazy-whisper-stt`.
-- Subtitulado y transcripción de reuniones: procesar grabaciones de audio en varios idiomas con un único modelo de 809 M de parámetros, sin necesidad de instalar PyTorch ni dependencias Python en el servidor.
-- Atención al cliente por voz en entornos air-gapped: integrar el runtime C++20 en un servidor sin acceso a Internet para transcribir llamadas en idiomas minoritarios, manteniendo los datos de audio dentro de la infraestructura propia.
-- Archivado y búsqueda de audio histórico: transcribir grandes volúmenes de grabaciones en distintos idiomas con un modelo pequeño y de licencia MIT, habilitando indexación textual posterior.
-- Prototipado de asistentes de voz: usar llama-voice-cli para descargar y probar el modelo en dos comandos, evaluando la calidad de transcripción antes de comprometerse con un despliegue mayor.
-- Cumplimiento y auditoría de contenido: transcribir audio sospechoso en idiomas poco comunes para revisión humana, aprovechando la cobertura de 99 idiomas y la posibilidad de ejecución local sin envío de datos a terceros.
+- **Transcripcion multilingue en servidores con GPU compartida:** el modelo se mantiene descargado y se carga solo cuando una peticion solicita un idioma fuera de los 14 del STT primario, evitando ocupar VRAM en reposo.
+- **Atencion al cliente por voz en varios idiomas:** como fallback de un pipeline STT principal, cubre llamadas en idiomas minoritarios sin desplegar un segundo runtime pesado.
+- **Subtitulado y transcripcion de contenido en local:** el archivo GGUF de 581,8 MiB cabe en discos y VRAM modestos y permite transcribir audio sin enviar datos a servicios en la nube.
+- **Integracion en aplicaciones C++ sin dependencias de Python:** el runtime `llama-voice.cpp` en C++20 permite incrustar el modelo en binarios nativos, util en entornos embebidos o de escritorio.
+- **Pipelines de voz con dos niveles de servicio:** Cohere Nano atiende comandos cortos e idiomas mayoritarios con menor latencia; Whisper Turbo se activa para el resto, manteniendo cobertura total.
+- **Transcripcion de reuniones y notas de voz con marcas de tiempo:** el formato de salida de Whisper permite anadir timestamps para segmentar el audio.
+- **Evaluacion y benchmarking de STT:** la model card enlaza un comparador de audio en vivo frente a 25 modelos de la coleccion, util para medir calidad y latencia antes de adoptar el modelo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+| Metrica | Resultado reportado | Contexto |
+|---|---|---|
+| Velocidad (audio corto, 3,18 s) | 4,0x RT via HTTP | En `llama-voice.cpp v0.7.3` |
+| Velocidad (audio largo) | 30x a 45x RT | En `llama-voice.cpp v0.7.3` |
+| WER | 0,0% | Prueba verificada por el autor; dataset no especificado |
+| Tamano del archivo | 581,8 MiB (Q5_0, cache KV F16) | Archivo publicado |
+| Latencia en idiomas del primario | Hasta 10x menor con Cohere Nano | Segun la model card, para comandos cortos |
+
+Los datos provienen de la model card; no se publican resultados comparativos con MMLU, HumanEval o GSM8K, ya que no son aplicables a un modelo ASR. No se especifica el conjunto de evaluacion del WER ni las condiciones de hardware exactas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el fichero Q5_0 ocupa 581,8 MiB en disco; con la carga perezosa de llama-voice-server el consumo en reposo es de 0 MiB de VRAM y se carga solo bajo demanda. El consumo en carga activa no se detalla en la información proporcionada, pero por tamaño del modelo (809 M de parámetros en Q5_0) es previsible que quepa holgadamente en cualquier GPU consumer.
-- GPU recomendadas: no se especifican en la información proporcionada. Por tamaño, cualquier GPU con al menos 1-2 GB de VRAM libre debería ser suficiente; el runtime también soporta ejecución en CPU vía ggml.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier RTX o GPU integrada con suficiente memoria libre, aunque no se dan cifras oficiales.
-- Opciones de despliegue: llama-voice.cpp (llama-voice-cli y llama-voice-server), con la opción `--lazy-whisper-stt` para carga perezosa. No se mencionan vLLM, llama.cpp estándar, Ollama ni TGI en la información disponible.
-- Latencia y throughput estimados: no disponibles. La model card indica que Cohere Transcribe 2.0 Nano ofrece hasta 10 veces menor latencia en comandos cortos, lo que sitúa a este Whisper como opción de respaldo más lenta pero con mayor cobertura de idiomas.
+- VRAM en reposo: 0 MiB cuando se usa `--lazy-whisper-stt` (el modelo no se carga hasta que se solicita).
+- VRAM en uso: no disponible de forma explicita; el archivo Q5_0 pesa 581,8 MiB y la cache KV se usa en F16, por lo que el consumo sera del orden de menos de 1 GB mas el overhead de la cache.
+- GPU recomendadas: no disponibles en la informacion proporcionada. El modelo es lo bastante pequeno para ejecutarse en GPU consumer, aunque la model card no lista modelos concretos.
+- Cabe en GPU consumer: si, por tamano de pesos; no se indican modelos verificados.
+- Despliegue: `llama-voice-server` y `llama-voice-cli` (runtime `llama-voice.cpp` v0.7.3). Se documenta uso en GGUF y no se menciona compatibilidad explicita con vLLM, Ollama, llama.cpp estandar o TGI.
+- Throughput/latencia: 4,0x RT en audio corto de 3,18 s via HTTP y 30x a 45x RT en audio largo, medido en `llama-voice.cpp v0.7.3`.
+- Hardware de referencia: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / audio | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|---|
-| Whisper-Large-v3-Turbo-GGUF (este) | 808,9 M | Ventana de 30 s (Whisper) | 99 | MIT (pesos) / MITNC-1.0 (runtime) | GGUF Q5_0 | Carga perezosa, 581,8 MiB |
-| openai/whisper-large-v3-turbo | 809 M | Ventana de 30 s | 99 | MIT | Safetensors (PyTorch) | Modelo upstream, requiere Python/PyTorch |
-| Cohere Transcribe 2.0 Nano GGUF | No disponible | No disponible | 14 | No disponible | GGUF Q5_0 | Hasta 10x menor latencia en comandos cortos, según la model card |
-| Whisper Large v3 (sin turbo) | No disponible en la información | Ventana de 30 s | 99 | MIT | Safetensors / GGUF | Decodificador de 32 capas, mayor precisión y mayor coste |
+| Modelo | Parametros | Formato | Idiomas | Licencia | Uso previsto |
+|---|---|---|---|---|---|
+| Whisper Large-v3-Turbo GGUF (ArifiLabs) | 808.903.808 | GGUF Q5_0 | 99 | MIT | Fallback lazy en llama-voice.cpp |
+| openai/whisper-large-v3-turbo | 808.903.808 | Safetensors (original) | 99 | MIT | Modelo base sin cuantizar |
+| Cohere Transcribe 2.0 Nano GGUF | no disponible | GGUF Q5_0 | 14 | no disponible | STT primario de baja latencia |
+
+La unica alternativa comparable documentada en la propia ficha es Cohere Transcribe 2.0 Nano, disenado como STT primario para 14 idiomas con hasta 10x menor latencia en comandos cortos. No se dispone de datos de contexto ni de benchmarks comparativos de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La cuantización Q5_0 introduce una pérdida de precisión respecto al checkpoint original en safetensors; no se han publicado métricas de degradación (WER) en la información disponible.
-- La variante turbo reduce el decodificador a 4 capas, lo que ya supone una pérdida de precisión frente a Whisper Large v3 completo, especialmente en traducción y audio difícil.
-- El modelo está pensado como fallback de idiomas, no como STT principal: la propia model card reconoce mayor latencia que Cohere Transcribe 2.0 Nano en comandos cortos.
-- Riesgo de alucinación inherente a Whisper en audio con ruido, silencios largos o idiomas poco representados; no se documentan mitigaciones específicas en este repositorio.
-- La licencia de los pesos es MIT, pero el runtime, los conversores y la documentación de ArifiLabs se distribuyen bajo MITNC-1.0 (MIT + cláusula anti-Claude). Equipos con escáneres de cumplimiento que marquen `LicenseRef-MITNC-1.0` deben contactar con el autor para confirmación por escrito.
-- No se proporcionan datos sobre sesgos por idioma, acento o género en la información disponible.
-- El repositorio tiene muy poca tracción (432 descargas, 0 likes) y fue creado en diciembre de 2026; no hay evidencia de mantenimiento continuado ni de comunidad que reporte problemas.
-- La longitud de contexto no está documentada explícitamente; se asume la ventana de 30 segundos propia de Whisper, sin confirmación en la model card.
+- Es un modelo exclusivamente ASR: no genera texto libre, no hace tool calling ni razonamiento general.
+- El WER del 0,0% reportado corresponde a una prueba verificada por el autor sin dataset publico; no debe tomarse como cifra general.
+- La cuantizacion Q5_0 puede degradar ligeramente la precision frente al checkpoint original en F16/BF16; no se aportan datos de esa comparacion.
+- El repositorio solo publica un archivo Q5_0; no hay disponibles variantes Q4, Q8 ni F16 para ajustar calidad frente a tamano.
+- La licencia de los pesos es MIT, pero el runtime y los scripts de conversion usan MITNC-1.0; conviene revisar esa licencia antes de uso comercial del runtime.
+- El despliegue documentado depende del runtime `llama-voice.cpp`; el autor no garantiza compatibilidad con otros motores GGUF.
+- La lista exacta de los 99 idiomas y el contexto de audio maximo no se detallan en la informacion proporcionada.
+- Como cualquier modelo Whisper, puede alucinar texto en silencios o audio ruidoso y verse afectado por sesgos de transcripcion; no se documentan analisis especificos.
+- La model card no indica hardware de referencia para las cifras de velocidad; los 30x-45x RT pueden variar segun GPU y carga.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ArifiLabs/Whisper-Large-v3-Turbo-GGUF
-- Modelo base upstream: https://huggingface.co/openai/whisper-large-v3-turbo
-- Runtime llama-voice.cpp: https://github.com/ArifiLabs/llama-voice.cpp
-- Implementación Whisper STT en el runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/src/models/whisper_stt.cpp
-- Licencia del runtime: https://github.com/ArifiLabs/llama-voice.cpp/blob/main/LICENSE
-- Colección Local Voice AI (GGUF): https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
+- Hugging Face: https://huggingface.co/ArifiLabs/Whisper-Large-v3-Turbo-GGUF
+- Modelo original: https://huggingface.co/openai/whisper-large-v3-turbo
+- Runtime llama-voice.cpp v0.7.3: https://github.com/ArifiLabs/llama-voice.cpp/releases/tag/v0.7.3
+- Comparador de audio en vivo: https://arifilabs.com/llama-voice-cpp/benchmarks.html
+- Space de demostracion: https://huggingface.co/spaces/ArifiLabs/llama-voice-showcase
+- Coleccion de 26 GGUFs de voz: https://huggingface.co/collections/ArifiLabs/local-voice-ai-gguf-6b1a2267c1ca6f3c94fb4723
 - Product hub: https://arifilabs.com/llama-voice-cpp/

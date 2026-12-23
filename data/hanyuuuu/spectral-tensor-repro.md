@@ -2,84 +2,83 @@
 
 ## Resumen
 
-Spectral-tensor-repro es un repositorio de pesos reproducibles publicado por el usuario Hanyuuuu en Hugging Face, asociado a la reproduccion del articulo de Liu et al. titulado *Spectral Tensor Layers for Communication-Free Distributed Deep Learning*. No se trata de un modelo generativo ni de un modelo de lenguaje: es una coleccion de `state_dict` en fp16 (semilla 0) de redes MLP, CNN y AlexNet entrenadas sobre MNIST, CIFAR-10 e ImageNet-100 para validar experimentalmente una tecnica de entrenamiento distribuido basada en capas tensoriales espectrales.
+`Hanyuuuu/spectral-tensor-repro` es un repositorio de pesos publicados en Hugging Face que reproduce los resultados del articulo de Liu et al., "Spectral Tensor Layers for Communication-Free Distributed Deep Learning". No es un modelo de lenguaje ni un modelo generativo: es un conjunto de `state_dict` de PyTorch para tareas de clasificacion de imagenes (MNIST, CIFAR-10 e ImageNet-100) que sirven como material de reproduccion experimental de una tecnica de aprendizaje distribuido.
 
-El interes del artefacto es metodologico: permite a investigadores cargar los pesos exactos de la reproduccion y contrastar las cifras del informe original sin necesidad de reentrenar. La propuesta subyacente divide la red en bandas de la transformada discreta del coseno (DCT) y entrena una red independiente por banda (`b0`-`b3`), de modo que los nodos de un cluster no necesitan intercambiar gradientes durante el entrenamiento.
+El repositorio incluye dos familias de pesos. Por un lado, modelos MLP y CNN entrenados sobre MNIST y CIFAR-10 con distintas variantes: un modelo convencional (`full`) y variantes espectrales (`spectral` con bandas DCT b0-b3) donde se entrena una red independiente por cada banda de frecuencia de la transformada discreta del coseno. Por otro, pesos de AlexNet entrenados 60 epocas sobre ImageNet-100 con tres configuraciones: `full` (convencional), `spectral4` (una red por banda DCT) y `polyphase4` (control con la misma particion de datos pero sin DCT).
 
-El repositorio ocupa 0,8 GB y esta etiquetado como `image-classification`, `distributed-learning` y `reproduction`, con licencia MIT. No hay informacion sobre idiomas, contexto ni arquitectura transformer: es un artefacto de vision por computador con fines de verificacion cientifica.
+Su relevancia es acotada: no es un modelo desplegable en produccion, sino un artefacto de investigacion reproducible. El valor esta en permitir a otros grupos verificar los resultados del articulo sin reentrenar desde cero, con pesos en fp16, semilla 0 y codigo asociado en un repositorio de GitHub. El tamano del repositorio (1,6 GB) corresponde a la suma de todos los checkpoints.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP, CNN y AlexNet (redes convolucionales y densas clasicas, no transformer) |
-| Parametros totales | no disponible (depende de cada `state_dict`; AlexNet ronda los 60 M en su variante estandar) |
+| Arquitectura | MLP, CNN y AlexNet (clasificacion de imagenes); no es un transformer |
+| Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, sin contexto textual) |
+| Longitud de contexto | no aplica (modelo de vision, no de lenguaje) |
 | Tipos de cuantizacion | no disponible; los pesos se distribuyen en fp16 |
-| Idiomas soportados | no disponible (no es un modelo linguistico) |
+| Idiomas soportados | no aplica (clasificacion de imagenes) |
 | Licencia | MIT |
-| Formato de pesos | `state_dict` de PyTorch en fp16 (`.pt`), no safetensors ni GGUF |
+| Formato de pesos | `state_dict` de PyTorch en ficheros `.pt` (fp16) |
 
 ## Arquitectura y entrenamiento
 
-Los pesos corresponden a tres familias de arquitecturas: MLP y CNN para MNIST y CIFAR-10 (script `stn_experiments.py`), y AlexNet para ImageNet-100 entrenada durante 60 epocas (script `alexnet_spectral_colab.py --setting 2`). La innovacion no reside en la arquitectura sino en el procedimiento de entrenamiento: cada red se entrena sobre una banda de frecuencia distinta obtenida mediante DCT, de forma que la variante `full` representa el modelo convencional y las variantes `spectral` `b0`-`b3` representan una red por banda.
+Los pesos corresponden a tres arquitecturas de vision clasicas: perceptrones multicapa (MLP) y redes convolucionales (CNN) para MNIST y CIFAR-10, y AlexNet para ImageNet-100. La innovacion metodologica del articulo reproducido, las "spectral tensor layers", consiste en descomponer la senal de entrada o de activacion mediante la transformada discreta del coseno (DCT) en bandas de frecuencia y entrenar una red independiente por banda (`b0` a `b3`), de modo que cada subred procesa solo su banda espectral. La variante `polyphase4` actua como control: aplica la misma particion en cuatro subconjuntos sin usar DCT, para aislar el efecto de la descomposicion frecuencial frente al de la simple division de datos.
 
-El objetivo declarado es la reproduccion de Liu et al., un trabajo sobre aprendizaje profundo distribuido sin comunicacion entre nodos. Los pesos provienen de un reentrenamiento con semilla 0, y el propio autor advierte que las precisiones pueden diferir del informe original en unas decimas de punto porcentual. No se documentan en la model card el numero de tokens (no aplica), la composicion del dataset mas alla de los tres conjuntos citados, ni si hubo ajuste fino con RLHF o DPO (no procede en clasificacion de imagenes).
+Segun la model card, los pesos de AlexNet se entrenaron durante 60 epocas sobre ImageNet-100 con el script `alexnet_spectral_colab.py --setting 2`, y los de MNIST/CIFAR-10 con `stn_experiments.py`. Todos los checkpoints son `state_dict` en fp16 con semilla 0. Los pesos `polyphase4` provienen de la ejecucion recogida en el informe, mientras que el resto procede de un reentrenamiento con semilla 0, por lo que sus precisiones pueden diferir del informe en unas decimas de punto porcentual. No se detallan en la informacion disponible el numero de tokens (no aplica), la composicion exacta de los datasets ni si hubo tecnicas de regularizacion o ajuste fino adicionales.
 
 ## Capacidades
 
-- Clasificacion de imagenes en MNIST (digitos manuscritos, 10 clases).
-- Clasificacion de imagenes en CIFAR-10 (10 clases, 32x32 px).
-- Clasificacion de imagenes en ImageNet-100 (subconjunto de 100 clases de ImageNet) con AlexNet.
-- Reproduccion experimental de resultados cientificos: carga directa de `state_dict` para verificar cifras del articulo original.
-- Entrenamiento distribuido sin comunicacion: las variantes `spectral` permiten estudiar el paradigma de una red por banda DCT.
-- No soporta generacion de texto, razonamiento, codigo, tool calling, agentes ni capacidades multilingues.
+- Clasificacion de imagenes en MNIST (digitos manuscritos, 10 clases), CIFAR-10 (10 clases) e ImageNet-100 (100 clases).
+- Reproduccion experimental de un metodo de aprendizaje distribuido sin comunicacion entre nodos, mediante redes separadas por banda espectral.
+- Carga directa de pesos con `torch.load` y `model.load_state_dict`, convirtiendo fp16 a fp32 en el momento de la carga.
+- Comparacion controlada entre modelo convencional (`full`), variante espectral (`spectral`/`spectral4`) y control (`polyphase4`).
+- No soporta generacion de texto, razonamiento, codigo, vision general, tool calling, agentes ni capacidades multilingues.
 
 ## Casos de uso
 
-- Verificacion de resultados cientificos: cargar `alexnet/spectral4_b0.pt` y evaluar sobre ImageNet-100 para contrastar la precision reportada por Liu et al. con la de la reproduccion, aislando diferencias atribuibles a la semilla.
-- Investigacion en entrenamiento distribuido: usar las variantes `spectral` `b0`-`b3` como linea base para medir el ahorro de comunicacion frente a un entrenamiento con sincronizacion de gradientes convencional.
-- Docencia en vision por computador: los pesos de MLP y CNN sobre MNIST permiten ilustrar el efecto de descomponer una red por bandas de frecuencia sin requerir GPU de gama alta.
-- Reproducibilidad de articulos: el repositorio fija semilla 0 y fp16, lo que facilita comparaciones binarias entre ejecuciones y auditorias de resultados.
-- Punto de partida para extensiones: reutilizar los `state_dict` como inicializacion en experimentos con otras arquitecturas o datasets manteniendo el esquema de bandas DCT.
-- Analisis de robustez por banda: evaluar por separado el rendimiento de cada red `b0`-`b3` para estudiar que frecuencias concentran la informacion discriminativa en cada dataset.
+- Reproduccion academica del articulo de Liu et al.: cargar los `state_dict` publicados y evaluar las precisiones sobre MNIST, CIFAR-10 e ImageNet-100 para verificar los numeros del informe sin reentrenar.
+- Estudio de descomposicion espectral en redes neuronales: comparar `spectral4` frente a `polyphase4` y `full` en AlexNet/ImageNet-100 para medir cuanto de la mejora atribuible a la DCT es realmente efecto de la particion de datos.
+- Aprendizaje distribuido sin comunicacion: usar los pesos como punto de partida para experimentos donde cada nodo entrena una banda de frecuencia y no se sincronizan gradientes entre nodos.
+- Docencia en vision por computador: emplear los checkpoints de MNIST y CIFAR-10 como ejemplo practico de MLP/CNN con particion espectral, con ficheros pequenos y carga sencilla en PyTorch.
+- Linea base para experimentos de eficiencia: medir coste de entrenamiento y precision de una red por banda frente a una red unica en AlexNet/ImageNet-100.
+- Validacion de pipelines de carga de checkpoints: probar scripts de evaluacion que cargan `state_dict` fp16 y los convierten a fp32 antes de la inferencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo indica que las precisiones de esta reproduccion pueden diferir del informe original en unas decimas de punto porcentual, sin aportar cifras concretas.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card menciona que las precisiones de los pesos reentrenados con semilla 0 pueden diferir del informe en unas decimas de punto porcentual, pero no incluye cifras concretas de accuracy para MNIST, CIFAR-10 ni ImageNet-100.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; para AlexNet en fp16 sobre ImageNet-100 se puede inferir un consumo moderado (por debajo de 1 GB de pesos), aunque la cifra exacta no se documenta.
-- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el autor menciona un script de Colab (`alexnet_spectral_colab.py`), lo que sugiere que el entrenamiento cabe en GPUs de consumo tipo T4.
-- Cabe en GPU de consumo: si, previsiblemente en GTX 1060, RTX 2060, RTX 3060 y superiores, dado el tamano de los modelos.
-- Opciones de despliegue: PyTorch nativo mediante `torch.load` y `load_state_dict`; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio completo ocupa 1,6 GB en fp16, pero el peso de cada checkpoint individual (MLP, CNN o AlexNet) es muy inferior.
+- GPU recomendadas: no disponible; AlexNet sobre ImageNet-100 es ligero y cabe en cualquier GPU consumer moderna (RTX 3060 o superior) con holgura.
+- Cabe en GPU consumer: si, para los checkpoints de MNIST, CIFAR-10 y AlexNet/ImageNet-100, dado el tamano reducido de las arquitecturas.
+- Opciones de despliegue: carga directa con PyTorch (`torch.load` + `load_state_dict`); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+| Modelo | Categoria | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Hanyuuuu/spectral-tensor-repro | no disponible | no aplica | Clasificacion de imagenes (MNIST, CIFAR-10, ImageNet-100) | MIT | Hugging Face |
-| Pesos oficiales de Liu et al. | no disponible | no aplica | Clasificacion de imagenes | no disponible | no disponible en la informacion proporcionada |
-| AlexNet original (torchvision) | ~60 M | no aplica | Clasificacion ImageNet-1k | BSD-3 | torchvision |
-| ResNet-18 (torchvision) | ~11,7 M | no aplica | Clasificacion ImageNet-1k | BSD-3 | torchvision |
+| Hanyuuuu/spectral-tensor-repro | Pesos de reproduccion (MLP/CNN/AlexNet) | no disponible | no aplica | MIT | Hugging Face, 0 descargas |
+| Pesos originales del articulo de Liu et al. | Pesos de reproduccion | no disponible | no aplica | no disponible | no disponible |
+| Modelos AlexNet estandar (torchvision) | Clasificacion ImageNet | ~61 M | no aplica | BSD-3-Clause | torchvision |
+| Modelos CNN para CIFAR-10/MNIST (referencia) | Clasificacion de imagenes | no disponible | no aplica | variable | repositorios publicos |
 
-La comparacion con los pesos oficiales del articulo no es posible con los datos disponibles; frente a las implementaciones de referencia de torchvision, este repositorio se distingue por su proposito de reproduccion cientifica y por el esquema de bandas DCT, no por su rendimiento en clasificacion.
+La comparativa es limitada porque este repositorio no es un modelo de proposito general, sino un artefacto de reproduccion con variantes metodologicas concretas (`full`, `spectral`, `polyphase4`) que no tienen equivalente directo en los modelos estandar de torchvision.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de proposito general: solo clasifica imagenes de los tres datasets citados y no admite entradas fuera de ese dominio.
-- Las precisiones pueden desviarse unas decimas de punto porcentual respecto al informe original por la semilla 0 y el reentrenamiento.
-- El repositorio tiene 0 descargas y 0 likes, y fue creado en diciembre de 2026; no hay evidencia de validacion independiente por terceros.
-- No se documentan sesgos, pero los datasets (MNIST, CIFAR-10, ImageNet-100) arrastran los sesgos habituales de sus fuentes.
-- Riesgo de alucinacion no aplica; el riesgo real es de sobreinterpretacion de los resultados de reproduccion.
-- La licencia MIT permite uso comercial, pero el valor practico del artefacto es de investigacion, no de producto.
-- El formato `.pt` en fp16 exige PyTorch y conversion a `float()` al cargar, segun el ejemplo de la model card; no hay pesos en safetensors ni GGUF.
+- No es un modelo de lenguaje ni generativo: no debe evaluarse ni usarse como tal.
+- Los pesos `full`, `spectral` y `spectral4` provienen de un reentrenamiento con semilla 0 distinto del informe, por lo que sus metricas pueden variar en decimas de punto porcentual respecto a las cifras publicadas.
+- Solo se distribuyen pesos (`state_dict`), no codigo de entrenamiento ni de evaluacion; el codigo esta en un repositorio de GitHub externo y su disponibilidad y mantenimiento no estan garantizados.
+- No se especifican hiperparametros de entrenamiento, composicion exacta de los datasets ni detalles del preprocesado en la informacion disponible.
+- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+- Licencia MIT: permite uso comercial y modificacion, pero sin garantia alguna; al ser pesos de investigacion, no hay soporte ni mantenimiento.
+- Riesgo de alucinacion: no aplica (no es un modelo generativo); el riesgo relevante es de sobreajuste o de resultados no reproducibles si el codigo asociado cambia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Hanyuuuu/spectral-tensor-repro
-- Codigo y informe de la reproduccion: https://github.com/JuanerW/spectral-tensor-repro
-- Articulo de referencia: Liu et al., *Spectral Tensor Layers for Communication-Free Distributed Deep Learning* (sin URL directa en la informacion proporcionada)
+- Codigo y informe: https://github.com/JuanerW/spectral-tensor-repro
+- Articulo de referencia: Liu et al., "Spectral Tensor Layers for Communication-Free Distributed Deep Learning" (no se proporciona URL directa en la informacion disponible)

@@ -5,7 +5,7 @@
   "author": "robertwt7",
   "url": "https://huggingface.co/robertwt7/bg-remover-models",
   "created_at": "2025-11-23T00:12:40.000Z",
-  "updated_at": "2026-12-10T11:49:37.000Z",
+  "updated_at": "2026-12-22T11:41:39.000Z",
   "license": "per-file-licences",
   "license_family": "unknown",
   "pipeline_tag": "image-segmentation",
@@ -21,6 +21,7 @@
     "super-resolution",
     "image-segmentation",
     "arxiv:2501.06230",
+    "arxiv:2606.13108",
     "license:other",
     "region:us"
   ],
@@ -29,8 +30,8 @@
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 4686394647,
-  "storage_human": "4.7 GB",
+  "storage_bytes": 5082581317,
+  "storage_human": "5.1 GB",
   "context_length": null,
   "base_model": null,
   "formats": [

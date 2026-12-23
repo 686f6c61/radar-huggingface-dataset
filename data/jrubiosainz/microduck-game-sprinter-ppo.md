@@ -2,94 +2,95 @@
 
 ## Resumen
 
-`microduck-game-sprinter-ppo` es una política de control para el robot cuadrúpedo Microduck de Pollen Robotics, publicada por el usuario `jrubiosainz` como participante en la prueba de Sprint de 2 m de la Microduck Arena. Se trata de un fine-tune de la política de referencia `pollen-robotics/microduck-sprint-2m-reference` (revisión `3e59e802`), entrenada adicionalmente con PPO (Proximal Policy Optimization) en CPU dentro del propio simulador de la Arena (MuJoCo 3.10.0, runner versión 4), sin GPU ni datos nuevos.
+`microduck-game-sprinter-ppo` es una política de control para el robot simulado Microduck, desarrollada por el usuario `jrubiosainz` como participación en la prueba de Sprint de 2 m de la Microduck Arena de Pollen Robotics. Se trata de un ajuste fino (fine-tune) de la política de referencia `pollen-robotics/microduck-sprint-2m-reference` mediante aprendizaje por refuerzo con PPO, entrenada íntegramente en CPU dentro del simulador de la propia Arena (MuJoCo 3.10.0, runner versión 4).
 
-La red conserva la arquitectura de la referencia: un perceptrón multicapa de 61 entradas, capas ocultas de 512, 256 y 128 neuronas con activación ELU, y 14 salidas de acción, ejecutándose a 50 Hz. El resultado es una política que completa el sprint de 2 m en 1,452 s de media sobre las semillas oficiales (1-5), con 200/200 finalizaciones y 0 caídas en las semillas 1-200.
+El modelo resuelve una tarea concreta de locomoción: recorrer un circuito de 2 m con cambios de rasante (llano, subida, llano, subida y llano) en el menor tiempo posible. La red mantiene la arquitectura de la referencia, un perceptrón multicapa de 61 entradas a 14 salidas con capas ocultas de 512, 256 y 128 neuronas y activación ELU, con el normalizador de entradas congelado.
 
-Su relevancia es acotada pero clara: es un ejemplo reproducible de entrenamiento por refuerzo de bajo coste (solo CPU) sobre un entorno de simulación robótica abierto, útil como referencia metodológica y como participante de benchmark. No es un modelo de lenguaje ni un modelo de propósito general: es una política de control que ignora por completo la velocidad comandada y solo debe ejecutarse en simulación.
+Su relevancia es acotada pero clara: demuestra que es posible obtener una política competitiva (1,092 s de media en las semillas oficiales, 200/200 finalizaciones sin caídas en las semillas 1-200) sin GPU, sin datos nuevos y sin cómputo de pago, únicamente con PPO sobre el simulador. La política ignora por completo la velocidad comandada y está pensada exclusivamente para simulación.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MLP (61 → 512 → 256 → 128 → 14, activación ELU), política de control robótico |
-| Parametros totales | no disponible (el repo ocupa 0.0 GB; el modelo base se denomina "2m reference", sin desglose de parámetros publicado) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (entrada fija de 61 observaciones por paso, 50 Hz) |
-| Tipos de cuantizacion | no disponible (exportado en ONNX en precisión original) |
-| Idiomas soportados | no aplica (modelo de robótica, no lingüístico) |
-| Licencia | no disponible (el repo base de Pollen Robotics no declara licencia propia) |
-| Formato de pesos | ONNX (`policy.onnx`) + `manifest.json` (schema 2 del manifiesto de políticas microduck) |
+| Arquitectura | MLP (perceptrón multicapa) 61 → 512 → 256 → 128 → 14 con activación ELU |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (política de control, observación de 61 dimensiones por paso a 50 Hz) |
+| Tipos de cuantizacion | no disponible (pesos exportados en ONNX, precisión no especificada) |
+| Idiomas soportados | no disponible (no es un modelo de lenguaje) |
+| Licencia | no disponible (el repositorio base tampoco declara licencia propia) |
+| Formato de pesos | ONNX (`policy.onnx`) y manifiesto JSON (`manifest.json`, esquema 2 de microduck policy manifest) |
 
 ## Arquitectura y entrenamiento
 
-La política es un MLP de cuatro capas (61 entradas, 512, 256, 128 ocultas y 14 salidas) con activación ELU, heredado de la referencia de Pollen Robotics. Mantiene congelado el normalizador de entradas de la referencia (integrado en el grafo ONNX, de modo que la entrada `obs` `[1, 61]` son observaciones en bruto) y produce `actions` `[1, 14]` a 50 Hz. Además, escribe un comando interno fijo (velocidad frontal 0,55 m/s, velocidad lateral nula, yaw rate, cabeza y cuerpo a cero) en los 13 slots de comando de la observación dentro del grafo, por lo que el twist comandado externamente se ignora.
+La política es un MLP de cuatro capas con dimensiones 61 → 512 → 256 → 128 → 14 y activación ELU, la misma forma que la referencia de Pollen Robotics (revisión `3e59e802`, `policy.onnx` con sha256 `adbc1594ccfc…`). El normalizador de entradas se mantiene congelado y está integrado en el grafo ONNX, de modo que la entrada son observaciones en bruto de 61 dimensiones y la salida son 14 acciones a 50 Hz. Un comando interno fijo (velocidad hacia delante de 0,55 m/s, velocidad lateral, velocidad angular de guiñada, cabeza y cuerpo a cero) se escribe en los 13 slots de comando de la observación dentro del propio grafo, por lo que la velocidad comandada externamente se ignora.
 
-El entrenamiento consistió en 2250 iteraciones de PPO sobre el circuito de sprint de 2 m, con 192 copias paralelas del entorno en las iteraciones 0-474 y 96 a partir de la 475 (el run se reanudó desde su checkpoint de la iteración 475 con menos workers), 64 pasos de control por iteración y la perturbación de inicio propia de la Arena. La función de recompensa premia el progreso frontal mientras corre el reloj de carrera y aplica penalizaciones pequeñas por velocidad lateral, yaw rate, deriva hacia las paredes y caída. El checkpoint seleccionado fue `it02250`, de la ejecución r1, validado primero en las semillas oficiales 1-5 y en 20 semillas reservadas (1001-1020) sin caídas.
+El entrenamiento se realizó con PPO en CPU dentro del runner y la física de la Arena (MuJoCo 3.10.0, runner versión 4), sobre una cadena de fases: 375 iteraciones PPO sobre sprint-2m (run r1), 3075 iteraciones sobre hill-climb-1m5 (runs h1, h2 y h4), 350 iteraciones sobre sprint-2m (run s2), 2250 iteraciones sobre hill-climb-1m5 (run h5) y 2025 iteraciones sobre sprint-2m (run s4). En varias fases se reinició el crítico y se entrenó en solitario durante las primeras 15 o 25 iteraciones. La recompensa combina progreso hacia delante mientras corre el reloj de carrera, penalizaciones pequeñas por velocidad lateral, velocidad de guiñada, deriva hacia las paredes y caídas, y en las fases h4, s2, h5 y s4 un bonus único al cruzar la línea equivalente a la recompensa de correr a 1,5 m/s por cada paso restante hasta el horizonte de 2,5 s. Se usaron 96 copias paralelas del circuito en s4 (192 en r1, 144 en h1, 96 en h2, h4, s2 y h5), 64 pasos de control por iteración y la perturbación de inicio propia de la Arena. El checkpoint seleccionado fue `it02025` de la run s4.
 
 ## Capacidades
 
-- Control locomotor de un robot cuadrúpedo simulado (Microduck) en la tarea de sprint de 2 m.
-- Política reactiva a observaciones en bruto de 61 dimensiones, sin normalización externa necesaria.
-- Ejecución determinista a 50 Hz mediante un único archivo ONNX con una entrada y una salida.
-- Tolerancia a ruido gaussiano en observaciones: con σ = 1e-04 y σ = 1e-03 (4 ejecuciones por semilla en semillas 1-5) completa 20/20 en ambos casos, con tiempos entre 1,444 y 1,460 s.
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües: no es un modelo de lenguaje.
-- No responde a comandos de velocidad: ignora el twist comandado y corre siempre hacia adelante a su propio ritmo.
+- Control de locomoción en simulación: recorrido del circuito sprint-2m (llano, subida, llano, subida y llano) con tiempos de 1,08-1,10 s en las semillas oficiales.
+- Política reactiva a 50 Hz con observación de 61 dimensiones y salida de 14 acciones.
+- Robustez a ruido de observación: con ruido gaussiano σ = 1e-04 y σ = 1e-03, 20/20 finalizaciones en ambos casos con rangos de 1,088-1,096 s.
+- No soporta tool calling ni function calling (no es un modelo de lenguaje).
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingües ni de generación de texto.
+- No responde a comandos de velocidad: la velocidad comandada se ignora dentro del grafo.
+- No dispone de modo de pensamiento, visión ni audio.
 
 ## Casos de uso
 
-- Benchmark de referencia en la Microduck Arena: la política puede inscribirse en la prueba de Sprint de 2 m y compararse con otras entradas usando las semillas oficiales 1-5, con un tiempo esperado de 1,452 s y 5/5 finalizaciones.
-- Estudio de robustez numérica en simulación: las filas de ruido de la model card (σ = 1e-04 y 1e-03) permiten evaluar cómo un gait caótico amplifica diferencias de redondeo en coma flotante entre máquinas, útil para diseñar protocolos de reproducibilidad en RL.
-- Línea base para experimentos de PPO en CPU: el run completo (2250 iteraciones, sin GPU ni datos nuevos) sirve como punto de partida documentado para probar cambios de recompensa, número de workers o perturbaciones de inicio en el mismo entorno.
-- Validación de pipelines de publicación de políticas microduck: el repo incluye `manifest.json` schema 2 generado con el código `microduck_rl` de Pollen, por lo que es un ejemplo real de empaquetado y metadatos de procedencia (`microduck_game_*`).
-- Docencia y divulgación de RL aplicado a robótica: el caso ilustra de forma compacta el ciclo completo (política base, fine-tune PPO, selección de checkpoint, evaluación en semillas held-out y análisis de ruido) con coste de cómputo mínimo.
-- Pruebas de integración del runner de la Arena: al ser una política ONNX autocontenida con normalizador integrado, sirve para verificar que un runner (MuJoCo 3.10.0, versión 4) carga correctamente observaciones en bruto y produce acciones a 50 Hz.
+- Evaluación de políticas en la Microduck Arena: la política puede cargarse directamente en el runner de la Arena para la prueba sprint-2m y compararse con otras entradas mediante `arena score --event sprint-2m`, que en este archivo reporta 1,092 s con 5/5 finalizaciones.
+- Estudio de robustez numérica en simulación: las filas de ruido de la model card (σ = 1e-04 y σ = 1e-03, 4 ejecuciones por semilla) sirven como referencia para analizar cómo amplifica el ruido una marcha caótica y para validar reproducibilidad entre máquinas.
+- Referencia de entrenamiento con PPO en CPU: la cadena documentada de runs (r1, h1, h2, h4, s2, h5, s4) y la configuración de recompensa sirven como plantilla reproducible para quien quiera repetir el ajuste fino sin GPU ni datos nuevos.
+- Benchmark de políticas de locomoción en circuitos con rasante: el resultado de 200/200 finalizaciones sin caídas en las semillas 1-200 (p90 1,12 s, peor caso 1,18 s) permite fijar una línea base cuantitativa para comparar políticas entrenadas con otros algoritmos.
+- Integración en pipelines de evaluación automatizada: el formato ONNX con normalizador integrado y el manifiesto en esquema 2 permiten cargar la política desde herramientas compatibles con `microduck_rl` sin pasos de preprocesado adicionales.
+- Docencia y divulgación de RL aplicado a robótica: el caso ilustra de forma concreta cómo una recompensa bien diseñada (progreso, penalizaciones laterales y bonus por cruzar la línea) y un número moderado de iteraciones PPO producen una política competitiva en una tarea de sprint.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card (runner de la Arena; puntuación con no-finalización = 50 s):
+| Evaluación | Resultado | Finalizaciones |
+|---|---|---|
+| Semillas 1-5 (conjunto oficial) | 1,092 s de media (peor 1,10 s) | 5/5 |
+| Semillas 1-200 | 1,094 s de media (p90 1,12 s, peor 1,18 s) | 200/200, 0 caídas |
+| Semillas 1-5 con ruido σ = 1e-04, 4 ejecuciones por semilla | rango 1,088-1,092 s | 20/20 |
+| Semillas 1-5 con ruido σ = 1e-03, 4 ejecuciones por semilla | rango 1,088-1,096 s | 20/20 |
+| Barrido de 21 velocidades comandadas (0,20-1,20 m/s) | 1,08 s en todas las velocidades | 5/5 |
 
-| Ejecución local (runner de la Arena) | Puntuación | Media de finalizadores | Finalizados |
-|---|---|---|---|
-| Semillas 1-5 (conjunto oficial) | 1,452 s | 1,452 s (peor 1,48) | 5/5 |
-| Semillas 1-200 | 1,455 s | 1,455 s (p90 1,48, peor 1,58) | 200/200, 0 caídas |
-| Semillas 1-5 con ruido σ = 1e-04, 4 runs por semilla | 1,444-1,460 s (rango) | no disponible | 20/20 |
-| Semillas 1-5 con ruido σ = 1e-03, 4 runs por semilla | 1,444-1,456 s (rango) | no disponible | 20/20 |
-
-Barrido de `arena score --event sprint-2m`: las 21 velocidades comandadas entre 0,20 y 1,20 m/s dan el mismo tiempo (1,46 s), porque el comando se ignora; el sweep puntúa a 0,20 m/s. Desglose por semilla: seed 1 = 1,46 s, seed 2 = 1,42 s, seed 3 = 1,44 s, seed 4 = 1,46 s, seed 5 = 1,48 s; puntuación 1,452 s, 5/5 finalizados. El autor advierte de que los tiempos locales son indicativos y pueden variar unas centésimas entre máquinas.
+El barrido de velocidades da el mismo tiempo en todos los puntos porque el comando se ignora y el barrido reporta el valor más bajo; la puntuación final se calcula a 0,20 m/s. Los tiempos locales son indicativos: la máquina de la Arena puede diferir en unas centésimas de segundo.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: el entrenamiento se realizó íntegramente en CPU y la política es un MLP de 61 → 512 → 256 → 128 → 14 ejecutado a 50 Hz; la carga computacional de la red es despreciable frente a la simulación física.
-- VRAM estimada: no disponible; al ser un ONNX pequeño, no requiere GPU y puede ejecutarse en CPU.
-- GPU recomendadas: no aplica; no se documenta uso de GPU ni en entrenamiento ni en inferencia.
-- GPU de consumo: irrelevante para la política; el cuello de botella es el simulador MuJoCo 3.10.0 (runner versión 4), no la red.
-- Opciones de despliegue: carga del `policy.onnx` mediante el runner de la Microduck Arena o cualquier runtime ONNX compatible con una entrada `[1, 61]` y una salida `[1, 14]` a 50 Hz; el repo incluye `manifest.json` schema 2 para el flujo de publicación de `microduck_rl`.
-- Latencia y throughput: no se publican cifras de latencia de inferencia; el único dato temporal es el tiempo de carrera en simulación (1,452 s de media en semillas 1-5).
+- VRAM estimada para inferencia: no disponible; el tamaño del repositorio es de 0,0 GB y la política es un MLP pequeño, por lo que la inferencia cabe en CPU sin problema.
+- GPU recomendadas: no se requiere GPU; el entrenamiento se realizó íntegramente en CPU y no se empleó GPU ni cómputo de pago.
+- Cabe en GPU de consumo: sí, aunque no es necesario; el modelo está pensado para ejecutarse en CPU dentro del runner de la Arena.
+- Opciones de despliegue: runner de la Microduck Arena (MuJoCo 3.10.0, runner versión 4), carga directa de `policy.onnx` con el manifiesto `manifest.json` en esquema 2 de microduck policy manifest, y herramientas de `microduck_rl` de Pollen Robotics.
+- Latencia y throughput estimados: no disponible; la política opera a 50 Hz dentro del simulador.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parámetros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Tipo | Parámetros | Contexto / observación | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|---|
-| `jrubiosainz/microduck-game-sprinter-ppo` | Política RL (MLP, ONNX) | no disponible (MLP 61-512-256-128-14) | Entrada fija de 61 observaciones, 50 Hz | 1,452 s en semillas 1-5; 200/200 en semillas 1-200 | no disponible | Hugging Face, 476 descargas |
-| `pollen-robotics/microduck-sprint-2m-reference` | Política de referencia (base del fine-tune) | no disponible | Entrada fija de 61 observaciones, 50 Hz | no disponible en la información proporcionada | no disponible (el repo base no declara licencia) | Hugging Face |
-| Otras entradas de la Microduck Arena | Políticas RL para el mismo entorno | no disponible | no disponible | no disponible | no disponible | Hugging Face Spaces de la Arena |
+| `jrubiosainz/microduck-game-sprinter-ppo` | MLP PPO fine-tune | no disponible | 61 dimensiones, 50 Hz | 1,092 s en semillas 1-5; 200/200 finalizaciones | no disponible | Hugging Face, 661 descargas |
+| `pollen-robotics/microduck-sprint-2m-reference` | MLP referencia | no disponible | 61 dimensiones, 50 Hz | no disponible en la información proporcionada | no disponible | Hugging Face (modelo base) |
+| Otras entradas de la Microduck Arena | políticas de control | no disponible | no disponible | no disponible en la información proporcionada | no disponible | Hugging Face Spaces |
 
-No se dispone de datos de benchmarks de la política de referencia ni de otras entradas de la Arena en la información proporcionada, por lo que la comparación numérica se limita al resultado propio del modelo.
+La comparación directa con la referencia de Pollen no es posible con los datos disponibles: la model card no incluye los tiempos de la política base, solo indica que esta es un fine-tune suyo con la misma forma de red y el normalizador congelado.
 
 ## Limitaciones y advertencias
 
-- No apta para robot real: la política ignora el twist comandado, corre siempre hacia adelante a su propio ritmo, nunca se detiene por sí sola y se entrenó sin randomización sim-to-real. El autor indica explícitamente que no debe cargarse en un Microduck físico.
-- Solo simulación: ha sido ejecutada únicamente en el simulador de la Arena (MuJoCo 3.10.0, runner versión 4).
-- Licencia no disponible: ni este repo ni el modelo base de Pollen Robotics declaran licencia, lo que impide determinar condiciones de uso comercial o redistribución.
-- Sin capacidad de seguimiento de comandos: cualquier velocidad comandada entre 0,20 y 1,20 m/s produce el mismo tiempo de carrera (1,46 s en el sweep), por lo que no sirve para tareas que requieran control de velocidad.
-- Reproducibilidad sensible: el autor señala que un gait caótico amplifica las diferencias de redondeo en coma flotante entre máquinas, con variaciones de unas centésimas de segundo; las filas de ruido gaussiano son un sustituto de ese efecto.
-- Sin datos de sesgo ni de alucinación aplicables (no es un modelo de lenguaje), pero tampoco hay evaluación fuera del circuito de sprint de 2 m ni en otras condiciones de terreno.
-- Metadatos incompletos: no se publican número de parámetros, licencia, idiomas (no aplica) ni resultados de la política base para comparar la mejora del fine-tune.
+- No apta para robot real: la política ignora la velocidad comandada, siempre corre hacia delante a su propio ritmo y nunca se detiene por sí sola; solo se ha ejecutado en simulación y se entrenó sin aleatorización sim-to-real. La model card advierte explícitamente de que no debe cargarse en un Microduck físico.
+- Comportamiento fijo: al ignorar el comando de velocidad, no sirve para tareas que requieran control de velocidad, parada o navegación guiada.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinación: no aplica (no es un modelo de lenguaje).
+- Limitaciones de contexto o idioma: no aplica; la política consume observaciones de 61 dimensiones a 50 Hz.
+- Restricciones de licencia: el repositorio no declara licencia y el repositorio base tampoco declara licencia propia, por lo que el uso comercial queda sin definir.
+- Caveat de producción: los tiempos locales pueden diferir en unas centésimas de segundo respecto a la máquina de la Arena; además, la marcha es caótica y amplifica las diferencias de redondeo en coma flotante entre máquinas, motivo por el que la model card incluye pruebas con ruido de observación.
+- Dependencia del entorno: la política está entrenada para el circuito específico de la prueba sprint-2m (llano, subida, llano, subida y llano) y para la física de MuJoCo 3.10.0 con el runner versión 4.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/jrubiosainz/microduck-game-sprinter-ppo
 - Modelo base: https://huggingface.co/pollen-robotics/microduck-sprint-2m-reference
 - Microduck Arena (Space): https://huggingface.co/spaces/pollen-robotics/microduck-arena
-- Organización Pollen Robotics en Hugging Face: https://huggingface.co/pollen-robotics
+- Pollen Robotics en Hugging Face: https://huggingface.co/pollen-robotics

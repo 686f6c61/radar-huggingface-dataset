@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Amuse-Glummer-30B-v1-heretic-GGUF",
+  "slug": "mradermacher-amuse-glummer-30b-v1-heretic-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Amuse-Glummer-30B-v1-heretic-GGUF",
+  "created_at": "2026-12-23T16:33:06.000Z",
+  "updated_at": "2026-12-23T17:10:04.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "heretic",
+    "uncensored",
+    "decensored",
+    "abliterated",
+    "reproducible",
+    "en",
+    "base_model:coder3101/Amuse-Glummer-30B-v1-heretic",
+    "base_model:quantized:coder3101/Amuse-Glummer-30B-v1-heretic",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 27854794240,
+  "parameters_human": "27.85B",
+  "storage_bytes": 197516635648,
+  "storage_human": "197.5 GB",
+  "context_length": 1048576,
+  "base_model": "coder3101/Amuse-Glummer-30B-v1-heretic",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

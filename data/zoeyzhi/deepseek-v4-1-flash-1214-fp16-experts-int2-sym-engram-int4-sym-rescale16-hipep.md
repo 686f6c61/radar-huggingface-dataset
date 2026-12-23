@@ -2,102 +2,89 @@
 
 ## Resumen
 
-DeepSeek-V4.1-Flash-1214 es un modelo de la familia DeepSeek-V4.1-Flash publicado por DeepSeek-AI, del que aquí se presenta una exportación cuantizada y empaquetada para ONNX Runtime GenAI por el usuario zoeyzhi. La variante concreta combina expertos enrutados en INT2 simétrico con granularidad de grupo 64, proyecciones en INT8 con grupo 32, tablas Engram en INT4 con grupo 32 y escalas en FP16, con el objetivo de reducir el peso del repositorio hasta 274,3 GB y habilitar inferencia en GPUs AMD mediante el proveedor HIP de ONNX Runtime.
+DeepSeek-V4.1-Flash-1214-fp16-experts-int2-sym-engram-int4-sym-rescale16-hipep es una exportación cuantizada en formato ONNX del modelo base deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario zoeyzhi. El paquete está pensado para su uso con onnxruntime-genai (OGA) y emplea una combinación agresiva de cuantizaciones: expertos enrutados en INT2 con grupo de 64, proyecciones en INT8 con grupo de 32 y tablas Engram en INT4 con grupo de 32, manteniendo activaciones, logits y cachés KV en FP16.
 
-El paquete está pensado para despliegue en producción con ONNX Runtime GenAI (`onnxruntime-genai`), con configuración específica para AMDGPU (`profile: hip`) y sin fallback a CPU en la configuración por defecto. Incluye además un pipeline multimodal que reutiliza el tipo `gemma3` de OGA para entrada de imagen, aunque con un procesador propio (`processing_deepseek_v41`). Se distribuye bajo licencia MIT.
+La variante "symmetric" elimina los puntos cero explícitos en los nodos QMoE y GatherBlockQuantized, descomprimiendo los códigos sin signo mediante `(code - 2) * scale` para INT2 y `(code - 8) * scale` para INT4, con escalas FP16 que pueden ser positivas o negativas. La configuración `genai_config.json` selecciona el proveedor AMDGPU (perfil HIP) para las tres sesiones con el fallback a CPU deshabilitado, lo que la orienta a despliegue en hardware AMD con una build compatible de ORT/OGA.
 
-La relevancia de esta ficha radica en que documenta una receta de cuantización agresiva (INT2 en expertos, INT4 en Engram) con detalles técnicos poco habituales, como el escalado residual de 1/16 plegado en los coeficientes HC, el uso de estadísticas FP32 en RMSNorm y la omisión de puntos cero explícitos en los nodos QMoE y GatherBlockQuantized.
+El repositorio ocupa 274,3 GB y combina un pipeline multimodal de tipo `gemma3` con un procesador propio (`processing_deepseek_v41`). Es relevante para desarrolladores que necesiten ejecutar un modelo de la familia DeepSeek V4.1 en entornos ONNX/HIP con requisitos de memoria reducidos gracias a la cuantización de expertos a 2 bits.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE) y tablas Engram; pipeline multimodal tipo `gemma3` en OGA |
+| Arquitectura | Transformer con mezcla de expertos (MoE) y módulo Engram; pipeline multimodal tipo `gemma3` en OGA |
 | Parámetros totales | no disponible |
 | Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | Expertos enrutados INT2 simétrico (grupo 64), proyecciones INT8 (grupo 32), tablas Engram INT4 (grupo 32), escalas FP16, activaciones y KV cache FP16 |
+| Tipos de cuantización | Expertos enrutados INT2 (grupo 64, simétrico), proyecciones INT8 (grupo 32), tablas Engram INT4 (grupo 32, simétrico); activaciones, logits y KV cache en FP16 |
 | Idiomas soportados | no disponible |
 | Licencia | MIT |
-| Formato de pesos | ONNX (onnxruntime-genai), con `genai_config.json` y `quant_recipe.json` |
-| Tamaño del repositorio | 274,3 GB |
-| Modelo base | deepseek-ai/DeepSeek-V4.1-Flash-1214 (commit `1589ebaad349c28fa53ee02584ff0b48c1728522`) |
-| Backend por defecto | AMDGPU (HIP), sin fallback a CPU; referencia CPU en `genai_config.cpu.json` |
-| Fecha de creación | 2026-12-17 |
+| Formato de pesos | ONNX (onnxruntime-genai); repo de 274,3 GB |
 
 ## Arquitectura y entrenamiento
 
-La información disponible corresponde únicamente a la exportación cuantizada, no a la arquitectura completa del modelo base ni a su proceso de entrenamiento. Por los metadatos y la model card se deduce que el modelo base es un transformer con mezcla de expertos (MoE) con expertos enrutados, proyecciones densas y un componente denominado Engram, que actúa como tablas de memoria o embedding consultadas durante la inferencia. El paquete ONNX emplea nodos `QMoE` y `GatherBlockQuantized` para los expertos y las tablas Engram respectivamente.
+El modelo base es DeepSeek-V4.1-Flash-1214, de arquitectura MoE con un componente adicional denominado Engram, según se deduce de la nomenclatura de los tensores cuantizados (expertos enrutados, tablas Engram). La exportación mantiene las activaciones, los logits y las cachés KV en FP16, exige estadísticas FP32 en RMSNorm (`stash_type=1`) y aplica un factor de escala residual de 1/16 plegado en los coeficientes post de HC y aplicado en la entrada del decoder y en la contribución de Engram. El enrutamiento usa log scores con `QMoE.normalize_routing_weights=1` y RoPE con tablas FP16 indexadas por posiciones enteras.
 
-Detalles técnicos destacables de la exportación:
-
-- Los expertos enrutados usan cuantización INT2 simétrica con grupo 64 y sin puntos cero explícitos: los códigos sin signo se desempaquetan como `(code - 2) * scale`.
-- Las tablas Engram usan INT4 simétrico con grupo 32 y sin puntos cero explícitos: `(code - 8) * scale`.
-- Las escalas son FP16 y pueden tener signo positivo o negativo.
-- El enrutamiento usa log scores con `QMoE.normalize_routing_weights=1` y requiere preservar las máscaras `-inf`.
-- La escala residual es 1/16, plegada en los coeficientes HC post y aplicada en la entrada del decodificador y a la contribución de Engram; el llamador no debe aplicar escalado adicional a entradas ni logits.
-- RMSNorm requiere estadísticas en FP32 (`stash_type=1`); el epsilon no debe convertirse a FP16.
-- RoPE usa tablas FP16 indexadas por posiciones enteras.
-- `dspark_main_hidden` es una salida diagnóstica FP16 escalada; para obtener estados ocultos sin escalar hay que ampliar a FP32 y multiplicar por 16. No se incluye modelo draft ni decodificación especulativa.
-- No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si hubo RLHF o DPO.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO. Tampoco se documenta en la model card ninguna innovación de decodificación especulativa: se indica explícitamente que no se incluye modelo draft y que la generación estándar de OGA no consume la salida de diagnóstico `dspark_main_hidden`, que es una salida FP16 escalada y debe ampliarse a FP32 y multiplicarse por 16 para obtener estados ocultos sin escalar.
 
 ## Capacidades
 
-- Generación de texto autoregresiva mediante ONNX Runtime GenAI.
-- Razonamiento aritmético básico y respuesta a preguntas (el smoke test de la model card incluye la pregunta "What is 17 * 23?").
-- Entrada multimodal de imagen: el pipeline OGA usa el tipo `gemma3` y el procesador `processing_deepseek_v41` genera `pixel_values` en FP16; requiere NumPy, Pillow, PyTorch (CPU suficiente) y Transformers.
-- Soporte de chat mediante plantilla de conversación (`apply_chat_template`) con roles y contenido tipado (imagen y texto).
-- Ejecución con proveedor HIP en GPUs AMD y posibilidad de offload de expertos con un build compatible de HIP EP y constantes respaldadas por fichero.
-- Capacidades de tool calling, agentes, modo thinking o audio: no disponibles en la información proporcionada.
+- Generación de texto autoregresiva mediante onnxruntime-genai.
+- Procesamiento multimodal de imágenes: el pipeline usa el tipo `gemma3` y el procesador empaquetado `processing_deepseek_v41` genera `pixel_values` en FP16; requiere NumPy, Pillow, PyTorch (CPU suficiente) y Transformers además de OGA.
+- Razonamiento numérico básico verificable mediante el smoke test incluido (por ejemplo, `17 * 23`).
+- Ejecución con proveedor AMDGPU (perfil HIP) y configuración de referencia en CPU (`genai_config.cpu.json`).
+- Descarga de expertos a memoria con requisitos de build HIP EP compatible y constantes respaldadas por fichero; es necesario comprobar que la caché de expertos está activa en el sistema destino.
+- No se documentan en la información disponible capacidades de tool calling, function calling, agentes, modo thinking ni soporte multilingüe explícito.
 
 ## Casos de uso
 
-- Inferencia multimodal en GPUs AMD: el paquete está configurado por defecto para `profile: hip` y permite desplegar un modelo de visión-lenguaje en hardware AMD sin recompilar el grafo, siempre que el build de ORT/OGA incluya el proveedor HIP.
-- Servicio de preguntas y respuestas sobre imágenes: el pipeline `gemma3` con el procesador propio acepta una o varias imágenes locales y genera descripciones o respuestas condicionadas, útil en aplicaciones de análisis documental o inspección visual.
-- Despliegue con memoria limitada mediante offload de expertos: al ser un MoE cuantizado a INT2 en expertos, el offload con caché de expertos activa permite ejecutar el modelo cuando el conjunto de pesos no cabe completo en VRAM.
-- Evaluación de recetas de cuantización extrema: el paquete incluye `quant_recipe.json` y una variante con puntos cero explícitos, lo que lo hace adecuado para comparar calidad y latencia entre INT2 simétrico y cuantización con zero points en un mismo modelo base.
-- Integración en pipelines ONNX Runtime GenAI existentes: al usar la librería `onnxruntime-genai` y un `genai_config.json` estándar, se puede enchufar en aplicaciones que ya consumen modelos OGA sin cambiar la capa de inferencia.
-- Referencia para validación en CPU: la configuración `genai_config.cpu.json` permite ejecutar pruebas de humo y validar la corrección numérica del grafo antes de pasar a producción en HIP.
-- Diagnóstico de estados ocultos: la salida `dspark_main_hidden` permite inspeccionar representaciones internas (ampliando a FP32 y multiplicando por 16) para depuración o investigación.
+- Inferencia multimodal en hardware AMD: el paquete selecciona el proveedor HIP para las tres sesiones y permite ejecutar un modelo DeepSeek V4.1 con entrada de imagen y texto en GPUs AMD con una build compatible de ORT/OGA, sin fallback a CPU.
+- Despliegue con presupuesto de memoria reducido: la cuantización de expertos a INT2 (grupo 64) y de proyecciones a INT8 (grupo 32) reduce el peso en disco y en memoria respecto a una exportación FP16, adecuada para entornos donde el modelo completo no cabe en VRAM.
+- Validación de pipelines OGA: el smoke test incluido permite comprobar la ruta de texto (`images = []`) y la ruta multimodal con una imagen local, útil en integración continua para verificar que el tokenizador, el procesador y el grafo ONNX funcionan juntos.
+- Servicio de preguntas y respuestas sobre imágenes: con el procesador empaquetado y el tipo `gemma3`, se puede construir un endpoint que reciba una imagen y una pregunta y devuelva una descripción o respuesta textual.
+- Evaluación comparativa de cuantizaciones: el autor recomienda medir por separado la creación de sesión, el prefill y el decode, lo que permite comparar esta variante simétrica frente a la variante con puntos cero explícitos en el mismo hardware.
+- Investigación sobre cuantización extrema en MoE: la combinación INT2/INT8/INT4 con escalas FP16 con signo y factor residual 1/16 es un caso de estudio para analizar el impacto de la cuantización simétrica sin puntos cero en la calidad de salida.
+- Integración en aplicaciones de escritorio o embebidas con ONNX Runtime: al no depender de un framework de servidor, el paquete puede cargarse desde código Python con `onnxruntime_genai` y el procesador local.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de MMLU, HumanEval, GSM8K ni de ningún otro conjunto de evaluación, ni comparaciones cuantitativas con el modelo base sin cuantizar.
 
 ## Requisitos de hardware
 
-- Tamaño del repositorio: 274,3 GB, por lo que el almacenamiento en disco debe superar esa cifra con margen.
-- VRAM estimada para inferencia: no disponible de forma explícita; con 274,3 GB de pesos en disco, la carga completa en VRAM requiere GPUs de gran memoria o bien offload de expertos.
-- GPU recomendadas: no disponibles en la información proporcionada; el backend por defecto es AMDGPU (HIP), por lo que se orienta a GPUs AMD con soporte ROCm/HIP.
-- Compatibilidad con GPU de consumo: no disponible; el tamaño del paquete hace inviable la carga completa en GPUs de consumo sin offload.
-- Opciones de despliegue: ONNX Runtime GenAI (`onnxruntime-genai`) con proveedor HIP; configuración de referencia para CPU en `genai_config.cpu.json`; offload de expertos requiere un build compatible de HIP EP y constantes respaldadas por fichero, verificando que la caché de expertos esté activa.
-- Latencia y throughput: no disponibles; la model card recomienda medir por separado la creación de sesión, el prefill y el decode, y usar el prefill sin chunking por defecto.
-- Dependencias para la ruta multimodal: NumPy, Pillow, PyTorch (CPU suficiente) y Transformers, además de OGA.
+- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 274,3 GB, por lo que el peso en memoria es del orden de cientos de gigabytes salvo que se aplique descarga de expertos a memoria del sistema.
+- GPU recomendadas: el paquete está configurado para AMDGPU con perfil HIP; no se especifican modelos concretos de GPU AMD ni de NVIDIA.
+- Compatibilidad con GPU de consumo: no disponible; el tamaño del repositorio y la configuración HIP sugieren hardware de gama alta o profesional, pero no se confirma en la información proporcionada.
+- Descarga de expertos: requiere una build HIP EP compatible y constantes respaldadas por fichero; es necesario verificar que la caché de expertos está activa en el sistema destino.
+- Opciones de despliegue: onnxruntime-genai (OGA) con proveedor AMDGPU (perfil HIP) y configuración de referencia en CPU mediante `genai_config.cpu.json`; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles; el autor recomienda medir por separado la creación de sesión, el prefill y el decode, y usar el prefill sin chunking por defecto.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría ni datos de rendimiento del modelo base DeepSeek-V4.1-Flash-1214.
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| zoeyzhi/DeepSeek-V4.1-Flash-1214-fp16-experts-int2-sym-engram-int4-sym-rescale16-hipep | no disponible | no disponible | ONNX (OGA) | MIT | Hugging Face, 27 descargas |
+| deepseek-ai/DeepSeek-V4.1-Flash-1214 (modelo base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Variante con puntos cero explícitos del mismo autor | no disponible | no disponible | ONNX (OGA) | MIT | mencionada en la model card |
+
+No se dispone de datos de parámetros, contexto ni rendimiento del modelo base ni de la variante con puntos cero explícitos en la información proporcionada, por lo que la comparación cuantitativa no está disponible.
 
 ## Limitaciones y advertencias
 
-- La model card advierte explícitamente de no mezclar grafos, ficheros de datos ni el procesador con la exportación anterior; todos los ficheros deben mantenerse juntos.
-- El pipeline OGA usa el tipo multimodal `gemma3`, pero no debe usarse un procesador de imagen de Gemma; hay que emplear `processing_deepseek_v41`.
-- El backend por defecto es HIP con fallback a CPU deshabilitado; en entornos sin proveedor HIP la ejecución fallará salvo que se use `genai_config.cpu.json`.
-- El rendimiento y la compatibilidad de HIP EP deben validarse en el sistema objetivo.
-- El offload de expertos exige un build compatible de HIP EP y constantes respaldadas por fichero; si la caché de expertos no está activa, el comportamiento puede degradarse.
-- La cuantización INT2 en expertos y INT4 en Engram es agresiva y puede afectar a la calidad; no se han publicado evaluaciones que cuantifiquen la pérdida.
-- El escalado residual de 1/16 está plegado en el grafo; aplicar escalado adicional a entradas o logits produce resultados incorrectos.
-- RMSNorm debe ejecutarse con estadísticas FP32 (`stash_type=1`); convertir el epsilon a FP16 rompe la corrección numérica.
-- Las máscaras `-inf` del enrutamiento deben preservarse; su eliminación altera la selección de expertos.
-- `dspark_main_hidden` está escalada; consumirla sin ampliar a FP32 y multiplicar por 16 da estados ocultos erróneos.
+- No se deben mezclar grafos, ficheros de datos ni el procesador con la exportación anterior; todos los ficheros del repositorio deben mantenerse juntos.
+- La configuración por defecto usa AMDGPU (perfil HIP) con el fallback a CPU deshabilitado; sin una build de ORT/OGA con ese proveedor la ejecución fallará.
+- El pipeline usa el tipo multimodal `gemma3`, pero no debe utilizarse un procesador de imagen de Gemma; hay que usar el procesador empaquetado `processing_deepseek_v41`.
+- La salida de diagnóstico `dspark_main_hidden` está escalada en FP16; consumirla como estados ocultos sin escalar exige ampliarla a FP32 y multiplicarla por 16.
+- No se debe aplicar un escalado adicional a las entradas ni a los logits: el factor residual 1/16 ya está plegado en el modelo.
+- RMSNorm requiere estadísticas FP32 (`stash_type=1`); no se debe convertir el epsilon a FP16.
+- Las máscaras `-inf` deben preservarse en el enrutamiento.
+- El rendimiento y la compatibilidad del HIP EP deben validarse en el sistema destino; no hay datos publicados de latencia ni throughput.
 - No se incluye modelo draft, por lo que no hay decodificación especulativa disponible en este paquete.
-- Licencia MIT: permite uso comercial, pero se recomienda revisar las condiciones del modelo base DeepSeek-V4.1-Flash-1214, cuyos términos no se detallan en la información disponible.
-- No hay datos sobre sesgos, idiomas soportados ni riesgo de alucinación específicos de esta exportación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de validación.
+- No hay información sobre sesgos, riesgo de alucinación, idiomas soportados ni limitaciones de contexto; la licencia MIT permite uso comercial, pero el modelo base podría tener condiciones adicionales no reflejadas en esta exportación.
+- La cuantización a INT2 en expertos y a INT4 en tablas Engram puede degradar la calidad respecto al modelo base; no se aportan métricas que cuantifiquen esa pérdida.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/zoeyzhi/DeepSeek-V4.1-Flash-1214-fp16-experts-int2-sym-engram-int4-sym-rescale16-hipep
+- Repositorio en Hugging Face: https://huggingface.co/zoeyzhi/DeepSeek-V4.1-Flash-1214-fp16-experts-int2-sym-engram-int4-sym-rescale16-hipep
 - Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
-- Commit del modelo base referenciado: `1589ebaad349c28fa53ee02584ff0b48c1728522`
-- ONNX Runtime GenAI: no se proporciona enlace en la información disponible.
+- DeepSeek-AI: https://huggingface.co/deepseek-ai

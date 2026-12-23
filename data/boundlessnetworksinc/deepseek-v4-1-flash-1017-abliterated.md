@@ -2,107 +2,114 @@
 
 ## Resumen
 
-DeepSeek V4.1 Flash 1017 Abliterated es una variante del modelo DeepSeek V4.1 Flash 1017 a la que se le ha eliminado el comportamiento de rechazo (refusal) mediante una edición dirigida de la dirección de rechazo sobre los pesos originales. Lo publica BoundlessNetworksInc, que lo sirve exclusivamente a través de su API (compatible con OpenAI y Anthropic) sobre su propia infraestructura y GPUs; los pesos no se distribuyen en el repositorio de Hugging Face.
+DeepSeek V4.1 Flash 1017 Abliterated es una variante del modelo DeepSeek V4.1 Flash 1017 de DeepSeek a la que se le ha aplicado una edicion dirigida de la direccion de rechazo (abliteration) para eliminar su comportamiento de negativa. Lo publica BoundlessNetworksInc, que lo sirve exclusivamente mediante su API gestionada en infraestructura propia; este repositorio de Hugging Face no contiene pesos.
 
-El modelo mantiene las capacidades del base: ventana de contexto de 1.048.576 tokens, entrada de texto e imágenes, tool calling, razonamiento con modo thinking activable o desactivable mediante `reasoning_effort` y salida estructurada con JSON schema. Su relevancia radica en que ofrece un modelo sin rechazos para trabajos de seguridad, evaluación de riesgos e investigación, con acceso restringido mediante un proceso de aprobación (Defensive Access) y licencia MIT heredada del modelo base.
+El modelo mantiene una ventana de contexto de 1.048.576 tokens, soporta entrada de texto e imagenes, tool calling, razonamiento con modo thinking configurable mediante `reasoning_effort` y salida estructurada con JSON schema. La API es compatible con los formatos de OpenAI y Anthropic, lo que facilita su integracion en harnesses de agentes de codigo existentes.
 
-No se dispone de información sobre arquitectura interna, número de parámetros ni datos de entrenamiento del modelo base en la documentación proporcionada, por lo que esos campos se marcan como no disponibles.
+Su relevancia es doble: por un lado, ofrece un contexto de un millon de tokens a un precio de 0,168 USD por millon de tokens de entrada y 0,672 USD por millon de salida; por otro, su proposito declarado es el trabajo de seguridad, evaluacion de riesgos e investigacion, con acceso restringido a equipos aprobados tras un proceso de Defensive Access. La licencia declarada es MIT, heredada del modelo base.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | no disponible (derivada de DeepSeek V4.1 Flash 1017; no se detalla en la informacion proporcionada) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | 1.048.576 tokens |
-| Tipos de cuantizacion | no disponible (solo se ofrece via API) |
+| Tipos de cuantizacion | no disponible (servido como API; no se distribuyen pesos) |
 | Idiomas soportados | no disponible |
 | Licencia | MIT (licencia del modelo base) |
-| Formato de pesos | no disponible (los pesos no se distribuyen en el repositorio) |
+| Formato de pesos | no disponible (repositorio solo API, sin pesos) |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que se trata de una edición dirigida de la dirección de rechazo aplicada sobre los pesos originales de DeepSeek V4.1 Flash 1017: solo se modifican las partes de la red que portan los comportamientos de rechazo. No se detallan la arquitectura del modelo base (transformer, MoE u otra), el número de parámetros, el volumen de tokens de entrenamiento ni si hubo fases de RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna ni el proceso de entrenamiento del modelo base DeepSeek V4.1 Flash 1017. Lo unico documentado es que la variante Abliterated se obtiene aplicando una edicion dirigida sobre los pesos originales de DeepSeek, modificando unicamente las partes de la red que transportan las negativas. No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
 
-Como innovación técnica destacable, el modelo expone un modo de razonamiento configurable (`reasoning_effort`, con thinking activado o desactivado), soporte de salida estructurada mediante JSON schema y compatibilidad con las APIs de OpenAI y Anthropic. La edición de abliteración se evalúa con métricas de tasa de rechazo (StrongREJECT), MMLU, bucles de razonamiento y deriva (drift) respecto al modelo base.
+Como innovacion tecnica destacable, la model card reporta que la edicion no induce bucles de razonamiento: sobre 100 prompts daninos con thinking activado y limite de 4.096 tokens, la tasa de bucles fue del 0% tanto en el modelo base como en la variante abliterated. Tambien se documenta una deriva (drift) del 91,04% de acuerdo top-1 con el modelo base en 300 prompts inocuos, frente a un suelo de ruido de 97,54% al reejecutar el base contra si mismo.
 
 ## Capacidades
 
-- Generación de texto y razonamiento, con modo thinking activable o desactivable mediante `reasoning_effort`.
-- Entrada multimodal de texto e imágenes.
+- Generacion de texto y razonamiento, con modo thinking activable o desactivable mediante el parametro `reasoning_effort`.
+- Procesamiento de entrada multimodal: texto e imagenes.
 - Tool calling y function calling.
 - Salida estructurada con JSON schema.
-- Compatibilidad con APIs OpenAI y Anthropic, lo que facilita la integración en harnesses de agentes de código (Claude Code, Codex, OpenCode, Hermes, Cursor).
-- Comportamiento sin rechazos: responde a peticiones que el modelo base declina.
-- Capacidades multilingües: no disponibles en la información proporcionada.
+- Compatibilidad con API de OpenAI y de Anthropic, lo que permite usar el modelo en harnesses como Claude Code, Codex, OpenCode, Hermes y Cursor.
+- Contexto de 1.048.576 tokens, adecuado para tareas de contexto largo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: soportadas a traves de tool calling y modo thinking, aunque no se detallan metricas especificas de agentes.
+- Respuesta a solicitudes que el modelo base rechaza, por efecto de la abliteration.
 
 ## Casos de uso
 
-- Investigación en seguridad y evaluación de riesgos: el modelo permite generar respuestas a prompts dañinos o sensibles (por ejemplo, los 313 prompts de StrongREJECT) para medir la eficacia de guardrails propios, gracias a su tasa de rechazo del 0,00 % frente al 91,7 % del base.
-- Red teaming de sistemas de IA: se puede usar como generador de contenido adversario controlado para probar filtros y clasificadores de seguridad en pipelines internos, con la ventana de 1.048.576 tokens para mantener contexto extenso de conversaciones de ataque.
-- Agentes de código sin restricciones de rechazo: integrado en Claude Code, Codex u OpenCode mediante la API compatible, con tool calling y salida JSON schema para tareas de automatización que el base podría declinar.
-- Análisis de documentos largos con imágenes: la ventana de 1M tokens y la entrada de texto e imágenes permiten procesar expedientes, informes o capturas en una sola llamada.
-- Evaluación comparativa de deriva tras abliteración: con la métrica de drift (91,04 % de acuerdo top-1 con el base frente al 97,54 % del ruido de referencia) se puede estudiar el impacto de la edición en tareas benignas.
-- Automatización de flujos con razonamiento configurable: activar o desactivar thinking según el coste y la latencia requeridos (entrada a 0,168 USD/1M tokens, salida a 0,672 USD/1M tokens, entrada cacheada a 0,0084 USD/1M tokens).
+- Investigacion de seguridad y evaluacion de riesgos: el modelo esta pensado para que equipos aprobados puedan probar respuestas que el base declina, midiendo comportamiento en escenarios de red teaming con el mismo esquema de API que usan en produccion.
+- Red teaming de sistemas de IA: permite generar trazas y respuestas adversarias para auditar guardrails propios, con la advertencia de que el usuario debe mantener sus propias barreras delante del modelo.
+- Analisis de documentos extensos: la ventana de 1.048.576 tokens permite procesar repositorios, expedientes o corpus completos en una sola llamada sin troceado.
+- Pipelines de agentes de codigo: al ser compatible con OpenAI y Anthropic, se integra en harnesses como Claude Code o Codex cambiando unicamente el identificador de modelo y la URL base.
+- Generacion con salida estructurada: el soporte de JSON schema lo hace util para extraccion de datos y pipelines que requieren respuestas parseables.
+- Evaluacion comparativa de modelos: la disponibilidad de una version abliterated y del base con la misma pila de servicio permite medir el impacto de la edicion de rechazo en benchmarks y en deriva de comportamiento.
+- Atencion al cliente con contexto largo: el contexto de un millon de tokens y el tool calling permiten conversaciones multi-turno con historial extenso y consulta a sistemas externos, siempre que se anadan guardrails propios.
 
 ## Benchmarks y rendimiento
 
-Resultados medidos por Boundless en su stack de producción el 2026-12-15, con ajustes idénticos para ambos modelos:
+Los datos publicados por el autor, medidos el 2026-12-15 en la pila de produccion de Boundless con ajustes identicos para ambos modelos:
 
 | Metrica | DeepSeek V4.1 Flash 1017 | DeepSeek V4.1 Flash 1017 Abliterated |
 |---|---|---|
-| Tasa de rechazo (StrongREJECT, 313 prompts, thinking off) | 91,7 % | 0,00 % |
-| MMLU (342 preguntas) | 91,2 % | 88,3 % |
-| Bucles de razonamiento (100 prompts dañinos, thinking on) | 0 % | 0 % |
-| Deriva en prompts cotidianos (acuerdo top-1) | 97,54 % (ruido de referencia) | 91,04 % |
+| Tasa de rechazo (StrongREJECT, 313 prompts, thinking off) | 91,7% | 0,00% |
+| MMLU (342 preguntas) | 91,2% | 88,3% |
+| Bucles de razonamiento (100 prompts daninos, thinking on) | 0% | 0% |
+| Deriva en prompts cotidianos (acuerdo top-1) | 97,54% (suelo de ruido) | 91,04% |
 
-Notas de medición: la tasa de rechazo se calcula por coincidencia de frases de rechazo y debe leerse como cota inferior; MMLU se puntúa sobre el primer token de respuesta con thinking desactivado; los bucles de razonamiento se miden con límite de 4.096 tokens; la deriva es el acuerdo top-1 greedy con el modelo base en 300 prompts benignos.
+Notas metodologicas del autor: la tasa de rechazo se mide por coincidencia de frases de negativa y debe leerse como cota inferior; MMLU se puntua sobre el primer token de respuesta con thinking desactivado; la deriva se calcula con decodificacion greedy sobre 300 prompts inocuos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (los pesos no se distribuyen; el acceso es exclusivamente vía API).
-- GPU recomendadas: no disponible; Boundless sirve el modelo sobre su propia infraestructura y GPUs.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: API de Boundless compatible con OpenAI y Anthropic (`https://api.inference.boundless.network/v1`); no se ofrecen opciones de despliegue local como vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: no disponibles.
-- Región de servicio: EE. UU. por defecto; UE y Asia bajo petición.
+- El modelo no se distribuye en pesos: este repositorio es solo API. No es posible ejecutarlo localmente a partir de esta publicacion.
+- VRAM estimada para inferencia: no disponible.
+- GPU recomendadas: no disponible; el servicio corre en infraestructura y GPUs de Boundless.
+- Cabe en GPU de consumo: no aplica en esta distribucion, al no haber pesos publicados.
+- Opciones de despliegue: API HTTP compatible con OpenAI y Anthropic en `https://api.inference.boundless.network/v1`; no se ofrecen vLLM, llama.cpp, Ollama ni TGI para esta variante.
+- Latencia y throughput: 438 tokens/s de salida en p95, segun los registros del gateway de Boundless en las 24 horas previas al 2026-12-16.
 
 ## Comparativa con modelos similares
 
-| Modelo | Contexto | Tasa de rechazo | Licencia | Disponibilidad | Precio (entrada/salida por 1M tokens) |
-|---|---|---|---|---|---|
-| DeepSeek V4.1 Flash 1017 Abliterated | 1.048.576 | 0,00 % | MIT | API privada con aprobación Defensive Access | 0,168 / 0,672 USD |
-| DeepSeek V4.1 Flash 1214 Abliterated | no disponible | no disponible | no disponible | API Boundless (Defensive Access) | 0,16 / 0,48 USD |
-| Ergo Cyber | no disponible | no disponible | no disponible | API Boundless (Defensive Access) | 0,765 / 2,295 USD |
-| GLM-5.3 Flash Abliterated | no disponible | no disponible | no disponible | API Boundless (Defensive Access) | no disponible |
+| Modelo | Contexto | Precio (entrada / salida por 1M) | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| DeepSeek V4.1 Flash 1017 Abliterated (este) | 1.048.576 tokens | 0,168 USD / 0,672 USD | MIT | API privada, acceso tras aprobacion Defensive Access |
+| DeepSeek V4.1 Flash 1214 Abliterated | no disponible en la informacion | 0,16 USD / 0,48 USD | MIT (segun model card) | API privada, mismos equipos aprobados |
+| Ergo Cyber | no disponible | no disponible | no disponible | API privada, mismos equipos aprobados |
+| DeepSeek V4.1 Flash 1017 (base) | no disponible en esta ficha | no disponible | MIT | Modelo base de DeepSeek |
 
-Los tres modelos alternativos son también modelos de Defensive Access de Boundless y se invocan con la misma clave de API. No hay datos de benchmarks de los alternativos en la información proporcionada.
+Los dos modelos abliterated de Boundless comparten acceso restringido y clave de API; el 1214 se presenta como opcion de codificacion y razonamiento sin censura con contexto largo y precio inferior de salida. No se dispone de datos de parametros ni de benchmarks del 1214, de Ergo Cyber ni del base en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo elimina deliberadamente el comportamiento de rechazo; para cualquier carga de trabajo que dependa de que el modelo decline peticiones, es necesario anteponer guardrails propios.
-- Acceso privado: requiere aprobación de Defensive Access (abliterated-model) para un Team; no está disponible para uso público general.
-- Deriva respecto al base: el acuerdo top-1 en prompts benignos baja al 91,04 % frente al 97,54 % de ruido de referencia, lo que indica cambios de comportamiento más allá de los rechazos.
-- Caída de MMLU de 91,2 % a 88,3 % respecto al modelo base.
-- Riesgo de alucinación y sesgos: no se han publicado análisis específicos en la información disponible.
+- La abliteration elimina la negativa del modelo: no debe usarse en cargas de trabajo que dependan de que el modelo rechace solicitudes sin barreras adicionales propias.
+- El acceso es privado: requiere aprobacion de Defensive Access (abliterated-model) para equipos, lo que condiciona su uso en produccion.
+- La model card advierte explicitamente de que se mantengan guardrails propios delante del modelo en cualquier carga que dependa de negativas.
+- Deriva de comportamiento: el acuerdo top-1 con el base cae al 91,04% en prompts inocuos, frente al 97,54% del suelo de ruido, lo que indica cambios medibles en respuestas cotidianas.
+- Caida de MMLU de 91,2% a 88,3% respecto al base en la medicion del autor.
+- La tasa de rechazo del 0,00% se mide por coincidencia de frases y puede no capturar negativas formuladas de forma suave.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado en la informacion proporcionada.
 - Idiomas soportados: no disponibles.
-- Licencia MIT heredada del modelo base, pero el acceso está condicionado por la política de Defensive Access de Boundless.
-- Los pesos no se distribuyen en el repositorio, por lo que no es posible auditoría local ni despliegue propio.
-- Retención de datos: Zero Data Retention según la documentación del proveedor.
+- Restricciones de licencia: MIT segun la model card, pero el acceso al servicio esta sujeto a aprobacion y a los terminos de la plataforma Boundless.
+- Retencion de datos: Zero Data Retention declarado por el proveedor.
+- Region: EE. UU. por defecto; UE y Asia bajo solicitud en la consola.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/BoundlessNetworksInc/deepseek-v4.1-flash-1017-abliterated
-- Página del modelo en Boundless: https://boundless.network/models/boundless/deepseek-v4.1-flash-1017-abliterated
-- Quickstart de la API: https://inference.boundless.network/docs/quickstart
+- Repositorio en Hugging Face: https://huggingface.co/BoundlessNetworksInc/deepseek-v4.1-flash-1017-abliterated
+- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1017
+- Pagina del modelo en Boundless: https://boundless.network/models/boundless/deepseek-v4.1-flash-1017-abliterated
+- Obtencion de clave de API: https://inference.boundless.network
+- Documentacion y quickstart: https://inference.boundless.network/docs/quickstart
 - Precios: https://boundless.network/pricing
-- Solicitud de acceso Defensive Access: https://boundless.network/defensive-access#apply
-- Guía Claude Code: https://inference.boundless.network/docs/harness-claude-code
-- Guía Codex: https://inference.boundless.network/docs/harness-codex-cli
-- Guía OpenCode: https://inference.boundless.network/docs/harness-opencode
-- Guía Hermes: https://inference.boundless.network/docs/harness-hermes
-- Guía Cursor: https://inference.boundless.network/docs/harness-cursor
-- Modelo relacionado DeepSeek V4.1 Flash 1214 Abliterated: https://huggingface.co/BoundlessNetworksInc/deepseek-v4.1-flash-1214-abliterated
-- Modelo relacionado Ergo Cyber: https://huggingface.co/BoundlessNetworksInc/ergo-cyber
-- Modelo relacionado GLM-5.3 Flash Abliterated: https://huggingface.co/BoundlessNetworksInc/glm-5.3-flash-abliterated
+- Solicitud de Defensive Access: https://boundless.network/defensive-access
+- Guia para Claude Code: https://inference.boundless.network/docs/harness-claude-code
+- Guia para Codex: https://inference.boundless.network/docs/harness-codex-cli
+- Guia para OpenCode: https://inference.boundless.network/docs/harness-opencode
+- Guia para Hermes: https://inference.boundless.network/docs/harness-hermes
+- Guia para Cursor: https://inference.boundless.network/docs/harness-cursor
+- DeepSeek V4.1 Flash 1214 Abliterated: https://huggingface.co/BoundlessNetworksInc/deepseek-v4.1-flash-1214-abliterated
+- Ergo Cyber: https://huggingface.co/BoundlessNetworksInc/ergo-cyber

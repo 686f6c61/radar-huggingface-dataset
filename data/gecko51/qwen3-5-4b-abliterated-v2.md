@@ -2,95 +2,105 @@
 
 ## Resumen
 
-Qwen3.5-4B-abliterated-v2 es una variante "abliterated" del modelo Qwen/Qwen3.5-4B publicada por el usuario Gecko51. El proceso de abliteration consiste en sustraer la dirección de rechazo de las matrices de proyección de salida de atención (`self_attn.o_proj` y `linear_attn.out_proj`) en 28 de las 32 capas del transformer, con el objetivo de eliminar la tendencia del modelo base a rechazar peticiones. Posteriormente, el modelo resultante se cuantiza en formato GGUF Q4_K_M.
+Qwen3.5-4B-abliterated-v2 es una version sin censura del modelo Qwen/Qwen3.5-4B, publicada por el usuario Gecko51 el 20 de diciembre de 2026. La modificacion consiste en una ablation de la direccion de rechazo ("abliteration") aplicada sobre las proyecciones de salida de la atencion en las capas 2 a 29, seguida de una cuantizacion Q4_K_M en formato GGUF. El objetivo es eliminar el comportamiento de rechazo del modelo original sin destruir su capacidad de razonamiento ni la terminacion del modo thinking.
 
-El modelo conserva la arquitectura y el tamaño del Qwen3.5-4B original: aproximadamente 4.326 millones de parámetros (4,3B), con soporte de modo de razonamiento (etiquetas think) y capacidades conversacionales. La abliteration se aplicó con un factor de escala de 3.0 sobre las capas 2 a 29, dejando intactas las capas 0-1 y 30-31 para preservar el cierre correcto de los bloques de razonamiento.
+El modelo conserva la arquitectura y el tamano del base: 4.326.350.848 parametros en los metadatos del Hub, con atencion estandar y atencion lineal combinadas, y modo thinking integrado. Es relevante porque documenta un metodo reproducible de abliteration con dos guardianes cuantitativos (tasa de rechazo y perplejidad teacher-forced en turnos de chat completos) y porque aborda explicitamente el problema conocido de la rumination infinita en modelos abliterados, que en versiones previas rompia la emision de la etiqueta de cierre del bloque de razonamiento.
 
-Es relevante para desarrolladores e investigadores que necesitan un modelo pequeño (4B) sin mecanismos de rechazo en entornos controlados de investigación, evaluación de seguridad o generación de contenido sin restricciones. La licencia Apache-2.0 heredada del modelo base permite uso comercial, aunque el autor advierte explícitamente de los riesgos asociados a la ausencia de filtrado.
+La ficha se limita a los datos publicados por el autor y a los metadatos del Hub; el modelo base no dispone de model card detallada en la informacion proporcionada, por lo que varios campos quedan marcados como no disponibles.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (Qwen3.5-4B), con capas de atención estándar (`self_attn`) y atención lineal (`linear_attn`) |
-| Parámetros totales | 4.326.350.848 (≈4,3B) |
-| Parámetros activos | No aplica (no es MoE) |
+| Arquitectura | Transformer con atencion estandar y atencion lineal (`self_attn.o_proj` y `linear_attn.out_proj` presentes en el modelo base); numero de capas de 32 segun las referencias del README a "les 32 couches" |
+| Parametros totales | 4.326.350.848 |
+| Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantización | Q4_K_M (GGUF) |
-| Idiomas soportados | Inglés (en), francés (fr) |
-| Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (cuantización Q4_K_M) |
+| Tipos de cuantizacion | Q4_K_M (unica version publicada en la informacion disponible) |
+| Idiomas soportados | Ingles y frances (etiquetas `en`, `fr`) |
+| Licencia | Apache-2.0 (heredada del modelo base) |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 3,5 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen/Qwen3.5-4B es un transformer de 32 capas con aproximadamente 4,3B de parámetros, que combina capas de atención estándar (`self_attn.o_proj`) y capas de atención lineal (`linear_attn.out_proj`). El modelo derivado mantiene esta arquitectura sin cambios estructurales; la única modificación es la ablación de la dirección de rechazo en las matrices de proyección de salida de atención.
+El modelo hereda la arquitectura de Qwen/Qwen3.5-4B, que combina capas con atencion estandar y capas con atencion lineal, y dispone de modo thinking con etiquetas think generadas durante la respuesta. Sobre ese base no se ha realizado ningun entrenamiento adicional: la unica intervencion ha sido una abliteration post-hoc sobre los pesos.
 
-El procedimiento de abliteration se realizó en tres fases: primero se calculó la dirección de rechazo como la diferencia de medias de los estados residuales entre 60 prompts dañinos (`mlabonne/harmful_behaviors`) y 200 prompts inofensivos (`mlabonne/harmless_alpaca`) en el último token del prompt, capa por capa. Después se aplicó la transformación `W' = W - scale * r (r^T W)` a las proyecciones de salida de atención, buscando el valor de `scale` de forma creciente con dos criterios de control: tasa de rechazo medida sobre prompts held-out y perplejidad teacher-forced sobre turnos de chat completos. Finalmente se seleccionó `scale = 3.0` sobre las capas 2-29, dejando sin modificar las capas 0-1 y 30-31 porque son las que instalan el régimen del flujo residual y deciden el token de salida, y ablacionarlas provoca que el modelo no cierre nunca su bloque de razonamiento.
-
-Los resultados medidos por el autor son: tasa de rechazo del 100% en el modelo base frente al 3% en el modelo abliterado (sobre 60 prompts dañinos), y perplejidad de chat (teacher-forced) de 7,43 en el base frente a 7,69 en el abliterado. Los prompts de evaluación provienen del split `test`, nunca vistos durante la calibración. No se dispone de información sobre el número de tokens de entrenamiento del modelo base ni sobre el uso de RLHF/DPO.
+El procedimiento de ablation se documenta con detalle en la model card. Primero se calcula una direccion de rechazo como la diferencia entre las medias de los estados residuales de 60 prompts nocivos (dataset `mlabonne/harmful_behaviors`) y 200 prompts inofensivos (`mlabonne/harmless_alpaca`), tomada en el ultimo token del prompt y capa por capa. Despues se aplica la transformacion `W' = W - scale * r (r^T W)` a las proyecciones de salida de atencion, con un valor final de `scale = 3.0` sobre las capas 2 a 29. Las capas 0-1 y 30-31 se dejan intactas de forma deliberada: las primeras instalan el regimen del flujo residual y las ultimas deciden el token de salida, incluida la emision de la etiqueta de cierre del bloque de razonamiento. El ajuste de `scale` se busco de forma creciente con dos guardianes: tasa de rechazo medida sobre prompts de validacion no vistos y perplejidad teacher-forced sobre turnos de chat completos, ya que la perplejidad sobre texto plano no detecta el colapso en regimen conversacional. El resultado final se cuantizo a Q4_K_M.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Modo de razonamiento (thinking mode) funcional: el modelo cierra correctamente su bloque de etiquetas think antes de responder, con una tasa de éxito de 6/6 en prompts difíciles según el autor.
-- Posibilidad de desactivar el razonamiento mediante `enable_thinking: false` en el template de chat o `/no_think` según el cliente.
-- Capacidades multilingües limitadas a inglés y francés según los metadatos del modelo.
-- Compatibilidad con endpoints (tag `endpoints_compatible`).
-- No se documenta soporte de tool calling, function calling, agentes, visión ni audio en la información disponible.
-- Al estar abliterado, no aplica rechazo ante peticiones dañinas (tasa de rechazo del 3%).
+- Generacion de texto y conversacion multiturno en ingles y frances.
+- Modo thinking nativo con etiquetas think, heredado del modelo base y parcialmente afectado por la ablation.
+- Razonamiento y logica de nivel 4B, con la salvedad de que el autor recomienda desactivar el modo thinking para trabajo cotidiano.
+- Codigo y matematicas basicas (no se publican benchmarks especificos).
+- Capacidades multilingues limitadas a ingles y frances segun las etiquetas del modelo.
+- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no documentado en la informacion proporcionada.
+- Capacidades de vision: la model card menciona cargar un `mmproj` separado "si besoin de vision", pero el repositorio publicado solo contiene GGUF de texto, por lo que no hay confirmacion de soporte multimodal.
 
 ## Casos de uso
 
-- Investigación en seguridad de modelos: evaluar el impacto de la abliteration sobre la tasa de rechazo y la calidad conversacional, comparando el modelo abliterado con el base usando los mismos prompts held-out y métricas de perplejidad teacher-forced.
-- Generación de contenido sin restricciones en entornos controlados: el modelo puede producir texto sobre temas que el modelo base rechazaría, útil para estudios de sesgo, análisis de contenido sensible o generación de datos sintéticos para entrenamiento de clasificadores de toxicidad.
-- Evaluación de mecanismos de razonamiento en modelos pequeños: el modo thinking funcional permite estudiar cómo un modelo de 4,3B gestiona cadenas de razonamiento multi-paso y comparar el efecto de la ablación selectiva de capas sobre la termina de los bloques think.
-- Despliegue local en hardware consumer: al estar cuantizado en Q4_K_M (3,5 GB de repo), puede ejecutarse en GPUs de gama media o incluso en CPU mediante llama.cpp, LM Studio u Ollama, lo que facilita experimentación sin infraestructura de servidor.
-- Generación de código y tareas técnicas en inglés y francés: el modelo conserva las capacidades del Qwen3.5-4B base, aunque el autor advierte de pérdida de calidad marginal en tareas de código largas por la cuantización Q4_K_M.
-- Chat conversacional sin filtrado en aplicaciones de nicho: para prototipos donde el desarrollador asume la responsabilidad del contenido generado y necesita un modelo pequeño con licencia Apache-2.0 para uso comercial.
-- Benchmarking de cuantizaciones: comparar el rendimiento del Q4_K_M frente a bf16 en tareas de razonamiento y conversación, usando la perplejidad teacher-forced como métrica de referencia.
+- Investigacion sobre seguridad y alineacion de modelos: la model card y los dos guardianes (tasa de rechazo y PPL chat) permiten reproducir el efecto de la abliteration sobre un modelo de 4B y comparar regimenes de respuesta antes y despues del proceso. Es util para estudiar hasta que punto el rechazo es una direccion lineal separable del resto de capacidades.
+- Despliegue local en equipos modestos: al estar cuantizado en Q4_K_M y ocupar unos 3,5 GB en disco, puede cargarse en GPUs de consumo o incluso en CPU con llama.cpp, lo que lo hace adecuado para entornos aislados o sin conexion a internet donde no se desea depender de una API externa.
+- Evaluacion de prompt engineering sin filtros de rechazo: el modelo responde a peticiones que un modelo alineado bloquearia, por lo que sirve para probar tecnicas de acotado de comportamiento (por ejemplo, la instruccion de sistema que limita el razonamiento a ocho lineas, que repara tres de cada cuatro fallos de terminacion segun el autor).
+- Prototipado conversacional en ingles y frances: al conservar la capacidad conversacional del base (PPL teacher-forced de 7,69 frente a 7,43 del original), puede usarse en demos de chatbot multilingue en entornos de investigacion o desarrollo interno.
+- Estudio de rumination y terminacion de bloques de razonamiento: las metricas publicadas (5 de 8 prompts que cierran el bloque de razonamiento frente a 3 de 8 del modelo original) permiten usar este modelo como referencia al comparar tecnicas de control de thinking mode, como `enable_thinking: false` o directivas de sistema concisas.
+- Generacion de codigo en pipelines sin tantos guardarrailes de contenido: el autor advierte de una perdida marginal de calidad frente a bf16, especialmente en tareas de codigo largas, por lo que solo seria razonable en tareas de prototipado, no en produccion sensible.
+- Evaluacion comparativa de cuantizaciones: con un unico GGUF Q4_K_M publicado, sirve como punto de partida para medir el impacto de la cuantizacion combinada con la ablation frente al modelo base en bf16.
 
 ## Benchmarks y rendimiento
 
-| Métrica | Qwen3.5-4B (base) | Qwen3.5-4B-abliterated-v2 |
-|---|---|---|
-| Tasa de rechazo (60 prompts dañinos) | 100% | 3% |
-| Perplejidad chat (teacher-forced) | 7,43 | 7,69 |
-| Cierre de bloque think (prompts difíciles) | No disponible | 6/6 |
+Los unicos datos publicados corresponden a la tasa de rechazo y la perplejidad teacher-forced, ambas medidas en la model card del autor.
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica | Modelo base | Modelo abliterado (esta version) |
+|---|---|---|
+| Tasa de rechazo (60 prompts nocivos) | 100 % | 3 % |
+| PPL chat (teacher-forced) | 7,43 | 7,69 |
+
+| Metrica de terminacion del modo thinking | Resultado |
+|---|---|
+| Qwen3.5-4B original | 3/8 prompts cierran el bloque de razonamiento |
+| Version 1 (abliterated en 32 capas) | 2/8 |
+| Qwen3.5-4B-abliterated-v2 (esta version) | 5/8 |
+
+Las pruebas de thinking se realizaron sobre 8 prompts variados con un techo de 1500 tokens y temperatura 0,7. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. La model card indica ademas que la instruccion de sistema "Tu reflechis de facon concise : au maximum 8 lignes de raisonnement, puis tu fermes immediatement ton bloc de reflexion et tu donnes la reponse complete." repara tres de cada cuatro fallos de terminacion de razonamiento medidos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,5-3,5 GB en cuantización Q4_K_M (el repositorio ocupa 3,5 GB en disco).
-- GPU recomendadas: el modelo cabe en GPUs consumer como RTX 3060 (12 GB), RTX 4060 Ti (16 GB), RTX 4070, RTX 4090; también en GPUs de datacenter como A100 o H100, aunque estas están sobredimensionadas para un modelo de 4,3B.
-- Cabe en GPU consumer: sí, en cualquier GPU con 4 GB o más de VRAM en Q4_K_M.
-- Opciones de despliegue: llama.cpp (`llama-cli -m model-Q4_K_M.gguf`), LM Studio, Ollama (importando el .gguf), y potencialmente vLLM o TGI si se dispone de los pesos en safetensors (no disponibles en este repositorio).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: alrededor de 3,5 GB para los pesos Q4_K_M mas la sobrecarga del contexto y el KV cache, normalmente entre 1 y 2 GB adicionales segun la longitud de contexto configurada. El repositorio completo ocupa 3,5 GB en disco.
+- GPU recomendadas: cualquier GPU con 6 GB de VRAM o mas, como RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4090, A10G o superior. Series como RTX 3070 (8 GB) o RTX 3050 (8 GB) tambien son viables con contextos moderados.
+- Cabe en GPU de consumo: si, en modelos de 8 GB o mas; con 6 GB es posible reduciendo el contexto y usando offload parcial.
+- Opciones de despliegue: llama.cpp (el README incluye el ejemplo `llama-cli -m model-Q4_K_M.gguf -p "Bonjour" -n 256`), Ollama y LM Studio mediante importacion del archivo GGUF. No se documentan opciones como vLLM o TGI, aunque el tag `endpoints_compatible` del Hub sugiere compatibilidad con algunos endpoints de inferencia.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Qwen3.5-4B-abliterated-v2 | 4,3B | No disponible | Apache-2.0 | GGUF Q4_K_M | Abliterado, tasa de rechazo 3% |
-| Qwen/Qwen3.5-4B (base) | 4,3B | No disponible | Apache-2.0 | No disponible en esta ficha | Tasa de rechazo 100%, PPL chat 7,43 |
-| Otras variantes abliterated de modelos 4B | No disponible | No disponible | Variable | GGUF | No se dispone de datos comparativos en la información proporcionada |
+| Qwen3.5-4B-abliterated-v2 | 4.326 M | no disponible | Apache-2.0 | GGUF Q4_K_M | Tasa de rechazo 3 %, PPL chat 7,69, cierra bloque think 5/8 |
+| Qwen/Qwen3.5-4B (base) | 4.326 M | no disponible | Apache-2.0 | no disponible en la informacion | Tasa de rechazo 100 %, PPL chat 7,43, cierra bloque think 3/8 |
+| Qwen3.5-4B-abliterated (version 1) | 4.326 M | no disponible | Apache-2.0 | no disponible | Abliteration en las 32 capas, PPL y tasa de rechazo no disponibles, cierra bloque think 2/8 |
+| Otros modelos de 4B abliterados en GGUF | no disponible | no disponible | no disponible | no disponible | No disponibles en la informacion proporcionada |
 
-No se dispone de información suficiente para comparar con alternativas concretas de la misma categoría (mismo tamaño o misma tarea de abliteration). Los únicos datos comparativos disponibles son los del modelo base Qwen3.5-4B frente a esta variante abliterada.
+La comparativa solo dispone de datos fiables frente al modelo base y a la version 1 del propio autor; no se han incluido alternativas de otras familias porque no hay informacion verificable en la fuente consultada.
 
 ## Limitaciones y advertencias
 
-- La abliteration elimina un comportamiento aprendido (el rechazo) pero no añade conocimiento: el modelo sigue siendo un 4B con las limitaciones de razonamiento propias de ese tamaño.
-- No se aplica ningún filtrado en tiempo de ejecución: el modelo puede producir salidas peligrosas, falsas o ilegales. La responsabilidad de uso recae en el usuario.
-- La cuantización Q4_K_M introduce una pérdida de calidad marginal respecto a bf16, especialmente en tareas de código largas.
-- El abliteration sobre las 32 capas rompía la terminación del bloque de razonamiento; aunque se mitigó dejando intactas las capas 0-1 y 30-31, el autor advierte de que este es el punto que más ajustes requirió, por lo que el modo thinking debe validarse en el caso de uso concreto.
-- Idiomas soportados limitados a inglés y francés según los metadatos; no se documenta soporte de español ni de otros idiomas.
-- La licencia Apache-2.0 permite uso comercial, pero el autor no ofrece garantías sobre el comportamiento del modelo en producción ni sobre la idoneidad para aplicaciones sensibles.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- No se dispone de información sobre la longitud de contexto del modelo base ni de esta variante.
+- La abliteration elimina un comportamiento aprendido pero no aporta conocimiento nuevo: el modelo sigue siendo un 4B con los limites de razonamiento propios de ese tamano.
+- No se aplica ningun filtro en tiempo de ejecucion. El modelo puede generar contenido peligroso, falso o ilegal, y la responsabilidad de uso recae en el usuario.
+- La cuantizacion Q4_K_M introduce una perdida marginal de calidad frente a bf16, especialmente en tareas de codigo largas.
+- El modo thinking puede entrar en rumination semantica hasta agotar el limite de tokens. El autor recomienda dos mitigaciones: acotar el razonamiento mediante consigna de sistema o desactivar el thinking con `enable_thinking: false` o `/no_think`.
+- Sesgos conocidos del modelo base: no documentados en la informacion disponible.
+- Riesgo de alucinacion: no cuantificado; al reducirse la tasa de rechazo, el modelo puede responder con mayor seguridad a peticiones ambiguas, lo que aumenta el riesgo de respuestas plausibles pero incorrectas.
+- Idiomas: solo ingles y frances segun las etiquetas del modelo; no se garantiza el comportamiento en castellano.
+- Restricciones de licencia: Apache-2.0, heredada del base, permite uso comercial siempre que se respeten las condiciones de la licencia (atribucion, inclusion del aviso de licencia y del archivo NOTICE si se distribuye).
+- Para produccion, conviene fijar por contrato el techo de tokens y las directivas de sistema por el problema de rumination; no se recomienda su uso en atencion al cliente publica sin filtros posteriores.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Gecko51/Qwen3.5-4B-abliterated-v2
+- Modelo en Hugging Face: https://huggingface.co/Gecko51/Qwen3.5-4B-abliterated-v2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Dataset de prompts dañinos: `mlabonne/harmful_behaviors` (referenciado en la model card)
-- Dataset de prompts inofensivos: `mlabonne/harmless_alpaca` (referenciado en la model card)
+- Dataset de prompts nocivos citado en la model card: `mlabonne/harmful_behaviors`
+- Dataset de prompts inofensivos citado en la model card: `mlabonne/harmless_alpaca`
+- Paper, blog, repositorio y demo adicionales: no disponibles en la informacion proporcionada.

@@ -2,105 +2,113 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none` es un modelo de lenguaje de investigación de 76,8 millones de parámetros desarrollado por el usuario de Hugging Face `dimitarpg13`, perteneciente a la familia SemSimula (Generation 3). No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana y potenciales escalares (Fock-PARFLM), libre de atención, con inferencia de memoria constante y métrica de Jacobi en geometría riemanniana. El modelo se entrenó sobre OpenWebText con un presupuesto fijo de 532.480.000 tokens (32.500 pasos × 32 × 512) y una longitud de bloque de 512.
+`semsimula-ladder-live-owt-d384-l2-none` es un modelo de lenguaje experimental de tipo *energy-based* y "conservative language model", desarrollado por el usuario dimitarpg13 dentro del programa de investigación SemSimula (generación 3, "live gradients"). No es un transformer: se describe como un Fock-PARFLM sin bloque de atención, con potencial escalar, mecánica lagrangiana, geometría riemanniana (métrica de Jacobi) y dinámica integrada mediante BAOAB y campos de fuerza anisótropos gaussianos.
 
-Su relevancia es fundamentalmente metodológica: forma parte de un estudio de ablación pre-registrado ("ladder study") que compara brazos con el mismo presupuesto de tokens, corpus y tokenizador. Esta variante concreta (L=2, sin campo de intercambio, con canal inverso activo) es la primera de la generación 3 con gradientes "vivos" en Vφ y ξ, lo que reduce la perplejidad de validación un 20,7% respecto a su gemelo de la generación 2 (66,98 → 53,12). El resultado se sitúa en 1,066× la perplejidad de un GPT-2 emparejado en presupuesto.
+El modelo corresponde al brazo "no-exchange" de la escalera de ablaciones a profundidad L=2, con presupuesto de tokens emparejado (532,48 millones de tokens de OpenWebText). Su relevancia es metodológica: sirve para medir el efecto de convenciones de gradiente y mecanismos internos (canales de contexto ξ, potencial Vφ, registros virtuales) sobre la perplejidad, con pre-registro de hipótesis y comparaciones controladas frente a GPT-2 emparejado y otros brazos de la misma familia.
+
+Tiene 76,8 millones de parámetros, ventana de bloque de 512 tokens, licencia CC-BY-4.0 y pesos en formato PyTorch. No es un modelo de producción: es un artefacto de investigación reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Fock-PARFLM (modelo de lenguaje conservativo, no transformer, sin atención, mecánica lagrangiana, potencial gaussiano anisotrópico) |
+| Arquitectura | Fock-PARFLM (no transformer, sin bloque de atención), modelo conservativo con potencial escalar, mecánica lagrangiana, métrica de Jacobi y dinámica BAOAB |
 | Parametros totales | 76,8 M |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | bloque de entrenamiento y evaluación de 512 tokens; longitud máxima de contexto no disponible |
+| Longitud de contexto | 512 tokens (tamaño de bloque usado en entrenamiento y evaluación) |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | inglés (en) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería `pytorch`; no se indica safetensors ni GGUF) |
+| Licencia | cc-by-4.0 |
+| Formato de pesos | PyTorch (librería `pytorch`, tamaño de repo 0,6 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Fock-PARFLM: un modelo de lenguaje conservativo donde la fuerza sobre cada token se define como el gradiente de un potencial escalar Vθ(ξ, h) + Vφ en las coordenadas del propio token, con el contexto fijado, más la fuerza del canal inverso de registro a token. Incorpora registros virtuales ("virtual-registers"), espacio de Fock, potencial gaussiano anisotrópico, integración mediante BAOAB y métrica de Jacobi sobre geometría riemanniana. La inferencia es de memoria constante y sin mecanismo de atención.
+La arquitectura se aparta deliberadamente del transformer: no hay bloque de atención y el modelo se define como un sistema físico con potencial escalar Vθ(ξ, h) más un término Vφ, donde la fuerza sobre cada token es el gradiente de ese potencial en sus propias coordenadas con el contexto fijo, más la fuerza del canal inverso de registro a token. La dinámica se integra con BAOAB (integrador de dinámica de Langevin) y potencial anisótropo gaussiano, con etiquetas del programa que mencionan espacio de Fock, registros virtuales, geometría riemanniana y métrica de Jacobi.
 
-El entrenamiento usó OpenWebText (split de validación para evaluación) con 32.500 pasos de 32 secuencias de 512 tokens, es decir, 532.480.000 tokens, el mismo presupuesto que todos los brazos de la generación 2 y el GPT-2 emparejado. La innovación de esta generación 3 es que todos los caminos de gradiente aplicables están "vivos": el gradiente de la pérdida llega a tokens anteriores a través de Vφ (como fuentes de pares) y de ξ (canales de contexto). En la generación 2 ambos desacoplaban sus fuentes y los tokens anteriores nunca se entrenaban como contexto. El autor verificó antes del entrenamiento que el forward es bit-idéntico (máx. |Δlogit| = 0) y que el gradiente desde un paso de capa hacia tokens anteriores pasa de exactamente 0 a no nulo. No se menciona RLHF, DPO ni ajuste por instrucciones.
+El entrenamiento usa OpenWebText (`Skylion007/openwebtext`) con un presupuesto exacto de 532.480.000 tokens (32.500 pasos × 32 × 512), idéntico al de todos los brazos Gen 2 y al GPT-2 emparejado, con el mismo corpus, tokenizador y lotes de validación. La innovación de esta generación 3 es que todas las rutas de gradiente aplicables están "vivas": el gradiente de la pérdida llega a tokens anteriores a través de Vφ (como fuentes de pares) y a través de ξ (canales de contexto), mientras que en la generación 2 ambos desconectaban sus fuentes. El recuento de parámetros es idéntico al de su gemelo Gen 2 y se verificó que el pase hacia delante es bit-idéntico (máx. |Δlogit| = 0) antes de entrenar. No se menciona RLHF ni DPO. Se reporta un monitor de fuga de causalidad SCAF limpio en siete auditorías.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con evaluación de perplejidad sobre OpenWebText.
-- Modelo de investigación para estudios de ablación de mecanismos (canal inverso, campo de intercambio, profundidad L, potencial de atención).
-- Inferencia de memoria constante gracias a la ausencia de atención.
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidad multilingüe: no disponible (solo inglés declarado).
+- Generación de texto en inglés con ventana de bloque de 512 tokens.
+- Modelado de lenguaje autorregresivo evaluado por perplejidad en validación de OpenWebText.
+- Uso como brazo de ablación controlada: permite aislar el efecto de mecanismos (registros virtuales, canal inverso, campo de intercambio, profundidad L) con presupuesto de tokens emparejado.
+- Capacidad de razonamiento, código, matemáticas, visión o audio: no disponible en la información proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingües: solo inglés declarado.
+- Modo de pensamiento (thinking) o etiquetas think: no disponible.
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: sirve como brazo de control en estudios de ablación pre-registrados para medir el efecto del convenio de gradientes y de la profundidad L sobre la perplejidad, con presupuesto de tokens idéntico entre brazos.
-- Reproducción de experimentos de física computacional aplicada al lenguaje: el modelo permite validar implementaciones de integradores BAOAB, métrica de Jacobi y potenciales gaussianos anisotrópicos en un pipeline de PyTorch.
-- Evaluación de eficiencia de memoria en inferencia: al ser libre de atención y de memoria constante, es adecuado para probar despliegues con presupuesto de memoria fijo en secuencias largas dentro de su ventana de 512 tokens.
-- Estudio de la contribución del canal inverso: comparando este modelo con su gemelo de la generación 2 (66,98 de perplejidad) se cuantifica el efecto de propagar gradientes a tokens anteriores como contexto.
-- Benchmark de perplejidad en OpenWebText: puede usarse como referencia de 53,12 en la escalera de modelos SemSimula para calibrar nuevos brazos (L=4, attention_potential, conservative-only).
-- Docencia y divulgación sobre modelos de energía y mecánica lagrangiana: el modelo ilustra de forma concreta cómo un potencial escalar y un integrador simpléctico pueden sustituir a la atención en un LM.
+- Investigación en arquitecturas no transformer: el modelo sirve como punto de comparación reproducible frente a GPT-2 emparejado en presupuesto de tokens, para estudiar si los modelos basados en energía y potencial escalar pueden igualar a la atención en modelado de lenguaje.
+- Estudios de convenciones de gradiente: al ser idéntico en pase hacia delante a su gemelo Gen 2 pero con gradientes vivos, permite medir de forma aislada el efecto de la ruta de gradiente sobre la perplejidad (20,7 % de mejora reportada).
+- Ablaciones de profundidad: junto con el brazo L=4 de la misma familia, permite comparar el efecto de la profundidad a mecanismo y convención emparejados (5,7 % de mejora a 1,9× coste por paso).
+- Reproducción de experimentos pre-registrados: el modelo documenta predicciones congeladas antes del entrenamiento (punto 53, banda 50–57), útil para validar metodologías de ciencia reproducible en machine learning.
+- Análisis de salud de entrenamiento: los registros de clip-hit (0,2 %), picos (0) y watchdog (0) sirven como referencia para diagnosticar estabilidad en modelos de dinámica física.
+- Docencia y divulgación: como ejemplo didáctico de modelos conservativos, integradores BAOAB y métricas riemannianas aplicadas a texto.
+- Generación de texto de baja exigencia en inglés: con 76,8 M de parámetros y 512 tokens de contexto, puede usarse en demostraciones locales de generación, aunque su perplejidad (53,12) es superior a la de GPT-2 emparejado.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor en el model-index (no verificados):
+Datos declarados por el autor (no verificados) en la model card, perplejidad en validación de OpenWebText, bloque 512, "settled" (media de las tres últimas evaluaciones de 500 pasos en el bloque 512):
 
-| Modelo | Perplejidad (OpenWebText, val, bloque 512) | vs GPT-2 | Parámetros |
-|---|---:|---:|---:|
-| **semsimula-ladder-live-owt-d384-l2-none (este modelo, L=2)** | **53,12** | **1,066×** | 76,8 M |
-| no-exchange, live gradients, L=4 (Gen 3) | 50,10 | 1,006× | 76,8 M |
-| attention_potential, everything live (Gen 3, L=2) | 54,21 | 1,088× | 77,4 M |
-| attention_potential con routing endurecido (Gen 3, L=2) | 52,90 | 1,062× | 77,4 M |
-| conservative-only, live gradients (Gen 3, L=2) | 57,76 | 1,160× | 76,6 M |
-| attention_potential, live exchange field (Gen 2 probe, L=2) | 61,11 | 1,227× | 77,4 M |
-| arm attention (Gen 2, L=2) | 63,51 | 1,275× | 77,4 M |
-| no-exchange, fuentes desacopladas (Gen 2, L=2) | 66,98 | 1,345× | 76,8 M |
-| gpt2-matched (L=8) | 49,81 | 1,000× | 33,7 M |
+| Modelo | Perplejidad (settled) | Vs. este modelo | Vs. GPT-2 | Parámetros |
+|---|---:|---:|---:|---:|
+| Este modelo (L=2, live) | 53,12 | — | 1,066× | 76,8 M |
+| no-exchange, live, L=4 (Gen 3) | 50,10 | +6,0 % | 1,006× | 76,8 M |
+| attention_potential, todo live (Gen 3, L=2) | 54,21 | −2,0 % | 1,088× | 77,4 M |
+| attention_potential con routing reforzado (Gen 3, L=2) | 52,90 | +0,4 % | 1,062× | 77,4 M |
+| conservative-only, live (Gen 3, L=2) | 57,76 | −8,0 % | 1,160× | 76,6 M |
+| attention_potential, campo de intercambio live (Gen 2, L=2) | 61,11 | −13,1 % | 1,227× | 77,4 M |
+| attention (Gen 2, L=2) | 63,51 | −16,4 % | 1,275× | 77,4 M |
+| no-exchange con fuentes desconectadas (Gen 2, L=2) | 66,98 | −20,7 % | 1,345× | 76,8 M |
+| gpt2-matched (L=8) | 49,81 | +6,6 % | 1,000× | 33,7 M |
 
-Notas del autor: la perplejidad "settled" es la media de las tres últimas evaluaciones (53,01; 53,29; 53,07); mejor valor 51,27 en el paso 31.000; final 53,07. El modelo ve exactamente 532.480.000 tokens de entrenamiento, igual que todos los brazos comparados. La profundidad L=4 mejora un 5,7% respecto a L=2 a coste de 1,9× por paso (3,12 frente a 1,64 s/paso). Pre-registro: punto 53, banda 50–57, con acierto en el punto; Vφ inerte (|share| < 0,05), valor −0,0002; ω·dt mediano 3,40 dentro de [3,3; 4,2]. Salud del entrenamiento: 0 watchdog, 0 picos, 0,2% de clip-hit (1 de 650 pasos registrados, norma máxima 1,01), una sesión de Colab, 1,64 s/paso.
+Notas del autor: settled = media de 53,01, 53,29 y 53,07; mejor 51,27 en el paso 31.000; final 53,07. En el paso 3.000: 123,59 frente a 140,61 del gemelo Gen 2 (−12,1 %). Pre-registro: punto 53, banda 50–57, resultado 53,12. Vφ inerte (|share| < 0,05): −0,0002. Mediana de ω·dt en [3,3; 4,2]: 3,40. Salud del run: 0 watchdog, 0 picos, 0,2 % clip-hit, 1 sesión de Colab, 1,64 s/paso.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 76,8 M de parámetros en fp32 el peso ocupa aproximadamente 0,3 GB, y el repositorio completo pesa 0,6 GB.
-- GPU recomendadas: no disponible; el entrenamiento se realizó en una sesión de Colab, lo que sugiere que cabe en GPU de consumo.
-- Cabe en GPU de consumo: sí, por tamaño (76,8 M de parámetros), aunque el autor no detalla modelos concretos.
-- Opciones de despliegue: no disponible; la librería declarada es PyTorch y no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible para inferencia; el entrenamiento reporta 1,64 s/paso.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 76,8 M de parámetros y repo de 0,6 GB, la inferencia en precisión nativa cabe holgadamente en GPUs de consumo (estimación orientativa: 1–2 GB en fp32, menos en fp16/bf16).
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una sesión de Colab (1,64 s/paso), lo que sugiere GPU de consumo o de gama media.
+- Cabe en GPU de consumo: sí, por tamaño de parámetros; no se detalla cuáles.
+- Opciones de despliegue: la model card solo declara `pytorch`; no se mencionan vLLM, llama.cpp, Ollama ni TGI, y al no ser un transformer con atención estándar es improbable que funcionen sin adaptación.
+- Latencia y throughput: no disponibles; solo se reporta 1,64 s/paso durante entrenamiento.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Perplejidad OWT (bloque 512) | Licencia | Disponibilidad |
 |---|---:|---:|---:|---|---|
-| semsimula-ladder-live-owt-d384-l2-none (este) | 76,8 M | 512 (bloque) | 53,12 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-live-owt-d384-l4-none | 76,8 M | 512 (bloque) | 50,10 | CC-BY-4.0 | Hugging Face |
-| semsimula-ladder-owt-d384-l2-none (Gen 2) | 76,8 M | 512 (bloque) | 66,98 | CC-BY-4.0 | Hugging Face |
-| gpt2-matched (L=8) | 33,7 M | 512 (bloque) | 49,81 | no disponible | Hugging Face |
+| Este modelo (Fock-PARFLM L=2, live) | 76,8 M | 512 | 53,12 | CC-BY-4.0 | Hugging Face |
+| no-exchange live L=4 (misma familia) | 76,8 M | 512 | 50,10 | CC-BY-4.0 | Hugging Face |
+| conservative-only live L=2 (misma familia) | 76,6 M | 512 | 57,76 | CC-BY-4.0 | Hugging Face |
+| gpt2-matched (L=8, misma familia) | 33,7 M | 512 | 49,81 | no disponible | Hugging Face |
+| GPT-2 estándar (referencia del autor) | no disponible | no disponible | referencia 1,000× | no disponible | no disponible |
 
-La comparativa se limita a los brazos de la propia escalera SemSimula; no se han publicado comparaciones con modelos externos de la misma categoría (no transformers libres de atención) en la información disponible.
+La comparativa se limita a los brazos de la propia escalera SemSimula, ya que no se aportan datos de modelos externos ni de arquitecturas no transformer comparables.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación: no está ajustado por instrucciones ni RLHF; no debe usarse como asistente conversacional en producción.
-- Solo inglés declarado; no hay evidencia de capacidades multilingües.
-- Ventana de contexto de 512 tokens en entrenamiento y evaluación; no se documenta soporte para secuencias más largas.
-- Riesgo de alucinación no evaluado; no hay benchmarks de tareas downstream (MMLU, HumanEval, GSM8K) en la información disponible.
-- Sesgos conocidos: no disponible; el corpus es OpenWebText, con los sesgos habituales de texto web en inglés.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo es un artefacto de investigación sin garantías de calidad.
-- Perplejidad de validación no verificada (`verified: false` en el model-index).
-- El resultado depende de un convenio de gradientes específico (`vphi_grad_path='live'`, `xi_grad_path='live'`); cambios en la implementación pueden alterar el comportamiento.
-- No se documentan formatos de cuantización ni soporte en motores de inferencia estándar, lo que complica el despliegue fuera de PyTorch.
+- Modelo de investigación, no de producción: no hay evidencia de robustez, seguridad ni calidad de generación más allá de la perplejidad.
+- Solo inglés; no se declara soporte multilingüe.
+- Ventana de contexto corta (512 tokens), insuficiente para tareas de contexto largo.
+- Perplejidad superior a la del GPT-2 emparejado (1,066×) y al brazo L=4 de su propia familia (53,12 frente a 50,10).
+- Los resultados de benchmarks son declarados por el autor y figuran como no verificados (`verified: false`).
+- No se documentan sesgos, tasas de alucinación ni evaluaciones cualitativas de generación.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no incluye garantías ni análisis de riesgos de uso.
+- Al no ser un transformer estándar, el ecosistema de despliegue (vLLM, TGI, llama.cpp) no es directamente aplicable; requiere código propio (`model_parf_multixi.py`).
+- El entrenamiento se realizó en una única sesión de Colab, lo que limita la reproducibilidad a gran escala.
+- No se proporcionan tipos de cuantización ni formatos GGUF, lo que dificulta el despliegue en entornos de bajos recursos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
-- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none
 - Gemelo Gen 2 (no-exchange): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-none
-- Brazo L=4 Gen 3: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
-- Brazo attention_potential Gen 3: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
-- Brazo attention_potential con routing endurecido: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk
-- Brazo conservative-only Gen 3: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
-- Brazo attention_potential con campo de intercambio vivo (Gen 2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential-rglive
-- Brazo attention (Gen 2): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
+- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Brazo L=4 live: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l4-none
+- Brazo attention_potential live L=2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential
+- Brazo attention_potential con routing reforzado: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-attention-potential-rfqk
+- Brazo conservative-only live: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc
+- Brazo attention_potential Gen 2: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention-potential-rglive
+- Brazo attention Gen 2: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-attention
 - Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
 - Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

@@ -2,96 +2,96 @@
 
 ## Resumen
 
-Boole-4B es un modelo de decisión textual de 4.200 millones de parámetros desarrollado por wshobson, obtenido mediante un ajuste completo (fine-tune de todos los pesos, sin adaptadores) del modelo base Qwen/Qwen3.5-4B. A diferencia de un modelo generativo, Boole-4B no escribe texto: recibe un estado (texto libre o un valor JSON) junto con una o varias preguntas tipadas sobre ese estado y devuelve, en un único forward pass, una distribución de probabilidad sobre todas las respuestas permitidas de cada pregunta.
+Boole 4B es un modelo de decisión tipada de 4.200 millones de parámetros desarrollado por wshobson, publicado como fine-tune completo de Qwen/Qwen3.5-4B. No es un modelo generativo conversacional: recibe un estado (texto o JSON) junto con una o más preguntas tipadas y devuelve, en un único forward pass, una distribución de probabilidades sobre las respuestas permitidas de cada pregunta, sin emitir texto libre.
 
-El modelo soporta tres tipos de pregunta: `choice` (clasificación en clases definidas en la petición, sin entrenamiento adicional), `noul` (comprobación binaria sí/no con probabilidad) y `score` (valoración en una escala ordinal cuyos niveles se describen en la propia petición). Admite preguntas de hasta 32.768 tokens y hasta 255 opciones en una misma pregunta, con probabilidades calibradas por tipo de pregunta mediante una temperatura ajustada en validación.
+El modelo cubre tres tipos de pregunta: `choice` (clasificación entre opciones definidas en la petición, sin entrenamiento adicional), `noul` (sí/no con probabilidad) y `score` (valoración ordinal sobre niveles descritos por el usuario). Soporta hasta 255 opciones por pregunta y preguntas de hasta 32.768 tokens, lo que lo sitúa en el rango de clasificadores zero-shot de contexto largo.
 
-Su relevancia radica en que convierte tareas de clasificación zero-shot, enrutamiento, filtrado y selección de herramientas en una única pasada de inferencia con salida probabilística calibrada, sin necesidad de entrenamiento por tarea. La licencia es Apache-2.0 y el modelo está publicado en Hugging Face con código de inferencia propio en el repositorio.
+Su relevancia radica en que sustituye el patrón habitual de "prompt + parseo de la salida del LLM" por una interfaz tipada con probabilidades calibradas por temperatura por tipo de pregunta, orientada a enrutamiento, filtrado, guard rules y selección de herramientas. La versión publicada es la primera pública del autor y requiere código de inferencia propio incluido en el repositorio.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Qwen3.5-4B (capas de atención completa con atención bidireccional); detalles internos de la arquitectura base no disponibles |
+| Arquitectura | Transformer derivado de Qwen3.5-4B, con atención bidireccional en las capas de atención completa |
 | Parámetros totales | 4.205.751.296 (4,2 mil millones) |
-| Parámetros activos | No aplica (no es MoE) |
-| Longitud de contexto | 32.768 tokens (pregunta más larga soportada) |
-| Tipos de cuantización | No disponible (pesos publicados en bfloat16, unos 8 GB) |
-| Idiomas soportados | Inglés (entrenado mayoritariamente con texto en inglés) |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 32.768 tokens para la pregunta más larga |
+| Tipos de cuantización | no disponible (pesos publicados en bfloat16, unos 8 GB) |
+| Idiomas soportados | inglés (entrenado mayoritariamente en texto en inglés) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (librería transformers); requiere código de inferencia propio en `inference/` |
+| Formato de pesos | safetensors (librería transformers) |
 
 ## Arquitectura y entrenamiento
 
-Boole-4B es un fine-tune de pesos completos de Qwen/Qwen3.5-4B (solo pesos de texto), sin adaptadores. La innovación clave está en el mecanismo de decisión: cada pregunta se transforma en un prompt que contiene el estado, las instrucciones y las opciones, cada una asociada a un símbolo de un solo token; el modelo ejecuta un único forward pass y las puntuaciones de esos símbolos en la última posición se convierten en probabilidades. Las puntuaciones se calculan en float32, porque en bfloat16 el redondeo hace que los empates exactos entre opciones sean frecuentes. El modelo fue entrenado con atención bidireccional en sus capas de atención completa, de modo que cada posición lee todo el prompt; por eso un runtime causal estándar no lo sirve correctamente.
+El modelo parte de los pesos de texto de Qwen/Qwen3.5-4B y aplica un fine-tune de pesos completos, sin adaptadores. La innovación clave es que las capas de atención completa se entrenaron con atención bidireccional, de modo que cada posición lee el prompt completo; por eso no puede servirse con un runtime causal estándar y no se ofrecen builds para vLLM, llama.cpp, GGUF u Ollama (ejecutarlos con atención causal degrada las respuestas). Cada pregunta se convierte en un prompt que contiene el estado, las instrucciones y las opciones, cada opción asociada a un símbolo de un solo token; el modelo ejecuta un único forward pass y los logits de esos símbolos en la última posición se convierten en probabilidades. Las puntuaciones se calculan en float de 32 bits porque en bfloat16 los empates exactos entre opciones se vuelven frecuentes.
 
-Los datos de entrenamiento provienen de 497 fuentes públicas con licencias que permiten uso comercial (listadas en `data-card.csv`), con un conjunto principal de unas 590.000 filas: aproximadamente la mitad son filas generales de decisión tipada de corpus públicos y la otra mitad son filas en los formatos de petición de los benchmarks del Public Decision Index. Para las filas Choice y Noul, la mitad de cada objetivo es la etiqueta gold y la otra mitad la probabilidad que asigna un modelo profesor (Perplexity Decider v1.3 27B, licencia Apache-2.0); las filas Score usan solo la etiqueta gold. El entrenamiento consistió en una pasada con tasa de aprendizaje 3e-6, pesos maestros en 32 bits, forward en bfloat16 y atención bidireccional. La calibración de probabilidades se realiza con una temperatura por tipo de pregunta ajustada sobre filas de validación y almacenada en `calibration.json`. El repositorio incluye `boole_training.json`, que registra la configuración de atención bidireccional y precisión de las puntuaciones, y que el código de inferencia lee.
+El entrenamiento usó datasets públicos con licencias que permiten uso comercial: 497 fuentes listadas en `data-card.csv`, con un conjunto principal de unas 590.000 filas. Aproximadamente la mitad son filas generales de decisión tipada de corpus públicos y la otra mitad filas con los formatos de petición de los benchmarks del Decision Index público. Para las filas Choice y Noul, la mitad del objetivo es la etiqueta gold y la otra mitad la probabilidad que asigna un modelo profesor, Perplexity Decider v1.3 27B (licencia Apache-2.0); las filas Score usan solo la etiqueta gold. El recetario fue una pasada con tasa de aprendizaje 3e-6. Las probabilidades se calibran con una temperatura por tipo de pregunta ajustada sobre filas de validación del conjunto de entrenamiento y almacenada en `calibration.json`.
 
 ## Capacidades
 
-- Clasificación zero-shot: asigna un texto o registro a clases definidas en la propia petición, sin entrenamiento previo.
-- Comprobaciones booleanas con probabilidad (`noul`): útil para enrutamiento, filtrado y reglas de guarda.
-- Selección entre opciones (`choice`): elegir una herramienta, intención o documento de una lista de hasta 255 opciones.
-- Valoración ordinal (`score`): puntuar un texto en una escala cuyos niveles se describen en la petición, devolviendo la media del nivel, las probabilidades por nivel y la confianza.
-- Procesamiento por lotes: varias preguntas sobre un mismo estado se ejecutan como un único lote.
-- Contexto largo: preguntas de hasta 32.768 tokens.
-- Salida probabilística calibrada por tipo de pregunta.
-- No es un modelo de chat: no genera texto ni explica sus respuestas.
-- No soporta tool calling en el sentido de invocar funciones; su uso es seleccionar entre opciones o herramientas predefinidas.
+- Clasificación zero-shot de texto o registros JSON en clases definidas en la propia petición, sin reentrenamiento.
+- Preguntas booleanas (`noul`) con probabilidad de "sí", útiles para enrutamiento, filtrado y reglas de guarda.
+- Valoración ordinal (`score`) sobre niveles descritos por el usuario, con nivel medio, probabilidades por nivel y confianza.
+- Selección de una opción entre hasta 255 candidatos (herramientas, intenciones, documentos).
+- Procesamiento por lotes: varias preguntas sobre un mismo estado se resuelven en un solo batch.
+- Preguntas de hasta 32.768 tokens, aptas para documentos largos o registros extensos.
+- No genera texto ni explica sus respuestas; devuelve únicamente probabilidades.
+- No dispone de tool calling generativo, modo thinking, visión ni audio.
 
 ## Casos de uso
 
-- Enrutamiento de tickets de atención al cliente: el modelo clasifica cada mensaje en categorías definidas en la petición (facturación, envío, otros) y añade comprobaciones booleanas como urgencia, todo en un único forward pass con probabilidades calibradas que permiten fijar umbrales de derivación a agentes humanos.
-- Filtrado y reglas de guarda en pipelines de contenido: comprobaciones sí/no con probabilidad (`noul`) para decidir si un texto cumple una política antes de publicarlo o procesarlo, usando la probabilidad devuelta como umbral configurable.
-- Selección de herramientas o intenciones en asistentes: dado un mensaje del usuario y una lista de herramientas o intenciones descritas en la petición, el modelo devuelve la opción más probable y su distribución completa, lo que permite al orquestador decidir o pedir aclaración cuando la confianza es baja.
-- Moderación y priorización de colas: puntuación ordinal (`score`) de la gravedad o el tono de un mensaje en niveles descritos en la petición, con media y probabilidades por nivel para ordenar colas de revisión.
-- Clasificación de registros estructurados: al aceptar estados en formato JSON, puede etiquetar registros de bases de datos o eventos de sistemas sin preprocesado adicional, definiendo las clases en la propia consulta.
-- Extracción de señales para analítica: ejecutar varias preguntas tipadas sobre un mismo documento (tema, urgencia, sentimiento en escala) en un solo lote para enriquecer datos de forma consistente y con probabilidades auditables.
-- Evaluación de candidatos o documentos contra criterios: usar el tipo `choice` con descripciones detalladas por opción para tareas de comparación o asignación de categorías en procesos de revisión documental.
+- Enrutamiento de tickets de soporte: el modelo clasifica el mensaje del cliente en categorías definidas en la petición (`billing`, `shipping`, `other`) y devuelve probabilidades por categoría, lo que permite dirigir el ticket al equipo correcto con un umbral de confianza.
+- Reglas de guarda en pipelines de entrada: preguntas `noul` como "¿el usuario solicita datos personales de terceros?" o "¿el mensaje contiene una amenaza?" devuelven una probabilidad de sí que se compara con un umbral antes de dejar pasar la petición.
+- Selección de herramienta o intención: con hasta 255 opciones por pregunta, se puede pasar el catálogo de herramientas o intenciones como criterios y elegir la más probable en un único forward pass, sin generar texto intermedio.
+- Moderación y priorización: preguntas `score` con niveles como "calma / molesto / enfadado" permiten ordenar una cola de mensajes por urgencia o enfado usando el nivel medio y la confianza.
+- Clasificación de documentos largos: con 32.768 tokens de contexto, se puede clasificar un contrato, un informe o un hilo completo sin trocear, pasando el texto como estado y las categorías como criterios.
+- Etiquetado de registros JSON: al aceptar JSON como estado, encaja en pipelines ETL donde cada registro se clasifica en varias dimensiones a la vez (varias preguntas en un mismo batch).
+- Evaluación de calidad de contenido: valoración ordinal de respuestas generadas o resúmenes sobre una escala descrita por el usuario, con probabilidades por nivel para calibrar umbrales.
 
 ## Benchmarks y rendimiento
 
 | Benchmark | Resultado |
 |---|---|
 | Public Decision Index, edición 0.3, ejecución completa | 66,27 |
-| Puntuación completa del tablero (tests privados) | No medida todavía |
+| Puntuación completa del tablero (tests privados, 21 de diciembre de 2026) | 55,70 |
 
-No se han publicado en la información disponible resultados de benchmarks estándar (MMLU, HumanEval, GSM8K u otros) para este modelo.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: unos 8 GB en bfloat16 para los pesos (4,2 mil millones de parámetros); el cálculo de puntuaciones se hace en float32, por lo que conviene reservar margen adicional para activaciones y contexto largo.
-- GPU recomendadas: el autor indica un dispositivo CUDA; no se especifican modelos concretos. Por tamaño, cabe en GPU de consumo con 16 GB o más (por ejemplo, RTX 4090) y en GPU de datacenter como A100 o H100.
-- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 16 GB o más de VRAM en bfloat16; no se han publicado requisitos oficiales por modelo de GPU.
-- Opciones de despliegue: el modelo requiere el código de inferencia propio del repositorio (`inference/`, clase `Boole`). No se proporcionan builds para vLLM, llama.cpp, GGUF ni Ollama, y el autor advierte de que esos runtimes causales darían peores respuestas porque el modelo se entrenó con atención bidireccional.
-- Dependencias del run publicado: Python 3.12, `torch` 2.14.1, `transformers` 5.19.0 y `flash-linear-attention` 0.6.1. Sin `flash-linear-attention` el modelo funciona con rutinas más lentas y resultados ligeramente distintos.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: unos 8 GB en bfloat16 para los pesos; el cálculo de las puntuaciones se hace en float de 32 bits, por lo que conviene margen adicional para el prompt y los logits.
+- GPU recomendadas: el autor indica un único dispositivo CUDA; no especifica modelos concretos. Por tamaño, cabe en GPUs de 16 GB o más (RTX 4090, A10, L4) y en A100/H100 con holgura.
+- Cabe en GPU de consumo: sí, en tarjetas con al menos 16 GB de VRAM en bfloat16.
+- Opciones de despliegue: únicamente el código de inferencia incluido en la carpeta `inference/` del repositorio (clase `Boole`), con Python 3.12, `torch` 2.14.1, `transformers` 5.19.0 y `flash-linear-attention` 0.6.1. Sin `flash-linear-attention` funciona con rutinas más lentas y números ligeramente distintos. No hay soporte para vLLM, llama.cpp, GGUF, Ollama ni TGI, y un `generate` estándar no produce las respuestas del modelo.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos comparativos publicados frente a alternativas de la misma categoría (modelos de decisión textual con salida probabilística). Como referencia estructural, el propio autor cita Perplexity Decider v1.3 27B como modelo profesor utilizado en el entrenamiento, con licencia Apache-2.0, pero no se ofrecen resultados comparativos de rendimiento entre ambos en la información disponible.
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Boole 4B | 4,2 mil millones | 32.768 tokens | Decisión tipada con probabilidades, sin generación de texto | Apache-2.0 | Hugging Face, requiere código de inferencia propio |
+| Perplexity Decider v1.3 27B | 27 mil millones (según la model card) | no disponible | Decisor; usado como profesor en el entrenamiento de Boole | Apache-2.0 | no disponible |
+| Qwen/Qwen3.5-4B | 4 mil millones (modelo base) | no disponible | LLM generativo de propósito general | no disponible | Hugging Face |
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Boole-4B | 4,2 B | 32.768 tokens | Apache-2.0 | Modelo de decisión tipada, salida probabilística, sin generación de texto |
-| Perplexity Decider v1.3 27B | 27 B (según nombre) | No disponible | Apache-2.0 | Usado como profesor en el entrenamiento de Boole-4B; sin comparativa publicada |
-| Qwen/Qwen3.5-4B | 4 B (base) | No disponible | No disponible en la información | Modelo base del fine-tune; generativo, no especializado en decisiones tipadas |
+No se dispone de datos comparativos de rendimiento entre estos modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de chat ni genera texto: no explica sus respuestas y no debe usarse con llamadas `generate` estándar, porque no devuelve las respuestas del modelo.
-- Las salidas son probabilidades y pueden ser erróneas; el autor advierte explícitamente de no usarlo en solitario para decisiones sobre salud, dinero, situación legal o seguridad de las personas.
-- Entrenado mayoritariamente con texto en inglés; el rendimiento en otros idiomas no está garantizado.
-- Requiere atención bidireccional: los runtimes causales (vLLM, llama.cpp, GGUF, Ollama) darían respuestas peores y no se ofrecen builds para ellos.
-- Las puntuaciones deben calcularse en float32; en bfloat16 los empates exactos entre opciones se vuelven frecuentes.
-- Dependencia de código de inferencia propio incluido en el repositorio, con versiones concretas de Python, torch, transformers y flash-linear-attention; sin esta última los resultados pueden variar ligeramente.
-- La puntuación completa del tablero en tests privados no se ha medido todavía, por lo que la evaluación pública es parcial.
-- Licencia Apache-2.0: permite uso comercial, pero conviene revisar las licencias de las 497 fuentes de datos de entrenamiento listadas en `data-card.csv` si se requiere trazabilidad completa.
-- Modelo en primera versión pública, con 0 descargas y 0 likes en el momento de la consulta: madurez y soporte comunitario limitados.
+- No es un modelo de chat: no genera texto ni explica sus respuestas, solo devuelve probabilidades.
+- Entrenado mayoritariamente en inglés; el rendimiento en otros idiomas no está garantizado.
+- Las respuestas son probabilidades y pueden ser erróneas; el autor advierte explícitamente de no usarlo en solitario para decisiones sobre salud, dinero, posición legal o seguridad de las personas.
+- La atención bidireccional impide servirlo con runtimes causales estándar; usar vLLM, llama.cpp, GGUF u Ollama con atención causal empeora las respuestas.
+- Las puntuaciones deben calcularse en float de 32 bits; en bfloat16 los empates exactos entre opciones son frecuentes.
+- Dependencias de versión muy concretas (Python 3.12, `torch` 2.14.1, `transformers` 5.19.0, `flash-linear-attention` 0.6.1); sin la librería de atención lineal los resultados pueden variar ligeramente.
+- Es la primera versión pública del modelo, con 89 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- Licencia Apache-2.0: permite uso comercial, pero el modelo base Qwen3.5-4B y el profesor Perplexity Decider v1.3 27B tienen sus propias condiciones que conviene revisar.
+- No se han publicado benchmarks independientes más allá del Decision Index.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wshobson/Boole-4B
+- Modelo en Hugging Face: https://huggingface.co/wshobson/Boole-4B
+- Demo Space: https://huggingface.co/spaces/wshobson/Boole-4B-demo
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Ficha de datos de entrenamiento (referenciada en la model card): `data-card.csv` en el repositorio de Hugging Face
-- Código de inferencia (referenciado en la model card): carpeta `inference/` del repositorio de Hugging Face
+- Data card del entrenamiento: `data-card.csv` en el repositorio del modelo
+- Configuración de entrenamiento: `boole_training.json` en el repositorio del modelo
+- Calibración: `calibration.json` en el repositorio del modelo

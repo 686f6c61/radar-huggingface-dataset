@@ -46,22 +46,16 @@
   "renamed_at": null,
   "benchmarks": [
     {
-      "task": "Financial sentiment (FPB)",
-      "dataset": "FinBen FPB (Financial PhraseBank)",
-      "metric": "Weighted F1",
-      "value": 0.877
+      "task": "Next-event prediction (top-1)",
+      "dataset": "OBZ synthetic customer events (unseen customers, 2026-07-01 to 2026-12-31)",
+      "metric": "Next-event score, top-1",
+      "value": 54
     },
     {
-      "task": "Financial sentiment (FiQA-SA)",
-      "dataset": "FinBen FiQA-SA",
-      "metric": "Weighted F1",
-      "value": 0.875
-    },
-    {
-      "task": "Gold news headline classification",
-      "dataset": "FinBen Headlines",
-      "metric": "AvgF1",
-      "value": 0.979
+      "task": "Next-event prediction (top-3)",
+      "dataset": "OBZ synthetic customer events (unseen customers, 2026-07-01 to 2026-12-31)",
+      "metric": "Next-event score, top-3",
+      "value": 71.8
     }
   ],
   "sources": []

@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "GhostA1/Elf-1-1.7B-GGUF",
+  "slug": "ghosta1-elf-1-1-7b-gguf",
+  "author": "GhostA1",
+  "url": "https://huggingface.co/GhostA1/Elf-1-1.7B-GGUF",
+  "created_at": "2026-12-18T20:08:12.000Z",
+  "updated_at": "2026-12-23T19:32:10.000Z",
+  "license": "lfm1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "quantized",
+    "q4_k_m",
+    "ud-q4_k_xl",
+    "q6_k",
+    "q8_0",
+    "bf16",
+    "imatrix",
+    "on-device",
+    "mobile",
+    "tool-calling",
+    "function-calling",
+    "solana",
+    "wallet",
+    "privacy",
+    "grpo",
+    "rlvr",
+    "ghost-ai",
+    "text-generation",
+    "en",
+    "base_model:GhostA1/Elf-1-1.7B",
+    "base_model:quantized:GhostA1/Elf-1-1.7B",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 1,
+  "trending_score": 0,
+  "parameters": 1728801600,
+  "parameters_human": "1.73B",
+  "storage_bytes": 9042890743,
+  "storage_human": "9.0 GB",
+  "context_length": 262144,
+  "base_model": "GhostA1/Elf-1-1.7B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Mobile Wallet Tool Calling (Ghost AI Production Tool Suite, n=971)",
+      "dataset": "Ghost AI Production Tool Suite (Active Non-Agent, 30 Categories)",
+      "metric": "End-to-End Accuracy (iPhone 16 Pro, Q4_K_M)",
+      "value": 82.8
+    },
+    {
+      "task": "Mobile Wallet Tool Calling (Ghost AI Production Tool Suite, n=971)",
+      "dataset": "Ghost AI Production Tool Suite (Active Non-Agent, 30 Categories)",
+      "metric": "Shared LLM-Invoked Accuracy (iPhone 16 Pro, n=865)",
+      "value": 83.24
+    },
+    {
+      "task": "Mobile Wallet Tool Calling (Ghost AI Production Tool Suite, n=971)",
+      "dataset": "Ghost AI Production Tool Suite (Active Non-Agent, 30 Categories)",
+      "metric": "Confirmed Release Blockers (iPhone 16 Pro)",
+      "value": 0
+    }
+  ],
+  "sources": []
+}

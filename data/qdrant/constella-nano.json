@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Qdrant/constella-nano",
+  "slug": "qdrant-constella-nano",
+  "author": "Qdrant",
+  "url": "https://huggingface.co/Qdrant/constella-nano",
+  "created_at": "2026-09-15T19:57:29.000Z",
+  "updated_at": "2026-12-23T17:40:59.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "feature-extraction",
+  "library": "fastembed",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "fastembed",
+    "onnx",
+    "safetensors",
+    "bert",
+    "qdrant",
+    "retrieval",
+    "asymmetric-dual-encoder",
+    "feature-extraction",
+    "en",
+    "base_model:BAAI/bge-small-en-v1.5",
+    "base_model:quantized:BAAI/bge-small-en-v1.5",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 3,
+  "downloads_30d": 257,
+  "trending_score": 0,
+  "parameters": 34392832,
+  "parameters_human": "34.4M",
+  "storage_bytes": 276343033,
+  "storage_human": "276 MB",
+  "context_length": null,
+  "base_model": "BAAI/bge-small-en-v1.5",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qdrant - Vector Search Engine",
+      "url": "https://qdrant.tech/",
+      "snippet": "Qdrant is an Open-Source Vector Search Engine written in Rust. It provides fast and scalable vector similarity search service with …"
+    },
+    {
+      "title": "GitHub - qdrant/qdrant: Qdrant - High-performance, massive-scale …",
+      "url": "https://github.com/qdrant/qdrant",
+      "snippet": "Qdrant (read: quadrant) is a vector similarity search engine and vector database. It provides a production-ready service with a …"
+    },
+    {
+      "title": "Installation - Qdrant",
+      "url": "https://qdrant.tech/documentation/installation/",
+      "snippet": "Qdrant is written in Rust and can be compiled into a binary executable. This installation method can be helpful if you want to compile …"
+    },
+    {
+      "title": "What Is Qdrant? A Vector Search Engine | Oracle France",
+      "url": "https://www.oracle.com/fr/database/vector-database/qdrant/",
+      "snippet": "Jul 21, 2025 · Qdrant is a vector database and similarity search engine that efficiently stores, manages, and searches high …"
+    },
+    {
+      "title": "Vector Search Database · Qdrant Cloud",
+      "url": "https://cloud.qdrant.io/",
+      "snippet": "Managed cloud solution of the Qdrant vector search engine. Cloud-native vector database for high performant vector similarity search."
+    }
+  ]
+}

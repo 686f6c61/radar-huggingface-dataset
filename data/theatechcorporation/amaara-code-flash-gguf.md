@@ -2,94 +2,85 @@
 
 ## Resumen
 
-Amaara Code Flash es un modelo de lenguaje de 31.221.488.576 parámetros (aproximadamente 31,2 mil millones) publicado por The A-Tech Corporation, distribuido en formato GGUF y orientado a tareas de generación de código y conversación. La model card indica que deriva de un modelo base no declarado explícitamente, que el propio autor infiere como de la familia GLM de Z.ai, distribuido bajo licencia MIT; las contribuciones propias de A-Tech (entrenamiento, adaptadores, fusiones, cuantizaciones y tooling) quedan cubiertas por su licencia propietaria A-Tech Model License v1.0.
+Amaara Code Flash GGUF es una cuantización en formato GGUF de un modelo conversacional orientado a código, publicado por theatechcorporation. Según los metadatos del Hub, los pesos completos suman 31.221.488.576 parámetros (aproximadamente 31,2 mil millones), lo que lo sitúa en la categoría de modelos densos de tamaño medio-grande. El repositorio ocupa 52,1 GB y contiene únicamente artefactos GGUF, lo que indica que está pensado para inferencia local con motores como llama.cpp u Ollama más que para entrenamiento o ajuste fino.
 
-El repositorio ocupa 52,1 GB y contiene únicamente pesos cuantizados en GGUF, lo que lo hace desplegable en entornos de inferencia local mediante llama.cpp u Ollama. No se publican en la información disponible datos sobre arquitectura interna, longitud de contexto, composición del dataset de entrenamiento ni resultados de benchmarks, por lo que buena parte de las especificaciones habituales quedan como no disponibles.
+La model card declara que el modelo deriva de un modelo base no declarado explícitamente, inferido como GLM de Z.ai y distribuido bajo licencia MIT. La licencia del modelo publicado es la A-Tech Model License v1.0, que permite uso comercial gratuito e ilimitado a individuos y organizaciones con ingresos anuales totales inferiores a 10 millones de dólares, y exige una licencia empresarial por encima de ese umbral.
 
-Su relevancia práctica reside en dos factores: el tamaño (31B, un rango que cabe en GPU de consumo alta con cuantizaciones agresivas) y un modelo de licencia con umbral de facturación (gratuito por debajo de 10 millones de dólares de ingresos anuales), poco habitual en el ecosistema abierto. La ausencia de documentación técnica y de benchmarks publicados limita, sin embargo, su evaluación rigurosa antes de llevarlo a producción.
+El modelo está etiquetado como conversational y endpoints_compatible, y fue creado el 20 de noviembre de 2026 con última actualización el 23 de diciembre de 2026. El número de descargas es bajo (157) y no acumula likes, lo que sugiere un lanzamiento reciente y una adopción todavía limitada.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (la model card solo infiere una base de la familia GLM) |
-| Parámetros totales | 31.221.488.576 (≈31,2B) |
-| Parámetros activos | no disponible (no se declara que sea MoE) |
+| Arquitectura | no disponible (derivado de un modelo base inferido como GLM de Z.ai) |
+| Parametros totales | 31.221.488.576 (31,2 mil millones, según metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible (el repo es GGUF; no se detallan los niveles incluidos) |
+| Tipos de cuantizacion | GGUF (niveles concretos de cuantización no disponibles) |
 | Idiomas soportados | no disponible |
-| Licencia | A-Tech Model License v1.0 (propietaria, con umbral de ingresos); base upstream MIT |
+| Licencia | a-tech-license (A-Tech Model License v1.0); modelo base bajo MIT |
 | Formato de pesos | GGUF |
-| Tamaño del repositorio | 52,1 GB |
-| Descargas en Hugging Face | 161 |
-| Fecha de creación | 2026-11-20 |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información publicada sobre la arquitectura interna del modelo. La model card únicamente declara que se trata de un derivado de un modelo base no identificado explícitamente, que el autor infiere como perteneciente a la familia GLM de Z.ai y distribuido bajo licencia MIT. No se especifica si la arquitectura es un transformer denso, un mixture of experts, un modelo híbrido o cualquier otra variante, ni se detalla el número de capas, dimensiones ocultas, cabezas de atención o mecanismos de atención empleados.
+No se dispone de información detallada sobre la arquitectura interna del modelo. La model card indica que es una derivación de un modelo base no declarado, inferido como GLM de Z.ai, y que la licencia A-Tech cubre las contribuciones propias: entrenamiento, adapters, merges, cuantizaciones y tooling. No se especifica el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
 
-Tampoco se documentan el número de tokens de entrenamiento, la composición del dataset, la existencia de fases de RLHF, DPO o ajuste supervisado, ni innovaciones técnicas como decodificación especulativa o atención lineal. El nombre "Code Flash" sugiere un ajuste orientado a código y una posible optimización de velocidad de inferencia, pero se trata de una inferencia a partir de la denominación y no de un dato confirmado. La única información técnica verificable es el recuento de parámetros (31,2B) y el hecho de que los pesos distribuidos están cuantizados en GGUF.
+El único dato técnico concreto sobre el proceso de publicación es que el repositorio distribuye pesos en formato GGUF, lo que implica una conversión y cuantización del modelo original para su ejecución en motores de inferencia local. No se documentan innovaciones técnicas específicas como decodificación especulativa, atención lineal u otras.
 
 ## Capacidades
 
-- Generación de texto conversacional: la etiqueta `conversational` del repositorio indica un ajuste para diálogo multi-turno.
-- Generación de código: el nombre del modelo sugiere especialización en código, aunque no se documenta el rendimiento ni los lenguajes cubiertos.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` indica que puede servirse a través de infraestructura de inferencia compatible con la API de Hugging Face.
-- Ejecución local mediante GGUF: los pesos están pensados para motores de inferencia ligeros (llama.cpp, Ollama y similares).
-- Tool calling / function calling: no disponible en la información proporcionada.
-- Capacidades de agente y razonamiento multi-paso: no disponible.
+- Generación de texto conversacional, según la etiqueta conversational del Hub.
+- Orientación a código, según el nombre del modelo (amaara-code-flash), aunque la model card no detalla capacidades específicas de programación.
+- Compatibilidad con endpoints (etiqueta endpoints_compatible), lo que sugiere integración con APIs de inferencia estándar.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
 - Capacidades multilingües: no disponible (no se declaran idiomas).
-- Modo de razonamiento explícito (thinking), visión o audio: no disponible.
+- Capacidades especiales (modo thinking, visión, audio): no disponible.
 
 ## Casos de uso
 
-- Asistente de código en local: con 31,2B de parámetros y pesos GGUF, el modelo puede ejecutarse en una estación de trabajo con GPU de consumo alta, permitiendo autocompletado y explicación de código sin enviar el código fuente a servicios externos, algo relevante para equipos con requisitos de confidencialidad.
-- Revisión de código en pipelines de integración continua: desplegado con llama.cpp o un servidor compatible con la API de OpenAI, puede insertarse como paso de análisis estático asistido por LLM en un flujo de CI, siempre que se validen previamente sus salidas.
-- Chat de soporte técnico para desarrolladores: la etiqueta conversacional y su tamaño permiten mantener diálogos multi-turno sobre documentación de APIs y resolución de errores, aunque la longitud de contexto no está documentada y debe medirse empíricamente.
-- Prototipado rápido de aplicaciones de IA: al estar en GGUF y ser compatible con endpoints, sirve para validar flujos de producto (chat, generación de snippets) en fases tempranas sin coste de API externa.
-- Educación y formación en programación: puede explicar fragmentos de código y proponer ejercicios en un entorno controlado y autoalojado, útil en instituciones que no pueden depender de servicios en la nube.
-- Sustitución de modelos propietarios en organizaciones pequeñas: el umbral de 10 millones de dólares de ingresos anuales de la licencia permite a pymes y equipos de investigación usar comercialmente el modelo sin coste ni registro, integrándolo en herramientas internas.
-- Experimentación en investigación sobre ajuste de modelos de código: al derivar de una base MIT, los investigadores pueden estudiar las cuantizaciones y adaptadores publicados, siempre respetando ambas licencias.
+- Asistente de código en local: al distribuirse en GGUF, el modelo puede ejecutarse en estaciones de trabajo con GPU de consumo o en servidores sin conexión a internet, lo que resulta adecuado para entornos con requisitos de confidencialidad del código fuente.
+- Integración en pipelines de CI/CD: la etiqueta endpoints_compatible permite exponer el modelo tras una API compatible con endpoints estándar y consultarlo desde herramientas de revisión automática de código.
+- Generación y autocompletado de código en editores: con un tamaño de 31,2 mil millones de parámetros en GGUF, puede servir como backend local para extensiones de editor que requieran baja latencia y privacidad.
+- Prototipado conversacional con cuantización: el formato GGUF permite ajustar el nivel de cuantización según la VRAM disponible, lo que facilita desplegar el modelo en hardware modesto para pruebas y demos.
+- Evaluación comparativa de modelos derivados de GLM: el modelo puede utilizarse como referencia en experimentos que comparen cuantizaciones GGUF de un mismo modelo base.
+- Despliegue en entornos con licencia permisiva para pymes: la A-Tech Model License permite uso comercial gratuito a organizaciones por debajo de 10 millones de dólares de ingresos anuales, lo que encaja en startups y pymes que quieran evitar costes de licencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El repositorio no incluye tablas de MMLU, HumanEval, GSM8K, MBPP ni métricas de latencia o throughput, y la model card se limita a los términos de licencia.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial; como referencia orientativa, un modelo de 31,2B en cuantización de 4 bits requiere aproximadamente 16-20 GB de VRAM solo para los pesos, más el espacio para caché KV y contexto.
-- El repositorio de 52,1 GB sugiere que contiene varias cuantizaciones; las de mayor precisión (8 bits o superiores) superarían los 30 GB y no cabrían en GPU de consumo.
-- GPU recomendadas: no declaradas por el autor. Por tamaño, una GPU de 24 GB (RTX 3090/4090) podría alojar cuantizaciones de 4 bits con contexto limitado; para cuantizaciones mayores o contextos largos serían necesarias A100 40/80 GB, H100 o configuraciones multi-GPU.
-- Cabe en GPU de consumo: probablemente en RTX 3090/4090 con cuantización de 4 bits, sujeto a verificación empírica; no confirmado por el autor.
-- Opciones de despliegue: llama.cpp, Ollama, servidores compatibles con la API de OpenAI y cualquier runtime que cargue GGUF. vLLM y TGI no soportan GGUF de forma nativa en todos sus modos, por lo que requerirían conversión a safetensors.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa, un modelo denso de 31,2 mil millones de parámetros en GGUF suele requerir entre 18 y 65 GB de VRAM según el nivel de cuantización (por ejemplo, Q4 frente a Q8 o FP16), pero el repositorio no detalla qué cuantizaciones incluye ni sus tamaños individuales.
+- GPU recomendadas: no disponible en la información proporcionada.
+- Cabe en GPU de consumo: no confirmado; con cuantizaciones agresivas (4 bits) podría aproximarse a GPUs de 24 GB, pero no hay datos que lo verifiquen.
+- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; la etiqueta endpoints_compatible sugiere también servidores de inferencia con API compatible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Benchmarks publicados |
-|---|---|---|---|---|---|
-| Amaara Code Flash | 31,2B | no disponible | A-Tech v1.0 (umbral 10 M USD) | GGUF | no |
-| Qwen2.5-Coder-32B | 32,5B | 128K (versión base) | Apache 2.0 | safetensors, GGUF | sí |
-| DeepSeek-Coder-V2-Lite | 16B (2,4B activos) | 128K | DeepSeek License | safetensors, GGUF | sí |
-| CodeLlama-34B | 34B | 16K (100K en variantes) | Llama 2 Community | safetensors, GGUF | sí |
+No se dispone de información suficiente para establecer una comparativa fiable con alternativas concretas, ya que no se han publicado benchmarks ni detalles de arquitectura, contexto o idiomas que permitan contrastar el modelo con otros de su categoría. Los datos disponibles se limitan a parámetros totales (31,2 mil millones), formato GGUF, licencia A-Tech y origen inferido en GLM de Z.ai.
 
-La comparación se limita a parámetros, contexto y licencia, ya que Amaara Code Flash no publica benchmarks ni contexto. Frente a alternativas abiertas como Qwen2.5-Coder-32B o CodeLlama-34B, la principal diferencia es la licencia: Amaara impone un umbral de facturación, mientras que las citadas permiten uso comercial sin ese límite (con otras condiciones). Los datos de los modelos comparativos provienen de sus respectivas model cards públicas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Amaara Code Flash GGUF | 31,2 mil millones | no disponible | A-Tech Model License v1.0 (base MIT) | Hugging Face, GGUF |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentación técnica: no se declaran arquitectura, contexto, dataset ni benchmarks, lo que impide evaluar su calidad antes de desplegarlo.
-- Licencia con umbral de ingresos: organizaciones con ingresos anuales totales iguales o superiores a 10 millones de dólares (incluyendo matrices, filiales y afiliadas) necesitan una licencia empresarial de pago; el uso por debajo del umbral es gratuito y sin registro.
-- Modelo base no declarado explícitamente: la model card infiere que deriva de GLM (MIT), pero no lo confirma; conviene verificar la procedencia y las obligaciones de atribución del `LICENSE-MIT` incluido.
-- Riesgo de alucinación: sin datos de entrenamiento ni evaluaciones, no es posible acotar la tasa de errores factuales; en tareas de código esto puede traducirse en APIs inventadas o código no compilable.
-- Idiomas no declarados: no se garantiza un rendimiento adecuado en castellano ni en otros idiomas distintos del inglés.
-- Contexto desconocido: planificar los casos de uso asumiendo una ventana corta hasta medirla empíricamente.
-- Madurez y adopción: 161 descargas y 0 likes en el momento de la consulta; ecosistema y soporte comunitario muy limitados.
-- Sin garantías de soporte ni respuesta a incidentes de seguridad salvo que se contrate la licencia empresarial.
-- Fecha de creación futura en los metadatos (2026-11-20): verificar la integridad y procedencia del repositorio antes de usarlo en producción.
+- Sesgos conocidos: no disponible; la model card no documenta sesgos.
+- Riesgo de alucinación: no evaluado en la información disponible; como modelo conversacional orientado a código, debe validarse su salida antes de usarla en producción.
+- Limitaciones de contexto o idioma: no se declara longitud de contexto ni idiomas soportados, lo que impide garantizar un rendimiento multilingüe o un contexto largo.
+- Restricciones de licencia: la A-Tech Model License v1.0 exige licencia empresarial para organizaciones con ingresos anuales totales iguales o superiores a 10 millones de dólares, considerando matriz, filiales y afiliadas. El modelo base (inferido como GLM de Z.ai) está bajo MIT, cuyos derechos son permanentes y no quedan restringidos por la licencia A-Tech.
+- Advertencia sobre el origen: la model card indica que el modelo base está "no declarado" y se infiere como GLM de Z.ai, lo que introduce incertidumbre sobre la procedencia exacta de los pesos.
+- Adopción limitada: 157 descargas y 0 likes en el momento de la consulta; no hay evidencia pública de uso en producción.
+- Ausencia de documentación técnica: no se detallan cuantizaciones incluidas, contexto, idiomas ni benchmarks, lo que dificulta la evaluación previa al despliegue.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/theatechcorporation/amaara-code-flash-GGUF
 - Licencia A-Tech Model License v1.0: https://huggingface.co/theatechcorporation/amaara-code-flash-GGUF/blob/main/LICENSE
-- Licencia MIT del modelo base: https://huggingface.co/theatechcorporation/amaara-code-flash-GGUF/blob/main/LICENSE-MIT
-- Licencia empresarial A-Tech: https://theatechcorporation.com/enterprise
+- Licencia del modelo base (MIT): https://huggingface.co/theatechcorporation/amaara-code-flash-GGUF/blob/main/LICENSE-MIT
+- Licencia empresarial: https://theatechcorporation.com/enterprise
+- Comunidad AI Owner's Club (Skool): https://www.skool.com/open-source-ai-builders-club/about

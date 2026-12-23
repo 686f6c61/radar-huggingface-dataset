@@ -2,94 +2,96 @@
 
 ## Resumen
 
-multiberts-seed_3-ag_news es un modelo de clasificacion de texto en ingles obtenido al afinar el checkpoint `google/multiberts-seed_3` sobre el conjunto de datos `fancyzhx/ag_news`, que contiene noticias etiquetadas en cuatro categorias (World, Sports, Business y Sci/Tech). Lo publica el usuario `finetunes` y forma parte de una serie de cinco ejecuciones disenadas para estudiar la variabilidad entre semillas: la ejecucion `k` emplea la semilla de preentrenamiento `k` de MultiBERTs y tambien la semilla `k` en el ajuste fino, de modo que las diferencias entre modelos reflejan ambas fuentes de aleatoriedad.
+`finetunes/multiberts-seed_3-ag_news` es un modelo BERT base afinado para clasificación de texto en cuatro categorías sobre el conjunto de datos AG News (noticias en inglés: mundo, deportes, negocios y ciencia/tecnología). Lo publica el usuario `finetunes` y parte del checkpoint `google/multiberts-seed_3`, uno de los cinco modelos MultiBERTs preentrenados por Google Research con semillas distintas para estudiar la variabilidad entre semillas.
 
-El modelo es un encoder BERT de 109,5 millones de parametros con una cabeza de clasificacion de cuatro clases, entrenado en dos epocas con longitud maxima de 128 tokens. Su interes no es tanto el rendimiento absoluto (0,9466 de accuracy y de F1 macro en el split de test) como su valor metodologico: el repositorio incluye el codigo de entrenamiento completo, el fichero de configuracion y el `uv.lock`, con algoritmos deterministas activados, lo que permite reproducir el resultado bit a bit sobre el mismo hardware y pila de software.
+El modelo tiene 109.485.316 parámetros (~109,5 M) y una ventana de contexto de 128 tokens, que es la longitud máxima usada durante el ajuste fino. Su interés no es tanto el rendimiento absoluto (0,9466 de accuracy y macro F1 en el split de test) como su papel en estudios de reproducibilidad: forma parte de una serie de cinco ejecuciones donde la semilla de preentrenamiento y la de ajuste fino coinciden, permitiendo medir cuánta varianza introduce el azar en el resultado final.
 
-Es relevante ahora porque la reproducibilidad y la cuantificacion de la varianza entre semillas son problemas abiertos en la evaluacion de modelos pequenos, y esta serie proporciona un punto de referencia limpio y barato de ejecutar (3,6 minutos de entrenamiento en una unica GPU de consumo) para ese tipo de estudios.
+Es un modelo pequeño, de licencia Apache 2.0, con pesos en safetensors y totalmente compatible con la librería `transformers` y con Text Embeddings Inference. Por su tamaño y su coste de inferencia reducido, es adecuado para tareas de clasificación de titulares o textos cortos en pipelines de producción con requisitos de latencia estrictos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer) con cabeza de clasificacion de 4 clases |
+| Arquitectura | BERT (transformer encoder, 12 capas, hidden 768) |
 | Parametros totales | 109.485.316 |
-| Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128 tokens (max_length usado en entrenamiento, con truncado) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
-| Idiomas soportados | Ingles (en) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 128 tokens (max_length usado en entrenamiento; el BERT base admite hasta 512) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; cuantización posible vía herramientas estándar como bitsandbytes u ONNX) |
+| Idiomas soportados | Inglés (`en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (libreria transformers) |
+| Formato de pesos | safetensors |
+| Tarea | Clasificación de texto (4 clases) |
+| Dataset de ajuste | `fancyzhx/ag_news` (split train, evaluación en test) |
+| Modelo base | `google/multiberts-seed_3` (commit `e7349d42b02a2c42b87f6a01046f3f4278361e37`) |
+| Tamaño del repositorio | 0,4 GB |
 
 ## Arquitectura y entrenamiento
 
-Se trata de un BERT estandar de la familia MultiBERTs, es decir, un transformer bidireccional solo-encoder preentrenado con el objetivo de modelado de lenguaje enmascarado sobre texto en ingles. Sobre el checkpoint `google/multiberts-seed_3` (commit `e7349d42b02a2c42b87f6a01046f3f4278361e37`) se anade una cabeza de clasificacion lineal para cuatro clases y se ajusta sobre `fancyzhx/ag_news` (commit `eb185aade064a813bc0b7f42de02595523103ca4`), usando el split `train` para entrenar y `test` para evaluar.
+La arquitectura es la de BERT base estándar: un encoder transformer de 12 capas con 768 dimensiones ocultas y 12 cabezas de atención, sobre el que se añade una cabeza de clasificación lineal de 4 salidas. El modelo base `google/multiberts-seed_3` es uno de los cinco MultiBERTs publicados por Google Research, entrenados con semillas diferentes sobre el mismo corpus para permitir estudios de varianza entre semillas. El preentrenamiento se realizó con los objetivos originales de BERT (masked language modeling y next sentence prediction).
 
-La configuracion de ajuste fino es: longitud maxima de 128 tokens con truncado, 2 epocas, tamano de lote 32 sin acumulacion, optimizador AdamW con tasa de aprendizaje 2e-5, weight decay 0.01, planificador lineal con 6 % de warmup y precision bf16. No se realiza seleccion de modelo por validacion: se publica el modelo resultante de la ultima epoca. El entrenamiento completo tarda 3,6 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2 y cuDNN 92801, bajo Python 3.13.18. Las semillas son 3 tanto para el preentrenamiento de MultiBERTs como para el ajuste fino (inicializacion de la cabeza, dropout y orden de los datos), y se activaron algoritmos deterministas; la igualdad bit a bit solo se garantiza en el mismo modelo de GPU y la misma pila de software. El commit del repositorio de entrenamiento es `a7533786e6d7128db66f1996710a268653e24c07`, y el codigo, la configuracion y el `uv.lock` estan en el directorio `training/`.
+El ajuste fino se hizo sobre `fancyzhx/ag_news` con los siguientes hiperparámetros: `max_length` de 128 tokens (con truncado), 2 épocas, batch de 32 sin acumulación, optimizador AdamW con learning rate 2e-5, weight decay 0,01, scheduler lineal con 6 % de warmup y precisión bf16. No hubo selección de modelo por validación: se publica el checkpoint de la última época. El entrenamiento completo duró 3,6 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2. La semilla de preentrenamiento (MultiBERTs) y la de ajuste fino (inicialización de la cabeza, dropout y orden de datos) son ambas 3, de modo que esta ejecución es la tercera de una serie de cinco. El autor documenta además una dependencia del kernel GELU de `kernels-community/activation` que afecta a la reproducibilidad bit a bit.
 
 ## Capacidades
 
-- Clasificacion de texto en ingles en cuatro categorias de noticias: World, Sports, Business y Sci/Tech.
-- Inferencia via la libreria `transformers` con la tarea `text-classification` y el pipeline correspondiente.
-- Compatibilidad declarada con text-embeddings-inference y con endpoints compatibles del Hub.
-- Entrada de hasta 128 tokens por documento; los textos mas largos se truncan.
-- No soporta generacion de texto, tool calling, function calling, razonamiento multi-paso ni modo de pensamiento.
-- No dispone de capacidades de vision, audio ni multimodalidad.
-- Capacidad multilingue: no; solo ingles.
+- Clasificación de texto en inglés en 4 categorías (mundo, deportes, negocios, ciencia/tecnología) mediante la cabeza lineal añadida.
+- Generación de embeddings contextuales del token `[CLS]` y de la secuencia, aprovechables para tareas auxiliares de similitud o recuperación.
+- Inferencia muy rápida y de bajo coste: 109,5 M de parámetros y contexto de 128 tokens permiten throughput alto en CPU y GPU.
+- Compatible con `transformers` (`pipeline("text-classification")`) y con Text Embeddings Inference.
+- No soporta tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento: es un clasificador puro.
+- Capacidad multilingüe limitada al inglés, idioma del preentrenamiento y del dataset.
 
 ## Casos de uso
 
-- Clasificacion de titulares y sumarios de noticias en un agregador: el modelo asigna una de las cuatro categorias de AG News con una accuracy de 0,9466 en test, suficiente para enrutar automaticamente contenidos en un flujo editorial o de recomendacion.
-- Estudio de varianza entre semillas: al existir cinco ejecuciones con semillas emparejadas de preentrenamiento y ajuste fino, el modelo sirve como una de las cinco muestras para medir cuanto cambia la metrica por pura aleatoriedad, algo util para disenar protocolos de evaluacion de modelos pequenos.
-- Referencia de reproducibilidad en benchmarks internos: el repositorio incluye codigo, configuracion y `uv.lock` con determinismo activado, por lo que puede reentrenarse en 3,6 minutos en una GPU de consumo y comparar bit a bit sobre la misma plataforma.
-- Filtrado de contenidos en pipelines de datos: al ser un encoder de 109,5 millones de parametros y 0,4 GB de repositorio, cabe en cualquier GPU de consumo y permite etiquetar grandes volumenes de texto en ingles con coste bajo.
-- Prototipado rapido de clasificadores de noticias: sirve como linea base solida antes de invertir en modelos mayores o en anotacion especifica de dominio, dado que el ajuste fino completo cuesta minutos y no requiere seleccion de hiperparametros compleja.
-- Servicio de inferencia ligero con text-embeddings-inference o endpoints compatibles: el modelo esta etiquetado como compatible con estos despliegues, lo que facilita exponerlo como API de clasificacion con latencia baja y sin dependencias de GPU de gama alta.
-- Docencia y experimentos de ajuste fino: su tamano y tiempo de entrenamiento lo hacen adecuado para ilustrar el efecto de la semilla, el truncado a 128 tokens y el uso de bf16 en un entorno controlado.
+- Clasificación de titulares de noticias en agregadores: el modelo asigna una de las cuatro categorías de AG News a cada titular en milisegundos, lo que permite etiquetar feeds RSS o APIs de noticias en tiempo real con una GPU modesta o incluso en CPU.
+- Moderación y enrutado de contenido en portales: clasificar piezas breves (titulares, sumarios, descripciones) antes de decidir a qué sección o cola de revisión enviarlas, aprovechando la ventana de 128 tokens suficiente para textos cortos.
+- Estudio de reproducibilidad y varianza entre semillas: al formar parte de una serie de cinco ejecuciones MultiBERTs, sirve para investigar cuánto cambia la accuracy (aquí 0,9466) al variar la semilla de preentrenamiento y de ajuste, un caso de uso académico directo.
+- Línea base en benchmarks de clasificación de texto: comparar arquitecturas más grandes o métodos de ajuste (LoRA, destilación) contra un BERT base bien ajustado y de coste mínimo.
+- Extracción de características para pipelines de búsqueda: usar los embeddings del modelo como entrada de un índice vectorial para recuperar noticias similares por categoría o tema.
+- Prototipado rápido en entornos con recursos limitados: por su tamaño (0,4 GB en disco) y su licencia Apache 2.0, es apto para pruebas en portátiles, contenedores pequeños o funciones serverless con arranque en frío aceptable.
+- Clasificación por lotes en procesos ETL: procesar grandes volúmenes de titulares históricos para etiquetar corpus de noticias con fines de análisis o entrenamiento posterior de modelos más grandes.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index de la model card (no verificados):
+Resultados declarados por el autor en la model card (no verificados por el Hub):
 
-| Metrica (split test) | Valor |
-|---|---|
-| Accuracy | 0,9466 |
-| Macro F1 | 0,9466 |
+| Metrica | Dataset | Split | Valor |
+|---|---|---|---|
+| Accuracy | fancyzhx/ag_news | test | 0,9466 |
+| Macro F1 | fancyzhx/ag_news | test | 0,9466 |
 
-No se han publicado en la informacion disponible resultados de benchmarks adicionales ni comparaciones con otros modelos.
+No se han publicado otros resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; con 109,5 millones de parametros en bf16 el peso ocupa aproximadamente 0,2 GB, por lo que la huella es minima y cabe con holgura en cualquier GPU de consumo.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el propio entrenamiento se realizo en una NVIDIA GeForce RTX 5070 Ti. No se documentan requisitos para A100 o H100, innecesarias por tamano.
-- Cabe en GPU de consumo: si, practicamente en cualquier modelo con al menos 1-2 GB de VRAM libre.
-- Opciones de despliegue: `transformers` con pipeline de `text-classification`; text-embeddings-inference y endpoints compatibles segun las etiquetas del Hub. No se documentan instrucciones para llama.cpp, Ollama, vLLM o TGI.
-- Latencia y throughput estimados: no disponibles. Como referencia de coste, el ajuste fino completo de 2 epocas tardo 3,6 minutos en una RTX 5070 Ti.
+- VRAM estimada para inferencia: menos de 1 GB en fp32 (109,5 M de parámetros, ~0,44 GB de pesos) y alrededor de 0,25 GB en fp16/bf16; el pico real depende del tamaño de batch y de la longitud de secuencia (máximo 128 tokens en este ajuste).
+- GPU recomendadas: cualquier GPU consumer moderna sirve; el propio autor entrenó en una RTX 5070 Ti. Para inferencia son suficientes una RTX 3060, RTX 4060 o incluso una GTX 1650. En entornos de servidor, A100, H100 o L4 están sobredimensionadas para este modelo, pero permiten throughput muy alto con batches grandes.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU con más de 1 GB de VRAM, y también en CPU con latencias de pocos milisegundos por muestra.
+- Opciones de despliegue: `transformers` (pipeline de text-classification), Text Embeddings Inference (el repo está marcado como `text-embeddings-inference` y `endpoints_compatible`), exportación a ONNX Runtime, TorchScript y cuantización con bitsandbytes o herramientas similares. No se documenta soporte específico de vLLM, llama.cpp u Ollama, aunque la conversión a GGUF es posible con herramientas externas.
+- Latencia y throughput estimados: no disponibles en la información proporcionada; el entrenamiento de 2 épocas sobre AG News completo (120.000 ejemplos de train) tardó 3,6 minutos en una RTX 5070 Ti, lo que da una idea del orden de magnitud del coste de cómputo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy en AG News | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Accuracy AG News (test) | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| multiberts-seed_3-ag_news | 109.485.316 | 128 tokens | 0,9466 (test, no verificado) | Apache 2.0 | Hub de Hugging Face |
-| Otras ejecuciones de la serie multiberts-seed_k-ag_news | 109.485.316 (esperado) | 128 tokens | No disponible en la informacion proporcionada | Apache 2.0 (esperado) | Hub de Hugging Face |
-| google/multiberts-seed_3 (base, sin ajustar) | 109.485.316 (base) | No disponible | No aplica (no clasificador) | No disponible en la informacion proporcionada | Hub de Hugging Face |
+| `finetunes/multiberts-seed_3-ag_news` | 109,5 M | 128 (entrenamiento) | 0,9466 | Apache 2.0 | Hugging Face |
+| `google/multiberts-seed_3` (base sin ajustar) | 109,5 M | 512 | No disponible (no es clasificador) | Apache 2.0 | Hugging Face |
+| `google-bert/bert-base-uncased` afinado en AG News | 110 M | 512 | No disponible en esta ficha | Apache 2.0 | Hugging Face |
+| `distilbert-base-uncased` afinado en AG News | 66 M | 512 | No disponible en esta ficha | Apache 2.0 | Hugging Face |
 
-No se dispone en la informacion proporcionada de resultados de otros clasificadores BERT afinados sobre AG News para establecer una comparacion numerica.
+No se dispone de resultados comparativos publicados para los modelos alternativos en la información proporcionada; la comparación se limita a parámetros, contexto, licencia y disponibilidad.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al derivar de un BERT preentrenado en ingles, hereda los sesgos del corpus de preentrenamiento de MultiBERTs.
-- Riesgo de alucinacion: no aplica en el sentido generativo, pero si existe riesgo de clasificacion erronea en noticias ambiguas o de dominios alejados de AG News.
-- Limitaciones de contexto e idioma: ventana de 128 tokens con truncado, de modo que los documentos largos pierden informacion; el modelo solo procesa ingles.
-- Restricciones de licencia: Apache 2.0, permisiva para uso comercial, con las obligaciones habituales de atribucion y aviso de licencia.
-- Caveat de produccion: los resultados de 0,9466 son declarados por el autor y estan marcados como no verificados; no hubo seleccion de modelo por validacion (se publica el modelo de la ultima epoca), por lo que no hay garantia de que sea el mejor checkpoint de la ejecucion.
-- El determinismo bit a bit solo se garantiza en el mismo modelo de GPU y la misma pila de software; en otras plataformas los resultados pueden variar ligeramente.
-- El modelo esta pensado para estudiar variacion entre semillas, no como clasificador de noticias de proposito general; para dominios concretos conviene reentrenarlo o validarlo.
+- Sesgos conocidos: el modelo hereda los sesgos del corpus de preentrenamiento de BERT y de AG News, que procede de titulares de agencias de noticias en inglés; puede reproducir sesgos de representación geográfica o temática.
+- Riesgo de alucinación: bajo en sentido estricto, porque el modelo no genera texto libre, pero puede asignar categorías con confianza alta a entradas ambiguas o fuera de dominio.
+- Limitaciones de contexto e idioma: la ventana efectiva es de 128 tokens (los textos más largos se truncan durante el ajuste), y el modelo solo está entrenado en inglés; su uso en otros idiomas no está respaldado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no hay restricciones adicionales documentadas.
+- Caveats para producción: el modelo se publica sin selección por validación (última época), por lo que no hay garantía de que sea el mejor checkpoint de la ejecución; la reproducibilidad bit a bit depende del kernel GELU de `kernels-community/activation` y del stack de software (torch 2.16.0, transformers 5.27.1, CUDA 13.2); las métricas declaradas no están verificadas por el Hub; el modelo no soporta tool calling ni razonamiento multi-paso, por lo que no debe usarse en tareas de agente.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finetunes/multiberts-seed_3-ag_news
 - Modelo base: https://huggingface.co/google/multiberts-seed_3
 - Dataset: https://huggingface.co/datasets/fancyzhx/ag_news
-- Codigo de entrenamiento: directorio `training/` dentro del repositorio del modelo
-- No se han encontrado en la informacion proporcionada otros enlaces a papers, blogs, repositorios o demos.
+- Kernel GELU usado: https://huggingface.co/kernels-community/activation
+- Código de entrenamiento: carpeta `training/` dentro del repositorio del modelo en Hugging Face

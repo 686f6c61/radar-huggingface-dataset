@@ -2,91 +2,88 @@
 
 ## Resumen
 
-`vit_b16-seed_0-cifar10` es un modelo de clasificación de imágenes basado en Vision Transformer (ViT-B/16) afinado sobre el conjunto de datos CIFAR-10 (10 clases). Lo publica el usuario `finetunes` como parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros, diferenciándose únicamente en la semilla de ajuste fino. El objetivo declarado es el estudio de la multiplicidad predictiva (predictive multiplicity), es decir, analizar cómo distintas semillas de entrenamiento producen modelos con comportamiento distinto pese a compartir configuración.
+`vit_b16-seed_0-cifar10` es un modelo de clasificación de imágenes basado en Vision Transformer (ViT-B/16) afinado por el usuario `finetunes` sobre el conjunto de datos CIFAR-10. Parte del checkpoint preentrenado `google/vit-base-patch16-224-in21k` y se ha ajustado con un fine-tune completo y una nueva cabeza de clasificación de 10 clases. El modelo tiene 85,8 millones de parámetros y se distribuye en formato safetensors con licencia Apache 2.0.
 
-El modelo parte de `google/vit-base-patch16-224-in21k`, un ViT-base preentrenado en ImageNet-21k, y se ajusta completamente con una nueva cabeza de clasificación de 10 salidas. Con 85,8 millones de parámetros y un repositorio de 0,3 GB, es un modelo pequeño y ligero, adecuado para experimentación reproducible y para tareas de clasificación de imágenes de baja resolución.
-
-Su relevancia radica en su carácter reproducible: incluye el código de entrenamiento completo, el fichero `eval_logits.npy` con los logits de todo el conjunto de test y las versiones exactas de las dependencias, lo que permite reproducir y auditar los resultados.
+Su relevancia no es tanto el rendimiento absoluto (que es alto para CIFAR-10, con un 98,61 % de accuracy en test), sino su propósito experimental: es una de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros que difieren únicamente en la semilla de fine-tuning. Esto lo convierte en una herramienta para estudiar multiplicidad predictiva, es decir, cómo modelos entrenados con la misma receta pero distinta inicialización producen predicciones divergentes en ejemplos concretos. El repositorio incluye además los logits de evaluación (`eval_logits.npy`) para facilitar ese análisis.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16, patch 16, 224 px) |
+| Arquitectura | Vision Transformer (ViT-B/16), transformer de parches con patch size 16 |
 | Parametros totales | 85.806.346 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (modelo de visión, sin contexto textual) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin procesamiento de lenguaje) |
-| Licencia | apache-2.0 |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de visión; entrada de imagen 224x224 px) |
+| Tipos de cuantizacion | No disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | No disponible (no aplica; clasificación de imágenes) |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un Vision Transformer de tipo ViT-B/16: divide la imagen de entrada en parches de 16×16 píxeles, los proyecta linealmente y procesa la secuencia resultante con un encoder Transformer. Se parte del checkpoint `google/vit-base-patch16-224-in21k` (commit `b4569560a39a0f1af58e3ddaf17facf20ab919b0`) y se realiza un ajuste fino completo con una nueva cabeza de clasificación para las 10 clases de CIFAR-10.
+El modelo es un ViT-B/16: un transformer estándar que divide la imagen de entrada en parches de 16x16 píxeles, los proyecta a una secuencia de embeddings y aplica bloques de auto-atención. Se parte de `google/vit-base-patch16-224-in21k` (preentrenado en ImageNet-21k) y se realiza un fine-tune completo con una nueva cabeza de clasificación para las 10 clases de CIFAR-10.
 
-El entrenamiento usa `uoft-cs/cifar10` (commit `0b2714987fa478483af9968de7c934580d0bb9a2`), entrenando sobre el split `train` y evaluando sobre `test`. Las imágenes se redimensionan a 224 px; en entrenamiento se aplica `RandomResizedCrop` con escala [0.5, 1.0] y flip horizontal, y en evaluación resize a 256 con center crop. Se entrenan 3 épocas con batch 64, optimizador AdamW con lr 3e-05, weight decay 0.05 (no aplicado a sesgos ni normas), warmup del 10 % seguido de decaimiento coseno, gradient clipping 1.0 y autocast bf16. No se realiza selección de modelo: se publica el modelo tras la última época. El tiempo de entrenamiento fue de 6,0 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2.
-
-La semilla de ajuste fino (inicialización de la cabeza, aumento de datos, dropout y orden de los datos) es `0`. Se habilitaron algoritmos deterministas, esperándose igualdad bit a bit solo en el mismo modelo de GPU y stack de software. El repositorio incluye el código de entrenamiento, configuración y `uv.lock` en el directorio `training/`, así como `eval_logits.npy` con los logits de cada ejemplo de test en el orden del dataset.
+El entrenamiento usa imágenes redimensionadas a 224 px, con `RandomResizedCrop` (escala 0,5 a 1,0) y flip horizontal como aumento de datos; en evaluación, resize a 256 y center crop. Se entrenó durante 3 épocas con batch 64, AdamW con learning rate 3e-05, weight decay 0,05 (sin aplicar a biases ni normas), warmup del 10 % seguido de decaimiento coseno, gradient clipping de 1,0 y autocast en bf16. No hubo selección de modelo: se publica el checkpoint de la última época. El tiempo de entrenamiento fue de 6,0 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2. La semilla de fine-tuning fue 0 (inicialización de la cabeza, aumentos, dropout y orden de datos). Se habilitaron algoritmos deterministas, aunque la igualdad bit a bit solo se garantiza en el mismo modelo de GPU y stack de software. Una particularidad documentada es el uso del kernel GELU de `kernels-community/activation` en transformers 5, cuya pasada hacia adelante coincide bit a bit con `torch.nn.functional.gelu` pero cuyo gradiente en float32 difiere hasta ~1e-6; para reproducción exacta se requiere la misma revisión del kernel.
 
 ## Capacidades
 
 - Clasificación de imágenes en 10 clases (CIFAR-10: avión, automóvil, pájaro, gato, ciervo, perro, rana, caballo, barco, camión).
-- Inferencia directa mediante el pipeline `image-classification` de `transformers`.
-- Ajuste fino completo del backbone ViT, no solo de la cabeza.
-- Reproducibilidad determinista documentada (semilla, versiones de paquetes, hardware).
-- Exportación de logits de test para análisis de multiplicidad predictiva.
-- No soporta generación de texto, tool calling, agentes ni capacidades multilingües, al ser un modelo puramente de visión.
+- Inferencia directa mediante la pipeline `image-classification` de transformers.
+- Fine-tune completo sobre backbone ViT preentrenado en ImageNet-21k, lo que aporta representaciones visuales generales.
+- Reproducibilidad experimental: semilla fijada, código y `uv.lock` incluidos en `training/`, y logits de test en `eval_logits.npy` para análisis de multiplicidad predictiva.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingües (no aplica a un clasificador de imágenes).
+- No dispone de modo thinking, visión generativa, audio ni generación de texto.
 
 ## Casos de uso
 
-- Estudio de multiplicidad predictiva: el modelo forma parte de una serie de 5 semillas (0–4) que permiten comparar cómo varían las predicciones y la confianza entre ejecuciones idénticas salvo por la semilla, usando `eval_logits.npy` para analizar desacuerdos entre modelos.
-- Clasificación de imágenes de baja resolución en pipelines de investigación: con 85,8 M de parámetros y 0,3 GB de pesos, se integra fácilmente en entornos de experimentación con recursos limitados.
-- Línea base (baseline) para comparación de arquitecturas: sirve como referencia reproducible frente a otros backbones o estrategias de ajuste fino sobre CIFAR-10.
-- Validación de pipelines de entrenamiento reproducible: al incluir código, configuración y `uv.lock`, permite verificar que un pipeline de ajuste fino produce resultados consistentes en el mismo hardware.
-- Docencia y prototipado de visión por computador: ejemplo sencillo y bien documentado de ajuste fino completo de un ViT con `transformers` y `accelerate`.
-- Auditoría de calibración y confianza: los logits exportados permiten estudiar la calibración del modelo y el comportamiento de la cabeza de clasificación en el conjunto de test.
-- Evaluación de robustez ante aumentos de datos: la configuración de `RandomResizedCrop` y flip horizontal documentada permite reproducir y variar el esquema de aumento para analizar su impacto.
+- Estudio de multiplicidad predictiva: comparar las predicciones de este modelo (semilla 0) con las de las semillas 1 a 4 sobre los mismos ejemplos de test usando `eval_logits.npy`, para medir cuántos ejemplos cambian de etiqueta según la semilla y qué regiones del espacio de entrada son inestables.
+- Investigación en robustez y calibración: al ser un fine-tune estándar sobre CIFAR-10 con accuracy del 98,61 %, sirve como línea base reproducible para evaluar técnicas de calibración (temperature scaling, conformal prediction) antes de aplicarlas a modelos mayores.
+- Docencia y experimentación en visión por computador: el coste de entrenamiento (6 minutos en una RTX 5070 Ti) y el código incluido permiten reproducir el pipeline completo en un curso o taller sin infraestructura pesada.
+- Validación de pipelines de evaluación: el repo incluye logits de test en orden de dataset, lo que facilita comprobar que un pipeline de evaluación propio (métricas de accuracy y macro F1) reproduce los valores declarados (0,9861 en ambas).
+- Clasificación de imágenes de baja resolución en prototipos: para demos o pruebas de concepto que necesiten etiquetar imágenes de 32x32 (o reescaladas a 224) en las 10 categorías de CIFAR-10, el modelo ofrece un rendimiento alto con un despliegue sencillo vía transformers.
+- Benchmark de infraestructura y reproducibilidad: dado que documenta versiones exactas de paquetes, hardware y kernel GELU, puede usarse para verificar que un entorno de ejecución (GPU, CUDA, transformers) produce resultados bit a bit idénticos, útil en auditorías de reproducibilidad.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el `model-index` de la model card (no verificados):
+Resultados declarados por el autor en el `model-index` de la model card (split `test` de `uoft-cs/cifar10`, no verificados):
 
-| Metrica | Dataset / split | Valor |
-|---|---|---|
-| Accuracy | uoft-cs/cifar10, test | 0.9861 |
-| Macro F1 | uoft-cs/cifar10, test | 0.9861 |
+| Metrica | Valor |
+|---|---|
+| Accuracy | 0,9861 |
+| Macro F1 | 0,9861 |
 
-No se han publicado resultados de benchmarks adicionales en la información disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, comparativas con otros modelos) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 85,8 M de parámetros en fp32 los pesos ocupan aproximadamente 0,34 GB, y en bf16/fp16 aproximadamente 0,17 GB, a lo que se suma la memoria de activaciones para imágenes de 224 px.
-- GPU recomendadas: cualquier GPU con al menos unos pocos GB de VRAM es suficiente; el entrenamiento documentado se realizó en una NVIDIA GeForce RTX 5070 Ti (6,0 minutos para 3 épocas).
-- Cabe en GPU de consumo: sí, en tarjetas consumer como RTX 3060, RTX 4070, RTX 4090 o RTX 5070 Ti.
-- Opciones de despliegue: pipeline `image-classification` de `transformers`; el formato safetensors es compatible con `transformers`, y el modelo es compatible con endpoints del Hub (`endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 0,35 GB en fp32 (85,8 M de parámetros x 4 bytes) más overhead de activaciones; en bf16/fp16 alrededor de 0,17 GB. Cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM libre; el entrenamiento documentado se realizó en una NVIDIA GeForce RTX 5070 Ti. Para inferencia son suficientes GPUs como RTX 3060, RTX 4090, A100 o H100, aunque estas últimas son sobredimensionadas.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer moderna (incluso integradas con suficiente memoria) y también en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: pipeline `image-classification` de transformers; exportación a ONNX o TorchScript para serving; no se documentan integraciones con vLLM, llama.cpp u Ollama (no aplican a un ViT de clasificación).
+- Latencia y throughput estimados: no disponibles en la información proporcionada. El entrenamiento completo (3 épocas sobre CIFAR-10, 50.000 imágenes) tardó 6,0 minutos en una RTX 5070 Ti, lo que da una idea del orden de magnitud del coste computacional.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (CIFAR-10 test) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento en CIFAR-10 | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vit_b16-seed_0-cifar10 | 85,8 M | no aplica (visión) | Accuracy 0.9861, macro F1 0.9861 | apache-2.0 | Hugging Face |
-| google/vit-base-patch16-224-in21k | no disponible en la información | no aplica (visión) | no disponible | no disponible en la información | Hugging Face |
-| Otras semillas de la serie (seeds 1–4) | 85,8 M (misma arquitectura) | no aplica (visión) | no disponible en la información | apache-2.0 (según la serie) | no disponible en la información |
+| `finetunes/vit_b16-seed_0-cifar10` | 85,8 M | Imagen 224x224 | Accuracy 0,9861 (test, declarado) | Apache 2.0 | Hugging Face |
+| `google/vit-base-patch16-224-in21k` | ~86 M | Imagen 224x224 | No disponible (preentrenado en ImageNet-21k, sin cabeza CIFAR-10) | Apache 2.0 | Hugging Face |
+| Otras semillas del mismo proyecto (`seed_1` a `seed_4`) | 85,8 M | Imagen 224x224 | No disponible en esta ficha | Apache 2.0 | Hugging Face (según la model card) |
 
-No se dispone de datos de benchmarks de modelos comparables en la información proporcionada.
+No se dispone de datos de benchmarks de modelos comparables alternativos (por ejemplo, ResNet o ConvNeXt afinados en CIFAR-10) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos específicos; al entrenarse sobre CIFAR-10, hereda las limitaciones y posibles sesgos de ese dataset (imágenes de baja resolución, 32×32 ampliadas a 224 px).
-- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar alta confianza a clases incorrectas en imágenes fuera de distribución.
-- Limitaciones de contexto o idioma: es un modelo exclusivamente de visión, sin capacidades de lenguaje; no procesa texto ni mantiene contexto conversacional.
-- Restricciones de licencia: licencia apache-2.0, que permite uso comercial con atribución y sin garantías; conviene revisar los términos del dataset CIFAR-10 para usos derivados.
-- Caveats para producción: el modelo se entrenó solo 3 épocas sin selección de modelo (se publica el estado tras la última época); la reproducibilidad bit a bit solo está garantizada en el mismo modelo de GPU y stack de software; los resultados de benchmarks están declarados por el autor y marcados como no verificados; el número de descargas y likes es 0, lo que indica un modelo de investigación sin validación comunitaria amplia.
+- Sesgos conocidos: no se documentan sesgos específicos; al estar entrenado solo con CIFAR-10, hereda los sesgos y limitaciones de ese dataset (10 clases, imágenes de 32x32 reescaladas, dominio muy acotado).
+- Riesgo de alucinación: no aplica en el sentido generativo, pero el modelo puede asignar con alta confianza una clase incorrecta en imágenes fuera de distribución; no se documentan métricas de calibración ni de detección de OOD.
+- Limitaciones de contexto o idioma: no aplica idioma; la entrada está restringida a imágenes redimensionadas a 224x224 y a las 10 clases de CIFAR-10. No es un modelo de propósito general para clasificación de imágenes fuera de ese dominio.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; no hay restricciones adicionales documentadas.
+- Caveats para producción: el modelo se publica sin selección de checkpoint (última época), con una única semilla y sin validación cruzada; los resultados de accuracy y macro F1 son declarados por el autor y no están verificados. La reproducción bit a bit depende del kernel GELU de `kernels-community/activation` y del stack de software exacto; con `USE_HUB_KERNELS=0` los resultados difieren ligeramente. El repo es pequeño (0,3 GB) y tiene pocas descargas (32) y 0 likes, por lo que conviene tratarlo como artefacto de investigación más que como modelo listo para producción.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finetunes/vit_b16-seed_0-cifar10
 - Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
 - Dataset CIFAR-10: https://huggingface.co/datasets/uoft-cs/cifar10
+- Kernel GELU utilizado: https://huggingface.co/kernels-community/activation
+- Código de entrenamiento: carpeta `training/` dentro del repositorio del modelo (https://huggingface.co/finetunes/vit_b16-seed_0-cifar10/tree/main/training)

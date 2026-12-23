@@ -2,88 +2,94 @@
 
 ## Resumen
 
-WIA-9B-GGUF es una colección de cuantizaciones en formato GGUF del modelo WIA-9B, publicado por el usuario mradermacher a partir del modelo original de darwinagent. El repositorio contiene únicamente los pesos cuantizados estáticos (no es un modelo entrenado desde cero, sino una conversión a GGUF del checkpoint original en formato Hugging Face). El modelo base tiene 9.197.093.888 parámetros (~9,2 mil millones), lo que lo sitúa en la categoría de modelos de tamaño medio aptos para inferencia local en GPUs de consumo.
+WIA-9B-GGUF es la distribucion en formato GGUF del modelo WIA-9B, publicado por el autor darwinagent y cuantizado por mradermacher. Se trata de un modelo de 9.197.093.888 parametros (aproximadamente 9,2 mil millones) etiquetado como world model orientado a agentes digitales, con referencias a Qwen3.5 en sus etiquetas, lo que sugiere que parte de una arquitectura de la familia Qwen. El repo esta alojado en Hugging Face bajo la libreria transformers y expone una coleccion de cuantizaciones estaticas listas para su uso con llama.cpp y herramientas derivadas.
 
-La relevancia de esta ficha radica en que permite ejecutar WIA-9B en entornos con recursos limitados mediante llama.cpp y derivados (Ollama, LM Studio, etc.), con múltiples niveles de cuantización que van desde Q2_K hasta f16. El repositorio ocupa 84,1 GB en total, lo que refleja la suma de todas las variantes cuantizadas incluidas. No se dispone de información sobre la arquitectura interna, los datos de entrenamiento ni los idiomas soportados en la documentación disponible.
+El modelo resuelve el problema de ejecutar un world model de casi 9,2 mil millones de parametros en hardware de consumo o en entornos de servidor con VRAM limitada: las cuantizaciones van desde 4,1 GB (Q2_K) hasta 18,5 GB (f16), lo que permite desplegarlo desde portatiles con GPU de 8 GB hasta estaciones con 24 GB o mas. La relevancia actual reside en la combinacion de la etiqueta world-model con digital-agents: el modelo esta pensado para simular entornos y planificar acciones de agentes, no solo para generacion de texto generica.
+
+La informacion publica disponible es escasa: la model card del repo de cuantizacion solo documenta el proceso de cuantizacion y los ficheros ofrecidos, sin detallar arquitectura interna, datos de entrenamiento, contexto ni licencia. Todo dato no presente en la informacion proporcionada se marca como no disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 9.197.093.888 (~9,2B) |
+| Arquitectura | no disponible (etiqueta qwen3.5 en los tags del Hub; tipo transformer no confirmado en la model card) |
+| Parametros totales | 9.197.093.888 (segun metadatos del Hub) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0 y f16 |
+| Idiomas soportados | en (ingles, segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas generadas desde safetensors/HF) |
+| Formato de pesos | GGUF (cuantizaciones estaticas generadas desde el modelo base en transformers) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura del modelo base WIA-9B en la documentación disponible. El tamaño de parámetros (9,2B) sugiere un transformer denso de escala media, pero no se confirma si emplea atención completa, atención lineal, arquitectura híbrida o algún esquema MoE. Tampoco se detallan el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo. Los tags del Hub incluyen "qwen3.5", "world-model", "digital-agents" y "wia", y la model card del repo de cuantizacion remite al modelo base darwinagent/WIA-9B, pero no se especifica si se trata de un transformer denso, un MoE o una arquitectura hibrida. Tampoco se documentan el numero de capas, la dimension del estado oculto, el tipo de atencion ni el vocabulario.
 
-La única información técnica explícita en la model card corresponde al proceso de cuantización: `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`, lo que indica que las cuantizaciones se generaron con una versión reciente de la herramienta de conversión GGUF a partir del checkpoint original en formato Hugging Face. El campo `skip_mmproj` está vacío, por lo que no se indica que se haya omitido ningún proyector multimodal.
+No hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, fases de preentrenamiento y ajuste), ni sobre el uso de RLHF, DPO u otras tecnicas de alineacion. Tampoco se mencionan innovaciones tecnicas como decodificacion especulativa, atencion lineal o modos de razonamiento extendido. La unica informacion operativa del repo es el proceso de cuantizacion: cuantizaciones estaticas con convert_type hf y output_tensor_quantised 1, sin cuantizaciones ponderadas por imatrix disponibles en el momento de la publicacion.
 
 ## Capacidades
 
-- Generación de texto conversacional (el tag `conversational` está presente en el repositorio).
-- Compatibilidad con endpoints (tag `endpoints_compatible`), lo que sugiere que puede servirse mediante APIs compatibles con OpenAI.
-- No se documentan capacidades específicas de razonamiento, código, matemáticas, visión, audio ni tool calling.
-- No se documenta soporte multilingüe ni modo de pensamiento (thinking mode).
-- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Generacion de texto conversacional en ingles, segun los tags "conversational" y "en".
+- Modelado de mundos (world model): el modelo esta etiquetado como tal, lo que sugiere capacidad para simular estados de entorno y transiciones, aunque no se detallan las tareas concretas evaluadas.
+- Soporte para agentes digitales, segun la etiqueta "digital-agents".
+- Compatibilidad con endpoints (tag "endpoints_compatible" del Hub).
+- Soporte de tool calling / function calling: no disponible.
+- Razonamiento multi-paso: no disponible.
+- Capacidades multilingues: solo se declara ingles; no disponible para otros idiomas.
+- Capacidades especiales (vision, audio, modo think): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en estación de trabajo: usar la variante Q4_K_M o Q5_K_M con llama.cpp para ejecutar un modelo de 9,2B en una GPU de consumo (por ejemplo, RTX 4090) con contexto moderado, aprovechando el formato GGUF para carga rápida.
-- Despliegue en servidor con Ollama: importar el GGUF y exponerlo como endpoint compatible con OpenAI para integrarlo en aplicaciones internas de chat o asistentes.
-- Prototipado de aplicaciones conversacionales: emplear la variante Q8_0 o f16 en entornos con VRAM suficiente para evaluar la calidad del modelo base antes de decidir un despliegue en producción.
-- Evaluación comparativa de cuantizaciones: el repositorio incluye 12 variantes, lo que permite medir el impacto de la cuantización (de Q2_K a f16) en perplejidad y calidad de respuesta sobre el mismo modelo base.
-- Experimentación académica con modelos de ~9B: usar el GGUF como checkpoint reproducible en estudios de eficiencia de inferencia o de cuantización.
-- Integración en pipelines de CI/CD para pruebas de regresión de prompts: servir el modelo con llama.cpp server en un contenedor y ejecutar baterías de evaluación automáticas.
+- Simulacion de entornos para agentes: el modelo puede actuar como world model para predecir el siguiente estado de un entorno en bucles de planificacion de agentes, aprovechando su tamano de 9,2 mil millones de parametros para mantener representaciones mas ricas que modelos de 1-3 mil millones.
+- Planificacion de acciones en pipelines de agentes digitales: integrado como modulo de prediccion de consecuencias antes de ejecutar acciones en entornos controlados (navegacion web simulada, escritorios virtuales), lo que encaja con la etiqueta digital-agents.
+- Evaluacion de politicas de agentes en entornos sinteticos: usar el modelo para generar rollouts de bajo coste en lugar de ejecutar el entorno real, reduciendo el coste de evaluacion en investigacion de RL.
+- Prototipado en hardware de consumo: con las cuantizaciones Q4_K_S (5,6 GB) o Q4_K_M (5,9 GB), el modelo se puede ejecutar en portatiles con GPU de 8 GB mediante llama.cpp, lo que permite pruebas locales de agentes sin infraestructura de servidor.
+- Despliegue en servidores con VRAM limitada: con Q8_0 (9,9 GB) o f16 (18,5 GB) se puede servir en GPUs de 16-24 GB para cargas de inferencia conversacional en ingles.
+- Integracion en flujos conversacionales en ingles: el tag "conversational" y el idioma declarado permiten usarlo como modelo de dialogo en aplicaciones donde se requiera un modelo de 9B con formato GGUF para despliegue en Ollama o llama.cpp.
+- Investigacion academica reproducible: el repo ofrece 12 cuantizaciones con tamanos conocidos, lo que facilita experimentos comparativos de calidad frente a tamano en el rango 4-18 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de 9,2B y cuantización):
-  - Q2_K: ~4-5 GB
-  - Q3_K_M: ~5-6 GB
-  - Q4_K_M: ~6-7 GB
-  - Q5_K_M: ~7-8 GB
-  - Q6_K: ~8-9 GB
-  - Q8_0: ~10-11 GB
-  - f16: ~18-19 GB
-- GPU recomendadas: RTX 3060 12 GB, RTX 4070 Ti, RTX 4090 (24 GB) para cuantizaciones altas; A100/H100 para f16 con contexto largo.
-- Cabe en GPU de consumo: sí, en RTX 3060 12 GB con Q4_K_M o Q5_K_M; en GPUs de 8 GB solo con cuantizaciones Q2_K/Q3_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, servidores compatibles con GGUF (vLLM no soporta GGUF de forma nativa para todos los modelos; TGI tampoco).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia (solo pesos; no se incluye KV cache porque la longitud de contexto es no disponible):
+  - Q2_K: 4,1 GB.
+  - Q3_K_S: 4,5 GB; Q3_K_M: 4,9 GB; Q3_K_L: 5,3 GB.
+  - IQ4_XS: 5,5 GB; Q4_K_S: 5,6 GB; Q4_K_M: 5,9 GB.
+  - Q5_K_S: 6,6 GB; Q5_K_M: 6,8 GB.
+  - Q6_K: 7,7 GB.
+  - Q8_0: 9,9 GB.
+  - f16: 18,5 GB.
+- GPU recomendadas: no hay recomendaciones oficiales en la informacion disponible. Por tamano de pesos, Q4_K_M encaja en GPUs consumer de 8 GB (RTX 3060 Ti, RTX 4060, RTX 3070), Q8_0 en GPUs de 12-16 GB (RTX 4070 Ti Super, RTX 4080) y f16 en GPUs de 24 GB (RTX 4090, A5000) o en A100/H100 para carga concurrente.
+- Cabe en GPU consumer: si, desde 8 GB de VRAM con cuantizaciones Q3/Q4; con 24 GB se puede usar f16 o Q8_0 con contexto amplio.
+- Opciones de despliegue: llama.cpp y derivados (Ollama, LM Studio) para formato GGUF; vLLM, TGI y transformers no estan confirmados para este repo concreto en la informacion disponible (el modelo base declara libreria transformers, pero la distribucion GGUF no detalla backend).
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información suficiente sobre WIA-9B (arquitectura, licencia, benchmarks) para establecer una comparativa rigurosa con alternativas de la misma categoría. Como referencia genérica de modelos de ~9B en GGUF, se podría comparar con familias como Llama 3.1 8B, Mistral 7B o Gemma 2 9B, pero no se han proporcionado datos que permitan afirmar equivalencias de rendimiento.
-
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| WIA-9B-GGUF | 9,2B | no disponible | no disponible | sí |
-| Llama 3.1 8B (referencia) | 8B | 128K | Llama 3.1 Community | sí |
-| Gemma 2 9B (referencia) | 9B | 8K | Gemma Terms | sí |
-| Mistral 7B (referencia) | 7B | 32K | Apache 2.0 | sí |
+No disponible. La informacion proporcionada no incluye modelos comparables ni datos de rendimiento de WIA-9B frente a alternativas.
 
 ## Limitaciones y advertencias
 
-- No se ha publicado información sobre sesgos conocidos del modelo base.
-- No hay datos sobre tasa de alucinación ni sobre evaluación de fidelidad.
-- Se desconoce la longitud de contexto soportada, lo que impide planificar aplicaciones con ventanas largas.
-- No se especifican los idiomas soportados; no se puede asumir un buen rendimiento en castellano.
-- La licencia no está indicada en el repositorio, por lo que no se puede confirmar el uso comercial sin consultar el modelo original (darwinagent/WIA-9B).
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K_S) degradan notablemente la calidad; se recomienda Q4_K_M o superior para uso en producción.
-- El repositorio tiene 0 descargas y 0 likes, lo que sugiere que es una conversión reciente y sin validación comunitaria.
-- No se ha verificado la integridad de las cuantizaciones ni se han publicado métricas de perplejidad por variante.
+- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; conviene consultar la ficha del modelo base darwinagent/WIA-9B antes de desplegarlo en produccion.
+- Idioma restringido: la model card declara solo ingles ("en"); el rendimiento en castellano u otros idiomas no esta documentado.
+- Contexto desconocido: no se publica la longitud de contexto, por lo que no se puede dimensionar el KV cache ni garantizar conversaciones de varios turnos largos.
+- Riesgo de alucinacion: no se documentan evaluaciones de fiabilidad; como world model y modelo de agentes, los errores de prediccion de estados pueden propagarse en bucles de planificacion.
+- Cuantizaciones de baja calidad: el propio autor marca Q3_K_M como "lower quality"; Q2_K y Q3_K_S tienen perdida de calidad esperable en un 9B.
+- Cuantizaciones ponderadas (imatrix) no disponibles en el momento de la publicacion, segun la model card.
+- Sin benchmarks: no hay evidencia publica de calidad en MMLU, HumanEval, GSM8K ni tareas de agentes, por lo que no se recomienda su adopcion en produccion sin evaluacion propia.
+- Modelo recien publicado (creado el 2026-12-20, 0 likes y 1683 descargas en el momento de la consulta): ecosistema y soporte de la comunidad limitados.
+- La model card es la del repo de cuantizacion de mradermacher, no la del modelo original; la documentacion funcional reside en darwinagent/WIA-9B.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/WIA-9B-GGUF
-- Modelo base original: https://huggingface.co/darwinagent/WIA-9B
+- Modelo base: https://huggingface.co/darwinagent/WIA-9B
+- Pagina de resumen de cuantizaciones de mradermacher: https://hf.tst.eu/model#WIA-9B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- nethype GmbH: https://www.nethype.de/

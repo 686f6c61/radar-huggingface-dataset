@@ -2,112 +2,113 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-EXL3-4.50bpw-SC-H8 es una cuantizacion de 4,50 bits por peso (bpw) del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, realizada por el usuario leventct con ExLlamaV3 y un metodo de calibracion por sensibilidad (sensitivity-calibrated, "SC"). El modelo base es un hibrido Mamba-2 + MoE de NVIDIA con 30B parametros totales y 3B activos, disenado para razonamiento, uso de herramientas y programacion agentica. La cuantizacion reduce los pesos a 17,9 GiB para que el modelo completo, con una cache KV Q8 de 1.048.576 tokens (1M) y concurrencia de 1 a 4, quepa en una unica GPU de 24 GB.
+Nemotron-Labs-Cascade-3-30B-A3B-EXL3-4.50bpw-SC-H8 es una cuantización de precisión mixta en formato EXL3 (ExLlamaV3) del modelo nvidia/Nemotron-Labs-Cascade-3-30B-A3B, publicada por el usuario leventct. El modelo base es un transformer híbrido MoE con capas Mamba-2 (arquitectura nemotron_h) de NVIDIA, con 30.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, orientado a razonamiento, coding agéntico y uso de herramientas.
 
-La relevancia de esta ficha es practica: demuestra que un modelo de 30B con contexto de 1M puede ejecutarse en hardware de consumo (RTX 4090, 3090, etc.) sin degradacion apreciable de calidad. El autor publica metricas de divergencia KL frente al BF16 original (KL medio exacto de 0,01189 en 11 dominios, acuerdo top-1 del 96,58%, desviacion de perplejidad de +0,69%) y una prueba Needle-in-a-Haystack de 25/25 aciertos entre 32K y 1M tokens.
+La cuantización emplea 4,50 bits por peso (4,515 bpw en el tronco, 8,01 bpw en el lm_head, embeddings en BF16) con calibración sensible (sensitivity-calibrated) mediante trazas autogeneradas por el modelo BF16 y escalado LDLQ. El objetivo declarado es encajar el contexto completo de 1.048.576 tokens (1M) con caché KV en Q8 y concurrencia de 1 a 4 peticiones dentro de una única GPU de 24 GB (por ejemplo, RTX 4090), con un uso de VRAM medido de 20,85 GiB al arranque y picos de 21,07-21,36 GiB.
 
-Es importante senalar que se trata de una cuantizacion comunitaria, no oficial de NVIDIA, y que el repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que su validacion independiente es limitada.
+Es relevante porque demuestra que es posible mantener contexto de 1M tokens con pérdida de calidad mínima (KL media de 0,01189 y 96,58 % de acuerdo top-1 frente a BF16) en hardware de consumo, algo inédito para modelos de esta familia. Incluye además un drafter especulativo DFlash2 complementario que reporta una aceleración media de 1,57×.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Hibrida Mamba-2 + MoE (tag `nemotron_h`) |
-| Parametros totales | 30B (metadatos del Hub: 9.528.518.720 parametros en pesos completos del checkpoint cuantizado) |
-| Parametros activos | 3B (segun denominacion A3B del modelo base) |
-| Longitud de contexto | 1.048.576 tokens (1M) con cache KV Q8 |
-| Tipos de cuantizacion | EXL3 4,50 bpw (tronco 4,515 bpw, `lm_head` 8,01 bpw, embeddings en BF16) |
+| Arquitectura | Transformer híbrido MoE con capas Mamba-2 (nemotron_h) |
+| Parámetros totales | 30B (9.528.518.720 parámetros de pesos en metadatos del Hub para el checkpoint cuantizado) |
+| Parámetros activos | ~3B (A3B, según nomenclatura del modelo base) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantización | EXL3 4,50 bpw (4,515 bpw tronco, 8,01 bpw lm_head, embeddings BF16) |
 | Idiomas soportados | no disponible |
-| Licencia | openmdw-1.1 (etiqueta `license: other`) |
-| Formato de pesos | safetensors (ExLlamaV3, libreria `exllamav3`) |
+| Licencia | openmdw-1.1 (etiquetada como "other" en el Hub) |
+| Formato de pesos | safetensors (ExLlamaV3, custom_code) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura hibrida que combina capas Mamba-2 (modelo de espacio de estados) con capas de mezcla de expertos (MoE), bajo la familia `nemotron_h` de NVIDIA. El checkpoint cuantizado mantiene los estados Mamba-2 en FP32 y cuantiza 6.005 de 6.005 tensores con el formato `.mul1` de ExLlamaV3, sin fallbacks. El `lm_head` se mantiene a 8,01 bpw y los embeddings en BF16 original.
+El modelo base es un transformer híbrido que combina capas de atención con capas Mamba-2 (state space model) y un bloque MoE con 30B parámetros totales y ~3B activos por token. La etiqueta nemotron_h identifica esta familia de NVIDIA. La cuantización EXL3 transforma 6.005 de 6.005 tensores del tronco a formato .mul1 sin ningún fallback a BF16, manteniendo los embeddings en BF16 y el lm_head a 8,01 bpw para preservar la fidelidad de la distribución de salida.
 
-La cuantizacion se realizo con un proceso de calibracion por sensibilidad en tres pasos documentados por el autor: (1) muestreo de trazas autogeneradas por el modelo BF16 (217 x 2.048 filas, 553.483 tokens, con modo de razonamiento activado); (2) medicion de sensibilidad KL por tensor con forma LDLQ, que identifico `lm_head` como el tensor mas sensible (0,0290 KLD) y las capas L00-L22 como 3-6 veces mas sensibles que L35-L51; y (3) optimizacion de la receta con presupuesto de 4,50 bpw, que segun el autor reduce el error KL predicho un 58% frente a un 4,50 bpw uniforme (0,0508 frente a 0,1206). No se dispone de datos sobre el entrenamiento del modelo base (tokens, composicion del dataset, RLHF/DPO) en la informacion proporcionada.
+El proceso de calibración se basa en una traza autogenerada por el propio modelo BF16 (sc_trace.py) de 217 × 2.048 filas empaquetadas (553.483 tokens, con thinking habilitado y -rs32), seguida de escalado LDLQ con sensibilidad por capa/dominio. La evaluación se realizó sobre un panel retenido de 110 filas y 11 dominios (136.352 tokens totales, 100.554 evaluados) sin solapamiento con las prompts de calibración, midiendo divergencia KL de vocabulario completo (131.072), acuerdo top-1 y deriva de perplejidad frente a logits BF16 de referencia. No se detalla la composición del dataset de entrenamiento original del modelo base.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento (tags `reasoning`, `text-generation`, `conversational`).
-- Programacion agentica (`agentic-coding`) y edicion de codigo.
-- Uso de herramientas y function calling (`tool-use`), incluyendo llamadas paralelas y multi-paso (dominios `tools`, `tools_parallel`, `tools_multistep`, `tools_nocall` evaluados en la model card).
-- Razonamiento matematico (dominio `math` evaluado).
-- Contexto largo de hasta 1M tokens con recuperacion verificada en Needle-in-a-Haystack (25/25).
-- Modo de razonamiento configurable (`enable_thinking` en la evaluacion del autor).
-- Capacidades multilingues: no disponible.
-- Vision y audio: no disponible.
+- Generación de texto conversacional y razonamiento (etiquetas think, con modo thinking habilitable).
+- Coding agéntico: edición de código, agentes multi-paso y generación en pipelines (dominios code, code_edit, code_agentic evaluados).
+- Tool calling y function calling, incluido paralelo (tools_parallel) y multi-paso (tools_multistep), y modo sin llamadas (tools_nocall).
+- Razonamiento matemático (dominio math evaluado con 98,98 % de acuerdo top-1 frente a BF16).
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Contexto largo real de hasta 1M tokens con recuperación verificada (Needle-in-a-Haystack 25/25).
+- Decodificación especulativa mediante drafter DFlash2 complementario (hasta 480,6 tok/s en matemáticas sobre RTX 4090).
 
 ## Casos de uso
 
-- Asistente de programacion en IDE: el modelo soporta edicion de codigo y modo agentico, y su ventana de 1M tokens permite cargar repositorios completos o grandes diffs sin trocear, manteniendo coherencia entre archivos.
-- Agente autonomo con uso de herramientas: los dominios `tools_parallel` y `tools_multistep` evaluados en la model card indican soporte para encadenar llamadas a funciones; puede integrarse en pipelines de agentes que consulten APIs, bases de datos o ejecuten comandos.
-- Analisis de documentos extensos: con 1M de contexto y recall del 100% en NIAH, es adecuado para resumir contratos, informes tecnicos o expedientes largos en una sola pasada.
-- Despliegue en estacion de trabajo con GPU de 24 GB: el perfil medido (20,85 GiB asignados al arranque, 21,36 GiB pico) permite ejecutar el modelo con contexto completo en una RTX 4090 o RTX 3090, habilitando asistentes locales sin coste de API.
-- Atencion al cliente multi-turno: el dominio `chat_multi` muestra una desviacion de perplejidad de solo +0,81% frente a BF16, lo que respalda su uso en conversaciones largas con historial extenso.
-- Generacion y revision de codigo en CI/CD: puede integrarse via ExLlamaV3 o TabbyAPI como servidor compatible con OpenAI para revisiones automaticas de pull requests o generacion de tests.
-- Razonamiento matematico asistido: el dominio `math` presenta un acuerdo top-1 del 98,98% frente a BF16, adecuado para tutoria o resolucion de problemas paso a paso.
+- Atención al cliente automatizada con conversaciones multi-turno largas: la ventana de 1M tokens permite mantener historiales extensos y documentación de producto en contexto sin truncar, con la caché KV Q8 cabiendo en 24 GB.
+- Asistentes de coding en IDE: el modelo soporta tool calling y edición de código (dominio code_edit con 97,61 % de acuerdo top-1), integrándose en flujos de autocompletado y refactorización.
+- Agentes autónomos multi-paso: los dominios tools_multistep y code_agentic evaluados muestran que el modelo mantiene coherencia en cadenas de llamadas a herramientas, adecuado para orquestación de tareas.
+- Análisis de repositorios completos: con 1M tokens de contexto puede cargar un repositorio mediano y responder preguntas sobre él sin RAG adicional.
+- Generación de código en producción: la baja deriva de perplejidad (+0,82 % en código y herramientas) lo hace viable para pipelines de CI/CD donde la fidelidad respecto al modelo BF16 es crítica.
+- Resolución de problemas matemáticos con razonamiento extendido: el modo thinking y la decodificación especulativa (480,6 tok/s en math) permiten iterar rápido en entornos de evaluación.
+- Despliegue en estación de trabajo con GPU de 24 GB: perfil medido de 20,85 GiB al arranque deja margen para el drafter DFlash2 (0,58 GiB) y concurrencia de 1 a 4 peticiones.
 
 ## Benchmarks y rendimiento
 
-La model card no incluye benchmarks estandar (MMLU, HumanEval, GSM8K). Publica metricas de fidelidad de la cuantizacion frente al BF16 original:
+Evaluación de fidelidad de la cuantización frente a BF16 (panel retenido de 110 filas, 11 dominios):
 
-| Metrica | Code & Tools (7 dominios) | WikiText-2 (test) | Global (11 dominios) |
+| Métrica | Code & Tools (7 dominios) | WikiText-2 (test) | Overall (11 dominios) |
 |---|---|---|---|
-| KL medio exacto (vocab completo, stride=4) | 0,00851 | 0,02187 | 0,01189 |
+| KL media vocabulario completo (stride=4) | 0,00851 | 0,02187 | 0,01189 |
 | KL mediana | 0,00006 | 0,00953 | 0,00076 |
-| Acuerdo top-1 (100.554 tokens, stride=1) | 97,66% | 93,46% | 96,58% |
-| Desviacion de perplejidad (BF16 -> Quant) | +0,82% (1,221 -> 1,231) | +0,17% (8,555 -> 8,570) | +0,69% (1,867 -> 1,880) |
-| Needle-in-a-Haystack (32K -> 1M, KV Q8) | — | — | 25/25 (100,0%) |
+| Acuerdo top-1 (100.554 tokens, stride=1) | 97,66 % | 93,46 % | 96,58 % |
+| Deriva de perplejidad (ΔPPL) | +0,82 % | +0,17 % | +0,69 % |
+| Needle-in-a-Haystack (32K→1M, KV Q8) | — | — | 25/25 (100 %) |
 
-Desglose por dominio (extracto):
+Desglose por dominio (selección):
 
-| Dominio | KL medio | Top-1 | Delta PPL |
+| Dominio | KL media | Top-1 | ΔPPL |
 |---|---|---|---|
-| `tools` | 0,00150 | 99,00% | +0,15% |
-| `tools_parallel` | 0,00250 | 98,85% | +0,30% |
-| `tools_multistep` | 0,00326 | 97,85% | +0,44% |
-| `code` | 0,00779 | 98,05% | +0,61% |
-| `code_agentic` | 0,00957 | 97,05% | +1,18% |
-| `math` | 0,00373 | 98,98% | +0,34% |
-| `chat` | 0,01752 | 95,95% | +1,40% |
-| `chat_multi` | 0,01086 | 95,66% | +0,81% |
+| tools | 0,00150 | 99,00 % | +0,15 % |
+| tools_parallel | 0,00250 | 98,85 % | +0,30 % |
+| tools_multistep | 0,00326 | 97,85 % | +0,44 % |
+| code | 0,00779 | 98,05 % | +0,61 % |
+| code_edit | 0,00945 | 97,61 % | +0,85 % |
+| code_agentic | 0,00957 | 97,05 % | +1,18 % |
+| math | 0,00373 | 98,98 % | +0,34 % |
+| chat | 0,01752 | 95,95 % | +1,40 % |
+| chat_multi | 0,01086 | 95,66 % | +0,81 % |
 
-Estabilidad por posicion de token: KL medio de 0,01127 en posiciones 1-512 y 0,01218 en 513-2.048, con Delta PPL de +0,60% y +0,74% respectivamente. El protocolo de evaluacion usa 110 filas held-out (136.352 tokens totales, 100.554 tokens puntuados) sin solapamiento con los prompts de calibracion.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible; los datos anteriores miden fidelidad de cuantización, no capacidad absoluta del modelo.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 20,85 GiB asignados al arranque, pico de 21,07-21,36 GiB, incluyendo 1M de cache KV Q8 paginada (3,19 GiB) y 1-4 slots Mamba-2 en FP32 (0,18 GiB).
-- GPU recomendadas: cualquier GPU NVIDIA con `sm_80+` (A100, H100, RTX 3090, RTX 4090, L40S) o GPUs ROCm soportadas por ExLlamaV3.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con el perfil medido; en GPUs de 16 GB no cabe con contexto completo.
-- Opciones de despliegue: ExLlamaV3 y TabbyAPI (unica libreria declarada); no se indica soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponible.
+- VRAM estimada: 17,9 GiB de pesos; 20,85 GiB asignados al arranque con caché KV Q8 de 1M tokens (3,19 GiB) y 1-4 slots Mamba-2 en FP32 (0,18 GiB); pico medido de 21,07-21,36 GiB.
+- GPU recomendadas: RTX 4090 (24 GB) como objetivo principal; GPUs NVIDIA sm_80+ y ROCm compatibles con ExLlamaV3.
+- Cabe en GPU de consumo: sí, en RTX 4090 y cualquier GPU con 24 GB o más.
+- Opciones de despliegue: ExLlamaV3 (1.7.5) y TabbyAPI; el formato EXL3 no es compatible con llama.cpp, Ollama ni vLLM.
+- Latencia y throughput: 225 tok/s de media y 353,5 tok/s con el drafter DFlash2 (hasta 480,6 tok/s en matemáticas) sobre RTX 4090; el drafter aporta una aceleración media de 1,57×.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B-EXL3-4.50bpw-SC-H8 | 30B (3B activos) | 1M | openmdw-1.1 | Hugging Face (ExLlamaV3) |
-| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (BF16) | 30B (3B activos) | 1M (segun base) | openmdw-1.1 | Hugging Face |
-| Alternativas de 30B MoE con contexto largo | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Nemotron-Labs-Cascade-3-30B-A3B-EXL3-4.50bpw-SC-H8 (este) | 30B totales / ~3B activos | 1M | EXL3 4,50 bpw | openmdw-1.1 | Hugging Face (184 descargas, 2 likes) |
+| nvidia/Nemotron-Labs-Cascade-3-30B-A3B (base BF16) | 30B totales / ~3B activos | 1M | safetensors BF16 | openmdw-1.1 | Hugging Face (oficial NVIDIA) |
+| Nemotron-Labs-Cascade-3-30B-A3B-DFlash2-EXL3-8.0bpw (drafter) | no disponible | no disponible | EXL3 8,0 bpw | no disponible | Hugging Face (0,58 GiB VRAM) |
 
-No se dispone de datos de rendimiento de modelos comparables en la informacion proporcionada para establecer una comparativa cuantitativa. La diferencia principal frente al modelo base es el formato: BF16 ocupa aproximadamente el doble de VRAM y no cabe en 24 GB con contexto de 1M.
+No se dispone de datos de otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Es una cuantizacion comunitaria (autor leventct), no oficial de NVIDIA; el repositorio registra 0 descargas y 0 likes, sin validacion independiente.
-- La cuantizacion introduce una desviacion de perplejidad de +0,69% global y de hasta +1,40% en el dominio `chat`; en tareas sensibles a la precision numerica conviene validar frente al BF16.
-- El dominio `chat` es el mas afectado (KL medio 0,01752, top-1 95,95%), por lo que la fidelidad conversacional es menor que en codigo o herramientas.
-- Requiere ExLlamaV3 (version 1.7.5) y GPUs `sm_80+` o ROCm soportado; no hay soporte documentado para llama.cpp, Ollama, vLLM ni TGI.
-- La licencia openmdw-1.1 se etiqueta como `license: other`; deben revisarse los terminos en el enlace oficial antes de uso comercial.
-- No se especifican idiomas soportados ni datos de sesgo o alucinacion del modelo base.
-- El contexto de 1M depende de la cache KV Q8 y de los estados Mamba-2 en FP32; reducir la precision de estos componentes no esta validado en la model card.
-- La fecha de creacion del repositorio (2026-12-20) y los identificadores de semilla (`seed=20261220`) deben verificarse, ya que no se ha podido contrastar con fuentes externas.
+- La cuantización introduce una deriva de perplejidad de +0,69 % global y hasta +1,40 % en el dominio chat; en tareas sensibles a la fidelidad exacta conviene validar frente al modelo BF16.
+- El acuerdo top-1 baja al 93,46 % en WikiText-2, el dominio con peor fidelidad del panel evaluado.
+- La licencia openmdw-1.1 (etiquetada como "other" en el Hub) debe revisarse antes de uso comercial; no se detallan restricciones específicas en la información disponible.
+- No se especifican los idiomas soportados; no hay garantía documentada de rendimiento multilingüe.
+- El formato EXL3 requiere ExLlamaV3 y GPUs NVIDIA sm_80+ o ROCm compatibles; no es portable a llama.cpp, Ollama ni vLLM.
+- El perfil de 24 GB exige caché KV en Q8 y estados Mamba-2 en FP32; configuraciones distintas pueden exceder la VRAM.
+- Riesgo de alucinación inherente al modelo base; no se han publicado evaluaciones de seguridad o sesgos en la información disponible.
+- Los benchmarks publicados miden fidelidad de cuantización, no capacidades absolutas (MMLU, HumanEval, GSM8K no disponibles).
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-EXL3-4.50bpw-SC-H8
+- Modelo en Hugging Face: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-EXL3-4.50bpw-SC-H8
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- ExLlamaV3: https://github.com/turboderp-org/exllamav3
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Dataset de evaluacion: https://huggingface.co/datasets/Salesforce/wikitext (split `wikitext-2-raw-v1`, test)
+- Drafter especulativo DFlash2 EXL3 8.0bpw: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2-EXL3-8.0bpw
+- Drafter DFlash2 BF16: https://huggingface.co/leventct/Nemotron-Labs-Cascade-3-30B-A3B-DFlash2
+- Repositorio ExLlamaV3: https://github.com/turboderp-org/exllamav3
+- Licencia openmdw-1.1: https://openmdw.ai/license/1-1/

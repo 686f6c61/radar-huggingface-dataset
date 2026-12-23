@@ -48,5 +48,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Nemotron Cascade-3 30B-A3B on Your Own Device",
+      "url": "https://dev.to/ginigen_ai_010d9180cbbdb1/nemotron-cascade-3-30b-a3b-on-your-own-device-agentic-coding-in-21-gib-and-a-cache-of-6-kib-per-5185",
+      "snippet": "vor 3 Tagen ... NVIDIA Nemotron-Labs-Cascade-3-30B-A3B as GGUF: 8 builds from 16.7 to 31.3 GiB, 3B active parameters, 6 attention layers, 6 KiB per token of ..."
+    }
+  ]
 }

@@ -2,81 +2,79 @@
 
 ## Resumen
 
-`AI-KSK/ksk-video-158-comfyui-workflows` no es un modelo de IA en sentido estricto, sino un repositorio de recursos asociado al episodio 158 del tutorial de ComfyUI del creador AI-KSK. El repositorio se presenta como un paquete de material didactico para flujos de trabajo de generacion de video con difusion, centrado en los modelos Wan 2.2 (con las variantes DaSiWa para anime y Remix 2.1 para endpoints de primer/ultimo fotograma) y en el soporte de cuantizacion de LTX-2. No contiene pesos de modelo, tokenizador, configuracion de arquitectura ni codigo de inferencia.
+`AI-KSK/ksk-video-158-comfyui-workflows` no es un modelo de IA, sino un repositorio de documentacion publicado por el creador AI-KSK como acompanamiento escrito del episodio 158 de su serie de tutoriales sobre ComfyUI y generacion de video con IA. El repositorio recoge notas, enlaces y fotogramas fijos del episodio, en el que se recorren flujos de trabajo con modelos de terceros como Wan 2.2 (ruta DaSiWa de cuatro pasos y ruta Remix 2.1 de primer/ultimo fotograma) y soporte de cuantizacion para LTX-2.
 
-La model card indica explicitamente que el workflow JSON redistribuible de ComfyUI no esta disponible en el momento de la publicacion, por lo que el repositorio funciona principalmente como indice de enlaces a los videos del tutorial (YouTube y Bilibili) y a una imagen de despliegue en la nube de CompShare, que el autor identifica como enlace de referido. El contenido gira en torno a la inspeccion del movimiento generado antes de aplicar interpolacion o correccion de color, y a la eleccion entre rutas de generacion segun el tipo de plano.
+La relevancia de esta publicacion es documental: sirve como guia escrita para seguir el videotutorial y evitar los puntos de fallo que el autor encontro durante la ejecucion. El propio autor indica explicitamente que no se incluye ningun grafo de ComfyUI ejecutable, que no se redistribuyen pesos de modelos y que no reclama autoria sobre las herramientas de terceros mencionadas.
 
-Por tanto, esta ficha documenta un artefacto de tipo tutorial/coleccion de recursos, no un modelo con parametros, contexto o licencia de pesos. Cualquier evaluacion tecnica del mismo debe remitirse a los modelos subyacentes que el tutorial utiliza (Wan 2.2, LTX-2), cuyas fichas y licencias son independientes de este repositorio.
+Al no tratarse de un modelo entrenado, no existen parametros, arquitectura, longitud de contexto ni benchmarks propios. La licencia del contenido del repositorio (notas y fotogramas) es Apache-2.0, mientras que los modelos y nodos comentados se rigen por sus propias licencias.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (el repositorio no contiene un modelo; referencia flujos de difusion para video basados en Wan 2.2 y LTX-2) |
+| Arquitectura | no disponible (no es un modelo; es un repositorio de documentacion de un tutorial de ComfyUI) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (la model card menciona soporte de cuantizacion para LTX-2, sin especificar formatos) |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (el autor indica que el workflow JSON de ComfyUI no esta disponible para redistribucion) |
+| Tipos de cuantizacion | no disponible (el episodio menciona soporte de cuantizacion para LTX-2, sin detalles tecnicos) |
+| Idiomas soportados | no disponible (la model card declara `en` y `zh` como idiomas de la documentacion) |
+| Licencia | Apache-2.0 (contenido del repositorio: notas y fotogramas) |
+| Formato de pesos | no disponible (no se distribuyen pesos) |
 
 ## Arquitectura y entrenamiento
 
-No se describe arquitectura ni proceso de entrenamiento en la informacion proporcionada, porque el repositorio no aloja un modelo entrenado. El contenido tecnico se limita a la orquestacion de flujos de ComfyUI sobre modelos de difusion de video de terceros: Wan 2.2 en sus variantes DaSiWa (mejora para anime, ruta de cuatro pasos) y Remix 2.1 (ruta de primer y ultimo fotograma para endpoints planificados), ademas de soporte de cuantizacion para LTX-2. La model card recomienda inspeccionar el movimiento en bruto antes de activar interpolacion o correccion de color, lo que sugiere un pipeline de generacion, revision y postprocesado por etapas.
+No aplica: el repositorio no contiene ningun modelo entrenado. Segun la model card, el episodio trabaja sobre modelos de terceros y nodos personalizados de ComfyUI que AI-KSK no ha entrenado ni redistribuye. Los modelos mencionados en el titulo original en chino son Wan 2.2 (con las rutas DaSiWa de cuatro pasos para anime y Remix 2.1 de primer/ultimo fotograma) y LTX-2 con soporte de cuantizacion; las versiones exactas de checkpoints y node packs aparecen en pantalla en el videotutorial, no en el repositorio.
 
-No hay datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones de decodificacion propias de este repositorio. Toda la informacion de entrenamiento relevante perteneceria a las fichas de los modelos Wan 2.2 y LTX-2, que no se incluyen aqui.
+El contenido del repositorio se limita a metadatos (`.gitattributes`), licencia (`LICENSE`) y la propia model card (`README.md`). No hay datos de entrenamiento, dataset, RLHF/DPO ni innovaciones tecnicas atribuibles al autor.
 
 ## Capacidades
 
-- Orquestacion de flujos de generacion de video en ComfyUI mediante grafos de nodos, segun el tutorial del episodio 158.
-- Ruta de generacion para planos de anime con DaSiWa en cuatro pasos sobre Wan 2.2.
-- Ruta de generacion con primer y ultimo fotograma definidos mediante Remix 2.1, orientada a endpoints planificados.
-- Inspeccion del movimiento generado antes de aplicar interpolacion de fotogramas o correccion de color.
-- Soporte de cuantizacion para LTX-2 segun la model card.
-- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni multilingue, al no tratarse de un modelo de lenguaje.
+- Documentacion escrita de un flujo de trabajo de generacion de video con ComfyUI (episodio 158 de la serie AI-KSK).
+- Registro del brief ejecutado, del stack nombrado en el titulo del episodio y de los puntos donde fallo la ejecucion.
+- Enlaces a videotutoriales en Bilibili (chino) y YouTube.
+- Fotogramas fijos del episodio, con la intencion de que el lector reconstruya el grafo en su propia instancia de ComfyUI.
+- No incluye grafo ejecutable, pesos, nodos personalizados ni scripts de instalacion.
+- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues propias, al no ser un modelo.
 
 ## Casos de uso
 
-- Aprendizaje de flujos de video con ComfyUI: el repositorio sirve como punto de entrada a los videos del tutorial, donde se muestra paso a paso la construccion del grafo y la eleccion de rutas de generacion.
-- Generacion de planos de anime: la ruta DaSiWa en cuatro pasos permite producir clips de estilo anime con un numero reducido de pasos de muestreo, adecuado para iteracion rapida en previsualizacion.
-- Interpolacion de endpoints en produccion audiovisual: la ruta Remix 2.1 con primer y ultimo fotograma encaja en la generacion de transiciones controladas entre dos imagenes clave.
-- Evaluacion de movimiento antes de postprocesado: el flujo recomendado de inspeccionar el movimiento en bruto antes de interpolar o corregir color es util en control de calidad de pipelines de video generativo.
-- Despliegue en infraestructura cloud: la imagen de CompShare referenciada permite ejecutar el entorno sin montar GPU local, util para pruebas puntuales o para usuarios sin hardware dedicado.
-- Experimentacion con cuantizacion de LTX-2: el soporte de cuantizacion mencionado facilita probar modelos de video en GPUs de gama alta de consumo, como la RTX 4090 citada en el titulo del episodio.
-- Formacion de equipos tecnicos: el material puede usarse como guion de sesiones internas sobre pipelines de difusion de video en ComfyUI.
+- Seguimiento del videotutorial: el repositorio actua como guia escrita complementaria al video, permitiendo al espectador consultar el brief, el stack y los puntos de fallo sin volver a visionar el episodio completo.
+- Reconstruccion de flujos de video con Wan 2.2 en ComfyUI: un desarrollador puede tomar las notas del episodio (ruta DaSiWa de cuatro pasos para anime, ruta Remix 2.1 de primer/ultimo fotograma) como referencia para montar su propio grafo, ajustando rutas de modelos y versiones de nodos.
+- Evaluacion de cuantizacion de LTX-2: el episodio menciona soporte de cuantizacion para LTX-2 y despliegue en GPU RTX 4090; las notas sirven como punto de partida para quien quiera probar configuraciones de cuantizacion en consumer GPU.
+- Documentacion de fallos conocidos: los puntos de fallo registrados en el repositorio permiten a otros usuarios anticipar problemas de compatibilidad entre versiones de ComfyUI y node packs.
+- Referencia para creadores de contenido tecnico: el formato (brief, stack, puntos de fallo, enlaces dinamicos) puede servir como plantilla para documentar otros episodios de tutoriales de video con IA.
+- Punto de entrada a recursos externos: los enlaces a Bilibili, YouTube y a la plataforma 88API facilitan el acceso a la demo completa y a APIs de modelos, aunque el enlace de 88API es de afiliado.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de ejecucion porque el rendimiento depende de la GPU, la resolucion, el numero de pasos y la configuracion de offload.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
-- GPU recomendadas: no disponible; la model card menciona una RTX 4090 en el contexto del despliegue en la nube del tutorial ("4090 免费玩"), sin especificar requisitos minimos.
-- Compatibilidad con GPU de consumo: no disponible como dato verificado; el material sugiere que el flujo es ejecutable en una RTX 4090 mediante la imagen de CompShare.
-- Opciones de despliegue: ComfyUI como entorno de ejecucion de los grafos; imagen de despliegue en la nube de CompShare (enlace de referido del creador). No se documentan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. El titulo original menciona "4090 免费玩" (jugar gratis en una 4090), lo que sugiere que el flujo se probo en una RTX 4090, pero no se aportan cifras de VRAM ni de resolucion.
+- GPU recomendadas: no disponible; el episodio se refiere a una RTX 4090 y a despliegue con "镜像一键部署" (despliegue con imagen en un clic), sin detallar el proveedor.
+- Compatibilidad con consumer GPU: segun el titulo, el flujo es viable en una RTX 4090; no hay datos para GPUs inferiores.
+- Opciones de despliegue: ComfyUI con los node packs mostrados en el videotutorial. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de flujo.
+- Latencia y throughput: no disponible; la model card descarta publicar cifras sin los parametros de GPU, resolucion, pasos y offload.
 
 ## Comparativa con modelos similares
 
-No disponible. El repositorio no es un modelo y no existen alternativas directamente comparables de la misma categoria en la informacion proporcionada. Como referencia de categoria, los artefactos comparables serian otras colecciones de workflows de ComfyUI para video generativo, pero no se dispone de datos de parametros, contexto, rendimiento ni licencia de ninguna de ellas.
+No disponible. El repositorio no es un modelo y no existen alternativas equivalentes en la misma categoria (documentacion de episodios de tutoriales de ComfyUI) identificadas en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos de modelo ni un workflow JSON redistribuible; la model card lo declara explicitamente no disponible.
-- No se especifica licencia, lo que impide determinar condiciones de uso comercial del material del repositorio.
-- Los enlaces de despliegue de CompShare y de la plataforma 88API son enlaces de referido del creador, con comision declarada; no deben tratarse como recomendaciones neutrales.
-- El autor declara que la publicacion es independiente y no esta afiliada a los autores de los modelos ni a RunningHub, por lo que no hay respaldo oficial de los desarrolladores de Wan 2.2 o LTX-2.
-- Las capacidades reales dependen de los modelos subyacentes (Wan 2.2, LTX-2), cuyas licencias, sesgos y riesgos de alucinacion visual deben consultarse en sus fichas respectivas.
-- No hay informacion sobre idiomas, sesgos, calidad de generacion ni limites de contexto aplicables a este artefacto.
-- El titulo de la model card incluye terminos promocionales ("重磅", "无限制", "电影感爆棚") que no constituyen especificaciones tecnicas verificables.
+- No se distribuye ningun grafo de ComfyUI ejecutable; el repositorio no se puede ejecutar ni comparar con una configuracion local.
+- El comportamiento mostrado en el videotutorial depende del hardware y de las versiones de ComfyUI y de los node packs; una reconstruccion en otra build puede diferir.
+- Los enlaces al video, al paquete de disco y al mirror se mantienen de forma dinamica y pueden cambiar entre episodios.
+- Los modelos y herramientas comentados son releases de terceros bajo sus propias licencias; AI-KSK no redistribuye pesos ni reclama autoria sobre ellos.
+- La licencia Apache-2.0 cubre unicamente las notas y fotogramas del repositorio, no los modelos de terceros mencionados.
+- El repositorio incluye un enlace de afiliado a la plataforma 88API; el autor declara que puede recibir comision por compras realizadas a traves de ese enlace.
+- No hay datos de sesgos, alucinacion ni limitaciones de contexto o idioma porque no es un modelo de lenguaje.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publica.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-158-comfyui-workflows
-- Video en YouTube: https://youtu.be/ugUmWZAr4-0
-- Video en Bilibili: https://www.bilibili.com/video/BV1hCrsBsEVt/
-- Imagen de despliegue en CompShare (enlace de referido): https://www.compshare.cn/images/s7VdQrBYE5sn?referral_code=A7fTQUYY9lCDFJwA6MMvoq
-- Imagen gratuita en CompShare (enlace de referido): https://www.compshare.cn/images/B3MJXnakTQHb?referral_code=A7fTQUYY9lCDFJwA6MMvoq
+- Videotutorial en Bilibili (chino): https://www.bilibili.com/video/BV1hCrsBsEVt/
+- Videotutorial en YouTube: https://www.youtube.com/watch?v=ugUmWZAr4-0
 - Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

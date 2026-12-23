@@ -2,98 +2,101 @@
 
 ## Resumen
 
-Pine-1 es un modelo de lenguaje multimodal de tipo Mixture of Experts (MoE) desarrollado por Xylolabs, obtenido mediante fine-tuning de Qwen/Qwen4-35B-A3B. El modelo esta orientado a razonamiento, generacion de codigo y uso de herramientas (tool calling), con soporte adicional de vision y coreano como idioma no ingles. Su arquitectura combina 40 capas hibridas de Gated DeltaNet y atencion dispersa (sparse attention), 256 expertos y una tabla de n-gramas de 20B, junto con un codificador de vision y decodificacion especulativa nativa (MTP).
+Pine-1 es un modelo de lenguaje multimodal de tipo Mixture-of-Experts (MoE) desarrollado por Xylolabs, obtenido mediante fine-tuning de Qwen/Qwen4-35B-A3B. Combina razonamiento, generacion de codigo y capacidades mejoradas en coreano, con soporte de imagenes, una ventana de contexto de 1M tokens y una cabeza MTP (multi-token prediction) nativa. Su arquitectura MoE de 35B parametros totales con 3B activos (35B-A3B) permite un coste de inferencia reducido frente a modelos densos de tamano comparable.
 
-Con 35B parametros totales y aproximadamente 3B activos por token, Pine-1 se posiciona como una alternativa eficiente en inferencia dentro de la categoria de modelos MoE de rango medio. Su relevancia actual radica en que mejora de forma sustancial los resultados de su modelo base en benchmarks de razonamiento (MMLU-Pro, SuperGPQA, AIME), codigo (LiveCodeBench, HumanEval+) e instrucciones (IFEval, IFBench), manteniendo una licencia permisiva Apache-2.0 y pesos en formato safetensors compatibles con transformers y vLLM.
+El modelo es relevante por su enfoque en el idioma coreano sin degradar el rendimiento en ingles: segun la model card, en 200 respuestas cotidianas en coreano Pine-1 no produjo ninguna mezcla con chino, frente a 151 de Qwen4. Ademas, compite en benchmarks de matematicas, codigo y conocimiento con modelos como Solar 4.5, Mi:dm 3.0, EXAONE-4.5 y Kanana-2 Think, y se distribuye bajo licencia Apache-2.0, lo que facilita su adopcion comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE hibrida: 40 capas (Gated DeltaNet + Sparse Attention), 256 expertos, vision encoder, MTP nativo |
-| Parametros totales | 35B (56.823.261.843 parametros en pesos completos segun metadatos del Hub) |
-| Parametros activos | 3B (nomenclatura A3B) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF, MLX-8bit, MLX-4bit (variantes publicadas por el autor) |
-| Idiomas soportados | Ingles (en), coreano (ko) |
+| Arquitectura | MoE (Mixture-of-Experts) basada en transformer, con cabeza MTP nativa |
+| Parametros totales | 56.823.261.843 (pesos completos en el Hub); la model card lo denomina 35B-A3B |
+| Parametros activos | 3B (segun la nomenclatura 35B-A3B) |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | GGUF y MLX publicados por el autor; cuantizaciones adicionales no disponibles |
+| Idiomas soportados | Ingles (en) y coreano (ko) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Formato de pesos | safetensors (libreria transformers) |
 
 ## Arquitectura y entrenamiento
 
-Pine-1 es un fine-tuning de Qwen/Qwen4-35B-A3B. La arquitectura base es un transformer Mixture of Experts con 40 capas hibridas que alternan Gated DeltaNet (un mecanismo de atencion lineal recurrente) y atencion dispersa, con 256 expertos y una tabla de n-gramas de 20B parametros. Incorpora un codificador de vision para entrada image-text-to-text y decodificacion especulativa nativa mediante Multi-Token Prediction (MTP), lo que reduce la latencia en generacion autoregresiva.
+Pine-1 es un fine-tune de Qwen/Qwen4-35B-A3B, un modelo MoE multimodal (image-text-to-text) con 35B parametros totales y 3B activos. La model card indica que fue entrenado para razonamiento, codigo y coreano, e incluye una cabeza MTP (multi-token prediction) nativa, tecnica que permite predecir varios tokens por paso y acelerar la decodificacion. El modelo lee imagenes y soporta un contexto de 1M tokens.
 
-El entrenamiento se realizo como fine-tuning del modelo base Qwen4-35B-A3B, con enfasis en razonamiento, codigo y uso de herramientas, y con soporte anadido de coreano. No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. El modelo admite modos de razonamiento con etiquetas think (niveles low/high) y modo directo sin razonamiento (off).
+No se dispone de informacion detallada sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La model card menciona que las evaluaciones se realizaron en BF16, con decodificacion greedy y MTP desactivado, y que existe un modo de razonamiento (thinking) que puede desactivarse mediante `"reasoning_effort": "none"`.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento multi-paso con modo thinking configurable (low/high/off).
-- Generacion y analisis de codigo, con buen rendimiento en LiveCodeBench v6 y HumanEval+.
-- Matematicas y razonamiento cientifico (AIME 2026, GPQA Diamond).
-- Capacidades de vision: entrada image-text-to-text mediante codificador de vision.
-- Soporte de tool calling y function calling, orientado a agentes.
-- Razonamiento multi-step y uso en pipelines de agentes (AutomationBench).
-- Multilingue: ingles y coreano, con metricas especificas de pureza linguistica en coreano (KoBALT-700 CJK Leak).
-- Decodificacion especulativa nativa (MTP) para acelerar la inferencia.
-- Seguimiento de instrucciones (IFEval, IFBench).
+- Generacion de texto y razonamiento multi-paso, con modo thinking activable o desactivable.
+- Generacion de codigo (HumanEval+ 91.8, LiveCodeBench v6 58.9).
+- Matematicas y resolucion de problemas (MATH-500 84.3, AIME 26 85.6).
+- Comprension de imagenes (image-text-to-text, MMMU-Pro 69.7).
+- Soporte de tool calling y function calling (BFCL 80.6), con parsers `qwen3_xml` y `qwen3` en vLLM.
+- Capacidades de agente y automatizacion (AutomationBench 1.0 41.7, AutomationBench 1.5 53.3).
+- Multilingue: ingles y coreano, con baja mezcla de idiomas segun la model card.
+- Contexto largo de hasta 1M tokens.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con tool calling para consultar sistemas internos, gracias a su soporte de function calling y modo thinking para resolver consultas complejas.
-- Generacion de codigo en produccion: puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests y correccion de errores, aprovechando su rendimiento en LiveCodeBench v6 (57,7%) y HumanEval+ (78,7%).
-- Agentes de automatizacion: adecuado para flujos de trabajo con herramientas externas (Zapier, APIs) gracias a su capacidad de razonamiento multi-paso y tool calling.
-- Asistente multimodal: al incorporar codificador de vision, puede analizar imagenes junto con texto para tareas de soporte tecnico, documentacion o accesibilidad.
-- Aplicaciones en coreano: con soporte nativo de coreano y metricas de pureza linguistica, es util para atencion al cliente, generacion de contenido y analisis en ese idioma.
-- Razonamiento cientifico y educativo: util para resolver problemas de matematicas y ciencia (AIME, GPQA) en plataformas de tutoria o evaluacion.
-- Despliegue en entornos con recursos limitados: al ser MoE con 3B parametros activos, permite inferencia mas economica que modelos densos de tamano equivalente, con variantes cuantizadas GGUF y MLX para hardware consumer.
+- Atencion al cliente en coreano: el modelo mantiene conversaciones multi-turno con hasta 1M tokens de contexto y evita la mezcla con chino que afecta a otros modelos en respuestas cotidianas en coreano.
+- Generacion de codigo en produccion: soporta tool calling y function calling con parsers especificos en vLLM, lo que permite integrarlo en pipelines de CI/CD y agentes de codigo.
+- Asistentes con vision: al ser image-text-to-text, puede analizar capturas, documentos o imagenes junto con texto en flujos de soporte tecnico o extraccion de informacion.
+- Automatizacion de tareas con agentes: su rendimiento en BFCL (80.6) y AutomationBench lo hace adecuado para orquestacion de herramientas y flujos multi-paso.
+- Analisis de documentos largos: la ventana de 1M tokens permite procesar contratos, informes o bases de codigo extensas sin fragmentacion.
+- Tutoria y resolucion de problemas matematicos: con MATH-500 de 84.3 y AIME 85.6, es util en plataformas educativas de matematicas en ingles y coreano.
+- Evaluacion academica en coreano: su rendimiento en CSAT 2027 (315.5) y KMMLU-Pro (71.4) lo hace candidato para herramientas de estudio en el mercado coreano.
 
 ## Benchmarks y rendimiento
 
-| Benchmark | Pine-1 | Solar Mini 4.5 | Mi:dm K 3.0 Pro | Qwen4-35B-A3B |
-|---|---:|---:|---:|---:|
-| Parametros | 35B-A3B | 34B-A3B | 120B-A12B | 35B-A3B |
-| AIME 2026 / GPQA Diamond | 83,3% / 86,4% | 90,0% / 86,9% | 93,3% / 80,3% | 50,0% / 70,7% |
-| MMLU-Pro / SuperGPQA | 83,6% / 64,8% | 82,7% / 59,8% | 80,4% / 59,8% | 64,7% / 41,3% |
-| LiveCodeBench v6 / HumanEval+ | 57,7% / 78,7% | 66,3% / 80,5% | 55,4% / 78,7% | 36,6% / 76,2% |
-| IFEval (EN) / IFBench | 90,4% / 50,9% | 96,3% / 86,9% | 86,7% / 81,1% | 74,3% / 22,1% |
-| CLIcK / KMMLU-Pro / KoBALT | 79,8% / 70,2% / 55,1% | 90,8% / 75,6% / 65,4% | 84,9% / 72,5% / 58,9% | 78,4% / 65,9% / 50,7% |
-| 2027 CSAT (Std /450) | 383,3 | 365,5 | 347,6 | 395,0 |
-| AutomationBench (Zapier 60Q) | 26,7% | 13,3% | 1,7% | 46,7% |
-| AutomationBench-AA / OfficeQA Pro (ref) | no disponible | 64,0% / 69,9% | 20,3% / no disponible | no disponible |
-| KoBALT-700 CJK Leak (menor mejor) | 8,7% | 13,7% | 28,1% | 29,1% |
+Resultados publicados en la model card (BF16, greedy, MTP off):
+
+| Benchmark (%) | Pine-1 | Qwen4-35B | Solar 4.5 | Mi:dm 3.0 | EXAONE-4.5 | Kanana-2 Think |
+|---|---:|---:|---:|---:|---:|---:|
+| AIME 26 / GPQA | 85.6/84.6 | 93.3/85.1 | 90.0/86.9 | 93.3/80.3 | 73.3/78.3 | 60.0/61.1 |
+| MATH-500 / HLE | 84.3/16.8 | 81.0/17.8 | 79.0/31.2 | 88.2/14.0 | 86.8/11.4 | 86.4/11.0 |
+| MMLU-Pro / SuperGPQA | 82.6/61.8 | 84.6/66.5 | 82.7/59.8 | 80.4/59.8 | 79.2/53.4 | 74.8/49.7 |
+| LCB v6 / HumanEval+ | 58.9/91.8 | 56.6/91.8 | 71.4/94.5 | 55.4/95.1 | 59.4/89.6 | 41.7/90.2 |
+| IFEval EN / IFBench | 88.4/47.7 | 89.6/45.9 | 96.3/86.9 | 86.7/81.1 | 74.8/48.0 | 83.7/48.0 |
+| CLIcK / KMMLU-Pro | 82.2/71.4 | 82.7/72.2 | 90.8/75.6 | 84.9/72.5 | 81.0/68.0 | 74.2/61.4 |
+| KoBALT / HAE-RAE | 60.1/66.4 | 60.1/64.0 | 65.4/68.3 | 58.9/69.0 | 48.9/63.2 | 36.1/62.0 |
+| AutomationBench 1.0 / BFCL | 41.7/80.6 | 46.7/77.8 | 13.3/75.4 | 1.7/65.1 | -/78.6 | -/80.6 |
+| AutomationBench 1.5 / MMMU-Pro | 53.3/69.7 | 82.2/72.3 | - | - | - | - |
+
+CSAT 2027 (preguntas de texto, /352.5): Solar 327.7, Pine-1 315.5, Qwen4 304.4, Mi:dm 303.7, EXAONE 263.5, Kanana 217.8.
+
+Segun la model card, en limites iguales Pine-1 supera a Qwen4 en 3 puntos en MATH-500 pero queda por detras en AIME, HMMT, SuperGPQA, MMMU-Pro y, especialmente, AutomationBench; el resto de diferencias estan dentro de 4 puntos. Solar 4.5 destaca en IFBench y LiveCodeBench.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con pesos completos en bfloat16 (repo de 113,7 GB) se requiere aproximadamente 114 GB de VRAM; con cuantizacion GGUF 4-bit el requisito baja a unos 20-25 GB; con MLX-8bit alrededor de 35-40 GB.
-- GPU recomendadas: H100 (80 GB) o A100 (80 GB) para pesos completos en bfloat16; para cuantizaciones 8-bit/4-bit pueden usarse A100 40 GB, L40S o RTX 4090 (24 GB) con GGUF 4-bit.
-- Cabe en GPU consumer: si, en RTX 4090 (24 GB) o GPUs con 24 GB o mas usando cuantizacion GGUF 4-bit; no cabe en consumer GPU con pesos completos.
-- Opciones de despliegue: vLLM (recomendado por el autor con `--trust-remote-code --dtype bfloat16`), transformers, llama.cpp/GGUF, MLX para Apple Silicon.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada; la decodificacion especulativa nativa (MTP) deberia reducir la latencia frente a decodificacion autoregresiva estandar.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 56.8B parametros en BF16 se requiere aproximadamente 114 GB, y las versiones cuantizadas GGUF/MLX reducen sustancialmente el requisito.
+- GPU recomendadas: no especificadas en la model card; por tamano, se orienta a GPUs de centro de datos (A100, H100) para BF16, y a GPUs consumer de gama alta mediante cuantizacion.
+- Cabe en GPU consumer: no confirmado; depende de la cuantizacion elegida (GGUF/MLX publicados).
+- Opciones de despliegue: vLLM 0.36.0 o nightly (recomendado por el autor, con `--trust-remote-code`, `--enable-auto-tool-choice`, parser `qwen3_xml` y `qwen3`); tambien disponibles builds GGUF y MLX.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| Pine-1 | 35B-A3B | no disponible | Apache-2.0 | Hugging Face (Xylolabs/Pine-1) |
-| Qwen4-35B-A3B | 35B-A3B | no disponible | no disponible | Hugging Face (Qwen) |
-| Solar Mini 4.5 | 34B-A3B | no disponible | no disponible | no disponible |
-| Mi:dm K 3.0 Pro | 120B-A12B | no disponible | no disponible | no disponible |
-
-Pine-1 supera a su base Qwen4-35B-A3B en practicamente todos los benchmarks reportados (MMLU-Pro 83,6% frente a 64,7%; SuperGPQA 64,8% frente a 41,3%; LiveCodeBench v6 57,7% frente a 36,6%). Frente a Solar Mini 4.5 y Mi:dm K 3.0 Pro, Pine-1 destaca en MMLU-Pro, SuperGPQA y pureza linguistica en coreano (KoBALT-700 CJK Leak de 8,7%), aunque queda por detras en IFEval/IFBench y en algunos benchmarks de codigo y coreano. En AutomationBench (Zapier), Pine-1 obtiene 26,7% frente al 13,3% de Solar Mini 4.5 y el 1,7% de Mi:dm K 3.0 Pro, aunque Qwen4-35B-A3B reporta 46,7% en esa misma prueba.
+| Pine-1 | 35B-A3B (56.8B pesos) | 1M | Apache-2.0 | Fine-tune de Qwen4-35B-A3B, vision y coreano |
+| Qwen4-35B-A3B | 35B-A3B | no disponible | no disponible | Modelo base; mejor en AIME, SuperGPQA, AutomationBench |
+| Solar 4.5 | no disponible | no disponible | no disponible | Mejor en IFBench, LiveCodeBench y CSAT |
+| Mi:dm 3.0 | no disponible | no disponible | no disponible | Mejor en MATH-500 y HAE-RAE |
+| EXAONE-4.5 | no disponible | no disponible | no disponible | Menor rendimiento general en la tabla |
+| Kanana-2 Think | no disponible | no disponible | no disponible | Menor rendimiento en la mayoria de benchmarks |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al ser un fine-tuning de Qwen4, hereda los sesgos del modelo base.
-- Riesgo de alucinacion: presente como en cualquier modelo generativo; el modo thinking puede mitigarlo parcialmente pero no lo elimina.
-- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte multilingue se limita a ingles y coreano, sin garantias en otros idiomas.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero se debe mantener el aviso de copyright (Copyright (c) 2026 Jiyong Youn (hletrd), Xylolabs Inc.) y las condiciones de la licencia.
-- Caveats para produccion: requiere `trust_remote_code=True` en transformers y vLLM, lo que implica ejecutar codigo remoto; el modelo esta en estado Preview (Pine-1-Preview en la model card) y puede cambiar; el repo ocupa 113,7 GB, lo que exige infraestructura de almacenamiento y ancho de banda considerables; algunos benchmarks de referencia (AutomationBench-AA, OfficeQA Pro) no estan disponibles para Pine-1.
+- Sesgos conocidos: no disponibles en la informacion proporcionada.
+- Riesgo de alucinacion: no cuantificado; HLE de 16.8 sugiere margen de mejora en tareas de conocimiento avanzado.
+- Limitaciones de contexto o idioma: solo ingles y coreano; el contexto de 1M tokens puede degradar la calidad en usos muy largos si no se gestiona.
+- Restricciones de licencia: Apache-2.0 permite uso comercial con atribucion; incluye copyright de Jiyong Youn (hletrd) y Xylolabs Inc.
+- Caveats para produccion: requiere vLLM 0.36.0 o nightly y `--trust-remote-code`; el rendimiento en AutomationBench 1.5 (53.3) queda muy por detras de Qwen4 (82.2), lo que limita su uso en automatizacion compleja; los benchmarks son ejecuciones unicas salvo indicacion de rango.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Xylolabs/Pine-1
+- GGUF: https://huggingface.co/Xylolabs/Pine-1-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF: https://huggingface.co/Xylolabs/Pine-1-Preview-GGUF
-- MLX-8bit: https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-8bit
-- MLX-4bit: https://huggingface.co/Xylolabs/Pine-1-Preview-MLX-4bit
-- Web de Xylolabs: https://xylolabs.com/en/
+- Web del autor: https://xylolabs.com/en/
+- BENCHMARKS.md (referenciado en la model card, ruta relativa en el repo): https://huggingface.co/Xylolabs/Pine-1/blob/main/BENCHMARKS.md

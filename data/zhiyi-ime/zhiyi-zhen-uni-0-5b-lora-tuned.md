@@ -2,87 +2,83 @@
 
 ## Resumen
 
-`zhiyi-zhen-uni-0.5B-lora-tuned` es un modelo de lenguaje de 0,5B parámetros (630M según la model card) desarrollado por Zhiyi IME, un proyecto de método de entrada (IME) para chino. Se trata de un fine-tune con LoRA ya fusionado sobre `Qwen/Qwen2.5-0.5B`, orientado a una tarea muy específica: la escritura "sin modos" de chino y inglés en un mismo teclado, donde el usuario teclea pinyin, Zhuyin o Jyutping y el modelo reconstruye el texto final en chino simplificado o tradicional, conservando las palabras en inglés intercaladas, restaurando mayúsculas y añadiendo puntuación de ancho completo.
+zhiyi-zhen-uni-0.5B-lora-tuned es un conjunto de cinco adaptadores LoRA (PEFT) entrenados sobre el modelo base Qwen/Qwen2.5-0.5B por Zhiyi IME, orientados a tareas de método de entrada (IME) para chino y inglés. En lugar de publicar cinco modelos completos, el repositorio comparte un único backbone de 0,5B parámetros y una cabeza de salida común sobre un subconjunto de 49.152 tokens de Qwen, con 16.384 filas adicionales reservadas únicamente para la tarea de corrección.
 
-El modelo cubre cuatro esquemas de entrada (pinyin simplificado, pinyin tradicional, Zhuyin en teclado Dachen y Jyutping cantonés) y admite code-switching chino-inglés, iniciales sueltas, sílabas incompletas, erratas y pinyin difuso (z/zh, n/l). Incluye además una cabeza de borrador (`draft_head/`, estilo EAGLE-3) para decodificación especulativa, que produce el mismo texto que la decodificación greedy en menos pasadas del modelo de 0,5B.
+Las cinco tareas cubiertas son: conversión de frase completa (compose), selección de palabra y predicción de siguiente palabra (select), corrección de erratas y limpieza de texto dictado (correct), reranking de candidatos y notas (rerank) y gestión de notas del usuario (memory). El modelo admite múltiples esquemas de entrada —pinyin, Wubi 86, Zhuyin, Jyutping, Cangjie, Quick y Array 30— y está pensado para ejecutarse en local con decodificación especulativa mediante cabezas draft específicas.
 
-Es relevante porque demuestra que un modelo de menos de 1B parámetros puede resolver una tarea de generación estructurada y sensible al contexto (el texto previo al cursor y las teclas pulsadas) con latencia muy baja, apta para ejecutarse localmente en un IME de escritorio. El autor lo califica explícitamente como experimental: el IME Zhiyi todavía no lo utiliza.
+Su relevancia radica en que demuestra un enfoque de IME neuronal ligero (0,5B parámetros) con adaptadores intercambiables de 141 MB cada uno, lo que permite cambiar de tarea sin recargar el modelo base. La model card lo marca explícitamente como experimental: la aplicación Zhiyi IME todavía no utiliza estos modelos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2), fine-tune LoRA fusionado sobre Qwen/Qwen2.5-0.5B |
-| Parametros totales | 630M (modelo principal); 63M adicionales en la cabeza de borrador |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible de forma explícita; el entrenamiento usó ventanas de contexto de 1 a 64 caracteres y hasta 128 teclas |
-| Tipos de cuantizacion | No disponible (pesos publicados en bf16; la cabeza de borrador en fp32) |
-| Idiomas soportados | zh (simplificado y tradicional, incl. cantonés escrito), en |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (transformers); tokenizer Qwen2.5 sin cambios |
+| Arquitectura | Transformer decoder-only (Qwen2.5-0.5B) con adaptadores LoRA PEFT (rango 64, todas las proyecciones de atención y MLP) |
+| Parámetros totales | 0,5B en el modelo base; adaptadores LoRA de 141 MB cada uno |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible de forma explícita; los campos de entrenamiento admiten hasta 512 caracteres antes del cursor, 128 después, 256 claves/caracteres de entrada y hasta 10 notas de 64–256 caracteres |
+| Tipos de cuantización | no disponible (pesos en safetensors; la cuantización dependería de las herramientas de despliegue) |
+| Idiomas soportados | chino (simplificado y tradicional) e inglés |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors (adaptadores PEFT) + `out_head.safetensors` + cabezas draft en safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-0.5B`, un transformer decoder-only denso con tokenizer Qwen2.5 (vocabulario de 151.936 tokens). El fine-tune se realizó con LoRA y se fusionó en los pesos finales. La innovación principal está en la matriz de salida: el autor entrenó una cabeza propia sobre los 49.152 token ids que cubren el 99,67% de los tokens de salida del conjunto de entrenamiento (más `<|endoftext|>`). Para mantener la compatibilidad con `transformers`, la capa de salida se restauró a las 151.936 filas completas de Qwen, colocando las 49.152 filas entrenadas en sus ids originales y las filas del modelo base en el resto. Por ello `tie_word_embeddings` es `false` (unos 260 MiB extra en el fichero), y los 102.784 ids restantes se listan en `generation_config.json` como `suppress_tokens`, que `model.generate()` aplica automáticamente. Si se calculan logits manualmente, es obligatorio enmascarar esos ids antes de muestrear, ya que sus logits no están entrenados.
+El modelo parte de Qwen/Qwen2.5-0.5B, un transformer decoder-only de 0,5B parámetros, y añade cinco adaptadores LoRA de rango 64 aplicados a todas las proyecciones de atención y MLP. Todos los adaptadores comparten una única cabeza de salida (`out_head.safetensors`, 235 MB) que cubre un subconjunto de los 151.936 tokens de Qwen: 49.152 filas compartidas por las cinco tareas (los tokens de salida más frecuentes de los datos de tecleo, tokens de byte y `<|endoftext|>`) y 16.384 filas adicionales para `correct` (símbolos, emojis y otros tokens frecuentes). Las otras cuatro LoRA nunca se entrenaron con esas filas adicionales y no deben usarlas.
 
-El formato de entrada es fijo: `<|file_sep|><tag><|fim_suffix|><context><|fim_prefix|><keys><|fim_middle|>`, donde `tag` indica el guion de salida y el esquema de entrada (`简体拼音`, `繁體拼音`, `繁體注音`, `繁體粵拼`), `context` es el texto previo al cursor y `keys` son las teclas segmentadas por espacios. La model card recomienda decodificación greedy. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO. La cabeza de borrador (`draft_head/`, 63M parámetros, fp32, 49.152 filas de salida) implementa decodificación especulativa greedy estilo EAGLE-3 mediante `draft_head.py`.
+El entrenamiento se realizó sobre datos de tecleo de métodos de entrada en varios esquemas (pinyin con estilos comunes y erratas, Wubi 86, Zhuyin, Jyutping, Cangjie 5 y 3, Quick y Array 30), con campos opcionales de notas del usuario, texto antes y después del cursor y palabras propias del usuario. El formato de entrada es una cadena única sin plantilla de chat, con etiquetas especiales (`<|file_sep|>`, `<|fim_suffix|>`, `<|fim_prefix|>`, `<|fim_middle|>`, etc.). Se recomienda decodificación greedy (beam search para el n-best de `select`). Para acelerar la inferencia se incluyen cabezas draft (`draft_head/compose` de 252 MB y `draft_head/correct` de 311 MB) que permiten decodificación especulativa greedy con `draft_head.py`. No se especifican en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto chino (simplificado y tradicional) a partir de pinyin, Zhuyin (teclado Dachen en ASCII) y Jyutping sin tonos.
-- Code-switching chino-inglés: conserva palabras y frases completas en inglés dentro del flujo chino, con mayúsculas restauradas.
-- Manejo de entradas ruidosas: pinyin completo, sílabas finales incompletas, pinyin con apóstrofos, solo iniciales, mezcla de pinyin e iniciales, erratas, pinyin difuso (z/zh, n/l) y palabras inglesas mal escritas o a medio teclear.
-- Puntuación de ancho completo generada automáticamente.
-- Condicionamiento por contexto: usa el texto previo al cursor (1-64 caracteres) para desambiguar la salida.
-- Decodificación especulativa con cabeza de borrador EAGLE-3 para reducir el número de pasadas del modelo.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión ni audio.
+- Conversión de frase completa (`compose`): transforma las teclas pulsadas en texto en chino simplificado o tradicional, manteniendo el inglés en su sitio.
+- Selección de palabra (`select`): devuelve la primera palabra de las teclas para la barra de candidatos; sin teclas, realiza predicción de siguiente palabra.
+- Corrección de erratas (`correct`): corrige errores tipográficos en una frase tecleada y limpia texto dictado o desordenado (muletillas, repeticiones, autocorrecciones).
+- Reranking (`rerank`): evalúa si una frase candidata encaja con las teclas y el contexto, o si una nota del usuario es relevante en ese momento; devuelve `是` o `否`.
+- Gestión de notas (`memory`): a partir de lo tecleado, genera ediciones sobre las notas del usuario con el formato `加 …`, `改2 …`, `删3` o `无`.
+- Soporte multilingüe chino-inglés con code-switching.
+- Soporte de múltiples esquemas de entrada: pinyin, Wubi 86, Zhuyin (Dachen), Jyutping, Cangjie 5 y 3, Quick y Array 30.
+- Decodificación especulativa mediante cabezas draft específicas para `compose` y `correct`.
+- No se menciona soporte de tool calling, agentes, visión, audio ni modo de razonamiento explícito.
 
 ## Casos de uso
 
-- Motor de composición para IME de escritorio: el modelo recibe las teclas segmentadas y el texto previo al cursor y devuelve la frase china con el inglés intercalado, sustituyendo al motor de candidatos clásico en un método de entrada local.
-- Escritura bilingüe en entornos técnicos: frases como `wo zheng zai check PR de status , shao hou deploy dao staging` se convierten en texto chino con los términos ingleses intactos, útil para equipos que mezclan chino e inglés en documentación y chats.
-- Soporte de chino tradicional para usuarios de Taiwán y Hong Kong: los tags `繁體拼音`, `繁體注音` y `繁體粵拼` cubren pinyin tradicional, Zhuyin en teclado Dachen y cantonés escrito en Jyutping, respectivamente.
-- Autocompletado de texto con contexto: al pasar los caracteres previos al cursor, el modelo desambigua sílabas homófonas en función de la frase en curso, lo que mejora la precisión frente a un conversor pinyin-chino sin contexto.
-- Integración en editores y terminales: al ser un modelo de 0,5B en bf16, puede ejecutarse en la misma máquina del usuario y responder con latencia baja, sin depender de servicios en la nube.
-- Investigación en decodificación especulativa: el repositorio incluye `draft_head.py` y una cabeza de 63M parámetros entrenada para EAGLE-3, lo que permite reproducir y medir aceleraciones de decodificación greedy sobre un modelo pequeño.
-- Evaluación de modelos pequeños para tareas estructuradas: sirve como referencia de hasta dónde puede llegar un modelo de 0,5B con un formato de entrada y una matriz de salida restringida.
+- Motor de IME local para escritorio: el modelo convierte las teclas pulsadas en frases completas en chino simplificado o tradicional, manteniendo palabras en inglés, con una ventana de contexto de hasta 512 caracteres antes del cursor y 128 después, adecuada para documentos largos.
+- Barra de candidatos y predicción de siguiente palabra: la LoRA `select` devuelve la primera palabra de las teclas para la barra de candidatos y, sin teclas, predice la siguiente palabra, integrándose en un IME con beam search para obtener el n-best.
+- Corrección automática en edición de texto: la LoRA `correct` corrige erratas tipográficas y limpia texto dictado o desordenado (muletillas, repeticiones, autocorrecciones), útil en herramientas de transcripción o edición asistida.
+- Reranking de candidatos y notas: la LoRA `rerank` puntúa si una frase candidata encaja con las teclas y el contexto, o si una nota del usuario es relevante, mediante la diferencia `logit(是) − logit(否)` en la última posición del prompt.
+- Gestión automática de notas del usuario: la LoRA `memory` genera ediciones (`加`, `改`, `删`, `无`) a partir de lo que el usuario teclea, permitiendo mantener notas personales sin intervención manual.
+- Despliegue en equipos con recursos limitados: al ser un modelo de 0,5B parámetros con adaptadores de 141 MB, puede ejecutarse en local y cambiar de tarea con `use(model, task)` sin recargar el backbone, lo que facilita su integración en aplicaciones de escritorio.
+- Investigación en IME neuronal: el repositorio incluye `zhiyi_uni.py`, `draft_head.py` y `example.py`, lo que permite reproducir las cinco tareas y experimentar con decodificación especulativa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card sí aporta métricas de fidelidad de la cabeza de salida compartida: `correct` conserva el 99,9 % de los símbolos no ASCII dentro de las 49.152 filas compartidas y el 98,4 % de 319 símbolos fuera de ellas, pero solo aproximadamente el 93 % de las palabras en inglés fuera de esas filas (99,6 % dentro).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita. Como referencia orientativa, los pesos en bf16 del modelo principal (630M parámetros) ocupan del orden de 1,3 GB, y la cabeza de borrador en fp32 (63M parámetros) unos 250 MB; el repositorio completo ocupa 2,7 GB.
-- GPU recomendadas: no disponibles. Por tamaño, el modelo cabe en cualquier GPU consumer con al menos 2-3 GB de VRAM libre, así como en CPU.
-- Cabe en GPU consumer: sí, por tamaño; no se especifican modelos concretos probados.
-- Opciones de despliegue: `transformers` (librería declarada), text-generation-inference y endpoints compatibles según los tags del repositorio. No se mencionan llama.cpp, Ollama ni vLLM.
-- Latencia y throughput estimados: no disponibles. La model card indica que la cabeza de borrador reduce el número de pasadas del modelo de 0,5B para producir el mismo texto que la decodificación greedy, pero no aporta cifras.
+- VRAM estimada para inferencia: no disponible de forma explícita. El modelo base es de 0,5B parámetros y los adaptadores LoRA ocupan 141 MB cada uno; la cabeza de salida añade 235 MB y las cabezas draft 252–311 MB.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Cabe en GPU consumer: no se especifica, pero por el tamaño del backbone (0,5B) es previsible que quepa en GPU consumer; no se indica cuáles.
+- Opciones de despliegue: PyTorch con `transformers`, `peft` y `safetensors` (scripts `zhiyi_uni.py`, `draft_head.py`, `example.py`). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| zhiyi-zhen-uni-0.5B-lora-tuned | 630M (+63M draft head) | No disponible (entrenado con contexto de 1-64 caracteres) | IME chino/inglés (pinyin, Zhuyin, Jyutping) | Apache 2.0 | Hugging Face |
-| Qwen/Qwen2.5-0.5B (modelo base) | 0,5B | 32.768 tokens (según Qwen2.5) | LLM generalista | Apache 2.0 | Hugging Face |
-| Otros modelos de IME chino | No disponible | No disponible | Conversión pinyin-chino | No disponible | No disponible |
-
-La comparativa con alternativas específicas de IME chino no está disponible en la información proporcionada. Frente a su modelo base, la diferencia principal es la especialización en el formato de entrada con tags y teclas segmentadas, la cabeza de salida restringida a 49.152 ids y la cabeza de borrador para decodificación especulativa.
+No se han proporcionado modelos comparables en la información disponible. El modelo se distingue por ser un conjunto de LoRA especializados en IME sobre Qwen2.5-0.5B con cabeza de salida compartida y cabezas draft para decodificación especulativa, una configuración poco habitual frente a modelos de IME monolíticos.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: la model card indica que el IME Zhiyi todavía no lo utiliza en producción.
-- La matriz de salida solo está entrenada en 49.152 de los 151.936 ids; los 102.784 restantes tienen logits sin entrenar y deben enmascararse con `suppress_tokens` si no se usa `model.generate()`.
-- La decodificación recomendada es greedy; no se documenta el comportamiento con muestreo.
-- El contexto de entrenamiento se limita a 1-64 caracteres previos al cursor y hasta 128 teclas, por lo que entradas más largas quedan fuera de la distribución de entrenamiento.
-- Los esquemas Zhuyin y Jyutping requieren que el usuario introduzca los espacios de segmentación manualmente, ya que el motor del IME todavía no segmenta esos esquemas.
-- No se documentan sesgos conocidos, tasas de alucinación ni evaluaciones de calidad; al ser un modelo de 0,5B especializado, no debe usarse como LLM generalista.
-- Licencia Apache 2.0: permite uso comercial, pero conviene conservar los avisos de licencia y verificar las condiciones del modelo base Qwen2.5-0.5B.
-- El repositorio ocupa 2,7 GB, en parte por la capa de salida no atada (unos 260 MiB adicionales) y por la cabeza de borrador en fp32.
+- Modelo marcado como experimental: la aplicación Zhiyi IME todavía no utiliza estos modelos.
+- La cabeza de salida compartida cubre solo 49.152 de los 151.936 tokens de Qwen (más 16.384 para `correct`); un símbolo o palabra fuera de esas filas puede no salir tal como se escribió. Se recomienda comparar la salida con la entrada y reponer símbolos y palabras latinas perdidas.
+- Las cuatro LoRA distintas de `correct` no deben usar las 16.384 filas adicionales; es necesario cambiar de tarea con `use(model, task)` en lugar de `model.set_adapter`, y enmascarar los ids no permitidos si se calculan logits manualmente.
+- La fidelidad en palabras en inglés fuera de las filas compartidas cae a aproximadamente el 93 %.
+- Riesgo de alucinación y sesgos: no se documentan en la información disponible.
+- Restricciones de licencia: apache-2.0, sin restricciones comerciales conocidas más allá de las del modelo base Qwen2.5-0.5B.
+- Idiomas limitados a chino e inglés; no se documenta soporte de otros idiomas.
+- No se especifican requisitos de hardware ni latencias, lo que dificulta planificar un despliegue en producción.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zhiyi-ime/zhiyi-zhen-uni-0.5B-lora-tuned
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-0.5B
-- Repositorio del proyecto Zhiyi IME: https://github.com/dd1000001000/zhiyi_ime
-- Paper referenciado en los tags (arXiv:2503.01840): https://arxiv.org/abs/2503.01840
+- Repositorio Zhiyi IME: https://github.com/dd1000001000/zhiyi_ime
+- Paper referenciado (arXiv:2503.01840): https://arxiv.org/abs/2503.01840

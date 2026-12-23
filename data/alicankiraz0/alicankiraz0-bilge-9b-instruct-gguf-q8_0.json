@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "AlicanKiraz0/AlicanKiraz0-Bilge-9B-Instruct-GGUF-Q8_0",
+  "slug": "alicankiraz0-alicankiraz0-bilge-9b-instruct-gguf-q8_0",
+  "author": "AlicanKiraz0",
+  "url": "https://huggingface.co/AlicanKiraz0/AlicanKiraz0-Bilge-9B-Instruct-GGUF-Q8_0",
+  "created_at": "2026-12-23T15:41:18.000Z",
+  "updated_at": "2026-12-23T18:28:55.000Z",
+  "license": "bilge-community-1.0",
+  "license_family": "non-commercial",
+  "pipeline_tag": "text-generation",
+  "library": "gguf",
+  "languages": [
+    "tr"
+  ],
+  "tags": [
+    "gguf",
+    "qwen3",
+    "text-generation",
+    "tr",
+    "base_model:AlicanKiraz0/AlicanKiraz0-Bilge-9B-Instruct-BF16",
+    "base_model:quantized:AlicanKiraz0/AlicanKiraz0-Bilge-9B-Instruct-BF16",
+    "license:other",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 9031693312,
+  "parameters_human": "9.03B",
+  "storage_bytes": 9604561370,
+  "storage_human": "9.6 GB",
+  "context_length": 40960,
+  "base_model": "AlicanKiraz0/AlicanKiraz0-Bilge-9B-Instruct-BF16",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

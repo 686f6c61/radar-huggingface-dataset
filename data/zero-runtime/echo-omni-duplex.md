@@ -2,11 +2,11 @@
 
 ## Resumen
 
-echo-omni-duplex es un modelo especializado en deteccion de turno (turn detection) para agentes de voz conversacionales, desarrollado por zero-runtime. No es un modelo generativo de texto ni un sistema de reconocimiento de voz: su funcion es determinar cuando el usuario ha terminado de hablar (end-of-turn), cuando esta interrumpiendo al agente (barge-in) y cuando emite senales de retroalimentacion conversacional (backchannel). Se distribuye bajo el pipeline `voice-activity-detection` y la libreria propietaria `zeroruntime`.
+echo-omni-duplex es un modelo especializado en deteccion de turnos de habla (turn-taking) para agentes de voz en tiempo real, desarrollado por zero-runtime. Resuelve el problema del "end-of-turn" (EOU) y la deteccion de interrupciones (barge-in) en conversaciones full-duplex, una pieza critica para que un agente de voz sepa cuando el usuario ha terminado de hablar o cuando le esta interrumpiendo. Se publica bajo la pipeline `voice-activity-detection` de Hugging Face y esta orientado a entornos de baja latencia y streaming.
 
-El modelo aborda uno de los cuellos de botella clasicos en sistemas de voz full-duplex: la latencia artificial que introducen los detectores de actividad vocal (VAD) basados en silencio, que obligan al agente a esperar una pausa fija antes de responder. echo-omni-duplex pretende sustituir ese heuristico por una clasificacion semantica del flujo de audio en streaming, con el objetivo de reducir el tiempo de respuesta percibido sin provocar cortes prematuros.
+El modelo combina VAD clasico con VAD semantico (etiquetas como `semantic-vad`, `turn-detection`, `backchannel`), lo que sugiere que no solo detecta actividad acustica sino tambien pausas que son linguisticamente finales de turno frente a pausas de duda o continuacion. Esta disenado para integrarse en pipelines de agentes conversacionales (voz a texto, texto a voz, orquestacion de turnos) donde la latencia de decision de turno impacta directamente en la naturalidad percibida.
 
-La informacion publica disponible es limitada: el repositorio no expone pesos descargables abiertamente (acceso restringido mediante gating), el tamano del repo figura como 0.0 GB y no se detallan arquitectura, numero de parametros ni composicion del dataset de entrenamiento. Los unicos datos cuantitativos publicados son los resultados declarados por el autor en TurnBench, sin verificacion independiente.
+La informacion publica disponible es limitada: el repositorio figura con 0.0 GB, acceso restringido (gated) y solo se declaran resultados en el benchmark TurnBench v1. No se han publicado detalles de arquitectura, numero de parametros ni contexto en la informacion proporcionada.
 
 ## Especificaciones tecnicas
 
@@ -18,79 +18,77 @@ La informacion publica disponible es limitada: el repositorio no expone pesos de
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | no disponible |
 | Idiomas soportados | en (ingles) |
-| Licencia | zero-runtime-model-license (acceso restringido, requiere aceptacion de condiciones) |
+| Licencia | zero-runtime-model-license (license: other) |
 | Formato de pesos | no disponible |
+| Tamano del repo | 0.0 GB |
+| Pipeline | voice-activity-detection |
+| Libreria | zeroruntime |
+| Acceso | Restringido (gated) |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura interna del modelo (tipo de red, capas, mecanismo de atencion, encoder de audio empleado ni estrategia de fusion de modalidades). El identificador `omni-duplex` y las etiquetas del repositorio sugieren un sistema multimodal orientado a flujo de audio bidireccional en tiempo real, pero no hay documentacion tecnica que confirme detalles de diseno.
+No se ha publicado informacion sobre la arquitectura del modelo (transformer, SSM, modelo hibrido o red convolucional/recurrente para audio) en la informacion proporcionada. Los tags indican que combina VAD clasico con VAD semantico, lo que sugiere un componente acustico y otro linguistico o contextual, pero no se detalla la composicion ni el numero de parametros.
 
-Tampoco esta disponible el volumen de datos de entrenamiento, la composicion del corpus, ni si se aplicaron tecnicas de ajuste fino supervisado, RLHF o DPO. La model card referencia el paper arXiv:2608.25218, que constituye la unica fuente tecnica potencial, aunque su contenido no se ha incluido en la informacion proporcionada. No se documentan innovaciones como decodificacion especulativa, atencion lineal o mecanismos de streaming con estado persistente.
+Tampoco se dispone de datos sobre el conjunto de entrenamiento (horas de audio, composicion, idiomas, si hubo RLHF/DPO o aprendizaje supervisado especifico). El unico dato de evaluacion declarado es su rendimiento en TurnBench v1, un benchmark orientado a turn-taking conversacional. No se confirma ni la innovacion tecnica concreta ni si emplea decodificacion especulativa u otras tecnicas de aceleracion.
 
 ## Capacidades
 
-- Deteccion de fin de turno (end-of-turn): clasifica si el hablante ha concluido su intervencion, diferenciando pausas internas de cierre real.
-- Deteccion de interrupcion (barge-in / interruption detection): identifica cuando el usuario empieza a hablar mientras el agente aun emite audio.
-- Deteccion de backchannel: reconoce senales como "si", "ya" o murmullos de asentimiento que no constituyen una toma de turno.
-- Procesamiento en streaming de baja latencia: disenado para operar sobre flujo de audio continuo en sistemas full-duplex.
-- Deteccion de actividad vocal (VAD) como tarea de pipeline declarada.
-- Soporte multilingue: limitado a ingles segun los metadatos del repositorio.
-- No se documenta soporte de tool calling, function calling, razonamiento multi-paso ni generacion de texto: el modelo es un clasificador de eventos conversacionales, no un LLM.
+- Deteccion de fin de turno (end-of-turn / EOU) en audio de conversacion, con recall declarado del 97% y tasa de falsos positivos del 7,2% en TurnBench v1.
+- Deteccion de interrupciones (barge-in) con recall del 98,4% y tasa de falsos positivos del 10,6% en TurnBench v1.
+- VAD semantico: distingue pausas de continuacion de pausas que marcan final de turno, segun los tags del modelo.
+- Deteccion de backchannel (senales de escucha como "si", "ajá") segun los tags.
+- Operacion en streaming y baja latencia, orientada a agentes de voz en tiempo real.
+- Soporte de full-duplex (procesamiento simultaneo de audio entrante y saliente).
+- Idioma: ingles unicamente.
 
 ## Casos de uso
 
-- Agentes de voz en atencion al cliente: el modelo decide en tiempo real si el cliente ha terminado de exponer su consulta, permitiendo al agente responder sin la pausa de silencio fija que imponen los VAD tradicionales y reduciendo la latencia percibida.
-- Sistemas de telefonia conversacional (IVR avanzado): integrado en el pipeline de audio entrante, distingue pausas de duda de finales de turno reales, evitando que el sistema interrumpa al usuario a mitad de frase.
-- Asistentes de voz en dispositivos (smart speakers, wearables): permite gestionar barge-in, de modo que el usuario pueda interrumpir al asistente mientras habla y este cese la reproduccion de forma inmediata.
-- Plataformas de transcripcion en tiempo real con diarizacion: la deteccion de turnos mejora la segmentacion de intervenciones y la asignacion de hablante en reuniones o llamadas.
-- Agentes de voz para soporte tecnico con multiples pasos: al detectar con precision el fin de cada intervencion, el orquestador puede encadenar llamadas a herramientas y respuestas sin acumular latencia artificial entre turnos.
-- Evaluacion y test de sistemas conversacionales: el modelo puede usarse como componente de referencia para medir la calidad de turn-taking en suites de pruebas de agentes de voz, comparando sus predicciones con anotaciones humanas.
-- Moderacion de backchannels en entornos de accesibilidad: filtrar murmullos de asentimiento para que no se interpreten como toma de turno, mejorando la experiencia de usuarios con patrones de habla pausados.
+- Agentes de voz en atencion al cliente: el modelo decide cuando el usuario ha terminado su turno para disparar la respuesta del asistente, evitando cortes prematuros o esperas innecesarias en conversaciones multi-turno.
+- Sistemas de barge-in en asistentes de voz: permite que el usuario interrumpa al agente mientras habla y que el sistema detecte la interrupcion y ceda el turno con baja latencia.
+- Orquestacion de pipelines de voz (STT -> LLM -> TTS): actua como capa de decision de turno entre el reconocimiento de voz y la generacion de respuesta, reduciendo la latencia percibida en el bucle conversacional.
+- Call centers automatizados y IVR avanzados: gestiona transiciones de turno en llamadas reales donde el ruido y las pausas de duda complican la deteccion de fin de habla.
+- Asistentes en dispositivos con wake-word y modo conversacional: integrado en un pipeline local, decide cuando cerrar la escucha activa y pasar a procesamiento.
+- Evaluacion y benchmarking de agentes conversacionales: sirve como componente de referencia para medir la calidad de turn-taking en sistemas propios frente a TurnBench.
+- Sistemas de transcripcion con diarizacion en tiempo real: aporta senales de cambio de turno para segmentar el habla en reuniones o llamadas.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (no verificados de forma independiente):
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Tarea | Dataset | Metrica | Valor |
-|---|---|---|---|
-| Deteccion de fin de turno | TurnBench (test) | Recall | 0.970 |
-| Deteccion de fin de turno | TurnBench (test) | Tasa de falsos positivos | 0.072 |
-| Deteccion de interrupcion | TurnBench (test) | Recall | 0.984 |
-| Deteccion de interrupcion | TurnBench (test) | Tasa de falsos positivos | 0.106 |
+| Tarea | Dataset | Metrica | Valor | Verificado |
+|---|---|---|---|---|
+| End-of-turn detection | TurnBench v1 (test) | Recall | 0,97 | No |
+| End-of-turn detection | TurnBench v1 (test) | False-positive rate | 0,072 | No |
+| Interruption detection | TurnBench v1 (test) | Recall | 0,984 | No |
+| Interruption detection | TurnBench v1 (test) | False-positive rate | 0,106 | No |
 
-No se han publicado en la informacion disponible resultados de MMLU, HumanEval, GSM8K ni de otras tareas generativas, dado que el modelo no es un LLM de proposito general. Tampoco se aportan comparaciones con lineas base en la informacion suministrada.
+Fuente declarada: TurnBench leaderboard (https://turnbench.sesame.com/). No se han publicado resultados de otros benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (no se publican parametros ni tamano del modelo).
+- VRAM estimada para inferencia: no disponible (no se publican parametros ni formato de pesos).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible; el tamano del repositorio figura como 0.0 GB, lo que sugiere pesos no alojados publicamente en el momento de la consulta.
-- Opciones de despliegue: la libreria declarada es `zeroruntime`, propietaria; no se documenta compatibilidad con vLLM, llama.cpp, Ollama, TGI ni ONNX Runtime.
-- Latencia y throughput: no disponibles, aunque el caso de uso declarado (streaming full-duplex) implica requisitos de latencia sub-200 ms no cuantificados en la informacion.
+- Compatibilidad con GPU de consumo: no disponible.
+- Opciones de despliegue: la libreria declarada es `zeroruntime`; no se confirma soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible; el modelo se describe como orientado a streaming y baja latencia, pero sin cifras concretas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | Licencia | Acceso |
-|---|---|---|---|---|---|
-| echo-omni-duplex | Deteccion de turno / VAD semantico | no disponible | no disponible | zero-runtime-model-license | Restringido (gated) |
-| Silero VAD | VAD basado en energia/red neuronal | no disponible | no aplica | MIT | Abierto |
-| TurnBench baselines (Sesame) | Deteccion de fin de turno | no disponible | no disponible | no disponible | no disponible |
-
-La comparacion cuantitativa con alternativas no es posible con los datos disponibles: no se aportan metricas de Silero VAD ni de otros detectores en TurnBench dentro de la informacion proporcionada, y el propio benchmark referencia un leaderboard externo sin cifras comparativas en la ficha.
+No se dispone de datos suficientes de modelos comparables en la informacion proporcionada para construir una comparativa fiable (parametros, contexto, licencia y rendimiento de alternativas como detectores de turno basados en VAD o modelos de turn-taking de otros proveedores). No disponible.
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles: no hay evidencia de rendimiento en castellano ni en otros idiomas.
-- Resultados de benchmarks no verificados: los valores de TurnBench proceden del propio autor (`verified: false`) y no han sido replicados de forma independiente.
-- Acceso restringido: el repositorio requiere aceptar condiciones en Hugging Face; no es posible descargar pesos sin aprobacion.
-- Licencia propietaria (`zero-runtime-model-license`): es imprescindible revisar los terminos antes de cualquier uso comercial, ya que no es una licencia open source reconocida por OSI.
-- Ausencia de documentacion tecnica publica: sin arquitectura, parametros ni datos de entrenamiento, la evaluacion de riesgos de sesgo y alucinacion no puede realizarse de forma rigurosa.
-- Riesgo de falsos positivos en interrupcion: la tasa declarada del 10,6 % implica que aproximadamente una de cada diez detecciones de barge-in podria ser erronea, con el consiguiente corte indebido del agente.
-- Dependencia de la libreria `zeroruntime`: el despliegue queda ligado a un runtime propietario, lo que limita la portabilidad y la integracion en stacks estandar.
-- Sin garantias de mantenimiento: el repositorio registra 0 descargas y 5 likes, lo que indica una adopcion muy baja y un riesgo elevado de abandono del proyecto.
+- Solo soporta ingles; no hay evidencia de rendimiento multilingue.
+- Los resultados de benchmarks son declarados por el autor y no estan verificados (`verified: false`).
+- La tasa de falsos positivos del 7,2% en EOU y del 10,6% en interrupciones implica que en produccion habra cortes o activaciones erroneas que conviene mitigar con logica de confirmacion.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar, lo que condiciona el uso en pipelines automatizados.
+- Licencia `zero-runtime-model-license` (license: other): no se detallan en la informacion disponible las restricciones exactas para uso comercial; es necesario revisar el texto completo de la licencia antes de desplegar en produccion.
+- El repositorio figura con 0.0 GB, por lo que no se puede confirmar la disponibilidad ni el formato de los pesos.
+- No hay informacion sobre sesgos, robustez frente a ruido, acentos o condiciones acusticas adversas.
+- Riesgo de alucinacion no aplicable directamente (modelo de deteccion, no generativo), pero si de clasificacion erronea en condiciones fuera de distribucion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/zero-runtime/echo-omni-duplex
-- Paper referenciado: arXiv:2608.25218 (https://arxiv.org/abs/2608.25218)
-- Leaderboard TurnBench: https://turnbench.sesame.com/
+- Hugging Face: https://huggingface.co/zero-runtime/echo-omni-duplex
+- TurnBench leaderboard: https://turnbench.sesame.com/
+- Paper referenciado en tags: arxiv:2612.05869 (no se dispone de URL directa en la informacion proporcionada)

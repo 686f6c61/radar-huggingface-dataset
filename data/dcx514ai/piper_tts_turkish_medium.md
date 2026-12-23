@@ -2,107 +2,100 @@
 
 ## Resumen
 
-Piper TTS Türkçe Medium es un modelo de síntesis de voz (text-to-speech) en turco basado en la arquitectura VITS, empaquetado en formato ONNX para su uso con la biblioteca Piper. Lo desarrolla el usuario dcx514ai y se distribuye como un checkpoint intermedio (epoch 157) de un entrenamiento que sigue en curso, con dos voces diferenciadas: Can (voz masculina) y Ezgi (voz femenina).
+Piper TTS turco (tr_TR, piper-tr) es un modelo de síntesis de voz de código abierto entrenado con la librería Piper, un sistema de text-to-speech offline basado en la arquitectura VITS. Lo publica el usuario dcx514ai como un checkpoint en entrenamiento (epoch 218) orientado a la síntesis de voz en turco con dos voces diferenciadas (Can, voz masculina, y Ezgi, voz femenina). El modelo tiene aproximadamente 19 millones de parámetros y se distribuye en formato ONNX, lo que permite inferencia local sin necesidad de GPU dedicada.
 
-El modelo resuelve la generación de audio inteligible en turco de forma completamente offline, con un tamaño reducido (77 MB en fp32 y 22,8 MB en int8) que permite ejecutarlo en CPU sin GPU dedicada. Su relevancia radica en que Piper es un estándar de facto para TTS local en asistentes y aplicaciones embebidas, y este checkpoint cubre un idioma con menos oferta de modelos abiertos de calidad.
+El modelo resuelve la generación de audio a partir de texto en turco con fonemización mediante espeak-ng (idioma `tr`), a una frecuencia de muestreo de 22050 Hz. Su relevancia actual radica en que Piper es una de las librerías de TTS offline más ligeras y rápidas del ecosistema, y este repositorio aporta una variante en turco con cuantizaciones fp32, fp16 e int8, útil para integrar voz en aplicaciones locales, asistentes y pipelines sin dependencia de servicios en la nube.
 
-La ficha refleja el estado real del repositorio: es un checkpoint de desarrollo con licencia sin determinar y métricas de validación que muestran saturación del entrenamiento entre los epochs 127 y 165.
+La licencia está declarada como "other" y el autor indica que aún no se ha determinado mientras se aclaran los derechos de uso de los datos de entrenamiento; el repositorio se mantiene privado hasta entonces. Es un dato crítico para cualquier uso en producción.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
 | Arquitectura | VITS (clase medium de Piper) |
-| Parametros totales | ~19,0 M |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (modelo TTS, no autoregresivo) |
-| Tipos de cuantizacion | fp32 (ONNX) e int8 (ONNX) |
-| Idiomas soportados | turco (tr) |
-| Licencia | other (sin determinar; el autor indica que el repo se mantiene privado hasta aclarar los derechos del dataset) |
-| Formato de pesos | ONNX (`model.onnx`, `model.q8.onnx`) + configuración JSON |
-
-Datos adicionales: frecuencia de muestreo de 22050 Hz, 2 altavoces (`num_speakers: 2`), fonemización mediante espeak-ng con código `tr`, tamaño del repo 0,1 GB.
+| Parámetros totales | ~19,0 M |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo TTS, no de lenguaje) |
+| Tipos de cuantización | ONNX fp32, fp16 e int8 (quantización dinámica) |
+| Idiomas soportados | Turco (tr_TR) |
+| Licencia | other (pendiente de determinar; repositorio privado hasta aclarar derechos de datos) |
+| Formato de pesos | ONNX (+ archivo `.onnx.json` de configuración de Piper) |
+| Frecuencia de muestreo | 22050 Hz |
+| Voces | 2: Can (speaker 0, masculina) y Ezgi (speaker 1, femenina) |
+| Fonemización | espeak-ng, idioma `tr` |
+| Tamaño del repositorio | 0,2 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea VITS, una arquitectura de síntesis neuronal end-to-end que combina un codificador de texto, un prior variacional y un vocoder neuronal en un único flujo de generación. La variante corresponde a la clase "medium" de Piper, con aproximadamente 19 millones de parámetros. El punto de partida del entrenamiento fue `rhasspy/piper-checkpoints`, concretamente el checkpoint en_US lessac medium, del que solo se reutilizaron los pesos del vocoder.
+El modelo sigue la arquitectura VITS, un sistema end-to-end de síntesis de voz que combina un codificador de texto, un normalizador de flujo y un decodificador generativo para producir audio directamente desde fonemas. Piper envuelve esta arquitectura en un pipeline ligero con fonemización externa vía espeak-ng. En este caso, la fonemización usa el idioma `tr` de espeak-ng.
 
-El conjunto de entrenamiento consta de 8.099 clips que suman aproximadamente 23,6 horas de audio en turco, repartidos entre dos voces. Las métricas de validación registradas entre los epochs 127 y 165 muestran que el entrenamiento ha llegado a una meseta: `val_mel` oscila entre 0,4107 (mejor, epoch 157) y 0,4209; `val_mos` alcanza su máximo en 3,0426 (epoch 152) y fluctúa entre 2,78 y 3,04; `val_loss` se mantiene plano en torno a 32-33. El autor concluye que más epochs no mejorarían sustancialmente la calidad con estos datos y esta arquitectura. No se documenta el uso de RLHF ni DPO, algo esperable en un modelo TTS.
+El entrenamiento se realizó sobre un conjunto de 8.099 clips, aproximadamente 23,6 horas de audio, repartidos entre dos voces. El checkpoint publicado corresponde al epoch 218, con métricas de validación `val_mel` 0,4139 y `val_mos` 3,0963. El autor documenta que el mejor `val_mel` se alcanzó en el epoch 180 (0,4065) y el mejor `val_mos` en el epoch 195 (3,1197), pero esos checkpoints no se publicaron. El entrenamiento sigue en curso según la model card. No se especifican detalles sobre composición del dataset, uso de RLHF/DPO ni innovaciones técnicas adicionales más allá de la propia arquitectura VITS y las cuantizaciones ONNX.
 
 ## Capacidades
 
-- Síntesis de voz en turco a 22050 Hz con dos voces seleccionables por índice (`-s 0` para Can, `-s 1` para Ezgi).
-- Fonemización automática del texto turco mediante espeak-ng (`tr`).
-- Ejecución completamente offline, sin dependencias de servicios en la nube.
-- Inferencia en CPU y GPU mediante ONNX Runtime.
-- Cuantización int8 disponible para reducir el tamaño a 22,8 MB.
-- No dispone de tool calling, razonamiento, visión ni capacidades multimodales: es exclusivamente un modelo TTS.
-- No soporta otros idiomas distintos del turco.
+- Síntesis de voz en turco a partir de texto, con dos voces seleccionables por identificador de hablante (`-s 0` para Can, `-s 1` para Ezgi).
+- Inferencia completamente offline, sin dependencia de servicios en la nube.
+- Ejecución en CPU y GPU mediante ONNX Runtime; el autor indica que la versión fp32 es la más rápida en CUDA.
+- Fonemización en turco mediante espeak-ng (`tr`).
+- Distribución en tres cuantizaciones (fp32, fp16, int8) para ajustar calidad, tamaño y velocidad.
+- No dispone de capacidades de razonamiento, generación de texto, visión, tool calling ni agentes: es exclusivamente un modelo text-to-speech.
 
 ## Casos de uso
 
-- Asistentes de voz locales en turco: el modelo puede integrarse en aplicaciones de escritorio o móvil que necesiten leer respuestas en voz alta sin conexión, aprovechando su tamaño reducido (22,8 MB en int8) y su capacidad de correr en CPU.
-- Lectura de notificaciones y accesibilidad: conversión de texto a voz para usuarios con discapacidad visual en aplicaciones turcófonas, con dos voces para distinguir contextos o preferencias del usuario.
-- Sistemas de megafonía y avisos automáticos: generación de mensajes pregrabados dinámicamente en transporte, comercio o industria, donde la latencia de un modelo VITS es baja y no requiere GPU.
-- Integración en pipelines de e-learning: narración automática de contenidos educativos en turco, con la posibilidad de alternar entre Can y Ezgi para mantener la atención.
-- Prototipado de interfaces conversacionales: evaluación de flujos de diálogo en turco antes de contratar voces comerciales, usando el modelo como banco de pruebas gratuito y local.
-- Generación de audio para contenidos multimedia: locuciones de prueba para vídeos, pódcast o demos de producto en turco, con la advertencia de que la licencia aún no está definida para uso comercial.
+- Asistentes de voz locales en turco: el modelo puede generar respuestas habladas en aplicaciones de escritorio o móvil sin conexión, gracias a su tamaño reducido (~19 M de parámetros) y a la inferencia ONNX en CPU.
+- Lectura de textos largos (accesibilidad): conversión de artículos, libros o notificaciones a audio en turco usando la voz Ezgi, que el autor considera más natural en escucha subjetiva.
+- Sistemas de megafonía y avisos automatizados: generación de mensajes pregrabados o dinámicos en turco para transporte, comercio o industria, con la ventaja de funcionar en dispositivos embebidos.
+- Integración en pipelines de datos: narración automática de resúmenes o informes en turco dentro de flujos ETL o de generación de contenido, usando la cuantización int8 para minimizar el espacio en disco (22 MB).
+- Prototipado de interfaces conversacionales: pruebas de concepto de IVR o chatbots de voz en turco donde se necesita un TTS ligero y sin coste de API.
+- Generación de audio para contenidos educativos o de e-learning en turco: creación de locuciones para cursos, con la posibilidad de alternar entre dos voces para diálogos.
 
 ## Benchmarks y rendimiento
 
-Evaluación WER/CER sobre 40 frases de test en turco, con transcripción mediante Whisper large-v3 (idioma `tr`) y normalización a minúsculas sin puntuación:
+El autor publica una evaluación de WER y CER sobre 40 frases de test en turco, transcritas con Whisper large-v3 (idioma `tr`) y normalizadas (minúsculas, sin puntuación). Los resultados son:
 
-| Modelo | Voz | WER | CER |
+| Formato | Voz | WER | CER |
 |---|---|---|---|
-| fp32 (`model.onnx`) | Can | 5,74% | 1,24% |
-| fp32 (`model.onnx`) | Ezgi | 3,63% | 0,66% |
-| int8 (`model.q8.onnx`) | Can | 4,83% | 0,99% |
-| int8 (`model.q8.onnx`) | Ezgi | 5,74% | 1,32% |
+| fp32 | Can | 1,51% | 0,29% |
+| fp32 | Ezgi | 1,81% | 0,45% |
+| fp16 | Can | 4,23% | 1,07% |
+| fp16 | Ezgi | 3,32% | 0,70% |
+| int8 | Can | 5,74% | 0,99% |
+| int8 | Ezgi | 3,02% | 0,78% |
 
-Métricas de validación del entrenamiento (epoch 157, versión publicada):
-
-| Metrica | Valor |
-|---|---|
-| val_mel | 0,4107 |
-| val_mos | 3,0407 |
-| val_loss | ~32,23 (mejor registrado) |
-
-Frecuencia fundamental medida (mediana F0, fp32): Can ≈ 103 Hz, Ezgi ≈ 163 Hz. El autor advierte que con 40 frases las diferencias de pocos puntos no son estadísticamente concluyentes y que el WER incluye errores propios del ASR, por lo que los valores sirven para comparar modelos entre sí, no como medida absoluta de calidad.
+Como referencia, el checkpoint anterior (epoch 157) obtuvo en fp32: Can 5,74% WER / 1,24% CER y Ezgi 3,63% WER / 0,66% CER. El autor advierte de que 40 frases es un conjunto pequeño y que los valores son comparativos entre formatos, no una medida absoluta de calidad; además, los errores del propio ASR contribuyen al WER. No se realizó test de escucha formal. No se han publicado resultados de benchmarks adicionales (como MOS subjetivo formal) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no requiere GPU; el modelo fp32 ocupa 77 MB y el int8 22,8 MB en memoria, por lo que cabe en cualquier equipo.
-- GPU recomendadas: no disponibles en la información; el modelo está pensado para CPU y puede ejecutarse en GPU mediante ONNX Runtime.
-- Cabe en cualquier GPU consumer, e incluso en CPU de gama baja, dado su tamaño de ~19 M de parámetros.
-- Opciones de despliegue: Piper (biblioteca nativa), ONNX Runtime; el repositorio no menciona vLLM, llama.cpp, Ollama ni TGI, que no son aplicables a un modelo TTS.
-- Latencia y throughput: la model card incluye una tabla de RTF (5 segundos de audio, mediana de 10 ejecuciones) que aparece truncada en la información disponible; no se pueden citar valores concretos. El autor señala que el int8 es más lento que el fp32 en CPU y GPU pese a ser más pequeño.
+- VRAM estimada para inferencia: al tratarse de un modelo de ~19 M de parámetros, el uso de memoria es mínimo. En fp32 el archivo ONNX ocupa 77 MB; en fp16, 39 MB; en int8, 22 MB. La inferencia puede ejecutarse en CPU sin GPU dedicada.
+- GPU recomendadas: cualquier GPU con soporte CUDA es suficiente; el autor indica que fp32 es la versión más rápida en CUDA. No se especifican modelos concretos (A100, H100, RTX 4090, etc.) en la información disponible.
+- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna e incluso en CPU; el modelo está diseñado para ejecución ligera.
+- Opciones de despliegue: Piper (librería nativa), ONNX Runtime (CPU/CUDA), y herramientas compatibles con el formato ONNX de Piper. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un modelo TTS.
+- Latencia y throughput: no se proporcionan cifras concretas de latencia o throughput en la información disponible; el autor solo señala que int8 es aproximadamente 5 veces más lento en CPU y GPU, y que fp16 es más lento que fp32 en CUDA.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Piper TTS Türkçe Medium (este) | ~19,0 M | no aplica (TTS) | WER 3,63-5,74% (40 frases) | other (sin determinar) | Hugging Face, checkpoint intermedio |
-| Piper en_US lessac medium (origen del vocoder) | ~19 M (clase medium) | no aplica | no disponible | MIT (proyecto Piper) | rhasspy/piper-checkpoints |
-| Otros modelos Piper en turco | no disponible | no aplica | no disponible | no disponible | no disponible |
+| Piper TTS turco medium (este modelo) | ~19,0 M | no aplica (TTS) | WER fp32 1,51–1,81% (40 frases, ASR) | other (pendiente) | Hugging Face, ONNX |
+| Piper TTS otros idiomas (medium) | ~19 M típicamente | no aplica (TTS) | no disponible en esta ficha | MIT/Apache según variante de Piper | Hugging Face / Piper releases |
+| Coqui TTS (variantes VITS) | variable (decenas de M) | no aplica (TTS) | no disponible | MPL 2.0 / otras | GitHub / Hugging Face |
 
-No se dispone de datos de benchmarks de alternativas turcas comparables en la información proporcionada, por lo que la comparativa se limita al checkpoint base del que deriva el vocoder.
+No se dispone de datos comparativos de benchmarks frente a otros modelos TTS en turco en la información proporcionada; la comparativa se limita a características estructurales y de licencia. Cualquier comparación de calidad con alternativas requeriría evaluaciones propias.
 
 ## Limitaciones y advertencias
 
-- Es un checkpoint intermedio (epoch 157) de un entrenamiento en curso; la calidad puede cambiar en versiones posteriores y no debe tratarse como una versión estable.
-- La licencia no está determinada: el autor indica que el repositorio se mantiene privado hasta aclarar los derechos de uso del dataset. No se recomienda su uso comercial hasta que se publique una licencia definitiva.
-- Las métricas de validación muestran saturación (val_mel y val_loss planos entre los epochs 127 y 165), lo que sugiere que el modelo ha alcanzado su techo con los datos actuales.
-- El conjunto de evaluación es muy pequeño (40 frases), por lo que las diferencias de WER/CER entre fp32 e int8 no son concluyentes.
-- El WER medido incluye errores del ASR (Whisper large-v3), no solo del TTS.
-- Solo soporta turco; no hay capacidades multilingües.
-- La cuantización int8, aunque reduce el tamaño, resulta más lenta que fp32 según la tabla de RTF del autor.
-- Al ser un modelo TTS, no ofrece razonamiento, tool calling ni generación de texto; no debe evaluarse con benchmarks de LLM.
-- Riesgo de artefactos de pronunciación en palabras poco frecuentes o extranjeras, dado que la fonemización depende de espeak-ng.
+- Licencia sin determinar: el autor indica que la licencia está pendiente y que el repositorio se mantiene privado hasta aclarar los derechos de uso de los datos de entrenamiento. No debe asumirse uso comercial permitido.
+- Modelo en entrenamiento: el checkpoint publicado (epoch 218) no es el de mejor `val_mel` (epoch 180) ni el de mejor `val_mos` (epoch 195), que no se publicaron.
+- Calidad subjetiva desigual: el autor reporta en escucha subjetiva que la voz Can presenta un timbre robótico y una distorsión extraña, mientras que Ezgi resulta más inteligible y natural. Esto contradice las métricas ASR (Can obtiene mejor WER/CER en fp32), y la causa no está determinada.
+- Evaluación limitada: solo 40 frases de test, transcritas por Whisper large-v3, sin test de escucha formal; los valores de WER/CER son comparativos entre formatos, no una medida absoluta.
+- Cuantizaciones con degradación: fp16 e int8 muestran WER notablemente superior a fp32 en la evaluación publicada, e int8 es aproximadamente 5 veces más lento en CPU y GPU.
+- Cobertura lingüística: solo turco (tr_TR); no soporta otros idiomas.
+- Riesgo de alucinación en TTS: como todo modelo generativo de audio, puede producir artefactos o pronunciaciones incorrectas en textos fuera de dominio o con símbolos no cubiertos por espeak-ng.
+- Sin datos de sesgos: no se documentan sesgos conocidos en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/dcx514ai/piper_tts_turkish_medium
-- Checkpoint base del vocoder: `rhasspy/piper-checkpoints` (repo de Piper; enlace directo no disponible en la información proporcionada)
-- Muestras de audio: https://huggingface.co/dcx514ai/piper_tts_turkish_medium/resolve/main/samples/speaker0_0.wav (y speaker0_1 a speaker0_4, speaker1_0 a speaker1_4)
-- Proyecto Piper: no disponible en la información proporcionada
-- Paper de VITS: no disponible en la información proporcionada
+- Muestras de audio (epoch 218, fp32): https://huggingface.co/dcx514ai/piper-tr-turkish-tts-medium/resolve/main/samples/ep218/speaker0_0.wav (y sucesivos `speaker0_1.wav`, `speaker1_0.wav`, etc.)
+- Repositorio Piper (librería): no se incluye enlace en la información proporcionada
+- Paper de VITS: no se incluye enlace en la información proporcionada

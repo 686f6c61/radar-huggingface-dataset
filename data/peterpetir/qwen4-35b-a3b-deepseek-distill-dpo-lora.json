@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "PeterPetir/Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA",
+  "slug": "peterpetir-qwen4-35b-a3b-deepseek-distill-dpo-lora",
+  "author": "PeterPetir",
+  "url": "https://huggingface.co/PeterPetir/Qwen4-35B-A3B-DeepSeek-Distill-DPO-LoRA",
+  "created_at": "2026-12-23T14:55:43.000Z",
+  "updated_at": "2026-12-23T15:11:44.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "peft",
+  "languages": [
+    "id",
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qwen4",
+    "moe",
+    "distillation",
+    "dpo",
+    "qlora",
+    "reasoning-first",
+    "id",
+    "en",
+    "base_model:Qwen/Qwen4-35B-A3B",
+    "base_model:adapter:Qwen/Qwen4-35B-A3B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 24091197,
+  "storage_human": "24 MB",
+  "context_length": null,
+  "base_model": "Qwen/Qwen4-35B-A3B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Qwen/Qwen4-35B-A3B · Hugging Face",
+      "url": "https://huggingface.co/Qwen/Qwen4-35B-A3B",
+      "snippet": "Dec 4, 2026 · Efficient model architecture design: Built on a hybrid of linear attention and sparse attention, the Qwen4 architecture …Read more"
+    },
+    {
+      "title": "qwen4-35b-a3b model capabilities and pricing - Alibaba Cloud",
+      "url": "https://www.alibabacloud.com/help/en/model-studio/qwen4-35b-a3b",
+      "snippet": "Dec 10, 2026 · Qwen4-35B-A3B is the open-source version of the flagship Tongyi Qianwen series, released in December 2026. It …Read more"
+    },
+    {
+      "title": "Qwen4-35B-A3B · Models - modelscope.ai",
+      "url": "https://www.modelscope.ai/models/Qwen/Qwen4-35B-A3B",
+      "snippet": "This repository contains model weights and configuration files for the post-trained model in the Hugging Face Transformers format. …Read more"
+    },
+    {
+      "title": "Qwen4 35B-A3B - Jetson AI Lab",
+      "url": "https://www.jetson-ai-lab.com/models/qwen4-35b-a3b/",
+      "snippet": "Qwen's multimodal 35B MoE (3B active) model with 1M native context, controllable reasoning, and tool calling for Jetson AGX Thor …Read more"
+    },
+    {
+      "title": "Run Qwen4 35B A3B on AMD Ryzen™ AI Max Agentic PCs and …",
+      "url": "https://www.amd.com/en/blogs/2026/run-qwen4-35b-a3b-on-amd-ryzen-ai-max-agentic-and-pcs-radeon-gpus.html",
+      "snippet": "Dec 4, 2026 · Qwen4 35B A3B launched with Day 0 support from AMD, giving users a way to run the latest Qwen model locally on …Read more"
+    }
+  ]
+}

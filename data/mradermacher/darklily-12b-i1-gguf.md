@@ -2,44 +2,48 @@
 
 ## Resumen
 
-DarkLily-12B-i1-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo DarkLily-12B, publicada por el usuario mradermacher en Hugging Face. El modelo base, DarkLily-12B, fue desarrollado por yamatazen y, por su nomenclatura, corresponde a un modelo de aproximadamente 12.000 millones de parametros. Esta publicacion concreta no es un modelo nuevo, sino un paquete de pesos cuantizados en distintos niveles de precision (desde IQ1_S hasta Q6_K) generados con el metodo i1 de mradermacher, que emplea cuantizacion ponderada con matriz de importancia (imatrix).
+DarkLily-12B-i1-GGUF es la version cuantizada en formato GGUF del modelo DarkLily-12B, un modelo de lenguaje de 12.247.782.400 parametros desarrollado originalmente por el usuario yamatazen y cuantizado por mradermacher mediante la herramienta de cuantizacion con matrices de importancia (imatrix). Se trata de un modelo resultante de una fusion (merge) de otros modelos, generada con mergekit usando el metodo SLERP, orientado a tareas conversacionales en ingles y japones.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de 12B en hardware de consumo mediante llama.cpp u otros motores compatibles con GGUF, a cambio de perdida de precision variable segun el nivel de cuantizacion elegido. La informacion disponible sobre el modelo base es muy limitada: la model card solo indica el origen del modelo y la lista de cuantizaciones producidas, sin datos de arquitectura, entrenamiento, licencia ni benchmarks.
+La relevancia de esta publicacion radica en que ofrece una amplia gama de cuantizaciones (desde IQ1_S de 3,1 GB hasta Q6_K de 10,2 GB) que permiten ejecutar un modelo de 12B parametros en hardware de consumo, desde GPUs con 4-6 GB de VRAM hasta estaciones de trabajo con 12 GB o mas. El repositorio incluye tambien el fichero imatrix original, util para generar cuantizaciones personalizadas.
+
+El modelo se distribuye bajo licencia Apache 2.0, lo que facilita su uso comercial y modificacion, y esta etiquetado como compatible con endpoints de inferencia estandar.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | aproximadamente 12.000 millones (segun el nombre del modelo base); el Hub reporta 3.526.200 parametros de pesos completos, dato inconsistente con el nombre |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones de un modelo base en formato Hugging Face, segun el campo convert_type: hf) |
+| Arquitectura | Transformer (fusion SLERP via mergekit del modelo base DarkLily-12B) |
+| Parametros totales | 12.247.782.400 |
+| Parametros activos | No aplica (no es un modelo MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, IQ4_NL, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K (formato i1 con imatrix) |
+| Idiomas soportados | Ingles (en), japones (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones i1 con imatrix); el modelo base esta en formato transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base DarkLily-12B en los datos disponibles. El nombre sugiere un transformer de aproximadamente 12.000 millones de parametros, pero no se confirma tipo de atencion, uso de MoE, ni detalles de capas o cabezas. Tampoco hay datos sobre el corpus de entrenamiento, numero de tokens, composicion del dataset ni si se aplicaron tecnicas de alineacion como RLHF o DPO.
+DarkLily-12B es un modelo de arquitectura transformer de 12.247.782.400 parametros obtenido mediante una fusion de modelos (model merge) realizada con mergekit empleando el metodo SLERP (Spherical Linear Interpolation). Este tipo de fusion combina los pesos de dos o mas modelos base interpolandolos esfericamente, lo que permite heredar capacidades de los modelos originales sin necesidad de un entrenamiento adicional desde cero.
 
-Lo unico documentado es el proceso de cuantizacion: la model card indica que se trata de cuantizaciones ponderadas con imatrix (weighted/imatrix quants) del modelo yamatazen/DarkLily-12B, generadas con la herramienta de cuantizacion de mradermacher (version de cuantizacion 2, con tensor de salida cuantizado). El metodo imatrix calcula una matriz de importancia a partir de datos de calibracion para asignar mayor precision a los pesos mas sensibles, lo que mejora la calidad de las cuantizaciones de baja precision (IQ1, IQ2, IQ3) frente a la cuantizacion uniforme.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni sobre el uso de tecnicas de alineacion como RLHF o DPO. El proceso de cuantizacion realizado por mradermacher utiliza matrices de importancia (imatrix) calculadas sobre el modelo original, lo que mejora la calidad de las cuantizaciones de baja precision (especialmente las familias IQ) en comparacion con las cuantizaciones estaticas. El autor indica que las cuantizaciones i1 con imatrix ofrecen mejor calidad que las cuantizaciones estaticas equivalentes en tamano.
 
 ## Capacidades
 
-- No se dispone de informacion verificada sobre las capacidades del modelo base. La model card no describe tareas, modos de razonamiento ni soporte de herramientas.
-- Por su formato GGUF, el modelo es compatible con motores de inferencia locales como llama.cpp, Ollama y LM Studio, lo que permite ejecucion en CPU y GPU.
-- No hay datos que confirmen soporte de tool calling, function calling, modo agente, capacidades multilingues, vision o audio.
-- No se indica si el modelo emplea etiquetas think ni ningun modo de razonamiento extendido.
+- Generacion de texto conversacional en ingles y japones.
+- Modelo orientado a casos de uso conversacionales (etiqueta "conversational").
+- Capacidad de ejecucion local mediante llama.cpp y derivados gracias al formato GGUF.
+- Compatible con endpoints de inferencia estandar (etiqueta "endpoints_compatible").
+- No se dispone de informacion sobre soporte de tool calling, function calling, razonamiento multi-paso, vision, audio ni modos de pensamiento.
 
 ## Casos de uso
 
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M e IQ4_XS permiten ejecutar un modelo de aproximadamente 12B en GPUs con 8-12 GB de VRAM o en CPU con RAM suficiente, usando llama.cpp u Ollama, lo que facilita prototipado sin conexion a servicios en la nube.
-- Evaluacion comparativa de cuantizaciones: el paquete incluye 24 variantes de cuantizacion, lo que permite medir el impacto de la precision (de IQ1_S a Q6_K) en calidad de salida, latencia y consumo de memoria para elegir el punto de equilibrio adecuado en produccion.
-- Despliegue en entornos con recursos limitados: las variantes IQ2 e IQ3 reducen el tamano del modelo a un rango estimado de 4-6 GB, adecuado para servidores modestos o dispositivos edge donde no cabe una version de mayor precision.
-- Integracion en pipelines de generacion de texto offline: mediante la API de llama.cpp o servidores compatibles con OpenAI (por ejemplo, llama-server), el modelo puede servir como backend de texto en aplicaciones internas sin depender de terceros.
-- Experimentacion en investigacion: al ser un modelo cuantizado publico y de acceso libre en el Hub, sirve como base para estudios sobre degradacion de calidad por cuantizacion en modelos de ~12B.
-- Fine-tuning o adaptacion: las cuantizaciones no son adecuadas para entrenamiento adicional, pero el modelo base en formato Hugging Face puede usarse para LoRA o QLoRA si se confirma su licencia y arquitectura.
+- Asistente conversacional local en japones e ingles: el modelo puede desplegarse en un portatil o estacion de trabajo con una cuantizacion Q4_K_M (7,6 GB) para mantener conversaciones multi-turno sin depender de la nube, gracias a su tamano de 12B parametros que cabe en GPUs de consumo.
+- Prototipado rapido de aplicaciones de chat: con la cuantizacion IQ3_M (5,8 GB) se puede integrar en un backend basado en llama.cpp u Ollama para desarrollar y probar interfaces conversacionales antes de escalar a modelos mayores.
+- Generacion de texto en entornos con recursos limitados: las cuantizaciones IQ2_M (4,5 GB) o Q3_K_M (6,2 GB) permiten ejecutar el modelo en GPUs de 6-8 GB de VRAM, util para demos en equipos modestos.
+- Fine-tuning ligero y adaptacion: al estar bajo licencia Apache 2.0 y disponible el modelo base en formato transformers, se puede partir del modelo original para ajuste fino con LoRA en tareas especificas de dominio en ingles o japones.
+- Investigacion sobre fusion de modelos: el modelo sirve como caso de estudio de los efectos de la fusion SLERP en modelos de 12B parametros, permitiendo comparar el comportamiento del modelo fusionado frente a sus componentes originales.
+- Despliegue en servidores de inferencia autoalojados: las cuantizaciones Q5_K_M (8,8 GB) y Q6_K (10,2 GB) ofrecen una calidad cercana al modelo original para servicios de generacion de texto en produccion con requisitos de privacidad de datos.
+- Generacion de contenido multilingue ingles-japones: util para traduccion asistida, redaccion bilingue o atencion al cliente en japones con un modelo ejecutable localmente.
 
 ## Benchmarks y rendimiento
 
@@ -47,36 +51,46 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (orientativa, segun el tamano de 12B y la cuantizacion): Q6_K en torno a 10-11 GB, Q5_K_M en torno a 8-9 GB, Q4_K_M en torno a 7-8 GB, Q3_K_M en torno a 6 GB, IQ2_M en torno a 4-5 GB, IQ1_S en torno a 3-4 GB. Estos valores son estimaciones basadas en el numero de parametros y no en mediciones publicadas.
-- GPUs recomendadas: para cuantizaciones Q4_K_M o superiores, una RTX 4090 (24 GB) o RTX 3090 (24 GB) ofrece margen amplio; una RTX 4070 Ti (12 GB) puede ejecutar Q4_K_M con contexto moderado; GPUs de 8 GB (RTX 3060 Ti, RTX 4060) solo admiten cuantizaciones IQ3 o inferiores con contexto reducido.
-- Cabe en GPU de consumo: si, en cuantizaciones Q4_K_M o inferiores en GPUs de 8-12 GB, y en cuantizaciones Q5/Q6 en GPUs de 16-24 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-server (API compatible con OpenAI), y motores que acepten GGUF como KoboldCpp. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones, por lo que requeririan el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles; dependen de la GPU, la cuantizacion y la longitud de contexto.
+- VRAM estimada para inferencia segun cuantizacion:
+  - IQ1_S (3,1 GB): ~4 GB de VRAM.
+  - IQ2_M (4,5 GB): ~5-6 GB de VRAM.
+  - Q3_K_M (6,2 GB): ~7-8 GB de VRAM.
+  - Q4_K_M (7,6 GB): ~9-10 GB de VRAM (recomendada por el autor como rapida y de calidad equilibrada).
+  - Q5_K_M (8,8 GB): ~10-11 GB de VRAM.
+  - Q6_K (10,2 GB): ~12 GB de VRAM.
+- GPU recomendadas: RTX 3060 12 GB, RTX 4070 12 GB, RTX 4080, RTX 4090, A100, H100 para las cuantizaciones de mayor calidad; RTX 3060 6 GB o GTX 1660 para cuantizaciones IQ2/IQ3.
+- Cabe en GPU de consumo: si, desde GPUs de 6 GB con cuantizaciones IQ2/IQ3 hasta GPUs de 12 GB con Q5/Q6.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base puede ejecutarse con transformers.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que no es posible una comparativa cuantitativa fiable. Como referencia estructural, se compara con otros modelos de ~12B disponibles en GGUF:
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| DarkLily-12B-i1-GGUF | 12,25B | No disponible | Apache 2.0 | GGUF (i1 imatrix) | Fusion SLERP, ingles y japones |
+| DarkLily-12B-GGUF (estatico) | 12,25B | No disponible | Apache 2.0 | GGUF estatico | Mismo modelo, cuantizaciones sin imatrix |
+| yamatazen/DarkLily-12B | 12,25B | No disponible | Apache 2.0 | transformers/safetensors | Modelo base sin cuantizar |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad GGUF |
-|---|---|---|---|---|
-| DarkLily-12B-i1-GGUF | ~12B (segun nombre) | no disponible | no disponible | si (24 cuantizaciones) |
-| Mistral Nemo 12B | 12,2B | 128k | Apache 2.0 | si |
-| Gemma 2 9B | 9,2B | 8k | Gemma Terms | si |
-| Qwen2.5 14B | 14,7B | 128k | Apache 2.0 (mayoria variantes) | si |
-
-La comparativa se limita a parametros y disponibilidad; no hay datos para comparar calidad, contexto real ni licencia de DarkLily-12B.
+No se dispone de informacion sobre modelos comparables de otros autores en la misma categoria (fusiones de 12B en ingles/japones) en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia del modelo base no esta disponible, por lo que no se puede confirmar si se permite uso comercial; debe verificarse en el repositorio yamatazen/DarkLily-12B antes de cualquier despliegue en produccion.
-- No hay informacion sobre sesgos, idiomas soportados ni calidad de alucinacion del modelo base.
-- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad de generacion; no se recomiendan para tareas sensibles a la precision.
-- El dato de parametros de pesos completos reportado por el Hub (3.526.200) es incoherente con el nombre del modelo (12B) y con el tamano esperado de un GGUF de 12B; conviene verificar el contenido real del repositorio antes de descargarlo.
-- El repositorio figura con 0 descargas y 0 likes y un tamano de 0.0 GB en los metadatos, lo que sugiere que los archivos pueden no estar subidos o que los metadatos estan incompletos.
-- Al ser una cuantizacion, el modelo no es adecuado para fine-tuning directo; para ello debe usarse el modelo base en formato Hugging Face.
-- No se han publicado benchmarks que permitan estimar su rendimiento frente a alternativas.
+- Al ser una fusion SLERP, el modelo puede heredar sesgos y limitaciones de los modelos originales que lo componen; no se detalla cuales son.
+- Riesgo de alucinacion inherente a los modelos de lenguaje de este tamano; no se han publicado evaluaciones de fidelidad.
+- Solo se declaran soporte para ingles y japones; el rendimiento en castellano no esta garantizado ni documentado.
+- La longitud de contexto no esta especificada, lo que impide planificar aplicaciones que requieran ventanas largas.
+- Las cuantizaciones de muy baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; el propio autor las etiqueta como "for the desperate" o "very low quality".
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los modelos fusionados pueden tener condiciones adicionales no reflejadas en esta ficha; conviene revisar la model card del modelo original.
+- No hay informacion sobre tool calling, function calling ni capacidades de agente, por lo que no se recomienda su uso en pipelines que dependan de estas funciones sin validacion previa.
+- El repositorio ocupa 141,9 GB por incluir todas las cuantizaciones; descargar solo el fichero GGUF necesario.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/DarkLily-12B-i1-GGUF
 - Modelo base: https://huggingface.co/yamatazen/DarkLily-12B
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/DarkLily-12B-GGUF
+- Pagina de resumen del modelo: https://hf.tst.eu/model#DarkLily-12B-i1-GGUF
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Ejemplo de uso de GGUF (README de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

@@ -5,7 +5,7 @@
   "author": "pinfieldlogic",
   "url": "https://huggingface.co/pinfieldlogic/lily-qwen3-4b",
   "created_at": "2026-12-23T01:14:24.000Z",
-  "updated_at": "2026-12-23T01:14:37.000Z",
+  "updated_at": "2026-12-23T12:55:01.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -25,7 +25,7 @@
     "conversational"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 199,
   "trending_score": 0,
   "parameters": 4022468096,
   "parameters_human": "4.02B",

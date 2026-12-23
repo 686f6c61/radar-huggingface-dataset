@@ -2,49 +2,52 @@
 
 ## Resumen
 
-d1-omni-600M-ExecuTorch es la exportación a ExecuTorch del modelo multimodal LiquidAI/d1-omni-600M, realizada por Software Mansion para su uso dentro de la librería React Native ExecuTorch. El modelo original es un "decision backbone" de 600 millones de parámetros de Liquid AI, pensado para clasificación zero-shot: puntúa una opción, una pregunta de sí o no o una escala ordenada sobre texto, imagen o audio. Esta exportación elimina la dependencia de servidores y permite ejecutar la inferencia completamente en dispositivo (Android e iOS).
+d1-omni-600M-ExecuTorch es la exportación a ExecuTorch del modelo multimodal LiquidAI/d1-omni-600M, publicada por Software Mansion para su uso con la librería React Native ExecuTorch. El modelo base es un modelo de 600 millones de parámetros de Liquid AI capaz de realizar clasificación zero-shot sobre texto, imagen y audio (hasta 30 segundos de audio mono a 16 kHz), es decir, evaluar una opción, una pregunta de sí o no o una escala ordenada a partir de una entrada multimodal.
 
-La relevancia de esta ficha reside en que convierte un modelo de decisión multimodal en un artefacto desplegable en móvil con dos backends distintos: XNNPACK (8da8w, multiplataforma) y MLX (int8, exclusivo de iOS 18 o superior con Core ML para visión). Al tratarse de una conversión y cuantización de un checkpoint ajeno, la licencia aplicable es la LFM Open License v1.0 del modelo original, con las condiciones de uso comercial de su sección 5.
+La relevancia de esta ficha radica en que no se distribuye el checkpoint original en safetensors, sino artefactos `.pte` cuantizados y compilados para ejecución en dispositivo (on-device) en Android e iOS. Se ofrecen variantes para tres backends: MLX (con Core ML para visión y XNNPACK para audio, solo en iOS 18+), QNN (Snapdragon, con encoder de visión en FP16) y XNNPACK (8da8w, Android e iOS). El repositorio ocupa 7,1 GB e incluye el tokenizador compartido.
 
-El repositorio ocupa 2,0 GB e incluye los programas `.pte`, los ficheros `config.json` de cada backend y un `tokenizer.json` compartido de 4,73 MB. No se publican datos de idiomas soportados ni resultados de benchmarks en la información disponible.
+El modelo se publica bajo la licencia LFM Open License v1.0, con condiciones de uso comercial recogidas en la sección 5, y está pensado para aplicaciones móviles que necesiten clasificación multimodal sin depender de la nube.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base LiquidAI/d1-omni-600M; "decision backbone" multimodal) |
-| Parametros totales | 600M (según el nombre del modelo base) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo base LiquidAI/d1-omni-600M; backbone de decisión, encoder de visión y encoder de audio) |
+| Parámetros totales | 600 M (según el nombre del modelo base) |
+| Parámetros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | int8 (variante MLX/Core ML) y 8da8w (variante XNNPACK) |
+| Tipos de cuantización | int8 (MLX), 8da8w (QNN y XNNPACK), FP16 en el encoder de visión de QNN |
 | Idiomas soportados | no disponible |
-| Licencia | LFM Open License v1.0 (lfm1.0), con condiciones de uso comercial en la sección 5 |
-| Formato de pesos | ExecuTorch `.pte` (programas precompilados) |
+| Licencia | LFM Open License v1.0 (lfm1.0) |
+| Formato de pesos | ExecuTorch `.pte` (programas compilados), `tokenizer.json` compartido |
+| Backends | mlx, qnn (v69, v73, v75, v79, v81), xnnpack |
+| Runtime requerido | ExecuTorch v1.6.0 (sin garantía de compatibilidad hacia adelante) |
+| Entradas soportadas | texto, imagen y audio mono 16 kHz de hasta 30 s |
+| Tarea | zero-shot-classification |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna ni sobre el proceso de entrenamiento del modelo base LiquidAI/d1-omni-600M en la información proporcionada. La model card de esta exportación describe únicamente el proceso de conversión: Software Mansion transformó el checkpoint original de Liquid AI (commit `02b55d7076f15129e59ab3f94783f32c4b088674`) a ExecuTorch y cuantizó los pesos para cada backend, manteniendo el tokenizador sin cambios.
+No se dispone de información sobre la arquitectura interna del modelo base LiquidAI/d1-omni-600M en la documentación proporcionada. La model card de esta exportación indica que el modelo combina un backbone de decisión con un encoder de visión y un encoder de audio, y que la tarea es la clasificación zero-shot sobre texto, imagen o audio. En la variante MLX, el backbone de decisión se ejecuta con MLX, la visión con Core ML y el audio con XNNPACK; en QNN, el encoder de visión corre en FP16; en XNNPACK, el backbone de decisión y el encoder de audio se ejecutan en 8da8w.
 
-La innovación técnica destacable de esta exportación es la división por backends según la plataforma: la variante XNNPACK (8da8w) se ejecuta en Android e iOS, mientras que la variante MLX (int8) requiere un dispositivo iOS físico con iOS 18 o superior y combina tres motores distintos: MLX para el backbone de decisión, Core ML para visión y XNNPACK para audio. Para peticiones repetidas de longitud variable se recomienda un runtime MLX con caché de búfer acotada; se probó la configuración de 256 MiB en un iPhone SE (3.ª generación).
+No se han publicado en la información disponible datos sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La conversión a ExecuTorch y la cuantización por backend fueron realizadas por Software Mansion a partir del checkpoint original de Liquid AI (commit 02b55d70), manteniendo el tokenizador sin cambios.
 
 ## Capacidades
 
-- Clasificación zero-shot: puntúa una opción, una pregunta de sí o no o una escala ordenada.
-- Entradas multimodales: texto, imagen y audio mono de 16 kHz de hasta 30 segundos.
-- Ejecución en dispositivo mediante el runtime ExecuTorch v1.6.0.
-- Integración con React Native ExecuTorch mediante las constantes del registro de modelos de la librería.
-- Soporte de dos backends con precisión distinta (XNNPACK 8da8w y MLX int8).
-- No se documentan capacidades de generación de texto libre, tool calling, agentes, razonamiento multi-paso ni modo de pensamiento.
+- Clasificación zero-shot sobre texto: evaluación de opciones, preguntas de sí/no y escalas ordenadas.
+- Clasificación zero-shot sobre imagen: el modelo puntúa opciones a partir de una entrada visual.
+- Clasificación zero-shot sobre audio: hasta 30 segundos de audio mono a 16 kHz.
+- Ejecución on-device en Android e iOS mediante React Native ExecuTorch.
+- Selección de backend según plataforma: XNNPACK (Android e iOS), MLX (iOS 18+ en dispositivo físico), QNN (Snapdragon, según versión de Hexagon).
+- No se documentan capacidades de generación de texto libre, tool calling, agentes ni razonamiento multi-paso en la información disponible.
 
 ## Casos de uso
 
-- Clasificación de contenido en móvil sin conexión: el modelo puntúa una etiqueta o una pregunta de sí o no sobre texto directamente en el dispositivo, lo que permite filtrar o moderar contenido sin enviar datos a un servidor.
-- Verificación visual en aplicaciones de cámara: con la variante MLX (Core ML para visión) se puede evaluar una imagen frente a una pregunta binaria o una escala ordenada, por ejemplo para comprobar si una foto cumple un criterio de calidad.
-- Análisis de audio corto en el dispositivo: la entrada de audio mono de 16 kHz de hasta 30 segundos permite clasificar fragmentos de voz o sonido (detección de eventos, verificación de consignas) localmente.
-- Enrutado de decisiones en asistentes móviles: el modelo actúa como "decision backbone" para elegir entre opciones discretas antes de invocar otras herramientas o flujos de la aplicación.
-- Encuestas y escalas de valoración: la puntuación de una escala ordenada sirve para convertir respuestas de usuario o comentarios en una valoración numérica dentro de una app React Native.
-- Evaluación de calidad en pipelines de datos: en un entorno de escritorio con ExecuTorch se puede usar el mismo artefacto para etiquetar lotes de texto o imagen con criterios predefinidos de forma reproducible.
-- Prototipado multiplataforma: la variante XNNPACK permite compartir un único artefacto entre Android e iOS, útil para validar un caso de uso antes de decidir el backend definitivo.
+- Clasificación de intención en asistentes móviles: el modelo permite etiquetar una consulta de usuario entre un conjunto de intenciones predefinidas sin salir del dispositivo, lo que reduce la latencia y evita enviar datos a la nube.
+- Moderación de contenido en aplicaciones móviles: dado un texto o una imagen, el modelo puntúa una escala ordenada de riesgo, integrándose en el pipeline de la app mediante React Native ExecuTorch.
+- Detección de palabras clave en audio: con hasta 30 segundos de audio mono a 16 kHz, el modelo puede clasificar fragmentos de voz frente a etiquetas predefinidas, útil en grabaciones de notas de voz o llamadas.
+- Enrutamiento de tickets de soporte: el modelo evalúa una pregunta de sí/no o una lista de categorías sobre el texto de un ticket para asignarlo a un departamento, ejecutándose en el propio dispositivo del agente.
+- Accesibilidad en apps móviles: clasificación de imágenes capturadas por la cámara frente a categorías predefinidas (por ejemplo, tipo de documento o escena) para activar flujos de asistencia.
+- Filtrado previo en pipelines de datos: el modelo puede puntuar muestras de texto o imagen en el dispositivo antes de decidir si se envían a un modelo mayor en servidor, actuando como etapa de triaje.
 
 ## Benchmarks y rendimiento
 
@@ -52,39 +55,34 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: el programa XNNPACK ocupa 1,2 GB y el programa MLX 829 MB en disco; el consumo en ejecución no se detalla en la información disponible.
-- GPU recomendadas: no aplica en el sentido habitual; el despliegue es en dispositivo móvil. La variante MLX requiere un dispositivo iOS físico con iOS 18 o superior y usa Core ML para visión.
-- Compatibilidad con GPU de consumo: no procede; los artefactos están orientados a Android e iOS.
-- Opciones de despliegue: runtime ExecuTorch v1.6.0 y la librería React Native ExecuTorch (`react-native-executorch` en npm). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles. La model card solo indica que se probó una caché de búfer MLX de 256 MiB en un iPhone SE (3.ª generación) para peticiones repetidas de longitud variable.
+- Tamaño de los artefactos: 829 MB (MLX int8), 1,01 GB por variante QNN (8da8w), 1,2 GB (XNNPACK 8da8w); el repositorio completo ocupa 7,1 GB.
+- Dispositivos objetivo: Android e iOS (XNNPACK); iOS 18 o superior en dispositivo físico (MLX); dispositivos Snapdragon con Hexagon v69, v73, v75, v79 o v81 (QNN).
+- Memoria: para MLX se recomienda un runtime con caché de búfer acotada; se probó el ajuste de caché de 256 MiB en un iPhone SE (3.ª generación).
+- Despliegue: React Native ExecuTorch (constante del registro de modelos de la librería) o runtime ExecuTorch propio v1.6.0.
+- Latencia y throughput: no disponibles.
+- Validación: los exports se probaron en Linux; la validación en dispositivos Snapdragon está pendiente según la model card.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Multimodalidad | Licencia | Despliegue en dispositivo |
-|---|---|---|---|---|---|
-| d1-omni-600M-ExecuTorch (esta ficha) | 600M | no disponible | texto, imagen, audio (30 s) | LFM Open License v1.0 | ExecuTorch, Android e iOS |
-| LiquidAI/d1-omni-600M (modelo base) | 600M | no disponible | texto, imagen, audio | LFM Open License v1.0 | no disponible en la información |
-| Alternativas de clasificación zero-shot en móvil | no disponible | no disponible | no disponible | no disponible | no disponible |
-
-No se dispone de datos de rendimiento ni de especificaciones de modelos comparables en la información proporcionada, por lo que la comparativa se limita al modelo base del que deriva esta exportación.
+No se dispone de información suficiente en la documentación proporcionada para establecer una comparativa con alternativas de la misma categoría. Como referencia, el modelo base es LiquidAI/d1-omni-600M (600 M de parámetros, licencia LFM Open License v1.0), pero no se han publicado datos de rendimiento ni de contexto que permitan compararlo con otros modelos de clasificación multimodal.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al ser una conversión del modelo base, hereda los sesgos de LiquidAI/d1-omni-600M.
-- Riesgo de alucinación: el modelo es un clasificador de decisión, no un generador; el riesgo se traslada a puntuaciones mal calibradas en entradas fuera de distribución.
-- Limitaciones de contexto e idioma: no se publican ni la longitud de contexto ni los idiomas soportados. El audio está limitado a 30 segundos mono a 16 kHz.
-- Restricciones de licencia: se aplica la LFM Open License v1.0, incluida la sección 5 sobre condiciones de uso comercial; es necesario revisar el fichero `LICENSE` antes de un despliegue comercial.
-- Compatibilidad de runtime: los ficheros están publicados para ExecuTorch v1.6.0 y no hay garantía de compatibilidad hacia delante; un runtime anterior puede fallar al cargarlos.
-- Backend MLX: requiere dispositivo iOS físico con iOS 18 o superior y un runtime MLX con caché de búfer acotada para peticiones repetidas de longitud variable.
-- Aviso de modificación: Software Mansion convirtió y cuantizó los pesos del checkpoint original; el tokenizador no se modificó.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta, lo que indica un artefacto recién publicado y sin validación comunitaria.
+- La tarea declarada es zero-shot-classification; no se documentan capacidades generativas ni de razonamiento multi-paso.
+- La entrada de audio está limitada a 30 segundos de audio mono a 16 kHz.
+- Los archivos `.pte` están compilados para ExecuTorch v1.6.0 y no hay garantía de compatibilidad hacia adelante: un runtime anterior puede fallar al cargarlos.
+- La variante MLX requiere un dispositivo iOS físico con iOS 18 o superior y un runtime MLX con caché de búfer acotada para peticiones repetidas de longitud variable.
+- La variante QNN requiere seleccionar el archivo correspondiente a la versión de Hexagon del dispositivo Snapdragon; la validación en esos dispositivos está pendiente.
+- La licencia LFM Open License v1.0 incluye condiciones de uso comercial en la sección 5 que deben revisarse antes de un despliegue en producción.
+- No se dispone de información sobre sesgos, riesgo de alucinación ni cobertura de idiomas.
+- El modelo es una conversión y cuantización de terceros (Software Mansion) del checkpoint original de Liquid AI; el tokenizador no se ha modificado.
 
 ## Enlaces
 
 - Repositorio en Hugging Face: https://huggingface.co/software-mansion/d1-omni-600M-ExecuTorch
 - Modelo base: https://huggingface.co/LiquidAI/d1-omni-600M
-- Checkpoint original (commit): https://huggingface.co/LiquidAI/d1-omni-600M/tree/02b55d7076f15129e59ab3f94783f32c4b088674
-- Librería React Native ExecuTorch en npm: https://www.npmjs.com/package/react-native-executorch
+- Commit del checkpoint original: https://huggingface.co/LiquidAI/d1-omni-600M/tree/02b55d7076f15129e59ab3f94783f32c4b088674
+- Librería React Native ExecuTorch: https://www.npmjs.com/package/react-native-executorch
 - Documentación de descarga de modelos: https://docs.swmansion.com/react-native-executorch/docs/fundamentals/downloading-models
 - Nota de compatibilidad de ExecuTorch: https://github.com/pytorch/executorch/blob/main/runtime/COMPATIBILITY.md
-- Pull request sobre la caché de 256 MiB en MLX: https://github.com/software-mansion/react-native-executorch/pull/1718
+- Pull request de configuración de caché MLX (256 MiB): https://github.com/software-mansion/react-native-executorch/pull/1718

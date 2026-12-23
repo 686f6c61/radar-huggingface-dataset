@@ -1,78 +1,90 @@
 # kataguru/Deepseek-4.1-SpitTake
 
 ## Resumen
-Deepseek-4.1-SpitTake es una edición modificada de tipo Basalt del modelo oficial `deepseek-ai/DeepSeek-V4.1-Flash-1214`, publicada por el usuario kataguru. Se trata de una conversión de pesos sin entrenamiento adicional (0-SGD) que aplica una compresión agresiva mediante anchuras variables por neurona (Kide V2) y cuantización mixta en tres niveles (IQ3_XXS, IQ2_XXS e IQ1_M) sobre los expertos enrutados de un MoE de 384 expertos y 40 capas. El objetivo declarado es reducir el peso de los expertos de 269,1 GiB a 72,09 GiB (-73,2 %) manteniendo el 100 % de los expertos activos y preservando sin pérdida la memoria Engram en FP8 (188,83 GiB), la visión, DSpark y un contexto elástico de 1.048.576 tokens.
 
-El modelo se distribuye como artefacto único `.basalt` de 277,73 GiB, con runtime propietario precompilado para Linux x86_64 con arquitectura Blackwell (sm_120) y una biblioteca llamada Basalt. Soporta pipeline `image-text-to-text` y declara idiomas inglés y finlandés, con etiquetas específicas para codificación y contexto largo. Su relevancia radica en que propone una vía para ejecutar un MoE de frontera en estaciones de trabajo de 64-128 GB sin volcar expertos a SSD, aunque con requisitos de hardware y ecosistema de software muy específicos.
+Deepseek-4.1-SpitTake es una edicion modificada del modelo oficial deepseek-ai/DeepSeek-V4.1-Flash-1214, publicada por el usuario kataguru en Hugging Face. Se distribuye como un unico fichero en el formato propietario Basalt y su proposito es reducir el espacio de los expertos enrutados de un MoE de gran tamano (de 269,1 GiB a 72,09 GiB, un 73,2 % menos) sin reentrenar pesos: el proceso es estrictamente 0-SGD, derivado matematicamente de los pesos oficiales. Mantiene los 384 expertos por capa (15.360 en total) y la memoria Engram FP8 sin perdida de 188,83 GiB, ademas de vision, decodificacion especulativa DSpark y un contexto elastico de 1.048.576 tokens (1M).
+
+El objetivo es hacer viable la ejecucion de un MoE frontera en estaciones de trabajo con 64-128 GB de RAM y GPU de consumo, evitando el desbordamiento a SSD. La cuantizacion es mixta por experto en tres niveles (IQ3_XXS, IQ2_XXS e IQ1_M) con anchuras de neurona variables segun la prominencia de cada experto en los dominios de codigo y fines. Los idiomas declarados son ingles y fines, y la licencia es MIT. La libreria de ejecucion es Basalt, con un binario precompilado para Linux x86_64 en arquitectura Blackwell (sm_120).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) derivada de DeepSeek-V4.1-Flash-1214; 384 expertos enrutados por capa, 40 capas; enrutamiento dinámico `cum_n_ff` integrado (`min_k=6`, `max_k=12`, `cum_n_ff=13824`, `θ=0.40`, `ρ=0.15`) |
-| Parametros totales | No disponible de forma explícita; el modelo base se describe como `384E × 40L` y el artefacto pesa 277,73 GiB |
-| Parametros activos | No disponible (enrutamiento dinámico con k entre 6 y 12 expertos) |
-| Longitud de contexto | 1.048.576 tokens (1M) con KV MLA elástico en FP8 (≤ 0,97 GiB) |
-| Tipos de cuantizacion | Mixta por experto: IQ3_XXS (3,06 bpw), IQ2_XXS (2,06 bpw), IQ1_M (1,75 bpw) con imatrix de dominio finlandés/código; Engram en FP8 sin pérdida; tronco en FP8 |
-| Idiomas soportados | Inglés (en) y finlandés (fi) |
+| Arquitectura | MoE transformer con atencion MLA, expertos enrutados variable-width y memoria Engram FP8 |
+| Parametros totales | no disponible (384 expertos por capa, 40 capas) |
+| Parametros activos | no disponible; enrutamiento dinamico cum_n_ff con min_k = 6, max_k = 12 |
+| Longitud de contexto | 1.048.576 tokens (1M), elastico en FP8 |
+| Tipos de cuantizacion | Mixta por experto: IQ3_XXS (3,06 bpw), IQ2_XXS (2,06 bpw) e IQ1_M (1,75 bpw); Engram FP8 sin cuantizar |
+| Idiomas soportados | Ingles (en) y fines (fi) |
 | Licencia | MIT |
-| Formato de pesos | `.basalt` (formato único propietario de la librería Basalt) |
+| Formato de pesos | Basalt (fichero unico); runtime Linux x86_64 sm_120 |
 
 ## Arquitectura y entrenamiento
-El modelo parte de `deepseek-ai/DeepSeek-V4.1-Flash-1214`, un transformer MoE con 384 expertos enrutados por capa y 40 capas. SPITTAKE no realiza entrenamiento alguno (0-SGD): todos los pesos derivan matemáticamente de los pesos oficiales en MXFP4. La innovación principal es Kide V2, que en lugar de eliminar expertos completos asigna a cada experto una anchura de neurona personalizada (entre 256 y 2304, redondeada a múltiplos de 256 con relleno de ceros exacto) según una saliencia ponderada por dominio. Se conserva el 49,4 % de neuronas reales, pero los 384 expertos por capa siguen activos.
 
-La cuantización se organiza en tres niveles por experto: los 64 expertos más usados por capa (66,0 % de aciertos de enrutamiento en finlandés, 61,9 % en código) se cuantizan a IQ3_XXS con un 91,9 % de anchura media; los siguientes 64 a IQ2_XXS con 76,5 % de anchura; y los 256 expertos fríos restantes a IQ1_M con 32,0 % de anchura, usando imatrix de Hessiana diagonal. La memoria Engram en FP8 (188,83 GiB) se conserva sin cuantizar porque, según la model card, cuantizarla a Q4_0 provoca una divergencia KL de 0,0509 y una pérdida de 6,32 puntos porcentuales en Top-1. El enrutamiento dinámico `cum_n_ff` viene integrado en los metadatos del artefacto sin necesidad de variables de entorno.
+El modelo parte de DeepSeek-V4.1-Flash-1214, un MoE de 384 expertos y 40 capas con pesos MXFP4 en los expertos enrutados y una memoria Engram en FP8 de 188,83 GiB. SpitTake no realiza entrenamiento alguno: es 0-SGD, sin fine-tuning, sin LoRA y sin datos sinteticos. La transformacion consiste en asignar a cada experto una anchura de neurona variable (Kide V2, entre 256 y 2304, redondeada a multiplos de 256 con padding cero matematicamente exacto) segun su prominencia ponderada por dominio, conservando un 49,4 % de las neuronas reales.
+
+Sobre esa base se aplica cuantizacion mixta en tres niveles: los 64 expertos mas usados por capa (66,0 % de aciertos de enrutamiento en fines y 61,9 % en codigo) se mantienen en IQ3_XXS con una anchura media del 91,9 %; los 64 siguientes en IQ2_XXS con anchura media del 76,5 %; y los 256 restantes en IQ1_M con anchura media del 32,0 %, cuantizados con imatrix de Hessiano diagonal. La memoria Engram permanece sin perdida y se lee directamente desde NVMe con O_DIRECT, sin consumir RAM ni VRAM. El enrutamiento dinamico cum_n_ff (theta = 0,40, rho = 0,15, pure_s_ext = true) va incrustado en los metadatos del fichero Basalt, sin variables de entorno. El runtime incorpora ademas decodificacion especulativa DSpark y un guardia anti-bucle de cuatro capas.
 
 ## Capacidades
-- Generación de texto y razonamiento multimodal (pipeline `image-text-to-text`).
-- Visión por computador integrada (componente Vision de 0,91 GiB).
-- Generación y asistencia de código, con perfil de expertos específico para código y finlandés (`deepseek41_code_fi_expert_profile.bin`).
-- Contexto largo de hasta 1.048.576 tokens con KV en FP8.
-- Decodificación especulativa DSpark (7,43 GiB del artefacto).
-- Enrutamiento dinámico de expertos con k variable entre 6 y 12.
-- Soporte de razonamiento con etiquetas think y guardas de bucle de pensamiento (`reasoning-budget-tokens`, `thinking-loop-tokens`, `presence-penalty`).
-- Capacidades multilingües limitadas a inglés y finlandés.
-- No se documenta soporte explícito de tool calling ni de agentes multi-paso en la información disponible.
+
+- Generacion de texto, razonamiento y matematicas en modelos de tipo frontera.
+- Generacion de codigo con soporte de perfil experto especifico de codigo y fines.
+- Multimodalidad de vision con pipeline image-text-to-text.
+- Modo de razonamiento con etiquetas think y control de presupuesto de razonamiento.
+- Razonamiento de multiples pasos y contexto largo de hasta 1M tokens.
+- Capacidades multilingues limitadas a ingles y fines.
+- Ejecucion optimizada para GPU Blackwell mediante el runtime Basalt incluido.
 
 ## Casos de uso
-- Atención al cliente en inglés y finlandés: el contexto de 1M tokens permite mantener conversaciones multi-turno muy largas con historial completo y documentos adjuntos, útil para soporte técnico de productos con manuales extensos.
-- Generación de código en producción: el perfil de expertos orientado a código y los 1M de contexto permiten analizar repositorios completos y generar parches o tests, aunque la integración en CI/CD requiere el runtime Basalt.
-- Análisis de documentos largos con imágenes: el pipeline image-text-to-text y el contexto de 1M tokens permiten procesar informes, facturas o contratos con figuras y tablas en una sola pasada.
-- Investigación en modelos MoE: el artefacto sirve para estudiar técnicas de compresión variable-width y cuantización mixta por experto, con pesos derivados de un modelo oficial y sin entrenamiento adicional.
-- Despliegue en estaciones de trabajo con GPU Blackwell: el binario precompilado `basalt-linux-x86_64-sm120` permite ejecutar el modelo en máquinas con GPU sm_120 y 64-128 GB de VRAM/RAM sin volcar expertos a SSD.
-- Procesamiento de corpus finlandeses: el imatrix específico de finlandés y el perfil de expertos FI están diseñados para preservar calidad en una lengua morfológicamente rica donde otras cuantizaciones pierden precisión.
-- Evaluación comparativa de cuantizaciones: el artefacto documenta métricas de bpw, anchura media y aciertos de enrutamiento que permiten comparar con alternativas como AdaMix.
+
+- Generacion de codigo en produccion: el perfil experto de codigo y las anchuras Kide V2 favorecen tareas de programacion, integrables en pipelines de revision y assistencia.
+- Analisis de documentos largos: la ventana de 1M tokens permite procesar repositorios o expedientes extensos en una sola pasada sin trocear.
+- Atencion al cliente multilingue (en/fi): conversaciones multi-turno con contexto muy largo y respuestas en los dos idiomas soportados.
+- Procesamiento de imagenes y texto: el pipeline image-text-to-text permite extraccion de informacion de capturas, facturas o diagramas acompanados de instrucciones.
+- Investigacion en inferencia eficiente: el modelo sirve como referencia para evaluar cuantizacion mixta por experto y enrutamiento dinamico frente a pesos oficiales.
+- Despliegue en estaciones de trabajo: con 72,09 GiB de expertos es posible ejecutar en hardware de consumo con desbordamiento minimo a SSD, algo inviable con los 269,1 GiB originales.
+- Evaluacion comparativa de motores (Basalt): util para medir throughput, latencia y estabilidad de decodificacion especulativa en arquitecturas Blackwell.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible para esta edicion de 72 GiB mas alla de las cifras de la edicion companera de 58 GiB (GPQA 86,87 % y MBPP 96,0 %), que no son aplicables directamente a este modelo. Tampoco se proporcionan datos de MMLU, HumanEval ni GSM8K.
 
 ## Requisitos de hardware
-- VRAM estimada: el artefacto completo pesa 277,73 GiB; los expertos enrutados ocupan 72,09 GiB y la memoria Engram en FP8 (188,83 GiB) se transmite desde NVMe con `O_DIRECT` usando 0 GiB de RAM y 0 GiB de VRAM según la model card. El KV MLA elástico en FP8 ocupa ≤ 0,97 GiB.
-- GPU recomendadas: el binario precompilado es para Linux x86_64 con arquitectura Blackwell (sm_120). No se documentan otras GPU soportadas.
-- Cabe en GPU de consumo: la model card menciona estaciones de trabajo de 64-128 GB y GPU de consumo para los expertos IQ3_XXS, pero no especifica modelos concretos como RTX 4090.
-- Opciones de despliegue: runtime Basalt (`./runtime/basalt-linux-x86_64-sm120 serve` o `./bin/basalt serve`), con parche de código fuente `basalt_v10_timantti_patch.diff`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles.
+
+- VRAM estimada: los expertos ocupan 72,09 GiB en total; el reparto por dispositivo depende de la configuracion del runtime.
+- Memoria Engram: 188,83 GiB en FP8, leidos desde NVMe con O_DIRECT y sin consumo de RAM ni VRAM.
+- GPU recomendadas: arquitectura Blackwell (sm_120) con binario Linux x86_64 precompilado; el modelo base parte de MXFP4, orientado a GPUs de datacenter.
+- Configuracion de consumo: la edicion companera de 58 GiB apunta a una RTX 50xx de 16 GB con 64-96 GB de RAM; esta de 72 GiB requiere una estacion de trabajo mas grande (48 GB de VRAM + 128 GB de RAM segun la model card, aunque con desbordamiento a SSD).
+- Despliegue: runtime Basalt (`./runtime/basalt-linux-x86_64-sm120 serve`); no se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Formato | Expertos | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Deepseek-4.1-SpitTake (G72) | No disponible; expertos 72,09 GiB, total 277,73 GiB | 1.048.576 | MIT | `.basalt` | Derivado 0-SGD de DeepSeek-V4.1-Flash-1214 |
-| DeepSeek-V4.1-Flash-1214 (oficial) | 384E × 40L; expertos 269,1 GiB | No disponible | No disponible | MXFP4 | Modelo base oficial |
-| AdaMix (referencia citada) | Expertos 141,7 GiB | No disponible | No disponible | No disponible | Cuantización mixta de terceros citada en la model card |
+| Deepseek-4.1-SpitTake (este) | Basalt | 72,09 GiB (384/384) | 1M | MIT | Hugging Face |
+| Deepseek-4.1-SpitTake-58Gb | Basalt | edicion reducida (0 % IQ1_M) | 1M | MIT | Hugging Face |
+| DeepSeek-V4.1-Flash-1214 (oficial) | MXFP4 + FP8 Engram | 269,1 GiB | 1M | no disponible | Hugging Face |
+| AdaMix (adaptacion basada en SpitTake) | Basalt | 141,7 GiB | 1M | no disponible | no disponible |
+
+Frente al oficial, SpitTake reduce el espacio de expertos un 73,2 % y frente a AdaMix un 49,1 %, manteniendo el mismo numero de expertos y contexto.
 
 ## Limitaciones y advertencias
-- El formato `.basalt` y el runtime Basalt son propietarios y específicos del autor; no hay soporte documentado en ecosistemas estándar como vLLM, llama.cpp, Ollama o TGI.
-- El binario precompilado solo cubre Linux x86_64 con arquitectura Blackwell (sm_120); otras plataformas requieren compilación desde el parche de código fuente.
-- El modelo solo declara inglés y finlandés; no hay evidencia de calidad en castellano ni en otros idiomas.
-- Al ser una cuantización agresiva (1,139 bits por parámetro original de experto), es previsible degradación en tareas fuera de los dominios usados para el imatrix (finlandés y código).
-- La memoria Engram en FP8 debe residir en NVMe y transmitirse con `O_DIRECT`; el rendimiento depende de la velocidad del almacenamiento.
-- No se han publicado benchmarks que permitan verificar las afirmaciones de calidad frente al modelo oficial.
-- Riesgo de alucinación no cuantificado en la información disponible.
-- La licencia MIT del artefacto no aclara las condiciones de la licencia del modelo base DeepSeek-V4.1-Flash-1214, que no se documenta en la información proporcionada.
-- El repositorio tiene 330 descargas y 0 likes en el momento de la consulta, lo que indica adopción muy limitada y poca validación comunitaria.
+
+- Riesgo de alucinacion inherente a modelos de tipo frontera; el runtime incluye guardias anti-bucle que reducen bucles de razonamiento, no la alucinacion.
+- La cuantizacion agresiva en IQ1_M de los expertos menos usados puede degradar tareas poco frecuentes o de idioma minoritario.
+- Solo ingles y fines; no se documenta soporte para otros idiomas, incluido el espanol.
+- La cuantizacion de Engram a Q4_0 provoca una perdida seria (KL = 0,0509 y -6,32 pp en Top-1), por lo que hacerlo compromete fuertemente la calidad.
+- Requiere hardware y runtime especificos (Basalt, Linux x86_64, sm_120); no es compatible con pilas estandar como llama.cpp o vLLM.
+- Licencia MIT, sin restriccion comercial conocida, pero los datos del modelo base y su licencia original deben verificarse por separado.
+- Tamanos de repo de 571 GB y dependencia de almacenamiento NVMe rapido para Engram.
+- Perdida de idioma (CJK bleed) documentada en la edicion companera y no medida en esta edicion.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/kataguru/Deepseek-4.1-SpitTake
-- Paper en Zenodo (Parte I): https://doi.org/10.5281/zenodo.25297127
-- Modelo base: https://huggingface.co/deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Edicion de 58 GiB: https://huggingface.co/kataguru/Deepseek-4.1-SpitTake-58Gb.basalt
+- Paper parte I (Zenodo): https://doi.org/10.5281/zenodo.25297127
+- Paper parte II (Zenodo): https://doi.org/10.5281/zenodo.25440775
+- Modelo base: deepseek-ai/DeepSeek-V4.1-Flash-1214
+- Runtime Basalt (Linux x86_64 sm_120), diff y SHA256SUM: incluidos en el repositorio.

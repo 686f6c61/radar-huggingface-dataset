@@ -2,97 +2,102 @@
 
 ## Resumen
 
-YOLO26n-head-detection-cut-P3 es un modelo de deteccion de objetos de clase unica orientado a la deteccion de rostros, desarrollado por el usuario wesjos y publicado en Hugging Face. Se construye a partir de la arquitectura Ultralytics YOLO26n, pero con una modificacion estructural clave: se elimina la rama de deteccion P3 (la de mayor resolucion, especializada en objetos pequenos), conservando unicamente las ramas P4 y P5, que trabajan con objetos de tamano medio y grande. El resultado es un detector mas ligero y rapido, con una entrada fija de 320x320 pixeles, pensado para escenarios donde los rostros ocupan al menos un 2% del encuadre.
+YOLO26n-head-detection-cut-P3 es un modelo de deteccion de objetos de una sola clase (`head`, que en la practica delimita la region facial) derivado de Ultralytics YOLO26n, publicado por el usuario `wesjos` en Hugging Face. Se trata de un detector especializado en rostros a corta y media distancia, con entrada fija de 320x320 pixeles y salida de una caja delimitadora con su confianza por cada cara detectada.
 
-El modelo es relevante por su enfoque de compromiso entre coste computacional y precision en un rango de tamanos concreto. Frente al YOLO26n estandar, eliminar la rama P3 completa reduce el coste en GFLOPs en torno a un 17,5% (de 1,450 a 1,196 GFLOPs a 320), a cambio de renunciar a la deteccion de rostros muy pequenos. Esto lo hace adecuado para videoconferencia, control de acceso de corto alcance o camaras frontales de movil, y no para vigilancia de largo alcance o multitudes densas vistas desde el aire.
+Su principal particularidad es que se ha eliminado por completo la rama de deteccion P3 (la de mayor resolucion espacial, sensible a objetos pequenos), conservando solo las ramas P4 y P5 para objetivos medianos y grandes. Segun la model card, esto reduce el coste computacional en torno al 17,5 % (de 1,450 a 1,196 GFLOPs a 320x320) a cambio de renunciar a la deteccion de caras muy pequenas. El modelo se entreno con el conjunto completo de anotaciones, sin descartar cajas.
 
-La clase almacenada en los pesos se denomina `head`, heredada del dataset de entrenamiento, aunque las cajas cubren la region facial. El modelo se distribuye con pesos en formato PyTorch y ONNX, licencia AGPL-3.0 y pipeline de object-detection. El repositorio tiene un tamano declarado de 0,0 GB y registra 287 descargas en el momento de la consulta.
+Es relevante para desarrolladores que necesitan un detector facial ligero y desplegable en tiempo real sobre CPU o GPU modesta, en escenarios donde el rostro ocupa al menos un 2 % del encuadre (videoconferencia, control de acceso de proximidad, fotogramas de streaming o camaras frontales de movil). La licencia es AGPL-3.0, lo que condiciona su uso en productos propietarios.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Ultralytics YOLO26n (detector de una etapa), con rama de deteccion P3 eliminada; solo P4 y P5 |
+| Arquitectura | Detector YOLO (Ultralytics YOLO26n) con rama P3 eliminada; cabezas de deteccion P4 y P5 |
 | Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de vision, entrada fija 320x320) |
-| Tipos de cuantizacion | no disponible (se distribuyen pesos PyTorch y ONNX; no se documentan cuantizaciones) |
-| Idiomas soportados | no aplica (modelo de vision) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no aplica (modelo de vision; entrada fija 320x320) |
+| Tipos de cuantizacion | no disponible (se mencionan pesos PyTorch y ONNX; no se detallan cuantizaciones) |
+| Idiomas soportados | no disponible (modelo de vision, sin componente de lenguaje) |
 | Licencia | AGPL-3.0 |
-| Formato de pesos | PyTorch (.pt) y ONNX |
+| Formato de pesos | PyTorch (`.pt`, p. ej. `head320_yolo26n_full2h_best.pt`) y ONNX |
+| Entrada | Imagen fija 320x320 (cambiar a 640 degrada la precision) |
+| Clases | Una sola: `head` (cajas sobre la region facial) |
+| Biblioteca | Ultralytics (inferencia con `ultralytics 8.4.211` en los ejemplos) |
+| Coste computacional | 1,196 GFLOPs a 320x320 (frente a 1,450 del YOLO26n completo) |
+| Post-procesado | Requiere NMS (la salida ONNX en bruto debe pasarse por NMS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Ultralytics YOLO26n, un detector de objetos de una etapa basado en red neuronal convolucional con backbone multiescala y cabezas de deteccion sobre mapas de caracteristicas P3, P4 y P5. La innovacion principal es la eliminacion completa de la rama P3: no solo se suprime la cabeza de deteccion, sino todo el camino que conduce a ella (upsample, concatenacion y convoluciones). Segun la model card, eliminar solo la cabeza ahorra alrededor de un 2,5% de computo (de 1,450 a 1,414 GFLOPs a 320), mientras que eliminar la rama completa ahorra un 17,5% (de 1,450 a 1,196 GFLOPs). Tras la fusion de BatchNorm, la comparacion arroja un 1,2% y un 17,5% respectivamente.
+El modelo parte de Ultralytics YOLO26n, un detector de una etapa basado en red convolucional con backbone multi-escala que produce tres niveles de caracteristicas: P3 (resolucion 1/8, sensible a objetos pequenos), P4 (1/16, objetos medianos) y P5 (1/32, objetos grandes). En esta variante se elimina no solo la cabeza de deteccion P3, sino toda la ruta que conduce a ella (upsample, concatenacion y convoluciones). Segun la model card, eliminar solo la cabeza ahorra alrededor del 2,5 % de computo (1,450 a 1,414 GFLOPs), mientras que eliminar la rama completa ahorra el 17,5 % (1,450 a 1,196 GFLOPs); tras la fusion de capas BatchNorm, la comparacion es del 1,2 % y del 17,5 % respectivamente.
 
-El entrenamiento se realizo sobre el conjunto completo de anotaciones, sin descartar ninguna caja delimitadora, a una resolucion fija de 320x320. La model card no detalla el numero de tokens ni la composicion exacta del dataset, ni si se emplearon tecnicas de RLHF o DPO (no aplicables en un detector de vision). La clase unica almacenada es `head`, aunque las cajas cubren la region facial. El modelo incluye una etapa de post-procesado NMS (non-maximum suppression) necesaria para eliminar cajas solapadas sobre el mismo rostro; la salida ONNX en crudo debe pasar por este paso para evitar multiples detecciones por cara.
+Se entreno con el conjunto completo de anotaciones, sin descartar cajas delimitadoras, y la resolucion de entrenamiento es 320x320. La model card no detalla el numero de imagenes, la composicion del dataset ni si se aplicaron tecnicas de aumento de datos o ajuste fino adicional. Tampoco se indica si hubo fases de destilacion o regularizacion especificas. La clase almacenada en los pesos se denomina `head`, nombre heredado de los datos de entrenamiento, aunque las cajas cubren la region facial.
 
 ## Capacidades
 
-- Deteccion de rostros de clase unica: devuelve una caja delimitadora y una puntuacion de confianza por cada rostro detectado.
-- Entrada fija de 320x320 pixeles; cambiar la resolucion degrada gravemente la precision (la mAP50-95 cae de 0,930 a 0,686 al pasar a 640).
-- Orientado a objetivos de tamano medio y grande: rostros que ocupan un 2% o mas del encuadre.
-- Inferencia en tiempo real gracias a la reduccion de computo por la eliminacion de la rama P3.
-- Exportacion a ONNX para despliegue en entornos sin PyTorch.
-- No soporta tool calling, function calling, agentes ni razonamiento multi-paso (es un modelo puramente perceptivo).
-- No dispone de capacidades multilingues ni de generacion de texto.
-- No incluye modo thinking, vision multimodal, audio ni funciones generativas.
+- Deteccion de rostros de una sola clase en imagenes y video, con salida de caja (x1, y1, x2, y2) y puntuacion de confianza.
+- Inferencia en tiempo real a 320x320, con coste reducido gracias a la eliminacion de la rama P3.
+- Buen comportamiento en objetivos medianos y grandes: la model card indica que es adecuado cuando la cara ocupa al menos un 2 % del encuadre (bucket `mid` 2-10 % y `large` >10 %).
+- Ejecucion en CPU y GPU mediante Ultralytics; exportacion a ONNX para despliegue en `onnxruntime`.
+- Capacidad de procesar lotes (`b1`, `b8`, `b32`, `b64`) para reducir la latencia media por imagen.
+- No dispone de soporte de tool calling, agentes, razonamiento multi-paso, vision generativa, audio ni capacidades multilingues, al no ser un modelo de lenguaje.
+- No detecta de forma fiable objetivos muy pequenos (bucket `tiny`, area <2 %, es decir, menos de 45x45 px a 320x320).
 
 ## Casos de uso
 
-- Videoconferencia: el modelo detecta rostros que ocupan una fraccion relevante del encuadre, adecuado para encuadre automatico, difuminado de fondo o seguimiento del hablante en tiempo real gracias a su bajo coste computacional.
-- Control de acceso de corto alcance: en camaras situadas a pocos metros del usuario, los rostros superan el 2% del encuadre, por lo que el modelo ofrece detecciones fiables para activar flujos de autenticacion.
-- Camaras frontales de movil: la entrada de 320x320 y la reduccion de GFLOPs permiten ejecucion en dispositivos con recursos limitados para tareas de deteccion facial en captura de selfies o desbloqueo.
-- Analisis de fotogramas de directos y streaming: el modelo procesa frames individuales con baja latencia, util para contar o localizar rostros en emisiones en vivo donde las caras son grandes.
-- Preprocesado para pipelines de reconocimiento facial: las cajas generadas sirven como recorte previo antes de un modelo de identificacion, reduciendo el area a procesar.
-- Moderacion de contenido en imagenes de primer plano: deteccion de rostros presentes en imagenes subidas por usuarios donde la cara ocupa una porcion significativa del frame.
-- Automatizacion de recorte y encuadre en edicion de video: localizacion de rostros para reencuadre automatico en planos medios y primeros planos.
+- Videoconferencia y reuniones remotas: el modelo detecta caras a distancia de escritorio, donde el rostro suele ocupar mas del 10 % del encuadre, y puede alimentar funciones de encuadre automatico, censura de fondo o conteo de participantes a baja latencia.
+- Control de acceso de proximidad: en un lector de entrada con camara frontal, la cara ocupa una fraccion grande del encuadre, por lo que las ramas P4 y P5 son suficientes y el ahorro de computo permite ejecutar en dispositivos de borde.
+- Fotogramas de streaming en directo: al procesar video a 320x320 con NMS, se puede integrar en pipelines de analitica de audiencia (conteo de rostros, deteccion de presencia) sin sobrecargar la GPU.
+- Camaras frontales de movil o webcam: la entrada fija de 320x320 encaja con la resolucion habitual de captura en primer plano y permite inferencia en CPU con `onnxruntime`.
+- Etiquetado asistido y pre-anotacion: el modelo puede generar cajas iniciales sobre un dataset de caras para revision humana, aprovechando su salida de confianza y su umbral configurable (`conf`).
+- Filtrado de privacidad en imagenes: deteccion de rostros para aplicar desenfoque o pixelado antes de publicar contenido, en escenarios donde las caras son cercanas y visibles.
+- Analisis de asistencia en aulas o salas pequenas: con camaras situadas a corta distancia, el modelo puede contar personas presentes sin necesidad de detectar caras diminutas.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de rendimiento propios del modelo, aunque no una tabla comparativa completa con otros modelos. Los datos disponibles son:
+La model card proporciona datos de evaluacion del propio modelo, aunque sin comparacion con otros modelos en tabla. Los valores citados son:
 
 | Metrica | Valor |
 |---|---|
-| mAP50-95 a 320 (resolucion de entrenamiento) | 0,930 |
-| mAP50-95 a 640 | 0,686 |
-| GFLOPs a 320 (rama P3 eliminada) | 1,196 |
-| GFLOPs a 320 (YOLO26n estandar) | 1,450 |
-| Reduccion de computo vs. estandar | 17,5% |
+| mAP50-95 a 320x320 (resolucion de entrenamiento) | 0,930 |
+| mAP50-95 a 640x640 | 0,686 |
+| GFLOPs a 320x320 (modelo con rama P3 eliminada) | 1,196 |
+| GFLOPs a 320x320 (YOLO26n completo) | 1,450 |
+| Ahorro de computo por eliminacion de rama P3 | 17,5 % |
 
-No se han publicado en la informacion disponible resultados de benchmarks estandar como MMLU, HumanEval o GSM8K, que no aplican a un detector de vision. Tampoco se detallan metricas de precision y recall por bucket de tamano (tiny, mid, large) mas alla de la definicion de los umbrales.
+La model card menciona tambien metricas de precision (P), recall (R) y recall por buckets de tamano (`tiny` <2 %, `mid` 2-10 %, `large` >10 %), asi como intervalos de confianza obtenidos mediante bootstrap pareado con 1.000 remuestreos, pero no se incluyen los valores numericos concretos en la informacion disponible. No se han publicado resultados de benchmarks comparativos con otros modelos en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; por el tamano del modelo (variante n, la mas pequena de YOLO26) y la entrada de 320x320, la huella de memoria es reducida y cabe en GPUs de gama baja.
-- GPU recomendadas: no especificadas en la model card; por el perfil del modelo, GPUs consumer como RTX 3060, RTX 4060 o superiores son suficientes, y tambien es viable en CPU (la demo se ejecuto en CPU con ultralytics 8.4.211).
-- Cabe en GPU consumer: si, por el bajo coste computacional (1,196 GFLOPs a 320).
-- Opciones de despliegue: Ultralytics (PyTorch), ONNX Runtime; la model card menciona `pip install ultralytics onnxruntime opencv-python`.
-- Latencia y throughput estimados: no disponibles de forma numerica; la model card menciona mediciones en ms/imagen por tamano de batch (b1, b8, b32, b64) pero no incluye los valores en el texto proporcionado.
+- VRAM estimada para inferencia: no disponible de forma explicita. Con 1,196 GFLOPs a 320x320 y un modelo de tipo `n` (nano), la huella es muy reducida y cabe holgadamente en cualquier GPU consumer; no se indica una cifra concreta de memoria.
+- GPU recomendadas: no se especifican modelos concretos. Por el perfil de computo (nano, 320x320), es adecuado para GPUs de gama media y baja, e incluso para CPU.
+- Cabe en GPU consumer: si, por el reducido coste computacional; no se detallan modelos concretos como RTX 4090 o similares.
+- Opciones de despliegue: Ultralytics (Python), exportacion a ONNX y ejecucion con `onnxruntime`; la model card menciona `opencv-python` para el pipeline de inferencia. No se citan vLLM, llama.cpp, Ollama ni TGI, que no aplican a un detector de vision.
+- Latencia y throughput: la model card describe la latencia en ms/imagen y el efecto del tamano de lote (`b1`, `b8`, `b32`, `b64`), pero no se incluyen valores numericos concretos en la informacion disponible. Los ejemplos de demo se ejecutaron en CPU con `ultralytics 8.4.211`.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Entrada | mAP50-95 | GFLOPs | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| YOLO26n-head-detection-cut-P3 | no disponible | 320x320 fija | 0,930 (a 320) | 1,196 | AGPL-3.0 | Hugging Face |
-| Ultralytics YOLO26n estandar | no disponible | configurable | no disponible | 1,450 (a 320) | AGPL-3.0 | Ultralytics |
-| Otros detectores faciales de una etapa | no disponible | variable | no disponible | no disponible | variable | variable |
+| Modelo | Tipo | Parametros | Entrada | Licencia | Notas |
+|---|---|---|---|---|---|
+| YOLO26n-head-detection-cut-P3 | Detector facial de una clase (P4+P5) | no disponible | 320x320 fija | AGPL-3.0 | Rama P3 eliminada; 1,196 GFLOPs; mAP50-95 0,930 a 320 |
+| Ultralytics YOLO26n (completo) | Detector de objetos multi-clase | no disponible | configurable | AGPL-3.0 | Incluye rama P3; 1,450 GFLOPs a 320; detecta objetos pequenos |
+| Detector facial generico basado en YOLO | Detector facial | no disponible | variable | variable | No disponible en la informacion proporcionada |
 
-La comparacion cuantitativa con alternativas de deteccion facial especifica no esta disponible en la informacion proporcionada. El unico contraste documentado es frente al YOLO26n estandar, del que se diferencia por la eliminacion de la rama P3 y la consiguiente reduccion de computo.
+La comparativa se limita al YOLO26n completo, del que este modelo deriva, ya que la informacion proporcionada no incluye datos de otros detectores faciales comparables.
 
 ## Limitaciones y advertencias
 
-- No detecta rostros muy pequenos: los objetivos por debajo del 2% del encuadre (menos de 45x45 px a 320) quedan fuera del rango de diseno; no es apto para vigilancia de largo alcance, multitudes densas desde el aire ni miniaturas de fotos de carnet.
-- La resolucion de entrada debe ser 320x320; usar 640 degrada la mAP50-95 de 0,930 a 0,686.
-- La salida ONNX en crudo requiere post-procesado NMS; sin el, un mismo rostro genera multiples cajas.
-- La clase almacenada se llama `head` aunque las cajas cubren la region facial, lo que puede confundir en integraciones.
-- Licencia AGPL-3.0: impone obligaciones de copyleft para uso en red y puede restringir el uso comercial propietario; conviene revisar las condiciones antes de desplegar en produccion.
-- No se documentan sesgos conocidos, riesgos de alucinacion (no aplica a un detector) ni limitaciones de idioma (no aplica).
-- No se dispone de informacion sobre el dataset de entrenamiento, su composicion ni posibles sesgos demograficos, lo que limita la evaluacion de equidad.
-- El modelo esta pensado para rostros en primer plano; su uso en escenarios fuera de ese rango dara lugar a falsos negativos.
+- No detecta caras pequenas: la eliminacion de la rama P3 implica que los objetivos con area inferior al 2 % del encuadre (menos de 45x45 px a 320x320) no se detectan de forma fiable. No es adecuado para vigilancia de largo alcance, multitudes densas vistas desde el aire ni miniaturas de fotos de carnet.
+- La resolucion de entrada debe ser 320x320: cambiar a 640 degrada la precision de forma notable (mAP50-95 cae de 0,930 a 0,686).
+- La salida ONNX en bruto requiere NMS obligatoriamente; sin este paso, una misma cara genera multiples cajas solapadas.
+- La clase almacenada en los pesos se llama `head`, aunque las cajas cubren la region facial; hay que tenerlo en cuenta al interpretar etiquetas.
+- Licencia AGPL-3.0: impone obligaciones de copyleft sobre el codigo derivado y puede condicionar el uso en productos propietarios o servicios en red; conviene revisar el cumplimiento antes de produccion.
+- No se dispone de datos sobre sesgos del dataset de entrenamiento, composicion demografica ni rendimiento por grupos etnicos o condiciones de iluminacion.
+- Riesgo de falsos positivos y negativos dependiente del umbral `conf` (por defecto 0,25); la model card indica que bajar el umbral aumenta el recall a costa de mas falsos positivos.
+- No se detallan requisitos de memoria, latencias concretas ni compatibilidad con aceleradores especificos en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/wesjos/YOLO26n-head-detection-cut-P3
-- Ultralytics (framework): https://github.com/ultralytics/ultralytics
-- ONNX Runtime: https://onnxruntime.ai/
+- Modelo en Hugging Face: https://huggingface.co/wesjos/YOLO26n-head-detection-cut-P3
+- Repositorio Ultralytics (biblioteca de inferencia): no disponible en la informacion proporcionada
+- Paper o blog tecnico de YOLO26: no disponible en la informacion proporcionada
+- Demos: imagenes de demostracion incluidas en el repositorio del modelo (carpeta `demo/`)

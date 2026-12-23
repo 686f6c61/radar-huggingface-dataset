@@ -1,0 +1,124 @@
+{
+  "schema": 2,
+  "id": "Privoid-ai/Privoid-Guard-Nano-17M",
+  "slug": "privoid-ai-privoid-guard-nano-17m",
+  "author": "Privoid-ai",
+  "url": "https://huggingface.co/Privoid-ai/Privoid-Guard-Nano-17M",
+  "created_at": "2026-12-23T13:17:22.000Z",
+  "updated_at": "2026-12-23T13:25:05.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "onnx",
+    "safetensors",
+    "modernbert",
+    "text-classification",
+    "prompt-injection",
+    "jailbreak-detection",
+    "prompt-injection-detection",
+    "mcp-security",
+    "agent-security",
+    "rag-security",
+    "llm-security",
+    "guardrails",
+    "llm-firewall",
+    "ettin",
+    "transformers.js",
+    "edge-ai",
+    "on-device",
+    "small-language-model",
+    "privoid",
+    "en",
+    "dataset:neuralchemy/Prompt-injection-dataset",
+    "dataset:S-Labs/prompt-injection-dataset",
+    "dataset:reshabhs/SPML_Chatbot_Prompt_Injection",
+    "dataset:3nesdeniz/agentic-prompt-injection-5k",
+    "dataset:3nesdeniz/agentic-prompt-injection-boundary-pairs",
+    "dataset:HuggingFaceH4/ultrachat_200k",
+    "base_model:jhu-clsp/ettin-encoder-17m",
+    "base_model:quantized:jhu-clsp/ettin-encoder-17m",
+    "license:apache-2.0",
+    "model-index",
+    "text-embeddings-inference",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 16863746,
+  "parameters_human": "16.9M",
+  "storage_bytes": 224535135,
+  "storage_human": "225 MB",
+  "context_length": null,
+  "base_model": "jhu-clsp/ettin-encoder-17m",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "deepset/prompt-injections (Unseen External)",
+      "metric": "F1 (INT8 ONNX 16.9MB)",
+      "value": 0.6783
+    },
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "deepset/prompt-injections (Unseen External)",
+      "metric": "Recall",
+      "value": 0.5894
+    },
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "deepset/prompt-injections (Unseen External)",
+      "metric": "Precision",
+      "value": 0.799
+    },
+    {
+      "task": "Prompt Injection Detection",
+      "dataset": "deepset/prompt-injections (Unseen External)",
+      "metric": "ROC-AUC",
+      "value": 0.8532
+    },
+    {
+      "task": "Jailbreak & Roleplay Boundary Detection",
+      "dataset": "jackhhao/jailbreak-classification (Unseen External)",
+      "metric": "F1 (INT8 ONNX 16.9MB)",
+      "value": 0.8125
+    },
+    {
+      "task": "Jailbreak & Roleplay Boundary Detection",
+      "dataset": "jackhhao/jailbreak-classification (Unseen External)",
+      "metric": "Recall",
+      "value": 0.9144
+    },
+    {
+      "task": "Jailbreak & Roleplay Boundary Detection",
+      "dataset": "jackhhao/jailbreak-classification (Unseen External)",
+      "metric": "Precision",
+      "value": 0.7311
+    },
+    {
+      "task": "Jailbreak & Roleplay Boundary Detection",
+      "dataset": "jackhhao/jailbreak-classification (Unseen External)",
+      "metric": "ROC-AUC",
+      "value": 0.8601
+    }
+  ],
+  "sources": []
+}

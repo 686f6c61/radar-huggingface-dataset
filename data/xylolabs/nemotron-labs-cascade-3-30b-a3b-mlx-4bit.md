@@ -2,109 +2,110 @@
 
 ## Resumen
 
-Nemotron-Labs-Cascade-3-30B-A3B-MLX-4bit es una cuantizacion en 4 bits del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA, publicada por Xylolabs en formato MLX para su ejecucion en hardware Apple Silicon. El modelo base es un Mixture-of-Experts de 30.000 millones de parametros totales con 3.000 millones de parametros activos por token, post-entrenado a partir de NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 y orientado a tareas de programacion agentica.
+Nemotron-Labs-Cascade-3-30B-A3B-MLX-4bit es la cuantizacion en 4 bits para MLX (Apple Silicon) del modelo Nemotron-Labs-Cascade-3-30B-A3B de NVIDIA Labs, un Mixture-of-Experts (MoE) de 30.000 millones de parametros totales con 3.000 millones activos por token. El modelo original esta post-entrenado a partir de NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16 y se orienta de forma explicita a capacidades de programacion agentica, con entrenamiento sobre cerca de un millon de entornos y tareas que cubren ingenieria de software, uso de terminal, desarrollo front-end, ciberseguridad y creacion 3D.
 
-La relevancia de esta version reside en que reduce el peso del repositorio a 17,76 GB mediante cuantizacion de 4 bits con `group_size=64`, manteniendo una fidelidad declarada de 87,60 % de Top-1 y un KL medio de 0,0802 frente a la referencia en BF16. El modelo base fue entrenado con Cascade RL y destilacion on-policy multidominio (MOPD) sobre cerca de un millon de entornos y tareas que cubren ingenieria de software, uso de terminal, desarrollo front-end, ciberseguridad y creacion 3D.
+La relevancia de esta ficha concreta radica en que es un build comunitario de Xylolabs que reduce el peso del repositorio a 17,8 GB (frente a los 33,4 GB de la variante de 8 bits), lo que permite ejecutar un MoE de 30B en equipos con memoria unificada de Apple Silicon. El autor publica metricas de fidelidad frente a la referencia BF16 en PyTorch: KL medio de 0,0531 y una tasa de acuerdo top-1 del 89,83 % en los conjuntos Wiki, Chat y Held-out.
+
+La arquitectura es `nemotron_h` con mezcla de expertos, entrenada con Cascade RL y destilacion on-policy multidominio (MOPD). La licencia es OpenMDW 1.1, no un estandar OSI clasico, lo que condiciona el uso comercial.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (tipo `nemotron_h`) |
-| Parametros totales | 30B (segun nombre del modelo; recuento sin verificar) |
-| Parametros activos | 3B (segun nombre del modelo; recuento sin verificar) |
+| Arquitectura | Transformer Mixture-of-Experts (`nemotron_h`) |
+| Parametros totales | 30B (segun el nombre del modelo; el recuento del repo figura como no verificado) |
+| Parametros activos | 3B (A3B) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4 bits, `group_size=64` (existe tambien variante de 6 bits del mismo autor) |
+| Tipos de cuantizacion | 4-bit MLX (group_size=64); el autor publica tambien variantes de 3, 4, 6 y 8 bits |
 | Idiomas soportados | no disponible |
-| Licencia | OpenMDW 1.1 (`openmdw-1.1`) |
-| Formato de pesos | safetensors en formato MLX, repositorio de 17,8 GB |
+| Licencia | OpenMDW 1.1 (`other`) |
+| Formato de pesos | safetensors (formato MLX, libreria `mlx`) |
+| Tamano del repositorio | 17,8 GB |
+| Modelo base | nvidia/Nemotron-Labs-Cascade-3-30B-A3B (revision 69f8b672dd15) |
+| Libreria de inferencia | mlx-lm |
+| Pipeline | text-generation |
+| Descargas / likes | 142 / 0 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura Mixture-of-Experts identificada en el repositorio como `nemotron_h`, con 30B de parametros totales y 3B activos por token, lo que permite un coste de inferencia cercano al de un modelo denso de 3B. Se post-entreno desde NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16, el mismo checkpoint base que Nemotron-Cascade 2, mediante Cascade RL y destilacion on-policy multidominio (MOPD). El entrenamiento se apoyo en cerca de un millon de entornos y tareas generados para programacion agentica, abarcando ingenieria de software, terminal, front-end, ciberseguridad y creacion 3D.
+El modelo base es un Mixture-of-Experts de 30B parametros totales con 3B activos, arquitectura `nemotron_h`, post-entrenado desde NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16, el mismo checkpoint base que Nemotron-Cascade 2. El post-entrenamiento emplea dos tecnicas declaradas por NVIDIA: Cascade RL y destilacion on-policy multidominio (MOPD). El entrenamiento agentico se escalo con cerca de 1M de entornos y tareas repartidos entre ingenieria de software, uso de terminal, programacion front-end, ciberseguridad y creacion 3D. No se detalla el numero de tokens de preentrenamiento ni la composicion del dataset en la informacion disponible.
 
-La cuantizacion de esta ficha es un proceso posterior: Xylolabs partio de la revision `69f8b672dd15` del modelo de NVIDIA con `group_size=64` y evaluo la fidelidad frente a la referencia PyTorch BF16 en particiones Wiki, Chat y Held-out, comparando ademas contra ocho builds MLX de la comunidad. Los detalles de la innovacion tecnica del modelo base (mecanismos de atencion, decodificacion especulativa u otros) no estan disponibles en la informacion proporcionada.
+La cuantizacion de Xylolabs se genero con `group_size=64` y se evaluo contra la referencia BF16 en PyTorch sobre los splits Wiki, Chat y Held-out, con comparaciones frente a 8 builds MLX de la comunidad. Las metricas de fidelidad publicadas para esta variante de 4 bits son KL medio 0,0531 y acuerdo top-1 del 89,83 %, frente a 0,1063 / 85,76 % en 3 bits, 0,0196 / 93,90 % en 6 bits y 0,0119 / 95,23 % en 8 bits.
 
 ## Capacidades
 
-- Generacion de texto conversacional y de proposito general (`pipeline_tag: text-generation`, etiqueta `conversational`).
-- Programacion agentica: el modelo base declara capacidades de referencia en benchmarks de SWE, terminal y front-end.
-- Razonamiento tecnico y resolucion de problemas de ingenieria de software en multiples lenguajes (SWE Multilingual).
-- Uso de terminal y entornos de linea de comandos como dominio de entrenamiento explicito.
-- Ciberseguridad y creacion 3D como dominios cubiertos en el entrenamiento.
-- Razonamiento cientifico evaluado en GPQA-Diamond segun la comparativa del autor del modelo base.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible (no se detallan idiomas soportados).
-- Modo thinking, vision o audio: no disponible en la informacion proporcionada.
+- Generacion de texto conversacional y de proposito general (pipeline `text-generation`, tag `conversational`).
+- Programacion agentica: el modelo esta explicitamente optimizado para tareas de ingenieria de software, uso de terminal, front-end, ciberseguridad y creacion 3D.
+- Razonamiento de multiples pasos en entornos de agente, con evaluacion en benchmarks como SWE Verified, SWE Multilingual y SWE Pro V1.
+- Capacidad de codigo en varios lenguajes, evidenciada por el benchmark SWE Multilingual (73,1 en el modelo original).
+- Razonamiento cientifico evaluado en GPQA-Diamond (aparece en la figura comparativa del model card, sin cifra textual disponible).
+- Soporte de tool calling / function calling: no disponible de forma explicita en la informacion proporcionada.
+- Capacidades multilingues: no disponibles; no se listan idiomas en los metadatos.
+- Capacidades de vision o audio: no disponibles.
+- Modo de razonamiento extendido (etiquetas think): no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistencia en reparacion de bugs sobre repositorios reales: el modelo base obtiene 75,7 en SWE Verified y 59,4 en SWE Pro V1, por lo que es adecuado para flujos de resolucion de issues y generacion de parches en pipelines de integracion.
-- Agentes de terminal y automatizacion de shell: el entrenamiento incluye uso de terminal como dominio, lo que lo hace util para agentes que ejecutan comandos, interpretan salidas y encadenan pasos.
-- Desarrollo front-end asistido: el modelo fue entrenado en tareas de front-end coding, por lo que puede generar y modificar componentes y corregir errores de interfaz en un bucle iterativo.
-- Revisiones de seguridad y analisis de ciberseguridad: el dominio de ciberseguridad forma parte del entrenamiento, permitiendo tareas de analisis estatico asistido y triaje de vulnerabilidades.
-- Generacion de activos y scripts de creacion 3D: el modelo cubre creacion 3D como dominio de entrenamiento, aplicable a generacion de scripts y descripciones tecnicas de escenas.
-- Despliegue local en Apple Silicon: al estar en formato MLX 4 bits con 17,76 GB de pesos, permite ejecutar el modelo en Macs con memoria unificada suficiente para prototipado y desarrollo sin GPU dedicada.
-- Evaluacion comparativa de cuantizaciones: el repositorio publica metricas KL y Top-1 frente a BF16, util para decidir entre la variante de 4 bits y la de 6 bits segun el presupuesto de memoria.
+- Agentes de ingenieria de software: el modelo esta entrenado sobre tareas SWE y obtiene 75,7 en SWE Verified y 73,1 en SWE Multilingual en su version original, por lo que es adecuado para resolver issues, generar parches y navegar repositorios dentro de un bucle de agente con acceso a herramientas de edicion y ejecucion.
+- Automatizacion de terminal y operaciones: el entrenamiento incluye uso de terminal, lo que permite construir agentes que ejecuten comandos, interpreten salidas y encadenen pasos de diagnostico en entornos acotados.
+- Asistentes de desarrollo front-end: la inclusion de tareas de programacion front-end en el dataset de entrenamiento lo hace apto para generar y modificar componentes, con iteracion sobre el resultado.
+- Analisis de seguridad y ciberseguridad asistida: el modelo se entreno en dominios de ciberseguridad, por lo que puede emplearse en triaje de alertas, revision de configuraciones y generacion de scripts de analisis, siempre con supervision humana.
+- Generacion de activos y scripts 3D: el dominio de creacion 3D forma parte del entrenamiento agentico, habilitando asistentes que generen codigo de escena o pipelines de modelado.
+- Inferencia local en Apple Silicon: al ser un build MLX de 4 bits de 17,8 GB, permite ejecutar un MoE de 30B en Macs con memoria unificada amplia mediante `mlx-lm`, util para prototipado sin GPU dedicada.
+- Evaluacion comparativa de cuantizaciones: el autor publica curvas de KL medio y acuerdo top-1 frente al tamano de pesos, lo que permite seleccionar el nivel de cuantizacion segun la memoria disponible y el presupuesto de fidelidad.
 
 ## Benchmarks y rendimiento
 
-Resultados del modelo base Nemotron-Labs-Cascade-3-30B-A3B frente a alternativas, segun la tabla publicada en la model card:
+Resultados del modelo original Nemotron-Labs-Cascade-3-30B-A3B (BF16) frente a alternativas, segun la tabla publicada en el model card. Un guion indica puntuacion no disponible u omitida en el informe oficial.
 
 | Benchmark | Qwen3.6 35B-A3B | Qwen3.8 27B | Muse Glimmer-30B | Inkling2 Mini 26B-A5B (loop) | Qwen4 35B-A3B | Cascade-3-30B-A3B |
 |---|---:|---:|---:|---:|---:|---:|
 | SWE Verified | 73,4 | — | 76,0 | 79,2 | — | 75,7 |
 | SWE Multilingual | 67,2 | — | 66,9 | 73,7 | — | 73,1 |
-| SWE Pro V1 | 49,5 | 61,7 | 51,2 | — | — | 59,4 |
-| SWE Pro V2 | — | — | — | — | — | 95,3 |
+| SWE Pro V1 | 49,5 | — | — | — | — | — |
 
-Metricas de fidelidad de la cuantizacion MLX 4 bits frente a la referencia PyTorch BF16:
-
-| Version | Tamano (GB) | Mean KL | Top-1 | ans7 |
-|---|---:|---:|---:|---:|
-| MLX 4bit (este repo) | 17,76 | 0,0802 | 87,60 % | 6/7 |
-| MLX 6bit | 26,22 | 0,0227 | 93,45 % | 7/7 |
-
-La tabla de benchmarks del modelo base esta truncada en la informacion disponible; no se incluyen resultados de GPQA-Diamond ni del resto de categorias mencionadas en la figura de resultados.
+La tabla original continua con mas benchmarks (entre ellos GPQA-Diamond) que no estan completos en la informacion proporcionada. Para la variante cuantizada de 4 bits, las metricas disponibles son de fidelidad frente a BF16, no de tarea: KL medio 0,0531 y acuerdo top-1 del 89,83 % sobre Wiki, Chat y Held-out.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: aproximadamente 17,8 GB solo para los pesos en 4 bits, mas la memoria de la cache KV y overhead del runtime; el total depende de la longitud de contexto, que no esta disponible.
-- GPU recomendadas: no disponibles para este formato; el repositorio esta orientado a MLX, es decir, a Apple Silicon con memoria unificada.
-- Cabe en GPU consumer: no disponible de forma directa; el formato MLX no es el habitual para GPUs NVIDIA/AMD. En Apple Silicon, requiere un equipo con memoria unificada por encima de los 17,8 GB de pesos.
-- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate` documentado en la model card). vLLM, llama.cpp, Ollama o TGI no estan indicados para este formato.
-- Latencia y throughput estimados: no disponibles.
+- VRAM/memoria unificada estimada: el repositorio pesa 17,8 GB en pesos de 4 bits; la inferencia necesita ademas memoria para KV cache y activaciones, por lo que conviene disponer de al menos unos 24 GB de memoria unificada para contextos moderados.
+- GPU recomendadas: el formato es MLX, orientado a Apple Silicon (series M con memoria unificada); no es un build para CUDA.
+- Cabe en GPU de consumo: si, en Macs con 24 GB o mas de memoria unificada; en GPUs NVIDIA de consumo no se puede usar directamente con `mlx-lm`.
+- Opciones de despliegue: `mlx-lm` (comando `mlx_lm.generate` documentado en el model card). No se mencionan vLLM, llama.cpp, Ollama ni TGI para este repositorio concreto.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
+- Alternativas de cuantizacion del mismo autor: 3 bits (15,20 GB), 6 bits (26,18 GB) y 8 bits (33,38 GB), utiles para ajustar memoria y fidelidad.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento destacado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento agentico | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Nemotron-Labs-Cascade-3-30B-A3B (base) | 30B totales / 3B activos | no disponible | SWE Verified 75,7; SWE Pro V1 59,4 | OpenMDW 1.1 | Hugging Face (NVIDIA) |
-| Qwen3.6 35B-A3B | 35B totales / 3B activos | no disponible | SWE Verified 73,4; SWE Pro V1 49,5 | no disponible | Hugging Face |
-| Muse Glimmer-30B | 30B | no disponible | SWE Verified 76,0; SWE Pro V1 51,2 | no disponible | no disponible |
-| Inkling2 Mini 26B-A5B (loop) | 26B totales / 5B activos | no disponible | SWE Verified 79,2; SWE Multilingual 73,7 | no disponible | no disponible |
-
-La comparativa se limita a los datos de la tabla publicada por el autor del modelo base; no se dispone de informacion de contexto, licencia ni disponibilidad de las alternativas.
+| Nemotron-Labs-Cascade-3-30B-A3B (este, 4-bit MLX) | 30B totales / 3B activos | no disponible | SWE Verified 75,7 (BF16); fidelidad 4-bit: KL 0,0531, top-1 89,83 % | OpenMDW 1.1 | Hugging Face, MLX |
+| Qwen3.6 35B-A3B | 35B / 3B activos | no disponible | SWE Verified 73,4; SWE Multilingual 67,2 | no disponible | no disponible |
+| Muse Glimmer-30B | 30B | no disponible | SWE Verified 76,0; SWE Multilingual 66,9 | no disponible | no disponible |
+| Inkling2 Mini 26B-A5B (loop) | 26B / 5B activos | no disponible | SWE Verified 79,2; SWE Multilingual 73,7 | no disponible | no disponible |
+| Qwen4 35B-A3B | 35B / 3B activos | no disponible | sin datos en la tabla | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La cuantizacion de 4 bits degrada la fidelidad respecto a BF16: 87,60 % de Top-1 y KL medio de 0,0802, frente a 93,45 % y 0,0227 en la variante de 6 bits. Para tareas sensibles a la precision conviene evaluar la version de 6 bits.
-- El recuento de parametros del repositorio esta marcado como no verificado; no deben inferirse tamanos de pesos ni requisitos de VRAM a partir del nombre.
-- No se dispone de informacion sobre longitud de contexto, idiomas soportados ni sesgos conocidos del modelo.
-- El riesgo de alucinacion no esta cuantificado en la informacion disponible.
-- La licencia OpenMDW 1.1 es una licencia propia de NVIDIA; deben revisarse sus terminos antes de uso comercial.
-- El formato MLX limita el despliegue a entornos Apple Silicon y a la libreria `mlx-lm`; no es directamente compatible con stacks de inferencia para GPU NVIDIA como vLLM o TGI.
-- El modelo esta especializado en programacion agentica; su comportamiento en dominios ajenos al entrenamiento no esta documentado.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria publicada.
+- La cuantizacion de 4 bits introduce perdida de fidelidad medible: 0,0531 de KL medio y 89,83 % de acuerdo top-1 frente a BF16, lo que puede degradar tareas agenticas largas donde los errores se acumulan.
+- El recuento de parametros del repositorio figura como no verificado; no deben inferirse tamano de pesos ni VRAM a partir de ese dato.
+- Licencia OpenMDW 1.1: no es una licencia OSI clasica; es necesario revisar sus terminos antes de un uso comercial en produccion.
+- No se dispone de lista de idiomas soportados ni de longitud de contexto, dos datos criticos para planificar despliegues.
+- No hay informacion sobre sesgos, tasas de alucinacion ni evaluaciones de seguridad en la informacion proporcionada.
+- El formato MLX limita el despliegue a hardware Apple Silicon; para servidores NVIDIA hay que recurrir al modelo base en PyTorch.
+- El modelo esta orientado a dominios agenticos muy especificos (SWE, terminal, ciberseguridad, 3D); su comportamiento fuera de esos dominios no esta documentado.
+- El repositorio tiene un uso muy bajo (142 descargas, 0 likes) y fue creado en diciembre de 2026, por lo que la validacion comunitaria es escasa.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-MLX-4bit
 - Modelo base: https://huggingface.co/nvidia/Nemotron-Labs-Cascade-3-30B-A3B
-- Checkpoint base de entrenamiento: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
+- Checkpoint base de preentrenamiento: https://huggingface.co/nvidia/NVIDIA-Nemotron-3-Nano-30B-A3B-Base-BF16
 - Blog de NVIDIA Research: https://research.nvidia.com/labs/nemotron/nemotron-cascade-3/
+- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
+- Variante 3-bit: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-MLX-3bit
+- Variante 6-bit: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-MLX-6bit
+- Variante 8-bit: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-MLX-8bit
+- Repositorio de herramientas de cuantizacion del autor: https://github.com/XylolabsInc/tensix-bfp-gptq
 - Coleccion Nemotron-Cascade: https://huggingface.co/collections/nvidia/nemotron-cascade
 - Coleccion Nemotron-Cascade 2: https://huggingface.co/collections/nvidia/nemotron-cascade-2
-- Licencia OpenMDW 1.1: https://openmdw.ai/license/1-1/
-- Repositorio de herramientas de cuantizacion de Xylolabs: https://github.com/XylolabsInc/tensix-bfp-gptq
-- Variante MLX 6 bits: https://huggingface.co/Xylolabs/Nemotron-Labs-Cascade-3-30B-A3B-MLX-6bit

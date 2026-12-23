@@ -2,100 +2,104 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-GGUF es la version cuantizada en formato GGUF del modelo Muse-Glimmer-1.5-30B, publicado por el usuario mradermacher a partir del modelo base `meta-models/Muse-Glimmer-1.5-30B`. Se trata de un modelo conversacional de aproximadamente 27.850 millones de parametros, orientado a tareas de generacion de texto en ingles y distribuido bajo licencia Apache 2.0.
+Muse-Glimmer-1.5-30B-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Muse-Glimmer-1.5-30B, publicado originalmente por meta-models. La ficha corresponde al repositorio de mradermacher, un cuantizador habitual de Hugging Face que convierte pesos en safetensors a GGUF para su uso en llama.cpp y entornos de inferencia local. El modelo base cuenta con 27.854.794.240 parametros (aproximadamente 27,85 mil millones) y esta orientado a tareas conversacionales en ingles.
 
-El repositorio ofrece cuantizaciones estaticas en una amplia gama de niveles (desde Q2_K hasta Q8_0), ademas de dos ficheros `mmproj` de tipo multimodal, lo que sugiere que el modelo base incorpora capacidad de vision. El formato GGUF permite ejecutar el modelo en `llama.cpp` y en entornos derivados como Ollama o LM Studio, lo que lo hace accesible en hardware de consumo.
+La relevancia de esta publicacion es practica: permite ejecutar un modelo de casi 28.000 millones de parametros en hardware de consumo mediante cuantizaciones que van desde Q2_K (10,8 GB) hasta Q8_0 (29,7 GB), con opciones intermedias como Q4_K_M (17,0 GB) o Q6_K (23,0 GB). Ademas, el repositorio incluye ficheros mmproj (multi-modal supplement) en Q8_0 y f16, lo que indica soporte multimodal, probablemente vision, aunque la model card no lo detalla.
 
-Su relevancia actual radica en que facilita el despliegue local de un modelo de ~28.000 millones de parametros con requisitos de memoria reducidos respecto a los pesos completos, manteniendo la licencia permisiva Apache 2.0. No obstante, la model card del repositorio es minima y no documenta la arquitectura, el entrenamiento ni benchmarks del modelo base.
+La licencia es Apache 2.0, lo que facilita el uso comercial, y el repositorio acumula 8.394 descargas. No obstante, la informacion disponible sobre arquitectura, contexto, entrenamiento y benchmarks es muy limitada: la model card del cuantizador solo describe el proceso de cuantizacion y los ficheros generados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | No disponible (modelo base: meta-models/Muse-Glimmer-1.5-30B) |
 | Parametros totales | 27.854.794.240 (~27,85 B) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, ademas de mmproj-Q8_0 y mmproj-f16 |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, mmproj-Q8_0, mmproj-f16 |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizado); modelo base en safetensors/transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base en la documentacion disponible. Los metadatos indican que el modelo original se distribuye en formato `transformers` y que la version GGUF es una conversion estatica generada por mradermacher (con `quantize_version: 2`, `convert_type: hf`). El recuento de parametros (27.854.794.240) corresponde a los pesos completos del modelo base, no a los ficheros cuantizados individuales.
+No se dispone de informacion sobre la arquitectura del modelo base en la documentacion proporcionada. Los metadatos del Hub indican que el modelo original se distribuye con la libreria transformers y que el cuantizador ha generado pesos GGUF estaticos (quantize_version 2, output_tensor_quantised 1, convert_type hf). El numero de parametros (~27,85 B) sugiere un transformer denso de gran tamano, aunque no se confirma si emplea mezcla de expertos.
 
-La presencia de ficheros `mmproj` (proyeccion multimodal) sugiere que el modelo base acepta entradas de imagen ademas de texto, aunque no se detalla el tipo de codificador visual, los datos de entrenamiento, el numero de tokens procesados ni si se aplicaron tecnicas de RLHF, DPO u otras. Tampoco se documentan innovaciones tecnicas como atencion lineal, decodificacion especulativa o modo de razonamiento.
+La presencia de ficheros mmproj (multi-modal supplement) apunta a que el modelo base incorpora capacidades multimodales, probablemente vision, pero no se especifica el componente visual ni el esquema de entrenamiento. Tampoco hay datos sobre tokens de entrenamiento, composicion del dataset, RLHF/DPO ni innovaciones tecnicas. Toda esta informacion deberia consultarse en la model card del modelo base, no incluida en esta ficha.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles (el repositorio incluye la etiqueta `conversational`).
-- Capacidad multimodal probable: el repositorio incluye ficheros `mmproj` (Q8_0 y f16), lo que indica soporte de entrada de imagenes en el modelo base, aunque no se detallan las tareas concretas.
-- Compatibilidad con endpoints (etiqueta `endpoints_compatible`).
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: limitadas al ingles segun los metadatos.
-- Modo de razonamiento o etiquetas think: no disponible.
+- Generacion de texto y conversacion multi-turno en ingles (tag conversational).
+- Capacidades multimodales inferidas por la presencia de ficheros mmproj, aunque no se detalla si se trata de vision, audio u otra modalidad.
+- Compatibilidad con endpoints (tag endpoints_compatible), lo que sugiere integracion con la Inference API de Hugging Face o servidores compatibles.
+- Uso en llama.cpp y derivados (Ollama, LM Studio, etc.) gracias al formato GGUF.
+- No se documentan capacidades especificas de tool calling, agentes, razonamiento multi-paso, matematicas o generacion de codigo.
+- No se menciona modo de razonamiento ni etiquetas think.
 
 ## Casos de uso
 
-- Inferencia local en estaciones de trabajo: con las cuantizaciones Q4_K_M (17,0 GB) o Q5_K_M (19,9 GB) el modelo puede ejecutarse en una GPU de consumo de 24 GB (por ejemplo, RTX 4090) mediante `llama.cpp`, lo que permite prototipar asistentes conversacionales sin depender de la nube.
-- Asistentes conversacionales en ingles: el modelo esta etiquetado como conversacional y soporta el formato de chat de `llama.cpp`, por lo que es adecuado para chatbots de proposito general en ingles desplegados en local.
-- Procesamiento de imagenes con texto: los ficheros `mmproj` permiten incorporar entrada visual en `llama.cpp` (por ejemplo, descripcion de imagenes o preguntas sobre capturas), siempre que se use la version compatible de `llama.cpp`.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece desde Q2_K (10,8 GB) hasta Q8_0 (29,7 GB), lo que permite a investigadores medir el impacto de la cuantizacion en perplejidad y calidad de salida sobre el mismo modelo base.
-- Despliegue en entornos con VRAM limitada: con Q3_K_M (13,8 GB) o Q4_K_S (16,2 GB) el modelo cabe en GPUs de 16-24 GB, util para laboratorios con hardware modesto.
-- Integracion en pipelines de generacion de texto offline: al ser GGUF y compatible con `llama.cpp`, puede incrustarse en aplicaciones de escritorio o servidores sin GPU dedicada (ejecucion en CPU), aunque con latencias mayores.
-- Base para fine-tuning o destilacion: al estar bajo Apache 2.0, el modelo base puede servir como punto de partida para ajuste en dominios especificos en ingles.
+- Inferencia local en estaciones de trabajo con GPU de consumo: las cuantizaciones Q4_K_M (17,0 GB) y Q4_K_S (16,2 GB) permiten ejecutar el modelo en GPUs de 24 GB como la RTX 4090, manteniendo calidad razonable para tareas conversacionales en ingles.
+- Asistentes conversacionales en ingles: el tag conversational y el soporte en llama.cpp lo hacen adecuado para chatbots locales con fines de prototipado o entornos con requisitos de privacidad.
+- Despliegue en servidores sin GPU de gran memoria: la cuantizacion Q2_K (10,8 GB) o Q3_K_S (12,6 GB) permite ejecucion en CPU o GPUs de 12-16 GB, sacrificando calidad.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece un rango amplio de tipos (desde Q2_K hasta Q8_0) para medir el impacto de la cuantizacion en perplejidad y calidad, util en investigacion sobre compresion de modelos.
+- Aplicaciones multimodales experimentales: los ficheros mmproj permiten probar la modalidad adicional del modelo base en llama.cpp, siempre que el usuario conozca el esquema de uso.
+- Integracion en pipelines de Hugging Face: la compatibilidad con endpoints y transformers facilita el despliegue en la Inference API o en servidores compatibles con la libreria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del cuantizador no incluye metricas de MMLU, HumanEval, GSM8K ni similares, ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin contar KV cache):
+- VRAM estimada para inferencia segun cuantizacion (solo pesos, sin overhead de contexto):
   - Q2_K: ~10,8 GB
   - Q3_K_S: ~12,6 GB
   - Q3_K_M: ~13,8 GB
   - Q3_K_L: ~14,8 GB
+  - IQ4_XS: ~15,4 GB
   - Q4_K_S: ~16,2 GB
   - Q4_K_M: ~17,0 GB
   - Q5_K_S: ~19,4 GB
   - Q5_K_M: ~19,9 GB
   - Q6_K: ~23,0 GB
   - Q8_0: ~29,7 GB
-  - mmproj-Q8_0: ~2,2 GB adicionales (solo si se usa la parte multimodal)
+  - mmproj-Q8_0: ~2,2 GB adicionales
   - mmproj-f16: ~3,9 GB adicionales
-- GPU recomendadas: no disponible en la informacion proporcionada. Por tamano de pesos, las cuantizaciones Q4_K_M y Q5_K_M encajan en GPUs de 24 GB (RTX 4090, A5000); Q8_0 requiere ~30 GB o mas (A100 40 GB, H100, o dos GPUs de 24 GB).
-- Cabe en GPU de consumo: si, en GPUs de 16-24 GB con cuantizaciones Q3-Q5; en GPUs de 8-12 GB solo con cuantizaciones muy agresivas (Q2_K) y contexto corto, con degradacion de calidad.
-- Opciones de despliegue: `llama.cpp` (formato nativo GGUF), Ollama, LM Studio, y servidores compatibles con GGUF. Para el modelo base en transformers: vLLM o TGI (no confirmado en la informacion).
-- Latencia y throughput estimados: no disponible.
+- GPU recomendadas: RTX 4090 (24 GB) para Q4_K_M y Q5; A100 40/80 GB o H100 para Q8_0 y f16; GPUs de 16 GB (RTX 4080, A4000) para Q4_K_S con contexto reducido.
+- Cabe en GPU de consumo: si, en RTX 4090 con Q4_K_M o Q5_K_S; en GPUs de 16 GB con Q4_K_S o IQ4_XS; en GPUs de 12 GB solo con Q3_K_S o Q2_K.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y cualquier runtime compatible con GGUF; el modelo base puede servirse con transformers, vLLM o TGI si se dispone de los pesos originales.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo tiene ~27,85 B de parametros y licencia Apache 2.0, lo que lo situa en la categoria de modelos abiertos de ~30 B; sin embargo, no se pueden establecer comparaciones cuantitativas con alternativas concretas sin datos de benchmarks.
+No se dispone de datos de rendimiento del modelo base ni de sus cuantizaciones, por lo que no es posible establecer una comparativa cuantitativa fiable. A continuacion se indican alternativas de tamano comparable en formato GGUF, sin datos de rendimiento:
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato |
 |---|---|---|---|---|
-| Muse-Glimmer-1.5-30B (GGUF) | ~27,85 B | no disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Alternativas de ~30 B | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B (este) | ~27,85 B | No disponible | Apache 2.0 | GGUF |
+| Alternativas de ~27-32 B en GGUF | No disponible | No disponible | Variable | GGUF |
+
+No disponible comparativa detallada con modelos concretos por ausencia de datos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no se documentan sesgos del modelo base.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; como cualquier modelo generativo de ~28 B, es esperable, pero no hay datos.
-- Limitaciones de contexto o idioma: el modelo solo declara soporte de ingles (`language: en`); no se especifica la longitud de contexto.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificacion y redistribucion con atribucion; no obstante, conviene verificar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B` por si impone condiciones adicionales.
-- Caveats para produccion: la model card es minima y no documenta arquitectura, entrenamiento ni evaluaciones; las cuantizaciones son estaticas (no hay versiones weighted/imatrix publicadas por el autor en el momento de la ficha), lo que puede afectar a la calidad en niveles bajos. Las cuantizaciones Q2_K y Q3_K_M estan marcadas por el autor como de menor calidad. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria.
-- Los ficheros `mmproj` requieren una version de `llama.cpp` con soporte multimodal; su uso sin ella puede fallar o ignorarse.
+- Solo se declara soporte para ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- No hay informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Riesgo de alucinacion no cuantificado; al ser un modelo conversacional de gran tamano, es esperable en tareas factuales sin verificacion.
+- La cuantizacion introduce perdida de calidad, especialmente en Q2_K y Q3_K_S; la model card advierte que Q3_K_M es de "lower quality".
+- El repositorio ocupa 197,5 GB en total; descargar todas las cuantizaciones no es practico para la mayoria de usuarios.
+- La licencia Apache 2.0 permite uso comercial, pero se recomienda revisar la licencia del modelo base (meta-models/Muse-Glimmer-1.5-30B) por si impone condiciones adicionales.
+- No se documentan capacidades de tool calling ni de agentes; no asumir su disponibilidad en produccion.
+- La model card es generica del cuantizador y no describe el comportamiento del modelo; para produccion debe consultarse la documentacion del modelo base.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-GGUF
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Pagina de descargas del autor: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-GGUF
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
-- Empresa del autor: https://www.nethype.de/
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-i1-GGUF
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica de perplejidad por tipo de cuantizacion: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- nethype GmbH: https://www.nethype.de/

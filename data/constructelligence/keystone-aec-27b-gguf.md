@@ -2,73 +2,69 @@
 
 ## Resumen
 
-Keystone AEC 27B es un modelo de lenguaje multimodal de 27.320.697.856 parámetros publicado por constructelligence, construido como una cuantización de 4 bits calibrada sobre texto del sector de la construcción a partir de los pesos originales de Qwen/Qwen3.8-27B. Se distribuye en formato GGUF para llama.cpp y está orientado a tareas de arquitectura, ingeniería y construcción (AEC): lectura de planos, documentos y hojas de cálculo, y resolución de problemas de estimación, planificación, contratos y control de costes mediante la escritura y ejecución de código Python en lugar de responder de memoria.
+Keystone AEC 27B es un modelo de lenguaje y vision de 27.320.697.856 parametros, derivado de Qwen/Qwen3.8-27B mediante una cuantizacion de 4 bits calibrada especificamente con texto del sector de la construccion (527 KB de corpus AEC). Lo desarrolla constructelligence y se distribuye en formato GGUF bajo licencia Apache 2.0, con un proyector de vision F16 separado para leer planos, dibujos y fotos de obra. Su propuesta central es que el modelo no "adivine" respuestas de presupuestos o planificacion: escribe y ejecuta codigo Python sobre ficheros PDF, Excel, IFC y DXF reales.
 
-El modelo se presenta como la variante densa de la familia Keystone, complementaria a Keystone AEC 35B, y se acompaña de un runtime propio compatible con la API de OpenAI, utilidades para ficheros IFC, DXF y Excel, y un servidor MCP para clientes como Claude Desktop o Cursor. Su propuesta diferencial es la privacidad local: con unos 20 GB de memoria de GPU o unificada, los ficheros de proyecto no salen de la máquina.
+Es relevante ahora porque cubre un nicho poco atendido por los modelos generalistas (AEC: arquitectura, ingenieria y construccion) con un enfoque verificable: cada tarea, semilla y transcripcion de evaluacion es publica, y el modelo se ejecuta en local con unos 20 GB de VRAM o memoria unificada, de modo que los ficheros de proyecto no salen de la maquina. Es la variante densa de la familia, complementaria a Keystone AEC 35B.
 
-La relevancia actual radica en que combina visión (proyector multimodal en F16), tool calling, soporte MCP y ejecución de código en un único paquete de pesos abiertos bajo licencia Apache 2.0, con resultados publicados tarea a tarea y transcripciones completas en su página de resultados.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (base Qwen/Qwen3.8-27B) con proyector de visión |
-| Parámetros totales | 27.320.697.856 |
-| Parámetros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantización | IQ4_XS (4 bits, calibrada con imatrix sobre 527 KB de texto de construcción); proyector de visión en F16 |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Transformer denso (derivado de Qwen3.8-27B), con proyector de vision multimodal |
+| Parametros totales | 27.320.697.856 |
+| Parametros activos | no disponible (modelo denso, no MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_XS (4 bits, calibrada con texto de construccion); proyector de vision en F16 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | GGUF (llama.cpp) |
 
+Otros datos del repositorio: tamano total 16,5 GB; fichero de modelo `Keystone-AEC-27B-v0.1-IQ4_XS.gguf` de 15,5 GB y `Keystone-AEC-27B-v0.1-mmproj-F16.gguf` de 0,9 GB; pipeline `image-text-to-text`; 2.505 descargas; creado el 2026-12-17 y actualizado el 2026-12-21.
+
 ## Arquitectura y entrenamiento
 
-El modelo parte de los pesos originales de Qwen/Qwen3.8-27B, un transformer denso de 27.320.697.856 parámetros, y no ha sido reentrenado: la adaptación al dominio AEC se realiza mediante una cuantización de 4 bits calibrada (IQ4_XS) en la que la precisión se asigna usando 527 KB de texto de construcción como conjunto de calibración con imatrix. El repositorio incluye además un proyector de visión en F16 (0,9 GB) que habilita la entrada de imágenes para planos, dibujos y fotos de obra.
+El modelo parte de los pesos originales de Qwen/Qwen3.8-27B y no se ha reentrenado desde cero: la adaptacion al dominio consiste en una cuantizacion de 4 bits (IQ4_XS) con asignacion de precision calibrada mediante 527 KB de texto de construccion, es decir, los pesos mas sensibles al dominio reciben mayor precision. El repositorio incluye el script, el checksum y los detalles de construccion. No se dispone de datos sobre el numero de tokens de preentrenamiento ni sobre si hubo RLHF o DPO, ya que el autor no los publica.
 
-El paquete se completa con un runtime propio: un proxy compatible con la API de OpenAI que reintenta llamadas a herramientas cortadas, repara importaciones y rompe bucles de error; `aec_tools.py`, con utilidades para IFC, DXF y Excel (áreas de dibujo con unidades y comprobador de ediciones); y `keystone_mcp.py`, un servidor MCP restringido a una carpeta elegida por el usuario. El modelo puede ejecutar Python (`run_python`) y enviar una respuesta estructurada, con hasta 12 turnos por tarea. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica destacable no esta en la arquitectura sino en el entorno de ejecucion: un proxy compatible con la API de OpenAI que reintenta llamadas a herramientas cortadas, repara imports y rompe bucles de error; helpers en `aec_tools.py` para IFC, DXF y Excel (areas de dibujo con unidades y comprobador de ediciones); y un servidor MCP (`keystone_mcp.py`) que limita el acceso a una carpeta elegida por el usuario. El modelo dispone de la herramienta `run_python` y puede enviar una respuesta estructurada, con hasta 12 turnos por tarea.
 
 ## Capacidades
 
-- Generación de texto y razonamiento técnico en dominio de construcción, ingeniería y arquitectura.
-- Escritura y ejecución de código Python (`run_python`) para realizar cálculos de estimación y costes en lugar de aproximar.
-- Lectura de documentos PDF (especificaciones, registros de RFI, órdenes de cambio).
-- Auditoría de hojas de cálculo Excel (estimaciones).
-- Control de calidad de modelos BIM en formato IFC.
-- Interpretación de planos en formato DXF.
-- Capacidad de visión mediante proyector F16 para planos, dibujos y fotos de obra (con limitaciones importantes, ver más abajo).
-- Soporte de tool calling y function calling.
-- Integración con agentes mediante servidor MCP para Claude Desktop y Cursor.
-- Razonamiento multi-paso con hasta 12 turnos por tarea en el runtime de referencia.
-- Conversación multi-turno.
-- Soporte exclusivamente en inglés.
+- Generacion de texto y razonamiento tecnico en el dominio de construccion, ingenieria civil, gestion de obra y control de costes.
+- Ejecucion de codigo Python (`run_python`) para hacer aritmetica de presupuestos, cubicaciones y calendarios en lugar de estimar de memoria.
+- Lectura de ficheros PDF (especificaciones, registros de RFI, ordenes de cambio), Excel (auditorias de presupuesto), IFC (control de calidad de modelos BIM) y DXF (planos de planta).
+- Vision: conteo de simbolos, zonas de gruas y otras tareas sobre imagenes; el proyector F16 se entrega aparte.
+- Soporte de tool calling y function calling, integrable en agentes multi-paso.
+- Integracion con clientes MCP como Claude Desktop y Cursor mediante el servidor incluido.
+- Capacidades conversacionales multi-turno.
+- Multilingue: solo ingles declarado en la model card.
 
 ## Casos de uso
 
-- Estimación y presupuestos de obra: el modelo abre hojas de cálculo y PDF de especificaciones, escribe Python para calcular cantidades y costes, y devuelve una estimación estructurada; la ejecución de código evita errores aritméticos en partidas con muchas líneas.
-- Auditoría de estimaciones existentes: con las utilidades de Excel del runtime, revisa libros de presupuesto, detecta partidas incoherentes o importes mal calculados y propone correcciones verificables.
-- Control de calidad de modelos BIM: lee ficheros IFC, comprueba coherencia de elementos y unidades, y responde preguntas sobre el modelo sin necesidad de exportar datos a servicios en la nube.
-- Gestión de planos DXF: extrae información de planos de planta en DXF (áreas, recuentos, comprobaciones de unidades) usando `aec_tools.py`; el autor recomienda explícitamente dar el DXF o el IFC en lugar de una imagen del plano.
-- Gestión de contratos y documentación: procesa registros de RFI, órdenes de cambio y especificaciones en PDF para responder consultas contractuales con trazabilidad al documento.
-- Planificación y programación de obra: razona sobre secuencias de tareas y zonas de grúa a partir de datos estructurados, con soporte de multi-step reasoning en hasta 12 turnos.
-- Asistente local para despachos de ingeniería: al ejecutarse en una sola máquina con unos 20 GB de memoria, permite trabajar con documentación confidencial de proyecto sin enviar ficheros a terceros.
-- Integración en agentes de escritorio: mediante el servidor MCP, Claude Desktop o Cursor pueden leer IFC, DXF, Excel y PDF de una carpeta seleccionada, con el modelo actuando como motor de razonamiento local.
+- Auditoria de presupuestos en Excel: el modelo abre la hoja, ejecuta Python para recalcular partidas y detecta discrepancias entre cantidades y precios unitarios; en la evaluacion del autor resolvio 12 de 12 tareas de este tipo.
+- Control de calidad de modelos BIM (IFC): comprueba coherencia de elementos, unidades y propiedades sobre el fichero IFC antes de la coordinacion entre disciplinas; resolvio 12 de 12 tareas.
+- Revision de planos DXF: extrae y valida areas, capas y elementos de planos de planta con helpers que respetan unidades; resolvio 11 de 12 tareas.
+- Gestion documental de obra: procesa especificaciones tecnicas, registros de RFI y ordenes de cambio en PDF para responder consultas contractuales con trazabilidad; resolvio 11 de 12 tareas.
+- Estimacion y cubicacion asistida: combina lectura de planos y ejecucion de codigo para calcular cantidades de material, evitando errores aritmeticos del modelo.
+- Agente local para despachos de ingenieria: despliegue en una sola maquina con unos 20 GB de memoria, de modo que los ficheros confidenciales de proyecto no salen del equipo.
+- Integracion en IDE y asistentes: a traves del servidor MCP, Claude Desktop o Cursor pueden consultar IFC, DXF, Excel y PDF de una carpeta designada.
+- Inspeccion de imagenes de obra: conteo de simbolos y delimitacion de zonas de grua a partir de fotografias o planos renderizados (tarea donde el modelo rinde de forma desigual).
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en ConstructBench (tareas sintéticas propias, temperatura 0, una ejecución por configuración):
+Resultados publicados por el autor en ConstructBench (temperatura 0, una ejecucion por tarea, hasta 12 turnos, con el runtime de Keystone).
 
-Tareas expertas (84 tareas nuevas, semilla 20261216, con el runtime de Keystone):
+Tareas expertas (84 tareas nuevas, semilla 20261216):
 
 | Modelo | Correctas |
 |---|---|
+| Keystone AEC 27B (esta build) | 84 / 84 (72 + 12 en segunda ejecucion) |
 | Keystone AEC 35B | 80 / 84 |
-| Qwen3.8-27B, fichero estándar | 80 / 84 |
-| Keystone AEC 27B (esta build) | 84 / 84 (72 + 12 en segunda ejecución) |
-| Flywheel construction 35B | 69 / 84 |
+| Qwen3.8-27B estandar | 80 / 84 |
+| Flywheel construccion 35B | 69 / 84 |
 
-Ficheros PDF, Excel, IFC y DXF (48 tareas nuevas, semilla 20261217):
+Ficheros (48 tareas nuevas, semilla 20261217):
 
-| Tipo de fichero | Keystone AEC 27B | Qwen3.8-27B estándar | Keystone AEC 35B |
+| Tipo de fichero | Keystone AEC 27B | Qwen3.8-27B estandar | Keystone AEC 35B |
 |---|---|---|---|
 | PDF | 11 / 12 | 9 / 12 | 12 / 12 |
 | Excel | 12 / 12 | 10 / 12 | 12 / 12 |
@@ -76,52 +72,53 @@ Ficheros PDF, Excel, IFC y DXF (48 tareas nuevas, semilla 20261217):
 | DXF | 11 / 12 | 11 / 12 | 10 / 12 |
 | Total | 46 / 48 | 42 / 48 | 45 / 48 |
 
-Imágenes (42 tareas nuevas, semilla 20261218, medidas sobre el fichero estándar de Qwen3.8-27B con el mismo proyector de visión):
+Imagenes (42 tareas nuevas, semilla 20261218; medidas sobre el fichero estandar de Qwen3.8-27B con el mismo proyector, no sobre esta build calibrada):
 
 | Tarea | Keystone AEC 35B | Qwen3.8-27B |
 |---|---|---|
-| Recuento de símbolos | 1 / 6 | 5 / 6 |
-| Zonas de grúa | 0 / 6 | 4 / 6 |
-| Planos de planta, escaleras, planificación de rutas | 0 / 18 | 0 / 18 |
+| Conteo de simbolos | 1 / 6 | 5 / 6 |
+| Zonas de grua | 0 / 6 | 4 / 6 |
+| Planos de planta, escaleras, planificacion de rutas | 0 / 18 | 0 / 18 |
 | Otras tareas de imagen | 6 / 12 | 6 / 12 |
-| Total imágenes | 7 / 42 | 15 / 42 |
+| Total imagenes | 7 / 42 | 15 / 42 |
 
-Advertencias del propio autor: una sola ejecución por configuración, tareas sintéticas de su propio benchmark, sin validación de terceros; el runtime se ajustó sobre fallos propios de Keystone. Las diferencias frente al fichero estándar (p = 0,22 en ficheros; McNemar p = 0,125 en tareas expertas) no son estadísticamente concluyentes, y esta build es unos 1 GB mayor que el fichero estándar, por lo que la mejora no puede atribuirse solo a la calibración. Las puntuaciones de imagen se midieron sobre el fichero estándar, no sobre esta build calibrada.
+El propio autor advierte de que las diferencias con 84 tareas no son estadisticamente significativas (McNemar p = 0,125 frente al 35B; p = 0,22 frente al fichero estandar en ficheros) y que esta build es unos 1 GB mayor que la estandar, por lo que la mejora no puede atribuirse solo a la calibracion. No se han publicado resultados de MMLU, HumanEval, GSM8K ni benchmarks generalistas.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 20 GB de memoria de GPU o unificada según el autor (fichero IQ4_XS de 15,5 GB más proyector F16 de 0,9 GB, más overhead de contexto y runtime).
-- GPU recomendadas: no se especifican modelos concretos en la información disponible; por tamaño de memoria encajan GPUs de 24 GB o más (por ejemplo, RTX 4090, A100 40 GB, H100) o sistemas con memoria unificada de 24 GB o superior.
-- GPU de consumo: cabe en GPUs consumer de 24 GB (RTX 4090, RTX 3090) en cuantización IQ4_XS; en GPUs de 16 GB no cabe el modelo completo con el proyector.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), runtime propio de Keystone compatible con la API de OpenAI, servidor MCP incluido; no se mencionan vLLM, TGI ni Ollama.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: unos 20 GB de GPU o memoria unificada para el conjunto modelo (15,5 GB) mas proyector de vision (0,9 GB) y margen de contexto.
+- GPU recomendadas: A100 40 GB, H100, L40S o RTX 4090 (24 GB) para ejecucion comoda; en GPUs de 16 GB no cabe la build IQ4_XS completa con vision.
+- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090 (24 GB) y equipos Apple con memoria unificada de 24 GB o mas.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), runtime propio compatible con la API de OpenAI incluido en el repositorio, servidor MCP para Claude Desktop y Cursor. No se mencionan vLLM ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento publicado |
+| Modelo | Parametros | Contexto | ConstructBench expertas | Licencia | Formato |
 |---|---|---|---|---|---|
-| Keystone AEC 27B (esta build) | 27,3 B (denso) | No disponible | Apache 2.0 | GGUF en Hugging Face | 84/84 expertas; 46/48 ficheros |
-| Keystone AEC 35B | No disponible | No disponible | Apache 2.0 | GGUF en Hugging Face | 80/84 expertas; 45/48 ficheros; 7/42 imágenes |
-| Qwen3.8-27B (fichero estándar) | 27,3 B (denso) | No disponible | No disponible en la información | Fichero estándar | 80/84 expertas; 42/48 ficheros; 15/42 imágenes |
-| Flywheel construction 35B | 35 B (según nombre) | No disponible | No disponible | No disponible | 69/84 expertas |
+| Keystone AEC 27B (esta build) | 27,3 B | no disponible | 84 / 84 | Apache 2.0 | GGUF |
+| Keystone AEC 35B | no disponible | no disponible | 80 / 84 | Apache 2.0 | GGUF |
+| Qwen3.8-27B estandar | 27,3 B | no disponible | 80 / 84 | no disponible | safetensors / GGUF |
+| Flywheel construccion 35B | 35 B (aprox.) | no disponible | 69 / 84 | no disponible | no disponible |
+
+En ficheros, esta build (46/48) supera al 35B (45/48) y al Qwen estandar (42/48); en imagenes, el 35B queda muy por detras (7/42 frente a 15/42 del Qwen estandar), aunque esas cifras no corresponden a esta build calibrada.
 
 ## Limitaciones y advertencias
 
-- Solo soporta inglés; no hay datos de rendimiento en castellano ni en otros idiomas.
-- La lectura de planos como imagen es el punto débil: ningún modelo resolvió las 18 tareas de planos de planta, escaleras y planificación de rutas; el autor recomienda usar DXF o IFC en lugar de imágenes.
-- Las puntuaciones de imagen publicadas corresponden al fichero estándar de Qwen3.8-27B, no a esta build calibrada, que no se ha vuelto a evaluar en imágenes.
-- Evaluación con una sola ejecución por configuración sobre tareas sintéticas del propio benchmark del autor, sin validación independiente; las diferencias frente a la base no son estadísticamente significativas.
-- El runtime se ajustó sobre fallos propios del modelo, lo que puede inflar los resultados en tareas parecidas.
-- Riesgo de alucinación en cálculos si el modelo no invoca la ejecución de Python; el diseño mitiga este riesgo, pero depende de que el runtime y el tool calling funcionen correctamente.
-- Licencia Apache 2.0: permite uso comercial, pero conviene verificar las condiciones de la licencia del modelo base Qwen/Qwen3.8-27B, no detalladas en la información disponible.
-- Versión v0.1 preview: la API, los ficheros y el runtime pueden cambiar.
-- No se dispone de información sobre sesgos, longitud de contexto máxima ni latencia en producción.
+- La lectura de planos de planta como imagen es el punto debil: ni el Qwen estandar ni el 35B resolvieron ninguna de las 18 tareas de planos, escaleras y planificacion de rutas.
+- Las mejoras frente al modelo base y frente al 35B no son estadisticamente significativas con el tamano de evaluacion publicado (84 y 48 tareas).
+- La evaluacion de imagenes no se ha repetido sobre esta build calibrada, por lo que su rendimiento visual real es desconocido.
+- Solo soporta ingles; no hay datos de rendimiento en castellano.
+- Es una version v0.1 preview: el autor no garantiza estabilidad de API ni de resultados en produccion.
+- Riesgo de alucinacion en cifras y normativa si el modelo responde sin ejecutar codigo; el diseno mitiga esto con `run_python`, pero depende de que el agente invoque la herramienta.
+- Licencia Apache 2.0 permite uso comercial, pero el modelo base Qwen3.8-27B tiene condiciones propias que conviene verificar antes de redistribuir.
+- El servidor MCP esta limitado a una carpeta designada, pero concede lectura de ficheros: revisar permisos antes de exponerlo a clientes externos.
+- No hay informacion sobre sesgos, contexto maximo efectivo ni comportamiento con ficheros corruptos o muy grandes.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/constructelligence/Keystone-AEC-27B-GGUF
-- Modelo hermano Keystone AEC 35B: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF
-- Página de resultados (alojada con el 35B): https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/blob/main/results/README.md
-- Servidor MCP: https://github.com/constructelligence-lab/keystone-aec-mcp
+- Modelo hermano (35B): https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF
+- Pagina de resultados: https://huggingface.co/constructelligence/Keystone-AEC-35B-GGUF/blob/main/results/README.md
 - Dataset ConstructBench: https://huggingface.co/datasets/constructelligence/ConstructBench
-- Modelo base: Qwen/Qwen3.8-27B (referenciado en los metadatos del repositorio)
+- Servidor MCP: https://github.com/constructelligence-lab/keystone-aec-mcp

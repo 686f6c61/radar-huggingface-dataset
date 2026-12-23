@@ -5,7 +5,7 @@
   "author": "roman220220",
   "url": "https://huggingface.co/roman220220/Nemotron-Labs-Cascade-3-30B-A3B-gptq-mlx-jang-small",
   "created_at": "2026-12-23T01:16:15.000Z",
-  "updated_at": "2026-12-23T01:37:46.000Z",
+  "updated_at": "2026-12-23T06:30:00.000Z",
   "license": "openmdw-1.1",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 0,
+  "downloads_30d": 29,
   "trending_score": 0,
   "parameters": 31577935872,
   "parameters_human": "31.58B",

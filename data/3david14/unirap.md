@@ -2,84 +2,94 @@
 
 ## Resumen
 
-UniRAP es un modelo de segmentación de imagen orientado a robótica y razonamiento de affordances a nivel de parte, desarrollado por el autor 3David14 como un fine-tuning del modelo base PolyU-ChenLab/UniPixel-3B. El modelo se presenta como parte del trabajo "Towards Unified Part-level Physical Affordance Reasoning and Actionable Perception" aceptado en NeurIPS 2026, y su objetivo es predecir máscaras de segmentación, cajas delimitadoras y candidatos de agarre (grasp) a partir de instrucciones en lenguaje natural, lo que lo sitúa en el ámbito del visual grounding aplicado a manipulación robótica.
+UniRAP es un modelo de segmentación de imágenes y vídeo guiada por texto, orientado a robótica y visual grounding, publicado por el usuario 3David14 en Hugging Face. Se construye como un fine-tuning del backbone visión-lenguaje UniPixel-3B (PolyU-ChenLab/UniPixel-3B) al que se añaden cabezas específicas de tarea y un decodificador SAM2, dando lugar a varios submodelos empaquetados en el mismo repositorio.
 
-El repositorio se encuentra en estado de subida en curso ("Upload in progress"), con checkpoints organizados por etapas (por ejemplo, S5_UniRAP_Text_Ref_Grasp_RealVLG_Finetuning y S2_Reason_Aff_Seg), cada uno autocontenido e incluyendo tokenizer, backbone y SAM2. El modelo se distribuye como pesos de investigación que requieren el código del proyecto para su uso, y no se ha publicado información sobre licencia, idiomas soportados ni resultados de benchmarks en la información disponible.
+El modelo resuelve la tarea de segmentar objetos a partir de descripciones en lenguaje natural y, en algunas variantes, de generar además cajas y puntos de agarre (grasps) para manipulación robótica. Su relevancia radica en que unifica segmentación guiada por texto, affordance y grasping en un único paquete de inferencia, con ramas separadas para distintos escenarios (con y sin prompt visual).
 
-La relevancia actual del modelo radica en su enfoque unificado de percepción accionable: combinar segmentación a nivel de parte con razonamiento de affordances físicas y generación de candidatos de agarre, una capacidad poco común en modelos de segmentación convencionales y directamente aplicable a pipelines de robótica.
+El repositorio ocupa 67,7 GB e incluye cinco carpetas de modelo (UniRAP-Seg, UniRAP-Affordance, UniRAP-Visual-Ref, UniRAP-No-Visual-Ref y UniRAP-Unified). No se dispone de datos publicados sobre número de parámetros exactos, licencia ni idiomas soportados.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (fine-tuning de UniPixel-3B con backbone y SAM2; clases de modelo personalizadas) |
-| Parámetros totales | no disponible (modelo base UniPixel-3B sugiere ~3B, no confirmado) |
-| Parámetros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Backbone visión-lenguaje UniPixel-3B + decodificador SAM2 + cabezas de tarea |
+| Parametros totales | no disponible (modelo base UniPixel-3B; tamaño del repo 67,7 GB) |
+| Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | no disponibles |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
 | Licencia | no disponible |
-| Formato de pesos | no disponible (checkpoints por etapas con tokenizer, backbone y SAM2) |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-La información disponible indica que UniRAP es un fine-tuning de PolyU-ChenLab/UniPixel-3B, con checkpoints por etapas que integran tokenizer, backbone y SAM2 en cada carpeta. Las recetas de entrenamiento utilizan distintos subconjuntos de datos de UniPixel, RealVLG y RAGNet, y el dataset declarado es PolyU-ChenLab/UniPixel-SFT-1M. No se especifican el número de tokens de entrenamiento, la composición detallada del dataset ni si se emplearon técnicas de RLHF o DPO.
+UniRAP se organiza en cinco variantes dentro del repositorio, cada una con el backbone visión-lenguaje, SAM2, cabezas de tarea y procesador: UniRAP-Seg (segmentación de imagen y vídeo guiada por texto), UniRAP-Affordance (segmentación y razonamiento de affordance), UniRAP-Visual-Ref (segmentación y grasping con prompt visual), UniRAP-No-Visual-Ref (segmentación y grasping guiados por texto sobre RealVLG) y UniRAP-Unified (modelo experimental S4 con 158 tensores de decodificador de máscara procedentes de S5, sin fine-tuning conjunto).
 
-El modelo se organiza en etapas diferenciadas: S5 RealVLG predice máscaras, cajas y candidatos de agarre a partir de texto, mientras que S2 Reason Aff Seg predice máscaras. Las salidas son resultados de investigación en coordenadas de imagen. No se incluyen muestras de entrenamiento, estados de optimizador ni logs del entrenador en el repositorio. No se dispone de más detalles sobre innovaciones técnicas como decodificación especulativa o atención lineal.
+El entrenamiento parte de UniPixel-3B y emplea los datasets PolyU-ChenLab/UniPixel-SFT-1M, wudongming/RAGNet y 3David14/RealVLG-11B-Clean. La guía de entrenamiento del repositorio cubre la inicialización, la conversión de RAGNet y las ramas de entrenamiento separadas. RealVLG-11B-Clean se usa como dataset de evaluación en esta release. No se dispone de detalles sobre número de tokens de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Capacidades
 
-- Segmentación de imagen a nivel de parte a partir de instrucciones en lenguaje natural (visual grounding).
-- Predicción de máscaras de segmentación (etapa S2 Reason Aff Seg).
-- Predicción de cajas delimitadoras y candidatos de agarre (grasp) a partir de texto (etapa S5 RealVLG).
-- Razonamiento de affordances físicas a nivel de parte.
-- Percepción accionable orientada a robótica y manipulación.
+- Segmentación de imágenes guiada por texto mediante prompts en lenguaje natural.
+- Segmentación de vídeo guiada por texto (variante UniRAP-Seg).
+- Segmentación de affordance y razonamiento asociado (variante UniRAP-Affordance).
+- Segmentación y generación de puntos de agarre (grasps) para robótica.
+- Segmentación y grasping con prompt visual (UniRAP-Visual-Ref) y sin prompt visual (UniRAP-No-Visual-Ref).
+- Salida estructurada con máscaras, cajas delimitadoras y grasps (atributos `masks`, `boxes`, `grasps` en la API de inferencia).
 - Soporte de tool calling / function calling: no disponible.
 - Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles.
-- Capacidades especiales: salidas en coordenadas de imagen; requiere código del proyecto para las clases de modelo personalizadas.
+- Capacidades multilingües: no disponible.
 
 ## Casos de uso
 
-- Manipulación robótica con instrucciones en lenguaje natural: el modelo predice máscaras, cajas y candidatos de agarre a partir de un prompt textual, lo que permite a un brazo robótico localizar y agarrar objetos descritos por el usuario en entornos reales.
-- Segmentación de partes de objetos para planificación de agarre: la segmentación a nivel de parte permite identificar asas, cuellos o superficies agarrables en lugar de la silueta completa del objeto, mejorando la precisión del agarre.
-- Investigación en affordance reasoning: el modelo sirve como base para experimentos académicos sobre razonamiento de affordances físicas y percepción accionable, dado su enfoque unificado y su publicación en NeurIPS 2026.
-- Evaluación de visual grounding en robótica: los checkpoints por etapas (S2, S5) permiten comparar segmentación pura frente a predicción de agarre en el mismo pipeline.
-- Prototipado de pipelines de percepción accionable: con las instrucciones de inferencia local del repositorio (tools/inference_local.py) se puede ejecutar el modelo sobre imágenes de ejemplo para validar la localización de objetos descritos por texto.
-- Generación de candidatos de agarre para simulación: las salidas de grasp candidates en coordenadas de imagen pueden alimentar simuladores robóticos para evaluar la viabilidad física antes de la ejecución real.
+- Manipulación robótica en almacén: dado un prompt como "segmenta la caja azul junto a la estantería", el modelo devuelve máscara, caja y punto de agarre que un brazo robótico puede usar para planificar la pinza. La variante UniRAP-No-Visual-Ref está pensada exactamente para este flujo guiado por texto.
+- Pick-and-place con prompt visual: en un entorno donde ya se ha detectado un objeto de referencia, UniRAP-Visual-Ref permite segmentar y calcular el agarre de un objeto relacionado ("el objeto a la derecha de este"), útil en células de montaje con cámara fija.
+- Segmentación interactiva en vídeo para robótica móvil: UniRAP-Seg permite seguir objetos descritos en texto a lo largo de secuencias de vídeo, aplicable a seguimiento de personas u obstáculos en robots de servicio.
+- Análisis de affordance en automatización: UniRAP-Affordance identifica qué partes de un objeto son manipulables (asa, botón, tirador), lo que sirve para generar planes de interacción en robots domésticos o industriales.
+- Etiquetado automático de datasets de robótica: el modelo puede preanotar máscaras y cajas sobre imágenes de cámaras robóticas a partir de descripciones textuales, acelerando la creación de datasets de grounding para entrenamiento posterior.
+- Evaluación de percepción en pipelines de investigación: el repositorio incluye informes de evaluación y un CSV de puntuaciones que permiten comparar las cinco variantes sobre datasets como RealVLG-11B-Clean, útil para seleccionar la rama adecuada antes de desplegar.
+- Prototipado de interfaces de percepción en simulación: al exponer una API Python sencilla (`UniRAP.from_pretrained` + `predict`), se puede integrar en entornos simulados para validar prompts y umbrales antes de pasar a hardware real.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite a los informes del repositorio de GitHub (reports/README.md y reports/scores.csv), pero no se incluyen cifras en la información proporcionada. La propia model card advierte de que el solapamiento en el espacio de imagen y la precisión anotada de los grasps no establecen rendimiento físico, y que los datos Kinect limpiados difieren del benchmark original del paper.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible (el modelo base es de ~3B parámetros, pero no se confirma el consumo real ni las cuantizaciones soportadas).
-- GPU recomendadas: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita. El repositorio pesa 67,7 GB e incluye cinco variantes con backbone de 3B y SAM2; cada carpeta individual sería sustancialmente menor, pero no se detalla el tamaño por carpeta.
+- GPU recomendadas: no disponible. Por el tamaño del backbone (3B) y la presencia de SAM2, se requeriría al menos una GPU con suficiente VRAM para cargar el backbone y el decodificador; no se especifican modelos concretos.
 - Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: inferencia local mediante el script tools/inference_local.py del repositorio de GitHub; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Opciones de despliegue: el paquete Python `unirap` del repositorio de GitHub, con carga mediante `UniRAP.from_pretrained` y selección de subcarpeta por tarea. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye modelos comparables de la misma categoría (segmentación con razonamiento de affordances y predicción de agarre) ni datos de rendimiento para establecer una comparación.
+No se dispone de datos suficientes en la información proporcionada para establecer una comparativa cuantitativa con modelos alternativos. Como referencia cualitativa, el propio repositorio menciona cinco variantes internas de UniRAP (Seg, Affordance, Visual-Ref, No-Visual-Ref y Unified) que compiten entre sí según la tarea, pero no se ofrecen comparaciones con modelos externos.
+
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| UniRAP | no disponible (base 3B) | no disponible | no disponible | no disponible | Hugging Face (3David14/UniRAP) |
+| Alternativas externas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Estado del repositorio: la model card indica "Upload in progress"; hay que comprobar la pestaña Files para ver qué etapas están completas antes de descargar.
-- Dependencia de código externo: las clases de modelo personalizadas requieren el código del proyecto (repositorio de GitHub) para poder usarse.
-- Salidas de investigación: los resultados son salidas de investigación en coordenadas de imagen; un agarre plausible no garantiza éxito físico.
-- Fiabilidad de la instrucción: en el ejemplo incluido, ambos modelos fallan con la instrucción original de recogida y aciertan con un prompt de segmentación explícito, lo que indica sensibilidad a la formulación del prompt.
-- Licencia no disponible: no se especifica licencia, por lo que el uso comercial no está claramente autorizado.
-- Idiomas no disponibles: no se especifican los idiomas soportados.
+- Licencia no especificada: la model card indica que deben seguirse los términos de los modelos y datasets upstream (UniPixel-3B, UniPixel-SFT-1M, RAGNet, RealVLG-11B-Clean), pero no se declara una licencia propia, lo que supone un riesgo para uso comercial.
 - Sesgos conocidos: no disponible.
-- Riesgo de alucinación: no disponible.
-- Limitaciones de contexto: no disponible.
-- No se incluyen muestras de entrenamiento, estados de optimizador ni logs del entrenador en el repositorio.
+- Riesgo de alucinación: no se documenta; al ser un modelo de segmentación, el riesgo principal es segmentar regiones incorrectas ante prompts ambiguos, aunque no se cuantifica.
+- Limitaciones de contexto o idioma: no disponible; los idiomas soportados no se especifican.
+- Advertencia del autor: el solapamiento en el espacio de imagen y la precisión anotada de los grasps no establecen rendimiento físico real en robots.
+- Los datos Kinect limpiados difieren del benchmark original del paper, por lo que las comparaciones con resultados publicados previos pueden no ser directas.
+- La variante UniRAP-Unified es experimental (S4 con tensores de S5 y sin fine-tuning conjunto), por lo que su fiabilidad puede ser menor que la de las ramas específicas.
+- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validación comunitaria.
+- Tamaño del repositorio de 67,7 GB: requiere espacio en disco considerable y gestión cuidadosa de las subcarpetas por tarea.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/3David14/UniRAP
-- Repositorio de código e instrucciones de instalación: https://github.com/lif314/UniRAP
+- Modelo en Hugging Face: https://huggingface.co/3David14/UniRAP
+- Repositorio de código: https://github.com/lif314/UniRAP
+- Paper: https://arxiv.org/abs/2610.29768
+- Informes de evaluación: https://github.com/lif314/UniRAP/tree/main/reports
+- Resultados de los cinco modelos: https://github.com/lif314/UniRAP/blob/main/reports/README.md
+- CSV de puntuaciones: https://github.com/lif314/UniRAP/blob/main/reports/scores.csv
+- Comprobaciones de datasets: https://github.com/lif314/UniRAP/blob/main/reports/data.md
+- Guía de entrenamiento: https://github.com/lif314/UniRAP/blob/main/TRAINING.md
 - Modelo base: https://huggingface.co/PolyU-ChenLab/UniPixel-3B
-- Dataset: https://huggingface.co/datasets/PolyU-ChenLab/UniPixel-SFT-1M

@@ -2,98 +2,103 @@
 
 ## Resumen
 
-`divinetribe/Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated-4bit-mlx` es una conversion a 4 bits en formato MLX del modelo `huihui-ai/Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated`, un Qwen3-Coder-Next de 80B con arquitectura MoE (3B parametros activos) al que se le destilo razonamiento de Claude Opus 4.6 y que posteriormente fue sometido a un proceso de abliteration (eliminacion de direcciones de rechazo). El autor, divinetribe (Matt Macosko), lo publico para ejecucion local en Apple Silicon a traves de su proyecto Claude Code Local.
+Este repositorio contiene una conversión a MLX en cuantización de 4 bits del modelo `huihui-ai/Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated`, un Qwen3-Coder-Next de 80.000 millones de parámetros con arquitectura MoE (unos 3.000 millones activos) al que se destilaron trazas de razonamiento de Claude Opus 4.6 y que posteriormente fue sometido a un proceso de *abliteration* (eliminación de direcciones de rechazo). El autor del repositorio, divinetribe, publica esta conversión con las etiquetas `deprecated`, `do-not-use` y `cautionary-tale`, y advierte explícitamente de que no debe utilizarse en tareas reales de programación.
 
-El propio autor ha marcado el modelo como **deprecated** y **do-not-use**: lo etiqueta explicitamente como "cautionary tale". Segun su model card, tras benchmarkearlo en junio de 2026 frente a un Qwen3-Coder-30B-A3B-Instruct estandar, el modelo fallo practicamente todas las pruebas, tanto en tareas one-shot como agenticas. El problema fundamental descrito es que un modelo de razonamiento destilado sobre un coder "no puede dejar de razonar lo suficiente para converger": sobre-genera, agota el presupuesto de tokens antes de terminar y, en modo agentico, no llega a invocar herramientas.
-
-Su relevancia actual es, por tanto, negativa: sirve como caso documentado de por que conviene benchmarkear antes de adoptar un modelo por su reputacion o por el nombre. El autor recomienda usar en su lugar un coder estandar como `Qwen3-Coder-30B-A3B-Instruct`.
+La relevancia de esta ficha es negativa: constituye un caso documentado de cómo la combinación de destilación de razonamiento sobre un modelo de código y *abliteration* degrada de forma severa la capacidad de convergencia. En las pruebas publicadas por el propio autor, el modelo falla en tareas de generación de código de un solo disparo y en tareas agénticas, quedando por detrás de un coder convencional mucho más pequeño. El repositorio ocupa 44,9 GB y acumula 441 descargas y 1 *like*.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (Qwen3-Coder-Next), segun la model card |
-| Parametros totales | 80B (segun la model card; no verificado de forma independiente) |
-| Parametros activos | 3B (A3B MoE, segun la model card) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE), según la model card del modelo base Qwen3-Coder-Next |
+| Parametros totales | 80.000 millones (80B) según la model card |
+| Parametros activos | 3.000 millones (A3B) según la model card |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 4-bit (MLX) |
+| Tipos de cuantizacion | 4 bits en formato MLX (conversión del autor) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | MLX (4-bit); tamano del repo 44,9 GB |
+| Licencia | apache-2.0 |
+| Formato de pesos | MLX (4-bit); no se indica si el repo incluye también safetensors sin cuantizar |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un Qwen3-Coder-Next de 80B con arquitectura Mixture-of-Experts y 3B parametros activos por token, segun la model card. Sobre esa base, el autor original (huihui-ai) aplico un proceso de destilacion de razonamiento procedente de Claude Opus 4.6, seguido de abliteration para eliminar direcciones de rechazo. La version publicada por divinetribe es una conversion a 4 bits en formato MLX, pensada para inferencia local en Apple Silicon mediante su servidor MLX nativo compatible con la API de Anthropic.
+El modelo base es un Qwen3-Coder-Next con arquitectura MoE de 80B parámetros totales y 3B activos por token, lo que en teoría permite un coste de inferencia cercano al de un modelo de 3B. Sobre esa base, huihui-ai aplicó una destilación de razonamiento a partir de trazas de Claude Opus 4.6 (el nombre del repositorio indica "Reasoning-Distilled") y después un proceso de *abliteration* para retirar las direcciones de rechazo del espacio de activaciones. divinetribe realizó la conversión a MLX 4-bit para ejecución en Apple Silicon.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF o DPO. La innovacion tecnica destacable es, en realidad, un anti-patron documentado: la combinacion de destilacion de razonamiento sobre un modelo coder produce un comportamiento degenerado en el que el modelo entra en bucles de planificacion y no converge a una respuesta final, agotando el presupuesto de tokens. El autor lo describe como "lo peor de ambos mundos".
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset, el uso de RLHF o DPO, ni sobre innovaciones técnicas concretas (decodificación especulativa, atención lineal, etc.). La única información de entrenamiento disponible es la que aparece en el nombre del modelo: destilación de razonamiento de Opus 4.6 y *abliteration*. El autor señala que la destilación de razonamiento sobre un coder produce "lo peor de ambos mundos": el modelo no logra detener el razonamiento para converger en una respuesta.
 
 ## Capacidades
 
-- Generacion de texto y codigo: teoricamente si, pero en las pruebas del autor no completo tareas basicas de programacion.
-- Razonamiento: el modelo genera bloques de razonamiento extensos (etiquetas think), pero no los cierra a tiempo para producir la respuesta.
-- Tool calling / function calling: en modo agentico el modelo no invoco ninguna herramienta en las pruebas realizadas.
-- Agentes y razonamiento multi-paso: fallo documentado; el modelo narra lo que haria y declara "DONE" sin ejecutar acciones.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales: etiquetas think de razonamiento; abliteration aplicada (sin direcciones de rechazo).
+- Generación de texto y código: formalmente soportada, pero con fallos documentados en tareas de un solo disparo (juegos, calculadora, reloj analógico, parser de expresiones).
+- Razonamiento en modo *thinking*: el modelo emite etiquetas think y monólogos de planificación; en las pruebas del autor, en varias tareas agotó el presupuesto de tokens sin cerrar el bloque de razonamiento ni producir código.
+- Tool calling / function calling: en la tarea agéntica documentada, el modelo llamó a cero herramientas y no escribió ningún archivo, limitándose a declarar "DONE".
+- Agentes y razonamiento multi-paso: no operativo según las pruebas publicadas; el autor lo describe como incapaz de converger.
+- Capacidades multilingües: no disponibles.
+- Capacidades especiales: *abliteration* (eliminación de rechazos) y destilación de razonamiento de Opus 4.6; no se documentan visión, audio ni otras modalidades.
 
 ## Casos de uso
 
-- **Ninguno recomendado en produccion**: el autor marca el modelo como deprecated y do-not-use tras fallar todas las pruebas realizadas.
-- **Estudio de casos de fallo en destilacion de razonamiento**: util como ejemplo documentado de como la destilacion de razonamiento sobre un coder puede degradar la convergencia y el cumplimiento de tareas.
-- **Investigacion sobre abliteration**: puede servir para analizar el efecto de eliminar direcciones de rechazo en modelos MoE de codigo, aunque no hay evaluaciones publicadas al respecto.
-- **Referencia para pipelines de benchmark**: el conjunto de pruebas del autor (Asteroids, Snake, calculadora, reloj analogico, parser de expresiones, tarea agentica) puede reutilizarse como bateria de evaluacion para otros modelos locales.
-- **Pruebas de infraestructura MLX**: la conversion 4-bit en MLX puede emplearse para validar servidores compatibles con la API de Anthropic en Apple Silicon, independientemente de la calidad del modelo.
-- **Analisis de coste de tokens**: util para medir el impacto de modelos de razonamiento en el consumo de tokens y la latencia en tareas de codigo.
+- Documentación de casos de fallo en investigación sobre destilación de razonamiento: el repositorio sirve como ejemplo reproducible de cómo la destilación de trazas de razonamiento sobre un modelo de código puede degradar la convergencia; útil para estudiar el fenómeno, no para producción.
+- Evaluación comparativa de cuantizaciones MLX: permite medir el impacto de la cuantización 4-bit en un MoE de 80B con 3B activos en Apple Silicon, aunque el autor ya documenta que el modelo base destilado es defectuoso.
+- Estudio de *abliteration*: el modelo permite analizar cómo la eliminación de direcciones de rechazo interactúa con la destilación de razonamiento y con la calidad de generación de código.
+- Referencia en guías de selección de modelos locales: el autor lo incluye como "fighter" en el proyecto Claude Code Local y en el leaderboard Agent-12, donde se compara con otros modelos locales en tareas agénticas juzgadas por el sistema de archivos.
+- Pruebas de infraestructura de inferencia MLX: el tamaño del repo (44,9 GB) y el formato MLX lo hacen útil para validar pipelines de carga y servido en Apple Silicon, independientemente de la calidad del modelo.
+- Formación y advertencia comunitaria: el autor lo mantiene publicado explícitamente como "cautionary tale" para que otros desarrolladores no repitan la descarga de 42 GB sin evaluar antes el modelo.
+
+No se recomienda ningún caso de uso en producción: el propio autor indica que "no funciona para tareas reales de programación" y recomienda usar en su lugar `Qwen3-Coder-30B-A3B-Instruct`.
 
 ## Benchmarks y rendimiento
 
-El autor publica una comparativa head-to-head frente a Qwen3-Coder-30B en Apple Silicon con MLX y los mismos prompts:
+El autor publica una comparativa directa contra Qwen3-Coder-30B en la misma máquina (Apple Silicon, MLX) y con los mismos prompts:
 
 | Tarea | Qwen3-Coder-30B | Este modelo (80B reasoning) |
 |---|---|---|
-| Juego Asteroids (HTML one-shot) | Juego funcional | Monologo de planificacion, sin juego |
-| Juego Snake | Correcto en 14 s | Correcto pero 8x mas lento y ~7x mas tokens |
-| Calculadora | Limpio y completo | 56 KB, sin terminar por limite de tokens |
-| Reloj analogico | Funcional | 56 KB, sin terminar por limite de tokens |
-| Parser de expresiones (18 tests ocultos, sin `eval()`) | 16/18 | 0/18, sin codigo, solo bloque think sin cerrar |
-| Tarea agentica (escribir codigo, ejecutar, corregir con herramientas) | Completada | 0 herramientas, 0 ficheros, solo "DONE" |
+| Juego de asteroides (HTML en un solo disparo) | Juego funcional | Monólogo de planificación; no produjo el juego |
+| Juego de la serpiente | Correcto en 14 s | Correcto pero 8 veces más lento y con unas 7 veces más tokens |
+| Calculadora | Limpio y completo | 56 KB y alcanzó el límite de tokens sin terminar |
+| Reloj analógico | Funcional | 56 KB y alcanzó el límite de tokens sin terminar |
+| Parser de expresiones difícil (18 tests ocultos, sin `eval()`) | 16/18 | 0/18; no produjo código, solo un bloque think sin cerrar |
+| Tarea agéntica (escribir código, ejecutarlo, corregir hasta pasar tests, con herramientas) | Completada | Cero llamadas a herramientas, cero archivos escritos, solo "DONE" |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- **VRAM/RAM estimada**: el repo ocupa 44,9 GB en formato MLX 4-bit; en Apple Silicon unificada se necesitarian al menos ~45-50 GB de memoria unificada para cargarlo.
-- **GPU recomendadas**: Apple Silicon con memoria unificada suficiente (Mac Studio o MacBook Pro de gama alta); no esta pensado para CUDA.
-- **Consumer GPU**: no cabe en GPUs consumer tipicas de 24 GB (RTX 4090) en esta cuantizacion de 4 bits, dado el tamano del repo.
-- **Opciones de despliegue**: MLX en Apple Silicon; el autor lo integra en su servidor MLX compatible con la API de Anthropic (Claude Code Local). No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI en esta version.
-- **Latencia y throughput**: el autor reporta que en Snake fue 8x mas lento y consumio ~7x mas tokens que el Qwen3-Coder-30B para el mismo resultado.
+- VRAM estimada: el repositorio ocupa 44,9 GB en cuantización MLX 4-bit; el autor menciona una descarga de 42 GB. En Apple Silicon, la memoria unificada necesaria sería del orden de 45-50 GB para cargar los pesos, más margen para el contexto (estimación no confirmada por el autor).
+- GPU recomendadas: el formato MLX está orientado a Apple Silicon (series M con memoria unificada amplia). No se documentan requisitos para GPU NVIDIA.
+- ¿Cabe en GPU de consumo? En GPUs NVIDIA de consumo (RTX 4090, 24 GB) no cabría en 4-bit sin *offloading*; en Apple Silicon, solo en configuraciones con 64 GB o más de memoria unificada (estimación).
+- Opciones de despliegue: el autor lo integra en Claude Code Local, un servidor MLX nativo con API compatible con Anthropic para Apple Silicon. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el autor reporta que en el juego de la serpiente fue 8 veces más lento y usó unas 7 veces más tokens que Qwen3-Coder-30B para el mismo resultado. No hay cifras absolutas de tokens por segundo.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento en pruebas del autor | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en pruebas del autor | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Este modelo (80B MoE A3B, 4-bit MLX) | 80B totales / 3B activos | no disponible | Fallo generalizado | Apache 2.0 | Hugging Face (deprecated) |
-| Qwen3-Coder-30B-A3B-Instruct | 30B totales / 3B activos | no disponible | Gano todas las pruebas del autor | Apache 2.0 | Hugging Face |
-| Qwen3-Coder-Next (base) | 80B totales / 3B activos | no disponible | no disponible | Apache 2.0 | Hugging Face |
+| Este modelo (Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated 4bit MLX) | 80B totales / 3B activos | no disponible | Falla en 5 de 6 tareas; 0/18 en parser | apache-2.0 | Hugging Face (MLX) |
+| Qwen3-Coder-30B-A3B-Instruct | 30B totales / 3B activos (según nomenclatura) | no disponible | Gana las 6 tareas de la comparativa | no disponible en la información | Recomendado por el autor |
+| Qwen3-Coder-Next (base) | 80B totales / 3B activos | no disponible | No evaluado en la información | no disponible en la información | Base del modelo destilado |
+| Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated (sin cuantizar) | 80B totales / 3B activos | no disponible | No evaluado en la información | apache-2.0 (según este repo) | Hugging Face (repo de huihui-ai) |
+
+La conclusión del autor es que el coder convencional de 30B supera al modelo destilado de 80B en velocidad, finalización y razonamiento difícil.
 
 ## Limitaciones y advertencias
 
-- **Modelo marcado como deprecated y do-not-use** por su propio autor; no debe emplearse en produccion.
-- **Fallo de convergencia**: el modelo sobre-genera razonamiento y agota el presupuesto de tokens antes de completar la respuesta.
-- **Fallo en modo agentico**: no invoca herramientas ni escribe ficheros; declara tareas completadas sin ejecutarlas.
-- **Riesgo de alucinacion elevado**: en las pruebas produjo planes sin codigo y resultados vacios.
-- **Abliteration**: se han eliminado direcciones de rechazo, lo que puede incrementar el riesgo de generar contenido inapropiado o no seguro.
-- **Licencia Apache 2.0**: permite uso comercial segun la licencia, pero el autor desaconseja explicitamente su uso.
-- **Solo MLX**: la cuantizacion 4-bit MLX limita el despliegue a Apple Silicon; no hay versiones GGUF o safetensors publicadas por este autor.
-- **Idiomas y contexto**: no disponibles; no se puede garantizar soporte multilingue ni ventana de contexto concreta.
+- Modelo marcado como `deprecated` y `do-not-use` por su propio autor; no debe emplearse en producción ni en tareas reales de programación.
+- Incapacidad documentada de converger: en tareas de un solo disparo sobre-genera y agota el presupuesto de tokens antes de terminar la respuesta.
+- Falla en modo agéntico: no invoca herramientas, no escribe archivos y declara tareas como completadas sin ejecutarlas.
+- En la prueba de parser de expresiones obtuvo 0/18 frente a 16/18 del coder de 30B.
+- El proceso de *abliteration* elimina las direcciones de rechazo, lo que puede aumentar la probabilidad de contenido no deseado o de respuestas sin salvaguardas; no se documentan evaluaciones de seguridad.
+- La destilación de razonamiento de Opus 4.6 introduce trazas de un modelo propietario; no se detalla la procedencia ni los términos de uso de esos datos.
+- No hay información sobre sesgos, idiomas soportados ni longitud de contexto.
+- La licencia declarada es apache-2.0, pero el modelo base y el proceso de destilación pueden tener condiciones adicionales no reflejadas en este repositorio.
+- El tamaño del repositorio (44,9 GB) implica un coste de descarga y almacenamiento elevado para un modelo que el autor desaconseja.
+- El recuento de parámetros no está verificado en este repositorio; las cifras de 80B y 3B activos provienen de la model card del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/divinetribe/Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated-4bit-mlx
+- Repositorio en Hugging Face: https://huggingface.co/divinetribe/Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated-4bit-mlx
 - Modelo base (huihui-ai): https://huggingface.co/huihui-ai/Huihui-Qwen3-Coder-Next-Opus-4.6-Reasoning-Distilled-abliterated
 - Proyecto Claude Code Local: https://github.com/nicedreamzapp/claude-code-local
+- Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
 - Perfil del autor en GitHub: https://github.com/nicedreamzapp
 - Perfil del autor en Hugging Face: https://huggingface.co/divinetribe
-- Leaderboard Agent-12: https://nicedreamzapp.github.io/agent12/
-- GitHub Sponsors del autor: https://github.com/sponsors/nicedreamzapp
+- Patrocinio del autor: https://github.com/sponsors/nicedreamzapp
 - Software del autor: https://nicedreamzwholesale.com/software/

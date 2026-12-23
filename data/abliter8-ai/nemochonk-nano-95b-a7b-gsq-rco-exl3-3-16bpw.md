@@ -2,103 +2,107 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw es una cuantización EXL3 de precisión mixta (3,1558 bits por peso) del modelo MoE híbrido de Mistral de 95B de parámetros totales y 7B activos, publicada por abliter8-ai sobre el checkpoint base `mrfakename/NemoChonk-Nano-95B-A7B-Preview-HF`. El modelo está pensado para ejecutarse en GPUs NVIDIA de 48 a 96 GiB (RTX 6000 Ada, RTX PRO 6000 Blackwell, L40S, A6000, H100/H200) con un consumo residente de 41,50 GiB en TensorFold CUDA y 38,17 GiB en ExLlamaV3.
+NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw es una cuantizacion EXL3 de precision mixta (3,1558 bits por peso) del modelo MoE hibrido NemoChonk-Nano-95B-A7B de Mistral (95B parametros totales, 7B activos), publicada por abliter8-ai sobre el checkpoint base `mrfakename/NemoChonk-Nano-95B-A7B-Preview-HF`. La cuantizacion combina tecnicas GSQ-RCO y un suelo duro de 2,5 bpw para los expertos frios, con un head de salida a 6 bpw y un modulo Multi-Token Prediction (MTP) BF16 calibrado embebido para decodificacion especulativa.
 
-La receta de cuantización combina GSQ y RCO para asignar anchos de bits heterogéneos por experto: ningún experto enrutado baja de 2,5 bpw, la cabeza de salida se mantiene a 6,0 bpw y el tronco denso entre 5 y 7 bpw, con una precisión media ponderada por lecturas activas de 3,4677 bpw. Además, incorpora un cabezal de predicción multi-token (MTP) calibrado en BF16 (`s125`) que habilita decodificación especulativa, con tasas de generación de 220,0 a 224,2 tokens por segundo.
+El modelo resuelve el problema de ejecutar un MoE de 95B en GPU de 48-96 GiB sin degradar la precision efectiva de los expertos activos: el 67,20% de las lecturas de expertos activos se mantiene entre 3,5 y 4,0 bpw (3,4677 bpw ponderado por lecturas activas), frente a los 3,12 bpw de cuantizaciones uniformes comparables. La model card reporta mejoras de KLD mediana del 20,6% en dominio y del 22,1% en WikiText-2 frente a `turboderp sc_3.12bpw`, y velocidades de 220,0-224,2 tok/s en decodificacion especulativa.
 
-Su relevancia radica en que ofrece un equilibrio medido entre tamaño residente y calidad: frente a la cuantización uniforme de referencia `turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3` (sc_3.12bpw), reduce el KLD mediano un 20,6 % en dominio y un 22,1 % en WikiText-2, y mejora la perplejidad en WikiText-2 (6,7038 frente a 6,7057).
+Es relevante porque demuestra que una cuantizacion por debajo de 3,2 bpw puede superar en perplejidad y KLD a una uniforme de 3,12 bpw, con soporte para modalidad image-text-to-text y despliegue en ExLlamaV3 y TensorFold CUDA.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE híbrida de tipo transformer con predicción multi-token (MTP) integrada |
-| Parametros totales | 95B |
-| Parametros activos | 7B |
+| Arquitectura | MoE hibrido tipo Mistral (transformer + MTP), cuantizacion EXL3 de precision mixta con TensorFold |
+| Parametros totales | 95B (segun la model card) |
+| Parametros activos | 7B (segun la model card; el recuento no esta verificado) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | EXL3 de precisión mixta (3,1558 bpw global; expertos enrutados a partir de 2,5 bpw; cabeza `lm_head` a 6,0 bpw; tronco denso entre 5 y 7 bpw; MTP en BF16) |
-| Idiomas soportados | en, fr, de, zh (la model card declara cuatro idiomas; las etiquetas de Hugging Face incluyen además `ar`) |
-| Licencia | mistral-5-ecosystem-open-weight-license (etiqueta `license: other`) |
-| Formato de pesos | safetensors en formato EXL3, biblioteca `exllamav3` |
+| Tipos de cuantizacion | EXL3 mul1 3,16 bpw (3,1558 bpw); expertos en rango 2,5-4,0 bpw; head 6,0 bpw; MTP BF16 |
+| Idiomas soportados | en, fr, de, zh |
+| Licencia | `mistral-5-ecosystem-open-weight-license` (licencia "other" segun tags) |
+| Formato de pesos | safetensors (exllamav3 / EXL3) |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es un MoE híbrido de Mistral con 95B de parámetros totales y 7B activos por token, lo que implica un enrutado disperso sobre especialistas. La cuantización EXL3 aplicada por abliter8-ai no es uniforme: utiliza GSQ (cuantización con asignación de granularidad) y RCO (reordenación/optimización de canales) para repartir el presupuesto de bits según la importancia de cada componente. Los 4.014 pares de especialistas "fríos" (el 28 % menos activado) se sitúan en un suelo duro de 2,5 bpw, mientras que el 67,20 % de las lecturas activas de expertos caen en el rango de 3,5 a 4,0 bpw, con una precisión media ponderada por lecturas de 3,4677 bpw sobre expertos almacenados a 3,0600 bpw.
+El modelo base es un MoE hibrido de 95B parametros totales y 7B activos con capacidades multimodales image-text-to-text, segun la model card. La cuantizacion aplica un esquema de anchura mixta GSQ-RCO: los expertos enrutados mas frios (4.014 pares, el 28% mas frio) se fijan en un suelo duro de 2,5 bpw (ningun experto por debajo de ese valor), los expertos calientes y templados (67,20% de las lecturas activas) se mantienen en 3,5-4,0 bpw, el tronco denso entre 5 y 7 bpw, y el `lm_head` a 6,0 bpw (0,563 GiB). La precision efectiva media de expertos almacenados es de 3,0600 bpw y la precision ponderada por lecturas activas es de 3,4677 bpw.
 
-Una innovación destacable es la inclusión de un cabezal MTP calibrado en BF16 (`s125`) dentro del propio checkpoint, que permite decodificación especulativa sin un modelo borrador externo. La model card menciona además la etiqueta `dflash2` y `tensorfold` como componentes del stack de ejecución. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo fases de RLHF o DPO en el modelo base.
+El checkpoint embebe un drafter Multi-Token Prediction (MTP) BF16 calibrado `s125` para decodificacion especulativa, lo que reduce el coste por token generado sin modelo auxiliar externo. Los tags mencionan tambien `dflash2`, `gufo` y soporte de AMD ROCm. La model card no detalla el numero de tokens de entrenamiento, la composicion del dataset ni si hubo RLHF o DPO; esos datos no estan disponibles. Si se mencionan dos articulos de arXiv (2604.18556 y 2605.00649) como referencias tecnicas asociadas.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno.
-- Entrada de imagen y texto (`pipeline_tag: image-text-to-text`), con capacidades multimodales según la etiqueta del repositorio.
-- Razonamiento y modo de pensamiento (*thinking*), con tasas de decodificación especulativa medidas de 220,0 tok/s en tareas de razonamiento.
-- Generación de código, con resultados de `pass@1` en Python reportados en la model card (8/10 frente a 7/10 de la cuantización uniforme de referencia).
-- Soporte de *tool calling* y *function calling*, con 224,2 tok/s medidos en escenarios de herramientas.
-- Decodificación especulativa integrada mediante MTP, sin necesidad de modelo borrador separado.
-- Multilingüe en inglés, francés, alemán y chino.
-- Compatibilidad con el runtime ExLlamaV3 y con TensorFold CUDA.
+- Generacion de texto conversacional y razonamiento en cuatro idiomas (ingles, frances, aleman y chino).
+- Capacidades multimodales image-text-to-text segun el `pipeline_tag` declarado.
+- Generacion de codigo: la model card reporta 8/10 en `pass@1` para Python en pruebas comparativas internas.
+- Modo de razonamiento extendido, con velocidades reportadas de 220,0 tok/s en modo thinking.
+- Decodificacion especulativa integrada mediante MTP BF16 embebido.
+- Capacidad de ejecucion en TensorFold CUDA y ExLlamaV3.
+- Soporte de especificacion GPU AMD ROCm por tags.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- **Atención al cliente automatizada**: el modelo gestiona conversaciones multi-turno con 7B de parámetros activos, lo que reduce el coste por token frente a un modelo denso de 95B, y su soporte multilingüe (en, fr, de, zh) permite atender usuarios en cuatro idiomas sin cambiar de checkpoint.
-- **Generación de código en producción**: el soporte de *tool calling* y los 8/10 de `pass@1` en Python lo hacen adecuado para integrarse en pipelines de CI/CD que generan parches, escriben tests o invocan herramientas externas mediante function calling.
-- **Agentes multi-paso**: la decodificación especulativa con MTP integrado (220-224 tok/s) reduce la latencia en bucles de razonamiento de varios pasos, donde cada token adicional penaliza la experiencia del agente.
-- **Asistentes con entrada de imagen**: al declarar `image-text-to-text`, puede usarse en escenarios de análisis de capturas, extracción de información de documentos escaneados o asistentes que combinan texto e imagen.
-- **Despliegue en GPU de gama profesional**: con 38,17 GiB en ExLlamaV3 y 41,50 GiB en TensorFold CUDA, cabe en una L40S, RTX 6000 Ada o A6000 de 48 GiB, lo que permite servir el modelo en infraestructura de una sola GPU sin paralelismo tensorial.
-- **Investigación sobre cuantización de MoE**: el checkpoint sirve como referencia reproducible para estudiar el impacto de la asignación heterogénea de bits por experto, ya que la model card publica métricas de KLD por percentil (P90, P99) y perplejidad comparadas con una cuantización uniforme.
+- Atencion al cliente automatizada: el modelo gestiona conversaciones multi-turno con capacidad multimodal (entrada de imagenes), aprovechando que solo 7B parametros estan activos en cada token para mantener latencias de ~220 tok/s.
+- Generacion de codigo en pipelines de CI/CD: con 8/10 pass@1 en Python reportado, puede integrarse en revision automatica de codigo y generacion de tests donde el coste por inferencia es critico.
+- Analisis de imagenes con razonamiento: para extraccion de informacion de capturas, documentos escaneados o diagramas con respuesta en texto y disertacion en cadena.
+- Asistentes multilingues europeos: soporte nativo de ingles, frances y aleman cubre despliegues hispanoparlantes en ingles y mercados DACH sin modelo adicional.
+- Investigacion de tecnicas de cuantizacion: el checkpoint sirve como referencia reproducible de cuantizacion EXL3 de precision mixta con suelo duro de expertos frios, util para comparar contra uniformes de 3,12 bpw.
+- Despliegue de MoE de 95B en nodos de GPU unica de 48 GiB (L40S, RTX 6000 Ada, A6000): cabe en VRAM con 38,17-41,50 GiB residentes segun runtime, permitiendo servir un modelo de clase 95B sin tensor parallelism.
+- Generacion de codigo y texto con decodificacion especulativa: el MTP embebido acelera el modo thinking y el modo code en un 11-16% frente a la cuantizacion uniforme de 3,12 bpw en la misma GPU.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Este modelo (3.16 bpw) | Referencia uniforme (sc_3.12 bpw) |
-|---|---|---|
-| Perplejidad WikiText-2 | 6,7038 | 6,7057 |
-| KLD mediano en dominio | -20,6 % frente a uniforme 3,12 bpw | linea base |
-| KLD mediano WikiText-2 | -22,1 % frente a uniforme 3,12 bpw | linea base |
-| KLD P90 en dominio | -4,4 % frente a uniforme 3,12 bpw | linea base |
-| KLD WikiText-2 en rango [0,95, 1,00) | -3,9 % frente a uniforme 3,12 bpw | linea base |
-| Python `pass@1` | 8/10 | 7/10 |
-| Velocidad en código | 204,2 tok/s | 184,0 tok/s |
-| Velocidad en razonamiento (*thinking*) | 220,0 tok/s | 189,9 tok/s |
-| Velocidad en herramientas | 224,2 tok/s | no disponible |
-| KLD P99 frente a 3.02 bpw | -30,2 % a -31,1 % | no aplica |
+Datos reportados en la model card (comparacion frente a la cuantizacion uniforme `turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3` sc_3.12bpw):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+| Metrica | 3.16bpw (este modelo) | 3.12bpw uniforme | Mejora |
+|---|---|---|---|
+| WikiText-2 perplexity | 6,7038 | 6,7057 | -0,03% |
+| KLD mediana en dominio | no disponible el valor absoluto | no disponible | -20,6% |
+| KLD mediana WikiText-2 | no disponible el valor absoluto | no disponible | -22,1% |
+| KLD P90 en dominio | no disponible el valor absoluto | no disponible | -4,4% |
+| KLD WikiText-2 [0.95, 1.00) | no disponible el valor absoluto | no disponible | -3,9% |
+| Python pass@1 (10 tareas) | 8/10 | 7/10 | +1 tarea |
+| Velocidad generacion codigo | 204,2 tok/s | 184,0 tok/s | +11,0% |
+| Velocidad modo thinking | 220,0 tok/s | 189,9 tok/s | +15,9% |
+
+Frente a `3.02bpw` del mismo autor, la model card indica una reduccion del KLD P99 tail del 30,2-31,1%. No se han publicado resultados de MMLU, HumanEval ni GSM8K en la informacion disponible.
 
 ## Requisitos de hardware
 
-- **VRAM residente**: 41,50 GiB en TensorFold CUDA y 38,17 GiB en ExLlamaV3.
-- **GPU recomendadas**: RTX 6000 Ada, RTX PRO 6000 Blackwell, L40S, A6000, H100 y H200 (rango de 48 a 96 GiB según la model card).
-- **GPU de consumo**: este checkpoint no está pensado para GPUs de consumo; la model card remite a la variante de 2,18 bpw para RTX 3090, RTX 4090, RTX 5090, RTX 5070 Ti y RTX 5060 Ti de 16 GB.
-- **Opciones de despliegue**: ExLlamaV3 (biblioteca declarada) y TensorFold CUDA. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- **Latencia y throughput**: 220,0 tok/s en razonamiento, 224,2 tok/s en herramientas y 204,2 tok/s en código, medidos con decodificación especulativa en la misma GPU.
+- VRAM residente: 41,50 GiB en TensorFold CUDA, 38,17 GiB en ExLlamaV3 (segun model card).
+- GPU recomendadas: NVIDIA de 48-96 GiB (RTX 6000 Ada, RTX PRO 6000 Blackwell, L40S, A6000, H100 y H200).
+- GPUs de consumo: este checkpoint de 3,16 bpw no esta pensado para 16-32 GiB; el autor remite a la variante de 2,18 bpw para RTX 3090, 4090, 5090, 5070 Ti y 5060 Ti 16 GB.
+- Variante de VRAM reducida: `NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw` con 40,00 GiB residentes.
+- Opciones de despliegue: ExLlamaV3 (libreria nativa), TensorFold CUDA y, por tags, AMD ROCm.
+- Latencia y throughput: 204,2 tok/s en generacion de codigo y 220,0 tok/s en modo thinking en la GPU de referencia; la model card menciona un rango de 220,0-224,2 tok/s en decodificacion especulativa.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Cuantizacion | VRAM residente | Licencia | Notas |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw | 95B totales / 7B activos | no disponible | PPL WikiText-2 6,7038; 220-224 tok/s | mistral-5-ecosystem-open-weight-license | Hugging Face (abliter8-ai) |
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw | 95B totales / 7B activos | no disponible | KLD P99 un 30-31 % peor que 3.16bpw; VRAM 40,00 GiB | mistral-5-ecosystem-open-weight-license | Hugging Face (abliter8-ai) |
-| NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw | 95B totales / 7B activos | no disponible | no disponible | mistral-5-ecosystem-open-weight-license | Hugging Face (abliter8-ai) |
-| turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3 (sc_3.12bpw) | 95B totales / 7B activos | no disponible | PPL WikiText-2 6,7057; 184-190 tok/s | no disponible | Hugging Face (turboderp) |
+| `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw` (este) | 95B / 7B activos | 3,16 bpw mixta, suelo 2,5 bpw | 38,17-41,50 GiB | Mistral 5 Open Weight | Mejor PPL y KLD vs 3.12bpw uniforme |
+| `turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3` | 95B / 7B activos | 3,12 bpw uniforme | 41,00 GiB | misma familia | Referencia directa; peor en PPL, KLD y velocidad |
+| `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw` | 95B / 7B activos | 3,02 bpw mixta, suelo 2,0 bpw | 40,00 GiB | misma familia | Variante de menor VRAM y head 8-bit; peor KLD |
+| `abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw` | 95B / 7B activos | 2,18 bpw mixta | no disponible (destinado a 16-32 GiB) | misma familia | Variante para GPUs de consumo; no se detallan metricas |
 
 ## Limitaciones y advertencias
 
-- **Licencia**: la licencia `mistral-5-ecosystem-open-weight-license` no es una licencia abierta estándar; es necesario revisar `LICENSE.md` antes de cualquier uso comercial.
-- **Alcance de idiomas**: la model card declara en, fr, de y zh; el castellano no figura entre los idiomas soportados, por lo que el rendimiento en español no está garantizado.
-- **Contexto**: no se ha publicado la longitud de contexto del modelo, lo que impide planificar despliegues que dependan de ventanas largas.
-- **Riesgo de alucinación**: no hay datos publicados sobre tasas de alucinación ni evaluaciones de fidelidad; al ser una cuantización de 3,16 bpw, existe degradación respecto al modelo en BF16, cuantificada en los KLD reportados pero no en tareas de generación abierta.
-- **Compatibilidad de runtime**: el checkpoint está en formato EXL3 y requiere ExLlamaV3 o TensorFold; no es directamente cargable en vLLM, llama.cpp u Ollama.
-- **VRAM**: con 38-41,5 GiB residentes, no cabe en GPUs de consumo de 24 GB; la model card remite explícitamente a la variante de 2,18 bpw para ese caso.
-- **Datos de entrenamiento**: no se dispone de información sobre el dataset, el número de tokens ni el proceso de alineación del modelo base.
+- Solo admite inferencia via ExLlamaV3 / TensorFold CUDA (weights EXL3 no son compatibles con llama.cpp, vLLM o TGI).
+- El recuento de parametros (95B totales / 7B activos) no esta verificado, segun la propia ficha de Hugging Face.
+- El suelo duro de 2,5 bpw en expertos frios implica perdida residual de precision en especialistas raros; la model card reporta mejoras frente a 3,02 bpw pero no cuantifica el KLD absoluto.
+- Los benchmarks reportados no incluyen MMLU, HumanEval ni GSM8K, por lo que la calidad general no esta trazada con estandares publicos.
+- La licencia `mistral-5-ecosystem-open-weight-license` impone restricciones de uso comercial no detalladas en el README; hay que revisar `LICENSE.md` antes de produccion.
+- El modelo hereda los sesgos del checkpoint base `NemoChonk-Nano-95B-A7B-Preview-HF` y de su entrenamiento con datos multilingues, que no se documentan.
+- La cobertura de idiomas se limita a en, fr, de y zh; no hay declaracion de soporte para castellano.
+- No hay datos publicados de latencia con batch grande ni de estabilidad bajo contextos largos.
+- El checkpoint es una cuantizacion experimental (prefijo "Preview" en el modelo base) y puede contener artefactos de cuantizacion en dominios out-of-domain.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.16bpw
 - Modelo base: https://huggingface.co/mrfakename/NemoChonk-Nano-95B-A7B-Preview-HF
-- Variante 3.02 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
-- Variante 2.18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw
-- Cuantización uniforme de referencia: https://huggingface.co/turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3
+- Cuantizacion uniforme de referencia: https://huggingface.co/turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3
+- Variante 3,02 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
+- Variante 2,18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw
 - Perfil del autor: https://huggingface.co/abliter8-ai
 - Runtime TensorFold: https://huggingface.co/TensorFold
-- Paper referenciado (arXiv 2604.18556): https://arxiv.org/abs/2604.18556
-- Paper referenciado (arXiv 2605.00649): https://arxiv.org/abs/2605.00649
+- arXiv 2604.18556: https://arxiv.org/abs/2604.18556
+- arXiv 2605.00649: https://arxiv.org/abs/2605.00649

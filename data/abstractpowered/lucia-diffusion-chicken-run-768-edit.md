@@ -2,99 +2,99 @@
 
 ## Resumen
 
-Lucia Diffusion Chicken-Run 768-edit es un modelo de edición de imagen basado en un Diffusion Transformer (DiT) con flujo rectificado (rectified flow), desarrollado por AbstractPowered. Se trata de un fine-tuning del modelo base `lucia-diffusion-chicken-run-768` (711,33 M de parámetros) al que se le añade un módulo de contexto de referencia (`RefContextEditOrgan`) de 6,3 M de parámetros y un controlador de cámara 5D continuo, alcanzando 717,6 M de parámetros totales. El modelo resuelve el problema de la edición localizada de escenas con preservación de identidad y control de cámara en 3D, usando un esquema de doble marco (dual-frame) con RoPE axial 2D que procesa conjuntamente la imagen objetivo y la imagen de referencia.
+Lucia Diffusion Chicken-Run 768-edit es un modelo de edicion de imagen (image-to-image) desarrollado por AbstractPowered, derivado mediante fine-tuning de `AbstractPowered/lucia-diffusion-chicken-run-768`. Implementa una arquitectura de diffusion transformer con rectified flow, Dual-Frame Axial 2D RoPE y un controlador de camara 5D continuo, lo que permite editar escenas manteniendo la identidad del sujeto y realizar orbitas de camara 3D. El checkpoint anade un modulo `RefContextEditOrgan` de 6,3 millones de parametros (+0,89% sobre el modelo base de 711,33 M) entrenado sin LoRA sobre 44.802 pares de edicion relacionales dirigidos.
 
-La relevancia de este checkpoint radica en que demuestra edición relacional dirigida de 4 vías con bloqueo quirúrgico de píxeles en segundo plano (L1 de fondo localizado de 0,0271 en validación) y generalización zero-shot a 768×768 pese a haberse entrenado a 512 px. Es un prototipo publicado "tal cual" (as-is) bajo licencia Apache 2.0, con transparencia explícita sobre sus regresiones conocidas: deriva en generación texto-a-imagen pura cuando no se pasa imagen de referencia, y eliminación incompleta de objetos dominantes en primer plano.
+El modelo resuelve la edicion localizada de escenas: bloqueo quirurgico de pixeles de fondo (L1 de fondo en held-out de 0,0271), re-posicionamiento real de brazos y orbitas de camara con preservacion de identidad, con generalizacion zero-shot a 768x768. Es relevante porque expone un prototipo de investigacion autocontenido con codigo `AutoModel` (`trust_remote_code=True`) y un `anchor_pack` de verificacion, aunque su licencia es no comercial (CC BY-NC-SA 4.0).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Diffusion Transformer (DiT) con flujo rectificado (rectified flow), doble marco (dual-frame) y RoPE axial 2D |
-| Parametros totales | 717.635.097 (717,6 M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; el autor no documenta cuantizaciones) |
-| Idiomas soportados | No disponible (modelo de imagen; no hay datos de idioma) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo de 2,9 GB) |
+| Arquitectura | Diffusion transformer (DiT) con rectified flow, Dual-Frame Axial 2D RoPE y controlador de camara 5D |
+| Parametros totales | 717.635.081 (717,64 M); el modelo base tiene 711,33 M y el modulo de edicion anade 6.305.792 (+0,89%) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de difusion de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible |
+| Licencia | CC BY-NC-SA 4.0 (no comercial; codigo Python asociado bajo Apache-2.0) |
+| Formato de pesos | safetensors (libreria transformers, `custom_code`, `trust_remote_code=True`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `lucia-diffusion-chicken-run-768` v1.1 (711,33 M de parámetros) y le añade un módulo `RefContextEditOrgan` de 6.305.792 parámetros (+0,89 %), junto con un controlador de cámara 5D continuo parametrizado como `[sin(az), cos(az), sin(el), cos(el), dist_factor]` y un esquema de RoPE axial 2D de doble marco (`[h_tgt; h_ref]`) sin latencia. La arquitectura es un Diffusion Transformer con flujo rectificado, orientado a edición de escena image-to-image con conciencia 3D.
+El modelo es un diffusion transformer con formulacion rectified flow que incorpora Dual-Frame Axial 2D RoPE sobre el par `[h_tgt; h_ref]`, un `RefContextEditOrgan` de nacimiento cero y un controlador de camara 5D continuo parametrizado como `[sin(az), cos(az), sin(el), cos(el), dist_factor]`. El fine-tuning se realizo sin LoRA (pesos descongelados) sobre 44.802 pares de edicion relacionales dirigidos de cuatro vias a 512 px con multiples aspect ratios, con 3.500 pasos de entrenamiento solo de edicion.
 
-El fine-tuning se realizó sin LoRA (pesos descongelados) sobre 44.802 pares de edición relacional dirigida de 4 vías, con licencia pura Apache y resolución 512 px multi-aspecto. Los datasets citados son `train-lucia-diffusion-chicken-run-512`, `train-lucia-diffusion-chicken-run-768` y `qwen-image-edit-extractions-prep`. El autor documenta 3.500 pasos de entrenamiento solo de edición sin replay en vivo de texto-a-imagen, lo que explica la deriva observada en T2I puro. No se documenta RLHF ni DPO (es un modelo de difusión, no un LLM).
+Los datos de entrenamiento provienen de los datasets `AbstractPowered/train-lucia-diffusion-chicken-run-512`, `AbstractPowered/train-lucia-diffusion-chicken-run-768` y `AbstractPhil/qwen-image-edit-extractions-prep`. El autor documenta una auditoria de procedencia: el 27,1% de las filas de Stage 768 v1.0 (28.044 de 103.448) procede de `TIGER-Lab/OmniEdit-Filtered-1.2M` (con linaje LAION-5B y OpenImages V6) y de `yangtao9009/Flickr2K`, lo que motivo la reclasificacion de pesos de Apache-2.0 a CC BY-NC-SA 4.0. No se documenta RLHF ni DPO.
 
 ## Capacidades
 
-- Edición de imagen localizada con bloqueo quirúrgico de píxeles en segundo plano (L1 de fondo localizado de 0,0271; mejores filas entre 0,0163 y 0,0188).
-- Edición relacional dirigida de 4 vías sobre pares de imágenes (imagen objetivo + imagen de referencia).
-- Control de cámara 5D continuo: órbitas de cámara en 3D con azimut, elevación y factor de distancia (órbitas de +45°, 90°, 180° y vista de pájaro) preservando identidad del sujeto.
-- Re-posicionamiento 3D de brazos y partes del cuerpo.
-- Generalización zero-shot a 768×768 pese a entrenamiento a 512 px.
-- Ruta de código T2I de un solo marco bit-exacta cuando `x_ref=None`.
-- Corrige artefactos conocidos como manos flotantes extra y fugas de color selectivo (caso "Tri-X red-apple").
-- Carga mediante `AutoModel` de transformers con `trust_remote_code=True`.
-- No se documenta soporte de tool calling, agentes, multi-step reasoning ni capacidades multilingües (es un modelo de imagen).
+- Edicion de imagen dirigida (image-to-image) con bloqueo localizado de pixeles de fondo.
+- Edicion relacional de escenas de cuatro vias (pares dirigidos).
+- Control de camara 5D: orbitas de +45 grados, 90 grados, 180 grados y vista de pajaro con preservacion de identidad del sujeto.
+- Re-posicionamiento 3D de partes del cuerpo (por ejemplo, brazos).
+- Generacion de imagen a partir de texto (T2I) cuando `x_ref=None`, mediante ruta de codigo de cuadro unico bit-exacta.
+- Generalizacion zero-shot a 768x768 en edicion.
+- Inferencia con `AutoModel` y `trust_remote_code=True`, con CFG de doble escala.
+- Eliminacion selectiva de objetos (con limitaciones documentadas).
+- Correccion de artefactos: manos flotantes extra y fugas de color selectivo (Tri-X red-apple).
+- Soporte de tool calling / function calling: no disponible (no es un modelo de lenguaje).
+- Capacidades multilingues: no disponible.
 
 ## Casos de uso
 
-- Edición de producto en comercio electrónico: sustituir el fondo o recolorear un objeto manteniendo el producto intacto, aprovechando el bloqueo de píxeles en segundo plano (L1 de 0,0271) para evitar cambios no deseados en la zona no editada.
-- Rotación de cámara en previsualización 3D de personajes: generar vistas de un personaje desde ángulos de +45°, 90° o 180° mediante el controlador 5D, manteniendo la identidad del sujeto para fichas de producto o assets de videojuego.
-- Corrección de artefactos en pipelines de generación: eliminar manos flotantes extra o fugas de color selectivo en imágenes ya generadas, usando el modelo como paso de post-procesado image-to-image.
-- Edición relacional de escenas en flujos de trabajo creativos: aplicar instrucciones del tipo "mueve el objeto A junto al B" mediante pares de referencia, adecuado para herramientas de edición asistida en estudios de diseño.
-- Re-posicionamiento de poses en animación: re-posicionar brazos o extremidades de un personaje en 3D preservando la identidad, útil para ajustes de keyframes en preproducción.
-- Prototipado de edición a 768×768 sin reentrenamiento: aprovechar la generalización zero-shot a 768 px para generar variantes de mayor resolución en fase de exploración, aceptando las limitaciones documentadas.
-- Investigación en modelos de difusión con control 3D: usar el checkpoint y su `anchor_pack/` (400 anclas estratificadas de edición dual-frame y cámara 5D) como banco de pruebas reproducible para experimentos de edición relacional.
+- Edicion de escenas para produccion de contenido: el modelo permite modificar un objeto o region concreta de una imagen manteniendo el fondo intacto (L1 de fondo de 0,0271 en held-out), adecuado para retoque localizado en pipelines de postproduccion.
+- Orbitas de camara virtuales: con el controlador 5D se pueden generar vistas alternativas de un sujeto (+45 grados, 90 grados, 180 grados, vista de pajaro) sin perder la identidad, util para previsualizacion 3D y storyboards.
+- Re-posicionamiento de personajes: el re-posicionamiento 3D de brazos permite corregir poses en ilustraciones o animaciones existentes sin regenerar la escena completa.
+- Generacion de variaciones relacionales: los pares de edicion dirigidos de cuatro vias sirven para producir conjuntos de imagenes con relaciones espaciales o de atributos controladas, util en investigacion de vision por computador.
+- Eliminacion de artefactos en imagenes generadas: corrige manos flotantes extra y fugas de color selectivo, adecuado como paso de limpieza en cadenas de generacion aumentada.
+- Pipeline de investigacion en edicion de imagen: el codigo `AutoModel` autocontenido y el `anchor_pack` con 400 anclas estratificadas y sondas de calibracion permiten reproducir y evaluar ediciones de forma controlada.
+- Prototipado de edicion zero-shot a 768x768: generaliza a resolucion mayor sin reentrenamiento, util para validar modelos de edicion antes de escalar.
 
 ## Benchmarks y rendimiento
 
-Los únicos datos cuantitativos publicados en la información disponible son métricas internas del autor, no benchmarks estándar (MMLU, HumanEval, GSM8K no aplican a un modelo de imagen):
+| Metrica | Valor | Notas |
+|---|---|---|
+| L1 de fondo localizado (held-out) | 0,0271 | Mejores filas entre 0,0163 y 0,0188 |
+| Generalizacion zero-shot 768x768 | Si | Sonda B8 |
+| Bloqueo de pixeles de fondo | Si | Cura manos extra y fugas de color (B7) |
+| Deriva T2I con `t2i_replay=OFF` | Si | T2I desnudo mas brillante/pastel (B2); artefactos de rejilla rosa en blobs organicos (B1) |
 
-| Metrica | Valor |
-|---|---|
-| L1 de fondo localizado en validación (held-out) | 0,0271 |
-| Mejores filas de L1 de fondo localizado | 0,0163–0,0188 |
-| Pares de edición de entrenamiento | 44.802 |
-| Pasos de entrenamiento solo de edición | 3.500 |
-| Parámetros añadidos sobre el base | 6.305.792 (+0,89 %) |
-| Resolución de entrenamiento | 512 px multi-aspecto |
-| Resolución de generalización zero-shot | 768×768 |
-
-No se han publicado resultados de benchmarks estándar en la información disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 717,6 M de parámetros en bfloat16 el peso ocupa aproximadamente 1,4 GB, más overhead de activaciones y el módulo de edición. El repo completo pesa 2,9 GB.
-- GPU recomendadas: no documentadas por el autor. Por tamaño, el modelo cabe en GPUs consumer de gama media-alta (RTX 3090, RTX 4090) y en GPUs de datacenter (A100, H100) sin problema.
-- Cabe en GPU consumer: sí, previsiblemente en cualquier GPU con 8 GB o más de VRAM en bfloat16, aunque el autor no publica requisitos oficiales.
-- Opciones de despliegue: `AutoModel.from_pretrained(..., trust_remote_code=True)` de transformers con `dtype=torch.bfloat16` en CUDA; el autor proporciona `example_inference.py` y `GETTING_STARTED.md`. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI (no aplican a un DiT de imagen).
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 717,64 M de parametros en bfloat16 el peso ronda 1,4 GB, mas memoria de activaciones para difusion a 512-768 px.
+- GPU recomendadas: no disponible; el ejemplo de carga usa `cuda` con `torch.bfloat16`.
+- Cabe en GPU consumer: probablemente si, dado el tamano de pesos, aunque no se confirma en la documentacion.
+- Opciones de despliegue: `transformers` con `AutoModel` y `trust_remote_code=True`; no se documenta vLLM, llama.cpp, Ollama ni TGI (no aplicables a un modelo de difusion de imagen).
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos similares en la información disponible. El autor referencia únicamente su modelo base `AbstractPowered/lucia-diffusion-chicken-run-768` (711,33 M de parámetros, T2I puro y generación 3D) como alternativa para generación texto-a-imagen sin edición. No se dispone de datos de otros modelos de edición de imagen comparables (parámetros, contexto, rendimiento, licencia) en la información proporcionada.
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Lucia Diffusion Chicken-Run 768-edit | 717,64 M | no disponible | L1 de fondo 0,0271 (held-out) | CC BY-NC-SA 4.0 (no comercial) | Hugging Face, transformers |
+| Lucia Diffusion Chicken-Run 768 (base) | 711,33 M | no disponible | T2I y blobs 3D sin deriva; sin modulo de edicion | no disponible en la informacion | Hugging Face, transformers |
+| Modelos de edicion de imagen comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos de benchmarks ni especificaciones de modelos alternativos en la informacion proporcionada para una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Deriva en T2I puro (`t2i_replay=OFF`): al entrenar 3.500 pasos solo de edición sin replay en vivo, la generación texto-a-imagen a 768 px sin imagen de referencia (`x_ref=None`) deriva hacia tonos más claros y pastel, y los blobs orgánicos 3D (gato, cachorro) adquieren artefactos de rejilla rosa. El autor recomienda usar el modelo base para T2I puro hasta que exista una versión `edit v1` con 25–30 % de replay.
-- Eliminación de objetos dominantes en primer plano: la operación `spatial_remove` solo representó el 1,6 % de los pares brutos en `v0`, por lo que borrar un objeto héroe prominente (por ejemplo, "Remove ONLY the red apple") se queda corto (`dSrc = 0.025–0.036`).
-- Órbitas extremas: las órbitas de 90° o +60° pueden comprimir brevemente proporciones estilizadas de anime o whimsical antes de la esfera de 18 ángulos de la Wave 4.
-- Transferencia de estilo Claymation no anime: sutil antes del paquete de estilo de 24 arquetipos y 9 ejes de la Wave 5.
-- Riesgo de alucinación visual y artefactos: el modelo se publica "as-is" sin garantía de ausencia de artefactos visuales; el autor declara explícitamente que no asume responsabilidad por daños derivados del uso.
-- Licencia Apache 2.0: permite uso comercial, redistribución y fine-tuning, pero el autor descarga toda responsabilidad sobre el usuario, incluidas futuras versiones.
-- Idiomas: no disponible; al ser un modelo de imagen no hay datos de cobertura lingüística para prompts de texto.
-- Requiere `trust_remote_code=True` por tratarse de código personalizado (`custom_code`), lo que implica ejecutar código del autor en el entorno de inferencia.
-- Sin datos de benchmarks estándar ni de cuantizaciones soportadas, lo que dificulta evaluar su rendimiento frente a alternativas.
+- Deriva en T2I desnudo: al entrenar 3.500 pasos solo de edicion sin replay de T2I, la generacion T2I con `x_ref=None` a 768 px deriva hacia tonos mas brillantes y pastel; los blobs organicos (`SceneBlobBridge`) desarrollan artefactos de rejilla rosa. El autor recomienda usar `lucia-diffusion-chicken-run-768` para T2I y blobs hasta que `edit v1` entrene con 25-30% de replay.
+- Eliminacion de objetos dominantes pegajosa: `spatial_remove` fue solo el 1,6% de los pares brutos en `v0`, por lo que borrar un objeto protagonista en primer plano (por ejemplo, "Remove ONLY the red apple") se queda corto (`dSrc = 0,025-0,036`).
+- Proporciones estilizadas en orbitas extremas: el autor menciona limitaciones en proporciones estilizadas bajo orbitas extremas (texto truncado en la model card).
+- Restricciones de licencia: pesos y manifiestos de entrenamiento bajo CC BY-NC-SA 4.0, solo uso no comercial, investigacion y personal; el codigo Python asociado es Apache-2.0.
+- Procedencia de datos: el 27,1% de las filas de Stage 768 v1.0 tiene linaje LAION-5B, OpenImages V6 y Flickr2K, con posibles implicaciones de derechos de autor.
+- Modelo prototipo: se entrega "as-is" con transparencia sobre regresiones conocidas; no apto para produccion sin validacion previa.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinacion: no aplica directamente (modelo de imagen), pero no se documenta evaluacion de fidelidad fuera de las metricas de fondo.
+- Limitaciones de idioma: no disponible (no es un modelo de lenguaje).
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-768-edit
-- Modelo base (T2I + 3D): https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-768
-- Dataset de entrenamiento 512: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-512
-- Dataset de entrenamiento 768: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-768
-- Dataset de extracciones de edición: https://huggingface.co/datasets/AbstractPhil/qwen-image-edit-extractions-prep
-- Documentación de inicio: `GETTING_STARTED.md` (en el repositorio del modelo)
-- Documentación de entrenamiento: `TRAINING.md` (en el repositorio del modelo)
-- Script de ejemplo: `example_inference.py` (en el repositorio del modelo)
-- Anchor pack: `anchor_pack/` (en el repositorio del modelo)
+- Modelo base: https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-768
+- Dataset 512: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-512
+- Dataset 768: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-768
+- Dataset de extracciones: https://huggingface.co/datasets/AbstractPhil/qwen-image-edit-extractions-prep
+- Paper citado (OmniEdit): https://arxiv.org/html/2411.07199v2

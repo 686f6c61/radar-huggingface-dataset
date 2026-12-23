@@ -2,50 +2,51 @@
 
 ## Resumen
 
-OphthUS-GPT-Qwen es un modelo multimodal de tipo image-text-to-text especializado en ecografía oftálmica (ultrasonido ocular) y en la generación automática de informes clínicos. Lo desarrolla el usuario leonChen y se distribuye a través de Hugging Face con acceso restringido (gated) y licencia academic-research-only, lo que limita su uso a investigación académica. El modelo está construido sobre la base de Qwen3.5, según indica la model card, y se publica en formato safetensors con un tamaño de repositorio de 9,8 GB.
+OphthUS-GPT-Qwen es un modelo multimodal de tipo imagen-texto a texto, desarrollado por el usuario leonChen y publicado en Hugging Face, especializado en oftalmología y ecografía ocular. Su propósito es la generación automática de informes clínicos a partir de imágenes de ultrasonido oftálmico, una tarea que tradicionalmente requiere interpretación experta y que este modelo busca automatizar o asistir.
 
-El modelo resuelve un problema concreto del ámbito clínico: transformar imágenes de ecografía oftálmica en texto descriptivo o informes estructurados, una tarea que tradicionalmente requiere interpretación de un especialista. Al soportar inglés y chino, cubre los dos idiomas de publicación clínica e investigación más relevantes en este dominio. Su relevancia actual radica en la creciente demanda de asistentes de diagnóstico multimodal en especialidades con alta carga de imagen, como la oftalmología, donde la ecografía se usa para evaluar retina, vítreo, nervio óptico y órbita.
+El modelo está construido sobre la familia Qwen (etiquetado como qwen3.5 en los metadatos) y se distribuye en formato safetensors con un tamaño de repositorio de 58,0 GB, lo que sugiere un modelo de gran escala, probablemente en el rango de decenas de miles de millones de parámetros. Soporta inglés y chino, y su acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face.
 
-No obstante, la información pública disponible es muy escasa: el repositorio no registra descargas ni likes, no se han publicado benchmarks en la información proporcionada y la licencia restringe el uso comercial, por lo que debe evaluarse como un modelo de investigación más que como un componente listo para producción.
+Su relevancia radica en que combina capacidades multimodales con conocimiento médico especializado en un dominio concreto y de alta demanda clínica, aunque su licencia restringida a investigación académica limita su uso en producción comercial.
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | Multimodal image-text-to-text basada en Qwen3.5 (detalles internos no disponibles) |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) y chino (zh) |
-| Licencia | academic-research-only |
+| Arquitectura | No disponible (etiquetado como qwen3.5, multimodal imagen-texto a texto) |
+| Parámetros totales | No disponible (tamaño de repo de 58,0 GB en safetensors) |
+| Parámetros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantización | No disponible |
+| Idiomas soportados | Inglés (en) y chino (zh) |
+| Licencia | Academic research only (licencia "other", restringida a investigación académica) |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo se presenta como un sistema multimodal image-text-to-text derivado de Qwen3.5, orientado a la generación de informes clínicos a partir de ecografías oftálmicas. La información proporcionada no detalla el número de parámetros, la composición del dataset de entrenamiento, el número de tokens utilizados ni si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se especifica si la arquitectura interna es un transformer denso, un modelo de mezcla de expertos (MoE) o una variante híbrida, ni si incorpora mecanismos de atención lineal o decodificación especulativa.
+No se dispone de información detallada sobre la arquitectura interna del modelo en la información proporcionada. Los metadatos indican que se basa en la familia Qwen (qwen3.5) y que tiene una arquitectura multimodal de tipo imagen-texto a texto, orientada a la generación de informes a partir de imágenes de ecografía oftálmica. El tamaño del repositorio (58,0 GB) es consistente con un modelo de gran escala, pero no se especifica el número exacto de parámetros ni si emplea mezcla de expertos (MoE).
 
-La única referencia arquitectónica explícita es la etiqueta "qwen3.5" y la modalidad image-text-to-text, lo que sugiere un codificador de visión acoplado a un modelo de lenguaje Qwen3.5, pero no hay documentación pública que confirme el diseño exacto, el preentrenamiento visual ni el proceso de ajuste fino específico para el dominio oftálmico. El tamaño del repositorio (9,8 GB) es coherente con un modelo de varios miles de millones de parámetros en safetensors, pero no permite inferir el número exacto de parámetros.
+Tampoco hay datos disponibles sobre el número de tokens de entrenamiento, la composición del dataset, ni si se aplicaron técnicas de ajuste como RLHF o DPO. Dado el dominio especializado (oftalmología y ultrasonido ocular) y la tarea de generación de informes, es razonable inferir que el modelo fue ajustado con datos clínicos anotados, pero esta información no está confirmada en la documentación disponible.
 
 ## Capacidades
 
-- Generación de texto descriptivo e informes clínicos a partir de imágenes de ecografía oftálmica.
-- Comprensión de imagen y texto de forma conjunta (pipeline image-text-to-text).
+- Generación de informes clínicos a partir de imágenes de ecografía oftálmica (pipeline image-text-to-text).
+- Procesamiento multimodal de imagen y texto, con entrada de imágenes de ultrasonido ocular.
 - Soporte multilingüe limitado a inglés y chino.
-- Especialización de dominio en oftalmología y ultrasonido ocular.
-- Generación de informes estructurados orientados a documentación clínica.
-- No se ha documentado soporte de tool calling, function calling, agentes, razonamiento multi-paso ni modo de razonamiento extendido.
-- No se ha documentado soporte de audio ni de otras modalidades distintas de imagen y texto.
+- Capacidades generales heredadas del modelo base Qwen (generación de texto, razonamiento), aunque no se detallan en la información disponible.
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo de razonamiento (etiquetas think): no disponible en la información proporcionada.
+- Capacidades de visión general más allá del dominio oftálmico: no disponible.
 
 ## Casos de uso
 
-- Generación automática de informes de ecografía oftálmica: el modelo recibe una imagen de ultrasonido ocular y produce un texto descriptivo que puede servir como borrador de informe para revisión del especialista, reduciendo el tiempo de documentación.
-- Asistencia en cribado de patologías oculares: en un flujo de investigación, el modelo puede priorizar imágenes con hallazgos anómalos para que el clínico las revise antes, dado que el dominio oftálmico está codificado en su ajuste.
-- Docencia y formación médica: permite generar descripciones de casos de ecografía ocular para material didáctico en inglés y chino, aprovechando el bilingüismo del modelo.
-- Investigación en visión por computador médica: sirve como línea base multimodal para experimentos de image-text-to-text en oftalmología, comparando su salida con anotaciones de expertos.
-- Anonimización y estructuración de historiales: a partir de imágenes y texto asociado, el modelo puede ayudar a convertir notas clínicas dispersas en informes estructurados dentro de un pipeline de investigación.
-- Soporte a sistemas de triaje en entornos con escasez de especialistas: en países con recursos limitados, un borrador automático de informe en chino o inglés puede acelerar la derivación de casos de ecografía ocular.
-- Integración en plataformas de revisión clínica: como componente de un sistema mayor que recibe imágenes DICOM convertidas y devuelve texto para revisión humana, siempre bajo supervisión y con fines de investigación.
+- Generación automática de informes de ecografía ocular: el modelo recibe una imagen de ultrasonido oftálmico y produce un informe textual estructurado, reduciendo el tiempo de redacción del especialista y estandarizando el formato de los informes.
+- Asistencia en diagnóstico preliminar en oftalmología: como herramienta de apoyo para radiólogos y oftalmólogos, el modelo puede generar descripciones iniciales de hallazgos que el profesional revisa y valida antes de emitir un diagnóstico definitivo.
+- Triaje de estudios de imagen ocular: en entornos con alto volumen de ecografías, el modelo puede priorizar casos según la descripción generada, ayudando a identificar estudios que requieren revisión urgente.
+- Formación y docencia médica: el modelo puede utilizarse para generar descripciones explicativas de imágenes de ultrasonido ocular con fines educativos, ayudando a estudiantes a comprender la interpretación de hallazgos.
+- Investigación en procesamiento de imagen médica: como base para experimentos de investigación académica sobre generación de informes médicos multimodales y evaluación de modelos en dominios especializados.
+- Estandarización de informes en ensayos clínicos: en estudios de investigación que requieren descripciones homogéneas de imágenes oculares, el modelo puede generar informes consistentes según criterios predefinidos.
+- Procesamiento de documentación clínica bilingüe: gracias a su soporte de inglés y chino, puede emplearse en entornos clínicos o de investigación que requieran informes en ambos idiomas.
 
 ## Benchmarks y rendimiento
 
@@ -53,33 +54,32 @@ No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repositorio ocupa 9,8 GB en safetensors, lo que sugiere que la inferencia en precisión completa o media precisión requiere una GPU con al menos 16-24 GB de VRAM, aunque no hay confirmación oficial.
-- GPU recomendadas: no disponible; por el tamaño del repositorio, cabría esperar GPU de gama alta como A100, H100 o RTX 4090, pero no está documentado.
-- Compatibilidad con GPU de consumo: no confirmada; el tamaño del repositorio sugiere que una RTX 4090 (24 GB) podría ser el mínimo razonable, pero no hay datos oficiales.
-- Opciones de despliegue: no disponible; no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI. Al ser un modelo multimodal en safetensors, probablemente requiera frameworks de inferencia multimodal, pero no está confirmado.
+- VRAM estimada para inferencia: no disponible de forma explícita. Con un repositorio de 58,0 GB en safetensors, la inferencia en precisión completa requeriría al menos ~60-70 GB de VRAM, lo que implica GPUs de gama alta como A100 80GB o H100.
+- GPU recomendadas: A100 80GB, H100 80GB para inferencia en precisión completa; GPUs con menos VRAM requerirían cuantización, cuyos formatos no están documentados.
+- ¿Cabe en GPU de consumo? No en precisión completa. Con cuantización agresiva (no documentada) podría ser posible en GPUs de 24 GB como la RTX 4090, pero no hay datos confirmados.
+- Opciones de despliegue: no disponible en la información proporcionada (no se mencionan vLLM, llama.cpp, Ollama ni TGI).
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Modalidad | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| OphthUS-GPT-Qwen | no disponible | no disponible | image-text-to-text (ecografía oftálmica) | academic-research-only | Hugging Face, acceso restringido |
-| Qwen3.5 (base) | no disponible | no disponible | texto/multimodal general | no disponible | no disponible |
-| Alternativas médicas multimodales | no disponible | no disponible | no disponible | no disponible | no disponible |
+No se dispone de información sobre modelos comparables en la documentación proporcionada. El modelo pertenece a la categoría de modelos multimédicos médicos especializados en oftalmología, pero no se han identificado alternativas concretas en la información disponible para establecer una comparativa rigurosa.
 
-No se dispone de información suficiente para establecer una comparativa cuantitativa con alternativas de la misma categoría. El modelo es de nicho (ecografía oftálmica) y no se han encontrado en la información proporcionada modelos comparables con datos de parámetros, contexto o rendimiento.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OphthUS-GPT-Qwen | No disponible | No disponible | Academic research only | Gated en Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Licencia academic-research-only: no permite uso comercial; cualquier despliegue en producción o en entornos clínicos remunerados queda fuera de los términos.
-- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de descargar los pesos, lo que añade fricción a la evaluación y reproducibilidad.
-- Riesgo de alucinación: como modelo generativo de texto, puede producir descripciones clínicas plausibles pero incorrectas; no debe usarse como diagnóstico autónomo.
-- Dominio muy específico: su utilidad fuera de la ecografía oftálmica no está documentada y probablemente sea limitada.
-- Idiomas limitados a inglés y chino; no hay soporte documentado de español ni de otras lenguas.
-- Ausencia de benchmarks públicos: no hay evidencia cuantitativa de precisión clínica ni de rendimiento comparado.
-- Sin documentación de arquitectura, entrenamiento ni datos: dificulta la auditoría técnica y la reproducibilidad.
-- Repositorio con 0 descargas y 0 likes: no hay comunidad ni validación externa que respalde su fiabilidad.
-- Caveat para producción: la combinación de licencia restrictiva, acceso gated y falta de benchmarks lo hace inadecuado para uso clínico real sin validación exhaustiva adicional.
+- Licencia restringida exclusivamente a investigación académica: no está permitido el uso comercial sin autorización expresa, lo que limita su despliegue en entornos clínicos productivos.
+- Acceso restringido (gated): requiere aceptar condiciones en Hugging Face antes de poder descargar el modelo.
+- Dominio muy especializado (oftalmología y ecografía ocular): su rendimiento fuera de este dominio no está documentado y probablemente sea limitado.
+- Idiomas limitados a inglés y chino: no hay soporte documentado para español ni otros idiomas.
+- Riesgo de alucinación en generación de informes médicos: como todo modelo generativo, puede producir descripciones inexactas o inventadas, lo que es especialmente crítico en un contexto clínico. Requiere supervisión profesional obligatoria.
+- Sesgos conocidos: no disponible en la información proporcionada.
+- Limitaciones de contexto: no disponible.
+- Caveat para producción: la combinación de licencia académica, acceso restringido y ausencia de benchmarks publicados hace que el modelo no sea apto para uso clínico real sin validación exhaustiva y autorización legal.
+- No se documentan medidas de seguridad clínica ni validación regulatoria (marcado CE, FDA, etc.).
 
 ## Enlaces
 

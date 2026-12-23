@@ -5,7 +5,7 @@
   "author": "zoeyzhi",
   "url": "https://huggingface.co/zoeyzhi/DeepSeek-V4.1-Flash-1214-fp16-experts-int2-sym-engram-int4-sym-rescale16-hipep",
   "created_at": "2026-12-17T02:42:24.000Z",
-  "updated_at": "2026-12-17T03:00:58.000Z",
+  "updated_at": "2026-12-23T09:33:40.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": null,
@@ -22,7 +22,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 21,
+  "downloads_30d": 27,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

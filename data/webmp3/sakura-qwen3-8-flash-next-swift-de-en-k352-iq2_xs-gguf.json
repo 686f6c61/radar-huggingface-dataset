@@ -5,7 +5,7 @@
   "author": "webmp3",
   "url": "https://huggingface.co/webmp3/Sakura-Qwen3.8-Flash-Next-Swift-DE-EN-K352-IQ2_XS-GGUF",
   "created_at": "2026-09-30T21:24:57.000Z",
-  "updated_at": "2026-10-08T12:26:09.000Z",
+  "updated_at": "2026-12-22T22:12:49.000Z",
   "license": "swift-open-license-v1.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -36,7 +36,7 @@
     "conversational"
   ],
   "likes": 5,
-  "downloads_30d": 533,
+  "downloads_30d": 791,
   "trending_score": 0,
   "parameters": 139175502720,
   "parameters_human": "139.18B",
@@ -58,9 +58,9 @@
   "benchmarks": [],
   "sources": [
     {
-      "title": "Best Mobile App Development Courses & Certificates [2026] | Coursera",
-      "url": "https://www.coursera.org/courses?query=mobile+app+development&msockid=238021d4cebb642019d539c3cfde65ea",
-      "snippet": "Mobile app development courses can help you learn programming languages like Java and Swift, user interface design principles, …"
+      "title": "Internet Speed Test — Check Download, Upload & Ping | speed-test…",
+      "url": "https://www.speed-test.com/",
+      "snippet": "Free internet speed test. Measure your download and upload speed, ping, jitter and bufferbloat in seconds — no app, no Flash, right …"
     }
   ]
 }

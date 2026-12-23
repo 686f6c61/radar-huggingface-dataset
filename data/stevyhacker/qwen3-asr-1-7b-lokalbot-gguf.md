@@ -2,105 +2,111 @@
 
 ## Resumen
 
-Qwen3-ASR-1.7B-LokalBot-GGUF es una cuantización Q8_0 en formato GGUF del modelo de reconocimiento automático del habla Qwen/Qwen3-ASR-1.7B, ajustada por Stevan Bogosavljević para el proyecto LokalBot. El objetivo es la transcripción de reuniones y el dictado por voz en dispositivo (on-device) mediante `llama.cpp` y `llama-server`, con especial énfasis en las lenguas eslavas del sur (serbio, croata y bosnio) y en el cambio de código (code-switching) entre idiomas.
+Qwen3-ASR-1.7B-LokalBot-GGUF es un ajuste fino en formato GGUF (cuantización Q8_0) del modelo de reconocimiento automático del habla Qwen3-ASR-1.7B de Qwen, desarrollado por Stevan Bogosavljević para su proyecto LokalBot. Su objetivo es la transcripción de reuniones en local y el dictado por voz mediante llama.cpp (llama-server), con especial énfasis en las siete lenguas eslavas del sur (serbio, croata, bosnio, montenegrino, esloveno, búlgaro y macedonio) y en el cambio de código entre idiomas.
 
-El modelo se distribuye como par de ficheros: un decodificador GGUF Q8_0 de 2,165 GB y un `mmproj` (codificador de audio y proyector) Q8_0 de 355,7 MB, con un total combinado de descarga de 2,52 GB. La versión recomendada (v3) aplica LoRA sobre el decodificador (r=32) y sobre las cuatro capas superiores del `audio_tower` más el proyector (r=16), con una tasa de aprendizaje acústica diferencial de 0,4× y un factor de escala de 1,15.
-
-Su relevancia actual radica en que ofrece una alternativa abierta (licencia Apache 2.0) y ejecutable en hardware de consumo para transcripción multilingüe con buen comportamiento en silencios, ruido ambiente y vocabulario personalizado, aspectos críticos en dictado real y en reuniones con micrófono lejano.
+La versión v5 amplía la cobertura a las siete lenguas eslavas del sur y reduce el WER agregado en ese conjunto de 54,72 % (v3) a 15,84 %, manteniendo la precisión en inglés de reuniones, el prompting de vocabulario personalizado y la abstención ante silencio. Se distribuye como par de ficheros GGUF (decodificador ASR y proyector multimodal con audio_tower), ambos en Q8_0, con licencia Apache-2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo ASR multimodal (decodificador tipo transformer + `audio_tower` y proyector `mmproj`), ajustado con LoRA |
-| Parametros totales | No disponible de forma verificada (el identificador indica 1.7B; el recuento de parámetros no está verificado) |
+| Arquitectura | Modelo ASR multimodal basado en Qwen3-ASR (torre de audio + proyector + decodificador transformer); no disponible el detalle arquitectónico completo |
+| Parametros totales | 1,7 B (según el nombre del modelo base; recuento sin verificar) |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
 | Tipos de cuantizacion | Q8_0 (única cuantización publicada) |
-| Idiomas soportados | en, sr, hr, bs, de, fr, es, ru, ja, zh |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (decodificador + `mmproj`) |
+| Idiomas soportados | en, sr, hr, bs, cnr (montenegrino), sl, bg, mk, de, fr, es, ru, ja, zh |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (decodificador + mmproj) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3-ASR-1.7B y se ajusta mediante LoRA en dos componentes: el decodificador (r=32) y las cuatro capas superiores del `audio_tower` junto con el proyector (r=16), con una tasa de aprendizaje acústica diferencial de 0,4× y un factor de escala de 1,15 en la versión v3. La versión v2 solo ajusta el decodificador y es compatible con el `mmproj` original sin modificar.
+El modelo parte de Qwen/Qwen3-ASR-1.7B, un modelo de reconocimiento del habla con torre de audio, proyector multimodal y decodificador de lenguaje. El ajuste fino de LokalBot v5 adapta las 12 capas superiores de la torre de audio (`audio_tower`) y el proyector, además del decodificador, por lo que el fichero `mmproj` debe emparejarse siempre con el decodificador v5. La versión v3 adaptaba solo las 4 capas superiores de la torre de audio; la v2 era un LoRA solo de decodificador que se emparejaba con el `mmproj` original.
 
-El entrenamiento se realizó exclusivamente con corpus de voz públicos con licencias CC0 y CC-BY-4.0: `google/fleurs` (train), `classla/ParlaSpeech-RS` (train, CC-BY-4.0), `facebook/voxpopuli` en hr/en (train, CC0), `edinburghcstr/ami` en ihm/sdm (train, CC-BY-4.0), además de datos sintéticos libres de licencia de ruido, reverberación, silencio y cambio de código. No se emplearon corpus CC-BY-SA, no comerciales ni grabaciones privadas de usuarios, y los conjuntos de entrenamiento son estrictamente disjuntos de los de desarrollo, holdout y AMI-400. No se documenta el número de tokens de entrenamiento ni si hubo RLHF o DPO.
+El entrenamiento se realizó con procedencia de datos Apache-2.0, CC0 y CC-BY, según declara el autor. La evaluación se hizo sobre un conjunto de 5.924 clips (17,42 h) más pruebas específicas de dictado, con intervalos de confianza bootstrap emparejados. No se detallan en la información disponible el número de tokens de entrenamiento, la composición exacta del dataset ni si se emplearon técnicas de RLHF o DPO.
 
 ## Capacidades
 
-- Reconocimiento automático del habla (ASR) multilingüe en diez idiomas: inglés, serbio, croata, bosnio, alemán, francés, español, ruso, japonés y chino.
-- Cambio de código (code-switching) entre idiomas, con evaluación específica en pares sr+en y en+de.
-- Dictado por voz con vocabulario personalizado (custom vocabulary biasing) y resistencia a distractores.
-- Abstención limpia ante silencios y ruido ambiente: 100,0% de tasa de abstención limpia en la versión v3, sin ecos del prompt ni palabras alucinadas.
-- Transcripción de reuniones en micrófono cercano (ihm) y en campo lejano (sdm) según los conjuntos de evaluación AMI.
-- Compatibilidad con `llama.cpp` / `llama-server` y con endpoints compatibles (etiqueta `endpoints_compatible`).
-- No se documentan capacidades de tool calling, agentes, visión, audio generativo ni modo de razonamiento extendido.
+- Reconocimiento automático del habla (ASR) y transcripción de audio a texto.
+- Transcripción de reuniones en local, incluyendo audio de campo lejano (AMI SDM) y micrófono cercano (AMI IHM).
+- Dictado por voz con prompting de vocabulario personalizado (recall del 100,0 % en serbio y 95,8 % en inglés).
+- Abstención ante silencio: 0,0 % de alucinación en 50/50 clips de estrés de silencio y 24/24 clips de silencio en dictado.
+- Cambio de código bilingüe (sr+en con 13,17 % de WER; en+de con 3,83 %).
+- Cobertura de siete lenguas eslavas del sur más inglés, alemán, francés, español, ruso, japonés y chino.
+- Compatible con endpoints (`endpoints_compatible`) y con llama.cpp (`llama-server`).
+- No se mencionan capacidades de tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Dictado por voz en aplicaciones de escritorio: el modelo puede transcribir dictado en tiempo real con abstención limpia ante silencios y ruido, lo que evita inserciones espurias de texto en el editor; su tasa de abstención del 100,0% en v3 lo hace adecuado para este escenario.
-- Transcripción de reuniones con micrófono lejano: con un WER del 24,41% en el conjunto AMI sdm (campo lejano), el modelo sirve para actas automáticas de reuniones grabadas con micrófono de sala, donde la captura no es óptima.
-- Subtitulado y transcripción de contenido en lenguas eslavas del sur: con un WER del 17,79% en auto y 17,59% con idioma fijado a hr en el holdout ciego, es adecuado para contenido en serbio, croata y bosnio.
-- Atención al cliente o grabaciones con cambio de código: el WER del 12,81% en el holdout ciego de code-switching (sr+en, en+de) lo hace viable para conversaciones bilingües donde el hablante alterna idiomas.
-- Integración en pipelines de CI/CD o procesado por lotes: al ejecutarse sobre `llama.cpp` con un rendimiento de 31,24× tiempo real en Apple M4 Max, puede procesar lotes de audio en servidores sin GPU dedicada.
-- Aplicaciones de privacidad en dispositivo: al ser un GGUF Q8_0 de 2,52 GB combinados, puede desplegarse localmente sin enviar audio a la nube, lo que encaja en escenarios con requisitos de confidencialidad.
-- Biasing de vocabulario técnico o de dominio: con un 100,0% de recuerdo de términos objetivo y un 4,00% de WER en el conjunto de vocabulario personalizado, es útil para transcripción de jerga médica, legal o técnica.
+- Transcripción de reuniones en local: el modelo procesa audio de reuniones con micrófono cercano (9,99 % de WER en AMI IHM) o campo lejano (23,96 % en AMI SDM) ejecutándose íntegramente en el dispositivo mediante llama-server, sin enviar audio a la nube.
+- Dictado por voz multilingüe en los Balcanes: con prompting de vocabulario personalizado alcanza 1,89 % de WER y 100,0 % de recall en serbio, lo que lo hace adecuado para herramientas de dictado en serbio, croata, bosnio y montenegrino.
+- Actas y notas de reuniones con cambio de código: el WER de 13,17 % en sr+en permite transcribir conversaciones mixtas serbio-inglés habituales en entornos técnicos de la región.
+- Subtitulado y transcripción de contenido en esloveno, búlgaro y macedonio: el WER de 17,09 % en FLEURS para sl/bg/mk (frente al 94,94 % de v3) habilita pipelines de transcripción para estos idiomas con un modelo de 1,7 B.
+- Asistentes de voz con detección de silencio: la tasa de 0,0 % de alucinación en silencio evita transcripciones fantasma en aplicaciones de captura continua de micrófono.
+- Procesamiento de audio en el borde (edge): al ser GGUF Q8_0 de 2,165 GB más 355,7 MB de proyector, puede desplegarse en equipos sin GPU dedicada mediante llama.cpp para aplicaciones de privacidad estricta.
+- Transcripción de audio en ruso y en las cuatro lenguas EU4 (en/de/fr/es): el guard de EU4 con 3,96 % de WER y el guard de ruso con 6,35 % permiten usarlo como transcriptor multilingüe generalista con degradación controlada fuera de su foco balcánico.
 
 ## Benchmarks y rendimiento
 
-Evaluación comparativa frente a `ggml-org/Qwen3-ASR-1.7B-GGUF` (stock) con decodificación greedy idéntica (`temperature=0`, `top_k=1`, `repeat_penalty=1.0`) en Apple M4 Max con `llama-server` de LokalBot. El holdout ciego consta de 466 clips y el conjunto AMI ampliado de 400 clips (200 ihm + 200 sdm).
+Evaluación sobre 5.924 clips (17,42 h) más pruebas de dictado, con checkpoint fusionado en bf16 antes de la exportación a Q8_0:
 
-| Prueba | Stock Q8_0 | v2 (s=1.0, enc congelado) | v3 (s=1.15, top-4 enc) | Δ v3 vs Stock |
-|---|---:|---:|---:|---:|
-| Eslavo del sur (sr/hr/bs) WER auto | 24,64% (1,48% nl) | 17,96% (0,13% nl) | 17,79% (0,06% nl) | -6,85 pp |
-| Eslavo del sur (sr/hr/bs) WER hr fijado | 24,60% (0,24% nl) | 18,00% (0,15% nl) | 17,59% (0,06% nl) | -7,01 pp |
-| Croata fuera de dominio (VoxPopuli hr) auto / hr | 24,95% / 22,59% | 18,86% / 19,65% | 19,06% / 18,66% | -5,89 / -3,93 pp |
-| Code-switching (sr+en, en+de) WER | 37,12% (0,18% nl) | 14,39% (0,00% nl) | 12,81% (0,09% nl) | -24,31 pp |
-| Tasa de abstención limpia en silencio/ruido | 8,3% (16 eco, 123 palabras) | 100,0% (0 eco, 0 palabras) | 100,0% (0 eco, 0 palabras) | +91,7 pp |
-| Vocabulario personalizado: recuerdo / WER | 86,7% / 9,00% | no disponible | 100,0% / 4,00% | +13,3 pp / -5,00 pp |
-| WER con distractores | 13,83% | no disponible | 11,35% (0 inyecciones falsas) | -2,48 pp |
-| Idiomas de guarda (en/de/fr/es/ru) WER | 4,35% | no disponible | 4,53% | +0,18 pp |
-| AMI Meetings ihm (200 clips) | 10,24% (0/200 vacíos) | no disponible | 9,79% (0/200 vacíos) | -0,45 pp |
-| AMI Meetings sdm (200 clips) | 26,08% | 26,04% | 24,41% | -1,67 pp |
-| Rendimiento (tiempo real) en holdout / AMI-400 | 28,53× / 31,34× | no disponible | 31,24× / 31,69× | +2,71× / +0,35× |
+| Suite | LokalBot-v3 | LokalBot-v5 | Stock Qwen3-ASR-1.7B |
+|---|---:|---:|---:|
+| Eslavo del sur sr/hr/bs (2.538 clips) | 18,39 % | 14,33 % | no disponible |
+| Montenegrino cnr OOD (250 clips) | 24,85 % | 17,35 % | no disponible |
+| sl/bg/mk FLEURS (2.459 clips) | 94,94 % | 17,09 % | no disponible |
+| Las 7 lenguas balcánicas (5.247 clips) | 54,72 % | 15,84 % | no disponible |
+| Code-switch sr+en (12 clips) | 20,58 % | 13,17 % | no disponible |
+| Code-switch en+de | no disponible | 3,83 % | no disponible |
+| AMI SDM campo lejano (225 clips) | 24,10 % | 23,96 % | no disponible |
+| AMI IHM micrófono cercano (225 clips) | 9,73 % | 9,99 % (8,46 % sin muletillas) | no disponible |
+| AMI-200 SDM | no disponible | 23,84 % | 26,08 % |
+| Holdout AMI IHM | no disponible | 6,96 % | 7,91 % |
+| EU4 en/de/fr/es (160 clips) | 3,72 % | 3,96 % | 4,01 % |
+| Guard ruso | no disponible | 6,35 % | no disponible |
+| VoxPopuli croata OOD | no disponible | 13,36 % | no disponible |
+| Silencio (50 + 24 clips) | 0,0 % | 0,0 % | no disponible |
+| Dictado con vocabulario sr (7 clips) | 7,55 % | 1,89 % (100,0 % recall) | no disponible |
 
-Además, en el conjunto de desarrollo de code-switching la v3 obtiene un 6,10% de WER, y en croata fuera de dominio un 14,17%. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+Desglose por idioma en v5: sr 12,90 %, hr 13,48 %, bs 16,19 %, sl 23,20 %, bg 17,79 %, mk 11,76 %. En dictado inglés: 2,06 % de WER con 95,8 % de recall de vocabulario. Las diferencias de v5 frente a v3 en inglés y EU4 no son estadísticamente significativas.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,6 GB para el decodificador Q8_0 (2,165 GB) más el `mmproj` (355,7 MB), con overhead adicional de contexto y buffers de `llama.cpp`; el dato exacto de VRAM no está documentado.
-- GPU recomendadas: no se documentan GPU concretas; las pruebas se realizaron en Apple M4 Max con Metal.
-- Cabe en GPU de consumo: sí, por tamaño (2,52 GB de pesos combinados) es compatible con GPU de consumo con al menos 4 GB de VRAM, aunque no se proporcionan mediciones específicas por modelo.
-- Opciones de despliegue: `llama.cpp` y `llama-server` (probado con la versión vendorizada de LokalBot); etiqueta `endpoints_compatible` en Hugging Face.
-- Latencia y throughput: 31,24× tiempo real en holdout y 31,69× en AMI-400 sobre Apple M4 Max con Metal, frente a 28,53× y 31,34× del modelo stock.
+- Tamaño en disco de los pesos Q8_0: 2,165 GB (decodificador) + 355,7 MB (mmproj) ≈ 2,52 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; por el tamaño de los pesos Q8_0 cabe holgadamente en GPUs consumer con 4 GB o más de VRAM.
+- GPU recomendadas: no disponibles en la información; el modelo está pensado para ejecución en dispositivo vía llama.cpp, por lo que funciona en CPU y en GPUs consumer (por ejemplo, RTX 3060 o superiores) sin requisitos de datacenter.
+- Despliegue: llama.cpp (`llama-server`), con soporte de endpoints compatibles; no se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento ASR | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Rendimiento relevante |
 |---|---|---|---|---|---|
-| Qwen3-ASR-1.7B-LokalBot-GGUF (v3) | 1.7B (no verificado) | no disponible | 17,79% WER eslavo del sur; 12,81% code-switching; 100% abstención limpia | Apache 2.0 | GGUF en Hugging Face |
-| ggml-org/Qwen3-ASR-1.7B-GGUF (stock) | 1.7B (no verificado) | no disponible | 24,64% WER eslavo del sur; 37,12% code-switching; 8,3% abstención limpia | Apache 2.0 | GGUF en Hugging Face |
-| Qwen/Qwen3-ASR-1.7B (base) | 1.7B (no verificado) | no disponible | no disponible en la información proporcionada | Apache 2.0 | Pesos originales en Hugging Face |
+| Qwen3-ASR-1.7B (stock) | 1,7 B | no disponible | no disponible | Hugging Face (Qwen) | AMI-200 SDM 26,08 %; Holdout AMI IHM 7,91 %; EU4 4,01 % |
+| LokalBot v5 (este modelo) | 1,7 B | no disponible | Apache-2.0 | GGUF Q8_0 | AMI-200 SDM 23,84 %; Holdout AMI IHM 6,96 %; balcánico 15,84 % |
+| LokalBot v3 | 1,7 B | no disponible | Apache-2.0 | GGUF Q8_0 | Balcánico 54,72 %; AMI IHM 9,73 % |
+| Whisper (variantes) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
+No se dispone de datos de benchmarks de otros modelos ASR comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El ajuste está orientado a las lenguas eslavas del sur y al code-switching; en los idiomas de guarda (en/de/fr/es/ru) el WER empeora ligeramente respecto al stock (+0,18 pp), por lo que no es la mejor opción si el uso principal es inglés o europeo occidental.
-- El rendimiento en campo lejano (AMI sdm, 24,41% WER) sigue siendo notablemente peor que en micrófono cercano (AMI ihm, 9,79% WER); en entornos ruidosos o con micrófono de sala la precisión cae de forma significativa.
-- El modelo puede alucinar en silencios o ruido si no se usa la abstención limpia; la mejora del 100% depende del prompt de producción y de la versión v3 con `mmproj` ajustado.
-- La licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantías sobre el rendimiento en dominios no evaluados.
-- El recuento de parámetros no está verificado; el tamaño de pesos y la VRAM no deben inferirse del identificador 1.7B.
-- No se documentan datos sobre sesgos, contexto máximo ni comportamiento en audio de larga duración.
-- La versión v2 requiere el `mmproj` original sin modificar; mezclar ficheros de v2 y v3 puede degradar el rendimiento.
+- El rendimiento en lenguas fuera de su foco (EU4, ruso) se mantiene pero no mejora; el guard de ruso es 6,35 % de WER.
+- El WER en campo lejano (AMI SDM, 23,96 %) es notablemente peor que en micrófono cercano, lo que limita su uso en salas grandes sin micrófono dedicado.
+- El esloveno tiene el WER más alto del grupo balcánico (23,20 % frente a 11,76 % en macedonio).
+- El recuento de parámetros (1,7 B) no está verificado y procede del nombre del modelo base.
+- El fichero `mmproj` de v5 debe emparejarse obligatoriamente con el decodificador v5; mezclar versiones produce resultados incorrectos.
+- Solo se publica cuantización Q8_0; no hay versiones Q4 o Q5 para entornos con menos memoria.
+- Riesgo de alucinación en silencio mitigado (0,0 % en las pruebas del autor), pero no se dispone de evaluación independiente.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia Apache-2.0 permite uso comercial, pero la procedencia de datos de entrenamiento (Apache-2.0, CC0, CC-BY) debe verificarse para casos de uso sensibles.
+- No se documentan capacidades de tool calling ni de razonamiento multi-paso.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/stevyhacker/Qwen3-ASR-1.7B-LokalBot-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen3-ASR-1.7B
-- GGUF stock de referencia: https://huggingface.co/ggml-org/Qwen3-ASR-1.7B-GGUF
 - Repositorio LokalBot: https://github.com/stevyhacker/LokalBot
-- Perfil del autor: https://stevan.bogosavljevic.me/
+- Web del autor: https://stevan.bogosavljevic.me/
 - X del autor: https://x.com/stevyhacker
 - LinkedIn del autor: https://www.linkedin.com/in/stevan-bogosavljevic/

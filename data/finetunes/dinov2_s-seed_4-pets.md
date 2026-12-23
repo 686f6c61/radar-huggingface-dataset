@@ -2,93 +2,92 @@
 
 ## Resumen
 
-`dinov2_s-seed_4-pets` es un modelo de clasificación de imágenes obtenido mediante fine-tuning completo de `facebook/dinov2-small` sobre el conjunto de datos Oxford-IIIT Pet (`timm/oxford-iiit-pet`), con 37 clases de razas de perros y gatos. Lo publica el usuario `finetunes` bajo licencia Apache 2.0 y con 22.085.029 parámetros totales, sin parámetros activos al no tratarse de una arquitectura MoE.
+`finetunes/dinov2_s-seed_4-pets` es un modelo de clasificación de imágenes obtenido mediante ajuste fino completo del backbone `facebook/dinov2-small` sobre el conjunto de datos `timm/oxford-iiit-pet`, que contiene 37 clases de razas de perros y gatos. El modelo resultante tiene 22.085.029 parámetros y una licencia Apache 2.0, lo que permite uso comercial sin restricciones significativas.
 
-El modelo forma parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros, diferenciándose únicamente en la semilla de fine-tuning. Su propósito declarado es el estudio de multiplicidad predictiva: analizar cuánto varían las predicciones entre modelos entrenados con idéntica configuración pero distinta inicialización y orden de datos. Además, el repositorio incluye `eval_logits.npy` con los logits de todos los ejemplos de test en el orden del dataset.
+El interés de esta ficha no reside tanto en el rendimiento absoluto (accuracy de 0,9349 en el split de test) como en su propósito experimental: forma parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros, variando únicamente la semilla de ajuste fino. Este diseño está pensado para estudiar la multiplicidad predictiva, es decir, hasta qué punto modelos entrenados de forma casi idéntica discrepan en sus predicciones. El repositorio incluye además `eval_logits.npy` con los logits de todos los ejemplos de test en el orden del dataset, lo que facilita ese análisis.
 
-Es relevante ahora porque ejemplifica una práctica creciente de publicación reproducible en Hugging Face: código de entrenamiento completo, versiones de paquetes fijadas, commits de modelo base y dataset, y resultados verificables en el model-index. El modelo base DINOv2-small es un transformer de visión auto-supervisado de Meta AI ampliamente utilizado como extractor de características; aquí se le añade una cabeza de clasificación nueva y se ajusta de extremo a extremo.
+Es un modelo pequeño (0,1 GB de repositorio) y de entrenamiento rápido (1,2 minutos en una RTX 5070 Ti), orientado a investigación en reproducibilidad y a tareas de clasificación de razas de mascotas, no a un asistente generalista.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DINOv2-small (Vision Transformer auto-supervisado) con cabeza de clasificación nueva |
+| Arquitectura | Vision Transformer (ViT) DINOv2, backbone `facebook/dinov2-small` con cabeza de clasificación nueva |
 | Parametros totales | 22.085.029 |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no disponible (entrada de imagen de 224 px) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible (modelo de visión; entrada de imagen de 224 px) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (modelo de visión, sin texto) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería transformers) |
+| Idiomas soportados | no disponible (modelo de visión, sin capacidades lingüísticas) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El backbone es `facebook/dinov2-small` en el commit `ed25f3a31f01632728cabb09d1542f84ab7b0056`, un Vision Transformer entrenado de forma auto-supervisada por Meta AI. Sobre él se realiza un fine-tuning completo (no congelado) y se añade una cabeza de clasificación nueva para las 37 clases del dataset. La entrada es de 224 píxeles; en entrenamiento se aplica `RandomResizedCrop` con escala [0.5, 1.0] y flip horizontal, y en evaluación resize a 256 y center crop.
+El modelo parte de `facebook/dinov2-small` (revisión `ed25f3a31f01632728cabb09d1542f84ab7b0056`), un Vision Transformer auto-supervisado con el método DINOv2, y se somete a un ajuste fino completo con una cabeza de clasificación nueva para las 37 clases de `timm/oxford-iiit-pet` (revisión `089695c834a7deb60505b7cc506672db1c31a6aa`). El entrenamiento usa imágenes de 224 px con `RandomResizedCrop` (escala [0,5, 1,0]) y flip horizontal durante el entrenamiento, y resize a 256 con center crop en evaluación.
 
-El entrenamiento usa el split `train` de `timm/oxford-iiit-pet` (commit `089695c834a7deb60505b7cc506672db1c31a6aa`) durante 10 épocas, batch 32, optimizador AdamW con learning rate 2e-05, weight decay 0.05 (excluido en biases y normas), warmup del 10 % seguido de cosine decay, gradient clipping 1.0 y autocast en bf16. No hubo selección de modelo: se publica el modelo tras la última época. El tiempo de entrenamiento fue de 1,2 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2 y cuDNN 92801.
+Hiperparámetros: 10 épocas, batch 32, AdamW con lr 2e-05, weight decay 0,05 (no aplicado a biases ni normas), warmup del 10 % seguido de decaimiento coseno, gradient clipping 1,0 y autocast en bf16. No se realiza selección de modelo: se publica el modelo tras la última época. El entrenamiento completo duró 1,2 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2 y cuDNN 92801. La semilla de ajuste fino (inicialización de la cabeza, aumento de datos, dropout y orden de datos) es 4.
 
-La reproducibilidad es un objetivo explícito: se fija la semilla de fine-tuning (inicialización de la cabeza, aumentos, dropout y orden de datos) en 4, se habilitan algoritmos deterministas y se documentan las versiones exactas de `accelerate`, `datasets`, `huggingface-hub`, `numpy`, `scikit-learn`, `torch` y `transformers`, además del commit del repositorio `8594a30ea4cc87990db51df1e7f11bb06cbf6ac5`. La igualdad bit a bit solo se garantiza en la misma GPU y stack de software.
+Un detalle técnico relevante para la reproducibilidad: `transformers` 5 sustituye la activación GELU del modelo por el kernel del Hub `kernels-community/activation`, que se carga por defecto si el paquete `kernels` está instalado. Su forward coincide bit a bit con `torch.nn.functional.gelu`, pero en float32 el gradiente difiere hasta aproximadamente 1e-6. Para reproducir bit a bit hay que usar la misma revisión del kernel (la `ac1456bb9b6a4afaafda9e7813162f9a6b8fd762`, publicada el 2026-12-21, da resultados idénticos a la usada); con `USE_HUB_KERNELS=0` el resultado varía ligeramente. El código, la configuración y el `uv.lock` completos están en `training/`, con algoritmos deterministas activados.
 
 ## Capacidades
 
-- Clasificación de imágenes en 37 clases de razas de perros y gatos (Oxford-IIIT Pet).
-- Extracción de características visuales mediante el backbone DINOv2-small, reutilizable para otras tareas de visión.
-- Inferencia directa con el pipeline `image-classification` de transformers.
-- Compatible con endpoints de Hugging Face (tag `endpoints_compatible`).
-- Sin capacidades de texto, tool calling, agentes, razonamiento multi-paso, visión generativa, audio ni modo thinking.
-- Sin capacidades multilingües: es un modelo puramente visual.
+- Clasificación de imágenes en 37 clases de razas de perros y gatos.
+- Extracción de características visuales mediante el backbone DINOv2 subyacente (representaciones de imagen de propósito general).
+- Inferencia directa mediante `pipeline("image-classification")` de `transformers`.
+- Compatible con endpoints de Hugging Face (`endpoints_compatible`).
+- No dispone de generación de texto, razonamiento, código, matemáticas, tool calling, agentes, capacidades multilingües ni visión generativa.
 
 ## Casos de uso
 
-- Clasificación de razas de mascotas en aplicaciones de consumo: el modelo puede etiquetar fotos de perros y gatos en 37 razas con una precisión declarada de 0,9349 en test, suficiente para filtros de catálogo o etiquetado asistido en apps de adopción.
-- Estudio de multiplicidad predictiva: al existir cinco ejecuciones con semillas 0 a 4 y los logits de test en `eval_logits.npy`, se pueden comparar predicciones entre modelos idénticos en configuración para medir la varianza debida únicamente a la semilla.
-- Benchmark de reproducibilidad en investigación: el repositorio documenta commits, versiones y hardware, lo que permite replicar el experimento y validar protocolos de evaluación deterministas.
-- Etiquetado automático de datasets de imágenes de mascotas: el modelo puede pre-anotar grandes colecciones antes de una revisión humana, reduciendo el coste de curación de datos.
-- Prototipado rápido de pipelines de visión: con 22 millones de parámetros y un repo de 0,1 GB, sirve como baseline ligero para comparar contra modelos mayores en tareas de clasificación fina.
-- Evaluación de técnicas de fine-tuning: al ser un fine-tuning completo de 10 épocas en 1,2 minutos, es un banco de pruebas económico para estudiar hiperparámetros, aumentos de datos o estrategias de congelación.
-- Integración en sistemas de moderación o filtrado de contenido visual: la cabeza de clasificación puede adaptarse a nuevas clases manteniendo el backbone preentrenado.
+- Clasificación de razas de mascotas en aplicaciones de adopción o clínicas veterinarias: el modelo asigna una de las 37 clases a una imagen de entrada, con una accuracy de 0,9349 en el split de test del dataset Oxford-IIIT Pet.
+- Estudio de multiplicidad predictiva: al existir cinco ejecuciones con semillas 0 a 4 y logits de test guardados en `eval_logits.npy`, permite medir la varianza de predicciones entre modelos casi idénticos, un caso de uso directamente investigador.
+- Evaluación de reproducibilidad en pipelines de ML: el repositorio documenta versiones exactas de paquetes, revisión del kernel GELU y hardware, lo que sirve como referencia para auditorías de reproducibilidad bit a bit.
+- Prototipado rápido de clasificadores de imagen: con 22 M de parámetros y un entrenamiento de 1,2 minutos, el flujo completo (backbone DINOv2 + cabeza nueva) se puede replicar para otras taxonomías de 37 clases o menos.
+- Etiquetado asistido de datasets de imágenes de animales: el modelo puede preetiquetar imágenes nuevas antes de una revisión humana, aprovechando su tamaño reducido para ejecutarse en CPU o GPU consumer.
+- Componente de extracción de características en sistemas de búsqueda visual: el backbone DINOv2 small puede emplearse para generar embeddings de imagen y alimentar índices de similitud, aunque el modelo publicado está especializado en las 37 clases de pets.
+- Benchmark base para comparar técnicas de ajuste fino: al fijar datos, hiperparámetros y semilla, sirve como línea base reproducible frente a variantes como LoRA o cambios en la cabeza de clasificación.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (no verificados):
+Resultados declarados por el autor en el `model-index` de la model card (no verificados, `verified: false`):
 
-| Metrica | Dataset / split | Valor |
+| Metrica | Valor | Dataset / split |
 |---|---|---|
-| Accuracy | timm/oxford-iiit-pet, test | 0,9349 |
-| Macro F1 | timm/oxford-iiit-pet, test | 0,9338 |
+| Accuracy | 0,9349 | `timm/oxford-iiit-pet`, test |
+| Macro F1 | 0,9338 | `timm/oxford-iiit-pet`, test |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks adicionales en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para 22 millones de parámetros; aproximadamente 0,2-0,5 GB en fp16/bf16, más el coste de activaciones de una imagen de 224 px.
-- GPU recomendadas: cualquier GPU consumer moderna sirve; el entrenamiento se realizó en una NVIDIA GeForce RTX 5070 Ti. Para inferencia basta una GPU integrada o una RTX 3060 o superior.
-- Cabe en GPU consumer: sí, en cualquier GPU con al menos 2 GB de VRAM, e incluso en CPU con latencias aceptables para uso no masivo.
-- Opciones de despliegue: pipeline de `transformers`, endpoints de Hugging Face (tag `endpoints_compatible`), exportación a ONNX o TorchScript no documentada en la información disponible. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de modelo.
-- Latencia y throughput estimados: no disponible. El único dato de tiempo es el entrenamiento (1,2 minutos para 10 épocas en una RTX 5070 Ti).
+- VRAM estimada para inferencia: no disponible en la información proporcionada; con 22 M de parámetros en fp32 el peso ocupa aproximadamente 88 MB, por lo que la inferencia cabe holgadamente en cualquier GPU consumer.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en una NVIDIA GeForce RTX 5070 Ti (1,2 minutos para 10 épocas).
+- Cabe en GPU consumer: sí, por tamaño (22 M de parámetros) es apto para GPUs consumer e incluso CPU.
+- Opciones de despliegue: `transformers` (pipeline de image-classification) y endpoints de Hugging Face (`endpoints_compatible`). No se documentan otras opciones como vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto / entrada | Rendimiento en pets | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| dinov2_s-seed_4-pets | 22,1 M | 224 px | accuracy 0,9349; macro F1 0,9338 | Apache 2.0 | Hugging Face |
-| facebook/dinov2-small | 22,1 M | 224 px | no disponible (backbone sin cabeza de pets) | Apache 2.0 | Hugging Face |
-| Otras semillas de la serie (0-3) | 22,1 M | 224 px | no disponible en la información proporcionada | Apache 2.0 | Hugging Face (mismo autor) |
+| `finetunes/dinov2_s-seed_4-pets` | 22.085.029 | imagen 224 px | accuracy 0,9349; macro F1 0,9338 (test) | apache-2.0 | Hugging Face (33 descargas, 0 likes) |
+| `facebook/dinov2-small` | no disponible en la ficha | imagen 224 px | no disponible (backbone sin cabeza de clasificación) | no disponible en la ficha | Hugging Face |
+| Otras ejecuciones de la serie (semillas 0–4) | mismas que el modelo | imagen 224 px | no disponible en la información proporcionada | apache-2.0 (según la serie) | Hugging Face (no se listan enlaces) |
 
-No se dispone de datos de benchmarks de modelos comparables alternativos (por ejemplo, ViT o ResNet ajustados a Oxford-IIIT Pet) en la información proporcionada.
+No se dispone de datos de benchmarks de los modelos comparables en la información proporcionada, por lo que no se puede establecer una comparación cuantitativa más allá de la del propio modelo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse solo con Oxford-IIIT Pet, el modelo puede fallar ante razas no representadas o imágenes fuera de dominio (iluminación, ángulos, fondos).
-- Riesgo de alucinación: en clasificación, el riesgo se traduce en predicciones confiadas pero incorrectas; no hay calibración documentada ni umbral de confianza publicado.
-- Limitaciones de contexto o idioma: no aplica idioma; la entrada está fijada a imágenes de 224 px con resize a 256 y center crop en evaluación, por lo que imágenes muy grandes o con relaciones de aspecto extremas pueden degradar el rendimiento.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y aviso de cambios; conviene revisar también la licencia del dataset Oxford-IIIT Pet y del backbone DINOv2.
-- Caveats para producción: el modelo se publica tras la última época sin selección por validación, por lo que no hay garantía de que sea el mejor checkpoint; la reproducibilidad bit a bit solo se garantiza en la misma GPU y stack de software; los resultados del model-index están marcados como no verificados.
-- El modelo no incluye preprocesado de texto ni capacidades multimodales; cualquier uso fuera de clasificación de imágenes requiere reentrenamiento o extracción de características.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse solo con `timm/oxford-iiit-pet`, el modelo está sesgado hacia las 37 clases de ese dataset y no reconocerá otras especies o razas fuera de ellas.
+- Riesgo de alucinación: no aplica en el sentido generativo, pero sí hay riesgo de clasificación errónea forzada cuando la imagen no pertenece a ninguna de las 37 clases.
+- Limitaciones de contexto o idioma: el modelo es puramente visual; no procesa texto ni tiene capacidades multilingües.
+- Restricciones de licencia: Apache 2.0, sin restricciones conocidas para uso comercial; se debe conservar el aviso de licencia.
+- Caveats para producción: los resultados de benchmark están marcados como no verificados (`verified: false`) y proceden del propio autor; no hubo selección de modelo (se publica el de la última época); la reproducibilidad bit a bit depende de la GPU, el stack de software y la revisión del kernel GELU; el modelo está pensado para investigación en multiplicidad predictiva, no como clasificador de producción validado.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/finetunes/dinov2_s-seed_4-pets
 - Modelo base: https://huggingface.co/facebook/dinov2-small
 - Dataset: https://huggingface.co/datasets/timm/oxford-iiit-pet
-- Código de entrenamiento: carpeta `training/` dentro del repositorio del modelo (https://huggingface.co/finetunes/dinov2_s-seed_4-pets/tree/main/training)
+- Kernel GELU del Hub: https://huggingface.co/kernels-community/activation
+- Código de entrenamiento: directorio `training/` dentro del repositorio del modelo

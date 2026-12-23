@@ -2,108 +2,105 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2-tied` (abreviado SR2-NP-T) es un modelo de lenguaje de investigación desarrollado por el usuario dimitarpg13 dentro del proyecto semsimula. No es un transformer: se trata de un modelo de lenguaje conservativo (energy-based) formulado con mecánica lagrangiana, un potencial escalar y geometría riemanniana, sin atención ni fuerzas de par. La variante concreta de esta ficha es el brazo con embeddings de entrada y cabeza de salida atados (tied embeddings), que reduce el número de parámetros en un 25 % respecto a su modelo hermano SR2-NP.
+`semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2-tied` (abreviado SR2-NP-T) es un modelo de lenguaje de investigación de 57,1 millones de parámetros desarrollado por el usuario dimitarpg13 dentro del programa *semsimula*. No es un transformer: se trata de un modelo de lenguaje conservativo basado en mecánica lagrangiana, con un potencial escalar, integrador exacto (BAOAB) y geometría riemanniana (métrica de Jacobi), sin bloque de atención ni fuerza de pares enrutada. Se entrenó desde cero sobre OpenWebText con un presupuesto de 532,48 millones de tokens.
 
-El modelo tiene 57.135.619 parámetros y se entrenó desde cero sobre OpenWebText con un presupuesto de 532.480.000 tokens, en inglés y con vocabulario de 50.257 tipos. Su relevancia es metodológica: forma parte de un estudio escalonado (ladder study) con predicciones pre-registradas y controles de ablación que evalúan si la cabeza de salida separada es realmente necesaria en el núcleo conservativo de tercera generación. El resultado es que sí lo es: atar los embeddings cuesta un 1,4 % de perplejidad.
+El experimento concreto que documenta esta ficha es un estudio de ablación preregistrado sobre el emparejamiento (*tying*) de la matriz de embeddings de entrada y la cabeza de salida: una única matriz de 50.257 × 384 usada en ambos extremos, lo que reduce el total de parámetros en un 25% (19,3 millones menos) respecto a SR2-NP. La hipótesis registrada antes del entrenamiento era que la perplejidad se mantendría dentro del 1% de la del modelo sin emparejar; el resultado fue un fallo (59,35 frente a 58,51, un +1,44%), por lo que el autor concluye que la cabeza de salida separada es un requisito medido del núcleo de la generación 3.
 
-La ficha corresponde a un artefacto de investigación, no a un modelo listo para producción: la licencia es CC-BY-4.0, el pipeline declarado es text-generation y el autor no publica datos de cuantización ni de despliegue.
+Su relevancia es metodológica más que de producto: es un punto de datos reproducible y preregistrado en la línea de investigación sobre modelos de lenguaje no transformer con dinámica conservativa, con presupuesto de tokens, semilla y lotes de validación idénticos a los del resto de la escalera de ablaciones.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención (attention-free); modelo de lenguaje conservativo con potencial escalar, mecánica lagrangiana, integrador exacto BAOAB y geometría riemanniana (métrica de Jacobi); sin fuerza de par enrutada |
-| Parametros totales | 57.135.619 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (las evaluaciones se realizan con bloque de 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | No transformer: modelo de lenguaje conservativo con potencial escalar, formulación lagrangiana, espacio de Fock, potencial gaussiano anisotrópico, integrador exacto BAOAB y métrica de Jacobi (geodésicas riemannianas); sin bloque de atención |
+| Parámetros totales | 57.135.619 |
+| Parámetros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens (bloque de evaluación y entrenamiento) |
+| Tipos de cuantización | no disponible |
+| Idiomas soportados | inglés (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Pesos PyTorch (librería `pytorch`); no se declara safetensors ni GGUF |
-
-Datos adicionales del repositorio: tamaño del repo 0,5 GB, 449 descargas, 0 likes, creado el 22 de noviembre de 2026 y actualizado el 19 de diciembre de 2026.
+| Formato de pesos | pesos PyTorch (librería `pytorch`; tamaño del repositorio 0,5 GB) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es una alternativa no transformer al modelo de lenguaje habitual. En lugar de atención, el modelo define un potencial escalar sobre el espacio de estados y evoluciona la representación mediante dinámica lagrangiana conservativa, integrada con el esquema BAOAB (integrador exacto) y con una formulación geométrica basada en geodésicas riemannianas y métrica de Jacobi. El modelo incorpora un potencial gaussiano anisotrópico, multi-canal en la variable xi, y espacio de Fock. La variante de esta ficha ("none-norc-nophi", "sr2", "tied") elimina la fuerza de par enrutada, no usa normalización de recompensa ni phi, y ata la matriz de embeddings de entrada con la cabeza de salida: una única matriz de 50.257 × 384 cumple ambas funciones, conservando el sesgo de salida.
+El modelo pertenece a la familia *semsimula* de "conservative language models": en lugar de un stack de atención, la dinámica del estado se define mediante un potencial escalar sobre un espacio de configuración y se integra con un esquema BAOAB (familia CFC), lo que lo convierte en un modelo basado en energía con dinámica hamiltoniana/lagrangiana aproximada. La variante SR2-NP ("no pair force") elimina la fuerza de pares enrutada presente en SR2, y esta versión concreta añade *tied embeddings*: la misma matriz de 50.257 × 384 sirve para proyectar el token de entrada al paisaje de potencial y para leer el token siguiente, conservando el sesgo de salida. El nombre del checkpoint codifica la configuración: dimensión 384, 2 capas, sin RoPE ni PHI, SR2 con emparejamiento.
 
-El entrenamiento se realizó desde cero sobre el split de entrenamiento de OpenWebText, con exactamente 532.480.000 tokens vistos (32.500 pasos × 32 × 512), el mismo presupuesto, corpus, tokenizador y lotes de validación que el resto de modelos de la tabla comparativa. El run se ejecutó en una A100 de 40 GB a 0,72 s por paso, con pico de memoria de entrenamiento de 14,7 GB (19,0 GB con evaluación), sin pasos saltados ni disparos de watchdog; la norma global del gradiente superó 1,0 en 13 de 650 pasos registrados (máximo 2,16 en el paso 450, durante el warm-up). El estudio es pre-registrado: el autor confirmó antes del run las predicciones TE1, TE2 y TE3, con una tolerancia del 1 % en TE1 y una enmienda posterior de TE2 al prior unigrama.
+El entrenamiento se realizó desde cero sobre el split de entrenamiento de `Skylion007/openwebtext` con exactamente 532.480.000 tokens (32.500 pasos × lote 32 × bloque 512), el mismo corpus, tokenizador, semilla, calendario y lotes de validación que el resto de modelos de la tabla comparativa. No se documenta RLHF ni DPO. El autor registró tres predicciones antes del run (TE1, TE2, TE3): TE1 se cumplió como fallo (la perplejidad estabilizada queda un 1,44% por encima de la de SR2-NP, fuera de la tolerancia del 1%), mientras que TE2 y TE3 se cumplieron (ningún quintil de frecuencia de vocabulario colapsa y el quintil más raro queda a 0,36 nats de SR2-NP). El análisis por pasos muestra que la brecha no aparece en la fase estable (diferencia media de −0,003 nats entre los pasos 1.625 y 21.125) sino en la fase de decaimiento de la tasa de aprendizaje (+0,015 nats de media en las últimas 14 evaluaciones, con error estándar de 0,09% en perplejidad emparejada).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, con pipeline declarado `text-generation`.
-- Modelado de lenguaje y evaluación por perplejidad sobre OpenWebText (validación, bloque de 512).
-- Modelado de tokens raros: el diagnóstico por quintiles de frecuencia muestra que la pérdida media de cada quintil queda por debajo del prior unigrama (entre 2,84 y 5,03 nats), y el quintil más raro alcanza 11,115 nats frente a 11,473 de SR2-NP.
-- Integración numérica exacta de la dinámica (BAOAB) como parte del mecanismo de inferencia.
-- No se declara soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento (etiquetas think).
-- Capacidad multilingüe: no disponible; solo inglés.
+- Generación de texto en inglés mediante pipeline `text-generation`, con ventana de 512 tokens.
+- Modelado de lenguaje autorregresivo entrenado con pérdida de entropía cruzada sobre OpenWebText.
+- Capacidad de modelado de tokens raros: el diagnóstico por quintiles de frecuencia muestra que todos los quintiles superan al prior unigrama entre 2,84 y 5,03 nats, y el quintil más raro obtiene 11,115 nats frente a 11,473 de SR2-NP.
+- No se documenta soporte de *tool calling*, *function calling*, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento (*thinking*).
+- Multilingüismo: únicamente inglés; no hay evidencia de transferencia a otros idiomas.
+- No dispone de mecanismo de atención, por lo que no hay recuperación de contexto largo más allá del bloque de 512 tokens.
 
 ## Casos de uso
 
-- Investigación en arquitecturas no transformer: el modelo sirve como punto de comparación controlado frente a transformers de tamaño similar, porque comparte corpus, tokenizador, presupuesto de tokens y lotes de validación con el resto de la escalera experimental.
-- Estudios de ablación de mecanismos: la variante atada permite aislar el efecto de compartir la matriz de embeddings y la cabeza de salida, con una diferencia medida de 19.298.688 parámetros (25 %) y +1,4 % de perplejidad.
-- Validación de modelos energy-based y físicamente informados: el potencial gaussiano anisotrópico, la métrica de Jacobi y el integrador BAOAB se pueden reproducir y analizar sobre este checkpoint para verificar la estabilidad del entrenamiento (norma de gradiente, ausencia de colapso de tokens raros).
-- Análisis de frecuencia de vocabulario: los diagnósticos por quintiles de frecuencia permiten estudiar el comportamiento del modelo en tokens raros, útil para investigar colapsos de distribución en modelos conservativos.
-- Reproducción de estudios pre-registrados: las predicciones TE1, TE2 y TE3 y sus resultados (MISS, HIT, HIT) documentan un protocolo de evaluación replicable para experimentos de modelado de lenguaje a pequeña escala.
-- Evaluación comparativa de eficiencia de parámetros: con 57,1 M de parámetros y una perplejidad de 59,35, el modelo sirve como referencia para medir el coste de atar embeddings en arquitecturas no basadas en atención.
-- Docencia y formación en mecánica lagrangiana aplicada al aprendizaje automático: el checkpoint y sus notas de etapa ilustran cómo se formula un modelo generativo como sistema conservativo.
+- Investigación en arquitecturas alternativas al transformer: el checkpoint sirve como punto de referencia reproducible para estudiar dinámicas conservativas, integradores BAOAB y geometría riemanniana en modelado de lenguaje, comparando siempre contra el resto de la escalera de ablaciones con el mismo presupuesto de tokens.
+- Estudios de ablación sobre emparejamiento de embeddings: es el brazo emparejado del par SR2-NP / SR2-NP-T, útil para cuantificar el coste en perplejidad (+1,4%) de eliminar la cabeza de salida separada en arquitecturas no transformer.
+- Análisis de asignación de capacidad por frecuencia de token: el diagnóstico por quintiles permite reproducir cómo se distribuye la pérdida entre tokens frecuentes y raros en arquitecturas sin atención.
+- Validación de protocolos preregistrados en IA: el modelo documenta predicciones registradas antes del entrenamiento con sus resultados (aciertos y fallos), lo que lo hace útil como caso de estudio metodológico en evaluación honesta de hipótesis.
+- Experimentos de dinámica de entrenamiento: las curvas de perplejidad por fase (warm-up, estable, decaimiento) permiten estudiar cuándo se abre la brecha entre variantes arquitectónicas.
+- Generación de texto de baja latencia en entornos de investigación: con 57 millones de parámetros y bloques de 512 tokens, es viable para pruebas de concepto en una única GPU consumer, aunque su calidad (perplejidad 59,35 en OpenWebText) no lo hace apto para aplicaciones de producción orientadas al usuario.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (no verificados, `verified: false`):
+Datos declarados por el autor en el `model-index` (no verificados):
 
-| Tarea | Dataset | Metrica | Valor |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| text-generation | OpenWebText (validation, bloque 512) | Perplejidad asentada (media de las tres últimas evaluaciones de 500 pasos) | 59,35 |
+| text-generation | OpenWebText (validation) | Perplejidad estabilizada en bloque 512 (media de las tres últimas evaluaciones de 500 pasos) | 59,35 |
 
-Comparativa interna publicada por el autor:
+Comparación interna publicada en la model card (mismos datos, calendario y semilla):
 
-| Modelo | Cabeza de salida | Parametros | Perplejidad asentada | Frente a este modelo | Frente a GPT-2 |
+| Modelo | Cabeza de salida | Parámetros | PPL estabilizada | Frente a este modelo | Frente a GPT-2 |
 |---|---|---:|---:|---:|---:|
-| Este modelo (SR2-NP-T) | atada | 57.135.619 | 59,35 | — | 1,192× |
-| SR2-NP (Gen 3) | separada | 76.434.307 | 58,51 | +1,4 % | 1,175× |
-| SR2 (Gen 3, con fuerza de par) | separada | 76.572.110 | 58,32 | +1,8 % | 1,171× |
-| Brazo gpt2-matched | atada | No disponible | 49,81 | +19,2 % | 1,000× |
+| SR2-NP-T (este modelo) | emparejada | 57.135.619 | 59,35 | — | 1,192× |
+| SR2-NP | separada | 76.434.307 | 58,51 | +1,4% | 1,175× |
+| SR2 (con fuerza de pares) | separada | 76.572.110 | 58,32 | +1,8% | 1,171× |
+| gpt2-matched | emparejada | no disponible | 49,81 | +19,2% | 1,000× |
 
-Detalles adicionales: la perplejidad asentada es la media de las tres últimas evaluaciones (59,42; 59,44; 59,20); el mejor valor fue 57,22 en el paso 31.000 (SR2-NP: 56,71, también en el paso 31.000). Evolución de la brecha frente a SR2-NP: en la fase estable la diferencia media es de −0,003 nats (desviación estándar 0,028 sobre 39 evaluaciones), mientras que en la fase de decaimiento se abre a +0,015 nats de media (desviación estándar 0,003) sobre las 14 últimas evaluaciones; la media emparejada es +1,49 % en perplejidad con error estándar de 0,09 %. No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estándar en la información disponible.
+Otros datos aportados: mejor perplejidad 57,22 en el paso 31.000 (SR2-NP: 56,71, también en el paso 31.000); salud del run sin pasos omitidos ni disparos de watchdog; norma global de gradiente por encima de 1,0 en 13 de 650 pasos registrados (máximo 2,16 en el paso 450, durante el warm-up); 0,72 s por paso en una A100 40 GB, con pico de memoria de entrenamiento de 14,7 GB (19,0 GB con evaluación).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el entrenamiento usó un pico de 14,7 GB en una A100 de 40 GB (19,0 GB con evaluación), por lo que la inferencia en precisión completa debería ser holgada en GPU de 16 GB o más.
-- GPU recomendadas: el autor reporta entrenamiento en una A100 de 40 GB a 0,72 s por paso; no se indican recomendaciones de inferencia.
-- GPU de consumo: no disponible; con 57,1 M de parámetros el tamaño del repositorio es de 0,5 GB, lo que sugiere que cabe en GPU de consumo, pero no hay datos de despliegue publicados.
-- Opciones de despliegue: no disponible. El modelo usa pesos PyTorch y no declara soporte para vLLM, llama.cpp, Ollama ni TGI; al ser una arquitectura no transformer y sin atención, las herramientas estándar de inferencia no son aplicables sin código propio.
-- Latencia y throughput: no disponible en inferencia; en entrenamiento, 0,72 s por paso en A100 40 GB.
+- VRAM estimada para inferencia: no disponible de forma explícita; con 57,1 millones de parámetros en precisión de 32 bits serían unos 0,23 GB de pesos, y el repositorio completo ocupa 0,5 GB, por lo que cabe holgadamente en cualquier GPU consumer moderna.
+- GPU recomendadas: el autor reporta entrenamiento en una A100 40 GB (0,72 s/paso, pico de 14,7 GB), pero la inferencia de un modelo de este tamaño es viable en GPUs de gama media y en CPU.
+- Cabe en GPU consumer: sí, con margen amplio; no se han publicado mediciones específicas de latencia en consumer.
+- Opciones de despliegue: el modelo es PyTorch puro y no transformer, por lo que no es compatible con vLLM, TGI, llama.cpp ni Ollama; el despliegue requiere cargar los pesos con PyTorch y ejecutar el código del integrador de la familia semsimula.
+- Latencia y throughput: no disponibles para inferencia; solo se conoce el tiempo de entrenamiento (0,72 s por paso con lote 32 y bloque 512 en A100 40 GB).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Perplejidad OpenWebText | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| SR2-NP-T (este modelo) | 57.135.619 | No disponible (evaluación a 512) | 59,35 | CC-BY-4.0 | Hugging Face, pesos PyTorch |
-| SR2-NP | 76.434.307 | No disponible (evaluación a 512) | 58,51 | No disponible | Hugging Face |
-| SR2 | 76.572.110 | No disponible (evaluación a 512) | 58,32 | No disponible | Hugging Face |
-| Brazo gpt2-matched | No disponible | No disponible (evaluación a 512) | 49,81 | No disponible | Hugging Face |
+| Modelo | Arquitectura | Parámetros | Contexto | PPL (OpenWebText val) | Licencia |
+|---|---|---:|---:|---:|---|
+| SR2-NP-T (este modelo) | Conservativa, sin atención, embeddings emparejados | 57,1 M | 512 | 59,35 | CC-BY-4.0 |
+| SR2-NP | Conservativa, sin atención, cabeza separada | 76,4 M | 512 | 58,51 | no disponible |
+| SR2 | Conservativa, sin atención, con fuerza de pares | 76,6 M | 512 | 58,32 | no disponible |
+| gpt2-matched | Transformer GPT-2 con presupuesto de tokens emparejado | no disponible | no disponible | 49,81 | no disponible |
 
-Los tres primeros comparten arquitectura conservativa, corpus, tokenizador y presupuesto de tokens; la única diferencia relevante es la cabeza de salida y la presencia o ausencia de la fuerza de par. El brazo gpt2-matched es el control de referencia con el mismo presupuesto de tokens. No se dispone de comparativas con modelos de la misma categoría fuera del proyecto semsimula.
+Los tres modelos de la familia semsimula comparten corpus, tokenizador, presupuesto de 532,48 millones de tokens y lotes de validación, lo que permite comparaciones limpias. La alternativa transformer emparejada en presupuesto (gpt2-matched) obtiene una perplejidad un 19,2% menor que este modelo.
 
 ## Limitaciones y advertencias
 
-- Modelo de investigación con predicciones pre-registradas: uno de los tres criterios (TE1) resultó MISS (59,35 frente al umbral de 59,10), lo que confirma que la cabeza de salida separada es un requisito medido del núcleo Gen 3.
-- Solo inglés: no hay capacidades multilingües declaradas.
-- Sin datos de cuantización ni de despliegue en herramientas estándar; al ser una arquitectura no transformer y sin atención, la integración en pipelines existentes requiere código específico.
-- Riesgo de alucinación no evaluado: no se publican benchmarks de razonamiento, código, matemáticas ni fidelidad factual.
-- Longitud de contexto no declarada: las evaluaciones usan bloques de 512 tokens, por lo que el comportamiento con contextos más largos no está documentado.
-- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo no se presenta como producto; no hay garantías de calidad ni soporte.
-- Sesgos: no se publica análisis de sesgos; el corpus OpenWebText es texto web en inglés, con la distribución y los sesgos propios de esa fuente.
-- La perplejidad declarada es `verified: false` y procede del propio autor.
-- El estudio se declara como generación 3 de un programa de productización en curso; los artefactos y conclusiones pueden cambiar en generaciones posteriores.
+- Calidad de modelado limitada: la perplejidad de 59,35 en OpenWebText está un 19,2% por encima de la del transformer emparejado en presupuesto de tokens, por lo que la generación libre será de baja calidad.
+- Ventana de contexto de solo 512 tokens y ausencia de mecanismo de atención, lo que impide tareas que requieran contexto largo o recuperación de información distante.
+- Solo inglés; no hay soporte multilingüe documentado.
+- No es compatible con los motores de inferencia habituales (vLLM, llama.cpp, Ollama, TGI) al no ser un transformer; requiere código de inferencia específico de la familia semsimula.
+- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual; dado el tamaño y la perplejidad, el riesgo es alto.
+- Sesgos: entrenado únicamente con OpenWebText (texto web en inglés), por lo que hereda los sesgos de ese corpus; no se documentan análisis de sesgo.
+- La métrica de perplejidad está marcada como no verificada (`verified: false`) en el `model-index`.
+- Licencia CC-BY-4.0: permite uso comercial con atribución, pero el modelo es un artefacto de investigación sin garantías de idoneidad para producción.
+- El resultado principal del estudio es un fallo de la hipótesis preregistrada (TE1): el emparejamiento de embeddings cuesta un 1,44% de perplejidad, por lo que no debe interpretarse como una mejora de eficiencia sin coste.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2-tied
-- SR2-NP (modelo hermano, cabeza separada): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
-- SR2 (con fuerza de par): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Nota de etapa 3b (configuración y puntuación): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/productization/Stage3b_SR2_NP_Tied_Embeddings.md
-- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext
+- SR2-NP (modelo base sin emparejar): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-nophi-sr2
+- SR2 (con fuerza de pares): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- gpt2-matched (referencia transformer emparejada): https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Colección Gen 3 (escalera de gradientes vivos): https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Nota metodológica de la etapa 3b (configuración y puntuación): https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/productization/Stage3b_SR2_NP_Tied_Embeddings.md
+- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

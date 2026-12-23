@@ -39,8 +39,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "shipyjy/comfyui-models-pack-01",
+  "renamed_at": "2026-12-23T13:57:00.678Z",
   "benchmarks": [],
   "sources": []
 }

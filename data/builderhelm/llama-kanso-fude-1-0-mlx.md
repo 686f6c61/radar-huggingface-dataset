@@ -2,102 +2,99 @@
 
 ## Resumen
 
-Llama Kanso Fude 1.0 MLX es la version cuantizada para Apple silicon (formato MLX) de Llama Kanso Fude 1.0, un modelo de etiquetado token a token (token-classification) desarrollado por BuilderHelm para ZenVoice. Su tarea no es generar texto, sino formatear salidas crudas de dictado por voz palabra a palabra: inserta puntuacion, restaura mayusculas, segmenta en frases y parrafos, elimina muletillas y repeticiones, y aplica autocorrecciones habladas. Su rasgo definitorio es que nunca escribe palabras nuevas: toda palabra de la salida proviene de la entrada.
+Llama Kanso Fude 1.0 MLX es la version convertida a MLX de Llama Kanso Fude 1.0, un modelo de etiquetado token a token (token-classification) desarrollado por BuilderHelm para ZenVoice. Su proposito es formatear salida bruta de reconocimiento automatico del habla (ASR) palabra a palabra: inserta puntuacion, restaura mayusculas, divide en frases y parrafos, elimina muletillas y repeticiones, y aplica autocorrecciones habladas. No genera texto nuevo: cada palabra de la salida proviene de la entrada, lo que lo convierte en un componente determinista de postprocesado para dictado en local.
 
-El modelo deriva de Gemma 3 270M, al que se convirtio en bidireccional y se le anadieron cuatro cabezas de clasificacion por palabra. El vocabulario se podo de 262.144 a 109.792 filas, quedando en 268 millones de parametros. El repositorio MLX incluye pesos en 8 bits (182 MB, recomendado) y BF16 (342 MB), con ficheros de configuracion, tokenizador y scripts de inferencia. La ventana de contexto operativa es de 512 tokens con 64 de solapamiento, pero el procesado por ventanas permite cualquier longitud de entrada.
-
-Es relevante porque cubre una necesidad muy concreta de las aplicaciones de dictado en dispositivo: convertir transcripciones ASR sin formato en texto presentable, con garantias de fidelidad (no inventa palabras) y con un modelo lo bastante pequeno (268M) para ejecutarse en Macs con Apple silicon sin GPU dedicada.
+El modelo parte de Gemma 3 270M, al que se hizo bidireccional y se le anadieron cuatro cabezas de clasificacion por palabra. Tiene 268 millones de parametros, con un vocabulario podado que conserva 109.792 de las 262.144 filas originales. Procesa ventanas de 512 tokens con 64 tokens de solapamiento, lo que permite cualquier longitud de entrada. La version MLX ofrece pesos de 6, 8 y 16 bits para ejecucion en GPU de Apple silicon, y es relevante ahora porque permite dictado y formateo de texto completamente en dispositivo, sin depender de la nube.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer derivado de Gemma 3 270M, convertido en bidireccional, con 4 cabezas de clasificacion por palabra |
+| Arquitectura | Transformer derivado de Gemma 3 270M, bidireccional, con cuatro cabezas de clasificacion por palabra |
 | Parametros totales | 268M (vocabulario podado a 109.792 de 262.144 filas) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens por ventana con 64 tokens de solapamiento; longitud de entrada arbitraria mediante ventaneo |
-| Tipos de cuantizacion | 8 bits affine con group size 64 (int8, recomendado); BF16 |
-| Idiomas soportados | ingles (medido); entrenado con datos sinteticos en espanol, aleman, frances, portugues, italiano y neerlandes |
-| Licencia | Gemma Terms of Use (derivado modificado de Gemma; ver NOTICE) |
-| Formato de pesos | safetensors en formato MLX (int8 y BF16) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | Ventanas de 512 tokens con 64 tokens de solapamiento; entrada de cualquier longitud |
+| Tipos de cuantizacion | 6 bits afin (grupo 64), 8 bits afin (grupo 64), BF16 |
+| Idiomas soportados | Ingles (medido); entrenado con espanol, aleman, frances, portugues, italiano y neerlandes sinteticos |
+| Licencia | Gemma (Gemma Terms of Use) |
+| Formato de pesos | safetensors (MLX); el original en ONNX y PyTorch |
+| Tamano del repositorio | 0,7 GB |
 | Libreria | mlx |
 | Pipeline | token-classification |
-| Tamano del repo | 0,6 GB |
-| Base model | BuilderHelm/Llama-Kanso-Fude-1.0 (ONNX y PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Gemma 3 270M y lo transforma en un etiquetador bidireccional: en lugar de predecir el siguiente token, procesa la secuencia completa de palabras y emite, para cada palabra, una clasificacion a traves de cuatro cabezas independientes (puntuacion, mayusculas, cortes de frase/parrafo y eliminacion de disfluencias). Cada palabra se tokeniza por separado con un espacio inicial, sin tokens especiales y con un maximo de 16 subpalabras, y se envuelve en una secuencia con tokens de inicio y fin. La inferencia se hace por ventanas de 512 tokens con 64 de solapamiento, y el aplicador de etiquetas (`labels.py`) incluye comprobaciones de borrado para garantizar que no se eliminan palabras protegidas (numeros, URL, rutas de fichero, negaciones) salvo que el hablante las sustituya por otra del mismo tipo.
+El modelo es un transformer basado en Gemma 3 270M modificado para clasificacion bidireccional por palabra. Se anadieron cuatro cabezas de clasificacion por token que deciden puntuacion, mayusculas, cortes de frase y parrafo, y eliminacion de disfluencias. El vocabulario se podo de 262.144 a 109.792 filas para reducir el tamano del modelo. La inferencia trabaja sobre ventanas de 512 tokens con 64 de solapamiento, de modo que la longitud de entrada no esta limitada.
 
-El entrenamiento utilizo los datasets HuggingFaceTB/smoltalk, HuggingFaceFW/fineweb-2 y facebook/voxpopuli, y parte del texto de entrenamiento fue generado con Llama 3.1 (de ahi el prefijo "Llama" en el nombre y la inclusion de la licencia de Llama 3.1); el modelo no contiene pesos ni codigo de Llama. Los pesos de esta version MLX no se reentrenan: es una conversion directa del modelo original. No se detalla en la informacion disponible el numero total de tokens de entrenamiento ni si se aplicaron tecnicas de RLHF o DPO.
+Los datasets declarados son HuggingFaceTB/smoltalk, HuggingFaceFW/fineweb-2 y facebook/voxpopuli. Parte del texto de entrenamiento fue generado por Llama 3.1, de ahi el prefijo "Llama" en el nombre, aunque el modelo no contiene pesos ni codigo de Llama. No se dispone de informacion detallada sobre el numero total de tokens de entrenamiento ni sobre el uso de RLHF o DPO. La conversion a MLX no reentrena los pesos: solo cambia el formato y la cuantizacion.
 
 ## Capacidades
 
-- Puntuacion: coloca `,` `.` `?` `!` `:` `;` tras las palabras y une palabras con guion.
-- Capitalizacion (truecasing): restaura inicios de frase, nombres propios y siglas.
-- Segmentacion: divide dictado continuo en frases y parrafos.
-- Eliminacion de disfluencias: quita muletillas ("um", "you know") y palabras repetidas ("the the").
-- Autocorrecciones habladas: aplica retractaciones del tipo "monday sorry i meant tuesday".
-- Texto protegido: solo retira numeros, URL, rutas o negaciones cuando el hablante las reemplaza por otra del mismo tipo.
-- Garantia de fidelidad: nunca escribe palabras nuevas; toda palabra de la salida proviene de la entrada.
+- Formateo de texto dictado palabra a palabra, sin generar palabras nuevas.
+- Puntuacion: inserta `,` `.` `?` `!` `:` `;` tras las palabras y une palabras con guion.
+- Restauracion de mayusculas en inicios de frase, nombres propios y siglas (truecasing).
+- Division de dictado continuo en frases y parrafos.
+- Eliminacion de muletillas ("um", "you know") y palabras repetidas ("the the").
+- Aplicacion de autocorrecciones habladas, como "monday sorry i meant tuesday".
+- Texto protegido: solo retira un numero, URL, ruta de archivo o negacion cuando el hablante lo reemplaza por otro del mismo tipo.
+- Clasificacion token a token con umbrales de decision configurables (`thresholds.json`).
 - Multilingue: ingles medido; espanol, aleman, frances, portugues, italiano y neerlandes entrenados con datos sinteticos.
-- No es un modelo de chat ni de reescritura: es un etiquetador de proposito unico.
-- No dispone de tool calling, agentes, vision, audio ni modo de razonamiento.
+- No es un modelo de chat ni de reescritura; no soporta tool calling ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Formateo de dictado en aplicaciones de voz a texto en dispositivo: tras el ASR, el modelo recibe la transcripcion cruda palabra a palabra y devuelve el texto con puntuacion, mayusculas y parrafos, ejecutandose en la GPU de un Mac con Apple silicon gracias a su tamano de 268M y pesos int8 de 182 MB.
-- Limpieza de actas y notas de reunion: elimina muletillas y repeticiones y aplica autocorrecciones habladas, produciendo texto legible sin alterar el contenido sustantivo.
-- Normalizacion de transcripciones para subtitulado o indexacion: al segmentar en frases y restaurar mayusculas, facilita la busqueda y el almacenamiento estructurado de transcripciones largas mediante ventaneo de 512 tokens con solapamiento.
-- Proteccion de datos sensibles en dictado: las comprobaciones de borrado de `labels.py` impiden que numeros, rutas de fichero, URL o negaciones desaparezcan por error, algo critico en entornos profesionales o legales.
-- Integracion en pipelines de accesibilidad: convierte dictado continuo de usuarios con movilidad reducida en texto presentable en tiempo real, con latencia baja al ejecutarse localmente en MLX.
-- Procesado por lotes de transcripciones multilingues: aunque solo el ingles esta medido, el entrenamiento sintetico en seis idiomas adicionales permite experimentar con normalizacion en espanol, frances, aleman, portugues, italiano y neerlandes.
-- Uso como componente en cadenas ASR + formateador: se puede insertar entre un motor de reconocimiento de voz y un editor de texto o un gestor de notas, sin depender de servicios en la nube.
+- Dictado en dispositivo en Mac con Apple silicon: el modelo formatea en local la salida cruda de ASR, insertando puntuacion y mayusculas sin enviar audio ni texto a la nube.
+- Correccion de transcripciones de reuniones: elimina muletillas y repeticiones de la transcripcion bruta, dividiendo el texto en frases y parrafos legibles.
+- Postprocesado de notas de voz: convierte un dictado continuo en texto estructurado con puntuacion y cortes de parrafo antes de guardarlo o compartirlo.
+- Limpieza de subtitulos generados por ASR: restaura mayusculas y puntuacion en subtitulos en ingles, mejorando su legibilidad.
+- Aplicacion de autocorrecciones en dictado: interpreta expresiones como "monday sorry i meant tuesday" y sustituye el termino corregido por el nuevo.
+- Proteccion de datos sensibles en dictado: mantiene rutas de archivo, URLs, cifras y negaciones intactas salvo que el hablante las reemplace explicitamente.
+- Integracion en pipelines de accesibilidad: formatea la salida de sistemas de voz a texto en tiempo real con pesos de 8 bits (182 MB), aptos para ejecucion local.
 
 ## Benchmarks y rendimiento
 
-La model card declara las metricas WER y F1 como metricas de evaluacion, pero no se han publicado resultados numericos de benchmarks en la informacion disponible.
+La model card declara las metricas WER y F1 como metricas evaluadas, pero no publica valores numericos en la informacion disponible.
+
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Entorno obligatorio: Mac con Apple silicon (la libreria MLX solo funciona en macOS con chips M1 o posteriores).
-- VRAM/unificada estimada: aproximadamente 182 MB para los pesos int8 y 342 MB para BF16, mas el tokenizador (35 MB) y overhead de ejecucion; cabe holgadamente en cualquier Mac con Apple silicon, incluso modelos base con 8 GB de memoria unificada.
-- GPU recomendadas: cualquier chip de la familia Apple M (M1, M2, M3, M4 y variantes Pro/Max/Ultra); no aplica a GPU NVIDIA o AMD.
-- Cabe en GPU de consumo: si, en todos los Mac con Apple silicon; no es ejecutable en GPU de consumo x86 con CUDA mediante MLX.
-- Opciones de despliegue: MLX (`mlx`, `tokenizers`, `numpy`, `huggingface_hub`) mediante el script `format_mlx.py` incluido; el modelo original (no MLX) esta disponible en ONNX y PyTorch para otros entornos.
-- Latencia y throughput: no disponible en la informacion proporcionada; el modelo es de 268M y la inferencia es por ventanas de 512 tokens, por lo que se espera baja latencia en Apple silicon, pero no hay cifras publicadas.
+- Requiere un Mac con Apple silicon (GPU via MLX).
+- VRAM/memoria estimada: pesos de 6 bits de 139,8 MB, 8 bits de 182 MB y BF16 de 342 MB; el repositorio completo ocupa 0,7 GB.
+- Recomendado: pesos de 8 bits (grupo 64), con normas, sesgos y las cuatro cabezas en BF16.
+- En BF16, las activaciones desbordan FP16, por lo que debe usarse BF16.
+- Cabe en cualquier Mac con Apple silicon; no se indican modelos de GPU concretos (A100, H100, RTX 4090) porque la libreria es MLX.
+- Despliegue: MLX con `format_mlx.py`, `kanso_mlx.py` y `tokenizers`; el original esta en ONNX y PyTorch.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Llama Kanso Fude 1.0 MLX | 268M | 512 tokens por ventana, entrada arbitraria | Etiquetado de formato de dictado | Gemma Terms of Use | MLX (safetensors) |
-| Llama Kanso Fude 1.0 | 268M | 512 tokens por ventana, entrada arbitraria | Etiquetado de formato de dictado | Gemma Terms of Use | ONNX y PyTorch |
-| Llama Kanso Sumi 1.0 MLX | no disponible | no disponible | no disponible (modelo hermano) | no disponible | MLX |
-| Gemma 3 270M | 270M | no disponible | Modelo de lenguaje generativo | Gemma Terms of Use | safetensors, GGUF y otros |
-
-No se dispone de datos de rendimiento comparativo entre estos modelos en la informacion proporcionada.
+| Llama Kanso Fude 1.0 MLX | 268M | Ventanas de 512 tokens con solapamiento | Etiquetado de formato para dictado | Gemma | MLX (safetensors) |
+| Llama Kanso Fude 1.0 | 268M | Ventanas de 512 tokens con solapamiento | Etiquetado de formato para dictado | Gemma | ONNX y PyTorch |
+| Llama Kanso Sumi 1.0 MLX | no disponible | no disponible | Modelo hermano de la misma familia | Gemma | MLX |
+| Gemma 3 270M | 270M | no disponible en la informacion | Modelo base de proposito general | Gemma | Pesos originales de Google |
 
 ## Limitaciones y advertencias
 
-- Solo el ingles esta medido; los demas idiomas (espanol, aleman, frances, portugues, italiano y neerlandes) se entrenaron con datos sinteticos y su calidad real no esta verificada.
-- Es un etiquetador de proposito unico: no sirve para generacion de texto, chat, reescritura ni razonamiento.
-- La ventana de 512 tokens con solapamiento de 64 implica que entradas muy largas se procesan por fragmentos, con posible inconsistencia en los bordes de ventana.
-- Requiere Mac con Apple silicon: no es ejecutable en Linux ni en GPU NVIDIA mediante MLX (habria que usar la version original ONNX/PyTorch).
-- Los pesos BF16 desbordan en activaciones FP16; hay que usar BF16 si se elige esa variante.
-- Licencia Gemma Terms of Use: existen restricciones de uso comercial y una politica de usos prohibidos que deben revisarse antes de produccion; ademas se incluye la licencia de Llama 3.1 por el texto generado con Llama 3.1 durante el entrenamiento.
-- Riesgo de alucinacion bajo por diseno (no escribe palabras nuevas), pero puede cometer errores de clasificacion en puntuacion, mayusculas o borrado de disfluencias.
-- El modelo tiene 0 descargas y 0 likes en Hugging Face en el momento de la consulta, por lo que no hay validacion comunitaria ni informes independientes de calidad.
-- No se han publicado benchmarks numericos (WER, F1) en la informacion disponible.
+- Solo formatea palabras existentes: no reescribe ni genera contenido nuevo, por lo que no sirve como modelo de chat.
+- El rendimiento solo esta medido en ingles; los demas idiomas se entrenaron con datos sinteticos y su calidad no esta verificada.
+- Riesgo de alucinacion bajo por diseno (cada palabra proviene de la entrada), pero pueden producirse errores de clasificacion en puntuacion, mayusculas o eliminacion de disfluencias.
+- Requiere Mac con Apple silicon; no funciona en GPU NVIDIA ni en CPU convencional con esta libreria.
+- Licencia Gemma con Gemma Terms of Use y Gemma Prohibited Use Policy: hay que revisar las restricciones antes de uso comercial.
+- Es un derivado modificado de Gemma; incluye avisos obligatorios (`NOTICE`, `ATTRIBUTION.md`) y la licencia de Llama 3.1 por el texto de entrenamiento generado.
+- En BF16 las activaciones desbordan FP16; usar BF16 o las cuantizaciones int8/int6.
+- Los pesos de la version MLX no estan reentrenados respecto al original.
 
 ## Enlaces
 
-- Hugging Face (MLX): https://huggingface.co/BuilderHelm/Llama-Kanso-Fude-1.0-MLX
-- Modelo original (ONNX/PyTorch): https://huggingface.co/BuilderHelm/Llama-Kanso-Fude-1.0
+- Hugging Face: https://huggingface.co/BuilderHelm/Llama-Kanso-Fude-1.0-MLX
+- Modelo original: https://huggingface.co/BuilderHelm/Llama-Kanso-Fude-1.0
 - Modelo hermano: https://huggingface.co/BuilderHelm/Llama-Kanso-Sumi-1.0-MLX
+- Modelo base: https://huggingface.co/google/gemma-3-270m
 - Perfil del autor: https://huggingface.co/BuilderHelm
-- Gemma 3 270M: https://huggingface.co/google/gemma-3-270m
-- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms
-- ZenVoice (homepage): https://getzenvoice.com
-- ZenVoice (descarga para Mac): https://getzenvoice.com/download
-- MLX (repositorio): https://github.com/ml-explore/mlx
+- ZenVoice: https://getzenvoice.com
+- Descarga ZenVoice para Mac: https://getzenvoice.com/download
+- MLX: https://github.com/ml-explore/mlx
+- Terminos de Gemma: https://ai.google.dev/gemma/terms

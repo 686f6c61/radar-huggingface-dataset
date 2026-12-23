@@ -2,112 +2,115 @@
 
 ## Resumen
 
-EcoGPT Humanizer v195b (MLX 4-bit) es un ajuste fino de tipo "humanizer" de un solo paso (one-shot) derivado de `mistralai/Mistral-Large-Instruct-2411`, desarrollado por Karsten Palmer para la plataforma EcoGPT. Su proposito es reescribir borradores de texto para que suenen a escritura humana natural, preservando hechos, nombres propios, cifras, citas y estructura del original. El modelo es denso, con 122.600 millones de parametros (122,6B totales y activos), y se distribuye en cuantizacion afín de 4 bits para Apple Silicon mediante MLX (`group_size=64`, aproximadamente 69 GiB en disco).
+EcoHuman-1 (MLX 4-bit) es una versión cuantizada en 4 bits para Apple Silicon del modelo EcoHuman-1, un fine-tune de tipo denso de 122,6B parámetros derivado de `mistralai/Mistral-Large-Instruct-2411`. Lo desarrolla Karsten Palmer junto a EcoGPT y está especializado en una tarea muy concreta: reescribir textos generados por IA ("humanizer") para que suenen a escritura humana natural, preservando hechos, estructura, citas y vocabulario técnico sin añadir información nueva.
 
-La relevancia de esta ficha radica en que documenta una variante muy especializada y de gran tamano, empaquetada para hardware de consumo Apple (memoria unificada), con un conjunto de parametros de decodificacion "certificados" por el autor y metricas propias orientadas a detectores de texto generado (GPTZero y DualDet-v3). No es un modelo de proposito general: su uso esta acotado a la reescritura de estilo, y su licencia heredada de Mistral AI restringe el uso comercial sin licencia adicional.
+La relevancia de esta ficha radica en que se trata de un modelo de nicho, con una única tarea y un prompt de sistema muy cerrado, empaquetado específicamente con la librería `mlx` y cuantización afín de 4 bits (~69 GiB de repositorio) para ejecutarse en hardware Apple Silicon. El modelo base es Mistral Large Instruct (2411), por lo que hereda la licencia Mistral AI Research License (MRL-0.1), de uso exclusivamente no comercial y de investigación.
+
+Su valor práctico es limitado fuera de ese caso de uso: no es un asistente generalista, sino un reescritor de estilo con parámetros de decodificación certificados por el autor. La model card no publica especificaciones de contexto ni datos de entrenamiento, y los benchmarks reportados son propios del autor (GPTZero, EcoSlop-9B y "RegMech"), no benchmarks estándar de la comunidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral-Large-Instruct-2411) |
-| Parametros totales | 122,6B (122.600 millones) |
-| Parametros activos | No aplica (modelo denso: 122,6B activos) |
-| Longitud de contexto | No disponible en la informacion proporcionada |
-| Tipos de cuantizacion | MLX 4-bit afín (group_size=64); la familia incluye BF16, FP8, INT8, NVFP4, W4A16, AWQ, GGUF y MLX 8/6/4/3-bit |
-| Idiomas soportados | Ingles (`en`) |
-| Licencia | `other` / MRL (Mistral AI Research License 0.1), solo investigacion y no comercial |
-| Formato de pesos | Safetensors (formato MLX), tamano de repo 69,0 GB |
+| Arquitectura | Transformer denso (fine-tune de Mistral Large Instruct 2411); no se detalla variante concreta |
+| Parametros totales | 122,6B (dato declarado en la model card; el recuento de parámetros de HF está sin verificar) |
+| Parametros activos | No aplica (modelo denso: 122,6B total / 122,6B activos) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | MLX 4-bit affine (`group_size=64`); la familia incluye BF16, FP8, INT8, NVFP4 Hybrid, NVFP4 Pure, W4A16, AWQ, GGUF y MLX 8/6/4/3-bit |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | MRL-0.1 (Mistral AI Research License): solo investigación / no comercial |
+| Formato de pesos | Safetensors para MLX (librería `mlx`, tag `mlx`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/Mistral-Large-Instruct-2411`, un transformer denso de 122,6B de parametros, y se ha ajustado como "humanizer" de un solo paso: recibe un borrador y devuelve una reescritura con voz humana, manteniendo estructura de parrafos, listas numeradas o con vinetas y todos los datos literales del original. El ajuste se ha realizado sobre el checkpoint base y se distribuye en varias cuantizaciones; esta variante concreta usa cuantizacion afín de 4 bits de MLX con `group_size=64`, lo que reduce el peso a unos 69 GiB.
+El modelo es un fine-tune denso de `mistralai/Mistral-Large-Instruct-2411`, con 122,6B parámetros totales y activos. La model card no documenta la arquitectura interna (número de capas, dimensiones, mecanismo de atención), ni el número de tokens de entrenamiento, ni la composición del dataset, ni si se emplearon técnicas de alineamiento como RLHF o DPO. Tampoco se indica la longitud de contexto soportada.
 
-No se proporcionan en la informacion disponible detalles sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor publica parametros de decodificacion "certificados" (temperatura 1,02; top_p 0,96; min_p 0,020; presence_penalty 0,09; stop tokens `[INST]` y `</s>`) y un prompt de sistema fijo con delimitadores `[INST]`, lo que sugiere que el comportamiento del modelo esta fuertemente condicionado por ese formato.
+La innovación declarada es de producto más que de arquitectura: un ajuste fino orientado a "one-shot writing humanizer", es decir, reescribir un borrador en una sola pasada manteniendo voz, registro, punto de vista, estructura de párrafos, listas numeradas, hechos, nombres propios, cifras, fechas, citas literales, URL, marcadores de posición, encabezados y salvaguardas. El autor publica un prompt de sistema concreto con delimitadores `[INST]` de Mistral y unos parámetros de muestreo "certificados": `temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09` y tokens de parada `["[INST]", "</s>"]`. La cuantización MLX 4-bit es affine con `group_size=64`, lo que da un tamaño aproximado de 69 GiB.
 
 ## Capacidades
 
-- Reescritura de texto para darle un estilo de escritura humana natural, manteniendo voz, registro y punto de vista del original.
-- Preservacion literal de hechos, nombres propios, numeros, fechas, citas directas, URLs, marcadores de posicion, cabeceras y salvaguardas.
-- Mantenimiento de la estructura del documento: parrafos, listas numeradas y vinetas.
-- Generacion de texto en ingles (unico idioma declarado).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible; el modelo esta disenado para una unica pasada (K=1).
-- Capacidades especiales: no se declaran modo de razonamiento, vision ni audio.
+- Reescritura de texto en una sola pasada para reducir rasgos asociados a texto generado por IA ("humanización" de estilo).
+- Preservación explícita de hechos, nombres propios, números, fechas, citas directas, URL, marcadores de posición, encabezados de sección, listas numeradas y viñetas.
+- Mantenimiento de voz, registro y punto de vista del texto original, así como de la estructura de párrafos.
+- Control de longitud: el prompt pide mantener la extensión cercana al original.
+- Generación de texto en inglés (único idioma declarado).
+- No hay evidencia en la información disponible de soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo "thinking".
+- No se documenta capacidad multilingüe; el prompt pide mantener el idioma original, pero el único idioma soportado declarado es inglés.
 
 ## Casos de uso
 
-- Reescritura de articulos y publicaciones de blog: se introduce el borrador en el prompt certificado y el modelo devuelve una version con estilo humano, conservando citas, cifras y estructura; es adecuado porque el prompt exige preservar literalmente los datos.
-- Preparacion de documentacion tecnica para revision: el modelo mantiene cabeceras, listas y terminos tecnicos, por lo que puede usarse para suavizar el tono de manuales sin alterar el contenido factual.
-- Redaccion de correos y comunicaciones internas: util para dar un registro mas natural a plantillas corporativas, siempre que se revise la salida para evitar invenciones.
-- Limpieza de borradores generados por otros modelos: el modelo actua como segunda pasada para reducir marcas estilisticas tipicas de texto generado, segun las metricas del autor frente a GPTZero y DualDet-v3.
-- Prototipado en local sobre Apple Silicon: al estar en formato MLX 4-bit, permite experimentar con un modelo de 122,6B en equipos Apple con memoria unificada suficiente, sin depender de la nube.
-- Investigacion sobre deteccion de texto generado: las metricas publicadas (GPTZero, DualDet-v3, RegMech) permiten reproducir evaluaciones de robustez de detectores en un entorno controlado, con fines de investigacion no comercial.
+- Reescritura de borradores en inglés para publicaciones: se pasa el texto con el prompt certificado y se obtiene una versión con estilo más natural, útil para equipos editoriales que quieren reducir marcas de estilo "IA" antes de publicar.
+- Normalización de documentación técnica: el modelo conserva verbatim hechos, números, URL y encabezados, por lo que puede reescribir manuales o notas de versión sin alterar datos críticos.
+- Preparación de textos para revisión humana en flujos editoriales: al no inventar detalles y mantener la estructura, encaja como paso previo a una revisión final.
+- Reescritura de correos y comunicaciones internas en inglés: mantiene registro y punto de vista, adecuado para homogeneizar el tono de comunicaciones corporativas.
+- Evaluación de detectores de texto IA: el autor reporta métricas frente a GPTZero 5.0b y EcoSlop-9B, por lo que el modelo sirve como referencia en estudios sobre detectabilidad de texto generado.
+- Investigación sobre estilo de escritura: al ser un fine-tune especializado con parámetros de decodificación fijos, es útil como caso de estudio de ajuste fino orientado a estilo.
+- Despliegue local en Apple Silicon para pruebas de concepto: al estar en formato MLX 4-bit, se puede ejecutar con `mlx-lm` en equipos Mac con memoria unificada amplia, sin depender de GPUs NVIDIA.
 
 ## Benchmarks y rendimiento
 
-El autor publica resultados de referencia de una sola pasada (K=1) para el maestro BF16 y cuantizaciones primarias. No se proporcionan datos para la variante MLX 4-bit concreta.
+Los únicos datos publicados son los del autor, en su propio conjunto "All-112" y `student_docs_30`, con una sola pasada (`K=1`). No hay resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
-| Checkpoint | Tamano | Live GPTZero 5.0b (All-112) | DualDet-v3 All-112 (GZ / PG / Joint) | RegMech |
-|---|---|---|---|---|
-| `ecogpt/humanizer-v195b` (BF16) | 228,4 GiB | 89/112 (79,5%) | 91 / 104 / 91 | 92,9% |
-| `ecogpt/humanizer-v195b-FP8` | 115,0 GiB | 89/112 (79,5%) | 88 / 105 / 88 | 93,8% |
-| `ecogpt/humanizer-v195b-nvfp4` | 79,64 GiB | 90/112 (80,4%) | 93 / 104 / 92 | 91,1% |
+| Checkpoint | Tamaño | Live GPTZero 5.0b (All-112) | EcoSlop-9B All-112 (GZ / PG / Joint) | RegMech |
+|---|---:|---:|---:|---:|
+| `ecogpt/humanizer-v195b` (BF16 master) | 228,4 GiB | 89/112 (79,5%) | 91 / 104 / 91 | 92,9% |
+| `ecogpt/humanizer-v195b-FP8` (`FP8_BLOCK`) | 115,0 GiB | 89/112 (79,5%) | 88 / 105 / 88 | 93,8% |
+| `ecogpt/humanizer-v195b-nvfp4` (Hybrid NVFP4+FP8) | 79,64 GiB | 90/112 (80,4%) | 93 / 104 / 92 | 91,1% |
 
-En `student_docs_30`, el BF16 se certifica con 93,3% en Live GZ5, 90,0% en Live PG41, 86,7% en Live Joint y 100% en Mech. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+En `student_docs_30`, el BF16 se certifica con 93,3% Live GZ5, 90,0% Live PG41, 86,7% Live Joint y 100% Mech. No se publican métricas específicas para la variante MLX 4-bit en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada: el repo MLX 4-bit ocupa 69,0 GB; se necesita memoria unificada de al menos ~72-80 GB para cargar el modelo y dejar margen para el contexto y la generacion.
-- GPU recomendadas: equipos Apple Silicon con memoria unificada alta (Mac Studio o MacBook Pro con configuraciones de 96 GB o 128 GB). En GPU NVIDIA no aplica directamente porque el formato es MLX.
-- Cabe en GPU de consumo: si, en Apple Silicon de gama alta con 96 GB o mas; no cabe en RTX 4090 (24 GB) ni en GPUs con menos de ~70 GB.
-- Opciones de despliegue: `mlx-lm` (libreria declarada). Para otras plataformas, la familia ofrece GGUF, AWQ, W4A16, FP8 e INT8, pero no esta variante MLX.
-- Latencia y throughput: no disponible en la informacion proporcionada.
+- VRAM/memoria estimada: el repositorio ocupa 69,0 GB, por lo que se necesita memoria unificada de al menos ~70 GB para cargar los pesos en MLX 4-bit, más margen para el contexto y el runtime.
+- GPU recomendadas: hardware Apple Silicon con memoria unificada amplia (Mac Studio o MacBook Pro de gama alta con 96 GB o más). No está pensado para GPUs NVIDIA en este formato.
+- ¿Cabe en GPU de consumo? No en GPUs de consumo convencionales (24 GB o menos). En Apple Silicon de 96 GB o superior es viable con MLX.
+- Opciones de despliegue: `mlx-lm` (librería declarada). La familia incluye variantes GGUF, AWQ, W4A16, INT8, FP8 y NVFP4 para otros runtimes, pero esta ficha concreta es MLX.
+- Latencia y throughput: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EcoGPT Humanizer v195b MLX 4-bit | 122,6B denso | No disponible | 79,5% GPTZero en BF16/FP8 (All-112); MLX 4-bit no reportado | MRL (no comercial) | Hugging Face, formato MLX |
-| EcoGPT Humanizer v195b FP8 | 122,6B denso | No disponible | 79,5% GPTZero (All-112) | MRL (no comercial) | Hugging Face, 115,0 GiB |
-| EcoGPT Humanizer v195b NVFP4 | 122,6B denso | No disponible | 80,4% GPTZero (All-112) | MRL (no comercial) | Hugging Face, 79,64 GiB |
-| Mistral-Large-Instruct-2411 (base) | 122,6B denso | No disponible | No disponible | MRL (no comercial) | Hugging Face |
+| EcoHuman-1 MLX 4-bit | 122,6B denso | No disponible | Humanización de texto en una pasada | MRL-0.1 (no comercial) | HF, formato MLX |
+| Mistral-Large-Instruct-2411 (base) | ~123B denso | No disponible en esta ficha | Asistente generalista | MRL-0.1 | HF |
+| EcoHuman Mini 27B / 14B / 9B | 27B / 14B / 9B | No disponible | Destilados de EcoHuman-1 para consumo | No disponible en esta ficha | HF |
 
-No se dispone de comparativas con otros modelos "humanizer" de terceros en la informacion proporcionada.
+No se dispone de datos comparativos de rendimiento frente a alternativas de la misma categoría (herramientas de "humanización" de texto) en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia MRL-0.1: uso exclusivo de investigacion y no comercial; cualquier uso comercial requiere una licencia separada de Mistral AI.
-- Obligacion de atribucion: cualquier uso permitido, derivado, benchmark o publicacion debe acreditar a EcoGPT con enlaces a ecogpt.com y al modelo.
-- Solo ingles: el modelo declara `en` como unico idioma; el prompt pide mantener el idioma del original, pero no hay garantia para otros idiomas.
-- Riesgo de alucinacion: aunque el prompt exige no inventar detalles, es un modelo generativo y puede alterar hechos o introducir contenido no presente en el borrador.
-- Comportamiento dependiente del prompt: los parametros de decodificacion y el formato `[INST]` estan "certificados" por el autor; desviarse de ellos puede degradar la calidad.
-- Formato MLX: no es portable a GPUs NVIDIA sin usar otra cuantizacion de la familia.
-- Sin datos de contexto: no se especifica la longitud maxima de contexto, lo que limita la planificacion de documentos largos.
-- Uso etico: el proposito declarado (evadir detectores de texto generado) puede entrar en conflicto con politicas academicas o editoriales; conviene revisar la normativa aplicable.
-- Sin resultados de benchmarks de la variante MLX 4-bit: el rendimiento de esta cuantizacion concreta no esta verificado en la informacion disponible.
+- Licencia MRL-0.1: uso exclusivamente no comercial y de investigación. Cualquier uso comercial requiere licencia aparte de Mistral AI.
+- Obligación de atribución (MRL §2.3): todo uso permitido, derivado, benchmark o publicación debe acreditar a EcoGPT con enlaces a ecogpt.com y al repositorio del modelo.
+- Idioma: solo inglés declarado; el rendimiento en otros idiomas no está garantizado aunque el prompt pida mantener el idioma original.
+- Tarea única: no es un asistente generalista; usarlo fuera de la reescritura de estilo puede dar resultados pobres.
+- Riesgo de alucinación: el prompt exige no inventar detalles, pero no hay garantía formal; conviene revisión humana en textos con datos sensibles.
+- Dependencia de parámetros de decodificación concretos: el autor "certifica" unos valores específicos; desviarse de ellos puede degradar el resultado.
+- Benchmarks propios y no estándar: las métricas publicadas (GPTZero, EcoSlop-9B, RegMech) son del autor y no comparables con benchmarks de comunidad.
+- Recuento de parámetros sin verificar en Hugging Face; el dato de 122,6B proviene de la model card.
+- Longitud de contexto no documentada: limita el uso en documentos largos sin troceado previo.
+- Requisitos de memoria muy altos (~70 GB) incluso en 4-bit, lo que restringe el despliegue a hardware Apple Silicon de gama alta.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ecogpt/humanizer-v195b-MLX-4bit
 - Modelo base: https://huggingface.co/mistralai/Mistral-Large-Instruct-2411
 - Maestro BF16: https://huggingface.co/ecogpt/humanizer-v195b
-- Variante FP8: https://huggingface.co/ecogpt/humanizer-v195b-FP8
-- Variante INT8: https://huggingface.co/ecogpt/humanizer-v195b-INT8
-- Variante NVFP4 Hybrid: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
-- Variante NVFP4 Pure: https://huggingface.co/ecogpt/humanizer-v195b-NVFP4-Pure
-- Variante W4A16: https://huggingface.co/ecogpt/humanizer-v195b-W4A16
-- Variante AWQ: https://huggingface.co/ecogpt/humanizer-v195b-AWQ
-- Variante GGUF: https://huggingface.co/ecogpt/humanizer-v195b-GGUF
-- Variante MLX 8-bit: https://huggingface.co/ecogpt/humanizer-v195b-MLX-8bit
-- Variante MLX 6-bit: https://huggingface.co/ecogpt/humanizer-v195b-MLX-6bit
-- Variante MLX 3-bit: https://huggingface.co/ecogpt/humanizer-v195b-MLX-3bit
+- FP8: https://huggingface.co/ecogpt/humanizer-v195b-FP8
+- INT8: https://huggingface.co/ecogpt/humanizer-v195b-INT8
+- NVFP4 Hybrid: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
+- NVFP4 Pure: https://huggingface.co/ecogpt/humanizer-v195b-NVFP4-Pure
+- W4A16: https://huggingface.co/ecogpt/humanizer-v195b-W4A16
+- AWQ: https://huggingface.co/ecogpt/humanizer-v195b-AWQ
+- GGUF: https://huggingface.co/ecogpt/humanizer-v195b-GGUF
+- MLX 8-bit: https://huggingface.co/ecogpt/humanizer-v195b-MLX-8bit
+- MLX 6-bit: https://huggingface.co/ecogpt/humanizer-v195b-MLX-6bit
+- MLX 3-bit: https://huggingface.co/ecogpt/humanizer-v195b-MLX-3bit
 - Mini 27B: https://huggingface.co/ecogpt/humanizer-mini-27b
 - Mini 14B: https://huggingface.co/ecogpt/humanizer-mini-14b
 - Mini 9B: https://huggingface.co/ecogpt/humanizer-mini-9b
-- Perfil del autor: https://huggingface.co/karsten-ml
+- Autor: https://huggingface.co/karsten-ml
 - EcoGPT: https://ecogpt.com/
 - Sobre EcoGPT: https://ecogpt.com/about
-- Estudio de EcoGPT: https://ecogpt.com/study
 - ecogpt.co: https://www.ecogpt.co/
-- Contacto comercial de Mistral AI: https://mistral.ai/contact/
+- Sobre ecogpt.co: https://www.ecogpt.co/about
+- Mistral AI (licencia comercial): https://mistral.ai/contact/

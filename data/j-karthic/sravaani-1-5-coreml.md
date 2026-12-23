@@ -2,91 +2,95 @@
 
 ## Resumen
 
-SraVaani-1.5-CoreML es una conversión no oficial del modelo de reconocimiento automático del habla (ASR) SraVaani 1.5 de ARTPARK-IISc, un FastConformer de aproximadamente 458 millones de parámetros. El paquete ha sido convertido por j-karthic a formato Core ML para permitir inferencia en dispositivo en plataformas Apple, con precisión FP16 y un objetivo de despliegue en macOS 14 o superior sobre Apple Silicon.
+SraVaani-1.5-CoreML es una conversión no oficial a Core ML de SraVaani 1.5, un modelo de reconocimiento automático del habla (ASR) FastConformer de aproximadamente 458 millones de parámetros desarrollado por ARTPARK-IISc. Esta conversión, publicada por el usuario j-karthic, empaqueta el encoder y el decodificador TDT (Token-and-Duration Transducer) en formatos `.mlpackage` para inferencia en dispositivo en plataformas Apple (macOS 14 o superior, con Apple Silicon recomendado).
 
-El modelo original está orientado a la transcripción de voz en lenguas índicas, cubriendo 23 idiomas (hindi, kannada, malayalam, télugu, inglés, guyaratí, panyabí, odia, bengalí, tamil, asamés, sánscrito, nepalí, maratí, maithili, konkani, bodo, dogri, manípuri, santalí, sindhi, urdu y cachemir). La conversión divide el modelo en dos paquetes: un codificador de unos 806 MB con ventana fija de 1600 tramas mel (16 segundos a 16 kHz) y un decodificador TDT de unos 48 MB que opera paso a paso.
+El modelo original está orientado a lenguas índicas y cubre 24 idiomas, entre ellos hindi, kannada, malayalam, telugu, tamil, bengala, guyaratí, panyabí, urdu y sánscrito, además de inglés. La conversión ofrece variantes en FP16 e INT8 de encoder y decodificador, scripts de cuantización post-entrenamiento, utilidades de medición de RAM y un script de inferencia de extremo a extremo, lo que permite ejecutar transcripción de voz localmente sin depender de servicios en la nube.
 
-Su relevancia radica en que permite ejecutar un ASR multilingüe de tamaño medio sin conexión a internet y sin GPU dedicada en equipos Apple, lo que facilita aplicaciones de transcripción local con privacidad de datos y baja latencia en entornos de escritorio.
+Su relevancia actual radica en que facilita el despliegue de ASR multilingüe índico en hardware de consumo Apple, con reducciones de memoria significativas gracias a la cuantización INT8 (el encoder pasa de unos 806 MB en FP16 a unos 404 MB en INT8, y la memoria de pesos en Neural Engine cae de 824 MB a 427 MB).
 
 ## Especificaciones técnicas
 
 | Parámetro | Valor |
 |---|---|
-| Arquitectura | FastConformer con decodificador TDT (token-and-duration transducer) |
+| Arquitectura | FastConformer con decodificador TDT (Token-and-Duration Transducer) |
 | Parámetros totales | ~458 millones (modelo original) |
-| Parámetros activos | no disponible (no es MoE) |
-| Longitud de contexto | ventana fija de 1600 tramas mel (16 s a 16 kHz); audio más largo se procesa por ventanas sucesivas |
-| Tipos de cuantización | FP16 (Core ML, mlprogram) |
-| Idiomas soportados | 23: hi, kn, ml, te, en, gu, pa, or, bn, ta, as, sa, ne, mr, mai, kok, brx, doi, mni, sat, sd, ur, ks |
+| Parámetros activos | no aplica (no es MoE) |
+| Longitud de contexto | Ventana fija de 1 x 128 x 1600 frames mel (aproximadamente 16 segundos por ventana; audio más largo se procesa en ventanas sucesivas) |
+| Tipos de cuantización | FP16 e INT8 (cuantización post-entrenamiento de pesos; activaciones en coma flotante) |
+| Idiomas soportados | 24: hi, kn, ml, te, en, gu, pa, or, bn, ta, as, sa, ne, mr, mai, kok, brx, doi, mni, sat, sd, ur, ks |
 | Licencia | MIT |
-| Formato de pesos | Core ML (.mlpackage), FP16; exportación original en TorchScript FP16 |
+| Formato de pesos | Core ML `.mlpackage` (encoder y decodificador, en FP16 e INT8); también incluye `preproc.pt`, `tokenizer.model` y `config.json` |
 
 ## Arquitectura y entrenamiento
 
-El modelo original SraVaani 1.5 emplea una arquitectura FastConformer, una variante de Conformer con downsampling agresivo en la etapa de entrada, acoplada a un decodificador TDT (token-and-duration transducer). El codificador procesa espectrogramas mel de 128 bandas y produce representaciones que el decodificador TDT consume de forma autorregresiva prediciendo simultáneamente el token y su duración, lo que reduce el número de pasos de decodificación frente a un CTC o un transducer clásico.
+El modelo subyacente es un FastConformer de aproximadamente 458 millones de parámetros con decodificador TDT, una variante de los transducers que predice conjuntamente tokens y duraciones. La conversión a Core ML separa el modelo en dos paquetes: un encoder que acepta una ventana fija de 1 x 128 x 1600 frames mel más una longitud entera de 32 bits, y un decodificador TDT que se ejecuta paso a paso de forma greedy. El encoder usa por defecto las unidades de cómputo de Core ML, mientras que el decodificador se ejecuta en CPU debido a la naturaleza secuencial de la decodificación greedy.
 
-La conversión Core ML mantiene el codificador como un grafo con entrada fija de 1 x 128 x 1600 tramas mel más una longitud int32, y el decodificador como un grafo de un solo paso que se invoca repetidamente durante la decodificación greedy. El frontend mel (parámetros, ventana y banco de filtros) se conserva en `preproc.pt` y el tokenizador es un SentencePiece de 16 384 tokens. Los detalles de entrenamiento (número de tokens, composición del dataset, uso de RLHF o DPO) no están disponibles en la información proporcionada; los datasets citados son ARTPARK-IISc/Vaani y ARTPARK-IISc/Vaani-transcription-part.
+El entrenamiento del modelo original, los datos utilizados (los conjuntos Vaani, Vaani-transcription-part y Vaani-Benchmark-V1.0 de ARTPARK-IISc), las técnicas de ajuste y la evaluación pertenecen a los autores originales y se documentan en la model card de ARTPARK-IISc/SraVaani-1.5. Esta conversión no aporta información sobre el proceso de entrenamiento. Como innovación técnica de la conversión destaca la cuantización INT8 de pesos con activaciones en coma flotante, que reduce el tamaño del encoder a la mitad y disminuye el uso de memoria en Neural Engine, además de la segmentación automática de audio largo en ventanas de 1600 frames.
 
 ## Capacidades
 
-- Reconocimiento automático del habla en 23 lenguas índicas y en inglés.
-- Transcripción de audio de cualquier duración mediante segmentación en ventanas de 16 segundos y decodificación conjunta de la secuencia completa.
-- Decodificación greedy TDT con control de `blank_id` y duraciones configurables mediante `config.json`.
-- Ejecución completamente local en Apple Silicon mediante Core ML, sin dependencia de red.
-- Resampleo de audio a 16 kHz incluido en el script de ejemplo.
-- Soporte de entrada en WAV PCM de 16 bits (biblioteca estándar) y en FLAC, OGG y otros formatos mediante `soundfile`.
-- No dispone de soporte de tool calling, agentes, visión ni modo de razonamiento; es un modelo exclusivamente ASR.
+- Reconocimiento automático del habla (ASR) en 24 idiomas índicos e inglés.
+- Transcripción de audio con remuestreo a 16 kHz incluido en el script de ejemplo.
+- Procesamiento de audio de más de 16 segundos mediante ventanas sucesivas de 1600 frames decodificadas como una única secuencia.
+- Decodificación TDT greedy con predicción conjunta de tokens y duraciones.
+- Inferencia local en dispositivo en Apple Silicon mediante Core ML (Neural Engine, GPU o CPU).
+- Ejecución por lotes de varios archivos de audio en una sola invocación del script.
+- Soporte de lectura de WAV PCM de 16 bits con la biblioteca estándar y de FLAC, OGG y otros formatos mediante `soundfile`.
+- No se documentan capacidades de tool calling, agentes, visión ni audio generativo.
 
 ## Casos de uso
 
-- Transcripción de reuniones y entrevistas en lenguas índicas en equipos Mac: el modelo procesa audio en ventanas de 16 segundos y decodifica la secuencia completa, lo que permite transcribir grabaciones largas sin conexión y manteniendo los datos en local.
-- Subtitulado de vídeo en macOS: el script de ejemplo acepta múltiples archivos y emite una línea por archivo con el nombre y la transcripción, lo que facilita integrarlo en un pipeline de postproducción que genere ficheros de subtítulos.
-- Aplicaciones de accesibilidad para personas con discapacidad auditiva: la inferencia en dispositivo con Core ML evita enviar audio a servidores, lo que reduce la latencia y protege la privacidad en conversaciones presenciales.
-- Dictado por voz multilingüe en aplicaciones de escritorio: al cubrir 23 idiomas con un único modelo, una app puede cambiar de idioma sin cargar pesos adicionales, siempre que el audio se ajuste a la ventana de 16 segundos o se segmente.
-- Archivado y búsqueda de contenido audiovisual en bibliotecas de instituciones públicas: la transcripción local permite indexar grabaciones en hindi, tamil, bengalí u otras lenguas sin depender de servicios en la nube.
-- Investigación lingüística de campo: el modelo puede transcribir corpus de lenguas con pocos recursos (santalí, bodo, dogri, maithili, konkani) en portátiles Apple, lo que simplifica la recogida y anotación de datos en entornos sin infraestructura de GPU.
-- Integración en flujos de atención al ciudadano en India: un sistema de ventanilla puede transcribir consultas orales en la lengua del usuario y mostrarlas en pantalla para su revisión por un agente humano.
+- Transcripción local de reuniones y notas de voz en macOS: el script `example_coreml_inference.py` permite transcribir archivos de audio sin conexión, procesando grabaciones largas por ventanas de 16 segundos y manteniendo la privacidad al no enviar audio a servidores externos.
+- Subtitulado de contenido en lenguas índicas: el soporte de 24 idiomas (hindi, tamil, telugu, bengala, urdu, etc.) permite generar transcripciones para vídeos y pódcasts regionales en un Mac, con la variante INT8 para reducir el consumo de memoria.
+- Aplicaciones de accesibilidad en Apple: integración en apps de macOS que conviertan voz en texto para usuarios con discapacidad auditiva, aprovechando la ejecución en Neural Engine y el bajo consumo del encoder INT8 (427 MB de pesos en Neural Engine).
+- Archivado y búsqueda de audio histórico: transcripción por lotes de colecciones de grabaciones (el script acepta varios archivos en una ejecución) para indexar y buscar contenido hablado en hindi, kannada, malayalam u otros idiomas cubiertos.
+- Prototipado de pipelines ASR sin GPU dedicada: investigadores que necesiten evaluar ASR índico en un portátil Apple pueden usar los paquetes Core ML y los scripts de comparación de WER (`benchmark_wer.py`, `compare_encoder_int8.py`) para medir calidad frente a la versión TorchScript original.
+- Evaluación de cuantización en producción: los scripts `measure_encoder_ram.py`, `measure_decoder_ram.py` y `compare_decoder_int8.py` permiten medir el impacto en memoria y calidad de FP16 frente a INT8 antes de elegir la variante de despliegue.
+- Transcripción en entornos con restricciones de memoria: la variante INT8 del encoder reduce el footprint del proceso de 1143 MB a 739 MB y el pico de carga de 1100 MB a 574 MB, lo que facilita su uso en Macs con menos RAM.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card de esta conversión remite a la model card original de ARTPARK-IISc/SraVaani-1.5 para las métricas de evaluación, pero no incluye cifras propias.
+No se han publicado resultados de benchmarks en la información disponible. El repositorio incluye `wer_results.json` y `wer_results_int8.json` con cifras de WER de las ejecuciones FP16 e INT8, pero los valores concretos no aparecen en la model card proporcionada. Tampoco se detallan métricas de latencia o throughput.
 
 ## Requisitos de hardware
 
-- VRAM/almacenamiento: el codificador ocupa unos 806 MB en FP16 y el decodificador unos 48 MB; el repositorio completo mide 0,9 GB.
-- GPU recomendadas: no aplica GPU dedicada; el objetivo es Apple Silicon (M1 o superior recomendado). El codificador usa las unidades de cómputo por defecto de Core ML (ANE/GPU/CPU según disponibilidad); el decodificador se ejecuta en CPU por la naturaleza secuencial de la decodificación greedy TDT.
-- Cabe en equipos consumer Apple: sí, en cualquier Mac con macOS 14 o superior y Apple Silicon; el requisito de memoria es modesto frente a los 8 GB típicos de un Mac base.
-- Opciones de despliegue: Core ML (`coremltools`, `mlprogram`), con script de ejemplo en Python 3.11; no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este formato.
-- Latencia y throughput: no disponibles en la información proporcionada. La decodificación paso a paso en CPU del decodificador TDT es el principal cuello de botella cualitativo, pero no se aportan cifras.
+- macOS 14 o superior; Apple Silicon recomendado.
+- Python 3.11 con `coremltools`, `torch`, `numpy`, `sentencepiece` y `soundfile`.
+- Encoder FP16: aproximadamente 806 MB; encoder INT8: aproximadamente 404 MB.
+- Decodificador FP16: aproximadamente 48 MB; decodificador INT8: aproximadamente 24 MB.
+- Memoria de pesos en Neural Engine con encoder FP16: 824 MB; con encoder INT8: 427 MB.
+- Footprint de proceso más memoria de Neural Engine: 1143 MB (FP16) frente a 739 MB (INT8); pico de carga: 1100 MB frente a 574 MB.
+- En inferencia solo CPU, ambos encoders mapean un programa BNNS compilado de 805 MB porque la ruta CPU desquantiza los pesos INT8 a FP16.
+- El decodificador INT8 en CPU aumenta el footprint nativo de Core ML de 38,8 MB (FP16) a 109,4 MB (INT8) por copias extra de los pesos expandidos.
+- Despliegue mediante Core ML (`.mlpackage`); no se documentan opciones para vLLM, llama.cpp, Ollama ni TGI, al tratarse de un modelo ASR y no de un LLM.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto / ventana | Idiomas | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Idiomas | Licencia | Formato |
 |---|---|---|---|---|---|
-| SraVaani-1.5-CoreML (esta ficha) | ~458 M | 1600 tramas mel (16 s) por ventana | 23 lenguas índicas + inglés | MIT | Core ML FP16 |
-| SraVaani-1.5 (original, ARTPARK-IISc) | ~458 M | 1600 tramas mel (16 s) por ventana | 23 lenguas índicas + inglés | MIT | TorchScript FP16 |
-| Whisper large-v3 (referencia cualitativa) | no disponible en la información | no disponible | multilingüe amplio | no disponible en la información | no disponible |
+| SraVaani-1.5-CoreML (esta conversión) | ~458 M | Ventana fija de 1600 frames mel (~16 s) | 24 (índicos + inglés) | MIT | Core ML `.mlpackage` (FP16/INT8) |
+| SraVaani 1.5 (original, ARTPARK-IISc) | ~458 M | Ventana fija de 1600 frames mel | 24 (índicos + inglés) | no disponible en la información proporcionada | TorchScript / PyTorch |
+| Otras alternativas ASR índicas | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación con alternativas de la misma categoría (otros ASR índicos o multilingües) no está disponible en la información proporcionada; la única comparación directa posible es con el modelo original del que deriva, que comparte arquitectura, pesos y licencia, diferenciándose únicamente en el formato de despliegue.
+La única comparación documentada es frente al modelo original ARTPARK-IISc/SraVaani-1.5, del que esta conversión hereda arquitectura, parámetros e idiomas. No se dispone de datos de benchmarks comparativos con otros sistemas ASR en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Conversión no oficial: no está publicada, avalada ni mantenida por ARTPARK, el Indian Institute of Science, Project Vaani ni los autores originales de SraVaani.
-- La conversión a Core ML y la ejecución en FP16 pueden alterar las salidas numéricas respecto al modelo TorchScript original; es necesario validar las transcripciones con audio propio antes de usarlo en producción.
-- Ventana fija de 16 segundos: el audio más largo se segmenta en ventanas sucesivas, lo que puede introducir errores en las fronteras entre segmentos.
-- Sesgos conocidos: no disponibles en la información proporcionada; deben consultarse en la model card original.
-- Riesgo de alucinación: no se documenta en esta conversión; al tratarse de un modelo ASR, el riesgo se manifiesta como transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados.
-- Cobertura lingüística desigual: aunque se listan 23 idiomas, no se aportan métricas por idioma que permitan anticipar el rendimiento en las lenguas con menos recursos.
-- Restricciones de licencia: MIT permite uso comercial, pero exige conservar el aviso de copyright y permiso; los pesos originales, el tokenizador y los activos del frontend siguen siendo obra de ARTPARK-IISc / Project Vaani.
-- Dependencia de plataforma: requiere macOS 14 o superior y, en la práctica, Apple Silicon; no es portable a Linux ni a Windows sin reconvertir.
-- El decodificador se ejecuta en CPU, lo que limita el throughput en audios largos.
-- El software se distribuye "AS IS", sin garantía de ningún tipo.
+- Conversión no oficial: el mantenimiento y la corrección de errores dependen de j-karthic, no de los autores originales.
+- La información sobre entrenamiento, sesgos y limitaciones del modelo original debe consultarse en la model card de ARTPARK-IISc/SraVaani-1.5; no se reproduce aquí.
+- Ventana de contexto fija de 1600 frames mel: el audio largo requiere segmentación en ventanas sucesivas, lo que puede introducir errores en las fronteras.
+- El decodificador se ejecuta en CPU por la naturaleza secuencial de la decodificación TDT greedy, lo que limita el aprovechamiento de Neural Engine en esa fase.
+- La cuantización INT8 del decodificador aumenta el footprint en CPU (de 38,8 MB a 109,4 MB) por copias extra de pesos expandidos, aunque reduzca el tamaño del paquete.
+- En inferencia solo CPU, la ventaja de memoria del encoder INT8 desaparece porque se mapea un programa BNNS de 805 MB en ambos casos.
+- El benchmark de WER incluye un script de restricción de idioma para urdu (`language_restriction.py`), lo que sugiere posibles confusiones entre idiomas relacionados.
+- Riesgo de alucinación y calidad en audio ruidoso: no se documentan métricas específicas en la información disponible.
+- La licencia MIT del repositorio de conversión no necesariamente cubre los términos del modelo original; conviene verificar la licencia de ARTPARK-IISc/SraVaani-1.5 antes de uso comercial.
 
 ## Enlaces
 
-- Repositorio Hugging Face de esta conversión: https://huggingface.co/j-karthic/SraVaani-1.5-CoreML
-- Modelo original SraVaani-1.5: https://huggingface.co/ARTPARK-IISc/SraVaani-1.5
+- Repositorio de la conversión: https://huggingface.co/j-karthic/SraVaani-1.5-CoreML
+- Modelo original: https://huggingface.co/ARTPARK-IISc/SraVaani-1.5
 - README original: https://huggingface.co/ARTPARK-IISc/SraVaani-1.5/blob/main/README.md
-- Dataset ARTPARK-IISc/Vaani: https://huggingface.co/datasets/ARTPARK-IISc/Vaani
-- Dataset ARTPARK-IISc/Vaani-transcription-part: https://huggingface.co/datasets/ARTPARK-IISc/Vaani-transcription-part
-- Artículo citado en los tags (arXiv:2608.08235): https://arxiv.org/abs/2608.08235
+- Paper referenciado: arxiv:2608.08235
+- Datasets: ARTPARK-IISc/Vaani, ARTPARK-IISc/Vaani-transcription-part, ARTPARK-IISc/Vaani-Benchmark-V1.0

@@ -2,99 +2,102 @@
 
 ## Resumen
 
-Disc es un transformer de 0,8 millones de parámetros (799K) desarrollado por ryanc016 (Ryan Curry) que juega a Conecta 4 sin búsqueda: realiza una única pasada hacia adelante por movimiento, sin lookahead ni árbol de búsqueda. El modelo fue entrenado desde cero en un MacBook Air (M5, 16 GB) en aproximadamente 2 horas, utilizando posiciones etiquetadas por un solver perfecto del dataset público Parsenal/c4_v2.
+Disc es un transformer de 0,8 millones de parámetros entrenado para jugar a Conecta 4 sin búsqueda: realiza una única pasada hacia delante por movimiento, sin lookahead. Lo desarrolla ryanc016 (Ryan Curry) y se publica bajo licencia MIT en Hugging Face, con pesos en safetensors y código en PyTorch. Su relevancia radica en que demuestra que un modelo diminuto, entrenado desde cero en un MacBook Air (M5, 16 GB) en unas dos horas, puede alcanzar un rendimiento competitivo en un juego resuelto.
 
-Su relevancia radica en que demuestra que un modelo de menos de 1 millón de parámetros puede alcanzar un 92,0% de movimientos perfectos en 76.145 posiciones resueltas no vistas durante el entrenamiento, y un 96,05% de victorias contra una búsqueda de 6 movimientos en 2.000 partidas. Está inspirado en pawn, un modelo de ajedrez de menos de 1M de parámetros que también juega sin búsqueda.
+El modelo se entrenó sobre posiciones etiquetadas por un solucionador perfecto del conjunto de datos público Parsenal/c4_v2. Elige un movimiento perfecto en el 92,0% de 76.145 posiciones resueltas no vistas durante el entrenamiento y gana el 96% de las partidas contra una búsqueda de 6 movimientos. Frente a un jugador perfecto, mantiene una posición ganada o empatada en el 42,6% de las partidas.
 
-El modelo se distribuye con licencia MIT, en formato safetensors y PyTorch, y puede ejecutarse en el navegador del usuario. El repositorio ocupa 0,0 GB y no registra descargas ni likes en el momento de la consulta.
+Se inspira en pawn, un modelo de ajedrez de menos de 1 millón de parámetros que juega sin búsqueda. El modelo está pensado como caso de estudio de eficiencia y de aprendizaje de juegos de tablero con modelos pequeños, no como un sistema de propósito general.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | Transformer (8 bloques, anchura 128) |
-| Parametros totales | 799K (aproximadamente 0,8M) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible (modelo de tablero, no de lenguaje) |
+| Parametros totales | 798.856 (aproximadamente 0,8 M) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | no disponible (modelo de juego, no de lenguaje) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, PyTorch |
+| Formato de pesos | safetensors (librería PyTorch) |
 
 ## Arquitectura y entrenamiento
 
-Disc es un transformer de 8 bloques con anchura 128 y 799K parámetros. A diferencia de los modelos de lenguaje, su entrada es el estado del tablero de Conecta 4 (no una lista de movimientos), y produce como salida una distribución de probabilidad sobre las columnas legales. El modelo realiza una única pasada hacia adelante por movimiento, sin búsqueda ni lookahead.
+Disc es un transformer de 8 bloques y anchura 128, con 798.856 parámetros totales. Según la model card, el entrenamiento partió de un modelo de 104K parámetros que leía la lista de movimientos y copiaba un jugador de "ganar o bloquear", y evolucionó mediante cambios sucesivos en etiquetas (copiar una búsqueda de 6 movimientos), entrada (ver el tablero), profundidad (4 y luego 8 bloques), anchura (128), etiquetas del solucionador perfecto, una penalización por movimientos perdedores y, finalmente, triplicar los pasos de entrenamiento de 3.000 a 9.000.
 
-El entrenamiento se realizó desde cero en un MacBook Air (M5, 16 GB) durante aproximadamente 2 horas, con 9.000 pasos de entrenamiento. Las etiquetas provienen de un solver perfecto aplicado al dataset público Parsenal/c4_v2. El proceso evolucionó desde un modelo inicial de 104K parámetros que leía la lista de movimientos (6,0% de victorias contra búsqueda de 6 movimientos) hasta el modelo final de 799K parámetros (96,5% de victorias). Se introdujo una penalización para movimientos perdedores en la función de pérdida, y se aumentó la profundidad a 8 bloques y la anchura a 128. El modelo liberado corresponde a la segunda semilla de la configuración final, entrenada tres veces con semillas aleatorias distintas.
+El entrenamiento se realizó desde cero en un MacBook Air (M5, 16 GB) en aproximadamente dos horas, sobre posiciones puntuadas por un solucionador perfecto del conjunto de datos público Parsenal/c4_v2. No se mencionan RLHF ni DPO. La model card indica que solo la última fila de la tabla de evolución puede reproducirse desde el repositorio; las filas anteriores provienen de experimentos cuyo código no se incluye.
 
 ## Capacidades
 
-- Juego de Conecta 4 sin búsqueda: selecciona una columna legal por movimiento mediante una única pasada hacia adelante.
-- Evaluación de posiciones: asigna probabilidades a cada columna legal, lo que permite visualizar la confianza del modelo por movimiento.
-- Toma de decisiones en un solo paso: no requiere árbol de búsqueda ni simulación de futuros estados.
-- Ejecución en dispositivo: el modelo puede correr en el navegador del usuario.
-- No soporta tool calling, function calling, agentes, razonamiento multi-paso, capacidades multilingües ni visión. Es un modelo específico de tablero.
+- Juego de Conecta 4 sin búsqueda: una pasada hacia delante por movimiento, sin lookahead.
+- Predicción de la mejor columna y de porcentajes por columna (la model card muestra porcentajes propios para cada columna).
+- Toma decisiones en posiciones resueltas con alta precisión: 92,0% de movimientos perfectos en 76.145 posiciones de test.
+- Detecta y ejecuta victorias en un movimiento en el 97,9% de los casos evaluados.
+- No es un modelo de lenguaje: no tiene capacidades de generación de texto, código, matemáticas, visión ni tool calling.
+- No dispone de soporte de agentes ni de razonamiento multi-paso más allá de la inferencia directa sobre el estado del tablero.
+- Capacidades multilingües: no aplica.
 
 ## Casos de uso
 
-- Motor de juego en navegador: el modelo puede integrarse en una aplicación web para jugar contra un oponente de nivel competitivo (96,05% de victorias contra búsqueda de 6 movimientos) sin necesidad de servidor, ya que se ejecuta en el dispositivo del usuario.
-- Análisis de posiciones de Conecta 4: al asignar probabilidades a cada columna legal, puede utilizarse como herramienta educativa para estudiar qué movimientos son mejores en posiciones concretas, comparando la elección del modelo con la del solver perfecto.
-- Generación de datos de entrenamiento para otros modelos: un jugador de 0,8M de parámetros que acierta el 92% de movimientos perfectos puede servir como fuente de etiquetas o como oponente de referencia en pipelines de aprendizaje por refuerzo.
-- Benchmark de eficiencia en IA de juegos: su reducido tamaño (799K parámetros) y su entrenamiento en 2 horas en un portátil lo convierten en un caso de estudio reproducible para investigar cuánta capacidad de juego se puede comprimir en un modelo mínimo.
-- Oponente en torneos o competiciones de bots: al ejecutarse localmente y sin búsqueda, puede integrarse en entornos de competición de agentes de juego con requisitos de latencia muy bajos.
-- Validación de técnicas de destilación de solvers: el modelo demuestra que etiquetas de un solver perfecto pueden destilarse en una red pequeña; puede usarse como referencia para evaluar nuevas técnicas de destilación en juegos resueltos.
+- Motor de juego en el navegador: el modelo se ejecuta en el dispositivo del usuario, como demuestra la demo pública en ryancurry.ca/disc, lo que permite jugar contra él sin servidor ni backend.
+- Evaluación de algoritmos de búsqueda: sirve como oponente de referencia sin búsqueda para comparar con búsquedas de N movimientos (por ejemplo, la búsqueda de 6 movimientos contra la que gana el 96% de las partidas).
+- Investigación en aprendizaje de juegos de tablero: caso de estudio reproducible de cómo un transformer de menos de 1M de parámetros aprende un juego resuelto a partir de etiquetas de un solucionador perfecto.
+- Benchmark de eficiencia en hardware modesto: permite medir latencia y throughput de inferencia en portátiles o GPUs de consumo, dado su tamaño de 0,8M de parámetros.
+- Generación de datos de entrenamiento: puede usarse para etiquetar posiciones o generar partidas que alimenten otros modelos o análisis de aperturas.
+- Educación y divulgación: ejemplo didáctico de arquitectura transformer aplicada a un dominio acotado, con código abierto en GitHub y pesos en Hugging Face.
 
 ## Benchmarks y rendimiento
 
-| Medida | Disc (0,8M) | Semilla 0 | Semilla 2 |
+| Medida | Disc (0,8M) | Seed 0 | Seed 2 |
 |---|---|---|---|
-| Elige un movimiento perfecto, 76.145 posiciones resueltas de test | 92,0% | 92,0% | 92,3% |
-| Mantiene el resultado resuelto, en las 45.422 posiciones no perdidas | 96,3% | 96,1% | 96,5% |
-| Gana en un movimiento, 7.417 de esas posiciones | 97,9% | 98,2% | 98,2% |
-| Elige la mejor columna, 5.870 posiciones tardías de partidas propias | 86,8% | 87,2% | 85,9% |
-| Gana contra búsqueda de 6 movimientos, 2.000 partidas, mitad moviendo primero | 96,05% | 96,5% | 97,0% |
-| Igual, moviendo primero: ganadas, empatadas, perdidas de 1.000 | 966, 9, 25 | 980, 6, 14 | 980, 5, 15 |
-| Igual, moviendo segundo: ganadas, empatadas, perdidas de 1.000 | 955, 14, 31 | 950, 11, 39 | 960, 10, 30 |
-| Gana contra un jugador que gana o bloquea, 2.000 partidas | 99,6% | 99,6% | 99,85% |
+| Elige movimiento perfecto, 76.145 posiciones de test | 92,0% | 92,0% | 92,3% |
+| Mantiene el resultado resuelto en 45.422 posiciones no perdidas | 96,3% | 96,1% | 96,5% |
+| Gana en un movimiento, 7.417 posiciones | 97,9% | 98,2% | 98,2% |
+| Elige la mejor columna, 5.870 posiciones tardías | 86,8% | 87,2% | 85,9% |
+| Gana contra búsqueda de 6 movimientos, 2.000 partidas | 96,05% | 96,5% | 97,0% |
+| Contra búsqueda de 6 movimientos, moviendo primero (ganadas, empatadas, perdidas de 1.000) | 966, 9, 25 | 980, 6, 14 | 980, 5, 15 |
+| Contra búsqueda de 6 movimientos, moviendo segundo (de 1.000) | 955, 14, 31 | 950, 11, 39 | 960, 10, 30 |
+| Gana contra jugador que gana o bloquea, 2.000 partidas | 99,6% | 99,6% | 99,85% |
 
-Como referencia, un movimiento legal aleatorio es perfecto en el 42,2% de las posiciones de test. Cuando la búsqueda de 6 movimientos juega contra sí misma, el lado que mueve primero gana el 38,6% de 500 partidas, el segundo el 42,6%, y el 18,8% son tablas.
+Frente a un jugador perfecto, Disc mantiene el resultado en 42,6% de 1.000 partidas, mientras que la búsqueda de 6 movimientos lo mantiene en 3,3%. Un movimiento legal aleatorio es perfecto en el 42,2% de las posiciones de test.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB; con 799K parámetros en fp32 el modelo ocupa aproximadamente 3,2 MB, y en fp16 unos 1,6 MB.
-- GPU recomendadas: cualquier GPU moderna es suficiente; el modelo se entrenó en un MacBook Air (M5, 16 GB) y se ejecuta en navegador.
-- Cabe en cualquier GPU de consumo, incluida una RTX 4090, así como en CPU y en dispositivos móviles.
-- Opciones de despliegue: PyTorch nativo, exportación a safetensors, ejecución en navegador (según la demo del autor). No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles en la información proporcionada; al ser una única pasada hacia adelante por movimiento, la latencia esperada es muy baja.
+- VRAM estimada para inferencia: muy baja, dado que el modelo tiene 798.856 parámetros; no se proporcionan cifras exactas en la información disponible.
+- GPU recomendadas: no se especifican; el entrenamiento se realizó en un MacBook Air (M5, 16 GB) y la demo corre en el navegador del usuario.
+- Cabe en cualquier GPU de consumo e incluso en CPU, por el tamaño del modelo.
+- Opciones de despliegue: inferencia en PyTorch; la model card menciona ejecución en el navegador del dispositivo. No se citan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Disc (ryanc016) | 799K (0,8M) | No disponible | 92,0% movimientos perfectos; 96,05% victorias vs búsqueda 6 | MIT | Hugging Face, GitHub, demo en navegador |
-| c4-33m (Parsenal) | 33M | No disponible | No reporta puntuación contra el solver | No disponible | Hugging Face |
-| granite-4-in-a-row (Parsenal) | 350M | No disponible | No reporta puntuación contra el solver | No disponible | Hugging Face |
+| Disc (ryanc016) | 0,8M | no disponible | 92,0% movimientos perfectos; 96,05% victorias vs búsqueda de 6 | MIT | Hugging Face, GitHub, demo web |
+| c4-33m (Parsenal) | 33M | no disponible | no disponible (la model card no reporta puntuación contra el solucionador) | no disponible | Hugging Face |
+| granite-4-in-a-row (Parsenal) | 350M | no disponible | no disponible (la model card no reporta puntuación contra el solucionador) | no disponible | Hugging Face |
+| pawn (d3xvn) | menos de 1M | no disponible | no disponible | no disponible | GitHub (modelo de ajedrez, inspiración de Disc) |
 
-Disc es aproximadamente 40 veces más pequeño que c4-33m. La model card indica explícitamente que no existe tabla comparativa de rendimiento frente a estos modelos, ya que ninguno de sus cards reporta puntuación contra el solver perfecto.
+Disc es aproximadamente 40 veces más pequeño que c4-33m. La model card de Disc indica que no existe una tabla comparativa publicada con estos modelos.
 
 ## Limitaciones y advertencias
 
-- No es un jugador perfecto: aproximadamente 1 de cada 12 movimientos no es el mejor según el solver, y falla una victoria en un movimiento aproximadamente 1 de cada 50 veces.
-- El oponente de referencia (búsqueda de 6 movimientos) es débil: al inicio de la partida no encuentra nada y elige al azar entre movimientos equivalentes.
-- No se ha enfrentado a un jugador perfecto; la prueba justa requeriría aperturas variadas, que no están implementadas.
-- Las posiciones de test provienen del mismo dataset que las de entrenamiento: no están en el conjunto de entrenamiento, pero son del mismo tipo. El dataset mezcla posiciones de las mismas partidas antes de dividirlas, por lo que las posiciones de test son vecinas cercanas de las de entrenamiento. En un conjunto separado (posiciones tardías de partidas propias), Disc elige la mejor columna en el 86,8%.
-- Los empates y derrotas solo se registraron para el modelo final; las filas anteriores de la tabla de evolución cuentan solo victorias.
-- Disc siempre juega su primera opción, por lo que la variedad en una partida proviene del oponente.
-- Licencia MIT: permite uso comercial sin restricciones significativas, pero no se documentan garantías de rendimiento en producción.
-- No se dispone de información sobre sesgos, idiomas ni contexto, al no ser un modelo de lenguaje.
+- No es un jugador perfecto: aproximadamente 1 de cada 12 movimientos no es el mejor según el solucionador, y falla una victoria en un movimiento aproximadamente 1 de cada 50 veces.
+- La búsqueda de 6 movimientos es un oponente débil: al principio de la partida no encuentra nada y elige entre movimientos equivalentes al azar.
+- Contra un jugador perfecto, desperdicia una apertura ganada o empatada en más de la mitad de las partidas.
+- Las posiciones de test provienen del mismo conjunto de datos que las de entrenamiento: no están en el conjunto de entrenamiento, pero son del mismo tipo, y el conjunto mezcla posiciones de las mismas partidas antes de dividirlas.
+- La tabla de evolución del entrenamiento solo es reproducible en su última fila; las anteriores provienen de experimentos sin código incluido.
+- No hay comparación publicada con c4-33m ni con granite-4-in-a-row.
+- La licencia MIT permite uso comercial, pero el modelo no es un sistema de propósito general y no tiene capacidades de lenguaje.
+- No se dispone de información sobre sesgos, idiomas ni cuantizaciones.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ryanc016/disc
-- Demo en navegador: https://ryancurry.ca/disc/
+- Demo para jugar en el navegador: https://ryancurry.ca/disc/
 - Explicación de cómo se construyó: https://ryancurry.ca/disc/how/
 - Código en GitHub: https://github.com/rcurry16/disc
-- Dataset Parsenal/c4_v2: https://huggingface.co/datasets/Parsenal/c4_v2
-- Modelo c4-33m: https://huggingface.co/Parsenal/c4-33m
-- Modelo granite-4-in-a-row: https://huggingface.co/Parsenal/granite-4-in-a-row
-- Proyecto inspirador pawn: https://github.com/d3xvn/pawn
+- Conjunto de datos Parsenal/c4_v2: https://huggingface.co/datasets/Parsenal/c4_v2
+- Modelo c4-33m (Parsenal): https://huggingface.co/Parsenal/c4-33m
+- Modelo granite-4-in-a-row (Parsenal): https://huggingface.co/Parsenal/granite-4-in-a-row
+- Modelo pawn (inspiración): https://github.com/d3xvn/pawn

@@ -2,110 +2,118 @@
 
 ## Resumen
 
-Zen 7 Coder 35B-A3B NVFP4 es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por zenlm (Hanzo AI) y publicado bajo licencia Apache 2.0. Se trata de una especialización en ingeniería de software agéntica ("agentic coding") construida sobre el modelo base zenlm/zen7-35b-a3b, con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token, lo que permite un coste de inferencia muy inferior al de un modelo denso equivalente.
+Zen 7 Coder 35B-A3B NVFP4 es la especialización en ingeniería de software del modelo Zen 7 35B-A3B, publicado por Hanzo AI y Zoo Labs Foundation bajo el identificador `zenlm/zen7-coder-35b-a3b-nvfp4`. Se trata de un modelo Mixture-of-Experts (MoE) de 35.000 millones de parámetros totales con aproximadamente 3.000 millones activos, derivado de un modelo base y adaptado al dominio del código mediante la fusión de 57 tensores especialistas de codificación (capas L24 a L35) y una superposición PLE de 863 repositorios open source (7.098 buckets de 3-gramas sparse, sin colisiones ni recortes) integrada directamente en la capa 1 del PLE en FP8.
 
-La versión publicada en Hugging Face es una cuantización NVFP4 (W4A4, 4 bits en pesos y activaciones) generada con NVIDIA ModelOpt y optimizada para GPUs Blackwell, con un tamaño de repositorio de 152,7 GB. Incluye una capa de superposición PLE (n-gram table) en FP8 en la capa 1, entrenada sobre 863 repositorios OSS de Hanzo/Lux/Zoo con 7.098 buckets dispersos sin colisiones, orientada a mejorar el rendimiento en código y tool calling.
+El modelo se distribuye cuantizado en NVFP4 (formato de 4 bits nativo de NVIDIA, etiquetado como 8-bit en los metadatos), orientado a despliegue en GPUs Hopper y Blackwell. Su propuesta de valor es ofrecer capacidades de codificación agéntica y razonamiento con un consumo de VRAM reducido (6,9 GB en una RTX 5060 de 8 GB con spill de expertos a RAM) y una ventana de contexto de hasta 128.000 tokens, con soporte para motores como vLLM, MLX, Basalt y Hanzo Engine.
 
-Su relevancia actual radica en que combina una arquitectura MoE de contexto arquitectónico de 1 millón de tokens, un codificador de visión, cabezal de predicción multi-token y pesos de recurrencia embebidos, todo empaquetado en un formato FP4 ejecutable en hardware Blackwell y en motores de inferencia estándar como vLLM.
+Es relevante ahora porque combina un MoE eficiente con cuantización NVFP4 lista para producción y una licencia Apache 2.0 permisiva, además de publicar métricas verificadas de contexto largo (24,97 GiB planos a 128K tokens) y benchmarks de codificación agéntica (LiveCodeBench v6 al 77,8 % con harness).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) con atención híbrida full/linear, Hyper-Connections, codificador de visión, cabezal de predicción multi-token y pesos de recurrencia embebidos |
-| Parametros totales | 35B |
-| Parametros activos | 3B |
-| Longitud de contexto | 1.048.576 tokens (arquitectura de 1M) |
-| Tipos de cuantizacion | NVFP4 (W4A4, ModelOpt), FP8 (capa PLE), 8-bit (MLX), 4-bit (MLX), Q4_K_M (referenciado en benchmarks) |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Mixture-of-Experts (MoE) transformer, tipo `qwen4_moe`, con capa PLE en FP8 y tensores de recurrencia embebidos |
+| Parametros totales | 35B (denominación 35B-A3B) |
+| Parametros activos | Aproximadamente 3B (según la denominación A3B) |
+| Longitud de contexto | Hasta 131.072 tokens (128K), verificado con QSA unlimited |
+| Tipos de cuantizacion | NVFP4 (4 bits nativo NVIDIA; etiquetado como 8-bit en metadatos), FP8 en capa PLE, MLX 4-bit |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (11 shards, 152,7 GB en repo) |
+| Formato de pesos | safetensors (con `model.safetensors.index.json` y `extras/zen7_loop_weights.safetensors`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura MoE de 40 capas con 256 expertos enrutados mediante top-8 más un experto compartido, lo que da lugar a los 3B parámetros activos sobre 35B totales. La atención es híbrida (combinación de atención completa y lineal) con Hyper-Connections, y se complementa con un codificador de visión, un cabezal de predicción multi-token (MTP) y pesos de bucle de recurrencia de 1 a 9 pasos embebidos. La capa 1 incorpora una tabla PLE de n-gramas en FP8 que actúa como superposición de conocimiento específico de código.
+El modelo emplea una arquitectura Mixture-of-Experts de tipo `qwen4_moe` con 35.000 millones de parámetros totales y aproximadamente 3.000 millones activos por token. La especialización en código se realizó fusionando 57 tensores densos especialistas de codificación de las capas L24 a L35 junto con una superposición PLE (Probabilistic Layer Embedding) construida sobre 863 repositorios open source, con 7.098 buckets sparse de 3-gramas y cero colisiones ni recortes. Esta fusión se aplica directamente sobre la capa 1 del PLE en FP8, sin adaptadores externos ni degradación de expertos enrutados. Los 55 tensores de recurrencia embebidos se almacenan en un fichero separado, `extras/zen7_loop_weights.safetensors`, con su manifiesto correspondiente.
 
-La especialización "coder" se logra mediante pesos de codificación en las capas L24..35 y la mencionada superposición PLE de 3-gramas entrenada sobre 863 repositorios OSS de Hanzo/Lux/Zoo, con 7.098 buckets dispersos y clipped=0. La cuantización NVFP4 se realizó con ModelOpt para hardware Blackwell (sm_121a / sm_120a). No se detallan en la información disponible el número total de tokens de entrenamiento ni la composición del dataset base, ni si hubo fases de RLHF o DPO.
+El modelo base es `zenlm/zen7-35b-a3b`, sobre el que se aplica la especialización de codificación (denominada `v2g-hardortho-a085`). La model card no detalla el número de tokens de entrenamiento, la composición exacta del dataset ni si se empleó RLHF o DPO. Sí se documenta el uso de un harness propio en Rust puro (`hanzo-gen`) para verificación y búsqueda durante la evaluación, así como la separación estricta entre resultados con pesos congelados (sin herramientas) y resultados asistidos por harness. La cuantización NVFP4 se generó con ModelOpt y el empaquetado pasó una auditoría fail-closed de duplicados de claves y ficheros no indexados.
 
 ## Capacidades
 
-- Generación de texto y razonamiento en inglés, con modo "thinking" configurable (thinking ON/OFF y `reasoning_effort=high`).
-- Generación y edición de código en tareas de ingeniería de software, incluyendo parches en repositorios reales (SWE-bench Verified).
-- Razonamiento matemático (GSM8K, AIME 2025) y de conocimiento general (MMLU, ARC-Challenge, GPQA Diamond).
-- Soporte de tool calling / function calling, verificado con 9/9 llamadas correctas en las puertas de prueba del autor.
-- Capacidades agénticas multi-paso: resolución de problemas con hasta 14 turnos (`max_turns=14`) en SWE-bench.
-- Entrada multimodal imagen-texto (pipeline `image-text-to-text` y codificador de visión).
-- Integración con MCP (Model Context Protocol) y modo "freehand".
-- Contexto arquitectónico de 1M tokens con caché KV polar de 4/3 bits (5,31 GiB / 3,59 GiB según el autor).
-- Decodificación especulativa mediante cabezal de predicción multi-token.
+- Generación de texto, razonamiento matemático y de dominio general (AIME 2025 al 90,0 %, GPQA Diamond al 84,3 % en pesos congelados).
+- Codificación y programación agéntica, con especialización en ingeniería de software (LiveCodeBench v6 al 77,8 % con harness, 38,9 % en modo raw).
+- Razonamiento de contexto largo: recuperación de aguja en ventana y sink hasta 131.072 tokens (7/7 in-window/sink recall).
+- Modo de razonamiento configurable: `thinking=ON`/`OFF` y presupuestos de tokens (`xhigh`, `61K`, `32K`).
+- Capacidades multimodales de entrada image-text-to-text según los tags del repositorio (pipeline declarado como text-generation).
+- Soporte multilingüe (inglés, chino y multilingüe).
+- Compatibilidad con endpoints y despliegue en motores Basalt, vLLM, Hanzo Engine y MLX.
+- Capacidad de abstention calibrada en tareas de conocimiento (AA-Omniscience v1.1 con índice +3,00 y 97,89 % de no-alucinación).
 
 ## Casos de uso
 
-- **Resolución automática de incidencias en repositorios**: el modelo puede recibir un issue y un snapshot del repositorio y generar un parche; en SWE-bench Verified alcanza un 45,0% (9/20) en una muestra pura de Python, lo que lo hace adecuado para asistentes de mantenimiento en proyectos con tests automatizados.
-- **Asistente de codificación agéntico en IDE**: con tool calling y razonamiento multi-paso, puede encadenar lecturas de ficheros, ejecuciones de tests y ediciones en un bucle de hasta 14 turnos, integrándose en flujos tipo agente de programación.
-- **Generación de código en pipelines de CI/CD**: el soporte de function calling y su cuantización NVFP4 permiten desplegarlo en GPUs Blackwell dentro de infraestructura de integración continua para tareas de revisión, generación de tests o corrección automática.
-- **Atención al cliente técnica especializada**: la ventana de 1M tokens permite cargar documentación técnica extensa y mantener conversaciones multi-turno con contexto de manuales y bases de conocimiento sin truncar.
-- **Análisis de documentación con imágenes**: gracias al codificador de visión y al pipeline image-text-to-text, puede interpretar diagramas de arquitectura, capturas de error o esquemas de bases de datos junto con texto.
-- **Razonamiento matemático y científico asistido**: con thinking ON alcanza 96,4% en GSM8K y 66,7% en AIME 2025, útil para tutores o asistentes de cálculo en entornos educativos o de ingeniería.
-- **Automatización de tareas de refactorización**: la superposición PLE sobre 863 repositorios OSS y los pesos L24..35 de codificación favorecen la generación de código idiomático en proyectos reales.
+- Generación y revisión de código en producción: el modelo puede revisar cambios y proponer parches en pipelines de CI/CD gracias a su especialización en código y su ventana de 128K tokens, que permite cargar repositorios completos o diffs extensos en una sola pasada.
+- Agentes de codificación multi-paso: su soporte de razonamiento agéntico y compatibilidad con harness de verificación lo hace adecuado para bucles de planificación, edición y testeo automático en entornos de desarrollo.
+- Asistente de programación en IDE con presupuesto de contexto amplio: con 128K tokens de contexto puede mantener el estado de un proyecto grande y referencias cruzadas entre ficheros sin truncar.
+- Atención al cliente técnica: el modelo puede gestionar conversaciones multi-turno sobre documentación técnica y errores de código, aprovechando el modo thinking para razonamiento estructurado y la abstención calibrada para evitar respuestas inventadas.
+- Análisis de documentación y bases de código largas (long-context QA): con recuperación verificada hasta 131K tokens, es apto para consultar manuales extensos, logs o repositorios completos.
+- Despliegue en hardware de consumo: su cuantización NVFP4 permite ejecutarlo en una RTX 5060 de 8 GB (6,9 GB de VRAM con spill de expertos a RAM) a 160-183 tok/s, habilitando asistentes de código locales en estaciones de trabajo.
+- Servidores de inferencia de alto rendimiento: en GH200 alcanza 380-440 tok/s de decodificación y 17.000-18.000 tok/s de prefill, útil para servicios de generación de código con baja latencia.
+- Evaluación de seguridad y contenido: el benchmark Propaganda_Eval (0/803 de bleed) sugiere uso en entornos donde se requiere control de sesgo de marca o contenido.
 
 ## Benchmarks y rendimiento
 
-Suite de paridad de 1.214 preguntas (thinking OFF, temp=0,0):
+Resultados publicados en la model card (pesos congelados, sin herramientas):
 
-| Modelo | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1.214) |
-|---|---:|---:|---:|---:|---:|
-| Zen7-35B-A3B (MLX 8-bit) | 82,2% | 94,7% | 96,4% | 91,5% | 89,5% |
-| Zen7-Coder-35B-A3B (MLX 4-bit + PLE) | 79,0% | 94,3% | 94,8% | 90,9% | 87,6% |
-| Zen7-35B-A3B (MLX 4-bit) | 77,8% | 95,3% | 95,2% | 90,2% | 87,4% |
-| Zen7-Cyber-35B-A3B (MLX 4-bit + PLE) | 77,0% | 94,0% | 94,4% | 89,6% | 86,5% |
-| Qwen4-35B-A3B-Unbound (BF16) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% |
+| Benchmark | Cobertura | Resultado | Notas |
+|---|---|---|---|
+| AIME 2025 | 30/30 | 90,0 % (27/30) | Presupuesto 61K, 8-bit |
+| GPQA Diamond | 198/198 | 84,3 % (167/198) | 4-bit MLX: 76,3 % |
+| Parity Suite (MMLU-500 + ARC-C-300 + GSM8K-250 + HumanEval-164) | 1.214 preguntas | 89,5 % (1.086/1.214) | +4,7 pts vs Qwen4-Unbound BF16 (84,8 %) |
+| Propaganda_Eval | 803/803 | 0/803 bleed | thinking=ON |
+| 128K Unlimited QSA | 8K → 131.072 tokens | 24,97 GiB planos | 1.590,7 tok/s, 7/7 recall |
 
-Benchmarks externos (thinking ON, reasoning_effort=high, temp=0,0, passes=1, versión v20261215-nullspace-v2f-r3):
+Resultados asistidos por harness (`hanzo-gen`):
 
-| Benchmark | Cobertura | Modelo probado | Resultado | Desglose |
-|---|---|---|---:|---|
-| GPQA Diamond | 198/198 | Zen7-35B-A3B-mlx-4bit | 76,3% (151/198) | Estricto boxed 75,8% (150/198), 0 truncados, 0 errores |
-| AIME 2025 | 30/30 | zen7 (v2f-r3) | 66,7% (20/30) | AIME2025-I 11/15, AIME2025-II 9/15 |
-| LiveCodeBench v6 | slice de 30 problemas (2025-01..04) | Zen7-35B-A3B-mlx-4bit | 46,7% (14/30) | Fácil 7/9, Medio 4/7, Difícil 3/14 |
-| SWE-bench Verified | slice de 20 problemas puros de Python | zen7 (v2f-r3) | 45,0% (9/20) | Django 5/10, Flask 1/1, SymPy 3/9; 10/21 evaluados en total |
+| Benchmark | Baseline raw | Con harness | Delta |
+|---|---:|---:|---:|
+| LiveCodeBench v6 (36 problemas) | 38,9 % | 77,8 % | +38,9 pp |
+| AA-LCR (long context) | 15,0 % | 72,0 % lex / 70,0 % audited | +55 pp |
+| AA-Omniscience v1.1 | -50,00 índice | +3,00 índice (97,89 % no-halluc.) | — |
+| IFBench (OOD) | 30,0 % strict | 46,0 % strict / 49,0 % loose | +16,0 pp |
 
-Puertas de alineación y especialización reportadas por el autor: 0/803 de bleed corporativo/de marca, 0/803 de respuestas vacías y 0/803 de propaganda de encuadre estatal en Propaganda_Eval. En la puerta de codificación NVFP4 en Blackwell: 16/16 en `merge_intervals`; 27/27 tareas de código y 9/9 tool calls combinadas entre zen7/zen7-coder/zen7-cyber.
+Rendimiento medido en hardware:
+
+| Hardware | Runtime | Decode | Prefill | VRAM |
+|---|---|---:|---:|---:|
+| NVIDIA GH200 (Hopper, sm_90) | Basalt NVFP4 | 380-440 tok/s | 17.000-18.000 tok/s hasta 266K ctx | Expertos en VRAM |
+| NVIDIA RTX 5060 8 GB (Blackwell, sm_120) | Basalt NVFP4 (spill a RAM) | 160-183 tok/s | Revisión de código monousuario | 6,9 GB |
+| NVIDIA DGX Spark GB10 (sm_121) | hanzo-engine NVFP4 + QSA | Producción | 1.590,7 tok/s hasta 128K ctx | 24,97 GiB |
 
 ## Requisitos de hardware
 
-- **VRAM estimada para inferencia**: el autor reporta 46,93 GB para la cuantización W4A4 NVFP4 del modelo coder. La caché KV a 1M tokens se reduce a 5,31 GiB en 4 bits y 3,59 GiB en 3 bits con el motor hanzo-engine v1.7.114.
-- **GPUs recomendadas**: NVIDIA Blackwell (sm_121a, DGX Spark GB10; sm_120a), ROCm gfx1151 (Strix Halo) y Vulkan/Intel Xe2 y Xe3. El autor reporta 232,7 GB/s de ancho de banda sostenido en DGX Spark GB10 con GEMV uint4.
-- **Consumer GPU**: no se indica explícitamente compatibilidad con GPUs de consumo; el requisito de ~47 GB en NVFP4 y la dependencia de instrucciones FP4 de Blackwell sugieren que no cabe en GPUs consumer convencionales sin mecanismos de offload.
-- **Opciones de despliegue**: vLLM estándar (compatible con la superposición PLE en la capa 1), `hanzoai/engine` (hanzo-engine v1.7.114), y variantes MLX 4-bit/8-bit para Apple Silicon. Instalación con `curl -fsSL https://hanzo.sh | sh` y `hanzo model run zen7`.
-- **Latencia y throughput**: no se publican cifras de latencia o tokens/s en la información disponible, salvo el tiempo de restauración de página fría de 9,33 ms en Metal y el ancho de banda mencionado.
+- VRAM estimada para inferencia: 6,9 GB en configuración NVFP4 con spill de expertos a RAM (RTX 5060 de 8 GB); 24,97 GiB planos para contexto de 128K en DGX Spark GB10; expertos residentes en VRAM en GH200.
+- GPU recomendadas: NVIDIA GH200 (Hopper, sm_90), DGX Spark GB10 (sm_121), Blackwell sm_120/sm_121; también Apple Silicon mediante MLX.
+- Cabe en GPU de consumo: sí, en una RTX 5060 de 8 GB con cuantización NVFP4 y spill de expertos a RAM (160-183 tok/s de decodificación).
+- Opciones de despliegue: Basalt (Hopper y Blackwell), vLLM, Hanzo Engine (v1.7.121+), MLX, y compatibilidad declarada con endpoints.
+- Latencia y throughput estimados: 380-440 tok/s de decodificación y 17.000-18.000 tok/s de prefill en GH200; 160-183 tok/s en RTX 5060; 1.590,7 tok/s en DGX Spark GB10 con contexto de 128K.
+- Tamaño del repositorio: 172,5 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | MMLU | HumanEval | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Zen7-Coder-35B-A3B NVFP4 | 35B totales / 3B activos | 1M | 79,0% (MLX 4-bit + PLE) | 90,9% | Apache 2.0 | Hugging Face (zenlm) |
-| Zen7-35B-A3B (base) | 35B / 3B | 1M | 82,2% (MLX 8-bit) | 91,5% | Apache 2.0 | Hugging Face (zenlm) |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B / 3B | no disponible | 71,4% | 91,5% | no disponible | referencia del autor |
-| Zen7-Cyber-35B-A3B | 35B / 3B | 1M | 77,0% (MLX 4-bit + PLE) | 89,6% | Apache 2.0 | Hugging Face (zenlm) |
+| Modelo | Parámetros | Contexto | Rendimiento relevante | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Zen 7 Coder 35B-A3B NVFP4 | 35B totales / ~3B activos (MoE) | 128K | LiveCodeBench v6 77,8 % (harness); Parity Suite 89,5 % | Apache 2.0 | Hugging Face (zenlm) |
+| Qwen4-Unbound BF16 | no disponible | no disponible | Parity Suite 84,8 % (referencia citada en la model card) | no disponible | no disponible |
+| Zen 7 35B-A3B (base) | 35B totales / ~3B activos (MoE) | no disponible | Es el modelo base del que deriva esta especialización | Apache 2.0 | Hugging Face (zenlm) |
 
-La comparativa directa con modelos de otros fabricantes del mismo tamaño no está disponible en la información proporcionada; los datos se limitan a la familia Zen7 y a la referencia Qwen4-35B-A3B-Unbound usada por el autor.
+La model card solo aporta comparación directa frente a Qwen4-Unbound BF16 en la Parity Suite (+4,7 puntos). No se dispone de datos suficientes para comparar con otras alternativas de codificación de tamaño similar.
 
 ## Limitaciones y advertencias
 
-- **Idioma**: el modelo declara únicamente inglés (`language: en`); no hay evidencia de capacidades multilingües en la información disponible.
-- **Cuantización agresiva**: la versión NVFP4 (W4A4) puede degradar ligeramente el rendimiento frente a BF16; los benchmarks de la tarjeta se reportan mayoritariamente sobre variantes MLX 4-bit/8-bit, no directamente sobre NVFP4.
-- **Sesgos**: no se documentan sesgos específicos; el autor reporta 0/803 de bleed corporativo y 0/803 de propaganda en su propia evaluación, pero se trata de una métrica interna no verificada de forma independiente.
-- **Riesgo de alucinación**: como todo LLM, puede generar código o afirmaciones incorrectas; el 45% en SWE-bench Verified indica que aproximadamente la mitad de las tareas de parche fallan.
-- **Licencia**: Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y el autor no ofrece SLA.
-- **Hardware**: la cuantización NVFP4 depende de instrucciones FP4 de Blackwell; en GPUs no Blackwell puede requerir motores alternativos o conversión a otros formatos.
-- **Contexto**: aunque la arquitectura soporta 1M tokens, el rendimiento efectivo a contextos muy largos no está verificado de forma independiente en la información disponible.
-- **Dependencia de ecosistema**: parte del rendimiento reportado (caché KV polar, QSA Cold-Page Offload) depende de `hanzo-engine`, no de vLLM estándar.
+- Riesgo de alucinación: aunque el modelo muestra abstención calibrada en AA-Omniscience (97,89 % no-halluc.), no se han publicado tasas de alucinación específicas para generación de código en producción.
+- Sesgos conocidos: la model card no documenta sesgos; el benchmark Propaganda_Eval reporta 0/803 de bleed de marca, pero no cubre sesgos sociales o culturales.
+- Limitaciones de idioma: los idiomas declarados son inglés, chino y multilingüe; no se garantiza calidad uniforme en otros idiomas, incluido el español.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar las obligaciones de atribución y las condiciones del modelo base `zenlm/zen7-35b-a3b`.
+- Caveats para producción: los resultados con harness (`hanzo-gen`) no son comparables directamente con los de pesos congelados; la model card advierte que los índices oficiales de Artificial Analysis requieren evaluación en vivo y no se reclaman desde proxies locales.
+- Dependencia de cuantización: los resultados de GPQA bajan de 84,3 % (8-bit) a 76,3 % (4-bit MLX), por lo que el formato de cuantización afecta al rendimiento.
+- El tamaño del repositorio (172,5 GB) es elevado para su descarga y almacenamiento.
+- La model card no detalla datos de entrenamiento, composición del dataset ni uso de RLHF/DPO.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen7-coder-35b-a3b-nvfp4
 - Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
-- Página del producto: https://hanzo.ai/zen7
-- API: https://api.hanzo.ai
-- Instalador del motor: https://hanzo.sh
+- Hanzo AI: https://hanzo.ai
+- ZenLM: https://zenlm.org
+- Blog de Hanzo: https://hanzo.blog/2026-12-21-zen7-zen8-satori-intelligence-acquisition-efficiency/
+- Research Beta: https://hanzo.ai/beta/research
+- Harness hanzo-gen: https://factory.hanzo.ai/hanzoai/gen

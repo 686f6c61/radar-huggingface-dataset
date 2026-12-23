@@ -1,0 +1,82 @@
+{
+  "schema": 2,
+  "id": "Itadakimashu/qwen3-8b-bangla-financial-maths-lora",
+  "slug": "itadakimashu-qwen3-8b-bangla-financial-maths-lora",
+  "author": "Itadakimashu",
+  "url": "https://huggingface.co/Itadakimashu/qwen3-8b-bangla-financial-maths-lora",
+  "created_at": "2026-12-22T10:49:03.000Z",
+  "updated_at": "2026-12-23T12:54:10.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "lora",
+    "qlora",
+    "unsloth",
+    "math",
+    "finance",
+    "bangla",
+    "text-generation",
+    "conversational",
+    "bn",
+    "dataset:Itadakimashu/bangla-financial-maths",
+    "base_model:unsloth/Qwen3-8B-unsloth-bnb-4bit",
+    "base_model:adapter:unsloth/Qwen3-8B-unsloth-bnb-4bit",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 6,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 186078460,
+  "storage_human": "186 MB",
+  "context_length": null,
+  "base_model": "unsloth/Qwen3-8B-unsloth-bnb-4bit",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Finance Jobs Site | Finance & Tech Job Site | eFinancialCareers US",
+      "url": "https://www.efinancialcareers.com/",
+      "snippet": "2 days ago · Find the best finance and tech jobs at eFinancialCareers: the no. 1 job site for finance and tech professionals. Apply for …Read more"
+    },
+    {
+      "title": "eFinancialCareers",
+      "url": "https://www.efinancialcareers.fr/",
+      "snippet": "Trouvez les meilleurs emplois en finance et en tech sur eFinancialCareers : le site n°1 pour les professionnels de la finance et de la …Read more"
+    },
+    {
+      "title": "Finance Jobs Site | Finance & Tech Job Site | eFinancialCareers UK",
+      "url": "https://www.efinancialcareers.co.uk/",
+      "snippet": "Find the best finance and tech jobs at eFinancialCareers: the no. 1 job site for finance and tech professionals. Apply for your next role …Read more"
+    },
+    {
+      "title": "Finance Jobs Search | Finance & Tech Job Search | eFinancialCareers …",
+      "url": "https://www.efinancialcareers.com/jobs",
+      "snippet": "Search 61,922 jobs at eFinancialCareers to find the best jobs in finance and tech and make the next step in your career in financial …Read more"
+    },
+    {
+      "title": "Recherche d'emploi en Finance & Tech FR - eFinancialCareers",
+      "url": "https://www.efinancialcareers.fr/jobs",
+      "snippet": "Recherchez et postulez parmi 61 378 d'offres d’emploi sur eFinancialCareers dans la finance et la tech et développez dès …Read more"
+    }
+  ]
+}

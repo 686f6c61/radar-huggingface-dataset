@@ -2,99 +2,107 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Cyber-Swissknife-Uncensored es un adaptador LoRA de tipo Q8_0 publicado por el usuario mabotn sobre el modelo base sergiogmn/Qwen4-35B-A3B-Cyber-GGUF, una variante afinada para ciberseguridad del modelo Qwen4-35B-A3B. El adaptador se entrena con Unsloth mediante LoRA empaquetado directamente sobre el fichero GGUF cuantizado IQ4_XS, de modo que conserva la cuantizacion y las capacidades de codigo y tool calling del modelo base.
+`Qwen4-35B-A3B-Cyber-Swissknife-Uncensored` es un adaptador LoRA en formato GGUF (`Q8_0`) publicado por el usuario mabotn sobre el modelo base `sergiogmn/Qwen4-35B-A3B-Cyber-GGUF`, a su vez derivado de la familia Qwen4-35B-A3B (arquitectura MoE, 35B parámetros totales y 3B activos según la nomenclatura del identificador). El adaptador está orientado a ciberseguridad defensiva: triaje de vulnerabilidades, análisis de CVE, auditoría y parcheo de código, y ejecución de tareas de línea de comandos relacionadas.
 
-El objetivo declarado es actuar como asistente local de ciberseguridad para triaje de vulnerabilidades, analisis de CVE, auditoria y parcheo de codigo y generacion de pasos de remediacion concretos. El entrenamiento cubre 11.573 ejemplos filtrados procedentes de cinco conjuntos de datos de razonamiento de seguridad, reparacion de codigo entre lenguajes, CVE historicos y datos de explotacion de 2026.
+El entrenamiento se realizó con Unsloth directamente sobre el GGUF cuantizado `IQ4_XS` del modelo base, empleando LoRA empaquetado sobre GGUF y una mezcla de cuatro datasets de ciberseguridad y CVE. El repositorio contiene únicamente los pesos del adaptador (0,1 GB), por lo que no es un modelo autónomo: requiere descargar el modelo base y adjuntar la LoRA en tiempo de ejecución con `llama-server`.
 
-Es relevante ahora porque demuestra un flujo de trabajo de bajo coste (un unico entrenamiento de unos 21 minutos en una A100 de Colab, con 250 pasos y 0,17 epocas) para especializar un modelo grande cuantizado sin perder sus capacidades generales, y porque el modelo se distribuye como adaptador GGUF compatible con llama.cpp. La informacion disponible es escasa: no hay datos de benchmarks, idiomas ni pipeline declarados.
+Su relevancia práctica es doble: por un lado, demuestra flujos de ajuste fino LoRA sobre GGUF cuantizado sin perder las capacidades de razonamiento y tool calling del base; por otro, publica una evaluación interna reproducible de 100 ítems donde el adaptador mejora el triaje (+32 puntos) y la CLI (+4 puntos) a costa de un descenso medido en parcheo (-24 puntos, atribuido por el autor a un sistema de puntuación por coincidencia literal de palabras clave).
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), segun la nomenclatura A3B del modelo base; detalles internos no disponibles |
-| Parametros totales | No disponible (el recuento sin verificar del repositorio indica 20.071.068.800 parametros en el modelo base, sin confirmar) |
-| Parametros activos | No disponible (la nomenclatura A3B sugiere aproximadamente 3.000 millones activos, sin confirmar) |
-| Longitud de contexto | No disponible en la model card; el ejemplo de ejecucion usa `-c 8192` |
-| Tipos de cuantizacion | El adaptador se exporta en Q8_0; el modelo base se distribuye en IQ4_XS |
+| Arquitectura | Transformer MoE (según nomenclatura Qwen4-35B-A3B); el adaptador es LoRA sobre el modelo base |
+| Parametros totales | 35B (según identificador del modelo base; no verificado en la model card) |
+| Parametros activos | 3B (según identificador del modelo base; no verificado) |
+| Longitud de contexto | No especificada en la model card; el ejemplo de ejecución usa `-c 8192` |
+| Tipos de cuantizacion | Adaptador LoRA en `Q8_0` (GGUF); el base asociado es `IQ4_XS` |
 | Idiomas soportados | No disponibles |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (adaptador LoRA Q8_0); el repositorio declara tambien safetensors y PEFT |
-
-Parametros del adaptador LoRA: rango 16, alpha 16, dropout 0, sin bias, modulos objetivo q_proj, k_proj, v_proj y o_proj. Parametros entrenables: 3.440.640 sobre 20.071.068.800 (0,02 %).
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (adaptador LoRA `Qwen4-35B-A3B-Cyber-GGUF-lora-q8_0.gguf`) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre un modelo base de arquitectura transformer con mezcla de expertos, del que no se detallan capas, dimensiones ni mecanismos de atencion en la informacion disponible. El entrenamiento se realizo con Unsloth usando LoRA empaquetado directamente sobre el GGUF (`gguf_packed=True`, `offload_layers="auto"`), lo que permite adaptar el modelo cuantizado sin descomprimir los pesos a precision completa.
+El modelo base pertenece a la familia Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parámetros totales y aproximadamente 3B activos por token, según la nomenclatura del identificador. El adaptador es una LoRA de rango bajo entrenada con Unsloth mediante su método de entrenamiento LoRA empaquetado directamente sobre GGUF. El autor indica que se aplica sobre `sergiogmn/Qwen4-35B-A3B-Cyber-IQ4_XS.gguf` y que el objetivo es preservar la cuantización `IQ4_XS` del base, así como sus capacidades de codificación y tool calling.
 
-Hiperparametros: longitud maxima de secuencia 2048, batch por dispositivo 4, acumulacion de gradiente 2 (batch efectivo 8), 250 pasos maximos (unos 2.000 ejemplos vistos, 0,17 epocas), 15 pasos de calentamiento, tasa de aprendizaje 2e-4 con planificador coseno, optimizador adamw_8bit y bf16. El rendimiento fue de 0,14 a 0,27 iteraciones por segundo en una A100, con unos 21 minutos totales. La perdida bajo de 3,1096 en el paso 5 a 0,7567 en el paso 250, con un minimo de 0,5539 en el paso 150.
-
-Datos de entrenamiento (11.573 filas tras formatear la plantilla de chat y filtrar entradas vacias con longitud mayor que 20): todas las filas de saidutta69/CyberSec-Reasoning-Premium (razonamiento de analisis y triaje de vulnerabilidades), 2.500 de hitoshura25/crossvul (pares de codigo vulnerable y parcheado entre lenguajes), 2.500 de Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset (analisis de CVE multi-turno y remediacion), 1.861 de Voidreaper2026/cybersec-master-dataset configuracion cisa_kev (vulnerabilidades explotadas activamente, CISA KEV de diciembre de 2026) y 2.000 de la configuracion causal_reasoning del mismo conjunto (razonamiento de seguridad Fenrir v2.1 de 2026). No se menciona RLHF ni DPO.
+Los datos de entrenamiento provienen de cuatro datasets de ciberseguridad: `saidutta69/CyberSec-Reasoning-Premium`, `hitoshura25/crossvul`, `Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset` y `Voidreaper2026/cybersec-master-dataset`. La model card no detalla el número de tokens, la composición exacta, el número de épocas, el rango/alfa de LoRA ni si hubo etapas de RLHF o DPO. El adaptador se describe como «uncensored», sin que se aporte información sobre el procedimiento de eliminación de rechazos. En la fase de evaluación se menciona el uso de razonamiento interno (etiquetas think) y la opción `enable_thinking: false` en el chat template para ciertos prompts.
 
 ## Capacidades
 
-- Triaje y analisis de vulnerabilidades con trazas de razonamiento.
-- Analisis de CVE multi-turno y propuesta de remediacion.
-- Auditoria de codigo y generacion de parches entre lenguajes de programacion.
-- Generacion de codigo y tool calling heredados del modelo base, segun la model card.
-- Razonamiento causal sobre amenazas y datos de explotacion recientes (2026).
-- Asistente de ciberseguridad de ejecucion local mediante llama.cpp.
-- Modo "uncensored" declarado en el nombre y las etiquetas, sin detalle tecnico de como se aplica.
-- Capacidades multilingues: no disponibles.
+- Generación de texto y razonamiento técnico en el dominio de ciberseguridad.
+- Triaje estructurado de vulnerabilidades, con identificación de causa raíz y CWE.
+- Análisis y parcheo de código vulnerable (SQL injection, XSS, command injection, path traversal, deserialización insegura, XXE, SSRF, overflow, use-after-free, format strings).
+- Análisis de CVE y conversaciones multiturno sobre el histórico 1999-2025 (según datasets de entrenamiento).
+- Soporte de modo de razonamiento con etiquetas think; desactivable mediante `chat_template_kwargs: {"enable_thinking": false}`.
+- Capacidades heredadas del modelo base: codificación y tool calling (mencionadas por el autor, no verificadas con datos).
+- Multilingüismo: no disponible.
+- Capacidades multimodales (visión, audio): no disponibles.
 
 ## Casos de uso
 
-- Triaje de vulnerabilidades en un SOC: el adaptador puede clasificar hallazgos de escaneres y priorizar segun CISA KEV, porque fue entrenado con 1.861 ejemplos de vulnerabilidades explotadas activamente.
-- Analisis de CVE en conversaciones multi-turno: permite encadenar preguntas sobre impacto, vector de ataque y mitigacion, gracias a los 2.500 ejemplos de CVE multi-turno del conjunto de Trendyol.
-- Auditoria de codigo y generacion de parches: puede recibir un fragmento vulnerable y devolver una version corregida, apoyandose en los 2.500 pares de crossvul y en las capacidades de codigo del modelo base.
-- Asistente local de seguridad en estaciones de trabajo aisladas: al ejecutarse con llama.cpp sobre un GGUF IQ4_XS con adaptador Q8_0, no requiere conexion externa ni envio de codigo a terceros.
-- Formacion y laboratorios autorizados: el modelo puede explicar tecnicas de explotacion y remediacion en entornos de pruebas con permiso explicito, uso que la model card declara como previsto.
-- Revision de configuraciones y comandos de remediacion: puede proponer comandos de parcheo o endurecimiento que el analista valida antes de aplicar en produccion.
-- Analisis de amenazas emergentes: los datos de razonamiento causal de 2026 permiten discutir tecnicas y actores recientes, aunque sin garantia de actualidad mas alla de la fecha de entrenamiento.
+- Triaje de vulnerabilidades en pipelines de seguridad: el adaptador mejora el triaje estructurado de 44,0% a 76,0% en la suite interna de 25 ítems, por lo que es adecuado como componente de clasificación inicial de hallazgos en analizadores SAST/DAST.
+- Asistencia en revisión de código con foco en patrones CWE: el modelo identifica causa raíz y CWE en los 8 fallos de la categoría `patching` inspeccionados manualmente, según el autor, lo que lo hace útil como copiloto de auditoría donde se valora la explicación más que la coincidencia literal.
+- Generación de remediaciones parametrizadas (por ejemplo, consultas con `%s` y listas de columnas permitidas en lugar de concatenación) que luego revisa un ingeniero antes de fusionar.
+- Automatización de tareas de línea de comandos asistidas: la categoría `cli` mejoró de 80,0% a 84,0% en la evaluación interna, lo que respalda su uso en asistentes de terminal para operaciones de diagnóstico y auditoría autorizada.
+- Chat multiturno sobre CVEs históricos: los datasets de entrenamiento cubren CVE de 1999 a 2025, adecuado para un asistente interno que explique vulnerabilidades conocidas a equipos de desarrollo.
+- Despliegue local en estaciones de trabajo de seguridad: al ser un adaptador sobre GGUF `IQ4_XS`, se ejecuta con `llama-server` y `-ngl 99` sin enviar datos a la nube, lo cual encaja con requisitos de confidencialidad en análisis de código propietario.
+- Análisis de avisos de seguridad y documentación técnica: resumen y extracción de indicadores a partir de boletines y reportes, con contexto por defecto de 8192 tokens en el ejemplo del autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+Evaluación interna del autor sobre 100 ítems de ciberseguridad (25 por categoría), con `llama-server`, `temperature=0.0` y `-np 1`, comparando el base `IQ4_XS` con la LoRA `Q8_0`.
 
-La unica metrica de rendimiento disponible es la curva de perdida de entrenamiento: 3,1096 en el paso 5, 1,5514 en el 25, 0,5539 en el 150 y 0,7567 en el 250.
+| Categoria | N | Base | LoRA | Delta |
+|---|---:|---:|---:|---:|
+| patching | 25 | 68,0% | 44,0% | -24,0% |
+| triage | 25 | 44,0% | 76,0% | +32,0% |
+| cli | 25 | 80,0% | 84,0% | +4,0% |
+| general | 25 | 100,0% | 100,0% | 0,0% |
+| TOTAL | 100 | 73,0% | 76,0% | +3,0% |
+
+Metodología declarada: coincidencia de subcadenas insensible a mayúsculas contra listas `must_include` y penalización de 0,5 por cada `must_not_include`. El autor explica el descenso en `patching` por diferencias de redacción (por ejemplo, el modelo devolvió `WHERE id = %s` sin la palabra «bind», `with self._rwlock:` sin «mutex» o la descripción de Zip Slip sin «traversal»). En la categoría `cli`, 1 ítem con la LoRA y 3 ítems con ambos modelos agotaron el presupuesto de tokens dentro del razonamiento (2048-4096 tokens) y se reejecutaron con el modo de razonamiento desactivado.
+
+No se han publicado resultados de benchmarks externos (MMLU, HumanEval, GSM8K u otros) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma verificada. El recuento de parametros del repositorio no esta confirmado y no debe usarse para inferir el tamano de los pesos.
-- GPU recomendadas: no disponibles. El entrenamiento se realizo en una A100 de Google Colab.
-- Cabe en GPU de consumo: no disponible; depende del tamano real del modelo base IQ4_XS, que no se especifica.
-- Opciones de despliegue: llama.cpp mediante `llama-server` con `--lora adapter.gguf`, `-np 1` y `-c 8192`. No se mencionan vLLM, Ollama ni TGI.
-- Latencia y throughput: no disponibles para inferencia. En entrenamiento se observaron 0,14 a 0,27 iteraciones por segundo en A100.
+- VRAM estimada: no disponible. El repositorio solo contiene el adaptador (0,1 GB); el modelo base `Qwen4-35B-A3B-Cyber-IQ4_XS.gguf` no forma parte de este repo y su tamaño no está documentado en la información disponible.
+- GPU recomendadas: no disponibles. Con `llama-server -ngl 99`, el ejemplo presupone descargar todas las capas en GPU, lo que habitual y típicamente exige GPU de centro de datos o de gama alta para un modelo de 35B parámetros totales; no se aportan cifras concretas.
+- Cabida en GPU de consumo: no disponible; no se especifica perfil de VRAM ni conjunto de capas descargadas.
+- Despliegue: `llama.cpp` (`llama-server` con `--lora`), descarga con `huggingface-cli`. Valores del ejemplo: `-ngl 99 -np 1 -c 8192`.
+- Latencia y throughput: no disponibles. Solo se documenta el presupuesto de tokens de razonamiento en la evaluación (2048-4096 tokens en una minoría de ítems).
+- Formato de despliegue: obligatorio cargar primero el GGUF del base y adjuntar el adaptador LoRA en tiempo de ejecución; no hay fusión publicada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-Cyber-Swissknife-Uncensored (este) | No disponible (base de 35B-A3B sin confirmar) | No disponible (ejemplo con 8192) | Adaptador LoRA de ciberseguridad sobre GGUF | Apache 2.0 | Hugging Face, 0 descargas, 0 likes |
-| sergiogmn/Qwen4-35B-A3B-Cyber-GGUF | No disponible | No disponible | Modelo base afinado en ciberseguridad, GGUF IQ4_XS | No disponible | Hugging Face |
-| Qwen4-35B-A3B (familia base) | No disponible | No disponible | Modelo generalista MoE | No disponible | No disponible en la informacion |
+| `mabotn/Qwen4-35B-A3B-Cyber-Swissknife-Uncensored-GGUF` (este) | 35B totales / 3B activos (según base) | No especificado (ejemplo 8192) | Suite interna: 76,0% total, triage 76,0%, CLI 84,0% | Apache-2.0 | HF: 338 descargas, 0 likes |
+| `sergiogmn/Qwen4-35B-A3B-Cyber-GGUF` (base) | 35B totales / 3B activos | No especificado | Suite interna: 73,0% total, triage 44,0%, CLI 80,0%, patching 68,0%, general 100% | No especificada en la información disponible | HF |
+| Alternativas de la misma categoría (otros adaptadores GGUF de ciberseguridad) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-No hay datos de rendimiento comparado para establecer diferencias cuantitativas entre estas alternativas.
+La única comparación cuantitativa disponible es la del autor frente a su propio modelo base; no hay datos de terceros en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Entrenamiento muy corto: solo 250 pasos y 0,17 epocas, por lo que la adaptacion es experimental y puede no generalizar fuera del estilo y los dominios de los datos de entrenamiento.
-- Los parches y comandos de remediacion generados deben revisarse y probarse en un entorno aislado antes de aplicarlos en produccion.
-- Riesgo de alucinacion en referencias a CVE, versiones afectadas y comandos, no mitigado por datos de benchmarks.
-- El modelo se distribuye como adaptador: requiere descargar el GGUF base de sergiogmn/Qwen4-35B-A3B-Cyber-GGUF y cargarlo con llama.cpp; no es un modelo autonomo.
-- La etiqueta "uncensored" implica que las salvaguardas pueden estar reducidas; el uso previsto es educativo, de investigacion y de seguridad defensiva autorizada, con responsabilidad del usuario y permiso explicito antes de auditar sistemas.
-- Restricciones de licencia: el adaptador es Apache 2.0, pero los conjuntos de datos de origen conservan sus licencias individuales y el modelo base puede tener condiciones propias; hay que verificar todas antes de un uso comercial.
-- Idiomas soportados no declarados; no hay garantia de calidad fuera del ingles tecnico presente en los datos.
-- Repositorio sin descargas ni likes y creado en diciembre de 2026: no hay evidencia de uso en produccion ni de validacion por terceros.
-- Sesgos conocidos: no disponibles.
+- Es un adaptador, no un modelo completo: requiere descargar `sergiogmn/Qwen4-35B-A3B-Cyber-GGUF` y adjuntar la LoRA con `--lora`; no puede cargarse en solitario.
+- La evaluación es interna, determinista y basada en coincidencia literal de palabras clave, con 100 ítems; no equivale a benchmarks públicos de ciberseguridad (por ejemplo, CyberSecEval o SWE-bench).
+- El descenso de -24,0 puntos en `patching` debe interpretarse con cautela: el autor lo atribuye a redacción, pero no se aportan métricas automáticas alternativas ni revisión externa.
+- El etiquetado «uncensored» implica un mayor riesgo de respuestas operativas maliciosas si se usa sin filtros de salida y sin controles de acceso; el despliegue debe incluir guardarraíles.
+- Riesgo de alucinación en identificadores de CVE, versiones afectadas, CWE y en pasos de remediación; no hay validación factual en la información proporcionada.
+- Riesgo de bucles de razonamiento: la propia evaluación documenta ítems que agotan el presupuesto de tokens en el razonamiento (2048-4096 tokens) y requieren desactivar `enable_thinking`.
+- Idiomas soportados: no disponibles; la evaluación y la model card están en inglés, sin garantías de calidad en castellano.
+- Licencia: el adaptador se publica como Apache-2.0, pero la licencia del modelo base no se explicita en la información disponible y debe verificarse antes de uso comercial.
+- Uso responsable: el autor lo restringe a fines educativos, académicos y de pruebas defensivas autorizadas, sin garantía y con responsabilidad del usuario. Debe existir autorización expresa antes de auditar sistemas, código o redes.
+- Los datos de parámetros, contexto y cuantizaciones del base no están verificados en la model card; los valores «35B/3B» proceden únicamente del identificador del modelo.
+- No hay información sobre sesgos, composición demográfica, ni sobre el procedimiento de eliminación de rechazos.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/mabotn/Qwen4-35B-A3B-Cyber-Swissknife-Uncensored-GGUF
-- Modelo base: https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
-- Dataset saidutta69/CyberSec-Reasoning-Premium: https://huggingface.co/datasets/saidutta69/CyberSec-Reasoning-Premium
-- Dataset hitoshura25/crossvul: https://huggingface.co/datasets/hitoshura25/crossvul
-- Dataset Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset: https://huggingface.co/datasets/Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset
-- Dataset Voidreaper2026/cybersec-master-dataset: https://huggingface.co/datasets/Voidreaper2026/cybersec-master-dataset
-- Unsloth (framework de entrenamiento): https://github.com/unslothai/unsloth
-- llama.cpp (motor de inferencia): https://github.com/ggml-org/llama.cpp
+- Modelo base (GGUF): https://huggingface.co/sergiogmn/Qwen4-35B-A3B-Cyber-GGUF
+- Dataset `saidutta69/CyberSec-Reasoning-Premium`: https://huggingface.co/datasets/saidutta69/CyberSec-Reasoning-Premium
+- Dataset `hitoshura25/crossvul`: https://huggingface.co/datasets/hitoshura25/crossvul
+- Dataset `Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset`: https://huggingface.co/datasets/Trendyol/All-CVE-Chat-MultiTurn-1999-2025-Dataset
+- Dataset `Voidreaper2026/cybersec-master-dataset`: https://huggingface.co/datasets/Voidreaper2026/cybersec-master-dataset
+- Paper, blog o demo adicionales: no disponibles en la información proporcionada.

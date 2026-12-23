@@ -2,77 +2,87 @@
 
 ## Resumen
 
-LesionSegmenter es un checkpoint de nnUNet v2 desarrollado por ChrisXzZ para la segmentación automática de lesiones multi-órgano en tomografías computarizadas (CT) abdominales. El modelo está entrenado sobre un conjunto de datos multicéntrico a gran escala con máscaras de lesiones anotadas por expertos en hígado, páncreas, riñón y colon. Su propósito es facilitar la detección y delimitación precisa de lesiones en imágenes médicas, un paso crítico para el diagnóstico asistido por ordenador y la planificación de tratamientos.
+LesionSegmenter es un checkpoint de nnUNet v2 publicado por el usuario ChrisXzZ en Hugging Face, orientado a la segmentación automática de lesiones multiórgano en volúmenes de tomografía computarizada (CT) abdominal. El modelo segmenta tanto órganos sanos (hígado, páncreas, riñón izquierdo y derecho, colon) como lesiones en esos mismos órganos, a partir de ficheros NIfTI tridimensionales (`.nii.gz`).
 
-El repositorio incluye los pesos del modelo, scripts de inferencia y post-procesamiento, así como ejemplos de CT en formato NIfTI. La arquitectura subyacente es nnUNet v2, un framework de segmentación basado en U-Net que se adapta automáticamente a las características del dataset. El tamaño del repositorio es de 42.2 GB, lo que sugiere que contiene los pesos completos del modelo y posiblemente datos de ejemplo. La licencia es CC-BY-4.0, que permite uso comercial con atribución.
+El repositorio tiene un tamaño de 42,2 GB, lo que es coherente con un ensemble de checkpoints nnUNet v2 en precisión completa. La model card describe el entrenamiento sobre un dataset multicéntrico a gran escala con máscaras anotadas por expertos, aunque no detalla el número de volúmenes, la composición exacta ni los resultados de validación.
 
-La relevancia de este modelo radica en su capacidad para segmentar múltiples órganos y lesiones simultáneamente a partir de un único volumen CT, lo que reduce la necesidad de modelos separados y agiliza el flujo de trabajo clínico. Aunque no se proporcionan métricas de rendimiento, la disponibilidad de scripts listos para usar y la integración con nnUNet v2 lo convierten en una opción práctica para investigadores y desarrolladores en el ámbito de la imagen médica.
+Su relevancia es acotada: se trata de un modelo de nicho para investigación en imagen médica, con muy poca tracción en la plataforma (0 descargas, 1 like) y una licencia restrictiva CC BY-NC-ND 4.0 que impide uso comercial y obras derivadas. No es un modelo de lenguaje ni un modelo multimodal general, sino una herramienta de segmentación 3D específica de dominio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | nnUNet v2 (U-Net adaptativa) |
+| Arquitectura | nnUNet v2 (red neuronal convolucional 3D tipo U-Net con configuración autoadaptativa de nnUNet) |
 | Parametros totales | no disponible |
 | Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo de visión 3D) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no aplica (procesa imágenes médicas) |
-| Licencia | CC-BY-4.0 |
-| Formato de pesos | no especificado (probablemente .pth o .pt de PyTorch) |
+| Longitud de contexto | no aplica (modelo de segmentación de imagen, no de texto) |
+| Tipos de cuantizacion | no disponible (checkpoint nnUNet v2 en precisión completa; no se documentan variantes cuantizadas) |
+| Idiomas soportados | no aplica (modelo de imagen; la model card está en inglés) |
+| Licencia | cc-by-nc-nd-4.0 |
+| Formato de pesos | checkpoint nnUNet v2 (estructura de directorios `nnUNet_eval/Dataset1357/`), entrada y salida en NIfTI `.nii.gz` |
 
 ## Arquitectura y entrenamiento
 
-El modelo se basa en nnUNet v2, un framework de segmentación semántica que automatiza el diseño de la arquitectura U-Net, la configuración de preprocesamiento y el entrenamiento. nnUNet v2 ajusta dinámicamente la profundidad, el número de filtros y el tamaño del patch según las propiedades del dataset, lo que permite un rendimiento robusto sin ajuste manual extensivo. El checkpoint incluido está entrenado específicamente para segmentar lesiones en hígado, páncreas, riñón y colon a partir de CT abdominales.
+El modelo sigue el framework nnUNet v2 del DKFZ (División de Informática Médica del Centro Alemán de Investigación Oncológica). nnUNet v2 es un pipeline de segmentación que determina automáticamente la configuración de la red (resolución, profundidad, tamaño de parche, augmentación) a partir de las propiedades del dataset, y entrena un ensemble de redes U-Net 3D con conexiones residuales y normalización por instancia. El repositorio incluye scripts `inference.sh` y `post_process.sh` que orquestan la inferencia y el posprocesado a formato BDMAP.
 
-El entrenamiento se realizó sobre un dataset multicéntrico a gran escala con anotaciones de expertos, aunque no se especifican el número de volúmenes, la resolución espacial ni las técnicas de aumento de datos empleadas. Tampoco se detalla si se utilizó aprendizaje por transferencia o estrategias de regularización adicionales. La model card indica que el modelo requiere CUDA 12.8 y driver 570.124.05, lo que sugiere que fue entrenado con PyTorch y posiblemente con soporte de Tensor Cores de última generación.
+Según la model card, el entrenamiento se realizó sobre un dataset multicéntrico de CT abdominales con máscaras de lesión anotadas por expertos en hígado, páncreas, riñón y colon. No se especifica el número de volúmenes, la resolución espacial, el espaciado de vóxel, la estrategia de validación cruzada, ni si hubo aumentación adicional más allá de la estándar de nnUNet. Tampoco se documenta ninguna innovación técnica más allá del propio pipeline nnUNet v2. El identificador de dataset `Dataset1357` sugiere un entrenamiento personalizado fuera del conjunto de datasets públicos de nnUNet.
 
 ## Capacidades
 
-- Segmentación semántica de lesiones en CT abdominal: identifica y delimita lesiones en hígado, páncreas, riñón (izquierdo y derecho) y colon.
-- Segmentación de órganos completos: además de las lesiones, genera máscaras para hígado, páncreas, riñones y colon, lo que permite análisis anatómicos completos.
-- Procesamiento de volúmenes 3D: acepta archivos .nii.gz de CT completos, no imágenes 2D individuales.
-- Salida en formato BDMAP: tras el post-procesamiento, produce etiquetas combinadas y segmentaciones por órgano/lesión en archivos NIfTI.
-- Integración con nnUNet v2: permite reentrenamiento o fine-tuning con nuevos datos siguiendo el flujo estándar de nnUNet.
-- Inferencia por lotes: los scripts incluidos procesan múltiples CT de forma secuencial, facilitando su uso en pipelines clínicos.
+- Segmentación 3D de órganos abdominales: hígado, páncreas, riñón izquierdo, riñón derecho y colon.
+- Segmentación de lesiones en esos mismos órganos: `liver_lesion`, `colon_leison` (sic, errata en la model card), `kidney_lesion`, `pancreatic_lesion`.
+- Generación de máscaras combinadas (`combined_labels.nii.gz`) y máscaras por estructura en formato BDMAP.
+- Procesamiento de volúmenes CT completos en formato NIfTI (`.nii.gz`), no de imágenes 2D sueltas.
+- No soporta tool calling, ni agentes, ni razonamiento multi-paso, ni capacidades multilingües: no es un modelo de lenguaje.
+- No dispone de modo de razonamiento ni de capacidades de visión general fuera del dominio CT abdominal.
 
 ## Casos de uso
 
-- Diagnóstico asistido por ordenador: el modelo puede pre-segmentar lesiones hepáticas, pancreáticas, renales y de colon en CT abdominales, ayudando a los radiólogos a localizar y medir lesiones de forma más rápida y consistente.
-- Planificación de tratamientos: las máscaras de lesiones y órganos generadas pueden usarse para calcular volúmenes tumorales, guiar la radioterapia o evaluar la respuesta a tratamientos oncológicos.
-- Investigación clínica: los investigadores pueden aplicar el modelo a cohortes de pacientes para extraer biomarcadores cuantitativos (volumen, número de lesiones) y correlacionarlos con variables clínicas.
-- Desarrollo de pipelines de análisis de imagen: al integrarse con nnUNet v2, el checkpoint puede incorporarse en flujos de trabajo existentes de segmentación y post-procesado, por ejemplo, para estudios longitudinales.
-- Formación y validación de algoritmos: el modelo puede servir como baseline para comparar nuevos métodos de segmentación de lesiones multi-órgano.
-- Telemedicina y triaje: en entornos con recursos limitados, la segmentación automática puede priorizar casos que requieren revisión urgente, aunque se requiere validación clínica adicional.
+- Investigación en segmentación de lesiones abdominales: el modelo permite obtener máscaras de referencia automáticas sobre cohortes de CT para estudios retrospectivos, siempre que el uso sea no comercial y sin obras derivadas según la licencia.
+- Preanotación para revisión por radiólogos: generar propuestas iniciales de contorno de órganos y lesiones que el especialista corrige, reduciendo el tiempo de delineación manual en volúmenes 3D.
+- Control de calidad de datasets: ejecutar el modelo sobre CT de un estudio para detectar volúmenes con anotaciones anómalas comparando las máscaras del modelo con las del dataset.
+- Análisis volumétrico de lesiones hepáticas o pancreáticas: extraer volúmenes de lesión por órgano a partir de las máscaras generadas para cuantificar carga tumoral en series longitudinales.
+- Reproducción de pipelines nnUNet v2: el repositorio incluye scripts de inferencia y posprocesado que sirven como plantilla para desplegar otros modelos nnUNet en el mismo entorno (Linux, CUDA 12.8, driver 570.124.05).
+- Docencia y formación en imagen médica computacional: usar los CT de ejemplo incluidos en `nnUNet_eval/Dataset1357/imagesTs/` para demostrar el flujo completo de inferencia y posprocesado a formato BDMAP.
+- Benchmarking interno de segmentación: comparar las máscaras del modelo con anotaciones propias en un subconjunto de CT para evaluar su viabilidad antes de adoptarlo en un proyecto de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas como Dice, IoU, sensibilidad o especificidad, ni comparaciones con otros modelos de segmentación. Se recomienda a los usuarios evaluar el modelo en sus propios datos antes de su uso en producción.
+No se han publicado resultados de benchmarks en la información disponible. La model card no incluye métricas de validación (Dice, HD95, sensibilidad por órgano o por lesión) ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- GPU NVIDIA con driver 570.124.05 y CUDA 12.8 como mínimo (según la model card).
-- No se especifica la VRAM necesaria. Dado que nnUNet v2 para segmentación 3D suele requerir entre 8 y 16 GB de VRAM dependiendo del tamaño del patch y la resolución, se recomienda una GPU con al menos 12 GB (p. ej., RTX 3080/4080, A5000) para inferencia estándar.
-- El repositorio incluye scripts de inferencia y post-procesamiento que requieren un sistema Linux con conda y Python 3.10.
-- Para entrenamiento o fine-tuning, se necesitaría una GPU con mayor memoria (p. ej., A100 40 GB o H100) y almacenamiento suficiente para el dataset.
-- Opciones de despliegue: el modelo se ejecuta mediante los scripts proporcionados (inference.sh y post_process.sh) que utilizan la instalación local de nnUNet. No se mencionan integraciones con vLLM, Ollama u otros servidores de inferencia, ya que es un modelo de visión médica, no de lenguaje.
+- VRAM estimada para inferencia: no disponible en la model card. El repositorio ocupa 42,2 GB, lo que sugiere un ensemble de checkpoints nnUNet v2 en precisión completa; la VRAM necesaria depende de la configuración de parche y del número de folds cargados simultáneamente.
+- GPU recomendadas: no se especifican modelos concretos. La model card exige NVIDIA GPU con driver 570.124.05 y CUDA 12.8 como mínimo.
+- Compatibilidad con GPU de consumo: no confirmada. Los ensembles nnUNet 3D con parches grandes suelen requerir más de 16 GB de VRAM; no hay datos para confirmar si cabe en RTX 4090, RTX 3090 u otras.
+- Opciones de despliegue: el flujo documentado es nnUNet v2 nativo sobre Linux con conda (Python 3.10), mediante `inference.sh` y `post_process.sh`. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a este tipo de modelo).
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables específicos para segmentación de lesiones multi-órgano en CT abdominal. Existen otros checkpoints de nnUNet v2 para tareas similares (p. ej., segmentación de tumores hepáticos), pero no se han encontrado datos públicos que permitan una comparación directa en términos de rendimiento o arquitectura. Se recomienda consultar el repositorio de nnUNet y la literatura de segmentación médica para alternativas.
+| Modelo | Tipo | Órganos/lesiones | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| LesionSegmenter (ChrisXzZ) | nnUNet v2, CT abdominal 3D | Hígado, páncreas, riñones, colon y lesiones en ellos | CC BY-NC-ND 4.0 | Hugging Face, 0 descargas |
+| nnUNet v2 (MIC-DKFZ) | Framework genérico de segmentación | Depende del dataset entrenado | Apache 2.0 (código) | GitHub, ampliamente usado |
+| TotalSegmentator | Segmentación multiórgano CT | >100 estructuras anatómicas (sin lesiones) | Apache 2.0 (código) / CC BY 4.0 (pesos según versión) | Amplia adopción |
+| Modelos de la familia nnUNet en datasets públicos (p. ej. Task03 Liver) | nnUNet v2 | Hígado y tumor hepático | Variable según dataset | Medical Segmentation Decathlon |
+
+No se dispone de comparaciones de rendimiento publicadas entre LesionSegmenter y estas alternativas en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo está entrenado específicamente para CT abdominales; su rendimiento en otras modalidades (RM, PET) o regiones anatómicas no está garantizado.
-- No se proporcionan métricas de validación, por lo que el rendimiento clínico real es desconocido. Es imprescindible validar el modelo en la población y el equipo de adquisición de imágenes objetivo antes de cualquier uso clínico.
-- Los scripts de inferencia requieren que los archivos CT sigan la convención de nombres "_0000.nii.gz"; cualquier desviación puede causar errores.
-- La salida en formato BDMAP puede requerir herramientas adicionales para su visualización o integración en sistemas de información radiológica.
-- La licencia CC-BY-4.0 permite uso comercial, pero exige atribución al autor. No se especifican restricciones adicionales sobre el uso de los datos de entrenamiento.
-- El modelo no es un sistema de diagnóstico autónomo; las segmentaciones deben ser revisadas por personal médico cualificado.
-- No se indica si el modelo ha sido evaluado en términos de sesgos demográficos o variabilidad entre centros, lo que podría afectar su generalización.
+- Licencia CC BY-NC-ND 4.0: prohíbe uso comercial y obras derivadas. Cualquier aplicación clínica, producto o servicio que genere ingresos queda excluida sin permiso explícito del autor.
+- Tracción mínima: 0 descargas y 1 like en el momento de la consulta; no hay evidencia de validación externa ni de uso en producción.
+- Ausencia de métricas: no se publican Dice, HD95, sensibilidad ni especificidad por órgano o lesión, lo que impide evaluar su calidad clínica.
+- Sin datos de entrenamiento: no se documenta el número de volúmenes, la distribución por centro, el balance de clases ni el protocolo de validación; el riesgo de sesgo por centro o por fabricante de escáner es desconocido.
+- Riesgo de alucinación en el sentido de falsos positivos/negativos en la segmentación: sin métricas publicadas no es posible acotar la tasa de error, especialmente en lesiones pequeñas.
+- Dependencia estricta del entorno: requiere Linux, Python 3.10, CUDA 12.8 y driver NVIDIA 570.124.05 o superior; no hay soporte documentado para CPU ni para otros sistemas operativos.
+- Nomenclatura de salida con errata: la model card escribe `colon_leison` en lugar de `colon_lesion` en las rutas de salida, lo que puede romper pipelines que esperen el nombre correcto.
+- Restricción de formato de entrada: los CT deben ser volúmenes 3D en `.nii.gz` con sufijo `_0000.nii.gz`; no se documenta soporte para DICOM directo ni para imágenes 2D.
+- Modelo de dominio muy específico: no es un modelo de propósito general; no debe evaluarse con criterios de modelos de lenguaje o multimodales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/ChrisXzZ/LesionSegmenter
-- Repositorio nnUNet (referencia de arquitectura): https://github.com/MIC-DKFZ/nnUNet
-- Documentación de nnUNet v2: https://github.com/MIC-DKFZ/nnUNet/blob/master/readme.md
+- Repositorio en Hugging Face: https://huggingface.co/ChrisXzZ/LesionSegmenter
+- nnUNet v2 (repositorio oficial del framework): https://github.com/MIC-DKFZ/nnUNet
+- Documentación de nnUNet v2 (referenciada implícitamente por el repositorio): https://github.com/MIC-DKFZ/nnUNet/blob/master/documentation/README.md

@@ -2,118 +2,100 @@
 
 ## Resumen
 
-Muse-Glimmer-30B-DFlash2-GGUF es un modelo borrador (draft model) en formato GGUF para decodificacion especulativa sobre el modelo objetivo meta-models/Muse-Glimmer-30B, publicado por oneiron-dev. Implementa la arquitectura DFlash2 de Meta con 5 capas SWA-2048 y un block_size de 16, disenada para proponer hasta 15 tokens por paso que el modelo objetivo verifica despues contra su vocabulario completo de 202.048 tokens.
+Muse-Glimmer-30B-DFlash2-GGUF es un modelo borrador (drafter) en formato GGUF para decodificacion especulativa, publicado por oneiron-dev y disenado especificamente para acelerar la inferencia del modelo denso meta-models/Muse-Glimmer-30B. No es un modelo generativo autonomo: se carga junto al modelo objetivo y propone tokens candidatos que el verificador del objetivo acepta o rechaza, reduciendo el numero de pasos de decodificacion necesarios.
 
-El modelo base Muse-Glimmer-30B tiene un estado oculto de 6.656 dimensiones y una cabeza de salida de 1.34B parametros. Este borrador reduce el coste de ancho de banda por paso mediante cuantizacion sensible (Q4_0_D2 con selector y proyecciones convolucionales causales en F16) y recorte de vocabulario (VocaTrim d2t con cabezas de 49K, 65K y 98K tokens). Segun el autor, alcanza 200,51 tok/s en MT-Bench 80 sobre una RTX 4090, un 3,889x sobre decodificacion plana.
+El repositorio incluye una variante cuantizada Q4_K_M del drafter DFlash-2 (originalmente publicado por incoai) y un driver en C++17 (`driver/ze_bench.cpp`) que implementa un verificador de arbol de 16 nodos sobre llama.cpp b13171. Segun el autor, este verificador eleva la tasa de decodificacion de 185,76 a 205,70 tok/s en una RTX 4090 sobre un panel de 120 prompts, lo que supone una mejora de 1,11x frente a la cadena DFlash-2 publica mas rapida.
 
-Es relevante porque permite acelerar la inferencia de un modelo de 30B en hardware consumer sin modificar el motor: funciona con llama.cpp upstream (b13171+) mediante `--spec-type draft-dflash2`.
+La relevancia del proyecto radica en que demuestra que la verificacion en arbol (frente a la verificacion en cadena lineal que usa llama-server de serie) puede aportar ganancias medibles de throughput en GPUs de consumo, aunque con caveats numericos importantes: la verificacion multi-fila puede alterar decisiones argmax en casos de empate cercano.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Draft model DFlash2 para decodificacion especulativa (5 capas SWA-2048, block_size=16, 5 target taps [2, 14, 26, 38, 50] sobre 52 capas del objetivo) |
-| Parametros totales | 3.099.364.608 (pesos completos segun metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible (el ejemplo de ejecucion usa -c 32768 en el servidor) |
-| Tipos de cuantizacion | Q4_0, Q4_0_D2 (selector y conv en F16), Q8_0 (variantes VocaTrim) |
-| Idiomas soportados | en |
-| Licencia | apache-2.0 |
+| Arquitectura | No disponible (drafter DFlash-2 para decodificacion especulativa; el modelo objetivo es un transformer denso de 30B) |
+| Parametros totales | 3.208.432.896 (pesos del drafter segun metadatos del Hub) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | 2048 tokens en las pruebas publicadas; el autor no declara contexto maximo del drafter |
+| Tipos de cuantizacion | Q4_K_M (unica cuantizacion publicada en este repo) |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache-2.0 |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un borrador especulativo DFlash2 derivado de la build BF16 oficial incoai/Muse-Glimmer-30B-DFlash2-GGUF. Opera leyendo 5 target taps distribuidos en las 52 capas del modelo objetivo (indices 2, 14, 26, 38 y 50) y proponiendo hasta 15 tokens por paso con block_size de 16, que el objetivo verifica en una sola pasada contra su vocabulario de 202.048 entradas.
+El artefacto es un drafter DFlash-2, un modelo auxiliar de menor tamano que se ejecuta en paralelo al modelo objetivo (Muse-Glimmer-30B, denso de 30B) para proponer secuencias de tokens candidatos que el objetivo verifica en una sola pasada. El drafter Q4_K_M es el archivo original de incoai/Muse-Glimmer-30B-DFlash2-GGUF, sin modificaciones; el valor anadido de este repositorio es el driver de verificacion en arbol de 16 nodos (`verify16_tree_t0` para decodificacion greedy y `ze_tree_t10` para muestreo con temperatura 1.0), compilado contra llama.cpp b13171.
 
-Las innovaciones tecnicas destacadas son la cuantizacion Q4_0_D2, que mantiene en F16 el selector y las proyecciones convolucionales causales para preservar sensibilidad, y VocaTrim d2t, que reduce la cabeza lm_head del borrador a 49K, 65K o 98K tokens para disminuir el ancho de banda por paso en una unica RTX 4090 sin parches al motor. No se dispone de informacion sobre datos de entrenamiento, numero de tokens ni uso de RLHF/DPO.
+No se proporcionan en la informacion disponible datos sobre el numero de tokens de entrenamiento del drafter, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. El autor indica que el drafter solo funciona con Muse-Glimmer-30B y no con otros modelos. La innovacion tecnica destacable es la verificacion en arbol de 16 nodos frente a la verificacion en cadena lineal de llama-server estandar, que permite aceptar multiples ramas candidatas por paso del objetivo.
 
 ## Capacidades
 
-- Generacion de texto como modelo borrador dentro de un pipeline de decodificacion especulativa.
-- Propuesta de hasta 15 tokens por paso con verificacion posterior por el modelo objetivo.
-- Compatible con llama.cpp upstream (b13171+) mediante `--spec-type draft-dflash2`.
-- Soporte de muestreo greedy y probabilistico del borrador (`--spec-draft-sampling probabilistic`).
-- Integracion con llama-server y endpoints compatibles.
-- Capacidad multilingue limitada al ingles (unico idioma declarado).
-- No es un modelo autonomo: no realiza tool calling, agentes ni razonamiento por si mismo; su funcion es acelerar al objetivo.
+- Generacion de texto asistida por decodificacion especulativa: el drafter acelera la generacion del modelo objetivo Muse-Glimmer-30B, no genera texto de forma autonoma.
+- Verificacion greedy en arbol (`verify16_tree_t0`): modo determinista con verificacion de 16 nodos por paso.
+- Verificacion probabilistica en arbol (`ze_tree_t10`): modo de muestreo con temperatura 1.0 que alcanza 192,25 tok/s en RTX 4090.
+- Compatibilidad con llama.cpp: se integra mediante `llama-server` con `--spec-type draft-dflash2` o mediante el driver `ze_bench`.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada (depende del modelo objetivo, no del drafter).
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles segun los metadatos del modelo.
+- Capacidades especiales: el modo de muestreo T=1.0 (`ze_tree_t10`) ofrece 3,77x de aceleracion frente al objetivo sin drafter.
 
 ## Casos de uso
 
-- Aceleracion de inferencia en produccion: desplegar Muse-Glimmer-30B con este borrador en llama-server para multiplicar por 3,3-3,9x el throughput en una RTX 4090, reduciendo coste por token en servicios de generacion de texto.
-- Servidores de chat de baja latencia: con 200,51 tok/s en greedy sobre MT-Bench, el modelo permite conversaciones interactivas fluidas con un objetivo de 30B en hardware consumer.
-- Procesamiento por lotes de extraccion de informacion: la categoria extraction alcanza 322,01 tok/s (6,253x) con longitud de aceptacion de 9,28, adecuada para pipelines de extraccion estructurada a gran escala.
-- Generacion de codigo asistida: la categoria coding rinde 173,00 tok/s (3,355x), util para autocompletado o generacion de codigo en IDE con el objetivo verificado por el modelo completo.
-- Tareas matematicas y de razonamiento: math alcanza 267,64 tok/s (5,189x) y reasoning 208,30 tok/s (4,040x), apropiadas para asistentes de resolucion de problemas con verificacion completa.
-- Despliegue con presupuesto de VRAM ajustado: usar las variantes VocaTrim d2t-65K o d2t-98K cuando se necesite reducir el ancho de banda de la cabeza, aceptando una ligera caida de aceptacion (4,87-5,21 frente a 5,71).
-- Evaluacion comparativa de decodificacion especulativa: el conjunto de variantes (full vocab, d2t-49K/65K/98K, Q4_0 vs Q8_0) sirve para medir el compromiso entre velocidad y aceptacion en un entorno controlado.
+- Aceleracion de servidores de inferencia en produccion: integrar el drafter con llama-server (`--spec-type draft-dflash2 --no-mmproj`) para reducir la latencia de decodificacion de Muse-Glimmer-30B en despliegues de un solo usuario, aprovechando la mejora de cadena lineal sin necesidad de compilar C++.
+- Despliegue en GPU de consumo (RTX 4090): el par objetivo + drafter Q4_K_M cabe en 24 GiB de VRAM a contexto 2048 sin proyector de vision, lo que permite servir Muse-Glimmer-30B en hardware de gama alta de consumo con ~205 tok/s en modo greedy.
+- Evaluacion comparativa de tecnicas de decodificacion especulativa: el driver `ze_bench` y el panel de 120 prompts (80 IFEval, 20 HumanEval, 20 GSM8K) sirven como banco de pruebas reproducible para medir el impacto de la verificacion en arbol frente a la verificacion en cadena.
+- Generacion de codigo de baja latencia: los benchmarks incluyen 20 prompts de HumanEval, y el modo greedy en arbol puede aplicarse a tareas de autocompletado o generacion de codigo donde la determinismo bit a bit no sea un requisito estricto.
+- Investigacion sobre verificacion especulativa en arbol: el codigo del driver y los resultados de replay W16 (30.720 tokens, 0 diferencias de margen amplio, 159 empates cercanos) son material util para estudiar el impacto numerico de la verificacion multi-fila.
+- Prototipado de asistentes conversacionales en ingles: el modelo objetivo es conversacional y el drafter acelera la generacion de respuestas en escenarios de un solo turno o baja concurrencia, siempre que no se requiera vision ni contextos largos.
 
 ## Benchmarks y rendimiento
 
-Resultados en MT-Bench 80 (held-out, greedy, KV cache q8_0, RTX 4090, llama.cpp upstream):
+Datos declarados por el autor (no verificados por terceros):
 
-| Configuracion | tok/s ponderado | vs Plain | Long. aceptacion | VRAM pico (MiB) | Divergencias |
-|---|---:|---:|---:|---:|---:|
-| Plain target (Q4_K_M) | 51,55 | baseline | — | 16020 | — |
-| ngram-mod | 60,48 | 1,173x | — | — | — |
-| DFlash v1 Q4_K_M oficial | 184,40 | 3,577x | 5,15 | — | — |
-| DFlash2 Q8_0 oficial (incoai) | 194,08 | 3,765x | 5,70 | — | — |
-| DFlash2 Q4_K_M oficial (incoai) | 200,25 | 3,885x | 5,66 | — | — |
-| DFlash2 Q4_0-mix (vocab completo) | 200,51 | 3,889x | 5,71 | 18290 | 0 |
-| DFlash2 Q4_0_D2 (vocab completo) | 199,80 | 3,875x | 5,71 | 18486 | 0 |
-| DFlash2 Q4_0_D2 + d2t-49K Q4_0 | 165,95 | 3,219x | 4,59 | 18782 | 0 |
-| DFlash2 Q4_0_D2 + d2t-65K Q4_0 | 175,39 | 3,402x | 4,87 | 18848 | 0 |
-| DFlash2 Q4_0_D2 + d2t-98K Q4_0 | 186,33 | 3,614x | 5,21 | 19028 | 0 |
-| DFlash2 Q4_0_D2 + d2t-65K Q8_0 | 174,15 | 3,378x | 4,88 | 19056 | 0 |
-
-Desglose por categoria de DFlash2 Q4_0-mix (vocab completo):
-
-| Categoria | tok/s ponderado | vs Plain | Long. aceptacion |
-|---|---:|---:|---:|
-| coding | 173,00 | 3,355x | 4,92 |
-| extraction | 322,01 | 6,253x | 9,28 |
-| humanities | 164,84 | 3,196x | 4,68 |
-| math | 267,64 | 5,189x | 7,64 |
-| reasoning | 208,30 | 4,040x | 5,94 |
-| roleplay | 220,66 | 4,279x | 6,29 |
-| stem | 149,06 | 2,892x | 4,23 |
-| writing | 193,45 | 3,752x | 5,49 |
-
-Muestreo no greedy (T=1.0, top_p=0.95, top_k=64, 16 prompts): Plain 51,57 tok/s; borrador greedy 163,94 tok/s (3,179x, aceptacion 4,67); borrador probabilistico 176,45 tok/s (3,422x, aceptacion 5,03).
+| Metrica | Valor | Contexto |
+|---|---|---|
+| Tasa de decodificacion greedy en arbol (tok/s, 120 prompts) | 205,70 | RTX 4090, panel de 120 prompts (80 IFEval, 20 HumanEval, 20 GSM8K) |
+| Speedup greedy en arbol vs cadena DFlash-2 publica mas rapida | 1,1074x | Mismo panel de 120 prompts |
+| Speedup en panel confirmatorio IFEval-80 | 1,1219x | 80 prompts IFEval |
+| Tasa de decodificacion Zero Entropy T=1.0 en arbol (tok/s) | 192,25 | Mismo panel de 120 prompts |
+| Speedup Zero Entropy T=1.0 en arbol vs objetivo sin drafter | 3,7709x | Objetivo sin drafter: 50,98 tok/s |
+| Speedup Zero Entropy T=1.0 en arbol vs cadena DFlash-2 probabilistica | 1,09x | Cadena probabilistica: 177,14 tok/s |
+| Cadena DFlash-2 publica mas rapida (referencia) | 185,76 tok/s | RTX 4090, mismo panel |
 
 ## Requisitos de hardware
 
-- VRAM pico medida: 18.290 MiB con objetivo Q4_K_M, borrador ganador y KV cache q8_0; el objetivo solo consume 16.020 MiB, por lo que el borrador anade unos 2.270 MiB.
-- GPU recomendada: una unica RTX 4090 (24 GB) es suficiente para el objetivo Q4_K_M mas el borrador; GPUs con menos de 24 GB no caben con esta configuracion.
-- No cabe en GPUs consumer de gama media (16 GB o menos) con el objetivo Q4_K_M y el borrador simultaneamente.
-- Despliegue: llama.cpp upstream (b13171+) con `--spec-type draft-dflash2`; ejemplo con llama-server, `-ngl 99 -ngld 99 -c 32768 -np 1 -fa on --cache-type-k q8_0 --cache-type-v q8_0 --jinja --spec-draft-n-max 15 --spec-draft-p-min 0`.
-- Throughput medido: 200,51 tok/s en greedy (MT-Bench 80) y 176,45 tok/s en muestreo probabilistico sobre una RTX 4090.
-- Latencia: no disponible de forma explicita; se deriva del throughput anterior.
+- VRAM estimada: el par objetivo Q4_K_M + drafter Q4_K_M cabe en una RTX 4090 de 24 GiB a contexto 2048 sin el proyector de vision. El autor no registro el delta incremental aislado de VRAM del drafter.
+- GPU recomendadas: NVIDIA RTX 4090 (unica GPU probada en los benchmarks publicados). No se han publicado resultados en A100, H100 ni otras GPUs.
+- GPU de consumo: si, cabe en RTX 4090 (24 GiB). No se ha verificado en GPUs con menos VRAM.
+- Opciones de despliegue: llama.cpp b13171 (llama-server con `--spec-type draft-dflash2` para cadena lineal; driver `ze_bench` compilado en C++17 para verificacion en arbol). No se mencionan vLLM, TGI ni Ollama.
+- Latencia y throughput: 205,70 tok/s en modo greedy con arbol, 192,25 tok/s en modo T=1.0 con arbol, 185,76 tok/s con cadena DFlash-2 publica, 50,98 tok/s sin drafter (objetivo solo), todos en RTX 4090, batch 1, contexto 2048, hasta 256 tokens, sin proyector de vision.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Parametros | Contexto | tok/s (RTX 4090) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| DFlash2 Q4_0-mix (este) | Borrador DFlash2 | 3,10B | no disponible | 200,51 | apache-2.0 | GGUF en HF |
-| incoai DFlash2 Q4_K_M | Borrador DFlash2 | no disponible | no disponible | 200,25 | apache-2.0 | GGUF en HF |
-| incoai DFlash2 Q8_0 | Borrador DFlash2 | no disponible | no disponible | 194,08 | apache-2.0 | GGUF en HF |
-| Meta DFlash v1 Q4_K_M | Borrador DFlash v1 | no disponible | no disponible | 184,40 | no disponible | GGUF en HF |
-| ngram-mod | Borrador n-grama | — | — | 60,48 | — | integrado en llama.cpp |
+| Modelo | Parametros | Contexto | Rendimiento (RTX 4090) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| oneiron-dev/Muse-Glimmer-30B-DFlash2-GGUF (este) | 3.208.432.896 (drafter) | 2048 en pruebas | 205,70 tok/s greedy en arbol; 192,25 tok/s T=1.0 en arbol | Apache-2.0 | Hugging Face, GGUF |
+| incoai/Muse-Glimmer-30B-DFlash2-GGUF | No disponible | No disponible | 185,76 tok/s en cadena lineal | Apache-2.0 | Hugging Face, GGUF |
+| Muse-Glimmer-30B sin drafter (objetivo solo) | 30B (denso) | No disponible | 50,98 tok/s (T=1.0) | No disponible | Hugging Face, GGUF |
+
+No se dispone de informacion sobre otros drafters comparables para Muse-Glimmer-30B en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un modelo autonomo: requiere el modelo objetivo meta-models/Muse-Glimmer-30B y llama.cpp b13171+ con soporte `muse_glimmer` y `--spec-type draft-dflash2`.
-- Solo soporta ingles; no hay capacidades multilingues declaradas.
-- Las variantes VocaTrim d2t reducen la longitud de aceptacion (4,59-5,21 frente a 5,71) y el throughput, por lo que solo conviene usarlas si el ancho de banda de la cabeza es el cuello de botella.
-- Los benchmarks se midieron en un unico entorno (RTX 4090, q8_0 KV cache, MT-Bench 80); el rendimiento puede variar en otras GPUs, contextos o cargas.
-- Riesgo de alucinacion: no aplica de forma directa al ser un borrador, pero cualquier token propuesto se verifica contra el objetivo; aun asi, el comportamiento del sistema depende del modelo objetivo.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero debe respetarse la licencia del modelo objetivo subyacente.
-- El repositorio ocupa 12,4 GB y contiene varias variantes; seleccionar el archivo adecuado segun el compromiso velocidad/aceptacion.
-- No se dispone de informacion sobre sesgos, datos de entrenamiento ni evaluaciones de seguridad.
+- Solo funciona con meta-models/Muse-Glimmer-30B; no es compatible con otros modelos objetivo.
+- La mejora de 1,11x solo se obtiene compilando `driver/ze_bench.cpp` contra llama.cpp b13171; llama-server estandar usa verificacion en cadena lineal y no aplica el speedup en arbol.
+- La verificacion en arbol de 16 nodos puede alterar decisiones argmax en empates cercanos: se registraron 159 empates cercanos en 30.720 tokens (separacion maxima de 0,3194 nats), con 82 de 120 prompts difiriendo de la cadena nativa. No usar si se requiere identidad bit a bit con decodificacion de un solo token.
+- Solo se probo batch 1, contexto 2048 y un unico usuario en una RTX 4090; no hay datos de batching multi-usuario, contextos largos, entradas de vision ni otras GPUs.
+- El panel de 120 prompts se reutilizo de una auditoria anterior con analisis confirmatorio predeclarado, no es una muestra nueva de prompts no vistos.
+- Idioma: solo ingles.
+- El modo T=1.0 y el modo greedy en arbol no han sido verificados por terceros (metrica `verified: false` en el model-index).
+- Riesgo de alucinacion: no evaluado en la informacion disponible; depende del modelo objetivo Muse-Glimmer-30B.
+- Licencia Apache-2.0 en el drafter; las restricciones de uso comercial del modelo objetivo no se detallan en la informacion proporcionada.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/oneiron-dev/Muse-Glimmer-30B-DFlash2-GGUF
-- Build BF16 oficial de referencia: https://huggingface.co/incoai/Muse-Glimmer-30B-DFlash2-GGUF
-- Modelo objetivo: https://huggingface.co/meta-models/Muse-Glimmer-30B
-- GGUF del objetivo: https://huggingface.co/meta-models/Muse-Glimmer-30B-GGUF
-- Paper, blog o demo adicionales: no disponible
+- Repositorio Hugging Face: https://huggingface.co/oneiron-dev/Muse-Glimmer-30B-DFlash2-GGUF
+- Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-30B
+- Repositorio del drafter original: https://huggingface.co/incoai/Muse-Glimmer-30B-DFlash2-GGUF
+- Metadatos de release: https://huggingface.co/oneiron-dev/Muse-Glimmer-30B-DFlash2-GGUF/resolve/main/oneiron-release.json
+- llama.cpp: https://github.com/ggml-org/llama.cpp (version b13171 citada)
+- Paper referenciado en tags: arxiv:2612.25280 (no verificado en la informacion proporcionada)

@@ -2,112 +2,122 @@
 
 ## Resumen
 
-NoxchAI-Flash-E4B v2.0 es un modelo especializado en traduccion para checheno (ce), derivado de `google/gemma-4-E4B-it`, publicado por el usuario `r0wdrunner` bajo licencia Apache 2.0. La model card declara 4,67B parametros, 42 capas y Per-Layer Embeddings (PLE) especificos de checheno de 48.000 tokens. Se ha destilado a partir de un modelo profesor denso de 60 capas (`Chechen-Gemma4-31B v15.0`) y endurecido con GKD on-policy en dos rondas, GRPO para deteccion de omisiones de palabras, QAT de 1.200 pasos con Group-32 y un borrador especulativo MTP de 4 capas acoplado a la KV cache.
+NoxchAI-Flash-E4B v2.1 (también etiquetado como "Grammar Mastery") es un modelo de traducción especializado en checheno, desarrollado por el usuario r0wdrunner y derivado mediante destilación del modelo base google/gemma-4-E4B-it. Con 4,67B parámetros y 42 capas, incorpora Per-Layer Embeddings (PLE) específicos de checheno con un vocabulario de 48.000 tokens, y ha sido destilado a partir de un "super-teacher" denso de 60 capas y 31B denominado Chechen-Gemma4-31B v15.0.
 
-El modelo cubre traduccion bidireccional entre checheno, ingles, aleman y ruso, con enfasis en direcciones hacia checheno (en→ce, de→ce, ru→ce) y desde checheno. Su propuesta diferencial es el despliegue tanto en GPU (vLLM BF16 con MTP nativo, llama.cpp CUDA) como en VPS de CPU economicas mediante GGUF Q4_0-Exact QAT o Q5_K_M con mmap perezoso de PLE. El repositorio ocupa 61,8 GB e incluye pesos safetensors, GGUF cuantizados y dos radares neuronales de deteccion de omisiones.
+El modelo cubre las seis direcciones de traducción entre checheno (ce) y tres idiomas europeos (en, de, ru), con un pipeline declarado de "translation". Su relevancia actual radica en que aborda un caso históricamente desatendido por los modelos multilingües generalistas: el checheno, lengua de la familia naj-Daguestán con morfología ergativa y declinación compleja. El autor reporta entrenamiento de posajuste específico de gramática (SFT de parámetro completo, CPO y GRPO) más cuantización consciente del entrenamiento (QAT) en 400 pasos, y distribuye pesos en safetensors y GGUF para ejecución tanto en GPU (vLLM) como en CPU (llama.cpp).
 
-Es relevante ahora porque combina un modelo base reciente (familia Gemma 4), tecnicas de cuantizacion consciente del entrenamiento (QAT) con paridad declarada frente a BF16, y decodificacion especulativa integrada, un conjunto poco habitual en modelos especializados en lenguas de bajos recursos como el checheno.
+La licencia es Apache 2.0 y el repositorio ocupa 86,6 GB, lo que indica la presencia de múltiples artefactos (pesos BF16, GGUF, borradores especulativos MTP y radares neuronales) más que un único conjunto de pesos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only derivado de `google/gemma-4-E4B-it`, con Per-Layer Embeddings (PLE) especificos de checheno (48.000 tokens) |
-| Parametros totales | 4,67B (segun la model card) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | No disponible de forma explicita; los ejemplos de despliegue usan `-c 4096` en llama.cpp y `--max-model-len 2048` en vLLM |
-| Tipos de cuantizacion | QAT Q4_0-Exact, Q5_K_M (GGUF); BF16 (safetensors); borrador MTP en Q8_0 |
-| Idiomas soportados | ce (checheno), en, de, ru |
+| Arquitectura | Transformer denso tipo Gemma 4 (42 capas) con Per-Layer Embeddings (PLE) de 48.000 tokens para checheno; decodificación especulativa MTP acoplada a KV (borrador de 4 capas, 2 pasos) |
+| Parametros totales | 4,67B (según model card) |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 2048 tokens en la configuración de ejemplo de vLLM; hasta 4096 en llama-server (`-c 4096`); longitud máxima nativa no disponible |
+| Tipos de cuantizacion | BF16 (GPU), Q5_K_M, Q4_0-Exact, Q8_0 (para el borrador MTP); QAT de 400 pasos con Group-32 |
+| Idiomas soportados | Checheno (ce), inglés (en), alemán (de), ruso (ru) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/gemma-4-E4B-it` y anade 42 capas con PLE de checheno de 48.000 tokens, lo que permite representar el vocabulario checheno sin inflar el resto de la red. La destilacion se realiza desde un profesor denso de 60 capas (`Chechen-Gemma4-31B v15.0`) mediante GKD (Generalized Knowledge Distillation) on-policy en dos rondas. Sobre esa base se aplica GRPO con un radar neuronal de omision de palabras ("Missing-Word Omission Radar") para penalizar traducciones que pierden terminos del original, y un proceso de QAT de 1.200 pasos con Group-32 que busca que las cuantizaciones Q4_0-Exact y Q5_K_M mantengan la calidad del BF16.
+El modelo parte de google/gemma-4-E4B-it y mantiene una arquitectura transformer densa de 42 capas, ampliada con Per-Layer Embeddings (PLE) específicos de checheno con un vocabulario de 48.000 tokens. Según la model card, se destiló directamente desde un modelo denso de 60 capas y 31B (Chechen-Gemma4-31B v15.0) usado como super-teacher. El posajuste se describe como "Complete Chechen Grammar Mastery": SFT de parámetro completo sobre los 4,67B, con replay antiolvido en seis direcciones, minería de errores on-policy con 25.000 auditorías en vivo, CPO sobre pares mínimos gramaticales y dos rondas de GRPO con un verificador en vivo y un detector de omisiones. La model card afirma explícitamente que no hay reglas gramaticales codificadas a mano en tiempo de ejecución.
 
-La innovacion tecnica mas destacable es el borrador especulativo MTP (Multi-Token Prediction) de 4 capas acoplado a la KV cache (`r0wdrunner/noxchai-flash-e4b-v2-mtp`), con verificacion de coincidencia Top-1 declarada de 22,72% a 69,93% en el paso 1 y de 22,0% a 66,72% en el paso 2. El despliegue en CPU aprovecha mmap perezoso de los PLE para mantener el consumo de RAM contenido. El autor advierte explicitamente de no usar `--mlock` en CPU.
+Como innovación técnica, el modelo se acompaña de un borrador especulativo MTP de 4 capas y 2 pasos acoplado a la caché KV (publicado aparte como r0wdrunner/noxchai-flash-e4b-v2-mtp), que en vLLM BF16 sobre una NVIDIA L4 reporta un aumento de velocidad de 1,78× en decodificación de flujo único (de 28,8 a 51,4 tok/s) y 891,6 tok/s con lote de 64. También se incluyen dos "radares" neuronales de omisión de palabras (un clasificador FP16 de 33,27 MB y una sonda de estados ocultos GGML de 6,86 MB) para detección de palabras omitidas en la traducción. La cuantización se realizó con QAT de 400 pasos en grupo de 32, y la model card reporta que Q5_K_M conserva la paridad gramatical del BF16 mientras Q4_0-Exact la degrada.
 
 ## Capacidades
 
-- Traduccion bidireccional checheno ↔ ingles, aleman y ruso, con enfasis en direcciones hacia checheno.
-- Generacion de texto conversacional en los cuatro idiomas declarados.
-- Traduccion de documentos largos y libros completos (la model card reporta pruebas ciegas sobre 10 libros y 600 frases).
-- Razonamiento multi-turno en contexto conversacional (pipeline `conversational`).
-- Compatibilidad con endpoints estilo OpenAI (`endpoints_compatible`) y despliegue en vLLM y llama.cpp.
-- Decodificacion especulativa nativa mediante el borrador MTP acoplado a KV.
-- Radares neuronales auxiliares para detectar omisiones de palabras en la traduccion (AUROC 0,854 y 0,965 segun el radar).
-- No se declaran capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
+- Traducción en seis direcciones entre checheno e inglés, alemán y ruso (en→ce, de→ce, ru→ce, ce→en, ce→de, ce→ru).
+- Generación de texto conversacional en los cuatro idiomas declarados (etiqueta `conversational`).
+- Producción de texto con morfología chechena compleja: la model card reporta entrenamiento sobre 12 sistemas gramaticales del checheno (casos, ergatividad, concordancia, etc.) sin reglas codificadas en tiempo de ejecución.
+- Decodificación especulativa mediante borrador MTP acoplado a KV, soportada en vLLM y en llama.cpp (`--spec-type draft-mtp`).
+- Detección de omisiones de palabras mediante dos radares neuronales incluidos en el repositorio (`radar/`).
+- Compatibilidad con endpoints (etiqueta `endpoints_compatible`) y despliegue en vLLM.
+- Soporte de tool calling / function calling: no disponible.
+- Modo de razonamiento extendido (etiquetas think): no disponible.
+- Capacidades de visión o audio: no disponible.
 
 ## Casos de uso
 
-- Traduccion de documentacion tecnica al checheno: el modelo traduce en→ce, de→ce y ru→ce con chrF++ declarado de 33,74, 32,84 y 39,37 en WMT24++, adecuado para localizacion de manuales y guias.
-- Traduccion de contenido editorial y libros: las pruebas ciegas sobre 10 libros reportan 87,5% de frases sin errores, 87 errores, 5 fugas y 0 bucles en 600 frases, lo que lo hace viable para flujos editoriales con revision humana.
-- Atencion al ciudadano en checheno: el pipeline conversacional y el soporte multilingue permiten construir asistentes que respondan en checheno a consultas en ruso, ingles o aleman.
-- Despliegue en VPS de CPU de bajo coste: con GGUF Q4_0-Exact y mmap perezoso de PLE, el modelo corre a 38,0 tok/s en CPU de 8 hilos con 4,95 GB de RSS, util para servicios de traduccion con trafico moderado sin GPU.
-- Traduccion por lotes en GPU con vLLM: el modo BF16 con MTP nativo alcanza 5.049,3 tok/s en batch de 64, apropiado para pipelines de traduccion masiva de corpus.
-- Deteccion automatica de omisiones en traduccion: los radares incluidos (`standalone_omission_radar.pt` y `noxchai_omission_radar.nxrd`) permiten marcar frases candidatas a revision humana con latencias de 2,39-3,36 ms.
-- Integracion en pipelines de CI/CD de localizacion: la compatibilidad con endpoints estilo OpenAI y llama-server facilita su inclusion en flujos automatizados de traduccion y control de calidad.
+- Traducción automática checheno↔ruso para administraciones y servicios públicos: el modelo cubre ru→ce (37,56 chrF++ en WMT24++) y ce→ru (49,17 chrF++), las dos direcciones con mejor rendimiento reportado, lo que lo hace apto para señalización, formularios y avisos institucionales en la región del Cáucaso Norte.
+- Localización de documentación técnica y productos en checheno: con Q5_K_M en CPU (10,3 tok/s en 8 vCPU y 4,86 GB de RSS) puede desplegarse en un VPS modesto para traducir manuales, fichas de producto o interfaces de software sin GPU.
+- Traducción literaria y editorial con control de calidad asistido: el repositorio incluye radares de omisión de palabras (AUROC 0,965 en la sonda GGML) que permiten marcar segmentos donde el modelo ha omitido léxico, un fallo frecuente en lenguas de bajos recursos; útil en un pipeline de revisión humana de novelas o artículos.
+- Servicio de traducción de alto rendimiento en GPU: con vLLM BF16 más el borrador MTP, el modelo alcanza 891,6 tok/s con lote de 64 y traduce un ensayo de seis párrafos en 3,29 s, adecuado para APIs de traducción con tráfico concurrente.
+- Traducción de contenidos de noticias y redes sociales en tiempo casi real: la latencia de 340,6 ms hasta el primer token y 6,73 s para un texto de seis párrafos en el escenario "Martha-6P" permiten integrarlo en flujos de moderación o publicación multilingüe.
+- Investigación lingüística sobre el checheno: al estar entrenado explícitamente sobre 12 sistemas gramaticales y publicar suites de evaluación abiertas (GRAMMAR_MASTERY_60, INTENT_30, OMIT_30), sirve como banco de pruebas para estudiar morfología ergativa en modelos neuronales.
+- Despliegue en entornos sin GPU (edge, VPS de 8-16 GB): la combinación de Q5_K_M con mmap perezoso de PLE (sin `--mlock`) mantiene el consumo en torno a 4,86 GB de RSS, viable para organismos con infraestructura limitada.
 
 ## Benchmarks y rendimiento
 
-| Suite | Metrica | Resultado declarado |
-|---|---|---|
-| WMT24++ (600 frases, 6 direcciones) | chrF++ medio | 39,64 (hacia ce: 35,32) |
-| WMT24++ en→ce / de→ce / ru→ce | chrF++ | 33,74 / 32,84 / 39,37 |
-| WMT24++ ce→en / ce→de / ce→ru | chrF++ | 43,12 / 39,86 / 48,9 |
-| Blind 10 Books (600 frases) | Frases sin error / errores / fugas / bucles | 87,5% / 87 / 5 / 0 |
-| SMOL-Doc Blind 17 | chrF++ ru→ce / en→ce | 42,12 / 40,36 |
-| INTENT_30 | Aciertos legacy / true-morph | 25 / 26 |
-| OMIT_30 | Aciertos legacy / true-morph | 14 / 19 (17 / 21 con Live Studio v3.3) |
-| Martha-6P (ensayo de 6 parrafos) | Latencia / errores gramaticales | 1,34 s (87,7 ms TTFT), 0 errores, 0 bucles |
-| Radar `standalone_omission_radar.pt` | AUROC / Recall@8%FPR | 0,854 / 0,678 |
-| Radar `noxchai_omission_radar.nxrd` | AUROC / Recall@8%FPR | 0,965 / 0,916 |
+Los datos provienen exclusivamente de la model card del autor; no se han verificado de forma independiente.
 
-Rendimiento de inferencia declarado (RTX PRO 6000 Blackwell Server Edition y CPU de 8 hilos):
-
-| Runtime y cuantizacion | Velocidad decode | Batch / Martha-6P | Aceptacion draft | VmRSS |
+| Suite | Metrica | E4B v2.0 | E4B v2.1 BF16 | E4B v2.1 Q5_K_M CPU |
 |---|---|---|---|---|
-| vLLM BF16 base | 129,1 tok/s | 3.336,2 tok/s (b64) / 3,21 s | — | — |
-| vLLM BF16 + KV-MTP | 245,3 tok/s | 5.049,3 tok/s (b64) / 1,67 s | — | — |
-| llama-server CUDA Q4_0-Exact | 263,4 tok/s | 1,66 s | — | 1.269,4 MB |
-| llama-server CUDA Q4_0-Exact + Q8_0 MTP | 372,2 tok/s | 1,19 s | 34,7% | 1.324,6 MB |
-| llama-server CPU Q4_0-Exact (sin `--mlock`) | 38,0 tok/s | 11,5 s | — | 4.952,1 MB |
-| llama-server CPU Q5_K_M (sin `--mlock`) | 34,7 tok/s | 12,57 s | — | 5.647,3 MB |
+| GRAMMAR_MASTERY_60 (12 pilares) | Aciertos | 42/60 (70,0%) | 52/60 (86,7%) | 54/60 |
+| GRAMMAR_MASTERY_60 | Frases sin error | 48/60 (80,0%) | 58/60 (96,7%) | 58/60 (96,7%) |
+| Suite diagnóstica de 24 pilares | Casos limpios | 15/24 | 23/24 | 24/24 ("Rush Hour exacto") |
+| WMT24++ (600 frases, 6 direcciones) | chrF++ medio | no disponible | 39,09 | 39,56 (WMT72) |
+| WMT24++ en→ce / de→ce / ru→ce | chrF++ | no disponible | 33,19 / 32,27 / 37,56 | no disponible |
+| WMT24++ ce→en / ce→de / ce→ru | chrF++ | no disponible | 42,44 / 39,9 / 49,17 | no disponible |
+| Blind 10 Books (600 frases) | Frases sin error / errores / fugas / bucles | no disponible | 87,83% / 83 / 2 / 0 | no disponible |
+| SMOL-Doc Blind 17 | chrF++ ru→ce / en→ce / ce→en | no disponible | 40,47 / 38,86 / 59,34 | no disponible |
+| INTENT_30 | Aciertos (legacy / true-morph) | no disponible | 23 / 23 | 19 / 20 |
+| OMIT_30 | Aciertos (legacy / true-morph) | no disponible | 11 / 16 | 16 / 20 |
+| Martha-6P (ensayo de 6 párrafos) | Latencia / errores gramaticales | no disponible | 0 errores, 0 bucles | 6,73 s (340,6 ms TTFT) |
 
-No se han publicado resultados de benchmarks comparativos frente a modelos de terceros en la informacion disponible.
+Rendimiento empírico de inferencia reportado por el autor:
+
+| Runtime y cuantización | Velocidad de decodificación | Lote / Martha-6P | VmRSS en Linux | WMT72 chrF++ | Paridad GM60 |
+|---|---|---|---|---|---|
+| GPU vLLM BF16 base (NVIDIA L4) | 28,8 tok/s | 664,4 tok/s (b64) / 5,05 s | no disponible | 39,65 | 58/60 limpio (2 errores) |
+| GPU vLLM BF16 + MTP acoplado a KV (L4) | 51,4 tok/s (1,78×) | 891,6 tok/s (b64) / 3,29 s | no disponible | no disponible | 58/60 limpio (2 errores) |
+| CPU llama-server Q5_K_M (3,527 GB) | 10,3 tok/s (8 vCPU) | 46,26 s | 4855,0 MB | 39,56 | 58/60 limpio (2 errores) |
+| CPU llama-server Q4_0-Exact (2,804 GB) | 14,2 tok/s (8 vCPU) | 35,71 s | 6275,3 MB | 39,64 | 51/60 limpio (11 errores) |
+| CPU llama-server Q4_0-Exact + MTP Q8_0 (n_max=3) | 15,6 tok/s (8 vCPU) | 33,64 s | 5115,7 MB | no disponible | 51/60 limpio (11 errores) |
+
+Radares de omisión incluidos:
+
+| Radar | Tamaño | AUROC de validación | Recall@8%FPR | Latencia GPU / CPU |
+|---|---|---|---|---|
+| `standalone_omission_radar.pt` (FP16) | 33,27 MB | 0,854 | 0,678 | 3,36 ms / 2,39 ms |
+| `noxchai_omission_radar.nxrd` (sonda GGML FP16) | 6,86 MB | 0,965 | 0,916 | no disponible |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; los pesos GGUF Q4_0-Exact ocupan 2,812 GB y Q5_K_M 3,527 GB, a los que se suman buffers de KV cache y overhead del runtime.
-- GPU recomendadas: la model card cita NVIDIA RTX PRO 6000 Blackwell Server Edition para las mediciones de vLLM y CUDA. No se detallan requisitos para A100, H100 ni RTX 4090.
-- Compatibilidad con consumer GPU: no confirmada en la informacion disponible; por tamano de pesos cuantizados (2,8-3,5 GB) es plausible en GPUs de 8 GB o mas, pero el autor no lo declara.
-- Despliegue: vLLM (BF16 con MTP nativo), llama.cpp/llama-server (b13523+ para MTP, CUDA y CPU), GGUF Q4_0-Exact y Q5_K_M.
-- Latencia y throughput declarados: 38,0 tok/s en CPU de 8 hilos con Q4_0-Exact y 4,95 GB de RSS; 263,4 tok/s en CUDA sin MTP y 372,2 tok/s con MTP Q8_0; 245,3 tok/s en vLLM BF16 con MTP.
-- Nota operativa del autor: en CPU, omitir `-md` es mas rapido y nunca pasar `--mlock`; no anteponer `<bos>` manualmente en `/completion`.
+- VRAM para inferencia en GPU: no se publica una cifra explícita. Con 4,67B parámetros en BF16 el peso ronda los 9,3 GB, más caché KV para contexto de 2048-4096 tokens; el autor no confirma estos números.
+- GPU recomendadas: la única GPU con mediciones reportadas es la NVIDIA L4 (28,8 tok/s en BF16; 51,4 tok/s con el borrador MTP). No hay datos para A100, H100 ni RTX 4090.
+- GPU de consumo: no disponible (no se reportan pruebas en RTX 3090, 4090 u otras).
+- CPU: Q5_K_M (3,53 GB en disco) funciona en 8 vCPU con 4,86 GB de VmRSS; Q4_0-Exact (2,80 GB) con 6,28 GB de VmRSS. La model card indica que cabe en VPS de 8-16 GB.
+- Despliegue en GPU: vLLM BF16 con `--enable-prefix-caching` y configuración especulativa MTP (`num_speculative_tokens: 3`), usando el borrador r0wdrunner/noxchai-flash-e4b-v2-mtp.
+- Despliegue en CPU: llama-server con `-ngl 0 -c 4096 -np 1 -kvu --cache-reuse 256`. La model card advierte explícitamente de no usar `--mlock` (para mantener el mmap perezoso de PLE) y de no anteponer `<bos>` manualmente al llamar a `/completion`.
+- Latencia y throughput: 340,6 ms hasta el primer token y 6,73 s para un ensayo de seis párrafos en CPU Q5_K_M; 3,29 s en GPU L4 con MTP y lote 64. En flujo único en CPU, 10,3 tok/s (Q5_K_M) y 14,2-15,6 tok/s (Q4_0-Exact, con y sin MTP).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia |
-|---|---|---|---|---|
-| NoxchAI-Flash-E4B v2.0 | 4,67B | no disponible (ejemplos con 2.048-4.096) | Traduccion checheno (ce/en/de/ru) | Apache 2.0 |
-| google/gemma-4-E4B-it | no disponible | no disponible | Modelo base generalista multilingue | Gemma (terminos propios) |
-| Chechen-Gemma4-31B v15.0 | 31B (denso, 60 capas) | no disponible | Profesor de traduccion chechena | no disponible |
+No se dispone de datos de modelos comparables publicados en la información proporcionada. El modelo base google/gemma-4-E4B-it es el único punto de referencia directo, pero no se han incluido sus métricas en la model card para traducir al checheno. Tampoco hay datos sobre otros sistemas de traducción checheno (por ejemplo, NLLB o modelos específicos de lenguas del Cáucaso) que permitan una comparación cuantitativa.
 
-No se dispone de datos comparativos de rendimiento frente a alternativas de terceros en la informacion proporcionada. La comparativa se limita al modelo base y al profesor citados por el autor.
+| Modelo | Parametros | Contexto | Rendimiento en checheno | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| r0wdrunner/noxchai-flash-e4b-v2 | 4,67B | 2048-4096 (config.) | WMT24++ chrF++ medio 39,09 (6 dir.) | Apache 2.0 | Hugging Face (safetensors, GGUF) |
+| google/gemma-4-E4B-it (base) | no disponible | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas de traducción checheno | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo especializado en traduccion chechena: no se declaran capacidades de vision, audio, tool calling ni agentes, por lo que no es adecuado como modelo generalista.
-- El recuento de parametros (4,67B) procede de la model card y no esta verificado; el tamano del repositorio (61,8 GB) incluye multiples formatos y cuantizaciones.
-- La longitud de contexto no se declara de forma explicita; los ejemplos de despliegue usan 2.048 tokens en vLLM y 4.096 en llama.cpp, valores que pueden no reflejar el maximo real.
-- Riesgo de alucinacion y omisiones en traduccion: el propio autor incluye radares neuronales porque detecta omisiones de palabras, lo que indica que el problema existe y requiere control de calidad.
-- En CPU, el uso de `--mlock` degrada el rendimiento y aumenta el consumo de RAM; el despliegue en CPU debe seguir las flags recomendadas.
-- Los resultados de benchmarks son declarados por el autor y no se han contrastado con evaluaciones independientes.
-- La licencia Apache 2.0 se declara como linaje completo desde `google/gemma-4-E4B-it` y `google/gemma-4-31B-it`; conviene verificar los terminos del modelo base original antes de uso comercial.
-- El modelo tiene 0 descargas y 0 likes en el momento de la consulta, sin validacion de la comunidad.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible. Al ser un modelo destilado de un super-teacher propio y entrenado con datos generados por ese mismo modelo (back-translation nativa), puede heredar los sesgos y errores sistemáticos del teacher.
+- Riesgo de alucinación: la model card reporta 83 errores en 600 frases de la suite Blind 10 Books y 2 fugas de contenido; el riesgo de omisión de palabras es real, de ahí la inclusión de radares específicos, pero no se cuantifica la tasa de alucinación semántica.
+- Limitaciones de contexto e idioma: el modelo solo cubre checheno, inglés, alemán y ruso; no se declara soporte para otras lenguas. La longitud de contexto recomendada es de 2048 tokens en vLLM y 4096 en llama-server; no se especifica la ventana nativa máxima.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo deriva de google/gemma-4-E4B-it, cuyos términos de uso originales no se detallan en la información proporcionada; conviene verificar la compatibilidad de licencias antes de un despliegue comercial.
+- Caveat de cuantización: Q4_0-Exact degrada la precisión gramatical (51/60 limpio frente a 58/60 en BF16 y Q5_K_M, con 11 errores frente a 2); la model card recomienda Q5_K_M para producción en CPU.
+- Caveat de despliegue en CPU: no usar `--mlock` (el mmap perezoso de PLE es necesario para mantener el consumo de RAM bajo) y no anteponer `<bos>` manualmente en `/completion`.
+- Los benchmarks son autoinformados por el autor y no se han verificado de forma independiente; las suites son propias (GRAMMAR_MASTERY_60, INTENT_30, OMIT_30, Martha-6P) salvo WMT24++ y SMOL-Doc.
+- El tamaño del repositorio (86,6 GB) incluye múltiples artefactos; no debe interpretarse como el tamaño de un único conjunto de pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/r0wdrunner/noxchai-flash-e4b-v2
-- Borrador MTP: https://huggingface.co/r0wdrunner/noxchai-flash-e4b-v2-mtp
+- Modelo en Hugging Face: https://huggingface.co/r0wdrunner/noxchai-flash-e4b-v2
+- Borrador especulativo MTP: https://huggingface.co/r0wdrunner/noxchai-flash-e4b-v2-mtp
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
+- Paper, blog, repositorio de código o demo: no disponible

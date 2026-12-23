@@ -1,0 +1,99 @@
+{
+  "schema": 2,
+  "id": "twobe3/whisper-large-v3-czech-cz-max",
+  "slug": "twobe3-whisper-large-v3-czech-cz-max",
+  "author": "twobe3",
+  "url": "https://huggingface.co/twobe3/whisper-large-v3-czech-cz-max",
+  "created_at": "2026-12-23T16:15:04.000Z",
+  "updated_at": "2026-12-23T16:22:14.000Z",
+  "license": "whisper-cz-max-1.0",
+  "license_family": "unknown",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers",
+  "languages": [
+    "cs"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "whisper",
+    "automatic-speech-recognition",
+    "audio",
+    "speech",
+    "czech",
+    "czech-asr",
+    "cz",
+    "fine-tuned",
+    "cs",
+    "dataset:ufal/parczech4speech-segmented",
+    "dataset:google/fleurs",
+    "dataset:espnet/yodas-granary",
+    "dataset:facebook/voxpopuli",
+    "arxiv:2212.04356",
+    "base_model:openai/whisper-large-v3",
+    "base_model:finetune:openai/whisper-large-v3",
+    "license:other",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1543490560,
+  "parameters_human": "1.54B",
+  "storage_bytes": 6174112552,
+  "storage_human": "6.2 GB",
+  "context_length": null,
+  "base_model": "openai/whisper-large-v3",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Czech speech recognition",
+      "dataset": "Czech ASR · 5 sources · selection panel (4,229 clips)",
+      "metric": "WER (%)",
+      "value": 6.04352
+    },
+    {
+      "task": "Czech speech recognition",
+      "dataset": "Czech ASR · 5 sources · selection panel (4,229 clips)",
+      "metric": "WER with numeric equivalences (%)",
+      "value": 5.92936
+    },
+    {
+      "task": "Czech speech recognition",
+      "dataset": "Czech ASR · 5 sources · selection panel (4,229 clips)",
+      "metric": "CER (%)",
+      "value": 2.12842
+    },
+    {
+      "task": "Czech speech recognition",
+      "dataset": "Czech ASR · mostly parliamentary speech (4,326 clips)",
+      "metric": "WER (%)",
+      "value": 3.65516
+    },
+    {
+      "task": "Czech speech recognition",
+      "dataset": "Czech ASR · mostly parliamentary speech (4,326 clips)",
+      "metric": "WER with numeric equivalences (%)",
+      "value": 3.63136
+    },
+    {
+      "task": "Czech speech recognition",
+      "dataset": "Czech ASR · mostly parliamentary speech (4,326 clips)",
+      "metric": "CER (%)",
+      "value": 1.29253
+    }
+  ],
+  "sources": []
+}

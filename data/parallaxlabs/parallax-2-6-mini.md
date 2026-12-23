@@ -2,85 +2,88 @@
 
 ## Resumen
 
-Parallax 2.6 Mini es un modelo de lenguaje de 4.205.751.296 parámetros (aproximadamente 4,2 mil millones) desarrollado por Parallax Labs, distribuido bajo licencia Apache 2.0. Se trata de un ajuste fino (fine-tuning) de Parallax 2.5 Mini, que a su vez deriva de Qwen3.5-4B, orientado a mejorar la calidad conversacional, el razonamiento, el seguimiento de instrucciones y la consistencia de la identidad del modelo respecto a su predecesor.
+Parallax 2.6 Mini es un modelo multimodal de 4.205 millones de parametros desarrollado por Parallax Labs, construido sobre Qwen/Qwen3.5-4B. La model card lo describe como una evolucion de Parallax 2.5 Mini con post-entrenamiento adicional centrado en calidad conversacional, razonamiento, seguimiento de instrucciones e identidad del modelo. Emplea la arquitectura hibrida de Qwen3.5, que combina capas Gated DeltaNet con capas de atencion completa, lo que busca reducir costes de atencion manteniendo capacidad de contexto.
 
-El modelo emplea la arquitectura híbrida de Qwen3.5, que combina capas Gated DeltaNet (un mecanismo de atención lineal recurrente) con capas de atención completa tradicional. Esta combinación busca reducir el coste computacional de la atención en contextos largos manteniendo la calidad de un transformer estándar, lo que lo hace adecuado para inferencia local en dispositivos de escritorio y móviles.
-
-Su relevancia actual radica en que ofrece un modelo compacto, con licencia permisiva y cuantizaciones GGUF desde Q2_K hasta BF16, pensado para despliegue on-device. El autor reporta velocidades superiores a 170 tokens por segundo en cuantización Q3_K_M sobre una RTX 5070, lo que lo posiciona como candidato para aplicaciones locales con requisitos moderados de hardware.
+El modelo esta orientado a inferencia local eficiente en escritorio y dispositivos moviles, con cuantizaciones GGUF desde Q2_K hasta BF16. Se distribuye bajo licencia Apache 2.0 y admite entrada de texto e imagen (pipeline image-text-to-text). Su relevancia actual reside en ofrecer un modelo de ~4B con capacidades de razonamiento, codigo y vision, ejecutable en GPUs de consumo con velocidades superiores a 170 tokens por segundo en cuantizacion Q3_K_M segun el autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer híbrido: Gated DeltaNet (atención lineal) + atención completa (hereda de Qwen3.5) |
-| Parametros totales | 4.205.751.296 (~4,2 B) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q2_K a BF16 (incluye Q3_K_M) |
-| Idiomas soportados | No disponible |
+| Arquitectura | Hibrida: Gated DeltaNet + atencion completa (heredada de Qwen3.5) |
+| Parametros totales | 4.205.751.296 (aprox. 4,2B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF desde Q2_K hasta BF16 |
+| Idiomas soportados | Ingles (etiqueta `language: en`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors, GGUF |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer híbrido basado en Qwen3.5-4B, que intercala capas Gated DeltaNet con capas de atención completa. Gated DeltaNet es una variante de atención lineal con compuertas que reduce la complejidad cuadrática de la atención estándar, permitiendo contextos más largos con menor coste de memoria y cómputo. No se dispone de información sobre el número de capas, dimensiones ocultas ni la longitud de contexto nativa, ya que la model card no los detalla.
+Parallax 2.6 Mini parte de Qwen/Qwen3.5-4B, cuya arquitectura combina Gated DeltaNet con atencion completa. Este diseno hibrido sustituye parte de las capas de atencion clasica por mecanismos de estado recurrente lineales, reduciendo el coste computacional y de memoria en secuencias largas. El modelo mantiene la cabeza multimodal para tareas image-text-to-text.
 
-El entrenamiento se realizó mediante LoRA en precisión de 16 bits con rango r=32 y alpha=64 sobre el modelo base Parallax 2.5 Mini. El proceso de ajuste supervisado (SFT) constó de dos pasadas: la primera con 15.000 ejemplos curados durante 1 época, y la segunda con 300 ejemplos personalizados de identidad y 400 ejemplos de replay durante 2 épocas, sumando un total de 15.700 ejemplos. No se menciona el uso de RLHF, DPO ni otras técnicas de alineación por preferencias. Tampoco se especifica la composición detallada del dataset ni el número de tokens de entrenamiento.
+El entrenamiento se realizo mediante LoRA en 16 bits con rango r=32 y alpha=64 sobre Parallax 2.5 Mini (a su vez derivado de Qwen3.5-4B). El proceso consta de dos pasadas de SFT: una primera pasada con 15.000 ejemplos curados durante 1 epoca y una segunda con 300 ejemplos personalizados de identidad y 400 ejemplos de replay durante 2 epocas, sumando un total de 15.700 ejemplos. No se menciona el uso de RLHF, DPO ni datos de entrenamiento adicionales fuera de las pasadas de SFT descritas. El autor indica que las comparativas cuantitativas frente a modelos Parallax anteriores estan pendientes de publicacion.
 
 ## Capacidades
 
-- Generación de texto conversacional con foco en naturalidad y expresividad.
-- Razonamiento e instrucciones: el ajuste se orientó a mejorar el seguimiento de instrucciones y el razonamiento.
-- Matemáticas y código: se añadió entrenamiento adicional en ambas áreas, aunque no se reportan benchmarks.
-- Consistencia de identidad del modelo: se entrenaron 300 ejemplos específicos para reforzar que el modelo se identifique como Parallax 2.6 Mini.
-- Inferencia eficiente on-device: arquitectura híbrida y cuantizaciones GGUF pensadas para escritorio y móvil.
-- Compatibilidad con endpoints: la etiqueta `endpoints_compatible` sugiere integración con APIs de estilo OpenAI.
-- Modo conversacional: etiqueta `conversational` en el Hub.
-- No se menciona soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento extendido (etiquetas think) en la información disponible.
+- Generacion de texto y conversacion multi-turno con enfasis en calidad conversacional.
+- Razonamiento e instrucciones complejas, reforzados mediante post-entrenamiento adicional.
+- Generacion de codigo y resolucion de problemas matematicos, segun las pasadas de SFT descritas.
+- Capacidades de vision: el pipeline declarado es image-text-to-text, con etiqueta `vision`.
+- Consistencia de identidad del modelo mejorada respecto a 2.5 Mini.
+- Inferencia local eficiente en escritorio y moviles mediante cuantizaciones GGUF.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento explicito: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede gestionar diálogos multi-turno en aplicaciones de escritorio o móvil gracias a su tamaño de 4,2 B y a las cuantizaciones GGUF de bajo bit, que permiten ejecutarlo en hardware de consumo sin conexión a la nube.
-- Chatbot de atención al cliente on-premise: por su licencia Apache 2.0 y su foco en calidad conversacional, es adecuado para despliegues privados donde no se quieren enviar datos a terceros; la longitud de contexto debe verificarse antes de usarlo con historiales largos.
-- Generación de código asistida en IDE local: el entrenamiento adicional en código permite autocompletado y explicación de fragmentos dentro de entornos con GPU modesta, aprovechando la velocidad reportada de más de 170 tokens/s en Q3_K_M.
-- Prototipado rápido de aplicaciones LLM: la disponibilidad de formatos safetensors y GGUF, junto con la compatibilidad con endpoints, facilita integrarlo en pipelines de desarrollo con vLLM, llama.cpp u Ollama.
-- Educación y tutoría matemática: el refuerzo en matemáticas lo hace utilizable para explicar problemas paso a paso en aplicaciones educativas locales, siempre con supervisión humana por el riesgo de alucinación.
-- Experimentación en investigación sobre arquitecturas híbridas: al combinar Gated DeltaNet con atención completa, sirve como base para estudiar el comportamiento de modelos lineales híbridos en tareas de razonamiento y conversación.
-- Despliegue en dispositivos móviles: las cuantizaciones Q2_K y Q3_K_M permiten inferencia en smartphones o equipos con poca VRAM, útil para asistentes personales offline.
+- Asistente conversacional local en escritorio: con 4,2B de parametros y cuantizaciones GGUF hasta Q2_K, el modelo puede ejecutarse en portatiles con GPU de consumo o incluso en CPU, gestionando conversaciones multi-turno sin depender de la nube.
+- Analisis de imagenes con descripcion textual: al ser un modelo image-text-to-text, puede recibir capturas, diagramas o fotos y producir descripciones, resumenes o respuestas basadas en el contenido visual.
+- Asistencia de programacion en IDE local: sus capacidades de codigo entrenadas en SFT permiten autocompletado, explicacion de fragmentos y generacion de funciones dentro de herramientas offline.
+- Tutoria matematica y resolucion guiada de problemas: el refuerzo especifico en matematicas lo hace adecuado para explicar pasos intermedios en entornos educativos con baja latencia.
+- Prototipado de aplicaciones multimodales en movil: la eficiencia de la arquitectura Gated DeltaNet y las cuantizaciones ligeras permiten integrar el modelo en apps Android o iOS para tareas de vision y texto.
+- Evaluacion de agentes conversacionales en investigacion: su licencia Apache 2.0 y su tamano manejable permiten hacer fine-tuning adicional y experimentos de alineacion sin restricciones comerciales.
+- Generacion aumentada por recuperacion (RAG) local: puede integrarse en pipelines con bases de conocimiento privadas, generando respuestas a partir de fragmentos recuperados en un entorno sin conexion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica explícitamente que las comparativas cuantitativas frente a modelos Parallax anteriores están pendientes de publicación. El único dato de rendimiento disponible es la velocidad de generación superior a 170 tokens por segundo en cuantización Q3_K_M sobre una RTX 5070.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de rendimiento ofrecido por el autor es una velocidad de generacion superior a 170 tokens por segundo en Q3_K_M sobre una RTX 5070. No se aportan cifras de MMLU, HumanEval, GSM8K ni comparativas cuantitativas con modelos similares.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: en BF16, aproximadamente 8,4 GB solo para pesos (4,2 B × 2 bytes), más overhead de contexto y KV cache; en Q3_K_M, alrededor de 2 GB de pesos; en Q2_K, en torno a 1,5 GB.
-- GPU recomendadas: la RTX 5070 se cita como referencia de rendimiento (>170 tokens/s en Q3_K_M). Por tamaño, cabría esperar buen rendimiento en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4090, A100, H100 y L40S, aunque no se han publicado mediciones para estas tarjetas.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q2_K a Q5_K_M en GPUs con 4-8 GB de VRAM; en BF16 requiere al menos 10-12 GB para contexto moderado.
-- Opciones de despliegue: llama.cpp, Ollama, vLLM y TGI (los dos últimos con safetensors); la etiqueta `endpoints_compatible` sugiere compatibilidad con servidores de API de estilo OpenAI.
-- Latencia y throughput estimados: más de 170 tokens/s en Q3_K_M sobre RTX 5070 según el autor; no hay datos de latencia de primer token ni de otras cuantizaciones o GPUs.
+- VRAM estimada para inferencia: no disponible de forma explicita. Como referencia orientativa para un modelo de 4,2B, las cuantizaciones GGUF Q2_K a Q4_K_M suelen ocupar entre 2 y 3 GB, Q5_K_M y Q6_K entre 3 y 4 GB, Q8_0 alrededor de 4,5 GB y BF16 en torno a 8,5 GB; estos valores son estimaciones basadas en el tamano de parametros, no datos publicados por el autor.
+- GPU recomendadas: el autor reporta mas de 170 tokens/s en Q3_K_M con una RTX 5070.
+- Cabe en GPU de consumo: si, previsiblemente en tarjetas con 6-8 GB o mas de VRAM para cuantizaciones bajas y medias; no confirmado por el autor.
+- Opciones de despliegue: llama.cpp y Ollama por la disponibilidad de GGUF; vLLM y TGI para safetensors, aunque no se documenta compatibilidad explicita. La etiqueta `endpoints_compatible` sugiere uso con endpoints compatibles con la API de OpenAI.
+- Latencia y throughput: mas de 170 tokens/s en Q3_K_M sobre RTX 5070 (dato del autor). No hay mediciones para otras cuantizaciones ni hardware.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Modalidad | Licencia | Notas |
 |---|---|---|---|---|---|
-| Parallax 2.6 Mini | ~4,2 B | No disponible | Apache 2.0 | Hugging Face (safetensors, GGUF) | Híbrido Gated DeltaNet + atención completa; fine-tune de Qwen3.5-4B |
-| Qwen3.5-4B | ~4 B | No disponible | No disponible en esta ficha | No disponible en esta ficha | Modelo base del que deriva Parallax 2.6 Mini |
-| Parallax 2.5 Mini | ~4,2 B (presumible) | No disponible | Apache 2.0 (presumible) | No disponible en esta ficha | Predecesor directo; 2.6 Mini añade SFT adicional |
+| Parallax 2.6 Mini | 4,2B | no disponible | Texto + imagen | Apache 2.0 | Hibrido Gated DeltaNet + atencion completa; SFT sobre Qwen3.5-4B |
+| Qwen/Qwen3.5-4B | 4B (aprox.) | no disponible | Texto + imagen | no disponible en la informacion | Modelo base directo de Parallax 2.6 Mini |
+| Parallax 2.5 Mini | no disponible | no disponible | Texto + imagen | no disponible en la informacion | Version anterior; base del entrenamiento LoRA de 2.6 Mini |
 
-No se dispone de datos suficientes para comparar rendimiento numérico con alternativas de la misma categoría (por ejemplo, Llama 3.2 3B, Gemma 2 2B o Phi-3.5 Mini), ya que no se han publicado benchmarks del modelo.
+No se dispone de datos de benchmarks ni de contexto para establecer una comparativa cuantitativa fiable con otras alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la model card; al derivar de Qwen3.5-4B y entrenarse con 15.700 ejemplos, es probable que herede sesgos del modelo base y del dataset, pero no hay análisis publicado.
-- Riesgo de alucinación: no se reportan evaluaciones de fidelidad; como todo LLM de 4 B, puede generar contenido plausible pero incorrecto, especialmente en matemáticas y código.
-- Limitaciones de contexto e idioma: la longitud de contexto no está especificada y los idiomas soportados figuran como "no disponibles"; no se debe asumir multilingüismo sin verificación.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base Qwen3.5-4B si impone condiciones adicionales.
-- Caveats para producción: el modelo tiene 0 descargas y 1 like en el Hub en el momento de la consulta, lo que indica una validación comunitaria muy limitada; no hay benchmarks publicados, ni ficha de contexto, ni evaluación de seguridad. Se recomienda evaluar exhaustivamente antes de desplegarlo en entornos productivos.
-- Entrenamiento con dataset pequeño (15.700 ejemplos) y LoRA de rango 32: el ajuste puede ser superficial y no corregir limitaciones estructurales del modelo base.
-- El modelo está orientado a conversación; su rendimiento en tareas de razonamiento complejo o agentes no está verificado.
+- El modelo esta etiquetado unicamente para ingles (`language: en`); el rendimiento en castellano u otros idiomas no esta documentado.
+- La longitud de contexto no se especifica en la model card, lo que impide planificar tareas que dependan de ventanas largas.
+- Al ser un modelo de 4,2B, la tasa de alucinacion en tareas factuales puede ser significativa; conviene validar salidas en produccion.
+- No se han publicado evaluaciones de sesgos ni de seguridad.
+- El post-entrenamiento se basa en un conjunto de 15.700 ejemplos, relativamente pequeno; el ajuste fino de identidad puede introducir deriva respecto al modelo base en tareas fuera del dominio entrenado.
+- Aunque la licencia es Apache 2.0, el modelo base Qwen3.5-4B puede tener sus propios terminos que conviene revisar antes de uso comercial.
+- El autor indica que las comparativas cuantitativas con modelos anteriores estan pendientes, por lo que las mejoras declaradas no estan verificadas externamente.
+- El rendimiento de 170 tokens/s solo esta reportado en Q3_K_M sobre RTX 5070; otras cuantizaciones y GPUs pueden comportarse de forma distinta.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/parallaxlabs/parallax-2.6-mini
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

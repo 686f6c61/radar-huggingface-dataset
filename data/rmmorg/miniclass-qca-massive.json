@@ -5,9 +5,9 @@
   "author": "rmmorg",
   "url": "https://huggingface.co/rmmorg/MiniClass-QCA-Massive",
   "created_at": "2026-12-06T09:06:53.000Z",
-  "updated_at": "2026-12-06T09:51:27.000Z",
-  "license": "apache-2.0",
-  "license_family": "oss",
+  "updated_at": "2026-12-21T07:31:06.000Z",
+  "license": "mitnc-1.0",
+  "license_family": "unknown",
   "pipeline_tag": "token-classification",
   "library": null,
   "languages": [
@@ -23,11 +23,11 @@
     "en",
     "dataset:AmazonScience/massive",
     "dataset:mteb/massive_intent",
-    "license:apache-2.0",
+    "license:other",
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 6,
+  "downloads_30d": 35,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -45,5 +45,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Cross-Chain Data Availability - Cross-Chain Future: Bridges ...",
+      "url": "https://chainscorelabs.com/blog/cross-chain-future-bridges-and-interoperability/cross-chain-data-availability",
+      "snippet": "The Hidden Cost of Ignoring Data Availability in Cross-Chain Design Bridges that treat DA as an afterthought incur massive technical …Read more"
+    }
+  ]
 }

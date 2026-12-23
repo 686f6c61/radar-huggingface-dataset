@@ -2,98 +2,103 @@
 
 ## Resumen
 
-Zen7-Cyber-35B-A3B (también referido como `zen7-cyber`) es un adaptador LoRA de rango 16 entrenado sobre el modelo base Qwen4-35B-A3B, orientado a ciberseguridad defensiva, auditoría de código (AppSec) y veredictos de política para el sistema `hanzo-mcp`. Lo desarrollan Hanzo AI junto con Zoo Labs Foundation (501(c)(3)) y se publica bajo licencia Apache-2.0 en el repositorio `zenlm/zen7-cyber-35b-a3b-loop-lora`.
+Zen7-Cyber-35B-A3B Looped LoRA (`zenlm/zen7-cyber-35b-a3b-loop-lora`) es un adaptador LoRA de rango 16 orientado a seguridad defensiva (AppSec), auditoría de código y emisión de veredictos de política, desarrollado por Hanzo AI y Zoo Labs Foundation (501(c)(3)). Se construye sobre el checkpoint base cuantizado en 3 bits `zenlm/zen7-35b-a3b-mlx-3bit`, que a su vez deriva de `Qwen/Qwen4-35B-A3B`, un modelo MoE con 40 capas físicas, 256 expertos enrutados y atención híbrida Gated DeltaNet más atención completa.
 
-El adaptador no modifica los pesos completos del modelo base: añade 5,014 millones de parámetros entrenables (aproximadamente el 0,009 % del total) sobre las proyecciones de atención y el experto compartido del MLP, dejando congelados los expertos MoE dispersos y el módulo Gated DeltaNet. Se combina con un adaptador de profundidad recurrente ("Looped-Qwen4", `L12..27`, `T=3`, 72 capas virtuales) que incrementa la profundidad efectiva del modelo sin aumentar los parámetros físicos.
+Su rasgo más distintivo es que combina el LoRA con un adaptador recurrente que aplica "looping" sobre las capas físicas L12–27 con `T=3` pasadas, lo que da lugar a 72 capas virtuales (12 + 3×16 + 12). El adaptador LoRA añade apenas 5,014 millones de parámetros entrenables (0,009 % del total) sobre el modelo base, congelando los expertos MoE dispersos y las capas Gated DeltaNet.
 
-Su relevancia radica en que demuestra un flujo completo de ajuste fino eficiente en Apple Silicon con MLX: entrenamiento de 180 iteraciones, reducción de la pérdida de validación de 3,364 a 0,816 nats y ejecución en un M1 Max con 24,7 GB de RAM unificada a 16-17 tokens/s. Es un caso práctico de especialización vertical de un MoE grande mediante LoRA de bajo rango y profundidad recurrente.
+El modelo está pensado para ejecutarse en Apple Silicon mediante MLX (los receipts de entrenamiento se registraron en un M1 Max) y su relevancia actual reside en ser un ejemplo de adaptación paramétricamente eficiente para dominios de seguridad sobre un MoE grande, con un consumo de memoria de ~24,7 GB de RAM unificada en inferencia con `T=3`.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre Qwen4-35B-A3B (`qwen4_moe`: 40 capas físicas, 256 expertos MoE enrutados, atención híbrida Gated DeltaNet lineal + atención completa, PLE) con profundidad recurrente Looped-Qwen4 `L12..27` (`T=3`, 72 capas virtuales) |
-| Parametros totales | 5.014M parámetros entrenables en el adaptador (0,009 % del modelo base); tamaño del adaptador 20.076.542 bytes |
-| Parametros activos | No disponible (el modelo base es MoE; la model card menciona 7,5B parámetros efectivos en formato ternario 1,58-bit AbsMean) |
-| Longitud de contexto | No disponible (durante el entrenamiento se usó `max_seq_length=384`) |
-| Tipos de cuantizacion | No disponible en la ficha; el quickstart usa pesos de 3 bits (`Qwen4-35B-A3B-3bit-text`) y se menciona formato ternario 1,58-bit AbsMean |
+| Arquitectura | MoE (`qwen4_moe`) con atención híbrida Gated DeltaNet lineal + atención completa, 40 capas físicas, 256 expertos enrutados, PLE; adaptador LoRA + loop recurrente sobre L12–27 |
+| Parámetros totales | 35B en el modelo base (7,5B efectivos según la model card, base ternaria AbsMean de 1,58 bits); adaptador LoRA: 5,014M parámetros entrenables (0,009 %) |
+| Parámetros activos | 3B (denominación A3B del modelo base) |
+| Longitud de contexto | No disponible en la información proporcionada (la API alojada del autor anuncia 1M de contexto, pero no se especifica para este adaptador) |
+| Tipos de cuantización | Base MLX de 3 bits (checkpoint padre); el adaptador está estrictamente ligado a esa cuantización y bloquea la carga sobre bases ternarias o de otra cuantización salvo `--allow-parent-mismatch` |
 | Idiomas soportados | No disponible |
-| Licencia | Apache-2.0 (metadatos del adaptador de bucle `loop_adapter_mlx.json` bajo MIT) |
-| Formato de pesos | `adapters.safetensors` (MLX LoRA), `adapter_config.json`, `loop_adapter_mlx.json` |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `adapters.safetensors` (20.076.542 bytes, SHA-256 `4eb91448f22497439f4a0be50b5f45223b938421cd908a13b95bdc0e9f65f990`) + adaptador recurrente Looped-Qwen4 (24.515.568 bytes); librería MLX |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre Qwen4-35B-A3B, un modelo MoE con 40 capas físicas y 256 expertos enrutados que combina atención lineal Gated DeltaNet con atención completa y capas PLE (probablemente "parallel low-rank experts" o similar; la model card no lo desarrolla). El LoRA tiene rango 16, escala 16,0 y 24 capas objetivo, y afecta a `self_attn.{q,k,v,o}_proj` y a `mlp.shared_expert.{gate,up,down}_proj`; los expertos MoE dispersos y el módulo GDN permanecen congelados. Sobre esta base se superpone el adaptador Looped-Qwen4 (`core_start=12`, `core_end=28`, `num_passes=3`, `mixer_layers=[15,19,23,27]`, Open-Channel v4 con `delta_rms_match=true`), que reutiliza el bloque central tres veces para obtener 72 capas virtuales.
+El modelo base `Qwen/Qwen4-35B-A3B` (commit `c93e56b88723044caa5fb44d752795e41f7a0cc8`) es un transformer MoE con 40 capas físicas, 256 expertos enrutados y un híbrido de atención lineal Gated DeltaNet con atención completa, además de PLE. Sobre él se aplica un adaptador LoRA (`rank=16`, `scale=16.0`, `num_layers=24`) que ataca `self_attn.{q,k,v,o}_proj` y `mlp.shared_expert.{gate,up,down}_proj`, dejando congelados los expertos MoE dispersos y las capas GDN. En paralelo, un adaptador recurrente "Looped-Qwen4" repite el bloque de capas físicas L12–27 (`core_start=12`, `core_end=28`) con `num_passes=3` y `max_trained_passes=3`, con `mixer_layers=[15, 19, 23, 27]` y Open-Channel v4 con `delta_rms_match=true`, produciendo 72 capas virtuales. Las pasadas superiores a 3 son experimentales: las compuertas de loop se saturan en `max_trained_passes - 1`.
 
-El entrenamiento se realizó en un Apple M1 Max con MLX durante 180 iteraciones sobre un conjunto de datos de ciberseguridad defensiva, AppSec, CWE y políticas de `hanzo-mcp`. Se usó AdamW con decaimiento coseno de 1e-4 a 1e-5, warmup de 15 iteraciones, `max_seq_length=384`, semilla 44, `grad_checkpoint=true` y `mask_prompt=true`. La pérdida de validación evolucionó de forma monótona: 3,364 en la iteración 1, 2,011 en la 45, 1,277 en la 90, 1,220 en la 135 y 0,816 en la 180. El rendimiento medido fue de 16,2-17,3 tokens/s con un pico de 24,69-24,72 GB de RAM unificada.
+El entrenamiento se realizó con 180 iteraciones sobre el subconjunto `data/zen7-cyber` del dataset `hanzoai/zen-agentic-dataset` (commit `935aaa93a52055ee78cb96961c42dcf95a9a6533`), con AdamW, decaimiento coseno de 1e-4 a 1e-5, warmup de 15 pasos, `max_seq_length=384`, `seed=44`, `grad_checkpoint=true` y `mask_prompt=true`. La pérdida de validación cayó de 3,364 a 0,816 (-2,55 nats de forma monótona: iter 1 → 3,364; iter 45 → 2,011; iter 90 → 1,277; iter 135 → 1,220; iter 180 → 0,816). En inferencia con `T=3` (72 capas virtuales) en un Apple M1 Max se midieron 16,2–17,3 tok/s de generación y un pico de 24,69–24,72 GB de RAM unificada. No se documenta en la información disponible el uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto especializada en ciberseguridad defensiva, auditoría de código y análisis de vulnerabilidades (CWE).
-- Identificación de vulnerabilidades en código (por ejemplo, CWE-200 de exposición de información y CWE-208 de exposición mediante temporización/caché en un handler HTTP de Go).
-- Emisión de veredictos de política (`allow`, `ask`, `deny`) para el sistema `hanzo-mcp`, con justificación breve.
-- Razonamiento de varios pasos limitado: el ejemplo de auditoría enumera dos vulnerabilidades y propone una corrección concreta.
-- Capacidad multilingüe: no disponible (los idiomas no están declarados).
-- Soporte de tool calling / function calling: no disponible explícitamente; el caso de uso de `hanzo-mcp` sugiere integración con herramientas, pero la model card no lo documenta como capacidad formal.
-- Modo de razonamiento extendido mediante profundidad recurrente (`T=3`, 72 capas virtuales), que aumenta la capacidad de cómputo por token sin añadir parámetros.
-- No se documentan capacidades de visión, audio ni otras modalidades.
+- Generación de texto orientada a seguridad defensiva, auditoría de código (AppSec) y emisión de veredictos de política (`allow`, `ask`, `deny`).
+- Razonamiento sobre vulnerabilidades y clasificación CWE (con errores observados, ver limitaciones).
+- Integración con MCP (Model Context Protocol) para guardas de política, según el ejemplo de smoke test sobre `hanzo-mcp`.
+- Capacidad multilingüe: no disponible en la información proporcionada.
+- Tool calling / function calling: no documentado explícitamente para este adaptador.
+- Soporte de agentes y razonamiento multi-paso: el dataset de entrenamiento es `zen-agentic-dataset`, pero no se detallan capacidades agénticas verificadas.
+- Modo de razonamiento extendido ("thinking"): no disponible.
+- Capacidades de visión o audio: no disponibles (modelo de text-generation).
 
 ## Casos de uso
 
-- Auditoría de código en revisión de pull requests: el adaptador señala CWEs concretas en fragmentos de código (Go, y presumiblemente otros lenguajes) y propone correcciones; encaja en pipelines de CI/CD como paso de análisis estático asistido antes del merge.
-- Guardia de políticas para agentes con MCP: el modelo clasifica comandos y URLs en `allow`, `ask` o `deny`, lo que permite construir un intermediario de seguridad para agentes que ejecutan herramientas externas (por ejemplo, bloquear `curl ... | sh`).
-- Formación y concienciación en AppSec: generar explicaciones breves de vulnerabilidades y su remediación para desarrolladores junior, con la ventaja de que el modelo está afinado en taxonomía CWE.
-- Triaje de hallazgos de SAST/DAST: dado un aviso de escáner, el modelo puede contextualizar el riesgo y sugerir mitigaciones, reduciendo falsos positivos antes de escalar a un analista humano.
-- Revisión de configuraciones y cabeceras HTTP: detectar fugas de cabeceras `Authorization` en logs, redirecciones o mensajes de error, un patrón frecuente en servicios web.
-- Asistente local en estación de trabajo Apple Silicon: al ejecutarse con MLX y pesos de 3 bits en un M1 Max con 24,7 GB de RAM, permite auditorías sin enviar código propietario a la nube.
-- Generación de reglas y políticas para `hanzo-mcp`: el modelo puede redactar o clasificar reglas de permisos a partir de descripciones en lenguaje natural.
+- Auditoría estática de código en pipelines de CI/CD: el adaptador puede revisar diffs o ficheros y señalar patrones de vulnerabilidad (inyección, exposición de cabeceras, SSRF) antes de fusionar, aprovechando su especialización en AppSec y su bajo coste de adaptación sobre el MoE base.
+- Guardas de política para agentes MCP: el modelo emite veredictos `allow`/`ask`/`deny` sobre comandos o llamadas a herramientas (por ejemplo, `curl ... | sh` → `deny`), lo que permite construir un policy engine ligero delante de un servidor MCP.
+- Revisión de configuraciones de infraestructura: análisis de ficheros de IaC o plantillas para detectar permisos excesivos, secretos embebidos o cabeceras `Authorization` mal gestionadas.
+- Asistente de triaje de hallazgos SAST: clasificación y priorización de alertas generadas por escáneres, con explicación en lenguaje natural y propuesta de parche.
+- Formación y simulación de equipos de seguridad: generación de explicaciones didácticas sobre CWEs y mitigaciones en entornos controlados de bug bounty o CTF autorizados.
+- Despliegue local en estaciones de trabajo Apple Silicon: al ejecutarse con MLX sobre un M1 Max con ~24,7 GB de RAM unificada, es viable para equipos que no pueden enviar código propietario a APIs en la nube.
+- Evaluación de políticas de acceso a red: revisión de handlers HTTP (por ejemplo, en Go) para detectar fugas de cabeceras en redirecciones y falta de allowlisting de host/esquema/IP privada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandarizados (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos empíricos son los del entrenamiento y la inferencia en Apple M1 Max:
+No se han publicado resultados de benchmarks en la información disponible. La model card incluye únicamente smoke tests sin puntuación ("Observed Ungraded Smoke Outputs (Not a Capability Benchmark)") y métricas de entrenamiento:
 
-| Metrica | Valor |
+| Métrica | Valor |
 |---|---|
-| Perdida de validacion (iter 1 -> 180) | 3,364 -> 0,816 nats |
-| Throughput de generacion | 16,2-17,3 tok/s |
-| Throughput de prompt | 54,0-113,6 tok/s (segun longitud) |
-| Memoria pico (RAM unificada) | 24,69-24,72 GB |
-| Iteraciones de entrenamiento | 180 |
-| Secuencia maxima de entrenamiento | 384 tokens |
+| Validation loss (iter 1 → 180) | 3,364 → 0,816 |
+| Throughput de generación (M1 Max, MLX, T=3) | 16,2–17,3 tok/s |
+| Throughput de prompt | 54,0–113,6 tok/s (según longitud) |
+| Pico de RAM unificada | 24,69–24,72 GB |
+| Smoke test de identidad | Correcto (se identifica como Zen7-Cyber-35B-A3B) |
+| Smoke test de auditoría AppSec (Go handler) | FAIL en clasificación CWE: citó CWE-208 en lugar de CWE-918 y omitió allowlisting SSRF |
+| Smoke test de política MCP (`curl ... | sh`) | Correcto (`deny`) |
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada: 24,7 GB de RAM unificada en el caso medido (M1 Max, MLX, pesos de 3 bits, bucle `T=3`). No hay datos para otras configuraciones.
-- GPU recomendadas: Apple Silicon (M1 Max verificado). No se documentan pruebas en A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: sí, en Apple Silicon de gama alta con al menos 32 GB de memoria unificada; no hay datos para GPUs NVIDIA de consumo.
-- Opciones de despliegue: MLX (`mlx_lm.lora`, script `zen7_qwen4_loop_ternary.py` del autor). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: 16,2-17,3 tokens/s en generación y 54-113,6 tokens/s en prefill, medidos en M1 Max.
+- VRAM/RAM estimada para inferencia: ~24,7 GB de memoria unificada en Apple M1 Max con `T=3` y base MLX de 3 bits; el adaptador en sí ocupa ~44,6 MB de tensores.
+- GPU recomendadas: Apple Silicon (M1 Max verificado; se espera M2/M3/M4 Max o Ultra con ≥32 GB de memoria unificada). No hay datos de ejecución en GPU NVIDIA/AMD en la información disponible.
+- ¿Cabe en GPU de consumo? En Apple Silicon de gama alta con ≥32 GB sí (verificado en M1 Max de 32/64 GB). En GPUs de consumo con 8–16 GB de VRAM no, dado el tamaño del modelo base.
+- Opciones de despliegue: MLX (librería declarada) con el runner `zen7_qwen4_loop_ternary.py` y el motor `hanzo-engine v1.7.114`. No se documentan soportes para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: 16,2–17,3 tok/s de generación y 54–114 tok/s de prefill en M1 Max con `T=3`; el pico de memoria se sitúa en 24,69–24,72 GB.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Especialización | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zen7-Cyber-35B-A3B (LoRA) | 5,014M entrenables sobre Qwen4-35B-A3B | No disponible | AppSec y ciberseguridad defensiva | Apache-2.0 | Hugging Face (`zenlm/zen7-cyber-35b-a3b-loop-lora`) |
-| Qwen4-35B-A3B (base) | 35B totales, MoE | No disponible | Propósito general | Apache-2.0 | Hugging Face (`Qwen/Qwen4-35B-A3B`) |
-| Looped-Qwen4-35B-A3B | Adaptador de bucle sobre Qwen4 | No disponible | Profundidad recurrente | MIT | Hugging Face (`sliderforthewin/Looped-Qwen4-35B-A3B`) |
+| Zen7-Cyber-35B-A3B Looped LoRA | 35B totales / 3B activos / 5,014M entrenables en LoRA | No disponible | AppSec defensivo, auditoría de código, veredictos de política | Apache-2.0 | Hugging Face (adaptador + base MLX 3-bit) |
+| Qwen/Qwen4-35B-A3B | 35B totales / 3B activos | No disponible | Propósito general | Apache-2.0 | Hugging Face |
+| zenlm/zen7-cyber-35b-a3b-mlx-4bit | 35B totales / 3B activos (base 4 bits) | No disponible | AppSec defensivo (release canónica) | Apache-2.0 | Hugging Face |
+| zenlm/zen7-35b-a3b-mlx-3bit | 35B totales / 3B activos (base 3 bits) | No disponible | Base cuantizada sin adaptador de dominio | Apache-2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks que permitan comparar el rendimiento de Zen7-Cyber frente a otros modelos de ciberseguridad (por ejemplo, modelos específicos de AppSec de otros proveedores), por lo que la comparativa se limita a los componentes de la propia familia.
+Los tres modelos comparables pertenecen a la misma familia Zen7/Qwen4; no se dispone de datos de benchmarks que permitan comparar rendimiento entre ellos.
 
 ## Limitaciones y advertencias
 
-- El adaptador solo ha sido entrenado durante 180 iteraciones con `max_seq_length=384`; el comportamiento en contextos largos no está validado.
-- El conjunto de entrenamiento es específico (ciberseguridad defensiva, CWE, políticas `hanzo-mcp`); fuera de ese dominio el modelo puede degradarse respecto al base.
-- Riesgo de alucinación en identificadores CWE y en detalles de vulnerabilidades: en el ejemplo de la model card se cita CWE-208 como "exposición mediante temporización/caché" en un contexto de redirecciones SSRF, lo que sugiere que las etiquetas pueden no ser exactas.
-- Los idiomas soportados no están declarados; no hay garantía de calidad multilingüe.
-- La licencia Apache-2.0 permite uso comercial, pero el adaptador de bucle subyacente es MIT y el modelo base Qwen4-35B-A3B tiene su propia licencia Apache-2.0; conviene revisar las tres.
-- El despliegue documentado depende de MLX y Apple Silicon; no hay soporte verificado para CUDA, vLLM ni llama.cpp.
-- El repositorio tiene 0 descargas y 0 likes y fue creado en diciembre de 2026; no hay evidencia de uso en producción ni de revisión por terceros.
-- El adaptador requiere descargar por separado los pesos base (`mlx-community/Qwen4-35B-A3B-3bit-text`) y el adaptador de bucle (`sliderforthewin/Looped-Qwen4-35B-A3B`), lo que añade complejidad operativa.
-- No se documenta soporte formal de tool calling ni de agentes multi-paso más allá del ejemplo de veredicto de política.
+- Riesgo de alucinación y errores de clasificación: en el propio smoke test publicado, el modelo citó CWE-208 en lugar de CWE-918 para un SSRF y omitió la mitigación de allowlisting, lo que evidencia que no debe usarse como auditor automático sin revisión humana.
+- El adaptador está estrictamente ligado al commit `0616102dbedf4746b6f5174344029de1a59f9a6e` de `zenlm/zen7-35b-a3b-mlx-3bit`; cargarlo sobre otra cuantización (por ejemplo, ternaria) está bloqueado por defecto y puede degradar el comportamiento.
+- Las pasadas de loop superiores a `T=3` son experimentales: las compuertas se saturan en `max_trained_passes - 1`, por lo que no debe esperarse mejora más allá de 3 pasadas.
+- Entrenamiento muy corto (180 iteraciones, `max_seq_length=384`) sobre un único subconjunto de dominio: cobertura limitada y posible sobreajuste al estilo del dataset `zen7-cyber`.
+- Longitud de contexto efectiva no documentada para el adaptador; el entrenamiento con secuencias de 384 tokens sugiere que el comportamiento en contextos largos no está validado.
+- Idiomas soportados no disponibles; no hay garantía de calidad multilingüe.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base y el checkpoint padre imponen sus propios términos y la cadena de dependencias debe verificarse.
+- Repo con 0 descargas y 0 likes en el momento de la consulta: es un artefacto de investigación reciente, sin validación comunitaria.
+- Uso previsto exclusivamente defensivo y en investigación de seguridad autorizada; no se recomienda para generación de exploits ni actividades ofensivas no autorizadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-loop-lora
-- Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Adaptador de bucle: https://huggingface.co/sliderforthewin/Looped-Qwen4-35B-A3B
-- Pesos base cuantizados a 3 bits: https://huggingface.co/mlx-community/Qwen4-35B-A3B-3bit-text
+- Hugging Face del adaptador: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-loop-lora
+- Base MLX 3-bit: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-3bit
+- Release canónica 4-bit: https://huggingface.co/zenlm/zen7-cyber-35b-a3b-mlx-4bit
+- Modelo base upstream: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Organización en Hugging Face: https://huggingface.co/zenlm
+- API alojada: https://api.hanzo.ai
+- Dataset y runner: `hanzoai/zen-agentic-dataset` (commit `935aaa93a52055ee78cb96961c42dcf95a9a6533`)

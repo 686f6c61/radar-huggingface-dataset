@@ -1,0 +1,40 @@
+{
+  "schema": 2,
+  "id": "mradermacher/Themis-3B-FP32-i1-GGUF",
+  "slug": "mradermacher-themis-3b-fp32-i1-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/Themis-3B-FP32-i1-GGUF",
+  "created_at": "2026-12-23T16:24:40.000Z",
+  "updated_at": "2026-12-23T16:24:46.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "gguf",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1887800,
+  "parameters_human": "1.9M",
+  "storage_bytes": 7658080,
+  "storage_human": "8 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

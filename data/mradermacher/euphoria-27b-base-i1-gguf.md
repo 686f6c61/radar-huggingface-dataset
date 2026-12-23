@@ -2,50 +2,51 @@
 
 ## Resumen
 
-Euphoria-27B-Base-i1-GGUF es la version cuantizada en formato GGUF del modelo base Euphoria-27B-Base, desarrollado por ProjectEuphoria y cuantizado por mradermacher mediante tecnicas de imatrix (importance matrix). El modelo original es un transformer de aproximadamente 26.900 millones de parametros (26,9 B) especializado en escritura creativa, obtenido mediante continued pretraining sobre el corpus ProjectEuphoria/Euphoria-Writing-Corpus-70M, un dataset de 70 millones de tokens orientado a generacion literaria en ingles.
+Euphoria-27B-Base-i1-GGUF es la coleccion de cuantizaciones GGUF con metodo imatrix (etiquetadas i1) del modelo ProjectEuphoria/Euphoria-27B-Base, un modelo de lenguaje de aproximadamente 26.896 millones de parametros orientado a escritura creativa y entrenado mediante continued pretraining sobre el corpus ProjectEuphoria/Euphoria-Writing-Corpus-70M. La publica mradermacher, un conocido cuantizador de la comunidad que distribuye versiones de bajo peso de modelos abiertos para su uso en llama.cpp y entornos similares.
 
-La relevancia de esta publicacion radica en que permite ejecutar un modelo de 27 B en hardware de consumo mediante cuantizacion a 2, 3 y 4 bits (archivos de 11,2 GB y 12,9 GB para los cuantos i1-Q2_K e i1-IQ3_M), algo inviable con los pesos completos en bfloat16. El repositorio incluye tambien el archivo imatrix necesario para generar cuantizaciones propias con llama.cpp.
-
-No obstante, la informacion publicada es escasa: no se detalla la licencia, la longitud de contexto, la arquitectura exacta ni resultados de benchmarks, por lo que esta ficha marca explicitamente como "no disponible" todos los datos no confirmados.
+El interes practico de este repositorio es que permite ejecutar un modelo base de ~27B en hardware de consumo mediante cuantizaciones que van desde 7,8 GB (i1-IQ1_S) hasta 22,2 GB (i1-Q6_K), empleando pesos de importancia (imatrix) para reducir la perdida de calidad en los niveles mas agresivos. El modelo base esta especializado en generacion de texto creativo en ingles, no es un modelo instruct ni de chat, y no dispone de informacion publica sobre arquitectura interna, contexto o licencia en los metadatos disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (detalles no disponibles) |
-| Parametros totales | 26.895.998.464 (~26,9 B) |
+| Arquitectura | no disponible (modelo transformer de tipo base, detalles no publicados) |
+| Parametros totales | 26.895.998.464 (~26,9B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-Q2_K, i1-IQ3_M (publicados en este repo); el autor lista ademas Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | GGUF con imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, Q3_K_S, IQ3_XS, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; versiones estaticas en repositorio separado |
+| Idiomas soportados | en (ingles) |
 | Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizacion de safetensors del modelo base) |
+| Formato de pesos | GGUF (cuantizado); el modelo base en safetensors no se distribuye en este repositorio |
+| Tamano del repositorio | 306,6 GB (incluye todos los ficheros de cuantizacion) |
+| Modelo base | ProjectEuphoria/Euphoria-27B-Base |
+| Dataset de entrenamiento | ProjectEuphoria/Euphoria-Writing-Corpus-70M |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Euphoria-27B-Base es un transformer de ~26,9 B de parametros entrenado por ProjectEuphoria mediante continued pretraining sobre el corpus Euphoria-Writing-Corpus-70M (70 M de tokens de contenido de escritura creativa). La model card indica que el modelo esta orientado a creative writing y que se ha realizado un proceso de continued pretraining, pero no especifica la arquitectura interna (numero de capas, dimensiones, atencion, uso de RoPE, etc.), el numero total de tokens vistos ni si hubo fases de instruccion, RLHF o DPO. Tampoco se confirma si el modelo base es multimodal; la model card de la cuantizacion incluye una nota generica de mradermacher sobre modelos de vision ("This is a vision model - mmproj files..."), pero se trata de una plantilla estandar del cuantizador y no una confirmacion de que Euphoria-27B-Base tenga capacidades visuales.
+No se ha publicado informacion detallada sobre la arquitectura interna del modelo base en la informacion disponible. Los metadatos indican que se trata de un modelo de aproximadamente 26,9B de parametros con pesos completos de 26.895.998.464 parametros, etiquetado como base model y con las etiquetas creative-writing y continued-pretraining. Esto sugiere que el modelo parte de un checkpoint previo y se somete a un continued pretraining sobre el corpus Euphoria-Writing-Corpus-70M, un dataset de 70 millones de elementos orientado a escritura creativa. No hay datos sobre numero total de tokens de entrenamiento, composicion del dataset, uso de RLHF o DPO, ni innovaciones tecnicas especificas.
 
-La cuantizacion i1-GGUF se ha generado con llama.cpp aplicando importance matrix (imatrix) ponderada, lo que mejora la fidelidad de los cuantos de baja precision (Q2, IQ3) frente a cuantizaciones estaticas. El repositorio incluye el archivo imatrix.gguf (0,1 GB) para que terceros puedan reproducir o generar sus propias cuantizaciones. Los cuantos publicados en este repo son i1-Q2_K (11,2 GB) e i1-IQ3_M (12,9 GB); el resto de variantes listadas por el autor estan disponibles en el repositorio estatico hermano Euphoria-27B-Base-GGUF.
+La aportacion tecnica de este repositorio concreto es la cuantizacion con imatrix (importance matrix), un metodo que calcula la importancia de cada peso usando un corpus de calibracion y ajusta la cuantizacion para minimizar el error en las capas mas sensibles. El autor indica que las cuantizaciones IQ suelen ser preferibles a las no-IQ de tamano similar, y que i1-IQ3_S supera a las variantes Q3_K*. El repositorio incluye tambien un fichero imatrix (0,1 GB) para que otros usuarios puedan generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto en ingles, con especializacion declarada en escritura creativa (creative-writing).
-- Continuacion y generacion de prosa literaria, ficcion y textos narrativos.
-- Conversacion basica (tag "conversational" en los metadatos de Hugging Face).
-- Compatible con endpoints de inferencia (tag "endpoints_compatible").
-- No hay evidencia publicada de soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, vision, audio ni matematicas avanzadas.
-- Capacidad multilingue: solo ingles declarado; no se documenta soporte de otros idiomas.
-- No se documenta soporte de system prompts ni de formatos de chat especificos.
+- Generacion de texto en ingles, con especializacion declarada en escritura creativa (ficcion, prosa, narrativa).
+- Modelo base sin ajuste instruct: no esta optimizado para seguir instrucciones ni para mantener conversaciones de chat; requiere prompts de continuacion o few-shot.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidades multilingues limitadas al ingles segun los metadatos (language: en).
+- La model card menciona que el modelo base es un "vision model" y que los ficheros mmproj, si existen, estarian en el repositorio estatico; no se confirma que este repositorio i1 incluya componentes de vision.
+- No se documenta modo thinking ni capacidades de audio.
 
 ## Casos de uso
 
-- Generacion de ficcion y narrativa: el modelo se ha entrenado con continued pretraining sobre un corpus de escritura creativa de 70 M de tokens, por lo que es adecuado para continuar relatos, generar dialogos y producir borradores literarios en ingles.
-- Asistencia a escritores en local: al estar cuantizado a 11-13 GB, puede ejecutarse en un PC con GPU de consumo (por ejemplo, RTX 4090) mediante llama.cpp u Ollama, permitiendo iterar sobre textos sin enviar datos a servicios en la nube.
-- Prototipado de aplicaciones de escritura creativa: integrable via la libreria transformers o servidores compatibles con la API de OpenAI (endpoints_compatible) para construir asistentes de redaccion en ingles.
-- Generacion de contenido de marketing y copywriting en ingles: su sesgo hacia prosa creativa lo hace util para variaciones de textos publicitarios y descripciones de producto, siempre con revision humana.
-- Experimentacion academica con cuantizacion imatrix: el repositorio incluye el archivo imatrix y cuantos de baja precision (Q2_K, IQ3_M), lo que permite estudiar la degradacion de calidad en modelos de 27 B bajo cuantizacion agresiva.
-- Fine-tuning posterior sobre dominios literarios: al ser un modelo base (no instruct), es un punto de partida para ajuste fino con datasets propios de escritura creativa en ingles.
-- Despliegue en entornos con recursos limitados: los cuantos de 11,2 GB (Q2_K) permiten inferencia en GPUs de 12-16 GB de VRAM o incluso en CPU con llama.cpp, a costa de perdida de calidad.
+- Generacion de ficcion y narrativa: el modelo esta entrenado con continued pretraining sobre un corpus de escritura creativa, por lo que es adecuado para continuar textos, generar relatos o explorar estilos literarios en ingles mediante prompts de continuacion.
+- Prototipado de asistentes de escritura: al ser un modelo base, puede usarse como motor de generacion en herramientas de autocompletado creativo o sugerencia de frases, integrándolo via llama.cpp en aplicaciones de escritorio.
+- Experimentacion en investigacion sobre modelos base: su tamano (~27B) y la disponibilidad de cuantizaciones desde 7,8 GB permiten estudiar el efecto de la cuantizacion en la calidad de generacion creativa en entornos academicos con GPU de gama media.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye un fichero imatrix y multiples niveles (IQ1 a Q6_K), lo que lo convierte en un banco de pruebas para comparar perplejidad y calidad entre cuantizaciones.
+- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M (16,9 GB) o Q5_K_M (19,5 GB) puede ejecutarse en GPUs consumer de 24 GB (RTX 3090/4090) para generar texto creativo sin conexion.
+- Generacion de datos sinteticos de escritura: puede emplearse para producir corpus de texto creativo en ingles que sirvan como datos de entrenamiento o aumentacion para modelos mas pequenos.
+- Fine-tuning posterior: al ser un modelo base, es un punto de partida para ajustes especificos de dominio (por ejemplo, estilos literarios concretos) partiendo de los pesos originales en safetensors del modelo base.
 
 ## Benchmarks y rendimiento
 
@@ -53,44 +54,40 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~11,2 GB para i1-Q2_K y ~12,9 GB para i1-IQ3_M, mas overhead de contexto KV (dependiente de la longitud de contexto, no disponible). Los cuantos de mayor precision del repo estatico (Q4_K_M, Q5_K_M, Q6_K) requeriran aproximadamente 16-22 GB.
-- GPU recomendadas: RTX 4090 (24 GB) para IQ3_M y cuantos Q4/Q5 con contexto moderado; RTX 3090 (24 GB) equivalente; A100/H100 para despliegues de mayor throughput o contexto largo.
-- Cabe en GPU de consumo: si, en RTX 4090, RTX 3090, RTX 4080 (16 GB) con IQ3_M y contexto corto; Q2_K puede caber en GPUs de 12 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, servidores compatibles con la API de OpenAI (el repo indica endpoints_compatible); tambien transformers con el modelo base en safetensors.
-- Latencia y throughput estimados: no disponibles (no se publican mediciones).
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): aproximadamente 7,8 GB con i1-IQ1_S, 10,5 GB con i1-IQ2_M, 12,8 GB con i1-IQ3_S, 15,7 GB con i1-Q4_K_S, 16,9 GB con i1-Q4_K_M, 19,5 GB con i1-Q5_K_M y 22,2 GB con i1-Q6_K. Hay que anadir el espacio del contexto KV cache, que depende de la longitud de contexto no documentada.
+- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, RTX 3090/4090 (24 GB) o A6000; para Q6_K, GPU de 24 GB con margen ajustado o A100/H100 de 40-80 GB. Para cuantizaciones IQ2/IQ3, GPUs de 12-16 GB como RTX 4070 Ti o RTX 4080.
+- Cabe en GPU consumer: si, en RTX 3090/4090 con cuantizaciones hasta Q5_K_M; en GPUs de 12-16 GB con cuantizaciones IQ2/IQ3; en GPUs de 8 GB solo con IQ1_S/IQ1_M, con calidad muy degradada.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF; los endpoints compatibles estan indicados en los tags (endpoints_compatible). No se recomienda vLLM ni TGI para GGUF cuantizado.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de contexto del modelo, por lo que la comparativa se limita a parametros y disponibilidad.
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, se puede comparar con otros modelos base de ~27B cuantizados en GGUF por el mismo autor, pero no hay datos de rendimiento que permitan una comparacion rigurosa.
 
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Euphoria-27B-Base-i1-GGUF | ~26,9 B | no disponible | no disponible | GGUF | Cuantizacion imatrix de un base de escritura creativa en ingles |
-| Modelo base ProjectEuphoria/Euphoria-27B-Base | ~26,9 B | no disponible | no disponible | safetensors | Original sin cuantizar |
-| Alternativas de ~27 B en GGUF | ~27 B | variable | variable | GGUF | No se identifican alternativas concretas en la informacion proporcionada |
-
-No se han identificado en la informacion disponible modelos comparables concretos de la misma categoria (escritura creativa, ~27 B, continued pretraining) con los que establecer una comparacion cuantitativa.
+| Euphoria-27B-Base-i1-GGUF | ~26,9B | no disponible | no disponible | GGUF (i1 imatrix) | Especializado en escritura creativa, solo ingles |
+| Modelos base comparables de ~27B | no disponible | no disponible | no disponible | no disponible | No disponible en la informacion |
 
 ## Limitaciones y advertencias
 
-- Licencia no disponible: no se puede confirmar si el uso comercial esta permitido; es imprescindible consultar la licencia del modelo base ProjectEuphoria/Euphoria-27B-Base antes de cualquier despliegue en produccion.
-- Solo ingles: el modelo declara unicamente el idioma ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
-- Modelo base, no instruct: no se documenta ajuste por instrucciones, RLHF ni DPO, por lo que puede requerir prompts de continuacion y no seguir instrucciones complejas de forma fiable.
-- Riesgo de alucinacion: al ser un modelo de escritura creativa sin datos de evaluacion publicados, no hay garantias de factualidad; no debe usarse para tareas que exijan precision factual sin verificacion.
-- Cuantizacion agresiva: los cuantos Q2_K e IQ3_M introducen perdida de calidad perceptible frente a los pesos originales; para produccion se recomienda Q4_K_M o superior del repo estatico.
-- Sin datos de contexto: se desconoce la longitud maxima de contexto, lo que limita el diseno de aplicaciones multi-turno o de documentos largos.
-- Sin benchmarks: no hay evidencia publicada de rendimiento en tareas estandar (MMLU, HumanEval, GSM8K), por lo que no se puede comparar objetivamente con alternativas.
-- La nota sobre "vision model" en la model card del cuantizador es una plantilla generica de mradermacher y no confirma capacidades visuales del modelo.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria del artefacto.
+- Es un modelo base, no instruct: no sigue instrucciones de forma fiable ni mantiene conversaciones; requiere prompts de continuacion o few-shot.
+- Solo soporta ingles segun los metadatos; el rendimiento en castellano no esta garantizado.
+- Licencia no disponible: no se puede confirmar si permite uso comercial; hay que consultar el repositorio del modelo base antes de desplegarlo en produccion.
+- Sesgos conocidos: no documentados, pero al ser un modelo entrenado con un corpus de escritura creativa de 70M de elementos, puede reflejar sesgos de ese corpus.
+- Riesgo de alucinacion: inherente a los modelos de lenguaje; al no estar ajustado para instrucciones, la probabilidad de divagacion en tareas factuales es alta.
+- Las cuantizaciones IQ1 e IQ2 tienen calidad muy reducida (el propio autor las etiqueta como "for the desperate" o "very low quality"); para uso real se recomienda Q4_K_M o superior.
+- La model card menciona que el modelo base es de vision, pero no se confirma que este repositorio incluya los ficheros mmproj necesarios; si se necesita vision, hay que acudir al repositorio estatico.
+- Longitud de contexto no documentada: no se puede planificar el uso en tareas de contexto largo sin verificar el modelo base.
 
 ## Enlaces
 
-- Repositorio Hugging Face (cuantizacion i1-GGUF): https://huggingface.co/mradermacher/Euphoria-27B-Base-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Euphoria-27B-Base-i1-GGUF
 - Modelo base: https://huggingface.co/ProjectEuphoria/Euphoria-27B-Base
 - Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Euphoria-27B-Base-GGUF
-- Pagina de resumen y descargas del cuantizador: https://hf.tst.eu/model#Euphoria-27B-Base-i1-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/ProjectEuphoria/Euphoria-Writing-Corpus-70M
-- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica comparativa de cuantos de ikawrakow: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas de Artefact2 sobre cuantizacion: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Pagina de descargas del autor: https://hf.tst.eu/model#Euphoria-27B-Base-i1-GGUF
+- Dataset de entrenamiento: ProjectEuphoria/Euphoria-Writing-Corpus-70M (referenciado en los metadatos)
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Preguntas frecuentes y solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests

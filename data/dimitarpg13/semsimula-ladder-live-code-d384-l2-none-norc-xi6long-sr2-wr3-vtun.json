@@ -77,5 +77,11 @@
       "value": 5.9548
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "ChatGPT打不开怎么处理？ - 知乎",
+      "url": "https://www.zhihu.com/question/2056888704334144521",
+      "snippet": "ChatGPT 并没有直接崩溃，后台进程实际上还活着，但是没有创建任何主窗口。 这和目前公开的 OpenAI/Codex Windows issue …"
+    }
+  ]
 }

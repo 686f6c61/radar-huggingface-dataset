@@ -5,7 +5,7 @@
   "author": "zekurio",
   "url": "https://huggingface.co/zekurio/alloy-game-classifier-v1-nano",
   "created_at": "2026-12-14T20:30:16.000Z",
-  "updated_at": "2026-12-15T09:53:15.000Z",
+  "updated_at": "2026-12-22T16:37:16.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "image-classification",
@@ -17,7 +17,7 @@
     "convnext",
     "video-games",
     "gameplay",
-    "alloy",
+    "funkbild",
     "image-classification",
     "base_model:timm/convnext_nano.in12k",
     "base_model:quantized:timm/convnext_nano.in12k",
@@ -43,8 +43,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "elster-works/funkbild-game-classifier-v1-nano",
+  "renamed_at": "2026-12-23T15:21:59.618Z",
   "benchmarks": [
     {
       "task": "Gameplay classification",

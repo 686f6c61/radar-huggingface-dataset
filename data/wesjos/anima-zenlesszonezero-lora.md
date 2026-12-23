@@ -1,91 +1,84 @@
 # wesjos/Anima-ZenlessZoneZero-Lora
 
 ## Resumen
+Anima-ZenlessZoneZero-Lora es un LoRA de estilo para la familia de modelos de difusion Anima (desarrollada por CircleStone Labs en colaboracion con Comfy Org), publicado por el usuario wesjos. Su funcion es transferir la estetica del videojuego *Zenless Zone Zero* —colores saturados y audaces, linework grueso y limpio, escaparates urbanos y rotulacion, personajes estilizados y criaturas tipo Bangboo— a las generaciones de texto a imagen del modelo base.
 
-Anima-ZenlessZoneZero-Lora es un LoRA de estilo para la familia de modelos de difusion Anima, desarrollada por CircleStone Labs en colaboracion con Comfy Org. Lo publica el usuario wesjos en Hugging Face y su proposito es reproducir el estilo artistico del videojuego *Zenless Zone Zero*: colores saturados y contrastados, lineas gruesas y limpias, escenarios urbanos con rotulacion y personajes estilizados, incluidas criaturas tipo Bangboo.
+El adaptador se distribuye en varios rangos (r16, r32 y r64) dentro de un repositorio de 1,5 GB, con pesos en formato safetensors compatibles con la libreria `diffusers` y con ComfyUI. No es un modelo autonomo: requiere cargar el modelo base `circlestone-labs/Anima` (variantes `anima-base-v1.0` o `anima-aesthetic-v1.1`) y aplicar el LoRA mediante `LoraLoaderModelOnly` o el pipeline equivalente.
 
-El modelo no es un modelo generativo autonomo, sino un adaptador que se carga sobre los checkpoints base de Anima (`anima-base-v1.0` o `anima-aesthetic-v1.1`) mediante la libreria diffusers o ComfyUI. Se distribuye en tres variantes de rango (r16, r32 y r64) en formato safetensors, con un tamano de repositorio de aproximadamente 1,5 GB.
-
-Es relevante para quienes ya trabajan con la familia Anima y necesitan un estilo visual concreto sin reentrenar el modelo base: el LoRA se aplica con una palabra de activacion (`zenlesszonezero_style`) y funciona tanto con ella como sin ella, segun indica el autor. El modelo tiene un uso muy nicho y su licencia es "other", por lo que conviene revisar los terminos antes de cualquier uso comercial.
+Su relevancia es acotada pero practica: permite a creadores de contenido e ilustradores reproducir un estilo visual concreto sin reentrenar el modelo completo, con un trigger word (`zenlesszonezero_style`) y unos ajustes de muestreo ya documentados por el autor (sampler `er_sde` + `simple`, 30 pasos, CFG 4,0, resolucion en torno a 1 MP).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Anima |
-| Parametros totales | no disponible (tres variantes de rango: r16, r32, r64) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | no aplica (modelo text-to-image) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los prompts de demo estan en ingles) |
+| Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Anima; rangos r16, r32 y r64 |
+| Parametros totales | No disponible (adaptador LoRA; el modelo base no se detalla) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo de difusion texto-a-imagen, sin ventana de contexto textual) |
+| Tipos de cuantizacion | No disponible (pesos safetensors; no se documentan cuantizaciones del LoRA) |
+| Idiomas soportados | No disponible (prompts en ingles en los ejemplos de la model card) |
 | Licencia | other |
-| Formato de pesos | safetensors |
+| Formato de pesos | safetensors (compatible con `diffusers` y ComfyUI) |
 
 ## Arquitectura y entrenamiento
+El artefacto es un LoRA de estilo, es decir, un conjunto de matrices de bajo rango que se inyectan en las capas del modelo base Anima para modular su comportamiento generativo sin modificar los pesos originales. El repositorio incluye variantes con distintos rangos (r16, r32 y r64); el autor indica que r64 sobreajusta a fuerza 1,0 y recomienda 0,8, mientras que r16 funciona bien a 1,0 y r32 parte de 0,9 como valor inicial sin ajustar contra renders.
 
-El adaptador es un LoRA de estilo pensado para inyectarse en los bloques de atencion del UNet de los modelos Anima. El repositorio incluye tres rangos distintos (r16, r32 y r64), lo que permite elegir entre un adaptador mas ligero y otro con mayor capacidad de captura de estilo. La model card no detalla el dataset de entrenamiento, el numero de pasos, la composicion de las imagenes ni si se aplicaron tecnicas de regularizacion o captions especificos; solo se indica que el objetivo es el estilo visual de *Zenless Zone Zero*.
-
-Las recomendaciones de inferencia del autor son: sampler `er_sde` con scheduler `simple`, 30 pasos, CFG 4.0 y resolucion en torno a 1 megapixel (1088x1920 o 1216x832, que coinciden con los buckets de entrenamiento). La fuerza sugerida es 1.0 para la linea r16, 0.8 para la r64 (que segun el autor se pasa a 1.0) y 0.9 como punto de partida para la r32, que no fue ajustada contra renders.
+No se publica informacion sobre el numero de imagenes de entrenamiento, la composicion del dataset, la resolucion de los buckets de entrenamiento ni si se aplicaron tecnicas de regularizacion o captions especificos. La model card menciona que el autor planea ampliar el dataset aprovechando un evento fotografico proximo en el juego, lo que sugiere un entrenamiento incremental. Los ejemplos de la model card se generaron con `er_sde` / `simple`, 30 pasos, CFG 4,0 y resoluciones de 1088×1920 o 1216×832, que coinciden con los buckets de entrenamiento.
 
 ## Capacidades
-
-- Generacion de imagenes text-to-image con el estilo visual de *Zenless Zone Zero* aplicado sobre los checkpoints Anima.
-- Transferencia de estilo sobre personajes de otras franquicias: las demos incluyen personajes de Genshin Impact, Honkai Star Rail y Hololive renderizados con la estetica del LoRA.
-- Reproduccion de elementos caracteristicos del juego: colores saturados, lineas gruesas, escenarios urbanos con rotulacion y criaturas tipo Bangboo.
-- Activacion mediante la palabra clave `zenlesszonezero_style`, aunque el autor senala que funciona como un empuje fuerte y no como un interruptor obligatorio.
-- Compatibilidad con ComfyUI (via `LoraLoaderModelOnly`) y con diffusers (`load_lora_weights`).
-- No soporta tool calling, agentes, razonamiento multi-paso ni capacidades multilingues en el sentido de un LLM: es exclusivamente un adaptador de difusion para imagen.
+- Generacion de imagenes texto-a-imagen con estetica de *Zenless Zone Zero* aplicada sobre el modelo base Anima.
+- Transferencia de estilo a personajes de otras franquicias (los demos muestran personajes de Honkai Star Rail, Genshin Impact y Hololive renderizados con el estilo del LoRA).
+- Reproduccion de elementos de escena caracteristicos: escaparates urbanos, rotulacion, iluminacion saturada y criaturas tipo Bangboo.
+- Control de intensidad del estilo mediante el parametro de fuerza del LoRA (0,8 a 1,0 segun la variante).
+- Trigger word opcional `zenlesszonezero_style`: segun el autor, cinco de los nueve demos lo usan y los otros cuatro se generaron solo con la descripcion, por lo que actua como refuerzo mas que como interruptor obligatorio.
+- Compatibilidad con ComfyUI (nodo `LoraLoaderModelOnly`) y con la libreria `diffusers` de Hugging Face.
+- No dispone de tool calling, razonamiento multi-paso, capacidades de agente ni multimodalidad de entrada; es exclusivamente un adaptador de generacion de imagen.
 
 ## Casos de uso
-
-- Ilustracion de fan art con estetica Zenless Zone Zero: aplicar el LoRA sobre Anima para generar retratos o escenas de personajes con el estilo del juego sin reentrenar el modelo base.
-- Creacion de assets para proyectos personales de videojuego o comic: el estilo urbano y de rotulacion del LoRA sirve para fondos de tiendas, carteles y escenarios callejeros.
-- Prototipado visual rapido en ComfyUI: con 30 pasos y CFG 4.0 se obtienen renders en torno a 1 MP en flujos de trabajo estandar, utiles para explorar direcciones artisticas antes de producir en alta resolucion.
-- Transferencia de estilo cruzada: renderizar personajes de otras franquicias (como muestran las demos con personajes de Genshin o Hololive) con la paleta y el trazo del juego.
-- Generacion de variaciones controladas por semilla: las demos documentan semilla, fuerza y checkpoint, lo que facilita reproducir y ajustar resultados en un pipeline de experimentacion.
-- Integracion en pipelines de diffusers para automatizar lotes de imagenes con el estilo aplicado, por ejemplo en la generacion de un catalogo de ilustraciones de tematica urbana.
-- Exploracion de estilos para artistas que quieran combinar el LoRA con otros adaptadores de la misma familia (Genshin TCG, Panty and Stocking, etc.) publicados por el mismo autor.
+- Ilustracion de fan art con estilo ZZZ: aplicar el LoRA sobre Anima con el trigger word y una descripcion de personaje permite obtener renders coherentes con la estetica del juego sin entrenar un modelo propio; los demos del repositorio muestran exactamente este flujo con personajes de otras franquicias.
+- Creacion de assets para proyectos derivados: generacion de fondos urbanos, carteles y rotulacion con la paleta saturada caracteristica, utiles para prototipos de videojuegos, webs o material promocional de tematica similar.
+- Exploracion de estilo para direccion de arte: comparar variantes r16, r32 y r64 a distintas fuerzas permite calibrar cuanto peso dar al estilo frente al contenido del prompt antes de fijar una guia visual.
+- Generacion de retratos verticales para redes sociales: la configuracion documentada (1088×1920, 30 pasos, CFG 4,0) produce imagenes en formato movil listas para publicar.
+- Integracion en pipelines ComfyUI de produccion: al ser un safetensors estandar, se puede encadenar con nodos de upscale, controlnet u otros LoRAs de la misma familia (el autor publica hermanos como Anima-Genshin-TCG-Lora o Anima-PantyAndStocking-Lora).
+- Prototipado rapido en Python con `diffusers`: el snippet de la model card descarga el safetensors con `hf_hub_download` y lo carga en un `DiffusionPipeline`, lo que facilita la experimentacion en notebooks o scripts de generacion por lotes.
+- Investigacion sobre transferencia de estilo con LoRA: el repositorio ofrece tres rangos distintos del mismo estilo, un caso practico para estudiar el efecto del rango en el sobreajuste y la fidelidad estilistica.
 
 ## Benchmarks y rendimiento
-
-No se han publicado resultados de benchmarks en la informacion disponible. La model card solo incluye renders de demostracion con sus ajustes (semilla, fuerza, checkpoint y resolucion), sin metricas cuantitativas como FID, CLIP score ni comparaciones numericas con otros LoRA.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye metricas cuantitativas (FID, CLIP score, evaluaciones humanas) ni comparaciones numericas con otros LoRA de estilo.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma explicita; al ser un LoRA sobre Anima, los requisitos vienen determinados por el checkpoint base, no por el adaptador (que ocupa aproximadamente 1,5 GB en disco para las tres variantes).
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada en la model card; depende del checkpoint base Anima, no del LoRA.
-- Opciones de despliegue: ComfyUI (flujo `UNETLoader` -> `LoraLoaderModelOnly` -> `KSampler`) y diffusers con `DiffusionPipeline.from_pretrained` y `load_lora_weights`.
-- Latencia y throughput: no disponibles. Los ajustes de referencia son 30 pasos, CFG 4.0 y resolucion de aproximadamente 1 MP.
+- VRAM estimada para inferencia: no disponible de forma explicita. El repositorio ocupa 1,5 GB, pero la VRAM real depende del modelo base Anima cargado y de la resolucion de generacion (los demos usan aproximadamente 1 MP).
+- GPU recomendadas: no disponible. Al tratarse de un LoRA sobre un modelo de difusion, los requisitos vienen determinados por el modelo base, no por el adaptador.
+- Cabe en GPU de consumo: no disponible; depende del modelo base y de la cuantizacion aplicada al mismo.
+- Opciones de despliegue: ComfyUI (flujo documentado con `UNETLoader` -> `LoraLoaderModelOnly` -> `KSampler`) y `diffusers` en Python. No se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a modelos de difusion de imagen.
+- Latencia y throughput: no disponible. Los ajustes de muestreo documentados son `er_sde` + `simple`, 30 pasos y CFG 4,0, pero no se publican tiempos de generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Base | Contexto / resolucion | Licencia | Disponibilidad |
+| Modelo | Tipo | Modelo base | Rangos / variantes | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| wesjos/Anima-ZenlessZoneZero-Lora | LoRA de estilo | Anima (CircleStone Labs + Comfy Org) | ~1 MP recomendado | other | Hugging Face y ModelScope |
-| wesjos/Anima-Genshin-TCG-Lora | LoRA de estilo | Anima | no disponible | other | Hugging Face |
-| wesjos/Anima-PantyAndStocking-Lora | LoRA de estilo | Anima | no disponible | other | Hugging Face |
-| wesjos/Anima-SexyFeet-Lora | LoRA de estilo | Anima | no disponible | other | Hugging Face |
+| wesjos/Anima-ZenlessZoneZero-Lora | LoRA de estilo | circlestone-labs/Anima | r16, r32, r64 | other | Hugging Face y ModelScope |
+| wesjos/Anima-Genshin-TCG-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | other | Hugging Face |
+| wesjos/Anima-PantyAndStocking-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | other | Hugging Face |
+| wesjos/Anima-SexyFeet-Lora | LoRA de estilo | circlestone-labs/Anima | no disponible | other | Hugging Face |
 
-No se dispone de datos de rendimiento comparativo entre estos adaptadores; la comparacion se limita a tipo de modelo, base y licencia.
+Los tres modelos hermanos comparten autor, modelo base y familia de licencia, por lo que la comparativa se limita al estilo objetivo; no se dispone de datos de parametros, contexto ni rendimiento de ninguno de ellos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- La model card advierte de contenido NSFW o sugestivo en algunos prompts de demostracion; las imagenes se publican sin recortar y las captions omiten deliberadamente esos terminos.
-- Riesgo de sobreajuste del estilo: el autor indica que la variante r64 se pasa a fuerza 1.0 y recomienda 0.8; la r32 no ha sido ajustada contra renders, por lo que su comportamiento es menos predecible.
-- La palabra de activacion es un empuje fuerte pero no obligatorio, lo que puede provocar inconsistencia en la aplicacion del estilo segun el prompt.
-- No hay informacion sobre sesgos, composicion del dataset de entrenamiento ni evaluaciones de calidad o fidelidad.
-- Licencia "other": no se especifican los terminos exactos de uso comercial; es imprescindible revisar las condiciones del autor y del modelo base Anima antes de producir.
-- El LoRA depende de los checkpoints Anima (`anima-base-v1.0`, `anima-aesthetic-v1.1`); no funciona de forma autonoma ni con otras familias de difusion.
-- No hay datos de benchmarks ni de rendimiento cuantitativo, por lo que la evaluacion de calidad es puramente visual.
-- El repositorio tiene un numero muy bajo de descargas (180) y cero likes en el momento de la consulta, lo que limita la validacion por parte de la comunidad.
+- Contenido NSFW o sugestivo: la propia model card advierte de que algunos prompts de demostracion contienen terminos explicitos y que los renders se publican sin recortar. En entornos de produccion o corporativos conviene filtrar prompts y salidas.
+- Licencia "other": no se detallan los terminos concretos; es imprescindible revisar el texto completo de la licencia antes de cualquier uso comercial, y tener en cuenta ademas la licencia del modelo base `circlestone-labs/Anima`.
+- Dependencia del modelo base: el LoRA no funciona de forma autonoma y su calidad final depende de la variante de Anima utilizada (`anima-base-v1.0` o `anima-aesthetic-v1.1`).
+- Sobreajuste en rangos altos: el autor advierte que r64 sobreajusta a fuerza 1,0 y recomienda 0,8; r32 no ha sido ajustado contra renders, por lo que sus valores optimos son provisionales.
+- Trigger word no obligatorio: el estilo puede aparecer sin `zenlesszonezero_style`, lo que reduce la previsibilidad del control estilistico.
+- Riesgo de alucinacion visual y artefactos: como cualquier modelo de difusion, puede generar anatomias incorrectas, texto ilegible en rotulacion o incoherencias en escenas complejas; no se documentan evaluaciones al respecto.
+- Idiomas: no se especifican idiomas soportados; los ejemplos usan prompts en ingles.
+- Sesgos: no se documentan sesgos conocidos, pero el dataset de estilo proviene de un videojuego concreto y puede arrastrar sesgos de representacion de sus personajes y escenarios.
+- Documentacion incompleta: no hay datos de entrenamiento, benchmarks ni requisitos de hardware, lo que dificulta la evaluacion objetiva antes de adoptarlo.
 
 ## Enlaces
-
 - Hugging Face: https://huggingface.co/wesjos/Anima-ZenlessZoneZero-Lora
-- Modelo base: https://huggingface.co/circlestone-labs/Anima
-- Checkpoint diffusers del base: https://huggingface.co/circlestone-labs/Anima-Base-v1.0-Diffusers
-- Mirror en ModelScope: https://www.modelscope.cn/models/wesjos/Anima-ZenlessZoneZero-Lora
-- LoRA hermano (Genshin TCG): https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora
-- LoRA hermano (Panty and Stocking): https://huggingface.co/wesjos/Anima-PantyAndStocking-Lora
-- LoRA hermano (SexyFeet): https://huggingface.co/wesjos/Anima-SexyFeet-Lora
+- ModelScope (espejo): https://www.modelscope.cn/models/wesjos/Anima-ZenlessZoneZero-Lora
+- Modelo hermano Anima-Genshin-TCG-Lora: https://huggingface.co/wesjos/Anima-Genshin-TCG-Lora
+- Modelo hermano Anima-PantyAndStocking-Lora: https://huggingface.co/wesjos/Anima-PantyAndStocking-Lora
+- Modelo hermano Anima-SexyFeet-Lora: https://huggingface.co/wesjos/Anima-SexyFeet-Lora
+- Modelo base: circlestone-labs/Anima (referenciado en la model card; no se proporciona URL directa en la informacion disponible)

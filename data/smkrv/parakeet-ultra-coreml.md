@@ -2,99 +2,95 @@
 
 ## Resumen
 
-parakeet-ultra-coreml es la conversión a Core ML de moondream/parakeet-ultra, un ajuste de posentrenamiento a precisión completa sobre nvidia/parakeet-tdt-0.6b-v3. Lo publica el usuario smkrv y está pensado para ejecutar reconocimiento automático de voz (ASR) en Apple Silicon mediante la librería FluidAudio. Mantiene la misma arquitectura, tokenizador, convenciones de salida y contrato de componentes que la versión v3, por lo que funciona como reemplazo directo en integraciones existentes.
+`parakeet-ultra-coreml` es una conversión a Core ML de `moondream/parakeet-ultra`, un ajuste posterior de precisión completa del modelo `nvidia/parakeet-tdt-0.6b-v3` de NVIDIA para reconocimiento automático del habla (ASR). Lo publica el usuario `smkrv` y está pensado para ejecutarse en Apple Silicon (ANE, Neural Engine) mediante la librería FluidAudio, con soporte para iOS 17+ y macOS 14+.
 
-El modelo emplea una arquitectura RNNT (transducer) con decoder TDT (Token-and-Duration Transducer) y un encoder de aproximadamente 0,6 mil millones de parámetros. Soporta 25 idiomas europeos y está empaquetado en cinco artefactos Core ML: encoder en int8 lineal por canal (595 MB), decoder y joint en fp16, preprocesador mel y vocabulario. El repo ocupa 0,6 GB.
+El modelo mantiene la arquitectura, el tokenizador y las convenciones de salida de Parakeet TDT 0.6B v3, por lo que funciona como sustituto directo (drop-in) del componente v3 en cualquier pipeline que ya lo use. La conversión cuantiza el encoder a int8 lineal por canal (595 MB) y reexporta decoder y joint desde el checkpoint Ultra en fp16, con el preprocesador y vocabulario de v3.
 
-Su relevancia radica en que ofrece mejor precisión que la v3 original (WER de 2,13 % frente a 2,27 % en LibriSpeech test-clean y 11,67 % frente a 14,81 % de media en FLEURS) con una velocidad prácticamente idéntica en la Neural Engine, lo que lo convierte en una opción atractiva para transcripción local en macOS e iOS sin depender de la nube.
+Su relevancia radica en que ofrece ASR multilingüe (25 idiomas) ejecutable íntegramente en local sobre hardware de Apple, con mejor precisión que v3 en todos los idiomas evaluados de FLEURS (WER medio de 11,67 % frente a 14,81 %) y sin penalización medible de velocidad respecto a v3 en el ANE.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | RNNT/TDT (transducer) con encoder, decoder de predicción y joint; exportada a Core ML |
-| Parametros totales | aproximadamente 0,6 mil millones (heredados de parakeet-tdt-0.6b-v3) |
-| Parametros activos | no aplica (no es MoE) |
-| Longitud de contexto | ventana de audio fija de 15 s (mel [1,128,1501] → encoder [1,1024,188]) |
-| Tipos de cuantizacion | encoder int8 lineal por canal; decoder y joint en fp16 |
+| Arquitectura | Parakeet TDT (Transducer con decodificación tipo token-and-duration), encoder + decoder RNNT + joint |
+| Parametros totales | 0,6 B (heredados de parakeet-tdt-0.6b-v3) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | Ventana fija de 15 s de audio por inferencia (`mel [1,128,1501]` → `encoder [1,1024,188]`) |
+| Tipos de cuantizacion | Encoder int8 lineal por canal; decoder y joint en fp16 |
 | Idiomas soportados | 25: en, de, fr, es, it, pt, ru, uk, hr, sl, lv, lt, et, fi, sv, da, nl, pl, cs, sk, hu, ro, bg, el, mt |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | Core ML (.mlmodelc), vocabulario JSON |
-| Tamano del repo | 0,6 GB |
-| Compatibilidad | iOS 17+ / macOS 14+ |
-| Libreria | FluidAudio |
+| Formato de pesos | Core ML (`.mlmodelc`), con vocabulario JSON |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transducer RNNT con decodificación TDT, la misma topología que nvidia/parakeet-tdt-0.6b-v3. El encoder procesa ventanas de audio de 15 segundos con un front-end mel de 128 bandas y produce representaciones de 1024 dimensiones con 188 frames temporales. El decoder actúa como red de predicción y el joint combina ambos con un paso único y top-K de 64. La exportación Core ML mantiene el encoder en int8 lineal por canal (595 MB) y el resto de componentes en fp16.
+El modelo es un sistema ASR de tipo transducer (RNNT) con decodificación TDT (token-and-duration transducer), derivado de `nvidia/parakeet-tdt-0.6b-v3`. Se compone de cuatro artefactos Core ML: `Encoder.mlmodelc` (595 MB, int8 lineal por canal, ventana fija de 15 s), `Decoder.mlmodelc` (red de predicción RNNT en fp16), `JointDecisionv3.mlmodelc` (joint de un paso con top-K 64 en fp16) y `Preprocessor.mlmodelc` (front-end mel de v3). El vocabulario (`parakeet_vocab.json`, `parakeet_v3_vocab.json`) también procede de v3.
 
-El ajuste Ultra es un posentrenamiento a precisión completa sobre el checkpoint v3, reexportando decoder y joint desde el checkpoint Ultra, mientras que el preprocesador y el vocabulario se reutilizan de v3. No se detalla en la información disponible el volumen de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO. La receta de conversión a Core ML está publicada en el repositorio FluidInference/mobius, bajo `models/stt/parakeet-ultra/coreml`.
+El checkpoint base `moondream/parakeet-ultra` es un ajuste posterior de precisión completa sobre `nvidia/parakeet-tdt-0.6b-v3`, conservando arquitectura, tokenizador y convenciones de salida. No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La receta de conversión a Core ML está publicada en el repositorio `FluidInference/mobius` (ruta `models/stt/parakeet-ultra/coreml`).
 
 ## Capacidades
 
-- Reconocimiento automático de voz (ASR) en 25 idiomas europeos con salida de transcripción.
-- Decodificación TDT con paso único y top-K 64, optimizada para la Neural Engine de Apple.
-- Procesamiento de audio en ventanas fijas de 15 segundos.
-- Ejecución local en Apple Silicon (macOS 14+ e iOS 17+) mediante FluidAudio.
-- Integración mediante API Swift (`AsrModels.downloadAndLoad`, `AsrManager`) y CLI (`fluidaudiocli transcribe`).
-- Compatibilidad drop-in con el contrato de componentes de parakeet-tdt-0.6b-v3.
-- No se documentan capacidades de tool calling, agentes, visión ni audio más allá de la transcripción.
+- Reconocimiento automático del habla en 25 idiomas europeos, con salida de transcripción y marcas de tiempo gestionadas por FluidAudio.
+- Decodificación TDT con ventana fija de 15 s de audio por paso de inferencia.
+- Ejecución nativa en Apple Silicon mediante Core ML y el Neural Engine (ANE).
+- Integración directa con la librería FluidAudio (Swift) y su CLI `fluidaudiocli`.
+- Sustitución directa del componente v3 en contratos de pipeline existentes (mismo vocabulario y convenciones de salida).
+- No se documentan capacidades de traducción, diarización de hablantes, tool calling ni razonamiento multi-paso; el modelo es exclusivamente ASR.
 
 ## Casos de uso
 
-- Transcripción local en aplicaciones macOS: integrar el modelo con FluidAudio para convertir audio a texto sin enviar datos a servidores, aprovechando la ventana de 15 s y la ejecución en la Neural Engine.
-- Subtitulado y actas de reuniones en iOS: procesar segmentos de audio de hasta 15 s en el dispositivo para generar transcripciones multilingües en tiempo real.
-- Dictado por voz en aplicaciones de productividad: usar la API Swift de FluidAudio para transcribir entradas de micrófono con baja latencia en equipos Apple Silicon.
-- Indexación y búsqueda de archivos de audio: transcribir corpus de grabaciones en 25 idiomas europeos para habilitar búsqueda textual sobre el contenido hablado.
-- Atención al cliente con análisis de llamadas: transcribir conversaciones grabadas para extraer métricas y resúmenes, con la ventaja de que el procesamiento es local y cumple con requisitos de privacidad.
-- Investigación en lingüística computacional: comparar WER entre idiomas europeos usando los resultados publicados en FLEURS como referencia reproducible.
-- Pipeline de accesibilidad: generar subtítulos automáticos en aplicaciones de vídeo para macOS e iOS aprovechando la compatibilidad con iOS 17+ y macOS 14+.
+- Transcripción local en aplicaciones macOS/iOS: integrar el modelo con FluidAudio para transcribir audio del usuario sin enviar datos a la nube, aprovechando la ejecución en el ANE y la ventana de 15 s por inferencia.
+- Subtitulado y actas de reuniones multilingües: procesar grabaciones en cualquiera de los 25 idiomas soportados y generar transcripciones con marcas de tiempo para posterior post-procesado.
+- Asistentes de voz offline: usar el modelo como front-end ASR en asistentes embebidos en dispositivos Apple, donde la latencia y la privacidad son críticas.
+- Dictado por voz en editores y herramientas de productividad: transcripción en tiempo casi real de fragmentos cortos (≤15 s) con WER bajo en inglés (2,13 % en LibriSpeech test-clean).
+- Indexación y búsqueda de archivos de audio: transcribir grandes volúmenes de audio en local para alimentar motores de búsqueda textual o sistemas RAG sobre contenido hablado.
+- Aplicaciones de accesibilidad: conversión de voz a texto para personas con discapacidad auditiva en dispositivos Apple, con soporte multilingüe europeo.
+- Pipelines de análisis de llamadas o atención al cliente: transcripción por lotes en servidores macOS con Apple Silicon para extraer texto de grabaciones antes de aplicar análisis posteriores.
 
 ## Benchmarks y rendimiento
 
-Datos publicados en la model card (FluidAudio, Mac serie M, corpus completos, WER a nivel de corpus):
+Datos publicados en la model card (FluidAudio, Mac con chip M-series, corpus completos, WER a nivel de corpus):
 
-| Benchmark | v3 (Core ML) | ultra (este repo) |
+| Corpus | v3 (Core ML) | ultra (este repo) |
 |---|---:|---:|
 | LibriSpeech test-clean (2620 archivos) | 2,27 % | 2,13 % |
 | LibriSpeech test-other (2939 archivos) | 4,12 % | 3,81 % |
-| FLEURS, 24 idiomas × 100 muestras (media) | 14,81 % | 11,67 % |
+| FLEURS, 24 idiomas × 100 muestras, media | 14,81 % | 11,67 % |
 
-El encoder int8 obtiene el mismo WER que una exportación fp16 (2,13 % / 3,79 %). La velocidad es similar a v3 ejecutada en la misma máquina: 126,7× frente a 128,6× en test-clean sobre la ANE. Ultra mejora en los 24 idiomas de FLEURS evaluados.
+Notas adicionales de la model card: Ultra gana en los 24 idiomas de FLEURS; el encoder int8 obtiene el mismo WER que una exportación fp16 (2,13 % / 3,79 %); la velocidad está dentro de unos pocos puntos porcentuales de v3 ejecutado consecutivamente en la misma máquina (126,7× frente a 128,6× en el ANE para test-clean).
 
 ## Requisitos de hardware
 
-- Plataforma: Apple Silicon exclusivamente (Neural Engine), con iOS 17+ o macOS 14+.
-- VRAM/espacio: el encoder ocupa 595 MB en int8; el repo completo pesa 0,6 GB.
-- GPU recomendadas: no aplica GPU discreta; se ejecuta en la Neural Engine de chips M-series y A-series compatibles.
-- No cabe en GPUs de consumidor tipo RTX porque el formato es Core ML y no hay pesos GGUF ni safetensors publicados.
-- Despliegue: FluidAudio (Swift) y fluidaudiocli; no se documentan opciones vLLM, llama.cpp, Ollama ni TGI.
-- Rendimiento: aproximadamente 126,7× tiempo real en test-clean sobre la ANE según la model card.
+- VRAM/almacenamiento: el repositorio ocupa 0,6 GB; el encoder int8 pesa 595 MB y decoder/joint en fp16 son de tamaño reducido.
+- Hardware objetivo: Apple Silicon (M-series) con Neural Engine; requiere iOS 17+ o macOS 14+.
+- No está pensado para GPU NVIDIA/AMD ni para CPU x86: el formato Core ML y la librería FluidAudio lo limitan al ecosistema Apple.
+- Despliegue: FluidAudio (Swift) con `AsrModels.downloadAndLoad(version: .ultra)` y CLI `swift run fluidaudiocli transcribe audio.wav --model-version ultra`. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI (no aplica a un modelo ASR Core ML).
+- Rendimiento: ~126,7× tiempo real en test-clean sobre el ANE (según la model card), dentro de unos pocos puntos porcentuales de v3.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | WER LibriSpeech test-clean | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | WER relevante | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| parakeet-ultra-coreml | ~0,6 B | ventana 15 s | 2,13 % | CC-BY-4.0 | Core ML, FluidAudio |
-| nvidia/parakeet-tdt-0.6b-v3 (Core ML) | ~0,6 B | ventana 15 s | 2,27 % | CC-BY-4.0 (según upstream) | Core ML, FluidAudio |
-| moondream/parakeet-ultra | ~0,6 B | ventana 15 s | no disponible en la información | CC-BY-4.0 | checkpoint original |
-
-No se dispone de datos de otros modelos ASR comparables en la información proporcionada.
+| parakeet-ultra-coreml (este) | 0,6 B | 15 s fijos | 2,13 % LS clean; 11,67 % FLEURS media | CC-BY-4.0 | Core ML / FluidAudio |
+| nvidia/parakeet-tdt-0.6b-v3 | 0,6 B | 15 s (según exportación) | 2,27 % LS clean; 14,81 % FLEURS media (Core ML) | no disponible en la información | Checkpoint NVIDIA original |
+| moondream/parakeet-ultra | 0,6 B | no disponible | no disponible (checkpoint base de este repo) | CC-BY-4.0 | Hugging Face |
+| GigaAM Multilingual v2 | no disponible | no disponible | no disponible | no disponible | Empaquetado junto a este modelo en Letopis |
 
 ## Limitaciones y advertencias
 
-- Solo funciona en el ecosistema Apple (Core ML, iOS 17+/macOS 14+); no es portable a otras plataformas sin reconversión.
-- Ventana de audio fija de 15 s: audios más largos requieren segmentación externa.
-- Cobertura limitada a 25 idiomas europeos; no se documentan idiomas asiáticos, africanos ni americanos distintos del inglés.
-- No se detallan sesgos conocidos ni tasas de alucinación en la información disponible.
-- La licencia CC-BY-4.0 permite uso comercial con atribución, pero conviene verificar la licencia del checkpoint upstream y de los componentes v3 reutilizados.
-- El WER en FLEURS (11,67 % de media) indica margen de error notable en audio no inglés; validar por idioma antes de producción.
-- Depende de una versión de FluidAudio "≥ next release" según la model card, lo que puede implicar incompatibilidades con versiones actuales.
-- No se documentan capacidades de puntuación, diarización ni marcas de tiempo.
+- Ventana fija de 15 s de audio por inferencia: los audios más largos deben segmentarse externamente.
+- Solo ASR: no realiza traducción, diarización ni razonamiento; cualquier tarea adicional requiere modelos auxiliares.
+- Dependencia estricta del ecosistema Apple (Core ML, iOS 17+/macOS 14+, FluidAudio); no es portable a otras plataformas sin reconversión.
+- Requiere una versión de FluidAudio posterior a la actual ("≥ next release" según la model card); versiones anteriores pueden no reconocer la versión `.ultra`.
+- Licencia CC-BY-4.0: permite uso comercial con atribución; es necesario cumplir los términos de atribución del checkpoint upstream.
+- No se documentan sesgos específicos ni tasas de alucinación; como todo modelo ASR, puede producir transcripciones plausibles pero incorrectas en audio ruidoso o con acentos no representados.
+- El WER en FLEURS (11,67 % de media) es notablemente superior al de LibriSpeech, lo que indica un rendimiento desigual entre idiomas y dominios.
+- No se dispone de información sobre el dataset de entrenamiento ni sobre posibles evaluaciones de seguridad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/smkrv/parakeet-ultra-coreml
 - Modelo base: https://huggingface.co/moondream/parakeet-ultra
-- Checkpoint upstream de referencia: nvidia/parakeet-tdt-0.6b-v3 (no se proporciona URL directa en la información)
+- Checkpoint original NVIDIA: `nvidia/parakeet-tdt-0.6b-v3` (referenciado en la model card)
 - Receta de conversión: https://github.com/FluidInference/mobius (ruta `models/stt/parakeet-ultra/coreml`)
+- Aplicación Letopis: https://letopisapp.com/
+- Idiomas soportados en Letopis: https://letopisapp.com/languages/

@@ -36,12 +36,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 40,
+  "downloads_30d": 34,
   "trending_score": 0,
   "parameters": 28312206848,
   "parameters_human": "28.31B",
-  "storage_bytes": 152332347984,
-  "storage_human": "152.3 GB",
+  "storage_bytes": 95823947833,
+  "storage_human": "95.8 GB",
   "context_length": null,
   "base_model": "Blackfrost-AI/CYBER-FROST-3.8-BF16, Blackfrost-AI/CYBER-FROST-3.8-FP8",
   "formats": [

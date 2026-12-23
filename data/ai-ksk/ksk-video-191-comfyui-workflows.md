@@ -2,89 +2,87 @@
 
 ## Resumen
 
-AI-KSK/ksk-video-191-comfyui-workflows no es un modelo de IA en el sentido estricto, sino un repositorio de flujos de trabajo (workflows) de ComfyUI publicados como material complementario del episodio 191 del canal AI-KSK. El contenido son ficheros JSON que describen grafos de nodos para ComfyUI, la interfaz de nodos para modelos de difusion, y que hacen referencia a modelos externos que deben existir en el entorno del usuario para poder ejecutarse.
+AI-KSK/ksk-video-191-comfyui-workflows no es un modelo de inteligencia artificial, sino un repositorio de flujos de trabajo (workflows) para ComfyUI publicados como parte del episodio 191 de la serie AI-KSK. Contiene 19 archivos JSON de grafos de nodos, 3 de ellos analizados nodo a nodo (125 nodos en total), y 5 imagenes de portada extraidas de la ejecucion real. Los grafos estan construidos sobre modelos de terceros de la familia Qwen-Image (incluido Qwen-Image-Edit 2511) y FLUX (incluido flux-2-klein-9b), que no se redistribuyen en el repositorio.
 
-El repositorio cubre tres areas tematicas: intercambio de caras ("2511面部交换", con variantes de ejemplo y de repintado con pegado de vuelta), ampliacion de imagen de alta resolucion con el modelo Klein9B, y un pipeline de segmentacion, traduccion y sintesis de voz (TTS) con manifiestos y segmentos para japones, coreano, portugues y espanol. Los ficheros de segmentacion y TTS sugieren un flujo de doblaje o localizacion de video basado en subtitulos SRT.
+El proposito del repositorio es documentar una tuberia concreta de mejora de imagen (upscale/restore) y de intercambio facial con repintado enmascarado (masked repaint), incluyendo los ajustes exactos que se ejecutaron y las causas conocidas de fallo. Es relevante para desarrolladores que quieran reproducir resultados de video/imagen generativa en ComfyUI sin tener que reconstruir el cableado desde cero, ya que los grafos resuelven los pesos por nombre de archivo exacto y dejan constancia de las dependencias necesarias.
 
-El repo tiene 0 descargas y 0 likes en el momento de la consulta, un tamano de 0.0 GB y no declara licencia, idiomas ni pipeline. Se trata de material didactico, no de un producto empaquetado, y el propio autor lo etiqueta como "tutorial workflows, not packaged products". Creado el 2026-11-15 y actualizado el 2026-12-10, su interes es practico para quien siga el tutorial, no como artefacto de modelo evaluable.
+El tamano del repositorio es de 0,0 GB (solo JSON e imagenes), la licencia es Apache-2.0 para los grafos y notas, y los modelos referenciados quedan sujetos a sus propias licencias de terceros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (no es un modelo; son grafos JSON de ComfyUI) |
-| Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible (los workflows incluyen variantes de segmentos en japones, coreano, portugues y espanol) |
-| Licencia | no disponible |
-| Formato de pesos | no disponible (ficheros .json de workflow, no pesos) |
+| Arquitectura | No es un modelo; repositorio de grafos ComfyUI sobre Qwen-Image y FLUX |
+| Parametros totales | No disponible (no es un modelo) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible (los grafos referencian fp8, fp16, bf16 y fp32 en los pesos de terceros) |
+| Idiomas soportados | en, zh (segun tags de la model card) |
+| Licencia | Apache-2.0 (contenido del repositorio); pesos de terceros con sus propias condiciones |
+| Formato de pesos | No aplica: el repositorio contiene JSON de ComfyUI e imagenes PNG; los pesos referenciados son .safetensors y .pth de terceros |
 
 ## Arquitectura y entrenamiento
 
-No aplica. El repositorio no contiene pesos ni un modelo entrenado: contiene 23 ficheros JSON que son exportaciones de grafos de ComfyUI. Cada fichero describe nodos, conexiones y parametros que ComfyUI interpreta para orquestar modelos de difusion y utilidades auxiliares. Los modelos referenciados por los workflows (por ejemplo, el modelo de ampliacion Klein9B o el modelo de intercambio facial "2511") no se distribuyen en este repo y deben estar instalados en el entorno del usuario.
+No hay arquitectura de modelo que describir: el repositorio contiene grafos de nodos de ComfyUI (JSON) que orquestan modelos de terceros. La composicion de los grafos analizados incluye nodos `PreviewImage` x15, `LoadImage` x6, `SaveImage` x5, `CLIPTextEncode` x5, `UNETLoader` x4 y `Reroute` x4, ademas de 4 nodos cargadores de LoRA que permiten intercambiar adaptadores sin recablear el grafo.
 
-No hay informacion sobre datos de entrenamiento, tokens, RLHF/DPO ni innovaciones de arquitectura, porque no hay modelo. La unica "arquitectura" relevante es la topologia del grafo definida en cada JSON: un workflow de intercambio facial, un workflow de ampliacion de imagen y varios workflows de fusion de segmentos y manifiestos para el pipeline de traduccion y TTS.
+Los modelos referenciados por nombre de archivo dentro de los grafos son: `4x_NMKD-Siax_200k.pth`, `Qwen-Edit-2511-8步加速-Lightning-LoRA_V1.safetensors`, `bfs_head_v5_2511_merged_version_rank_16_fp16.safetensors`, `custom_lightning_4or8steps_rank_4_fp32.safetensors`, `flux-2-klein-9b.safetensors`, `flux2-vae.safetensors`, `qwen_2.5_vl_7b_fp8_scaled.safetensors`, `qwen_3_8b.safetensors`, `qwen_image_edit_2509_fp8_e4m3fn.safetensors`, `qwen_image_edit_2511_bf16.safetensors`, `qwen_image_edit_2511_fp8mixed.safetensors` y `qwen_image_vae.safetensors`. No se ha entrenado ningun modelo en este repositorio ni se redistribuyen pesos.
 
 ## Capacidades
 
-- Ejecucion de workflows de ComfyUI para intercambio facial, con una variante de ejemplo y otra de repintado con pegado de vuelta ("重绘贴回").
-- Ampliacion de imagen de alta resolucion mediante el workflow Klein9B, orientado a mejorar detalle sin alterar caras ni descomponer la composicion, segun la descripcion del autor.
-- Fusion de segmentos de video o audio a partir de manifiestos, con variantes por idioma (japones, coreano, portugues, espanol).
-- Generacion de manifiestos de segmentos y ficheros de segmentos pendientes de TTS por idioma.
-- Origen de segmentos a partir de subtitulos SRT ordenados y ficheros de segmentos traducidos.
-- No incluye tool calling, agentes, razonamiento multi-paso ni modo thinking: no es un modelo de lenguaje.
+- Orquestacion de grafos ComfyUI para generacion y edicion de imagen.
+- Etapa dedicada de upscale/restore (ampliacion y restauracion de detalle).
+- Repintado enmascarado (masked repaint) para edicion localizada.
+- Intercambio facial (face swap) con repintado y pegado de vuelta (贴回).
+- Carga de LoRA intercambiable sin recablear el grafo (4 nodos cargadores de LoRA).
+- Entradas: una o mas imagenes fijas y prompts de texto. Salidas: imagenes PNG.
+- No incluye tool calling, agentes, razonamiento multi-paso ni capacidades de audio.
 
 ## Casos de uso
 
-- Intercambio facial en produccion audiovisual: cargar el workflow "2511面部交换（示例）" en ComfyUI y sustituir la cara de un sujeto en un clip, usando la variante de repintado con pegado de vuelta cuando se requiera preservar el resto de la imagen original.
-- Ampliacion de imagenes para impresion o publicacion: usar Klein9B图片放大 para reescalar una imagen aumentando detalle sin reordenar la composicion, adecuado para material grafico que no debe recomponerse.
-- Doblaje o localizacion de video a varios idiomas: encadenar los manifiestos de segmentos (japones, coreano, portugues, espanol) con los ficheros de segmentos pendientes de TTS para generar pistas de voz por idioma.
-- Sincronizacion de subtitulos y segmentos: partir de source_segments_from_srt_sorted.json para ordenar segmentos derivados de un SRT y alimentar el pipeline de traduccion.
-- Traduccion y fusion de segmentos traducidos: usar translated_segments.json y merge_segments.json para reconstruir el video o audio con los segmentos traducidos en el orden correcto.
-- Reproduccion de tutoriales: seguir el episodio 191 en YouTube o Bilibili y cargar los JSON como punto de partida para aprender a montar grafos de ComfyUI para estas tareas.
-- Reutilizacion como plantilla: adaptar los grafos a modelos propios instalados en el entorno, ya que los workflows referencian modelos externos que deben existir localmente.
+- Reproduccion de resultados del episodio 191: abrir el grafo correspondiente (`Klein9B图片放大.json`, `2511面部交换（示例）.json` o `2511面部交换（重绘贴回）.json`) y ejecutarlo con los mismos pesos y semilla para replicar la ejecucion grabada.
+- Ampliacion y restauracion de imagenes de alta resolucion: usar el grafo `Klein9B图片放大.json` (31 nodos) sobre `flux-2-klein-9b.safetensors` y `4x_NMKD-Siax_200k.pth` para una etapa de upscale sin alterar la composicion.
+- Intercambio facial en postproduccion: emplear el grafo de 55 nodos (`2511面部交换（重绘贴回）.json`) con `qwen_image_edit_2511_*` y el LoRA de cabeza `bfs_head_v5_2511_merged_version_rank_16_fp16.safetensors` para sustituir un rostro manteniendo el resto de la escena.
+- Edicion localizada con mascaras: aprovechar el repintado enmascarado para modificar solo una region de la imagen sin regenerar el resto del encuadre.
+- Prototipado de tuberias de video/imagen generativa: reutilizar los grafos como base para encadenar etapas (upscale, repintado, intercambio facial) y aislar que etapa falla reejecutando solo la que falla.
+- Evaluacion de adaptadores LoRA: los 4 nodos cargadores de LoRA permiten probar distintos adaptadores (aceleracion Lightning de 4 u 8 pasos, estilizado) sin reescribir el grafo.
+- Despliegue en la nube sin instalacion local: las tres copias en RunningHub permiten ejecutar los mismos grafos directamente desde el navegador.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica explicitamente que no se publica ningun benchmark de tiempo de ejecucion y que el rendimiento depende de GPU, resolucion, numero de pasos y ajustes de offload.
 
 ## Requisitos de hardware
 
-- No aplica en terminos de VRAM del repositorio: los JSON no consumen VRAM por si mismos.
-- El consumo dependera de los modelos referenciados por cada workflow (intercambio facial, ampliacion Klein9B, TTS) y de su cuantizacion, datos no disponibles en la informacion proporcionada.
-- Se requiere una instalacion funcional de ComfyUI con los modelos referenciados presentes en el entorno, segun las notas del autor.
-- GPU recomendadas: no disponible.
-- Opciones de despliegue: ComfyUI (interfaz de nodos); no se mencionan vLLM, llama.cpp, Ollama ni TGI, que no aplican a este tipo de artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible. Depende de los modelos de terceros cargados (Qwen-Image-Edit 2511 en bf16/fp8, flux-2-klein-9b, qwen_2.5_vl_7b, qwen_3_8b, LoRAs y VAE) y de los ajustes de offload del grafo.
+- GPU recomendadas: no disponible en la informacion proporcionada.
+- Compatibilidad con GPU de consumo: no disponible; debe valorarse segun la suma de pesos cargados y la cuantizacion elegida (los grafos referencian variantes fp8, bf16 y fp16).
+- Opciones de despliegue: ComfyUI (build reciente) con las extensiones ComfyUI-KJNodes, ComfyUI-TTP tile tools, rgthree-comfy y ComfyUI-LayerStyle; tambien ejecutable en RunningHub mediante las copias enlazadas.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay modelos comparables en la misma categoria porque el repositorio no es un modelo, sino una coleccion de workflows de ComfyUI para un episodio concreto de un canal.
+No disponible. Este repositorio no es un modelo y no se han proporcionado alternativas comparables en la informacion. Como referencia de categoria, los propios grafos dependen de Qwen-Image-Edit 2511 y FLUX (flux-2-klein-9b), pero no se aportan datos comparativos de rendimiento.
 
 ## Limitaciones y advertencias
 
-- No es un modelo: no se puede evaluar con benchmarks, no tiene pesos, no tiene licencia declarada y no debe tratarse como artefacto de inferencia.
-- Los workflows referencian modelos que deben existir en el entorno; sin ellos los grafos no se ejecutan.
-- El propio autor indica que son workflows de tutorial, no productos empaquetados.
-- El README incluye enlaces de afiliado (RunningHub con codigo de invitacion y la plataforma 88API) y el autor declara que puede recibir comision; conviene tenerlo en cuenta al seguirlos.
-- El autor declara no estar afiliado a los autores de los modelos ni a RunningHub.
-- Hay ficheros duplicados en el listado (translated_segments.json aparece cinco veces), lo que puede generar ambiguedad al descargar.
-- Sin licencia declarada, el uso comercial y la redistribucion de los JSON quedan en un limbo legal; hay que contactar con el autor antes de reutilizarlos en produccion.
-- Los flujos de intercambio facial pueden tener implicaciones de consentimiento y derechos de imagen; su uso en personas reales requiere autorizacion.
-- No hay informacion sobre sesgos, alucinacion ni limitaciones de contexto o idioma porque no hay modelo subyacente descrito.
+- Los grafos resuelven los pesos por nombre de archivo exacto; si los archivos se renombran o se colocan en otra subcarpeta, los cargadores fallan (de forma silenciosa o ruidosa segun el nodo). Es la causa mas comun de que un grafo correcto no funcione.
+- Apilar varios LoRA multiplica su efecto en lugar de mezclarlo; se recomienda cargar un solo movimiento o estilo a la vez.
+- Los archivos `merge_segments*.json` son utilidades de segmentos de subtitulos, no grafos de ComfyUI; cargarlos produce un lienzo vacio. Los 16 JSON restantes son variantes o utilidades.
+- Los resultados dependen del hardware y de la version de ComfyUI; un grafo que funciona en un build puede fallar en otro sin cambios en el JSON.
+- Los modelos referenciados son de terceros y quedan sujetos a sus propias licencias; el repositorio no redistribuye pesos ni reclama autoria sobre ellos.
+- No hay datos de sesgos, alucinacion ni cobertura idiomatica del propio repositorio, ya que no es un modelo.
+- La model card incluye un enlace de afiliado a una plataforma de API (88API) con divulgacion de comision; no forma parte de la funcionalidad tecnica.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/AI-KSK/ksk-video-191-comfyui-workflows
-- Tutorial en YouTube: https://youtu.be/9l_xjeI881w
-- Tutorial en Bilibili: https://www.bilibili.com/video/BV1DpADznEo2/
-- RunningHub (post 1, con codigo de invitacion): https://www.runninghub.ai/post/2072999225673424896?inviteCode=rh-v1111
-- RunningHub (post 2, con codigo de invitacion): https://www.runninghub.ai/post/2027381547103424514/?inviteCode=rh-v1111
-- RunningHub (post 3, con codigo de invitacion): https://www.runninghub.ai/post/2072999224364802048?inviteCode=rh-v1111
-- Civitai, workflow Klein9B图片放大: https://civitai.com/models/3066029
-- Civitai, workflow 2511面部交换（示例）: https://civitai.com/models/3066030
-- Civitai, workflow 2511面部交换（重绘贴回）: https://civitai.com/models/3066031
-- Espejo en ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-191-comfyui-workflows
-- Plataforma 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3
+- Hugging Face: https://huggingface.co/AI-KSK/ksk-video-191-comfyui-workflows
+- Tutorial en Bilibili (chino): https://www.bilibili.com/video/BV1DpADznEo2/
+- Tutorial en YouTube: https://www.youtube.com/watch?v=9l_xjeI881w
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2027381547103424514?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999224364802048?inviteCode=rh-v1111
+- Copia ejecutable en RunningHub: https://www.runninghub.ai/post/2072999225673424896?inviteCode=rh-v1111
+- Civitai (Klein9B图片放大): https://civitai.com/models/3066029
+- Civitai (2511面部交换, ejemplo): https://civitai.com/models/3066030
+- Civitai (2511面部交换, repintado): https://civitai.com/models/3066031
+- ModelScope: https://modelscope.cn/models/Sunjian520/ksk-video-191-comfyui-workflows
+- Plataforma API 88API (enlace de afiliado): https://88api.ai/sign-up?aff=usx3

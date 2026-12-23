@@ -2,91 +2,89 @@
 
 ## Resumen
 
-SabiYarn-0.6B-Base es un modelo de lenguaje base (no instruido) de 650,2 millones de parámetros desarrollado por AletheiaAING, orientado a lenguas africanas con inglés, francés y árabe como acompañantes. Cubre 19 códigos de idioma, entre ellos yoruba (yo), igbo (ig), hausa (ha), pcm, suajili (sw), amárico (am), tigriña (ti), zulú (zu), xhosa (xh), shona (sn), kinyarwanda (rw), twi (tw), akánico (ak), ewé (ee), fon (fon) y wólof (wo). El modelo está preentrenado sobre 33,7 mil millones de tokens con una arquitectura transformer de 40 capas y una ventana de entrenamiento de 512 tokens.
+SabiYarn-0.6B es un modelo de lenguaje de tipo base con 650 millones de parámetros desarrollado por AletheiaAING, orientado a lenguas africanas junto con inglés, francés y árabe. Se distribuye en Hugging Face bajo licencia CC-BY-4.0 y pipeline de generación de texto. El modelo está preentrenado, no ajustado por instrucciones: su función principal es la continuación de texto, aunque se entrenó con algunos formatos simples de etiquetas para pares de traducción y de prompt-respuesta.
 
-Su relevancia radica en dos factores. Por un lado, ofrece un vocabulario byte-level BPE de 81.920 tokens construido específicamente para lenguas africanas, lo que reduce la fragmentación de texto en idiomas habitualmente subrepresentados. Por otro, incorpora formatos de etiquetas durante el preentrenamiento (traducción, pares instrucción-respuesta y etiquetas de idioma) que permiten usar el modelo en tareas concretas sin ajuste previo, aunque con fiabilidad limitada en direcciones no inglesas. La licencia CC-BY-4.0 permite uso comercial con atribución.
+Pese a su tamaño reducido, emplea un vocabulario de 81.920 tokens BPE a nivel de byte construido específicamente para lenguas africanas, lo que es un punto diferencial en un nicho con muy poca oferta de modelos abiertos: cubre yoruba (yo), igbo (ig), hausa (ha), pidgin nigeriano (pcm), suajili (sw), amárico (am), tigriña (ti), zulú (zu), xhosa (xh), shona (sn), kinyarwanda (rw), twi (tw), akan (ak), ewé (ee), fongbe (fon) y wólof (wo), además de inglés, francés y árabe.
 
-## Especificaciones técnicas
+El modelo ha sido entrenado con 33.700 millones de tokens en ventanas de 512 tokens. El autor mantiene ramas de checkpoints en evolución (`cpt2-latest` y `cpt2-best`) y anuncia una fase posterior que ampliará el contexto a 4.096 tokens.
 
-| Parámetro | Valor |
+## Especificaciones tecnicas
+
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (SabiYarn dense), con embeddings de entrada y salida atados |
-| Parámetros totales | 650.205.184 (650,2 M) |
-| Parámetros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 512 tokens de entrenamiento (entradas más largas no verificadas) |
-| Tipos de cuantización | No disponible (pesos publicados en fp32; el autor recomienda cargar en bf16) |
+| Arquitectura | Transformer denso (`sabiyarn_dense`), pre-normativa, SwiGLU, QK-norm por cabeza, atención GQA y posiciones rotatorias parciales |
+| Parametros totales | 650.205.184 (650,2 M), embeddings de entrada y salida atados |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 512 tokens en entrenamiento; la ampliación a 4.096 está anunciada para una fase posterior |
+| Tipos de cuantizacion | No disponible de forma oficial; los pesos se publican en fp32 y se recomienda cargar en bf16 |
 | Idiomas soportados | yo, ig, ha, pcm, sw, am, ti, zu, xh, sn, rw, tw, ak, ee, fon, wo, en, fr, ar |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | safetensors (fp32, `model.safetensors`, 2,6 GB) |
-
-Detalles adicionales de arquitectura: 40 capas, tamaño oculto 1024, feed-forward 3584 con SwiGLU, 16 cabezas de consulta y 8 de clave-valor (GQA), dimensión por cabeza 64, QK-norm por cabeza. Posiciones rotatorias con base 500.000 en 30 capas y sin rotación posicional en cada cuarta capa. Vocabulario de 81.920 tokens byte-level BPE.
+| Formato de pesos | safetensors (`model.safetensors`, 2,6 GB en fp32) con código personalizado (`configuration_sabiyarn.py`, `modeling_sabiyarn.py`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer decoder-only denso de 650,2 M de parámetros con embeddings atados, atención con 16 cabezas de consulta y 8 de clave-valor (GQA con ratio 2:1), QK-norm por cabeza y RoPE con base 500.000 aplicado en 30 de las 40 capas, dejando cada cuarta capa sin rotación posicional. El feed-forward usa SwiGLU con dimensión intermedia 3584. La arquitectura está definida en dos ficheros propios del repositorio (`configuration_sabiyarn.py` y `modeling_sabiyarn.py`), por lo que requiere `trust_remote_code=True`; el autor indica compatibilidad verificada con transformers 4.51.3, 4.57.1, 5.0.0, 5.14.1 y 5.27.1.
+El modelo sigue una arquitectura transformer denso con 40 capas, dimensión oculta de 1.024 y feed-forward de 3.584 con activación SwiGLU. La atención usa 16 cabezas de consulta y 8 de clave-valor (GQA), con tamaño de cabeza de 64 y QK-norm por cabeza. Las posiciones son rotatorias con base 500.000 aplicadas en 30 de las 40 capas: cada cuarta capa carece de rotación posicional. El tokenizador es un BPE a nivel de byte de 81.920 tokens diseñado para lenguas africanas, con embeddings de entrada y salida atados.
 
-El preentrenamiento consumió 33,7 mil millones de tokens (33.705.951.232) en una única pasada sin repeticiones. La mezcla final procede de una muestra estratificada del corpus multilingüe del autor (27,79 B de tokens, con etiquetas de idioma exactas por documento) más una mezcla de etapas anteriores tomada de tres shards del mismo corpus (3,52 B de tokens, con etiquetas estimadas). Los datos se formatearon con etiquetas de traducción (`<translate>…<xxx>`), pares instrucción-respuesta (`<prompt>…<response>`), etiquetas de idioma de tres letras y `</s>` como fin de documento. No se menciona RLHF, DPO ni ajuste por instrucciones: es un checkpoint base. El autor advierte de que las etiquetas de chat (`<|user|>`, `<|assistant|>`, `<tool_call>`, `<think>`, etc.) existen en el vocabulario pero no se vieron en entrenamiento, por lo que carecen de significado aprendido.
+El preentrenamiento consumió 33.700 millones de tokens con secuencias de 512 tokens. Cada documento comienza tras el `</s>` del anterior y no puede atender a nada previo, de modo que no debe anteponerse `<s>` ni `</s>` a la entrada (añadir un `</s>` inicial duplica aproximadamente la pérdida por token: de ~3,4 a 5,9-7,2 medido en 30 pasajes de cinco idiomas). No se documenta uso de RLHF ni DPO: el modelo es base y no está ajustado por instrucciones. Como innovaciones operativas, el autor publica ramas con checkpoints continuos (un paso equivale a 1.048.576 tokens) que registran `cumulative_step`, `tokens_total` y `mean_bpb` (bits por byte en held-out) en `checkpoint.json`, lo que permite seguir el entrenamiento sin descargar los pesos.
 
 ## Capacidades
 
-- Generación de texto autoregresiva en 19 idiomas, con foco en lenguas africanas.
-- Continuación de texto sin formato especial (el autor recomienda no anteponer `<s>` ni `</s>`).
-- Traducción mediante la etiqueta `<translate>`, con mayor fiabilidad hacia inglés que desde inglés.
-- Pares instrucción-respuesta mediante `<prompt>…<response>`, con calidad limitada por ser modelo base.
-- Etiquetado de idioma mediante códigos de tres letras (`<yor>`, `<hau>`, `<ibo>`, `<swh>`, `<twi>`, `<eng>`, `<afr>`, `<fra>`, `<tir>`, `<amh>`, etc.).
-- Decodificación greedy o con muestreo (temperatura, top-p, repetition penalty) y generación por lotes con padding a la izquierda.
-- No soporta tool calling, agentes, visión, audio ni modo de razonamiento: esas etiquetas no se entrenaron.
-- No es un modelo de chat: `apply_chat_template` proporciona el formato para ajuste fino, no un comportamiento conversacional.
+- Generación de texto libre y continuación de documentos en 19 idiomas, con especial cobertura de lenguas africanas de África Occidental, Oriental y Austral.
+- Pares de traducción y de prompt-respuesta mediante formatos simples de etiquetas vistos durante el preentrenamiento (etiquetas tipo `<prompt>`, `<response>`, y equivalentes de chat).
+- Modelo base: no sigue instrucciones generales ni mantiene un rol de asistente de forma fiable.
+- Sin capacidad documentada de tool calling ni de function calling.
+- Sin soporte documentado de razonamiento multi-paso, modo de pensamiento ni agentes.
+- Multilingüismo: inglés, francés y árabe como lenguas de acompañamiento; resto de lenguas africanas listadas.
+- Sin capacidades de visión ni audio.
 
 ## Casos de uso
 
-- Traducción hacia inglés de textos en lenguas africanas: usar `<translate>TEXTO<eng>` con decodificación greedy; es la dirección más fiable según el autor y resulta adecuada para normalizar contenido multilingüe en pipelines de datos.
-- Generación y aumento de corpus para lenguas de bajos recursos: el modelo puede continuar pasajes en yoruba, hausa, suajili o amárico para crear datos sintéticos de entrenamiento o evaluación, aprovechando su vocabulario BPE específico.
-- Punto de partida para ajuste fino por instrucciones: el repositorio incluye `chat_template.jinja` con el formato `<s><|user|>…</s><|assistant|>…</s>` y soporte opcional de definiciones de herramientas, pensado para que terceros entrenen un modelo conversacional sobre esta base.
-- Clasificación o etiquetado lingüístico: las etiquetas de idioma de tres letras permiten construir tareas de identificación de idioma o segmentación de documentos multilingües en corpus africanos.
-- Investigación en tokenización multilingüe: el vocabulario de 81.920 tokens permite estudiar la eficiencia de compresión de texto en lenguas africanas frente a tokenizadores genéricos.
-- Prototipado en entornos con recursos limitados: con 650 M de parámetros y pesos cargables en bf16, cabe en una GPU de consumo para experimentos de generación y evaluación sin infraestructura dedicada.
-- Evaluación comparativa de modelos base multilingües: sirve como referencia de línea base para medir pérdida por token en pasajes retenidos de cinco idiomas (el autor reporta ~3,4 sin `</s>` inicial frente a 5,9-7,2 con él).
+- Generación de texto en lenguas africanas de bajos recursos: el modelo sirve de base para completar frases o párrafos en yoruba, igbo, hausa, suajili, zulú, etc., aprovechando un vocabulario BPE específico de 81.920 tokens que evita la fragmentación excesiva típica de tokenizadores anglocéntricos.
+- Ajuste fino supervisado para asistencia al usuario: al ser un modelo base pequeño, es un punto de partida económico para SFT en un dominio concreto (por ejemplo, consultas en una lengua africana) antes de exponerlo como asistente.
+- Traducción pocos-muestra: los formatos de etiquetas simples vistos en preentrenamiento permiten pedir traducciones en el formato entrenado, útil para prototipos de traducción automática entre inglés, francés y lenguas africanas.
+- Investigación lingüística y evaluación de cobertura: su tokenizador permite medir fertility y compresión de tokens por idioma, y el autor publica `mean_bpb` en held-out para comparar checkpoints.
+- Fine-tuning económico en hardware de consumo: con 650 M de parámetros y pesos en fp32 de 2,6 GB, cabe en una GPU de 24 GB en bf16 para SFT con LoRA, algo inviable con modelos de 7 B.
+- Generación de datos sintéticos para idiomas con corpus escasos: completar documentos en lenguas africanas para crear conjuntos de entrenamiento adicionales.
+- Despliegue en entornos con restricciones de cómputo (edge, on-premise): mantener checkpoint continuo con `cpt2-latest`/`cpt2-best` para experimentos de seguimiento de entrenamiento con presupuesto reducido.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato cuantitativo reportado por el autor es la pérdida por token en 30 pasajes retenidos en cinco idiomas: aproximadamente 3,4 sin `</s>` inicial y entre 5,9 y 7,2 con él.
+No se han publicado resultados de benchmarks en la informacion disponible. La única métrica reportada es la pérdida por token medida por el autor en 30 pasajes de cinco idiomas (≈3,4 sin `</s>` inicial, 5,9-7,2 con él) y el `mean_bpb` registrado en `checkpoint.json`.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~2,6 GB en fp32; ~1,3 GB en bf16/fp16; ~0,7-0,9 GB en cuantizaciones de 4-8 bits (estimación a partir del tamaño de parámetros, no publicada por el autor).
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para bf16; RTX 3060, RTX 4060, RTX 4090, A100 o H100 son suficientes y sobradas para el tamaño del modelo.
-- Cabe en GPU de consumo: sí, en prácticamente cualquier GPU moderna con 4 GB o más.
-- Opciones de despliegue: `transformers` con `trust_remote_code=True` (verificado en 4.51.3 a 5.27.1); no se mencionan soportes para vLLM, llama.cpp, Ollama ni TGI, y la arquitectura personalizada probablemente requiera portar los ficheros de modelado.
-- Latencia y throughput: no disponibles. El autor solo indica que la generación por lotes funciona con padding a la izquierda.
+- VRAM estimada para inferencia: ~1,3 GB en bf16 (650 M parámetros), ~2,6 GB si se carga en fp32.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; RTX 3060/4060, RTX 4070/4080/4090, A100, H100 y L40S sobran ampliamente.
+- Cabe en GPU de consumo: sí, incluso en GPUs integradas o portátiles con 4-8 GB.
+- Opciones de despliegue: `transformers` con `trust_remote_code=True` (verificado en transformers 4.51.3, 4.57.1, 5.0.0, 5.14.1 y 5.27.1); no hay pesos GGUF publicados, por lo que llama.cpp, Ollama y vLLM no funcionan sin convertir y añadir el código de arquitectura.
+- Latencia y throughput estimados: no disponible. El autor no publica medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Idiomas | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Cobertura africana | Estado |
 |---|---|---|---|---|---|
-| SabiYarn-0.6B-Base | 650,2 M | 512 tokens | 19 (foco africano) | CC-BY-4.0 | Base, vocabulario BPE de 81.920 tokens |
-| Qwen2.5-0.5B | ~494 M | 32.768 tokens | Multilingüe amplio | Apache 2.0 | Base e instruido disponibles; sin foco africano específico |
-| SmolLM2-360M | ~362 M | 8.192 tokens | Principalmente inglés | Apache 2.0 | Base e instruido; cobertura africana limitada |
-| AfroLM / modelos africanos pequeños | Variable | Variable | Lenguas africanas | Variable | No disponible en la información proporcionada |
+| SabiYarn-0.6B | 650 M | 512 (4.096 anunciado) | CC-BY-4.0 | 16 lenguas africanas + en/fr/ar | Base, publicado |
+| Modelos basados en mT5/Llama adaptados a lenguas africanas (familia AfroLM, AfriBPE) | No disponible | No disponible | Variable | Variable | No disponible |
+| Llama-3.2-1B | 1.240 M | 8.192 | Llama 3.2 Community License | Limitada | Base/Instruct, publicado |
 
-La comparativa se basa en categorías conocidas de modelos de tamaño similar; no se dispone de datos de benchmarks del modelo para comparar rendimiento numérico.
+La comparación cuantitativa con alternativas queda como no disponible: no se han aportado datos de benchmarks públicos que permitan contrastar SabiYarn-0.6B con otros modelos de su categoría.
 
 ## Limitaciones y advertencias
 
-- Es un modelo base sin ajuste por instrucciones: no sigue conversaciones ni instrucciones complejas de forma fiable.
-- La traducción desde inglés hacia lenguas pequeñas es poco fiable a este tamaño; el autor recomienda few-shot o ajuste fino.
-- Ventana de contexto de 512 tokens: entradas más largas no han sido verificadas y el rendimiento puede degradarse.
-- Anteponer `<s>` o `</s>` duplica aproximadamente la pérdida por token; usar `add_special_tokens=False`.
-- Las etiquetas de chat, tool calling, resumen, QA, NER, sentimiento, clasificación, diacritización y razonamiento existen en el vocabulario pero no se entrenaron, por lo que no funcionan sin ajuste fino.
-- Riesgo de alucinación y deriva del texto fuente en generación libre, especialmente en idiomas de bajos recursos.
-- Sesgos desconocidos: no se documenta análisis de sesgos en la información disponible.
-- Licencia CC-BY-4.0: permite uso comercial con atribución; verificar obligaciones de atribución en producción.
-- Requiere `trust_remote_code=True`, lo que implica ejecutar código del repositorio; auditar `configuration_sabiyarn.py` y `modeling_sabiyarn.py` antes de desplegar.
-- Los pesos se publican en fp32 (2,6 GB); cargar en bf16 para reducir memoria.
+- Modelo base: no está ajustado por instrucciones; no debe usarse como asistente conversacional sin SFT o few-shot.
+- Las ramas `cpt2-latest` y `cpt2-best` son productos en progreso, no versiones estables: el learning rate sigue alto y la calidad fluctúa entre snapshots. Usar `cpt2-best` para la mejor medición y fijar la revisión por hash de commit si se necesita reproducibilidad.
+- En las ramas `cpt2-*`, las filas de embedding de `<|user|>` y `<|assistant|>` son copias de las de `<prompt>` y `<response>` respectivamente; cualquier plantilla de chat debe tenerlo en cuenta.
+- No anteponer `<s>` ni `</s>` a la entrada; hacerlo duplica la pérdida, según la medición del autor. Usar `add_special_tokens=False`.
+- El contexto de entrenamiento es de 512 tokens: entradas más largas no han sido probadas y la ampliación a 4.096 es futura.
+- Riesgo de alucinación esperable en un modelo de 650 M: no emplearlo en producción sin validación de salida.
+- Sesgos: no hay auditoría publicada de sesgos en las lenguas cubiertas.
+- Licencia CC-BY-4.0: permite uso comercial pero exige atribución y plantea dudas sobre obras derivadas; revisar obligaciones antes de publicar productos.
+- Requiere `trust_remote_code=True`, con el riesgo de seguridad asociado a ejecutar código del repositorio.
+- El repo ocupa 13,3 GB porque incluye ramas y estados de optimizador; no descargar `state/` si solo se quiere inferencia.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AletheiaAING/sabiyarn-0.6B
-- Ficheros de arquitectura en el repositorio: `configuration_sabiyarn.py`, `modeling_sabiyarn.py`
-- Plantilla de chat: `chat_template.jinja` en el repositorio
-- Tokenizador: `tokenizer.json` en el repositorio (lista de códigos de tres letras)
+- Rama de checkpoint más reciente: https://huggingface.co/AletheiaAING/sabiyarn-0.6B/tree/cpt2-latest
+- Rama de mejor checkpoint: https://huggingface.co/AletheiaAING/sabiyarn-0.6B/tree/cpt2-best
+- Metadatos de entrenamiento: https://huggingface.co/AletheiaAING/sabiyarn-0.6B/raw/cpt2-latest/checkpoint.json

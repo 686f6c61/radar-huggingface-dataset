@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "wwydmanski/speechless-flare-large-pl",
+  "slug": "wwydmanski-speechless-flare-large-pl",
+  "author": "wwydmanski",
+  "url": "https://huggingface.co/wwydmanski/speechless-flare-large-pl",
+  "created_at": "2026-12-23T15:15:26.000Z",
+  "updated_at": "2026-12-23T15:19:00.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "pl"
+  ],
+  "tags": [
+    "onnx",
+    "visual-speech-recognition",
+    "lip-reading",
+    "flare",
+    "speechless",
+    "polish",
+    "safetensors",
+    "pl",
+    "base_model:Anony94/FLARE-checkpoints",
+    "base_model:quantized:Anony94/FLARE-checkpoints",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1038452028,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": "Anony94/FLARE-checkpoints",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

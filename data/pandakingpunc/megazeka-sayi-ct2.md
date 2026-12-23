@@ -1,94 +1,103 @@
 # pandakingpunc/megazeka-sayi-ct2
 
 ## Resumen
-Megazeka-Sayı v3.0 CTranslate2 (int8) es una version optimizada del modelo `pandakingpunc/megazeka-sayi-byt5-tr-itn`, desarrollado por el usuario pandakingpunc. No es un modelo generativo de proposito general, sino un modelo especializado de normalizacion inversa de texto (ITN, inverse text normalization) para turco: convierte numeros escritos con palabras en cifras, preservando el resto de la frase. Por ejemplo, transforma "toplam bin iki yuz elli lira" en "toplam 1.250 TL" y "saat on dort otuzda" en "saat 14.30'da", sin tocar palabras que no son numeros como "yemegi yedi" u "ona soyledim".
 
-El modelo se construye sobre `google/byt5-base` (arquitectura ByT5, encoder-decoder byte a byte), al que se le aplico un adaptador LoRA de la version v3.0 y se fusiono con PEFT `merge_and_unload`. Posteriormente se convirtio a CTranslate2 en precision int8, lo que permite ejecucion en CPU sin PyTorch y reduce el peso a 583 MB. Su relevancia actual radica en su uso como postprocesador de salidas ASR en turco, donde los transcriptores suelen devolver numeros en palabras y se necesita un formato legible y estructurado.
+Megazeka-Sayı v4.0 CT2 es la version convertida a CTranslate2 en cuantizacion int8 del modelo `pandakingpunc/megazeka-sayi-byt5-tr-itn`, un modelo de normalizacion inversa de texto (ITN) para turco desarrollado por Mustafa Karatüm. Su funcion es convertir numeros escritos en palabras tal y como los produce un sistema ASR (reconocimiento automatico del habla) a su representacion numerica segun las reglas ortograficas de la TDK, por ejemplo `yüzde kırk iki virgül beş` a `%42,5`. No modifica palabras ni expresiones que no son numeros.
 
-La version CTranslate2 mantiene una equivalencia casi total con el modelo PyTorch original: en una evaluacion de 581 frases, 576 (99,1 %) coinciden de forma exacta con la salida protegida del modelo original. Esta disenado para integrarse en la aplicacion de escritorio Megazeka-Asistan, aunque puede usarse de forma independiente mediante la libreria ctranslate2.
+El modelo se construye sobre `google/byt5-base` (arquitectura ByT5, basada en bytes UTF-8 sin tokenizador) y se afina mediante LoRA (`r=64`, `alpha=128`, `all-linear`) sobre 242.293 pares de entrenamiento. Esta version CT2 elimina la dependencia de PyTorch y permite inferencia rapida en CPU con pesos int8 de 583,3 MB.
+
+Es relevante porque resuelve un paso concreto y frecuente en pipelines de ASR en turco con un modelo pequeno, determinista y desplegable en CPU, con una tasa de acierto del 96,45 % en el conjunto ciego `gercek4` y del 96,25 % en `challenge4`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | ByT5 (encoder-decoder transformer byte a byte) |
-| Parametros totales | no disponible (derivado de google/byt5-base) |
-| Parametros activos | no aplica (no es MoE) |
+| Arquitectura | ByT5 (transformer encoder-decoder byte-level sobre `google/byt5-base`) |
+| Parametros totales | no disponible (pesos int8 de 583,3 MB; base ByT5-base) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
 | Tipos de cuantizacion | int8 (CTranslate2) |
 | Idiomas soportados | turco (tr) |
-| Licencia | MIT (modelo); Apache-2.0 (base google/byt5-base) |
-| Formato de pesos | CTranslate2 (int8), 583 MB |
+| Licencia | CC BY-NC-SA 4.0 (la revision v3.0 se mantiene en MIT) |
+| Formato de pesos | CTranslate2 (`model.bin`, `shared_vocabulary.json`, `config.json`) |
 
 ## Arquitectura y entrenamiento
-El modelo se basa en ByT5, una variante de T5 que opera directamente sobre bytes UTF-8 en lugar de subpalabras, eliminando la necesidad de un tokenizador especifico. Sobre `google/byt5-base` se entreno un adaptador LoRA (version v3.0) para la tarea de normalizacion inversa de numeros en turco. Ese adaptador se fusiono con el modelo base mediante `merge_and_unload` de PEFT y el resultado se convirtio a CTranslate2 con pesos int8.
 
-La innovacion principal no esta en la arquitectura sino en el pipeline de despliegue: la conversion a CTranslate2 int8 permite inferencia sin PyTorch y en CPU, con un rendimiento de 165 ms por frase en modo por lotes y aproximadamente 780 ms por frase individual. Ademas, el modelo se acompana de un filtro de proteccion que restringe los cambios unicamente a palabras numericas, evitando alteraciones en el resto del texto. El script de conversion esta disponible en el repositorio del autor (`araclar/sayi_ct2.py`).
+El modelo parte de `google/byt5-base`, un transformer encoder-decoder que opera directamente sobre bytes UTF-8 en lugar de tokens subword. Cada byte se representa como un caracter y la secuencia fuente termina con `</s>`. Sobre esa base se aplico un adaptador LoRA con rango 64, alpha 128 y `all-linear`, entrenado con 242.293 pares de frases en turco (etiqueta `v4.0` del modelo `pandakingpunc/megazeka-sayi-byt5-tr-itn`). El adaptador se fusiono con PEFT `merge_and_unload` en FP32 y posteriormente se convirtio a int8 con CTranslate2 mediante el script `araclar/sayi_ct2.py`.
+
+La innovacion principal es el diseno de la tarea: el modelo no reescribe texto libre, sino que aplica una transformacion restringida (solo numeros) protegida por un filtro de seguridad en Python que limita los cambios a palabras numericas. La equivalencia con la version PyTorch se verifico sobre 910 frases: 906/910 (99,56 %) de coincidencia exacta con la salida protegida de PyTorch en CUDA bf16, y 890/910 (97,80 %) de acierto frente al objetivo en ambos motores. Las 4 diferencias incluyen 2 variantes ortograficas aceptadas, 1 caso en que CT2 es mas correcto y 1 desviacion por cuantizacion int8.
 
 ## Capacidades
-- Normalizacion inversa de texto (ITN) en turco: conversion de numeros escritos con palabras a cifras.
-- Preservacion de palabras no numericas mediante filtro de proteccion (por ejemplo, "yemegi yedi" no se modifica).
-- Manejo de expresiones monetarias, horarias y porcentajes ("yuzde on iki bucuk indirim").
-- Procesamiento byte a byte (ByT5), sin tokenizador adicional.
-- Inferencia en CPU sin PyTorch gracias a CTranslate2 int8.
-- Integracion con pipelines ASR como postprocesador de transcripciones.
-- No soporta tool calling, agentes, vision ni audio de forma nativa.
-- No es un modelo multilingue: solo turco.
+
+- Normalizacion inversa de texto (ITN) en turco: convierte numeros escritos en palabras a cifras segun las reglas de la TDK.
+- Manejo de porcentajes, decimales, horas y fechas: `yüzde kırk iki virgül beş` a `%42,5`; `saat sekiz buçukta` a `saat 8.30'da`.
+- Preservacion de palabras y expresiones no numericas: no altera frases como `elmayı yedi`, `dört dörtlük` u `ona söyledim`.
+- Gestion de repeticiones conversacionales: `saat sekiz saat sekiz buçukta` se convierte correctamente.
+- Procesamiento byte-level sin tokenizador adicional (ByT5).
+- Inferencia en CPU sin PyTorch mediante CTranslate2.
+- Integracion con el filtro de seguridad de Python que restringe los cambios a numeros.
 
 ## Casos de uso
-- Postprocesado de transcripciones ASR en turco: tras un sistema de reconocimiento de voz, el modelo convierte cifras dictadas en palabras a formato numerico legible, mejorando la calidad del texto final.
-- Generacion de subtitulos y actas: en pipelines de subtitulado automatico, normaliza horas, importes y cantidades para que los subtitulos sean consistentes y legibles.
-- Procesamiento de documentos financieros: conversion de importes dictados o transcritos ("bin iki yuz elli lira") a formato contable ("1.250 TL") en flujos de digitalizacion.
-- Asistentes de voz en turco: integracion en asistentes conversacionales para interpretar y formatear cantidades, horarios y porcentajes pronunciados por el usuario.
-- Normalizacion en sistemas de atencion al cliente: limpieza de transcripciones de llamadas para su analisis posterior, garantizando que las cifras queden en formato estructurado.
-- Preprocesado para motores de busqueda o analitica: conversion de numeros en palabras a cifras para facilitar consultas y agregaciones sobre texto transcrito.
-- Despliegue en entornos sin GPU: al ejecutarse en CPU con int8 y sin PyTorch, es adecuado para servidores modestos o aplicaciones de escritorio como Megazeka-Asistan.
+
+- Postprocesado de transcripciones ASR en turco: el modelo se situa al final del pipeline de reconocimiento de voz para convertir las cifras dictadas en palabras a formato numerico antes de almacenar o mostrar el texto.
+- Aplicacion de escritorio de asistente: el proyecto Megazeka-Asistan usa directamente este repositorio para normalizar la salida del ASR en tiempo real en CPU.
+- Normalizacion de informes financieros dictados: frases como `yüzde kırk iki virgül beş` se convierten a `%42,5`, util para actas de reunion o notas de voz de analisis.
+- Procesamiento de transcripciones de llamadas o atencion al cliente: convierte horas, cantidades y porcentajes mencionados de viva voz a un formato consistente para analitica posterior.
+- Enriquecimiento de corpus de habla (Common Voice u otros): permite generar versiones normalizadas de transcripciones para entrenar o evaluar otros sistemas.
+- Despliegue en entornos sin GPU: con 583,3 MB y latencia de 149,2 ms por frase en lote (grup=32) en CPU, es adecuado para servidores modestos o dispositivos de escritorio.
+- Evaluacion y comparacion de modelos ITN: el dataset `megazeka-sayi-tr-itn-pairs` y los conjuntos ciegos `gercek4` y `challenge4` sirven como referencia reproducible.
 
 ## Benchmarks y rendimiento
-La model card proporciona datos de equivalencia con el modelo PyTorch original, no benchmarks estandar de NLP:
 
-| Metrica | Resultado |
-|---|---|
-| Equivalencia exacta con PyTorch (581 frases) | 576/581 (99,1 %) |
-| Frases donde CT2 es mas preciso | 3 de las 5 discrepancias |
-| Frases donde PyTorch es mas preciso | 1 de las 5 discrepancias |
-| Frases incompletas | 1 de las 5 discrepancias |
-| Latencia por lotes (CPU int8) | 165 ms/frase |
-| Latencia individual (CPU int8) | ~780 ms/frase |
+| Conjunto | v3.0 | v4.0 (CT2 int8) |
+|---|---:|---:|
+| `challenge4` (160 frases, ciego) | 83,12 % | 96,25 % (154/160) |
+| `gercek4` (169 frases, ciego, Common Voice) | 95,27 % | 96,45 % (163/169) |
+| Tasa de conversion erronea en `challenge4` | 19,1 % | 4,3 % |
+| Equivalencia con PyTorch (910 frases) | no aplica | 906/910 (99,56 %) |
+| Acierto frente al objetivo (910 frases) | no aplica | 890/910 (97,80 %) |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+Rendimiento en CPU (int8): carga de ~859 ms, 149,2 ms por frase en lote (grup=32) y 483,1 ms por frase en modo individual.
 
 ## Requisitos de hardware
-- VRAM estimada para inferencia: no aplica en modo CPU; el modelo pesa 583 MB en int8 y puede ejecutarse en RAM.
-- GPU recomendadas: no especificadas; el modelo esta optimizado para CPU con CTranslate2.
-- Cabe en GPU consumer: si, dado su tamano reducido (583 MB), aunque el autor lo orienta a CPU.
-- Opciones de despliegue: CTranslate2 (`ctranslate2.Translator`) con `device="cpu"` y `compute_type="int8"`.
-- Latencia y throughput: 165 ms por frase en modo por lotes y aproximadamente 780 ms por frase individual en CPU int8.
-- No requiere PyTorch para la inferencia.
+
+- VRAM estimada para inferencia: 0 GB (ejecucion en CPU; pesos int8 de 583,3 MB).
+- GPU recomendadas: no disponible (el modelo esta optimizado para CPU; CTranslate2 admite GPU pero no se reportan datos).
+- Cabe en GPU consumer: no aplica para el uso previsto en CPU; en GPU requeriria muy poca memoria.
+- Opciones de despliegue: CTranslate2 (`ctranslate2.Translator` con `device="cpu"`, `compute_type="int8"`); tambien existe una version GGUF (`pandakingpunc/megazeka-sayi-byt5-tr-itn-GGUF`) y el modelo base en PyTorch (`pandakingpunc/megazeka-sayi-byt5-tr-itn`).
+- Latencia y throughput: ~859 ms de carga, 149,2 ms por frase en lote (grup=32) y 483,1 ms por frase individual en CPU int8.
 
 ## Comparativa con modelos similares
-No se dispone de informacion sobre modelos comparables de ITN en turco en la documentacion proporcionada. Como referencia, el modelo base `google/byt5-base` es un modelo generico byte a byte de mayor tamano y sin especializacion en ITN, pero no se dispone de datos comparativos de rendimiento en esta tarea.
 
-| Modelo | Parametros | Contexto | Licencia | Especializacion |
-|---|---|---|---|---|
-| Megazeka-Sayı CT2 | no disponible (derivado de byt5-base) | no disponible | MIT | ITN turco |
-| google/byt5-base | no disponible | no disponible | Apache-2.0 | Generico byte a byte |
-| Megazeka-Sayı PyTorch | no disponible | no disponible | MIT | ITN turco |
+| Modelo | Base | Parametros | Contexto | Licencia | Formato | Uso |
+|---|---|---|---|---|---|---|
+| Megazeka-Sayı v4.0 CT2 (este) | ByT5-base | no disponible | no disponible | CC BY-NC-SA 4.0 | CTranslate2 int8 | ITN turco en CPU |
+| Megazeka-Sayı v4.0 LoRA | ByT5-base | no disponible | no disponible | CC BY-NC-SA 4.0 | PyTorch / PEFT | ITN turco en GPU |
+| Megazeka-Sayı v3.0 | ByT5-base | no disponible | no disponible | MIT | no disponible | ITN turco (version anterior) |
+| Google ByT5-base | ByT5 | ~580 M (aprox.) | no disponible | Apache-2.0 | PyTorch / safetensors | Tareas genericas byte-level |
+
+No se dispone de datos de otros modelos ITN turcos comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-- Modelo especializado exclusivamente en turco; no soporta otros idiomas.
-- No es un modelo de proposito general: no sirve para generacion de texto libre, codigo, matematicas ni razonamiento.
-- Depende de un filtro de proteccion externo para evitar modificaciones indebidas; su uso sin el filtro puede degradar la calidad.
-- Riesgo de errores en frases ambiguas donde una palabra numerica tambien puede tener otro significado.
-- La equivalencia con el modelo PyTorch no es total (99,1 %), por lo que pueden aparecer discrepancias en casos limite.
-- Licencia MIT para el modelo, pero el modelo base `google/byt5-base` es Apache-2.0; conviene revisar ambas condiciones para uso comercial.
-- No se han publicado benchmarks estandar ni evaluaciones independientes.
-- El repositorio tiene 0 descargas y 0 likes, lo que indica ausencia de validacion por parte de la comunidad.
+
+- Licencia CC BY-NC-SA 4.0: prohibido el uso comercial, requiere atribucion y compartir bajo la misma licencia. La revision v3.0 conserva la licencia MIT.
+- Restringido al idioma turco; no se ha validado para otros idiomas.
+- El modelo esta disenado para ITN y no como generador de texto general; su uso fuera de esa tarea no esta respaldado.
+- La cuantizacion int8 introduce una pequena desviacion: en la verificacion de equivalencia se detecto un caso (`bu yüzden geç kaldım` a `bu 100'den geç kaldım`) atribuido a la cuantizacion.
+- La salida debe ir acompanada del filtro de seguridad en Python para garantizar que solo se modifican palabras numericas.
+- Riesgo de alucinacion en entradas fuera de dominio: frases con numeros ambiguos o no vistos en entrenamiento pueden producir conversiones incorrectas.
+- No se han publicado datos sobre sesgos, contexto maximo ni comportamiento en frases muy largas.
 
 ## Enlaces
-- Hugging Face: https://huggingface.co/pandakingpunc/megazeka-sayi-ct2
-- Modelo base PyTorch: https://huggingface.co/pandakingpunc/megazeka-sayi-byt5-tr-itn
+
+- Modelo en Hugging Face: https://huggingface.co/pandakingpunc/megazeka-sayi-ct2
+- Modelo base LoRA: https://huggingface.co/pandakingpunc/megazeka-sayi-byt5-tr-itn
+- Version GGUF: https://huggingface.co/pandakingpunc/megazeka-sayi-byt5-tr-itn-GGUF
+- Dataset de pares ITN: https://huggingface.co/datasets/pandakingpunc/megazeka-sayi-tr-itn-pairs
 - Repositorio Megazeka-Asistan: https://github.com/pandakingpunc/megazeka-asistan
+- Repositorio Megazeka-Sayı: https://github.com/pandakingpunc/megazeka-sayi
 - Script de conversion CT2: https://github.com/pandakingpunc/megazeka-asistan/blob/main/araclar/sayi_ct2.py
 - Informe de equivalencia: https://github.com/pandakingpunc/megazeka-asistan/blob/main/reports/sayi-ct2-esdegerlik.md
-- Codigo de filtro e inferencia: https://github.com/pandakingpunc/megazeka-asistan/tree/main/megazeka_asistan/sayi
+- Codigo de inferencia y filtro: https://github.com/pandakingpunc/megazeka-asistan/tree/main/megazeka_asistan/sayi
+- Sitio de la familia Megazeka: https://pandakingpunc.github.io/megazeka-site/
+- ORCID del autor: https://orcid.org/0009-0006-7053-2872

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "russellbal/ANDREA-12M",
+  "slug": "russellbal-andrea-12m",
+  "author": "russellbal",
+  "url": "https://huggingface.co/russellbal/ANDREA-12M",
+  "created_at": "2026-08-01T19:09:32.000Z",
+  "updated_at": "2026-12-23T13:06:05.000Z",
+  "license": "agpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "andrea",
+    "text-generation",
+    "smol",
+    "permacomputer",
+    "bandit-curriculum",
+    "harris-tokenizer",
+    "conversational",
+    "custom_code",
+    "en",
+    "license:agpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 20,
+  "trending_score": 0,
+  "parameters": 12780288,
+  "parameters_human": "12.8M",
+  "storage_bytes": 51125496,
+  "storage_human": "51 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

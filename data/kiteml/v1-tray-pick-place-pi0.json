@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "kiteml/v1-tray-pick-place-pi0",
+  "slug": "kiteml-v1-tray-pick-place-pi0",
+  "author": "kiteml",
+  "url": "https://huggingface.co/kiteml/v1-tray-pick-place-pi0",
+  "created_at": "2026-06-07T23:19:21.000Z",
+  "updated_at": "2026-12-23T13:54:42.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "robotics",
+  "library": "lerobot",
+  "languages": [],
+  "tags": [
+    "lerobot",
+    "safetensors",
+    "robotics",
+    "pi0",
+    "dataset:kiteml2/so101-pickup-tray",
+    "arxiv:2410.24164",
+    "base_model:lerobot/pi0_base",
+    "base_model:finetune:lerobot/pi0_base",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 8,
+  "trending_score": 0,
+  "parameters": 4028019472,
+  "parameters_human": "4.03B",
+  "storage_bytes": 17785021000,
+  "storage_human": "17.8 GB",
+  "context_length": null,
+  "base_model": "lerobot/pi0_base",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Lidl Mouvaux 59420 (adresse, téléphone et horaires) - Alternativi",
+      "url": "https://alternativi.fr/annuaire/lidl/mouvaux-59420",
+      "snippet": "L'emplacement stratégique de ce Lidl dans le code postal 59420 le rend facilement accessible pour les habitants de Mouvaux ainsi …Read more"
+    }
+  ]
+}

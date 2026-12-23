@@ -2,92 +2,96 @@
 
 ## Resumen
 
-Code Risk Classifier es un modelo de clasificación de texto basado en SetFit y afinado a partir de `sentence-transformers/all-MiniLM-L6-v2`, desarrollado por spidercob (Spidercob). Su función no es detectar secretos desde cero, sino clasificar en cuatro categorías un fragmento de código que un escáner previo (regex o entropía) ya ha marcado como sospechoso: `REAL_SECRET`, `VULNERABLE_LOGIC`, `TEST_MOCK` y `SAFE_CODE`. De este modo actúa como una segunda capa de triaje orientada a reducir falsos positivos.
+Code Risk Classifier es un modelo de clasificación de texto desarrollado por Spidercob, una plataforma DLP (Data Loss Prevention), y publicado en Hugging Face bajo el identificador `spidercob/code-risk-classifier`. Se trata de un fine-tuning con SetFit sobre el encoder `sentence-transformers/all-MiniLM-L6-v2` (arquitectura BERT, 22,7 millones de parámetros), entrenado para clasificar fragmentos de código en cuatro categorías de riesgo: `REAL_SECRET`, `VULNERABLE_LOGIC`, `TEST_MOCK` y `SAFE_CODE`.
 
-La relevancia del modelo radica en su enfoque de evaluación: en lugar de partir aleatoriamente filas de un mismo repositorio (lo que infla la precisión por memorización de estilo), los autores retienen repositorios completos. Con datos negativos reales procedentes de unos 1.000 repos de servidores MCP, el modelo reduce los bloqueos de filas benignas entre 5 y 15 veces en cada partición, manteniendo el recall sobre secretos retenidos.
+El problema que resuelve es concreto: reducir los falsos positivos en escáneres de secretos y de cadena de suministro. En lugar de intentar ser un SAST autónomo, el modelo actúa como clasificador downstream que filtra hallazgos ya detectados por patrones, distinguiendo credenciales reales de fixtures de test o ejemplos de configuración. Es relevante para equipos de seguridad que integran análisis estático en CI/CD y necesitan priorizar alertas sin ahogarse en ruido.
 
-Es un modelo pequeño (22,7 millones de parámetros de pesos completos, repositorio de 0,7 GB) que se ejecuta en CPU, con licencia Apache 2.0 y entrenado exclusivamente sobre texto en inglés.
+Con 70 descargas y sin likes en el momento de la consulta, es un modelo de nicho, de autor individual, orientado a un caso de uso muy específico dentro de un producto comercial. Su valor está en la tarea acotada que resuelve, no en capacidades generalistas.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | SetFit sobre transformer BERT (base `sentence-transformers/all-MiniLM-L6-v2`) |
+| Arquitectura | Transformer encoder BERT (base: `sentence-transformers/all-MiniLM-L6-v2`), fine-tuning con SetFit |
 | Parametros totales | 22.713.216 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 256 tokens (límite del modelo base, con truncado de entradas) |
-| Tipos de cuantizacion | no disponible (modelo pequeño; no se documentan cuantizaciones específicas) |
-| Idiomas soportados | inglés (`en`) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el modelo base MiniLM soporta hasta 512 tokens, pero el autor no lo declara) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Ingles (segun el campo `language: en` de la model card); el codigo fuente puede contener identificadores en otros idiomas |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (librería SetFit) |
+| Formato de pesos | safetensors (libreria `sentence-transformers`, framework SetFit) |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea SetFit, un paradigma de ajuste fino de sentence transformers para clasificación de texto con muy pocos ejemplos por clase. El backbone es `all-MiniLM-L6-v2`, un transformer BERT de 6 capas y 384 dimensiones de embedding, que se ajusta mediante entrenamiento contrastivo (1 época, 10 iteraciones de pares, batch de 16) y un límite de aproximadamente 300 ejemplos por clase.
+El modelo parte de `sentence-transformers/all-MiniLM-L6-v2`, un encoder BERT de 22,7 millones de parámetros optimizado para generar embeddings de frases. Sobre esa base se aplica SetFit, un metodo de fine-tuning few-shot que entrena un clasificador de cabecera sobre los embeddings del encoder con muy pocas muestras por clase. El resultado es un pipeline de clasificacion de texto de cuatro clases, no un modelo generativo.
 
-Los datos de entrenamiento provienen de aplicaciones públicas vulnerables por diseño, corpus de pruebas de escáneres de secretos, archivos de test de GitHub minados para obtener no-secretos realistas, ejemplos sintéticos de relleno y negativos procedentes de un escaneo de unos 1.000 repositorios de servidores MCP. El formato de entrada esperado es `Analyze this <issue_type>: <snippet>`, por lo que debe respetarse ese prefijo en inferencia. La reproducción del entrenamiento y la evaluación agrupada por repositorio están disponibles en los scripts `scripts/train_code_risk_classifier.py` y `scripts/eval_code_risk_grouped.py` del repositorio Spidercob.
+Los datos de entrenamiento provienen de fuentes heterogeneas orientadas a seguridad: WebGoat (aplicacion web Java vulnerable), DVWA (Damn Vulnerable Web Application), el corpus de deteccion de secretos de truffleHog, librerias de fixtures como factory_boy, faker y pytest, y ejemplos de codigo seguro de Django y FastAPI. No se declara el numero de tokens de entrenamiento ni si hubo tecnicas de RLHF o DPO, algo esperable en un modelo de clasificacion. La innovacion tecnica destacable es el uso de SetFit para conseguir un clasificador ligero y desplegable con muy pocos ejemplos etiquetados, y la convencion de entrada con prefijo (`"Analyze this <issue_type>: <snippet>"`), que el autor indica como necesaria para obtener resultados fiables.
 
 ## Capacidades
 
-- Clasificación de fragmentos de código en cuatro etiquetas: `REAL_SECRET`, `VULNERABLE_LOGIC`, `TEST_MOCK` y `SAFE_CODE`.
-- Reducción de falsos positivos de escáneres de secretos y vulnerabilidades ya ejecutados.
-- Devuelve probabilidades por clase mediante `predict_proba`, lo que permite umbrales de decisión ajustables.
-- Ejecución en CPU sin necesidad de GPU, apta para pipelines de CI/CD.
-- Integración con el escáner DLP de Spidercob y con Spidercob Gateway.
-- Soporte de `text-embeddings-inference` y endpoints compatibles según los metadatos del Hub.
-- No soporta tool calling, agentes, razonamiento multi-paso, visión ni audio: es un clasificador de texto puro.
+- Clasificacion de fragmentos de codigo en cuatro categorias de riesgo: `REAL_SECRET`, `VULNERABLE_LOGIC`, `TEST_MOCK` y `SAFE_CODE`.
+- Deteccion de credenciales hardcodeadas, claves de API y tokens reales frente a placeholders de test.
+- Identificacion de patrones asociados a CVEs conocidas o practicas inseguras (por ejemplo, concatenacion de SQL con entrada de usuario).
+- Distincion entre codigo benigno y fixtures o mocks de pruebas.
+- No soporta generacion de texto, razonamiento multi-paso, tool calling ni function calling: es un clasificador de texto puro.
+- No tiene capacidades de vision, audio ni modo de razonamiento extendido.
+- Soporte multilingue limitado: la model card declara ingles y advierte que el entrenamiento se concentra en Python, JavaScript y Java.
 
 ## Casos de uso
 
-- Triaje de alertas de escáneres de secretos en CI/CD: tras una detección por regex o entropía, el modelo decide si el hallazgo es un secreto real que debe bloquear el pipeline o un valor de prueba que puede permitirse, reduciendo el ruido en las revisiones.
-- Prevención de fugas de credenciales en repositorios públicos: integrado en hooks de pre-commit o en un bot de revisión de pull requests, bloquea commits con claves con apariencia de activas y deja pasar fixtures y ejemplos de documentación.
-- Clasificación de hallazgos en plataformas DLP: el modelo puede etiquetar fragmentos extraídos de correos, tickets o logs para distinguir credenciales reales de cadenas de ejemplo antes de escalar a un analista.
-- Filtrado de falsos positivos en auditorías de seguridad: en un escaneo masivo de miles de repositorios, el modelo ordena los hallazgos por probabilidad de ser reales, permitiendo priorizar la revisión humana.
-- Análisis de código vulnerable en pipelines de análisis estático: la etiqueta `VULNERABLE_LOGIC` permite separar patrones explotables de código seguro cuando el escáner previo solo aporta una señal débil.
-- Enriquecimiento de alertas en un gateway de seguridad: Spidercob Gateway puede consultar el modelo para añadir una etiqueta de riesgo y una probabilidad a cada evento, facilitando políticas de bloqueo automático o de revisión manual.
-- Detección de secretos en repositorios MCP: el modelo se entrenó con negativos reales de este ecosistema, por lo que es adecuado para auditar servidores MCP antes de desplegarlos.
+- Filtrado de alertas en escaneres de secretos: el modelo se integra como paso posterior a truffleHog o gitleaks para clasificar cada hallazgo como `REAL_SECRET` o `TEST_MOCK`, reduciendo la fatiga de alertas en repositorios con muchos fixtures de prueba.
+- Triaje de hallazgos SAST en pipelines de CI/CD: tras un analisis estatico basado en patrones, el clasificador etiqueta cada coincidencia como `VULNERABLE_LOGIC` o `SAFE_CODE`, permitiendo que solo las vulnerabilidades reales bloqueen el merge.
+- Revision de pull requests en plataformas de codigo: un bot puede invocar el modelo sobre las lineas anadidas y comentar unicamente las que clasifiquen como riesgo, evitando comentarios sobre datos de ejemplo.
+- Auditoria de configuraciones de ejemplo: en ficheros `.env.example`, `docker-compose.yml` o scripts de demostracion, el modelo distingue claves de relleno de credenciales que se han filtrado por error.
+- Priorizacion en plataformas DLP de cadena de suministro: el modelo se usa dentro del escaner de Spidercob para ordenar hallazgos por criticidad antes de notificar al equipo de seguridad.
+- Generacion de datasets etiquetados para entrenar otros clasificadores: al clasificar grandes volumenes de fragmentos, el modelo puede preetiquetar candidatos que luego se revisan manualmente.
+- Monitorizacion de codigo en repositorios de terceros: al analizar dependencias o forks, el modelo ayuda a detectar patrones inseguros introducidos en parches no oficiales.
 
 ## Benchmarks y rendimiento
 
-Evaluación con repositorios completos retenidos (no vistos en entrenamiento), comparando modelos entrenados sin y con datos de escaneo de servidores MCP:
+Resultados declarados por el autor en el `model-index` de la model card (no verificados de forma independiente):
 
-| Partición | `REAL_SECRET` retenidos | Recall (sin → con datos MCP) | Filas benignas bloqueadas (sin → con) |
+| Tarea | Dataset | Metrica | Valor |
 |---|---|---|---|
-| 1 | 7 | 100% → 100% | 3,9% → 0,7% |
-| 2 | 8 | 100% → 100% | 4,3% → 0,5% |
-| 3 | 7 | 100% → 100% | 5,6% → 0,4% |
-| 4 | 17 | 94% → 100% | 7,2% → 1,1% |
+| text-classification | Spidercob code-risk held-out test split (`spidercob/code-risk-test`) | Accuracy | 0,9906 (99,06 %) |
 
-Como referencia, una partición aleatoria 80/20 por filas arroja aproximadamente un 99,5% de precisión sobre 213 filas de test, cifra que los autores consideran un límite superior que premia la memorización del estilo del repositorio y no la precisión esperada en el mundo real.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K u otros) en la informacion disponible. El unico dato es la accuracy en el split de test propio del autor, que no es comparable directamente con benchmarks publicos de clasificacion de codigo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no requiere GPU; el modelo (22,7 millones de parámetros) cabe holgadamente en memoria RAM y se ejecuta en CPU.
-- GPU recomendadas: no aplica; cualquier GPU consumer (por ejemplo, RTX 3060 o superior) puede ejecutarlo, pero no es necesario.
-- Cabe en GPU consumer: sí, en cualquier GPU con unos pocos cientos de MB de VRAM libres.
-- Opciones de despliegue: SetFit (Python), `text-embeddings-inference` y endpoints compatibles con el Hub; no se documentan despliegues con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: el modelo tiene 22,7 millones de parametros; en fp32 ocupa aproximadamente 90 MB de pesos, y en fp16 unos 45 MB. Con overhead de runtime, cabe holgadamente en menos de 1 GB de VRAM.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100, H100 ni GPUs de datacenter. Funciona en CPU con latencia aceptable para clasificacion por lotes.
+- Cabe en GPU consumer: si, en cualquier RTX (incluso series 20xx o inferiores) y en GPUs integradas con suficiente memoria compartida.
+- Opciones de despliegue: la libreria nativa es `sentence-transformers` con `SetFitModel.from_pretrained`. Tambien puede exportarse a ONNX o servirse con FastAPI o TorchServe. No se declara soporte para vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo generativo.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Por el tamano del encoder, se espera latencia de milisegundos por fragmento en GPU y decenas de milisegundos en CPU, pero son estimaciones no confirmadas por el autor.
 
 ## Comparativa con modelos similares
 
-No se han publicado comparativas con modelos alternativos en la información disponible. Como referencia estructural, el modelo comparte backbone con `sentence-transformers/all-MiniLM-L6-v2` (mismo tamaño y contexto de 256 tokens), pero se especializa en clasificación de riesgo en código en lugar de embeddings generales. No hay datos de benchmarks frente a otros clasificadores de seguridad de código.
+| Modelo | Parametros | Contexto | Tarea | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| spidercob/code-risk-classifier | 22,7 M | No disponible | Clasificacion de riesgo en codigo (4 clases) | Apache 2.0 | Hugging Face |
+| sentence-transformers/all-MiniLM-L6-v2 | 22,7 M | 512 tokens (segun documentacion del modelo base) | Embeddings de frases | Apache 2.0 | Hugging Face |
+| CodeBERT (microsoft/codebert-base) | 125 M | 512 tokens | Representaciones de codigo, clasificacion | MIT | Hugging Face |
+| GraphCodeBERT | 125 M | 512 tokens | Representaciones de codigo con estructura de grafo | Apache 2.0 | Hugging Face |
+
+La comparativa es aproximada: no existen muchos clasificadores publicos especializados en distinguir secretos reales de fixtures de test. Frente a CodeBERT o GraphCodeBERT, este modelo es mucho mas pequeno (22,7 M frente a 125 M) y esta especializado en una tarea de cuatro clases, no en representaciones generales de codigo. Frente a su modelo base MiniLM, anade una cabecera de clasificacion supervisada con SetFit. No se dispone de datos comparativos de rendimiento entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Pocos positivos reales: solo hay unas decenas de secretos etiquetados en los repositorios retenidos, con 7 a 17 por partición; un 100% de recall significa "sin fallos en una muestra pequeña", no una garantía. Las particiones retenidas se solapan, por lo que no son ensayos independientes.
-- Etiquetas parcialmente heurísticas: buena parte de los datos se etiquetó con reglas y triaje (ruta de archivo, nombres, contexto), no con revisión humana exhaustiva; las filas del escaneo MCP no contienen secretos activos confirmados. Se debe esperar ruido en las etiquetas.
-- Sesgo hacia Python: aproximadamente el 56% de los archivos de entrenamiento con extensión conocida son `.py`; el resto son sobre todo TypeScript, PHP, JavaScript, Ruby y Go (cada uno entre el 2% y el 6%). Otros lenguajes y estilos de código muy distintos están menos cubiertos.
-- Solo fragmentos cortos: las entradas se truncan a 256 tokens; debe pasarse la línea más un poco de contexto.
-- No es una frontera de seguridad por sí solo: reduce el ruido de un escáner, no lo sustituye. Mantener un escáner determinista delante y revisión humana para cualquier bloqueo en producción.
-- Un secreto con apariencia de valor de prueba se pasará por alto (por ejemplo, una clave real en un archivo llamado `test_*.py`).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo se distribuye sin garantías y con las limitaciones anteriores.
-- Idioma: entrenado solo en inglés; el prefijo `Analyze this <issue_type>:` debe respetarse para obtener el comportamiento esperado.
+- Optimizado para fragmentos cortos de codigo (de una linea a unas pocas lineas de contexto); su rendimiento degrada con entradas largas.
+- Entrenado principalmente con Python, JavaScript y Java; el soporte para otros lenguajes es limitado segun la propia model card.
+- No es una herramienta SAST autonoma: esta disenado como clasificador downstream para hallazgos ya detectados por patrones. Usarlo como unico mecanismo de deteccion produciria falsos negativos.
+- Requiere el prefijo `"Analyze this <issue_type>: <snippet>"` en la entrada; sin el, el autor advierte que los resultados no son fiables.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero si puede haber errores de clasificacion en casos ambiguos (por ejemplo, claves de ejemplo que parecen reales).
+- Sesgos conocidos: no se documentan sesgos especificos, pero el dataset de entrenamiento (WebGoat, DVWA, truffleHog, fixtures) condiciona el dominio; codigo fuera de ese dominio puede clasificarse mal.
+- La accuracy del 99,06 % es en el split de test del propio autor y no ha sido verificada de forma independiente; puede no generalizar a otros repositorios.
+- Licencia Apache 2.0: permite uso comercial, modificacion y redistribucion con atribucion, sin restricciones adicionales relevantes.
+- En produccion, conviene combinarlo con reglas deterministas y revision humana para los hallazgos clasificados como `REAL_SECRET` o `VULNERABLE_LOGIC`.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/spidercob/code-risk-classifier
-- Sitio de Spidercob: https://spidercob.com
-- Spidercob Gateway: https://github.com/SpiderCob/spidercob-gateway
-- Repositorio Spidercob (scripts de entrenamiento y evaluación): https://github.com/SpiderCob
-- Librería SetFit: https://github.com/huggingface/setfit
 - Modelo base: https://huggingface.co/sentence-transformers/all-MiniLM-L6-v2
+- Framework SetFit: https://github.com/huggingface/setfit
+- Plataforma Spidercob: https://spidercob.com
+- Dataset declarado en el model-index: `spidercob/code-risk-test` (no se ha encontrado URL publica en la informacion proporcionada)

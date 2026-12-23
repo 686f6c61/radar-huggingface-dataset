@@ -5,7 +5,7 @@
   "author": "tahamajs",
   "url": "https://huggingface.co/tahamajs/bert-comp-kmeans-quantize-sst2",
   "created_at": "2026-11-10T21:26:12.000Z",
-  "updated_at": "2026-11-11T10:13:12.000Z",
+  "updated_at": "2026-12-19T23:27:02.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,5 +58,16 @@
       "value": 91.74
     }
   ],
-  "sources": []
+  "sources": [
+    {
+      "title": "How to Schedule X (Twitter) Posts in 2026: Complete Guide",
+      "url": "https://www.shortsync.app/guides/schedule-x-twitter-posts",
+      "snippet": "Learn how to schedule posts on X (Twitter) in 2026. Step-by-step guide covering native scheduling, third-party tools, best posting …Read more"
+    },
+    {
+      "title": "Best X (Twitter) Thread Scheduling Tools for Agencies & Creators",
+      "url": "https://www.socialpilot.co/twitter-thread-scheduling-tools",
+      "snippet": "May 14, 2026 · Discover the 8 best X (Twitter) thread scheduling tools in 2026. Compare thread composers, AI writing, analytics, and …Read more"
+    }
+  ]
 }

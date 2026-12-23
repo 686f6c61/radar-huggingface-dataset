@@ -2,98 +2,88 @@
 
 ## Resumen
 
-`olafuraron/bge-m3-safetensors` es un reempaquetado del modelo de embeddings multilingüe BGE-M3 desarrollado por el Beijing Academy of Artificial Intelligence (BAAI), publicado por el usuario olafuraron para su uso con la librería nativa Kjarni. No se trata de un modelo nuevo: los pesos son idénticos bit a bit a los del `pytorch_model.bin` original, y solo cambia el formato de empaquetado, que pasa a safetensors y elimina las cabezas sparse y multi-vector, el export ONNX y las imágenes. El objetivo es permitir la ejecución local de embeddings sin runtime de Python, servidor ni servicio en la nube.
+`olafuraron/bge-m3-safetensors` es un reempaquetado del modelo de embeddings `BAAI/bge-m3` de la Beijing Academy of Artificial Intelligence (BAAI), preparado para ejecutarse con Kjarni, una librería nativa sin runtime de Python. No es un modelo nuevo: los pesos son idénticos bit a bit a los del `pytorch_model.bin` original; solo cambia el formato de almacenamiento (safetensors) y se eliminan las cabezas sparse y multi-vector, el export ONNX y las imágenes.
 
-El modelo subyacente, BGE-M3, es un encoder basado en XLM-RoBERTa con 567.754.752 parámetros (unos 568 millones) que proyecta textos de más de 100 idiomas a un mismo espacio denso de 1024 dimensiones. Admite entradas de hasta 8192 tokens, lo que lo hace adecuado para fragmentos largos, documentos completos o conversaciones extensas en tareas de recuperación y similitud semántica.
+El modelo subyacente es un transformer basado en XLM-RoBERTa con 567.754.752 parámetros, que proyecta textos en más de 100 idiomas a un mismo espacio vectorial de 1024 dimensiones, con entradas de hasta 8192 tokens. Su relevancia radica en que permite búsqueda semántica y recuperación multilingüe local, sin servidor ni servicio en la nube, con una huella de aproximadamente 2,3 GB y licencia MIT.
 
-La relevancia de este repositorio es fundamentalmente práctica: ofrece los embeddings densos de BGE-M3 en safetensors con licencia MIT, integrables desde CLI, Python, Rust, C#, C++, Go y otros lenguajes a través de la librería Kjarni. Es una opción a considerar cuando se necesita similitud semántica multilingüe de calidad en entornos nativos o embebidos, y no se quiere depender de PyTorch ni de infraestructura de servidor.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer encoder (XLM-RoBERTa) |
-| Parametros totales | 567.754.752 |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | Transformer (XLM-RoBERTa) |
+| Parámetros totales | 567.754.752 |
+| Parámetros activos | No aplica (no es MoE) |
 | Longitud de contexto | 8192 tokens |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | más de 100 idiomas |
+| Tipos de cuantización | No disponible (el repo contiene safetensors en precisión original; no se documentan variantes cuantizadas) |
+| Idiomas soportados | Más de 100 idiomas |
 | Licencia | MIT |
-| Formato de pesos | safetensors |
-| Dimension del embedding | 1024 |
-| Pipeline | sentence-similarity |
-| Libreria | kjarni |
-| Modelo base | BAAI/bge-m3 |
-| Tamano del repo | 2,3 GB |
+| Formato de pesos | safetensors (solo cabeza densa de embeddings) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un encoder transformer de la familia XLM-RoBERTa, con 567.754.752 parámetros, que genera embeddings densos de 1024 dimensiones. Para la similitud densa, Kjarni toma la salida del primer token y la normaliza, replicando el procedimiento del modelo original; según la model card, las similitudes coinciden con las de transformers ejecutando el modelo original hasta cuatro decimales en los ejemplos probados.
+El modelo base es `BAAI/bge-m3`, un encoder XLM-RoBERTa entrenado por BAAI para generar embeddings de texto multilingües, multi-funcionalidad y multi-granularidad mediante self-knowledge distillation (paper arXiv:2402.03216). El reempaquetado conserva el tokenizador y los ficheros de configuración originales sin cambios, y solo incluye la cabeza densa de embeddings: se han omitido `sparse_linear.pt` (recuperación léxica sparse), `colbert_linear.pt` (multi-vector estilo ColBERT), el export ONNX y las imágenes del repositorio original.
 
-No se dispone en la información proporcionada de detalles sobre el número de tokens de entrenamiento, la composición del dataset ni las etapas de RLHF o DPO del modelo original; esos datos corresponden a la model card de BAAI/bge-m3, que este repositorio referencia pero no reproduce. La innovación técnica del empaquetado es la conversión a safetensors y la eliminación de las cabezas sparse (`sparse_linear.pt`) y multi-vector (`colbert_linear.pt`), del export ONNX y de las imágenes, conservando tokenizer y configuración originales sin cambios.
+Kjarni toma la salida del primer token y la normaliza, igual que hace el modelo original para embeddings densos. Según la model card, las similitudes obtenidas con Kjarni coinciden con las de `transformers` ejecutando el modelo original hasta cuatro decimales en los ejemplos probados. No se documentan en esta ficha detalles adicionales sobre el dataset de entrenamiento, el número de tokens o el uso de RLHF/DPO del modelo base.
 
 ## Capacidades
 
-- Generación de embeddings densos de texto de 1024 dimensiones para similitud semántica y búsqueda.
-- Soporte multilingüe de más de 100 idiomas en un espacio vectorial compartido, lo que permite consultas en un idioma y recuperación en otro.
-- Entradas de hasta 8192 tokens, aptas para documentos largos y contextos extensos.
-- Cálculo de similitud coseno entre pares de textos mediante la API de Kjarni.
-- Uso desde múltiples lenguajes: CLI, Python, Rust, C#, C++23 y Go.
-- Ejecución local sin runtime de Python, servidor ni servicio en la nube.
-- No incluye las capacidades sparse ni multi-vector (ColBERT) del modelo original, al haberse excluido esas cabezas del empaquetado.
-- No es un modelo generativo: no produce texto, no hace tool calling ni razonamiento multi-paso.
+- Generación de embeddings densos de 1024 dimensiones para similitud semántica y recuperación.
+- Soporte multilingüe: textos en más de 100 idiomas se proyectan al mismo espacio vectorial (por ejemplo, una pregunta en inglés recupera respuestas en alemán o español).
+- Entradas de hasta 8192 tokens, lo que permite indexar documentos largos sin troceado agresivo.
+- Ejecución local sin Python, servidor ni servicios en la nube mediante Kjarni (CLI, Python, Rust, C#, C++ y Go).
+- Solo modo denso: no incluye las cabezas sparse ni multi-vector del modelo original.
+- No es un modelo generativo: no soporta tool calling, agentes, razonamiento multi-paso ni visión.
 
 ## Casos de uso
 
-- Búsqueda semántica multilingüe: indexar un corpus en varios idiomas y recuperar documentos relevantes con consultas en otro idioma, aprovechando el espacio compartido de 1024 dimensiones y la ventana de 8192 tokens para fragmentos largos.
-- Deduplicación y agrupación de documentos: calcular similitudes coseno entre textos para detectar duplicados o near-duplicates en pipelines de limpieza de datos, con ejecución local sin dependencias de Python.
-- Sistemas de preguntas frecuentes y atención al cliente: emparejar la consulta del usuario con respuestas predefinidas mediante similitud, como muestra la model card con el ejemplo de restablecimiento de contraseña en alemán y español.
-- RAG (retrieval-augmented generation): generar embeddings de fragmentos de documentación para alimentar un recuperador vectorial en aplicaciones de generación aumentada, usando la ventana de 8192 tokens para chunks amplios.
-- Clasificación y clustering de textos: usar los embeddings como características de entrada para modelos downstream de clasificación de tickets, moderación o análisis de temática.
-- Aplicaciones nativas o embebidas: integrar búsqueda semántica en aplicaciones de escritorio o servicios en Rust, C#, C++ o Go mediante la librería Kjarni, sin desplegar un servidor de inferencia.
-- Moderación y detección de contenido similar: comparar mensajes entrantes contra una base de casos conocidos para señalar contenido repetido o variantes.
+- Búsqueda semántica multilingüe: indexar documentación en varios idiomas y recuperar resultados relevantes con consultas en otro idioma, aprovechando el espacio vectorial compartido de 1024 dimensiones.
+- Sistemas de preguntas y respuestas (RAG): generar embeddings de fragmentos de hasta 8192 tokens para alimentar un recuperador en pipelines de generación aumentada por recuperación.
+- Atención al cliente automatizada: emparejar consultas de usuarios con artículos de ayuda o respuestas frecuentes en distintos idiomas, como muestra el ejemplo de la model card (similitud 0,945 entre una pregunta en inglés y su equivalente en alemán).
+- Deduplicación y clustering de documentos: agrupar textos similares en corpus multilingües mediante similitud coseno sobre los embeddings normalizados.
+- Moderación y clasificación de contenido: comparar textos entrantes contra conjuntos de referencia etiquetados para detectar contenido próximo a categorías conocidas.
+- Búsqueda interna en aplicaciones de escritorio o móviles: integrar Kjarni como librería nativa para búsqueda semántica offline sin depender de infraestructura cloud.
+- Recomendación de contenido: calcular similitud entre artículos, productos o publicaciones para sugerencias basadas en embeddings.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card de este repositorio remite a la model card original de BAAI/bge-m3 para los benchmarks, pero no los reproduce. Los únicos datos numéricos aportados son ejemplos de similitud coseno: 0,944839 entre "How do I reset my password?" y "Wie setze ich mein Passwort zurück?", 0,939 con la versión en español y 0,493 con una pregunta no relacionada sobre horarios de tienda.
+No se han publicado resultados de benchmarks en la información disponible. La model card remite al repositorio original `BAAI/bge-m3` para benchmarks y evaluación; el único dato numérico aportado son las similitudes de ejemplo (0,945, 0,939 y 0,493) que coinciden con `transformers` hasta cuatro decimales.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 2,3 GB en safetensors, por lo que en precisión completa se requiere un mínimo de aproximadamente 2,5-3 GB de memoria, con margen para activaciones y tokenizer.
-- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM; tarjetas consumer como RTX 3060, RTX 4060, RTX 4070 o superiores son suficientes. Para lotes grandes o alto throughput, A100 o H100 ofrecen más margen.
-- Cabe en GPU consumer: sí, en la mayoría de tarjetas con 4 GB o más de VRAM.
-- Opciones de despliegue: librería Kjarni (CLI, Python, Rust, C#, C++, Go) con ejecución nativa local. No se documentan en la información disponible integraciones con vLLM, llama.cpp, Ollama o TGI.
+- VRAM estimada para inferencia: aproximadamente 2,3 GB en precisión original (el tamaño del repo es de 2,3 GB); no se documentan variantes cuantizadas.
+- GPU recomendadas: no disponible en la información proporcionada; por tamaño, el modelo cabe en GPUs consumer con 4 GB o más de VRAM, aunque la model card no especifica GPU concretas.
+- Cabe en GPU consumer: sí, por el tamaño de pesos (2,3 GB), aunque no se detallan modelos concretos.
+- Opciones de despliegue: Kjarni (CLI, Python, Rust, C#, C++, Go); el modelo original también es ejecutable con `transformers`, pero esta ficha no documenta soporte de vLLM, llama.cpp, Ollama o TGI para este reempaquetado.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Dimension | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| olafuraron/bge-m3-safetensors | 567.754.752 | 8192 | 1024 | MIT | Hugging Face, via Kjarni |
-| BAAI/bge-m3 (original) | 567.754.752 | 8192 | 1024 | MIT | Hugging Face, transformers |
-| Otros modelos de embeddings multilingues | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| `olafuraron/bge-m3-safetensors` | 567.754.752 | 8192 tokens | MIT | Hugging Face, vía Kjarni |
+| `BAAI/bge-m3` (original) | 567.754.752 | 8192 tokens | MIT | Hugging Face, `transformers` |
+| Otros modelos de embeddings multilingües | No disponible | No disponible | No disponible | No disponible |
 
-La comparación relevante es con el original BAAI/bge-m3: mismos pesos y misma licencia, pero este empaquetado solo incluye la salida densa, mientras que el original ofrece además modos sparse y multi-vector (ColBERT) y export ONNX. No se dispone de información sobre otros modelos comparables en la documentación proporcionada.
+La única comparativa documentada es con el modelo original `BAAI/bge-m3`: mismos pesos, misma licencia y mismo contexto; la diferencia es el formato safetensors, la ausencia de cabezas sparse y multi-vector, y el empaquetado para Kjarni.
 
 ## Limitaciones y advertencias
 
-- Solo incluye la cabeza densa: no están disponibles las funcionalidades sparse ni multi-vector del BGE-M3 original, lo que limita la recuperación híbrida.
-- No es un modelo generativo: no puede producir texto, razonar ni ejecutar tool calling; su uso se restringe a embeddings y similitud.
-- Riesgo de alucinación no aplicable en el sentido generativo, pero la similitud coseno puede producir falsos positivos en textos con solapamiento léxico sin relación semántica real.
-- Sesgos: no se documentan en la información disponible; los sesgos del modelo original dependen de sus datos de entrenamiento, no descritos aquí.
-- Idiomas: se declaran más de 100 idiomas, pero no se especifica el rendimiento por idioma ni la cobertura real.
-- Licencia MIT, la misma que el original, permite uso comercial; conviene verificar los términos del modelo base BAAI/bge-m3 por si hubiera condiciones adicionales no recogidas en este repositorio.
-- Dependencia de la librería Kjarni: el uso está orientado a esa librería nativa; no se documentan integraciones con otros runtimes de inferencia.
-- Repositorio con pocas descargas (50) y sin likes, mantenido por un usuario individual no afiliado a BAAI; para producción conviene evaluar también el repositorio original.
+- Solo incluye la cabeza densa de embeddings: no están disponibles los modos sparse ni multi-vector del modelo original.
+- No es un modelo generativo; no sirve para tareas de generación de texto, razonamiento o agentes.
+- Riesgo de alucinación no aplica en sentido generativo, pero la calidad de recuperación depende de la similitud semántica y puede fallar en dominios muy especializados o textos muy cortos.
+- Sesgos conocidos: no se documentan en la información disponible; deben consultarse en la model card del modelo original.
+- Restricciones de licencia: MIT, permite uso comercial; el reempaquetado no está afiliado ni respaldado por BAAI.
+- Caveat de producción: el autor indica que las similitudes coinciden con `transformers` hasta cuatro decimales en los ejemplos probados, pero no se aportan evaluaciones exhaustivas del reempaquetado.
+- El repositorio tiene solo 89 descargas y 0 likes, y la librería Kjarni se probó con la versión 0.9.5; la madurez del ecosistema es limitada.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/olafuraron/bge-m3-safetensors
+- Hugging Face: https://huggingface.co/olafuraron/bge-m3-safetensors
 - Modelo original: https://huggingface.co/BAAI/bge-m3
 - Paper: https://arxiv.org/abs/2402.03216
 - Kjarni: https://kjarni.ai
-- Repositorio Kjarni en GitHub: https://github.com/kjarni-ai/kjarni
+- Repositorio Kjarni: https://github.com/kjarni-ai/kjarni
 - Releases de Kjarni: https://github.com/kjarni-ai/kjarni/releases/latest
-- Cliente Go de Kjarni: https://github.com/kjarni-ai/kjarni-go
+- Cliente Go: https://github.com/kjarni-ai/kjarni-go
 - Transformers: https://github.com/huggingface/transformers
 - Licencia MIT: https://opensource.org/licenses/MIT

@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "FizzahFarooq/paperproof-ner",
+  "slug": "fizzahfarooq-paperproof-ner",
+  "author": "FizzahFarooq",
+  "url": "https://huggingface.co/FizzahFarooq/paperproof-ner",
+  "created_at": "2026-12-23T19:52:44.000Z",
+  "updated_at": "2026-12-23T19:54:23.000Z",
+  "license": "gpl-3.0",
+  "license_family": "oss",
+  "pipeline_tag": "token-classification",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "bert",
+    "scientific-text",
+    "named-entity-recognition",
+    "token-classification",
+    "en",
+    "base_model:allenai/scibert_scivocab_uncased",
+    "base_model:finetune:allenai/scibert_scivocab_uncased",
+    "license:gpl-3.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 109333255,
+  "parameters_human": "109.3M",
+  "storage_bytes": 437356364,
+  "storage_human": "437 MB",
+  "context_length": null,
+  "base_model": "allenai/scibert_scivocab_uncased",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

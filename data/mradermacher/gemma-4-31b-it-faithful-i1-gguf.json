@@ -49,5 +49,11 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": []
+  "sources": [
+    {
+      "title": "Local Model Selection (Auteur: AtlasOmnia) — KI-Skill fir all LLM",
+      "url": "https://www.typingmind.com/lb/skills/atlasomnia-local-model-selection",
+      "snippet": "vor 14 Stunden ... VRAM, Notes. 1, Gemma 4 26B-A4B Heretic, mradermacher/gemma-4-26B-A4B-it-heretic-GGUF ... Gemma 4 31B Heretic at Q4_K_M — dense with vision ..."
+    }
+  ]
 }

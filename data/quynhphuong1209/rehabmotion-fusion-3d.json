@@ -5,7 +5,7 @@
   "author": "quynhphuong1209",
   "url": "https://huggingface.co/quynhphuong1209/RehabMotion-Fusion-3D",
   "created_at": "2026-12-19T11:59:20.000Z",
-  "updated_at": "2026-12-22T08:45:50.000Z",
+  "updated_at": "2026-12-23T03:24:20.000Z",
   "license": "mixed-see-model-card",
   "license_family": "unknown",
   "pipeline_tag": "video-classification",
@@ -45,12 +45,12 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 23,
+  "downloads_30d": 47,
   "trending_score": 0,
   "parameters": 4341933,
   "parameters_human": "4.3M",
-  "storage_bytes": 50655841,
-  "storage_human": "51 MB",
+  "storage_bytes": 88838833,
+  "storage_human": "89 MB",
   "context_length": null,
   "base_model": "walterzhu/MotionBERT",
   "formats": [
@@ -67,27 +67,27 @@
   "benchmarks": [
     {
       "task": "Shoulder exercise reference agreement",
-      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 863 windows, seed 0, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
       "metric": "Dynamic fusion at 100% coverage, Mean fold balanced accuracy (%)",
-      "value": 61.75
+      "value": 61.83
     },
     {
       "task": "Shoulder exercise reference agreement",
-      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 863 windows, seed 0, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
       "metric": "Dynamic fusion at 100% coverage, Pooled balanced accuracy (%)",
-      "value": 62.11
+      "value": 57.19
     },
     {
       "task": "Shoulder exercise reference agreement",
-      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 863 windows, seed 0, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
       "metric": "Dynamic fusion at 100% coverage, Pooled accuracy (%)",
-      "value": 81.34
+      "value": 79.87
     },
     {
       "task": "Shoulder exercise reference agreement",
-      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 863 windows, seed 0, LOPO)",
+      "dataset": "Shoulder Rehab Cohort (4 participants, 8 videos, 631 windows, seed 0, LOPO)",
       "metric": "Dynamic fusion at 100% coverage, Pooled macro-F1",
-      "value": 0.6184
+      "value": 0.5717
     }
   ],
   "sources": []

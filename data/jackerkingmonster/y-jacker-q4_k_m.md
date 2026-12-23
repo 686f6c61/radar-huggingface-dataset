@@ -2,115 +2,89 @@
 
 ## Resumen
 
-Y-Jacker Q4_K_M es la distribucion cuantizada en GGUF del modelo Y-Jacker v3, un modelo de lenguaje orientado a ciberseguridad desarrollado por YNXWEB4-TEAM (cuenta de Hugging Face JACKERKINGMONSTER). Se construye sobre una arquitectura Mixture-of-Experts dispersa de tipo Qwen3.5, con 34.660.610.688 parametros totales y aproximadamente 2,95B de parametros activos por token. El modelo esta especializado en dominios como analisis de vulnerabilidades, ingenieria inversa, criptografia, forense digital, investigacion de malware y seguridad de redes.
+Y-Jacker-Q4_K_M es la edición cuantizada en formato GGUF con precisión Q4_K_M de Y-Jacker v3, un modelo de lenguaje de investigación orientado a ciberseguridad, análisis técnico y razonamiento profundo. Lo desarrolla el equipo YNXWEB4-TEAM y se distribuye bajo la cuenta JACKERKINGMONSTER en Hugging Face. No es un modelo fundacional entrenado desde cero: es una derivación directa del checkpoint de referencia Y-Jacker v3 en BF16 (safetensors), del que hereda arquitectura y pesos antes de aplicar la cuantización.
 
-La relevancia de esta release es practica: reduce el almacenamiento serializado de pesos de unos 69,32 GB (BF16) a aproximadamente 21,2 GB mediante cuantizacion Q4_K_M, lo que facilita el despliegue en equipos con memoria limitada. No es un modelo entrenado por separado, sino una distribucion cuantizada del checkpoint base; el propio autor advierte de que la cuantizacion puede alterar el comportamiento numerico y la calidad de generacion, y no reclama equivalencia en benchmarks con la referencia BF16.
+El modelo emplea una arquitectura Qwen3.5 de tipo Mixture-of-Experts (MoE) dispersa, con 34.660.610.688 parámetros totales según los metadatos del Hub y una ventana de contexto larga (el autor la etiqueta como "long-context", sin cifra concreta publicada). Su propósito declarado es servir como modelo de investigación y asistencia técnica en dominios como pentesting, análisis de vulnerabilidades, ingeniería inversa, análisis de malware, respuesta a incidentes y seguridad de contratos inteligentes, además de generación y revisión de código.
 
-El modelo declara una capacidad de contexto arquitectonica de 262.144 tokens (256K), con una mezcla de atencion lineal (30 capas, 75%) y atencion completa (10 capas, 25%). Los idiomas declarados son ingles y chino, y la licencia es Apache 2.0.
+La relevancia de esta edición concreta radica en que reduce el peso del repositorio a unos 21,2 GB, lo que permite inferencia local en CPU o con offloading parcial a GPU mediante llama.cpp, sin necesidad de infraestructura multi-GPU para el checkpoint BF16 de referencia. La licencia Apache 2.0 facilita su uso comercial y su integración en pipelines propios.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts disperso (base Qwen3.5), atencion hibrida |
-| Parametros totales | 34.660.610.688 (34,66B) |
-| Parametros activos | ~2,95B por token (estimacion arquitectonica) |
-| Longitud de contexto | 262.144 tokens (256K) arquitectonicos; la longitud efectiva en GGUF depende del backend y debe validarse |
-| Tipos de cuantizacion | Q4_K_M (cuantizacion mixta por bloques) |
-| Idiomas soportados | Ingles (en), chino (zh) |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) dispersa, familia Qwen3.5 |
+| Parámetros totales | 34.660.610.688 (34,66 B) |
+| Parámetros activos | no disponible |
+| Longitud de contexto | no disponible (etiquetado como "long-context" en la model card) |
+| Tipos de cuantización | Q4_K_M (4 bits) en esta edición; el modelo base existe en BF16 |
+| Idiomas soportados | inglés (en) y chino (zh) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (Q4_K_M); el modelo base esta en safetensors BF16 |
-
-Datos adicionales de arquitectura:
-
-| Metrica | Valor |
-|---|---|
-| Capas transformer | 40 |
-| Dimension oculta | 2.048 |
-| Expertos enrutados por capa | 256 |
-| Expertos enrutados seleccionados por token | 8 |
-| Experto compartido por capa | 1 |
-| Instancias de expertos enrutados | 10.240 |
-| Instancias de expertos compartidos | 40 |
-| Total de instancias de expertos | 10.280 |
-| Dispersion de expertos enrutados | 96,875% |
-| Parametros de expertos enrutados | 32.212.254.720 |
-| Capas de atencion lineal | 30 (75%) |
-| Capas de atencion completa | 10 (25%) |
-| Tamano de pesos GGUF | ~21,2 GB |
-| Reduccion de almacenamiento frente a BF16 | ~69,4% |
-| Ratio de almacenamiento | 3,27x |
+| Formato de pesos | GGUF (esta edición); safetensors BF16 en el modelo base; MLX en las ediciones para Apple Silicon |
 
 ## Arquitectura y entrenamiento
 
-Y-Jacker emplea una arquitectura Mixture-of-Experts dispersa con 40 capas transformer y dimension oculta de 2.048. En cada capa se seleccionan 8 expertos enrutados de entre 256 candidatos, ademas de un experto compartido, lo que da un total de 10.280 instancias de expertos (10.240 enrutados y 40 compartidos). La dispersion del 96,875% en los expertos enrutados explica la diferencia entre los 34,66B de parametros totales y los ~2,95B activos por token. Conviene senalar que la dispersion de activacion MoE no implica que solo los parametros activos deban residir en memoria: el checkpoint completo debe almacenarse.
+La model card describe Y-Jacker v3 como un modelo con arquitectura Qwen3.5 de tipo sparse MoE, es decir, un transformer con capas de mezcla de expertos donde solo un subconjunto de parámetros se activa por token. El dato de parámetros activos no se publica, por lo que no es posible calcular el coste real de cómputo por token ni compararlo con precisión frente a otros MoE. El modelo está ajustado para instrucciones (instruction-tuned) y orientado a conversación, según las etiquetas del repositorio.
 
-La atencion es hibrida: 30 de las 40 capas usan atencion lineal y 10 usan atencion completa, una combinacion orientada a sostener ventanas de contexto largas (262.144 tokens configurados) con un coste computacional menor que la atencion completa en todas las capas. La cuantizacion Q4_K_M es un esquema GGUF de precision mixta por bloques; la etiqueta no significa que todos los tensores se representen con exactamente cuatro bits.
-
-No se dispone en la informacion proporcionada de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras fases de alineamiento. Tampoco se detallan innovaciones de decodificacion especulativa ni optimizaciones de inferencia especificas.
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset, ni sobre si se aplicaron técnicas de alineación como RLHF o DPO. Tampoco se documentan innovaciones técnicas específicas más allá de la propia arquitectura MoE y la etiqueta de contexto largo. La model card advierte explícitamente de que la preservación de la arquitectura no garantiza equivalencia numérica ni de comportamiento entre las distintas ediciones de la familia, lo que es relevante al comparar esta cuantización Q4_K_M con el checkpoint BF16 de referencia.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles y chino.
-- Razonamiento sobre vulnerabilidades y evaluacion de seguridad.
-- Ingenieria inversa: analisis de comportamiento de programas y de binarios.
-- Criptografia: analisis de protocolos y de primitivas criptograficas.
-- Forense digital: interpretacion de evidencias e investigacion.
-- Investigacion de malware con enfoque defensivo y analisis estructural.
-- Seguridad de redes: analisis de protocolos e infraestructura.
-- Codigo seguro: revision de codigo, remediacion y depuracion.
-- Contexto largo de hasta 256K tokens arquitectonicos, util para analisis de ficheros, logs o trazas extensas.
-- Etiquetas think mencionadas de forma indirecta en la model card (modo de razonamiento); su comportamiento concreto en esta cuantizacion no esta documentado.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades de vision, audio o multimodalidad: no disponibles; el pipeline declarado es text-generation.
+- Generación de texto y conversación multi-turno con ajuste a instrucciones.
+- Razonamiento técnico y razonamiento de varios pasos, con etiquetas think según la model card (modo de pensamiento).
+- Generación, autocompletado, análisis y revisión de código.
+- Capacidades orientadas a ciberseguridad: análisis de vulnerabilidades, auditoría de seguridad, pentesting, ingeniería inversa, análisis de binarios, análisis estático de programas, análisis de exploits, forense digital, análisis de malware, inteligencia de amenazas, respuesta a incidentes, criptografía y análisis de protocolos.
+- Seguridad en blockchain y contratos inteligentes.
+- Conocimiento de Linux, sistemas operativos y resolución de retos CTF.
+- Soporte multilingüe limitado a inglés y chino.
+- No se documenta soporte explícito de tool calling, function calling, visión, audio ni uso de agentes en la información disponible.
 
 ## Casos de uso
 
-- Analisis de vulnerabilidades en revision de codigo: el modelo puede recibir fragmentos de codigo o diffs y razonar sobre posibles fallos de seguridad, aprovechando su especializacion en secure coding y su ventana de contexto de 256K para revisar ficheros completos o varios a la vez.
-- Triaje de alertas y logs de seguridad: con contexto largo, puede procesar trazas extensas de red o registros de eventos para identificar patrones anomalos y resumir hallazgos, siempre con validacion humana posterior.
-- Apoyo en ejercicios de CTF y formacion: el modelo esta orientado a razonamiento sobre criptografia, ingenieria inversa y seguridad de redes, por lo que resulta adecuado como asistente de estudio y resolucion guiada de retos.
-- Analisis estructural de muestras de malware en entornos aislados: puede ayudar a interpretar comportamiento y estructura de binarios con fines defensivos, integrado en un flujo de analisis con sandbox y sin ejecucion directa.
-- Forense digital asistida: interpretacion de evidencias, correlacion de artefactos y redaccion de informes tecnicos preliminares en investigaciones, con revision por un analista cualificado.
-- Revision de configuraciones y protocolos de red: evaluacion de configuraciones de infraestructura y analisis de protocolos criptograficos para detectar debilidades.
-- Despliegue local en estaciones de trabajo con recursos limitados: gracias a la cuantizacion Q4_K_M (~21,2 GB de pesos), puede ejecutarse en equipos con GPU de consumo alta o con CPU y RAM suficiente mediante backends GGUF, algo inviable con el checkpoint BF16 de 69,32 GB.
+- Auditoría de código y revisión de seguridad en CI/CD: el modelo puede analizar diffs y ficheros de código para señalar patrones inseguros, inyecciones, gestión incorrecta de secretos o malas prácticas, integrándose como paso de revisión en pipelines de integración continua gracias a su entrenamiento en análisis estático y secure coding.
+- Asistencia en pentesting y reconocimiento: sirve como copiloto para interpretar salidas de herramientas, proponer hipótesis de ataque y redactar informes de hallazgos, aprovechando su especialización declarada en penetration testing y vulnerability analysis.
+- Análisis de malware y forense digital: puede resumir indicadores, explicar el comportamiento de muestras descritas en texto y ayudar a estructurar informes de incidentes, dado su enfoque en malware analysis, digital forensics e incident response.
+- Ingeniería inversa y análisis de binarios: útil para razonar sobre fragmentos de desensamblado, estructuras de protocolos y flujos de ejecución, apoyándose en sus capacidades de binary analysis y protocol analysis.
+- Revisión de contratos inteligentes: el modelo cubre smart contract security y blockchain security, por lo que puede revisar contratos en busca de vulnerabilidades típicas antes de un despliegue.
+- Formación y resolución de CTF: como asistente local para explicar técnicas, razonar sobre retos de criptografía, redes o sistemas y proponer enfoques, con la ventaja de ejecutarse en local sin enviar datos a terceros.
+- Asistente técnico de desarrollo general: generación y explicación de código en inglés o chino, con contexto largo para trabajar sobre repositorios o documentación extensa.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no reclama equivalencia de benchmarks entre esta cuantizacion Q4_K_M y la referencia BF16.
+No se han publicado resultados de benchmarks en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: los pesos Q4_K_M ocupan ~21,2 GB; a esto hay que sumar buffers de runtime, estado de contexto, tamano de batch y posible offloading. Para contexto corto, se puede estimar un minimo practico en torno a 24 GB de VRAM; con contextos largos (hasta 256K) el consumo crece de forma significativa y no esta cuantificado en la informacion disponible.
-- GPU recomendadas: no hay recomendaciones oficiales publicadas. Por tamano de pesos, encajan GPU de 24 GB o mas (RTX 4090, RTX 3090, A10G, L40S) para contexto moderado, y A100/H100 de 40-80 GB para contextos largos o mayor throughput.
-- Cabe en GPU de consumo: si, en tarjetas de 24 GB o superiores con contexto contenido; en tarjetas de 16 GB o menos requeriria offloading parcial a CPU o cuantizaciones mas agresivas no publicadas en esta ficha.
-- Opciones de despliegue: al ser GGUF, es compatible con llama.cpp, Ollama y otros backends GGUF; el tag endpoints_compatible sugiere compatibilidad con endpoints de inferencia tipo TGI/vLLM, aunque no se detalla la compatibilidad concreta con vLLM para este checkpoint.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Con ~2,95B de parametros activos por token, el coste por token es menor que el de un modelo denso de 34,66B, pero la memoria necesaria sigue siendo la del checkpoint completo.
+- VRAM estimada para inferencia: el repositorio GGUF Q4_K_M ocupa unos 21,2 GB, por lo que se necesita del orden de 21-24 GB de memoria total (VRAM más RAM) para cargar los pesos completos; con offloading parcial a CPU puede ejecutarse con menos VRAM a costa de latencia.
+- GPU recomendadas: no hay recomendaciones oficiales publicadas. Por tamaño de pesos, encajan GPU de 24 GB o más (RTX 3090, RTX 4090, A10G, L4 de 24 GB) para carga completa; en A100 40/80 GB y H100 sobra memoria, aunque el modelo no aprovecharía su ancho de banda al ser una cuantización de 4 bits.
+- Cabe en GPU de consumo: sí, en RTX 3090/4090 de 24 GB con Q4_K_M; en GPUs de 16 GB requeriría offloading parcial a RAM del sistema.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y cualquier runtime compatible con GGUF; el repositorio está marcado como "endpoints_compatible". No se documenta soporte de vLLM o TGI para esta edición GGUF.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de modelos comparables documentados en la informacion proporcionada. Como referencia estructural, el propio autor indica que la arquitectura se basa en Qwen3.5 sparse MoE, pero no se aportan cifras que permitan una comparacion rigurosa con alternativas de la misma categoria.
+No se dispone de datos de benchmarks ni de parámetros activos del modelo, por lo que la comparación cuantitativa con alternativas de la misma categoría (otros MoE abiertos de ~30-35 B en GGUF Q4_K_M) no puede establecerse con rigor. A modo cualitativo:
 
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parámetros | Contexto | Licencia | Formato | Enfoque |
 |---|---|---|---|---|---|
-| Y-Jacker Q4_K_M | 34,66B | ~2,95B | 256K (arquitectonico) | Apache 2.0 | GGUF Q4_K_M |
-| Y-Jacker v3 (referencia) | 34,66B | ~2,95B | 256K (arquitectonico) | Apache 2.0 | Safetensors BF16 |
-| Alternativas de la misma categoria | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Y-Jacker-Q4_K_M | 34,66 B (MoE) | no disponible ("long-context") | Apache 2.0 | GGUF Q4_K_M | Ciberseguridad y razonamiento técnico |
+| Alternativas MoE abiertas de ~30 B | no disponible | no disponible | variable | GGUF / safetensors | Generalista |
+| Alternativas de seguridad especializadas | no disponible | no disponible | variable | variable | Ciberseguridad |
+
+No se identifican en la información proporcionada modelos comparables concretos con datos verificables.
 
 ## Limitaciones y advertencias
 
-- La cuantizacion Q4_K_M puede degradar la calidad de generacion y alterar el comportamiento numerico respecto al checkpoint BF16; no se garantiza equivalencia de rendimiento.
-- La longitud de contexto efectiva en GGUF (frente a los 262.144 tokens arquitectonicos) depende del backend de inferencia y de los recursos disponibles, y debe validarse antes de usarla en produccion.
-- Riesgo de alucinacion: como cualquier modelo de lenguaje, puede generar contenido tecnico plausible pero incorrecto, especialmente en analisis de seguridad; toda salida debe verificarse.
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible.
-- Idiomas: solo se declaran ingles y chino; el rendimiento en castellano no esta garantizado ni documentado.
-- Modelo especializado en ciberseguridad: su uso debe restringirse a investigacion defensiva, formacion y entornos autorizados; no se documentan salvaguardas especificas frente a usos ofensivos.
-- Licencia Apache 2.0: permite uso comercial, pero al ser una cuantizacion derivada conviene revisar las obligaciones de atribucion y las condiciones del modelo base.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica una adopcion practicamente nula y ausencia de validacion comunitaria.
-- No hay informacion sobre soporte de tool calling, agentes ni modo de razonamiento en esta release concreta.
-- El almacenamiento de pesos (~21,2 GB) no equivale al consumo de memoria en runtime; hay que prever margen adicional para buffers y contexto.
+- Sesgos conocidos: no documentados por el autor; al estar entrenado solo en inglés y chino, el rendimiento en castellano no está garantizado.
+- Riesgo de alucinación: es un modelo de investigación sin benchmarks publicados; en dominios de seguridad, donde una recomendación errónea puede tener consecuencias graves, requiere validación humana.
+- Limitaciones de contexto e idioma: la longitud de contexto no se publica con cifra concreta pese a la etiqueta "long-context"; solo se declaran inglés y chino.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card incluye llamadas a donaciones en criptomonedas y enlaces externos que conviene tratar con cautela; la licencia no impone restricciones adicionales conocidas.
+- Caveats para producción: la propia model card advierte de que la cuantización no garantiza equivalencia numérica ni de comportamiento con el modelo BF16 de referencia; el número de parámetros activos no se publica, lo que dificulta planificar capacidad; el modelo está etiquetado como "research-model" y no como modelo listo para producción.
+- Uso dual: un modelo especializado en explotación y análisis de malware puede emplearse con fines ofensivos; el despliegue debería acompañarse de controles de uso y registro.
 
 ## Enlaces
 
-- Repositorio Hugging Face (Q4_K_M): https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-Q4_K_M
-- Modelo base BF16 (Y-Jacker v3): https://huggingface.co/JACKERKINGMONSTER/Y-Jacker
+- Hugging Face (esta edición): https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-Q4_K_M
+- Modelo base BF16: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker
+- Edición MLX BF16: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-BF16
+- Edición MLX 4-bit: https://huggingface.co/JACKERKINGMONSTER/Y-Jacker-MLX-4bit
+- Sitio oficial del autor: https://ai-model.ynxweb4.com/

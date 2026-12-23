@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "thomashallock/abacus-row-reader",
+  "slug": "thomashallock-abacus-row-reader",
+  "author": "thomashallock",
+  "url": "https://huggingface.co/thomashallock/abacus-row-reader",
+  "created_at": "2026-12-23T17:12:18.000Z",
+  "updated_at": "2026-12-23T17:12:28.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-classification",
+  "library": "keras",
+  "languages": [],
+  "tags": [
+    "keras",
+    "tfjs",
+    "tensorflowjs",
+    "synthetic-data",
+    "blender",
+    "abacus",
+    "soroban",
+    "browser",
+    "on-device",
+    "abaci-one",
+    "image-classification",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 22706525,
+  "storage_human": "23 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Whole number and single columns, read by the whole chain",
+      "dataset": "Held-back drawings, 800 pictures, scored once (the whole chain, with the finder joint-dP2 and the counter joint-c2dSF before it)",
+      "metric": "Whole number right (whole chain)",
+      "value": 75.4
+    },
+    {
+      "task": "Whole number and single columns, read by the whole chain",
+      "dataset": "Held-back drawings, 800 pictures, scored once (the whole chain, with the finder joint-dP2 and the counter joint-c2dSF before it)",
+      "metric": "Whole number wrong, while sure (whole chain; lower is better)",
+      "value": 14.1
+    },
+    {
+      "task": "Whole number and single columns, read by the whole chain",
+      "dataset": "Held-back drawings, 800 pictures, scored once (the whole chain, with the finder joint-dP2 and the counter joint-c2dSF before it)",
+      "metric": "Single columns right (whole chain)",
+      "value": 95.3
+    },
+    {
+      "task": "Whole number and single columns, read by the whole chain",
+      "dataset": "Held-back drawings, 800 pictures, scored once (the whole chain, with the finder joint-dP2 and the counter joint-c2dSF before it)",
+      "metric": "Single columns wrong, while sure (whole chain; lower is better)",
+      "value": 3.5
+    }
+  ],
+  "sources": []
+}

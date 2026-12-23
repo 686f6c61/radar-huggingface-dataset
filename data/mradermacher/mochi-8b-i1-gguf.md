@@ -2,48 +2,49 @@
 
 ## Resumen
 
-`mradermacher/mochi-8b-i1-GGUF` es un repositorio de cuantizaciones GGUF del modelo base `skyuu72/mochi-8b`, publicado por el usuario mradermacher. No se trata de un modelo entrenado desde cero, sino de una conversion a formatos GGUF con cuantizacion ponderada mediante imatrix, pensada para su uso en motores de inferencia local como llama.cpp, Ollama o LM Studio.
+mochi-8b-i1-GGUF es la version cuantizada en formato GGUF del modelo mochi-8b de skyuu72, un modelo de lenguaje conversacional de 8.030.261.312 parametros (~8B) afinado para roleplay y personajes, con etiquetas que lo identifican como orientado a "puppygirl", "femboy", "transfem" y "sillytavern". La cuantizacion la realiza mradermacher, un autor conocido por publicar versiones GGUF con metodos imatrix de modelos de terceros para su uso en llama.cpp y entornos de inferencia local.
 
-El modelo base tiene 8.030.261.312 parametros (aproximadamente 8B) y una orientacion conversacional, segun las etiquetas del repositorio. El repositorio ocupa 28,6 GB e incluye un amplio abanico de cuantizaciones, desde IQ1_S hasta Q6_K, lo que permite desplegarlo en un rango muy amplio de hardware, desde equipos de consumo con poca VRAM hasta estaciones con GPU de gama alta.
+El modelo base emplea una arquitectura tipo transformer derivada de la familia Llama 3.1 y Hermes 3, con plantilla de chat ChatML y entrenamiento orientado a conversacion en ingles. Su relevancia practica reside en que permite ejecutar un modelo de roleplay de 8B en hardware de consumo mediante cuantizaciones que van de 2,1 GB (IQ1_S) a 6,7 GB (Q6_K), facilitando su despliegue en herramientas como SillyTavern, Ollama o llama.cpp.
 
-Su relevancia actual es practica: facilita ejecutar un modelo de 8B en local con distintos compromisos de calidad y memoria. No obstante, la informacion publicada es muy escasa: no consta licencia, idiomas, datos de entrenamiento ni benchmarks, por lo que cualquier evaluacion rigurosa requiere consultar el modelo base.
+La licencia es wtfpup-1.0, una licencia personalizada del autor original cuyo texto se enlaza en el repositorio de GitHub de Metrix187, por lo que conviene revisarla antes de cualquier uso comercial. El repositorio acumula 4.874 descargas y fue creado el 20 de diciembre de 2026.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 8.030.261.312 (aproximadamente 8B) |
-| Parametros activos | no disponible (no consta que sea MoE) |
+| Arquitectura | Transformer (derivada de Llama 3.1 / Hermes 3, segun etiquetas) |
+| Parametros totales | 8.030.261.312 (~8B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones ponderadas con imatrix) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-IQ4_NL, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K |
+| Idiomas soportados | ingles (en) |
+| Licencia | wtfpup-1.0 (licencia personalizada, enlace en GitHub Metrix187/wtfpup) |
+| Formato de pesos | GGUF (cuantizaciones imatrix); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion sobre la arquitectura del modelo base en los datos proporcionados. Las etiquetas del repositorio indican que es un modelo conversacional, pero no se especifica si emplea un transformer estandar, atencion lineal, arquitectura hibrida u otra variante.
+La informacion disponible indica que el modelo base skyuu72/mochi-8b es un transformer de ~8B parametros etiquetado como llama-3.1 y hermes-3, lo que sugiere una arquitectura derivada de Llama 3.1 con un ajuste fino de estilo Hermes 3 (orientado a conversacion e instrucciones). La plantilla de chat es ChatML. No se han publicado en la informacion proporcionada datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
 
-Tampoco consta informacion sobre el proceso de entrenamiento: numero de tokens, composicion del dataset, uso de RLHF, DPO u otras tecnicas de alineacion. Lo unico documentado es el proceso de cuantizacion: el autor indica que se trata de cuantizaciones ponderadas mediante imatrix, generadas con `convert_type: hf` y `quantize_version: 2`, a partir del modelo `skyuu72/mochi-8b`. El uso de imatrix implica que los factores de cuantizacion se calculan a partir de estadisticas de activaciones, lo que habitualmente mejora la calidad de las cuantizaciones de baja precision (IQ2, IQ3) frente a la cuantizacion uniforme.
+La cuantizacion de mradermacher emplea el metodo imatrix (matriz de importancia) con el formato i1, que produce cuantizaciones de mayor calidad que las estaticas para el mismo tamano. El repositorio incluye tambien el fichero imatrix (0,1 GB) necesario para generar cuantizaciones propias. Existe una version estatica de las cuantizaciones en mradermacher/mochi-8b-GGUF. No se documentan innovaciones tecnicas adicionales como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto en modo conversacional, segun la etiqueta `conversational` del repositorio.
-- Compatibilidad con endpoints, segun la etiqueta `endpoints_compatible`.
-- Ejecucion local mediante formatos GGUF en motores compatibles.
-- No consta soporte documentado de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo thinking.
-- Capacidades multilingues: no disponible.
-- Capacidades de codigo y matematicas: no disponible.
+- Generacion de texto conversacional en ingles, orientada a roleplay y personajes.
+- Soporte de conversaciones multi-turno con plantilla ChatML.
+- Perfil de personaje especializado ("puppygirl", "femboy", "transfem", "uwu"), pensado para roleplay y escenarios interactivos.
+- Compatible con SillyTavern, segun las etiquetas del modelo.
+- Compatible con endpoints de inferencia estandar (etiqueta endpoints_compatible).
+- No se documentan capacidades de codigo, matematicas, vision, tool calling, agentes ni modo de razonamiento extendido en la informacion disponible.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede desplegarse en un equipo personal mediante llama.cpp u Ollama para mantener conversaciones multi-turno sin depender de servicios en la nube, usando cuantizaciones Q4_K_M o Q5_K_M como equilibrio entre calidad y memoria.
-- Prototipado de aplicaciones con endpoints compatibles: la etiqueta `endpoints_compatible` sugiere que puede servirse a traves de APIs compatibles con OpenAI, lo que facilita integrarlo en prototipos de aplicaciones de chat.
-- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 24 variantes de cuantizacion, lo que permite estudiar el impacto de la precision (desde IQ1_S hasta Q6_K) en la calidad de las respuestas sobre un mismo modelo base.
-- Despliegue en hardware con VRAM limitada: las variantes IQ2 e IQ3 permiten ejecutar un modelo de 8B en GPUs de consumo con 6-8 GB de VRAM, a costa de una perdida de calidad que debe validarse en la tarea concreta.
-- Experimentacion en investigacion sobre cuantizacion: el uso de imatrix y la disponibilidad de un rango amplio de cuantizaciones lo convierten en un material util para comparar metodologias de cuantizacion.
-- Servidor de inferencia en estacion de trabajo: con cuantizaciones Q5_K_M o Q6_K y una GPU de 16-24 GB de VRAM, puede servir como backend conversacional para herramientas internas de desarrollo.
+- Roleplay conversacional en local: el modelo esta afinado para personajes y puede ejecutarse en llama.cpp u Ollama con cuantizaciones Q4_K_M (5,0 GB), ideal para sesiones de roleplay en SillyTavern sin depender de APIs externas.
+- Personajes de chat para comunidades: su perfil tematico (puppygirl, transfem, femboy) lo hace adecuado para bots de personaje en Discord o foros, con respuestas coherentes en conversaciones multi-turno en ingles.
+- Prototipado de experiencias de ficcion interactiva: desarrolladores que construyen narrativa interactiva pueden integrar el modelo via la API compatible de llama.cpp y ajustar el prompt de sistema para definir personalidad y escenario.
+- Evaluacion de cuantizaciones: el repositorio ofrece 24 variantes de cuantizacion, lo que permite comparar calidad frente a tamano en un caso real de 8B para decidir el equilibrio adecuado en hardware limitado.
+- Despliegue en equipos sin GPU: las cuantizaciones IQ2/IQ3 (2,5-4,4 GB) permiten ejecutar el modelo en CPU con llama.cpp en portatiles modestos, aunque con perdida de calidad en las variantes mas agresivas.
+- Base para ajuste fino adicional: al estar disponible el modelo base en safetensors (skyuu72/mochi-8b), se puede partir de el para LoRA o fine-tuning de personajes especificos antes de recuantizar a GGUF.
+- Investigacion sobre modelos de rol y sesgos: util como caso de estudio de modelos pequenos especializados en subculturas de internet y su comportamiento conversacional.
 
 ## Benchmarks y rendimiento
 
@@ -51,34 +52,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: depende de la cuantizacion. Las variantes IQ1_S e IQ2 rondarian aproximadamente 3-4 GB; IQ3 y Q3_K, aproximadamente 4-5 GB; Q4_K_M, aproximadamente 5-6 GB; Q5_K_M, aproximadamente 6-7 GB; Q6_K, aproximadamente 7-8 GB. Estas cifras son estimaciones basadas en el tamano de parametros y deben verificarse con el motor de inferencia elegido.
-- GPU recomendadas: para cuantizaciones Q4_K_M o superiores, una RTX 3060 de 12 GB, RTX 4060 Ti de 16 GB, RTX 4090 o GPUs de datacenter como A100 o H100 ofrecen margen suficiente. Las variantes IQ2 e IQ3 pueden caber en GPUs de 6-8 GB.
-- Cabe en GPU de consumo: si, en la mayoria de cuantizaciones; las variantes de baja precision caben en tarjetas de 6-8 GB y las de mayor precision en tarjetas de 12 GB o mas.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y otros motores compatibles con GGUF. vLLM y TGI no son compatibles de forma nativa con GGUF en la mayoria de configuraciones.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente el tamano del fichero GGUF mas overhead de contexto. IQ1_S (~2,1 GB), Q4_K_M (~5,0 GB), Q6_K (~6,7 GB).
+- GPU recomendadas: cualquier GPU consumer con 6-8 GB de VRAM (RTX 3060, RTX 4060, RTX 4070) puede ejecutar Q4_K_M o Q5_K_M con contexto moderado; GPUs de datacenter (A100, H100) no son necesarias para un modelo de 8B.
+- Cabe en GPU consumer: si, en tarjetas de 6 GB o mas con cuantizaciones Q4 o inferiores; las cuantizaciones IQ2/IQ3 pueden ejecutarse incluso en CPU.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF; el modelo base (safetensors) puede servirse con vLLM o TGI.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| mradermacher/mochi-8b-i1-GGUF | 8B | no disponible | GGUF | no disponible | Cuantizaciones imatrix de un modelo base de 8B |
-| skyuu72/mochi-8b | 8B | no disponible | no disponible | no disponible | Modelo base del que derivan estas cuantizaciones |
-| Alternativas de 8B en GGUF (p. ej. Llama 3 8B, Mistral 7B, Qwen2 7B) | 7-8B | 8K-128K segun modelo | GGUF | variable (MIT, Apache 2.0, Llama) | Ecosistema mucho mas documentado, con benchmarks publicados y licencias conocidas |
+No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. Como referencia estructural, el modelo comparte familia (Llama 3.1 / Hermes 3) con otros modelos de 8B de la misma base, pero no se aportan datos de rendimiento que permitan una comparacion rigurosa.
 
-No se dispone de datos de rendimiento del modelo base ni de comparativas publicadas que permitan una comparacion cuantitativa con alternativas.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| mochi-8b-i1-GGUF | ~8B | no disponible | wtfpup-1.0 | GGUF en HF |
+| Alternativas de 8B basadas en Llama 3.1 | ~8B | no disponible | variable | no disponible |
+| Alternativas de roleplay de 8B | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- La licencia no esta indicada en el repositorio; antes de cualquier uso comercial es imprescindible consultar la licencia del modelo base `skyuu72/mochi-8b`.
-- No constan idiomas soportados; el rendimiento en castellano no puede asumirse.
-- No hay benchmarks publicados, por lo que la calidad del modelo es desconocida y debe evaluarse empiricamente.
-- Riesgo de alucinacion: inherente a los modelos de lenguaje; sin datos de alineacion (RLHF/DPO) documentados, no puede asumirse un comportamiento fiable en tareas factuales.
-- Las cuantizaciones de muy baja precision (IQ1, IQ2) pueden degradar notablemente la coherencia y la precision; se recomienda validar la tarea concreta antes de usarlas en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que reduce la evidencia comunitaria sobre su calidad y estabilidad.
-- No consta soporte de tool calling ni de agentes, por lo que no es adecuado para pipelines que dependan de esas capacidades sin verificacion previa.
+- Sesgos conocidos: no documentados en la informacion disponible; el perfil tematico del modelo (subcultura "uwu", "puppygirl") puede producir respuestas muy estilizadas fuera de su dominio previsto.
+- Riesgo de alucinacion: inherente a los modelos de 8B; no se han publicado evaluaciones de fidelidad.
+- Limitaciones de idioma: solo ingles; el rendimiento en castellano no esta garantizado.
+- Restricciones de licencia: la licencia wtfpup-1.0 es personalizada; es imprescindible revisar el texto en el enlace del autor antes de cualquier uso comercial o redistribucion.
+- Caveats para produccion: las cuantizaciones IQ1 e IQ2 estan marcadas por el propio autor como de baja calidad ("for the desperate", "very low quality"); para produccion se recomienda Q4_K_M o superior. No hay datos de contexto maximo ni de estabilidad en conversaciones largas.
+- El modelo esta orientado a roleplay y personajes; no es adecuado para tareas de razonamiento, codigo o matematicas sin validacion previa.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/mochi-8b-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/mochi-8b-i1-GGUF
 - Modelo base: https://huggingface.co/skyuu72/mochi-8b
-- Perfil del autor de las cuantizaciones: https://huggingface.co/mradermacher
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/mochi-8b-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#mochi-8b-i1-GGUF
+- Licencia wtfpup-1.0: https://github.com/Metrix187/wtfpup/blob/main/LICENSE
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de modelos de mradermacher: https://huggingface.co/mradermacher/model_requests

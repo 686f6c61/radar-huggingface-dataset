@@ -50,6 +50,19 @@
   "removal_pattern": null,
   "renamed_to": "oneiron-dev/Qwen3.8-27B-RedHatAI-DFlash2-GGUF",
   "renamed_at": "2026-12-22T11:42:22.698Z",
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Greedy decode on an RTX 4090",
+      "dataset": "IFEval-80 held-out prompts",
+      "metric": "Weighted decode rate with Q4_0_D2",
+      "value": 140.12
+    },
+    {
+      "task": "Greedy decode on an RTX 4090",
+      "dataset": "IFEval-80 held-out prompts",
+      "metric": "Q4_0_D2 vs plain UD-Q4_K_M",
+      "value": 2.6978
+    }
+  ],
   "sources": []
 }

@@ -5,7 +5,7 @@
   "author": "slmagents",
   "url": "https://huggingface.co/slmagents/SLMAgents-Text2SQL-R1-1.5B-MLX-8bit",
   "created_at": "2026-12-17T16:51:16.000Z",
-  "updated_at": "2026-12-18T15:25:11.000Z",
+  "updated_at": "2026-12-23T11:41:00.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -52,7 +52,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 38,
+  "downloads_30d": 39,
   "trending_score": 0,
   "parameters": 1543714304,
   "parameters_human": "1.54B",

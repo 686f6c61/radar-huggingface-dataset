@@ -2,103 +2,110 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-Last8-Calibrated-k14-GGUF es una cuantizacion GGUF de la comunidad del modelo Qwen4-35B-A3B de Qwen / Alibaba Cloud, publicada por el usuario redstone-ui. No es un modelo nuevo entrenado desde cero, sino una recombinaion de tres cuantizaciones de Unsloth (UD-IQ3_XXS, UD-IQ4_XS y UD-Q5_K_M) que aplica mayor precision a las proyecciones de expertos de las ocho ultimas capas del transformer y fija el numero de expertos activos en 14 de 256 mediante un override de clave-valor en tiempo de carga.
+Qwen4-35B-A3B-Last8-Calibrated-k14-GGUF es una cuantización GGUF de la comunidad, publicada por redstone-ui, del modelo base Qwen/Qwen4-35B-A3B, una arquitectura de mezcla de expertos (MoE) orientada a generación de texto en chino e inglés. La publicación fusiona tres pesos cuantizados de Unsloth (UD-IQ3_XXS, UD-IQ4_XS y UD-Q5_K_M) y aplica una calibración con matriz de importancia (imatrix), manteniendo las últimas 8 capas con pesos de experto de mayor precisión.
 
-El modelo base es un transformer de tipo mezcla de expertos (MoE) con 55.518.065.792 parametros totales (unos 55,5 mil millones) y, segun la nomenclatura del nombre, 3 mil millones de parametros activos por token. Esta pensado para inferencia en CPU con llama.cpp: el autor reporta 12,85 tokens/s en un AMD Ryzen 7 H 260 con 32 GB de RAM, usando dos ficheros GGUF que suman 30,496 GiB y una ventana de contexto de 65.536 tokens en la configuracion de ejemplo.
+El paquete está pensado para inferencia en CPU con llama.cpp y expone un parámetro específico (`qwen4exp.expert_used_count`) que permite elegir cuántos de los 256 expertos se activan por token: 14 para priorizar perplejidad o 13 para priorizar velocidad. El repositorio ocupa 32,7 GB y consta de dos ficheros GGUF que deben descargarse juntos, ya que el segundo contiene tablas necesarias para la ejecución.
 
-Su relevancia es practica: demuestra que es posible mejorar la perplejidad bilingue (chino/ingles) de una cuantizacion agresiva de un MoE grande sin cambiar el numero de bytes en disco, simplemente calibrando la tabla de embeddings por capas, ajustando el head de salida y elevando la precision de los expertos en las capas finales. El resultado reportado es una mejora del 8,29 % en perplejidad geometrica bilingue frente a la configuracion local previa de 8 expertos sin calibrar.
+Su relevancia radica en ofrecer una vía de despliegue local de un modelo MoE de 55.518.065.792 parámetros totales con contexto declarado de 65.536 tokens en equipos de 32 GB de RAM, algo poco habitual en publicaciones comunitarias de este tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con mezcla de expertos (MoE), decodificacion autorregresiva estandar |
-| Parametros totales | 55.518.065.792 (55,5 mil millones) |
-| Parametros activos | 3 mil millones (segun nomenclatura A3B; no confirmado en la model card) |
-| Longitud de contexto | 65.536 tokens en la configuracion de ejemplo de llama.cpp; maximo del modelo base no disponible |
-| Tipos de cuantizacion | Mixta: UD-IQ3_XXS (785 tensores), UD-IQ4_XS (72 tensores), UD-Q5_K_M (24 tensores en capas 32-39), head de salida en Q6_K, tabla de embeddings por capas en IQ4_NL |
-| Idiomas soportados | Chino (zh) e ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (dos ficheros: transformer principal + tabla de embeddings por capas) |
+| Arquitectura | Transformer de mezcla de expertos (MoE) |
+| Parametros totales | 55.518.065.792 (según metadatos del Hub) |
+| Parametros activos | 14 expertos de 256 por token (configuración recomendada); 13 expertos en modo velocidad. Número de parámetros activos no disponible |
+| Longitud de contexto | 65.536 tokens (valor usado en la configuración de ejemplo con `--ctx-size 65536`) |
+| Tipos de cuantizacion | GGUF híbrido: 785 tensores UD-IQ3_XXS, 72 tensores UD-IQ4_XS, 24 tensores UD-Q5_K_M; cabeza de salida en Q6_K; multiplicador de bloque β = 0,912 |
+| Idiomas soportados | Chino (zh) e inglés (en) |
+| Licencia | MIT-NC (no comercial) para scripts y documentación originales; el modelo base y los GGUF de entrada se rigen por sus licencias upstream |
+| Formato de pesos | GGUF en dos ficheros (00001-of-00002 y 00002-of-00002), 30,496 GiB en total |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer MoE con 256 expertos por capa y enrutamiento por token. Esta publicacion no entrena el modelo: parte de tres cuantizaciones GGUF de Unsloth y las recombina tensor a tensor. De los 881 tensores del fichero principal, 785 provienen de UD-IQ3_XXS, 72 de UD-IQ4_XS y 24 de UD-Q5_K_M; este ultimo grupo incluye las proyecciones gate, up y down de los expertos en las capas 32 a 39, es decir, las ocho ultimas capas del transformer, de ahi el sufijo "Last8".
+El modelo base es Qwen4-35B-A3B, una arquitectura MoE con 256 expertos por capa, de los cuales se enrutan 14 por token en la configuración recomendada de esta publicación. La cuantización resultante combina tres niveles de precisión de Unsloth: la mayor parte de los tensores en UD-IQ3_XXS, un subconjunto en UD-IQ4_XS y las proyecciones gate, up y down de los expertos de las capas 32 a 39 (las últimas 8) en UD-Q5_K_M, lo que preserva mayor precisión en las capas finales.
 
-La innovacion tecnica principal es la calibracion de la tabla de embeddings por capas (PLE) en IQ4_NL, que se distribuye como segundo fichero GGUF y se pasa a llama.cpp con el flag `--ple`. Ademas, el head de salida usa Q6_K con sus multiplicadores de bloque escalados por un factor beta = 0,912, ajustado sobre 1.530 objetivos de entrenamiento en chino y 1.530 en ingles, escala ya incorporada en los pesos. El build elimina los 30 tensores MTP del bloque `blk.40` y soporta decodificacion autorregresiva ordinaria. El numero de expertos activos se fija en 14 mediante `--override-kv qwen4exp.expert_used_count=int:14`, ya que la cabecera del fichero conserva el valor por defecto de 8 expertos del modelo original.
+El proceso de construcción eliminó los 30 tensores MTP (multi-token prediction) de `blk.40`, de modo que el modelo funciona con decodificación autorregresiva estándar. El repositorio incluye un script `recipe/rebuild.py` y un `recipe/inputs.json` para reconstruir los pesos desde los cuatro ficheros de entrada de Unsloth. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si el modelo base empleó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto conversacional en chino e ingles, con soporte de plantilla de chat (tag conversational).
-- Razonamiento de un solo paso autorregresivo; el autor desactiva el modo de razonamiento con `--reasoning off` en la configuracion de ejemplo.
-- Inferencia en CPU pura mediante llama.cpp, sin necesidad de GPU (flag `--gpu-layers 0`).
-- Compatibilidad con endpoints estilo OpenAI a traves de `llama-server`.
-- Soporte de contexto largo: 65.536 tokens configurados en el ejemplo de despliegue.
-- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso en la informacion disponible.
+- Generación de texto conversacional en chino e inglés (etiqueta `conversational`).
+- Razonamiento con niveles de esfuerzo configurables mediante el CLI: `--effort off|low|high`; la publicación no expone `auto` como nivel público.
+- Razonamiento matemático: 1.275 de 1.319 aciertos en GSM8K test con nivel high y 8 expertos (96,66 %).
+- Razonamiento científico de nivel avanzado: 45/198 en GPQA Diamond con respuesta directa estricta y 85/198 con selección A/B/C/D restringida por logits.
+- Control fino de la relación calidad/velocidad mediante el número de expertos activados por token (8, 13 o 14).
+- Ejecución en CPU con llama.cpp mediante la opción `--ple` para el segundo fichero GGUF.
+- No se documentan capacidades de visión, audio, tool calling ni uso de agentes en la información disponible.
 
 ## Casos de uso
 
-- Despliegue en CPU sin GPU: el modelo permite servir un MoE de 55,5 mil millones de parametros en un portatil o servidor sin acelerador, con 30,496 GiB de pesos y unos 15,7 GiB de memoria de proceso maxima muestreada, gracias a la cuantizacion mixta y al mapeo de memoria (`--load-mode mmap`).
-- Procesamiento de documentos largos en chino e ingles: con 65.536 tokens de contexto se pueden resumir o extraer informacion de articulos, informes o transcripciones extensas en una sola pasada.
-- Traduccion y generacion bilingue zh/en: el modelo esta calibrado especificamente sobre corpus chino (CMRC2018) e ingles (WikiText-2), lo que lo hace adecuado para tareas que alternan ambos idiomas.
-- Prototipado y evaluacion de tecnicas de cuantizacion: el repositorio incluye `recipe/rebuild.py`, `recipe/inputs.json` y sumas SHA-256, lo que permite reproducir el build y experimentar con el numero de expertos activos (8, 13 o 14) sin descargar pesos adicionales.
-- Servicio local de chat o asistente: `llama-server` expone una API compatible con endpoints OpenAI en `127.0.0.1:8080`, util para integrar el modelo en herramientas internas o entornos de desarrollo sin salida a internet.
-- Investigacion sobre ajuste de escalas en heads de salida: el factor beta = 0,912 y la metodologia de calibracion descrita sirven como referencia para quien quiera replicar el ajuste en otras cuantizaciones.
+- Inferencia local en CPU para desarrollo y pruebas: el modelo se ejecuta con llama.cpp y `llama-server` en un equipo de 32 GB de RAM con 8 hilos de generación, lo que permite validar prompts y flujos conversacionales sin GPU.
+- Servicio de chat en red local: el servidor de llama.cpp expone una interfaz web en `http://127.0.0.1:8080`, adecuada para prototipos internos en chino e inglés con contexto de hasta 65.536 tokens.
+- Evaluación de cuantizaciones y calibración: al incluir `evaluation.json`, `SHA256SUMS` y el script de reconstrucción, sirve como referencia reproducible para comparar perplejidad entre configuraciones de 8, 13 y 14 expertos.
+- Procesamiento de documentos largos en chino: la ventana de 65.536 tokens permite resumir o analizar textos extensos en un único paso, siempre que la memoria disponible lo permita.
+- Generación de respuestas matemáticas de nivel escolar y preuniversitario: el 96,66 % en GSM8K lo hace viable para asistentes de ejercicios con verificación posterior.
+- Ajuste de compromiso calidad/latencia en entornos con recursos limitados: alternar entre 13 y 14 expertos permite ganar aproximadamente un 4 % de velocidad (13,39 frente a 12,85 tokens/s) con una pérdida mínima de perplejidad (8,7397 frente a 8,7362).
+- Base para investigación sobre enrutamiento de expertos: el parámetro `qwen4exp.expert_used_count` permite estudiar el efecto del número de expertos activos sobre perplejidad y memoria.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles son mediciones de perplejidad y velocidad del propio autor, no benchmarks estandar (MMLU, HumanEval, GSM8K). Se presentan a continuacion.
+| Benchmark | Protocolo | Resultado |
+|---|---|---|
+| GPQA Diamond | 198 preguntas, respuesta directa estricta | 45/198 (22,7 %) |
+| GPQA Diamond | Selección A/B/C/D restringida por logits (protocolo auxiliar) | 85/198 (42,9 %) |
+| GPQA (subconjunto común) | 156 preguntas, respuesta directa estricta | 38/156 (24,4 %) local; 60/156 (38,5 %) referencia DeepSeek |
+| GSM8K test | 1.319 preguntas, nivel high, 8 expertos | 1.275/1.319 (96,66 %) |
+| Daily holdout 02 | Nivel high, 8 expertos, 32 turnos | 31/32 completados; mediana 14,93 s; P95 37,24 s |
 
-| Configuracion | Pesos (GiB) | PPL validacion (geo.) | PPL held-out zh | PPL held-out en | PPL held-out (geo.) | Tokens/s | Memoria pico (GiB) |
+| Configuración | Peso (GiB) | PPL bilingüe validación | PPL chino holdout | PPL inglés holdout | PPL bilingüe holdout | tokens/s | Memoria pico (GiB) |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Last8 previo, 8 expertos, sin calibrar | 31,049 | 9,6743 | 15,6429 | 5,8007 | 9,5257 | 15,01 | 13,59 |
-| Este GGUF, 8 expertos | 30,496 | 9,3263 | 14,9845 | 5,6273 | 9,1827 | 14,97 | 13,59 |
-| Este GGUF, 13 expertos | 30,496 | 8,7517 | 13,8959 | 5,4968 | 8,7397 | 13,39 | 15,64 |
-| Este GGUF, 14 expertos | 30,496 | 8,7430 | 13,8532 | 5,5093 | 8,7362 | 12,85 | 15,73 |
+| Last8 local, 8 expertos, sin calibrar | 31,049 | 9,6743 | 15,6429 | 5,8007 | 9,5257 | 15,01 | 13,59 |
+| Esta publicación, 8 expertos | 30,496 | 9,3263 | 14,9845 | 5,6273 | 9,1827 | 14,97 | 13,59 |
+| Esta publicación, 13 expertos | 30,496 | 8,7517 | 13,8959 | 5,4968 | 8,7397 | 13,39 | 15,64 |
+| Esta publicación, 14 expertos | 30,496 | 8,7430 | 13,8532 | 5,5093 | 8,7362 | 12,85 | 15,73 |
 
-Mediciones en CPU AMD Ryzen 7 H 260, 32 GB de RAM, ocho hilos de generacion y una ranura de inferencia. La mejora del 8,29 % en PPL geometrica bilingue frente al baseline previo tiene un intervalo bootstrap descriptivo del 95 % de 7,13 % a 9,35 %. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Mediciones realizadas en AMD Ryzen 7 H 260 con 32 GB de RAM, 8 hilos de generación y una sola ranura de inferencia. La perplejidad se calcula con CMRC2018 para chino y WikiText-2 raw para inglés, con ventanas de 512 tokens y 255 tokens objetivo por ventana.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica en la configuracion de referencia, que usa CPU pura (`--gpu-layers 0`). Para descarga completa en GPU se necesitarian al menos unos 31 GiB de VRAM solo para pesos, mas overhead de contexto.
-- Memoria RAM: 32 GB probados por el autor; memoria pico de proceso muestreada de 15,73 GiB con 14 expertos y 13,59 GiB con 8 expertos.
-- GPU recomendadas: no documentadas. Por tamano, una A100 40 GB o H100 80 GB podrian alojar los pesos completos; en consumer GPU (RTX 4090 24 GB) no caben los 30,496 GiB sin offload parcial.
-- Cabe en consumer GPU: no en su totalidad; si mediante offload parcial de capas o ejecucion hibrida CPU/GPU.
-- Opciones de despliegue: llama.cpp (build 12986 probado, commit 78ab1ed), `llama-server` con API compatible OpenAI. No se documenta soporte para vLLM, TGI u Ollama.
-- Latencia y throughput: 12,85 tokens/s con 14 expertos, 13,39 con 13 y 14,97 con 8, en el hardware de prueba descrito.
+- Espacio en disco: aproximadamente 30,496 GiB para los dos ficheros GGUF (32,7 GB de repositorio).
+- RAM: el proceso alcanza 15,73 GiB de pico con 14 expertos y 15,64 GiB con 13 expertos en la máquina de pruebas; se recomienda un equipo de 32 GB y cerrar otras aplicaciones grandes.
+- VRAM: no se documenta uso de GPU; la configuración de referencia usa `--gpu-layers 0 --no-op-offload`, es decir, ejecución íntegra en CPU.
+- GPU recomendadas: no disponibles en la información proporcionada.
+- Compatibilidad con GPU de consumo: no documentada; el autor solo publica y valida la ruta CPU.
+- Despliegue: llama.cpp con `llama-server` (build 12986 probado en Windows x86-64, commit fijado 78ab1ed222410777bc1431254de47f2fae04428f), con soporte obligatorio de `--ple`. No se mencionan vLLM, Ollama ni TGI.
+- Rendimiento: 12,85 tokens/s con 14 expertos y 13,39 tokens/s con 13 expertos en CPU; el modo de 8 expertos alcanza 14,97 tokens/s.
+- Latencia de conversación: mediana de 14,93 s y P95 de 37,24 s en 32 turnos con nivel high y 8 expertos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros totales | Contexto | Licencia | Formato | Notas |
-|---|---:|---|---|---|---|
-| Qwen4-35B-A3B (base) | 55,5 mil millones | no disponible | Apache 2.0 | safetensors | Modelo original de Qwen / Alibaba Cloud |
-| Qwen4-35B-A3B-GGUF (Unsloth) | 55,5 mil millones | no disponible | Apache 2.0 | GGUF | Cuantizaciones upstream UD-* usadas como entrada |
-| Este modelo (redstone-ui, k14) | 55,5 mil millones | 65.536 configurado | Apache 2.0 | GGUF | Calibrado, 14 expertos, Last8 en mayor precision |
+| Modelo | Parámetros | Contexto | Rendimiento publicado | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Esta publicación (Qwen4-35B-A3B Last8 Calibrated k14) | 55.518.065.792 totales, 14 expertos activos de 256 | 65.536 tokens | GSM8K 96,66 %; GPQA 22,7 % directo; PPL bilingüe 8,7362 | MIT-NC (scripts) y licencias upstream | GGUF en Hugging Face, 1.709 descargas |
+| Qwen/Qwen4-35B-A3B (base) | No disponible en la información | No disponible | No disponible | Licencia upstream de Qwen | Hugging Face |
+| Unsloth Qwen4-35B-A3B-GGUF | No disponible | No disponible | No disponible | Licencia upstream de Unsloth | Hugging Face |
+| DeepSeek (referencia citada en GPQA) | No disponible | No disponible | GPQA subconjunto común 60/156 (38,5 %) | No disponible | No disponible |
 
-No se dispone de datos de benchmarks estandar para comparar rendimiento de tareas con alternativas; la comparacion disponible se limita a perplejidad y velocidad dentro de la propia familia de cuantizaciones del mismo modelo base.
+No se dispone de datos suficientes para comparar parámetros activos, contexto ni licencia de las alternativas más allá de lo indicado.
 
 ## Limitaciones y advertencias
 
-- Solo se evalua y declara soporte para chino e ingles; el rendimiento en castellano u otros idiomas no esta medido y puede degradarse.
-- La evaluacion se basa en perplejidad sobre CMRC2018 y WikiText-2, no en tareas generativas; la perplejidad no garantiza calidad en razonamiento, codigo o matemáticas.
-- El intervalo de confianza del 8,29 % de mejora usa pocos bloques y no ajusta por seleccion de modelo, por lo que debe interpretarse como descriptivo.
-- El numero de expertos activos (14) no esta grabado en la cabecera: si se omite `--override-kv qwen4exp.expert_used_count=int:14`, el modelo carga con 8 expertos y no reproduce los resultados publicados.
-- Requiere pasar el segundo fichero con `--ple`; omitirlo impide cargar la tabla de embeddings por capas calibrada.
-- Riesgo de alucinacion inherente a los modelos de lenguaje; no se documentan mitigaciones especificas.
-- Sesgos: no documentados por el autor; al derivar de un modelo entrenado principalmente en chino e ingles, es esperable un sesgo cultural y linguistico hacia esos idiomas.
-- Licencia Apache 2.0 permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion; el modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que carece de validacion comunitaria.
-- El build elimina los tensores MTP, de modo que no se puede usar decodificacion especulativa multi-token propia del modelo base.
-- La version de llama.cpp probada es una concreta (build 12986); versiones distintas pueden no soportar las claves `qwen4exp.*` o el flag `--ple`.
+- Licencia MIT-NC: los scripts y la documentación originales permiten uso no comercial, modificación y redistribución; el uso comercial requiere permiso escrito del titular. El modelo base y los GGUF de Unsloth mantienen sus licencias propias, que deben revisarse antes de cualquier despliegue.
+- Solo se declaran chino e inglés; el rendimiento en castellano no está evaluado y no debe asumirse.
+- La perplejidad en chino (13,85) es notablemente peor que en inglés (5,51), lo que indica un desequilibrio de calidad entre idiomas.
+- GPQA Diamond con respuesta directa estricta se queda en 22,7 %, por debajo del 42,9 % obtenido con selección restringida por logits; el modelo no es fiable para razonamiento científico de alta dificultad sin formato guiado.
+- Los resultados de PPL y velocidad corresponden a una única máquina (Ryzen 7 H 260, 32 GB) y a conjuntos de evaluación propios; no son garantía en otro hardware.
+- Es obligatorio descargar ambos ficheros GGUF y pasar el segundo con `--ple`; omitirlo impide la ejecución.
+- Se requiere una versión de llama.cpp con soporte de `--ple`; versiones anteriores no funcionan.
+- El modelo no incluye tensores MTP, por lo que no hay decodificación especulativa nativa.
+- Riesgo de alucinación no cuantificado en la información disponible; no se publican tasas de error en tareas abiertas.
+- Los benchmarks del autor no representan posiciones en rankings externos y usan protocolos propios.
+- El número de descargas (1.709) y la ausencia de likes indican una validación comunitaria limitada.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/redstone-ui/Qwen4-35B-A3B-Last8-Calibrated-k14-GGUF
+- Hugging Face: https://huggingface.co/redstone-ui/Qwen4-35B-A3B-Last8-Calibrated-k14-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Cuantizaciones upstream de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Commit de llama.cpp probado: https://github.com/ggml-org/llama.cpp/commit/78ab1ed222410777bc1431254de47f2fae04428f
-- Dataset CMRC2018: https://huggingface.co/datasets/hfl/cmrc2018/tree/137f2c45a24275fb68f6961c4d357f46288886aa
-- Dataset WikiText-2 raw: https://huggingface.co/datasets/Salesforce/wikitext/tree/b08601e04326c79dfdd32d625aee71d232d685c3/wikitext-2-raw-v1
-- Datos de evaluacion: ./evaluation.json (en el repositorio)
-- Sumas de verificacion: ./SHA256SUMS (en el repositorio)
-- Receta de reconstruccion: ./recipe/rebuild.py y ./recipe/inputs.json (en el repositorio)
-- Licencia: ./LICENSE (en el repositorio)
+- GGUF de entrada de Unsloth: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Commit de llama.cpp usado en las pruebas: https://github.com/ggml-org/llama.cpp/commit/78ab1ed222410777bc1431254de47f2fae04428f
+- Ficheros del repositorio citados en la model card: `evaluation.json`, `SHA256SUMS`, `LICENSE`, `VERSION.md`, `KNOWN-ISSUES.md`, `REGRESSION.md`, `RELEASE-CHECK.md`, `run-qwen4.ps1`, `recipe/inputs.json`, `recipe/rebuild.py`

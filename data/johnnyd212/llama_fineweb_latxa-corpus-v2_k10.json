@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "johnnyd212/LLama_fineweb_latxa-corpus-v2_k10",
+  "slug": "johnnyd212-llama_fineweb_latxa-corpus-v2_k10",
+  "author": "johnnyd212",
+  "url": "https://huggingface.co/johnnyd212/LLama_fineweb_latxa-corpus-v2_k10",
+  "created_at": "2026-12-23T08:32:37.000Z",
+  "updated_at": "2026-12-23T08:49:31.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "llama",
+    "license:llama3.1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8030261248,
+  "parameters_human": "8.03B",
+  "storage_bytes": 32121079032,
+  "storage_human": "32.1 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "jgchaparro/Llama-Leonida-Small-Base",
+  "slug": "jgchaparro-llama-leonida-small-base",
+  "author": "jgchaparro",
+  "url": "https://huggingface.co/jgchaparro/Llama-Leonida-Small-Base",
+  "created_at": "2026-12-23T17:28:47.000Z",
+  "updated_at": "2026-12-23T18:19:34.000Z",
+  "license": "llama3.1",
+  "license_family": "oss",
+  "pipeline_tag": "translation",
+  "library": null,
+  "languages": [
+    "el"
+  ],
+  "tags": [
+    "safetensors",
+    "llama",
+    "translation",
+    "tsakonian",
+    "greek",
+    "endangered-languages",
+    "low-resource",
+    "vocabulary-pruning",
+    "el",
+    "base_model:jgchaparro/Llama-Leonida",
+    "base_model:finetune:jgchaparro/Llama-Leonida",
+    "license:llama3.1",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 7243993088,
+  "parameters_human": "7.24B",
+  "storage_bytes": 14488020016,
+  "storage_human": "14.5 GB",
+  "context_length": null,
+  "base_model": "jgchaparro/Llama-Leonida",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

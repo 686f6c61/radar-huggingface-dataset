@@ -2,108 +2,122 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-MP-GGUF es una cuantización de precisión mixta (mixed precision) del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario steampunque en Hugging Face. Se trata de un modelo MoE (mixture of experts) con capacidades de visión y razonamiento, entrenado presumiblemente con RL, del que esta ficha cubre únicamente la versión cuantizada en formato GGUF para inferencia local. La cuantización emplea niveles distintos por capa (Q4_K a Q6_K) para reducir el tamaño del archivo sin degradar el rendimiento en tareas de razonamiento.
+Qwen4-35B-A3B-MP-GGUF es una cuantización GGUF de precisión mixta (MP) del modelo Qwen4-35B-A3B de Qwen, publicada por el usuario steampunque. El modelo base es un transformer MoE con capacidad de visión, entrenado con refuerzo (RL), y esta versión cuantizada está diseñada específicamente para caber completamente en una GPU de 24 GB de VRAM, dejando margen para la torre de visión y el contexto.
 
-La relevancia de esta versión radica en que está dimensionada para ejecutarse completamente descargada en una GPU de 24 GB de VRAM, dejando margen para el tower de visión y el contexto. Incluye una capa MTP (multi-token prediction) de ~0,5B parámetros y un tensor de embeddings por capa de ~20B parámetros (~10 GB) cuantizado a Q4_0, lo que exige al menos 48 GB de RAM del sistema para mapear el modelo sin estrés.
+La cuantización emplea una definición de capas extendida (Q4_E_H) con niveles de cuantización variables por capa: mínimo Q4_K, con capas concretas en Q5_K y Q6_K, embeddings por capa en Q4_0, embeddings de tokens en Q5_K y tensor de salida en Q6_K. Incluye una capa MTP (multi-token prediction) de ~0,5B parámetros y un enorme tensor de embeddings por capa de ~20B parámetros (~10 GB) cuantizado a Q4_0.
 
-El repo ocupa 112 GB y acumula 8.184 descargas. La licencia es Apache 2.0. No se dispone de información sobre idiomas soportados ni del pipeline en los metadatos del Hub.
+Es relevante porque demuestra que un MoE de 35B parámetros totales con solo 3B activos puede ejecutarse en hardware consumer (RTX 4070, 12 GB) mediante offload de expertos a CPU, manteniendo velocidades de generación de 28-45 tokens por segundo, y con cuantizaciones optimizadas para mantener una tasa de acierto prácticamente del 100% en pruebas de razonamiento con muestreo greedy determinista.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (mixture of experts) con capa MTP y tower de visión; atención con esquema que requiere rollback de contexto |
-| Parametros totales | 56.376.690.560 (metadatos del Hub); modelo base Qwen4-35B-A3B |
-| Parametros activos | ~3B (según la model card: "3B active moe") |
-| Longitud de contexto | No disponible como cifra oficial; la model card reporta pruebas con 32k, 64k, 360k y 600k tokens de contexto según configuración |
-| Tipos de cuantizacion | GGUF de precisión mixta: Q4_K, Q5_K, Q6_K por capa; embeddings por capa a Q4_0 (Q4_E_H) o Q8_0 (Q8_E_H); token embedding Q5_K; output tensor Q6_K |
+| Arquitectura | Transformer MoE con capa MTP y torre de visión (híbrido atención + SSM según definición de capas) |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); ~35B en el modelo base |
+| Parametros activos | ~3B (A3B) |
+| Longitud de contexto | No disponible en la información proporcionada; los benchmarks mencionan contextos de 32k, 64k, 330k, 360k y 600k tokens según configuración |
+| Tipos de cuantizacion | Q4_E_H (Q4_K mínimo, Q5_K/Q6_K en capas selectivas, Q4_0 en embeddings por capa, Q5_K en embeddings de tokens, Q6_K en salida) y Q8_E_H (igual pero con embeddings por capa en Q8_0) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con mmproj para visión) |
+| Formato de pesos | GGUF (con archivo mmproj para la torre de visión) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de 35B parámetros totales con ~3B activos por token, según la model card. Incluye una capa MTP (multi-token prediction) de ~0,5B parámetros y un tensor de embeddings por capa de ~20B parámetros (~10 GB) que debe cargarse en RAM para obtener buen rendimiento de generación. La arquitectura de atención emplea un esquema que requiere capacidad de rollback del contexto para decodificación especulativa eficiente.
+El modelo base Qwen4-35B-A3B es un transformer MoE con capacidad de visión, entrenado con refuerzo (RL), según indica la model card. La definición de capas de la cuantización incluye tipos de capa `attn` (atención) y `ssm` (state space model), lo que sugiere una arquitectura híbrida entre atención y SSM. El modelo incorpora una capa MTP (multi-token prediction) de ~0,5B parámetros, pensada para decodificación especulativa.
 
-La cuantización de precisión mixta define niveles por capa: las capas 0-1 usan Q5_K, las capas centrales Q4_K con distintos sub-niveles (6665, 6554, 5554, etc.), y las capas finales (36-40) escalan a Q5_K y Q6_K. El mínimo de cuantización por capa es Q4_K. La model card indica que la definición de capas se optimizó para una tasa de éxito cercana al 100% en un conjunto curado de prompts de razonamiento con muestreo greedy determinista. Se reporta un bug de SEGV en carga si se intenta fusionar qkv en la conversión, con parche en llama.cpp (PR 33853). No se detallan datos de entrenamiento (tokens, composición del dataset, RLHF/DPO) en la información disponible.
+La cuantización MP (mixed precision) aplica niveles distintos por capa: las capas 0-3 usan Q5_K, las capas 4-35 usan Q4_K con variantes (6665, 5555, 6555, 5554, 6554), las capas 36-38 usan Q5_K y la capa 39 usa Q6_K_8666. El tensor de embeddings por capa (~20B parámetros, ~10 GB) se cuantiza a Q4_0 en Q4_E_H y a Q8_0 en Q8_E_H. La cuantización se optimizó para obtener ~100% de éxito en un conjunto curado de prompts de razonamiento con muestreo greedy determinista. Se documenta un fallo (SEGV) al cargar si se intenta fusionar QKV en la conversión, parcheado en el PR 33853 de llama.cpp.
 
 ## Capacidades
 
-- Generación de texto y razonamiento (la model card menciona pruebas con prompts de razonamiento).
-- Capacidad de visión: el modelo puede procesarse junto con sus capas de proyector multimedia (mmproj incluido en el repo) para procesar imágenes y texto y generar salida de texto.
-- Modelo MoE con ~3B parámetros activos, lo que permite velocidades de generación razonables incluso con offload de expertos a CPU.
-- Decodificación especulativa mediante capa MTP integrada (~0,5B) o draft convencional (Qwen3 0.6B), aunque la model card no recomienda el draft convencional por ineficiencia de memoria.
-- Compatible con endpoints (tag endpoints_compatible).
-- No se menciona soporte de tool calling, function calling, agentes ni capacidades multilingües en la información disponible.
+- Generación de texto conversacional y razonamiento multi-paso.
+- Capacidad de visión: procesa imágenes y texto mediante el archivo mmproj incluido en el repositorio.
+- Modelo MoE con 3B parámetros activos: buen equilibrio entre calidad y velocidad de inferencia.
+- Capa MTP integrada para decodificación especulativa con bloques de borrador de tamaño fijo (`ND`).
+- Soporte de contexto muy largo: los benchmarks reportan configuraciones de 32k, 64k, 330k, 360k y 600k tokens de KV cache.
+- Compatible con endpoints (tag `endpoints_compatible`).
+- Tool calling / function calling: no disponible en la información proporcionada.
+- Idiomas: no disponible.
 
 ## Casos de uso
 
-- Inferencia local en GPU de 24 GB: el modelo está dimensionado para ejecutarse completamente descargado en 24 GB de VRAM con margen para el tower de visión y el contexto, lo que lo hace adecuado para despliegues en una RTX 4090 o similar.
-- Razonamiento con contexto largo en hardware de consumo: con offload de expertos a CPU (`-ot exps=CPU -ngl 99`), la model card reporta contextos de 360k a 600k tokens en configuraciones con 12 GB de VRAM y 128 GB de RAM, útil para análisis de documentos extensos.
-- Procesamiento de imágenes y texto: al incluir el mmproj, puede usarse en tareas de visión-lenguaje como descripción de imágenes, VQA o extracción de información de documentos escaneados.
-- Decodificación especulativa acelerada con MTP: la capa MTP integrada permite alcanzar hasta 60 tps en configuración 2x4070 con draft block de 4 tokens, frente a 45 tps sin especulación, útil en aplicaciones interactivas.
-- Servidor de chat conversacional: con `--lazy-mode off` para cargar el tensor de embeddings por capa en RAM, puede servir conversaciones multi-turno con latencia aceptable (30-45 tps según configuración).
-- Evaluación comparativa de cuantizaciones: los dos niveles publicados (Q4_E_H de 33,6 GB y Q8_E_H de 43,9 GB, ambos con PPL 7,5) permiten medir el impacto de la precisión de embeddings por capa en tareas de razonamiento.
-- Despliegue en sistemas con 48 GB de RAM: la model card recomienda 48 GB de RAM del sistema para mapear el modelo sin estrés, lo que encaja en estaciones de trabajo o servidores de gama media.
+- Inferencia local en GPU consumer de 24 GB: el modelo está dimensionado para ejecutarse completamente offloaded en 24 GB de VRAM con margen para la torre de visión y el contexto, lo que lo hace adecuado para estaciones de trabajo con RTX 4090 o similar.
+- Servidor de razonamiento con contexto muy largo: con offload de expertos a CPU (`-ot exps=CPU -ngl 99`) se obtienen velocidades de ~30 tps con contextos de 360k tokens, útil para análisis de documentos extensos o bases de código completas.
+- Procesamiento de imágenes y texto: con el archivo mmproj se pueden construir pipelines de visión-lenguaje (descripción de imágenes, VQA, extracción de información de capturas) en hardware local.
+- Decodificación especulativa con MTP: la capa MTP preentrenada permite acelerar la generación mediante un servidor MTP downstream con bloques de borrador fijos, útil en despliegues con latencia crítica.
+- Evaluación de razonamiento en entornos de investigación: la cuantización se optimizó para ~100% de éxito en prompts de razonamiento con muestreo greedy, lo que la hace adecuada para benchmarks reproducibles.
+- Despliegue en máquinas con 48 GB de RAM y GPU pequeña (8-12 GB): el modelo puede mapearse en memoria sin estresar el sistema, útil para entornos con VRAM limitada.
+- Generación de código: la model card incluye prompts de prueba de HumanEval, lo que indica uso previsto para evaluación y generación de código.
 
 ## Benchmarks y rendimiento
 
-La model card proporciona datos de perplejidad (PPL) y velocidad de generación (tps), no de benchmarks estándar como MMLU o HumanEval. Se mencionan conjuntos de datos de evaluación (goldcoin, humaneval) en el repositorio del autor, pero sin resultados numéricos en la información disponible.
+La model card reporta perplejidad (PPL) de las cuantizaciones:
 
 | Cuantizacion | Tamano | PPL | Comentario |
 |---|---|---|---|
-| Q4_K_M | 32,9e9 | no disponible | cuantización de ggml.org |
-| Q4_E_H | 33,6e9 | 7,5 | MP con embedding por capa Q4_0, embedding Q5_K, output Q6_K (con MTP ~0,5B) |
-| Q8_E_H | 43,9e9 | 7,5 | MP con embedding por capa Q8_0, embedding Q5_K, output Q6_K (con MTP ~0,5B) |
+| Q4_K_M | 32.9e9 | no disponible | Cuantización estándar de ggml.org |
+| Q4_E_H | 33.6e9 | 7.5 | MP extendida con embeddings por capa Q4_0, embedding Q5_K, salida Q6_K (con MTP ~0.5B) |
+| Q8_E_H | 43.9e9 | 7.5 | MP extendida con embeddings por capa Q8_0, embedding Q5_K, salida Q6_K (con MTP ~0.5B) |
 
-Rendimiento de generación reportado (Q4_E_H salvo indicación):
+Rendimiento medido en 9900k (128 GB RAM) con 4070 (12 GB VRAM) o 2x 4070 (RPC), Q4_E_H sin MTP:
 
-| Configuracion | Q | QKV | Contexto | ND | gen tps | Comentario |
+| Configuracion | Q | QKV | NKV | ND | gen tps | Comentario |
 |---|---|---|---|---|---|---|
-| 4070 + 9900k, CPU exp offload | Q4_E_H | F16 | 360k+ | 0 | 30 | |
-| 4070 + 9900k, CPU exp offload | Q4_E_H | Q8_0 | 600k+ | 0 | 29 | |
-| 4070 + 9900k, CPU exp offload | Q8_E_H | F16 | 360k+ | 0 | 28 | |
-| 2x4070 (RPC) | Q4_E_H | F16 | 32k+ | 0 | 45 | ~1/2 velocidad de Qwen3.6 35B A3B por lecturas de embedding por capa en RAM |
-| 2x4070 (RPC) + vision tower | Q4_E_H | F16 | 32k+ | 0 | 45 | |
+| 4070 + 9900k CPU exp offload | Q4_E_H | F16 | 360k+ | 0 | 30 | |
+| 4070 + 9900k CPU exp offload | Q4_E_H | Q8_0 | 600k+ | 0 | 29 | |
+| 4070 + 9900k CPU exp offload | Q8_E_H | F16 | 360k+ | 0 | 28 | |
+| 2x4070 (RPC) | Q4_E_H | F16 | 32k+ | 0 | 45 | ~1/2 velocidad de Qwen3.6 35B A3B por lecturas de embeddings por capa en RAM |
+| 2x4070 (RPC) + torre de visión | Q4_E_H | F16 | 32k+ | 0 | 45 | |
 | 2x4070 (RPC) | Q4_E_H | Q8_0 | 64k+ | 0 | 44 | |
-| 2x4070 (RPC) + draft | Q4_E_H | F16 | 8k | 4 | 60 | especulación más rápida |
-| 2x4070 (RPC) + draft | Q4_E_H | F16 | 8k | 2 | 55 | ahorra memoria de rollback |
-| 2x4070 (RPC) + draft | Q4_E_H | Q8_0 | 10k | 2 | 55 | |
+
+Con MTP integrado y servidor MTP downstream con bloque de borrador fijo:
+
+| Configuracion | Prompt | Q | QKV | NKV | ND | gen tps | Comentario |
+|---|---|---|---|---|---|---|---|
+| 4070 + 9900k CPU exp offload | goldcoin | Q4_E_H | F16 | 360k+ | 0 | 30 | |
+| 4070 + 9900k CPU exp offload | goldcoin | Q4_E_H | F16 | 330k+ | 1 | 32 | 30k KV perdidos por MTP |
+
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM: el modelo está dimensionado para ejecutarse completamente descargado en 24 GB de VRAM con margen para el tower de visión y el contexto. La cuantización Q4_E_H ocupa 33,6 GB en disco; Q8_E_H, 43,9 GB.
-- RAM del sistema: 48 GB recomendados para mapear el modelo sin estrés; el tensor de embeddings por capa (~20B parámetros, ~10 GB) debe cargarse en RAM con `--lazy-mode off` para buen rendimiento de generación. La model card menciona que podría funcionar con 32 GB de RAM y GPU pequeña (8-12 GB), pero no se ha probado.
-- GPU recomendadas: RTX 4070 (12 GB) con offload de expertos a CPU; configuración 2x4070 vía RPC para descarga completa; RTX 4090 (24 GB) encaja en el objetivo de 24 GB de VRAM.
-- Opciones de despliegue: llama.cpp (formato GGUF), servidor con `--lazy-mode off` y `-ot exps=CPU -ngl 99` para offload de expertos. No se mencionan vLLM, Ollama ni TGI en la información disponible.
-- Latencia y throughput: 30 tps en 4070 + 9900k con offload de expertos; 45 tps en 2x4070 con descarga completa; hasta 60 tps con especulación por draft (ND=4). La especulación requiere contexto con capacidad de rollback, lo que aumenta los requisitos de VRAM.
+- VRAM: el modelo está dimensionado para ejecutarse completamente offloaded en 24 GB de VRAM con margen para la torre de visión y el contexto. El tensor de embeddings por capa (~10 GB) debe cargarse en RAM para buen rendimiento de generación.
+- RAM: 48 GB de RAM de sistema recomendados para mapear el modelo sin estresar la memoria. Puede funcionar en 32 GB de RAM con GPU pequeña (8-12 GB), aunque no ha sido probado.
+- GPU probadas: RTX 4070 (12 GB) con offload de expertos a CPU; 2x RTX 4070 con RPC; se menciona compatibilidad con 24 GB de VRAM (RTX 4090 o similar).
+- GPU recomendadas: cualquier GPU con 24 GB de VRAM para ejecución completa; configuraciones multi-GPU con RPC para mayor velocidad.
+- Opciones de despliegue: llama.cpp (servidor con `--lazy-mode off` para cargar el tensor de embeddings en RAM), offload de expertos con `-ot exps=CPU -ngl 99`, servidor MTP downstream para decodificación especulativa.
+- Latencia y throughput: 28-45 tps según configuración; con MTP 30-32 tps en offload CPU. La especulación convencional no se recomienda; se recomienda usar la capa MTP preentrenada. Se menciona un borrador Qwen3 0.6B para especulación (no recomendado) con bloques de borrador fijos.
+- Nota técnica: la carga con fusión QKV provoca SEGV; usar el parche del PR 33853 de llama.cpp.
+- Nota técnica: el esquema de atención requiere cargar el contexto con capacidad de rollback para especulación eficiente, lo que aumenta los requisitos de VRAM.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-MP-GGUF (Q4_E_H) | 56,4B totales, ~3B activos | 32k-600k según configuración | PPL 7,5; 30-60 tps según hardware | Apache 2.0 | GGUF en Hugging Face |
-| Qwen4-35B-A3B (base) | 35B (según nombre) | No disponible | No disponible | Apache 2.0 (según repo derivado) | Hugging Face |
-| Qwen3.6 35B A3B | 35B, A3B | No disponible | ~2x velocidad que esta cuantización según model card | No disponible | No disponible |
-| Q4_K_M (ggml.org) | 32,9e9 (tamaño de archivo) | No disponible | PPL no disponible | No disponible | GGUF |
+| Qwen4-35B-A3B-MP-GGUF (Q4_E_H) | 56.4B totales, ~3B activos | 32k-600k según configuración | PPL 7.5; 28-45 tps | Apache 2.0 | Hugging Face, 8.927 descargas |
+| Qwen4-35B-A3B (base) | ~35B totales, ~3B activos | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen3.6 35B A3B | ~35B totales, ~3B activos | No disponible | ~2x velocidad que Qwen4-35B-A3B-MP-GGUF en 2x4070 | No disponible | No disponible |
+| Q4_K_M (ggml.org) | 32.9e9 | No disponible | PPL no disponible | Apache 2.0 | ggml.org |
 
-La model card indica que la cuantización Q4_E_H corre a aproximadamente la mitad de velocidad que Qwen3.6 35B A3B debido a las lecturas de embedding por capa desde RAM.
+La comparativa directa con Qwen3.6 35B A3B indica que este modelo es aproximadamente la mitad de rápido en configuración 2x4070, atribuido a las lecturas de embeddings por capa en RAM.
 
 ## Limitaciones y advertencias
 
-- La cuantización requiere cargar un tensor de embeddings por capa de ~20B parámetros (~10 GB) en RAM; sin `--lazy-mode off` el rendimiento de generación se degrada.
-- Se reporta un SEGV en carga si se intenta fusionar qkv en la conversión; requiere el parche de llama.cpp (PR 33853).
-- La decodificación especulativa eficiente requiere contexto con capacidad de rollback, lo que incrementa los requisitos de VRAM.
-- El draft convencional (Qwen3 0.6B) no se recomienda por ineficiencia de memoria frente a la capa MTP integrada.
-- No se dispone de información sobre sesgos, idiomas soportados ni riesgos de alucinación específicos en la información proporcionada.
-- La licencia Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Qwen4-35B-A3B.
-- Los datos de rendimiento proceden de pruebas del autor en hardware concreto (9900k, 4070, 2x4070) y pueden no generalizarse.
-- No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+- El tensor de embeddings por capa de ~20B parámetros (~10 GB) debe cargarse en RAM para buen rendimiento; sin ello, la generación se degrada.
+- El esquema de atención requiere contexto con capacidad de rollback para especulación eficiente, lo que aumenta los requisitos de VRAM.
+- La especulación convencional no se recomienda; usar la capa MTP preentrenada.
+- La fusión QKV en la conversión provoca SEGV; requiere el parche del PR 33853 de llama.cpp.
+- La cuantización se optimizó para ~100% de éxito en un conjunto curado de prompts de razonamiento con muestreo greedy determinista; el rendimiento en otros dominios no está garantizado.
+- Idiomas soportados: no disponible.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no disponible.
+- Licencia Apache 2.0: permite uso comercial con atribución y aviso de licencia.
+- La model card indica que el modelo es "vision capable moe RL"; la torre de visión requiere el archivo mmproj incluido.
+- No se han publicado benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/steampunque/Qwen4-35B-A3B-MP-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Parche llama.cpp (PR 33853): https://github.com/ggml-org/llama.cpp/pull/33853
-- Dataset goldcoin: https://huggingface.co/datasets/steampunque/benchlm/blob/main/goldcoin.txt
-- Dataset humaneval: https://huggingface.co/datasets/steampunque/benchlm/blob/main/humaneval.txt
+- Prompt de prueba goldcoin: https://huggingface.co/datasets/steampunque/benchlm/blob/main/goldcoin.txt
+- Prompt de prueba HumanEval: https://huggingface.co/datasets/steampunque/benchlm/blob/main/humaneval.txt
+- Parche llama.cpp PR 33853: https://github.com/ggml-org/llama.cpp/pull/33853

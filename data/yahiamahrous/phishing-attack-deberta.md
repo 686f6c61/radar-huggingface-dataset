@@ -2,100 +2,112 @@
 
 ## Resumen
 
-`YahiaMahrous/phishing-attack-deberta` es un clasificador de texto basado en DeBERTa-v3-xsmall, desarrollado por Yahia Mahrous Mohammed Ahmed y Mohammed Nashaat Safwat Abdelmegeed (Alexandria National University, ANU), que distingue entre peticiones HTTP normales (clase 0) y peticiones maliciosas (clase 1). El modelo parte de un modelo previo de phishing por correo electrónico (`YahiaMahrous/phishing-deberta`, a su vez derivado de `microsoft/deberta-v3-xsmall`) y se ha reentrenado específicamente sobre peticiones web del dataset CSIC 2010, cubriendo ataques como inyección SQL, XSS, path traversal y manipulación de parámetros.
+phishing-attack-deberta es un modelo de clasificacion de texto basado en DeBERTa-v3-xsmall (70,8 millones de parametros) desarrollado por Yahia Mahrous Mohammed Ahmed y Mohammed Nashaat Safwat Abdelmegeed (Alexandria National University) que clasifica una peticion HTTP o una direccion web como Normal (clase 0) o Attack (clase 1), cubriendo inyeccion SQL, XSS y otros payloads de ataque web.
 
-La relevancia práctica es acotada pero clara: ofrece una señal probabilística rápida (menos de 10 minutos de entrenamiento en GPU, inferencia de milisegundos) para sistemas de detección de ataques web en entornos controlados o como componente auxiliar de un pipeline de seguridad. Con 99,55 % de accuracy y 0 falsos positivos en el conjunto de test, el modelo es competitivo frente a alternativas BERT-base y FNet-base entrenadas con la misma configuración.
+El modelo parte de phishing-deberta, un detector de phishing en correo electronico del mismo autor, y se reentrena especificamente sobre datos de peticiones HTTP. La entrada es un par de secuencias (metodo y ruta, por ejemplo "GET /shop/item.jsp", y parametros decodificados con urllib.parse.unquote_plus), truncado o rellenado a 128 tokens. Su relevancia practica radica en que combina el dataset CSIC 2010 con parametros reales de direcciones web del split de entrenamiento de PhreshPhish, lo que reduce drasticamente las falsas alarmas frente a versiones anteriores entrenadas solo con CSIC (de 98,92% a 2,31% en direcciones reales normales).
 
-No obstante, el propio autor advierte de una limitación crítica: el modelo ha aprendido la distribución de un único escenario ficticio (una tienda online del CSIC 2010), por lo que su generalización a peticiones de sitios web reales es muy pobre. Debe considerarse una señal más entre varias y no un detector autónomo de producción.
+El modelo se publica con licencia Apache 2.0, en formato safetensors, solo para ingles, y esta disenado como una senal mas dentro de una cadena de deteccion, no como unico mecanismo de defensa.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | DeBERTa-v3-xsmall (transformer encoder con atención desacoplada) |
-| Parámetros totales | no disponible (DeBERTa-v3-xsmall tiene del orden de 22 M, dato no confirmado en la model card) |
-| Parámetros activos | no aplica (modelo denso, no MoE) |
-| Longitud de contexto | 128 tokens (truncado con `truncation="longest_first"`) |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (`en`) |
+| Arquitectura | DeBERTa-v2 (variante xsmall, transformer encoder con atencion desacoplada) |
+| Parametros totales | 70.830.722 |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 128 tokens (truncado o rellenado a max_length=128) |
+| Tipos de cuantizacion | no disponible (pesos en fp32/fp16; compatible con cuantizacion posterior via herramientas estandar) |
+| Idiomas soportados | ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors / PyTorch (compatible con `transformers`) |
+| Formato de pesos | safetensors (tamano del repo: 0,3 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer encoder DeBERTa-v3-xsmall adaptado a clasificación de secuencias con dos etiquetas (Normal / Attack). La entrada se construye como un par de secuencias: primero el método HTTP y la ruta (`GET /tienda1/publico/anadir.jsp`), después los parámetros de la petición (`id=2&nombre=Jam%F3n&precio=85`), truncados o rellenados a 128 tokens. La cabeza de clasificación devuelve dos logits que, tras softmax, se interpretan como probabilidades de cada clase.
+El modelo es un DeBERTa-v3-xsmall (etiquetado como deberta-v2 en el Hub) con cabeza de clasificacion de secuencias para dos clases. Se inicializa desde YahiaMahrous/phishing-deberta, a su vez derivado de microsoft/deberta-v3-xsmall, y se ajusta finamente solo en la tarea de deteccion de ataques en peticiones web. La entrada es un par de oraciones: metodo y ruta como primera secuencia y parametros decodificados como segunda.
 
-El entrenamiento parte del checkpoint `YahiaMahrous/phishing-deberta` y se realiza sobre el dataset CSIC 2010 (vía el espejo `b1nch3f/csic-dataset`), tras eliminar 62.339 peticiones duplicadas y aplicar una partición estratificada 70/15/15: 24.030 filas de entrenamiento, 5.149 de validación y 5.150 de test. La configuración es AdamW con learning rate 2e-5, weight decay 0,01, decaimiento lineal con 10 % de warm-up, batch 16, 3 épocas, gradient clipping 1,0, precisión mixta fp16 y semilla 42. El mejor checkpoint se selecciona por F1 de validación (0,9957). El entrenamiento se ejecutó en una AMD Radeon RX 9060 XT (16 GB) con PyTorch 2.11 (ROCm) y Transformers 5.27.
+El conjunto de entrenamiento combina el dataset CSIC 2010 HTTP (espejo b1nch3f/csic-dataset, sin duplicados, split estratificado 70/15/15) con parametros reales de query strings del split de entrenamiento de PhreshPhish. Cada parametro real aparece dos veces: una como normal y otra con un valor sustituido por un payload de ataque (ataques de entrenamiento de CSIC mas unos 40 payloads de manual que cubren 13 tipos de ataque). Como solo cambia el payload entre las dos copias, el modelo aprende la forma del codigo de ataque y no la procedencia del sitio. Total: 42.302 filas de entrenamiento y 7.021 de validacion. El test es el split de test de CSIC sin modificar (5.150 peticiones).
+
+Hiperparametros: AdamW, learning rate 2e-5, weight decay 0,01, decaimiento lineal con 10% de warm-up, batch 16, 3 epocas, gradient clipping 1,0, precision mixta fp16, semilla 42, mejor checkpoint por F1 de validacion (0,9910). Entrenamiento en una AMD Radeon RX 9060 XT (16 GB) con PyTorch 2.11 (ROCm) y Transformers 5.27, en 11 minutos.
 
 ## Capacidades
 
-- Clasificación binaria de peticiones HTTP en dos clases: Normal (0) y Attack (1).
-- Detección de inyección SQL, XSS, path traversal y manipulación de parámetros dentro del dominio del dataset CSIC 2010.
-- Procesamiento de pares de secuencias (método + ruta, parámetros) con truncado a 128 tokens.
-- Salida probabilística (softmax de dos logits) apta para umbralización configurable.
-- Inferencia en inglés únicamente.
-- No soporta tool calling, agentes, visión, audio ni razonamiento multi-paso: es un clasificador de texto puro.
+- Clasificacion binaria de peticiones HTTP o direcciones web en Normal (0) o Attack (1).
+- Deteccion de inyeccion SQL, XSS y otros payloads de ataque web (13 tipos de ataque cubiertos en el entrenamiento).
+- Procesamiento de pares de secuencias (metodo/ruta + parametros decodificados) con truncado a 128 tokens.
+- Salida de probabilidades por clase mediante softmax sobre los logits.
+- Compatible con text-embeddings-inference y endpoints compatibles del Hub.
+- Solo ingles; sin capacidades de generacion, razonamiento multi-paso, tool calling ni agentes.
 
 ## Casos de uso
 
-- Filtrado auxiliar en un WAF experimental: el modelo puede puntuar cada petición HTTP entrante y combinarse con reglas de patrón (como hace la demo del autor, que usa 13 reglas para el veredicto final y muestra este modelo solo como información) para añadir una señal estadística a la decisión.
-- Detección de inyección SQL y XSS en entornos de laboratorio: útil para validar pipelines de extracción de características y comparar arquitecturas (DeBERTa vs BERT vs FNet) sobre el mismo corpus CSIC 2010.
-- Investigación académica en seguridad web: sirve como baseline reproducible con métricas publicadas (accuracy, precision, recall, F1, ROC-AUC) y configuración de entrenamiento documentada.
-- Prototipado de clasificadores de tráfico malicioso: al ser un modelo pequeño (DeBERTa-v3-xsmall) y entrenar en 7 minutos en una GPU consumer, es adecuado para iterar rápidamente sobre nuevos datasets antes de escalar a modelos mayores.
-- Educación y demostraciones: la demo pública en Streamlit (`phishing-bert-vs-fnet.streamlit.app`, pestaña "Check a URL") permite ilustrar cómo se comporta un clasificador transformer sobre peticiones HTTP concretas.
-- Componente de ensemble en sistemas de detección: combinado con BERT-base y FNet-base (los modelos compañeros del autor), permite construir un voto mayoritario o un meta-clasificador con mejor robustez que cualquiera de los tres por separado.
+- Filtrado previo en un WAF o reverse proxy: el modelo clasifica cada peticion HTTP entrante (metodo/ruta + query string decodificado) y marca como sospechosas las que superan un umbral de probabilidad, como senal adicional a las reglas de patrones existentes.
+- Analisis de logs forenses: procesar en lote peticiones historicas de un servidor web para localizar intentos de inyeccion SQL o XSS y priorizar la investigacion de incidentes.
+- Deteccion de payloads en parametros de URL: al decodificar con urllib.parse.unquote_plus y pasar el par (ruta, parametros) al modelo, se detectan ataques ofuscados en query strings que las reglas simples no capturan.
+- Senal complementaria en un pipeline de seguridad por capas: el autor lo integra en su aplicacion web como indicador "sospechoso" separado del veredicto de 13 reglas, aprovechando su alta tasa de deteccion (96,66% en direcciones reales) aunque con mas falsas alarmas.
+- Monitorizacion de APIs: clasificar peticiones a endpoints con parametros de usuario para detectar intentos de ataque en tiempo casi real, dado que el modelo es pequeno (70,8 M de parametros) y la inferencia es rapida.
+- Investigacion y evaluacion de modelos: servir como linea base reproducible (codigo, notebooks y split publicados) para comparar detectores basados en transformers frente a reglas o modelos BERT/FNet.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card sobre el conjunto de test retenido (5.150 peticiones):
+Resultados en el conjunto de test retenido de CSIC (5.150 peticiones):
 
-| Métrica | DeBERTa-v3-xsmall (este modelo) | BERT-base | FNet-base |
+| Metrica | DeBERTa-v3-xsmall (este modelo) | BERT-base | FNet-base |
 |---|---|---|---|
-| Accuracy | 99,55 % | 98,99 % | 97,61 % |
-| Precision | 1,0000 | 0,9965 | 0,9916 |
-| Recall | 0,9902 | 0,9813 | 0,9558 |
-| F1 | 0,9951 | 0,9889 | 0,9734 |
-| ROC-AUC | 0,9985 | 0,9971 | 0,9953 |
-| Falsos negativos | 23 | 44 | 104 |
-| Falsas alarmas | 0 | 8 | 19 |
-| Tiempo de entrenamiento (3 épocas, GPU) | 7 min | 9 min | 9 min |
-| Accuracy en el test de correo electrónico tras este entrenamiento | 86,95 % | 89,27 % | 83,47 % |
+| Accuracy | 99,42% | 99,13% | 97,88% |
+| Precision | 0,9983 | 0,9936 | 0,9917 |
+| Recall | 0,9890 | 0,9873 | 0,9618 |
+| F1 | 0,9936 | 0,9904 | 0,9765 |
+| ROC-AUC | 0,9983 | 0,9987 | 0,9960 |
+| Falsos negativos | 26 | 30 | 90 |
+| Falsas alarmas | 4 | 15 | 19 |
+| Tiempo de entrenamiento (3 epocas, GPU) | 11 min | 15 min | 15 min |
+| Accuracy en el test de correo electronico tras el entrenamiento | 94,51% | 95,89% | 92,18% |
+
+Prueba sobre direcciones web reales (parametros normales del split de test de PhreshPhish, nunca vistos en entrenamiento, y los mismos parametros con un valor sustituido por un payload de ataque retenido):
+
+| Detector | Falsas alarmas en parametros reales normales | Ataques detectados |
+|---|---|---|
+| 13 reglas | 0,20% (7 de 3.506) | 62,26% |
+| DeBERTa (solo CSIC) | 98,92% (3.468 de 3.506) | 100,00% |
+| DeBERTa (este modelo) | 2,31% (81 de 3.506) | 96,66% |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 para un modelo del tamaño de DeBERTa-v3-xsmall (del orden de 22 M de parámetros); en fp16, por debajo de 500 MB.
-- GPU recomendadas: cualquier GPU consumer moderna es suficiente; el autor entrenó en una AMD Radeon RX 9060 XT (16 GB) con ROCm. Para inferencia, CPU es viable con latencias de decenas de milisegundos por petición.
-- Cabe en GPU consumer: sí, en cualquier RTX o Radeon con más de 1 GB de VRAM; también en CPU.
-- Opciones de despliegue: `transformers` (PyTorch), exportación a ONNX, integración en FastAPI o similar. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (son herramientas orientadas a modelos generativos, no a clasificadores encoder).
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el tiempo de entrenamiento (7 minutos para 3 épocas sobre 24.030 filas) sugiere inferencia en el orden de milisegundos por muestra en GPU.
+- VRAM estimada para inferencia: unos 0,3 GB en fp32 (70,8 M de parametros) y aproximadamente 0,15 GB en fp16; con overhead de runtime, menos de 1 GB en cualquier GPU moderna.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; el propio autor entreno en una AMD Radeon RX 9060 XT (16 GB) con ROCm, y el modelo cabe holgadamente en GPUs de consumo como RTX 3060, RTX 4060 o RTX 4090.
+- Cabe en GPU de consumo y tambien en CPU para inferencia por lotes, dado su tamano reducido.
+- Opciones de despliegue: transformers (AutoModelForSequenceClassification), text-embeddings-inference, endpoints compatibles del Hub; tambien es viable exportarlo a ONNX o cuantizarlo para CPU.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el entrenamiento de 3 epocas sobre 42.302 filas tardo 11 minutos en una RX 9060 XT, lo que sugiere inferencia muy rapida por peticion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Arquitectura | Parámetros | Contexto | Accuracy (CSIC 2010 test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| `YahiaMahrous/phishing-attack-deberta` | DeBERTa-v3-xsmall | no disponible (~22 M) | 128 tokens | 99,55 % | Apache 2.0 | Hugging Face |
-| `YahiaMahrous/phishing-attack-bert` | BERT-base | no disponible (~110 M) | 128 tokens | 98,99 % | no disponible en la información | Hugging Face |
-| `YahiaMahrous/phishing-attack-fnet` | FNet-base | no disponible (~110 M) | 128 tokens | 97,61 % | no disponible en la información | Hugging Face |
+| Modelo | Parametros | Contexto | F1 en CSIC test | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| phishing-attack-deberta (este) | 70,8 M | 128 tokens | 0,9936 | Apache 2.0 | Hugging Face |
+| phishing-attack-bert | no disponible | no disponible | 0,9904 | no disponible | Hugging Face (YahiaMahrous) |
+| phishing-attack-fnet | no disponible | no disponible | 0,9765 | no disponible | Hugging Face (YahiaMahrous) |
+| phishing-deberta (modelo de correo) | no disponible | no disponible | no aplica (tarea de correo) | Apache 2.0 | Hugging Face (YahiaMahrous) |
 
-Los tres modelos compañeros se entrenaron con la misma configuración y sobre el mismo dataset, lo que permite una comparación directa. DeBERTa-v3-xsmall obtiene la mejor accuracy, F1 y ROC-AUC, con cero falsas alarmas, a costa de un modelo más pequeño y un entrenamiento más rápido.
+Los tres modelos de ataque web se entrenaron con los mismos datos y ajustes; DeBERTa obtiene el mejor F1 (0,9936) y menos falsos negativos (26), BERT-base queda cerca (0,9904) y FNet-base es el mas debil (0,9765) aunque el mas rapido en teoria por su arquitectura sin atencion.
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: el modelo aprendió de peticiones a una única tienda ficticia del CSIC 2010. Sobre parámetros de sitios web reales (una consulta de búsqueda, un identificador de vídeo) marca casi todo como ataque. Solo debe usarse con peticiones similares a las del CSIC 2010.
-- Muchos ataques del CSIC son "parameter tampering" específicos de esa tienda (campo renombrado, identificador imposible), lo que infla las métricas y reduce la transferencia a otros escenarios.
-- Regresión en la tarea original: tras este fine-tuning, la accuracy en el test de correo electrónico baja al 86,95 % (frente a valores superiores del modelo de phishing original). Para correos debe usarse `YahiaMahrous/phishing-deberta`.
-- Solo inglés: no hay soporte multilingüe.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificación errónea: el modelo es una señal más entre varias y no una garantía; no debe confiarse en él de forma aislada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial con atribución y sin garantías; conviene revisar las obligaciones de la licencia del modelo base `microsoft/deberta-v3-xsmall` (MIT) y del dataset CSIC 2010 antes de desplegar en producción.
-- Sin datos publicados de cuantización, latencia ni throughput; cualquier estimación de producción debe medirse empíricamente.
+- Los parametros reales normales provienen mayoritariamente de direcciones de sitios de phishing (las paginas legitimas de PhreshPhish casi nunca tienen parametros), por lo que no son una muestra representativa de todos los sitios web.
+- Solo habia 62 payloads de ataque retenidos distintos para la prueba con direcciones reales, lo que limita la generalizacion de esa evaluacion.
+- Genera mas falsas alarmas que reglas de patrones simples (2,31% frente a 0,20%); el autor lo usa como senal "sospechosa" separada y no como veredicto.
+- Tras este entrenamiento el modelo es mucho mas debil en correos electronicos (94,51% de accuracy frente al modelo de correo original); para correos debe usarse phishing-deberta.
+- Solo ingles: no se ha validado en otros idiomas.
+- Es una senal entre varias, no una garantia: no debe usarse como unico mecanismo de defensa en produccion.
+- Contexto limitado a 128 tokens: peticiones o parametros mas largos se truncan.
+- Licencia Apache 2.0: permite uso comercial con atribucion y sin restricciones copyleft, pero conviene revisar las condiciones de los datasets de origen (CSIC 2010 y PhreshPhish) si se redistribuyen datos derivados.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/YahiaMahrous/phishing-attack-deberta
-- Modelo base (phishing por correo): https://huggingface.co/YahiaMahrous/phishing-deberta
-- Modelo base original: https://huggingface.co/microsoft/deberta-v3-xsmall
-- Modelo compañero BERT: https://huggingface.co/YahiaMahrous/phishing-attack-bert
-- Modelo compañero FNet: https://huggingface.co/YahiaMahrous/phishing-attack-fnet
-- Dataset CSIC 2010 (espejo): https://huggingface.co/datasets/b1nch3f/csic-dataset
+- Modelo base (correo): https://huggingface.co/YahiaMahrous/phishing-deberta
+- Modelo original DeBERTa-v3-xsmall: https://huggingface.co/microsoft/deberta-v3-xsmall
 - Demo en vivo: https://phishing-bert-vs-fnet.streamlit.app/
-- Código, notebooks y memoria: https://github.com/yahia-dev237/phishing-email-detection
+- Codigo, notebooks y reporte: https://github.com/yahia-dev237/phishing-email-detection
+- Modelos acompanantes: https://huggingface.co/YahiaMahrous/phishing-attack-bert y https://huggingface.co/YahiaMahrous/phishing-attack-fnet
+- Dataset CSIC 2010 (espejo): https://huggingface.co/datasets/b1nch3f/csic-dataset
+- Dataset PhreshPhish: https://huggingface.co/datasets/phreshphish/phreshphish

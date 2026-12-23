@@ -2,53 +2,51 @@
 
 ## Resumen
 
-`tums-ai-chat/ai-chat-models` es un repositorio de pesos en formato GGUF publicado por el usuario `tums-ai-chat` en Hugging Face, con una licencia OpenRAIL. Los metadatos del Hub indican 5.680.910.336 parametros totales y un tamano de repositorio de 90,5 GB, lo que sugiere la distribucion de varias cuantizaciones del mismo modelo base. El pipeline y los idiomas soportados no estan declarados en la informacion disponible.
+`tums-ai-chat/ai-chat-models` no es un unico modelo generativo de lenguaje autocontenido, sino un repositorio agregado (bundle) que redistribuye los pesos de varios modelos de difusion, codificadores de texto y decodificadores VAE utilizados por la aplicacion Tum's AI Chat. El autor es la organizacion `tums-ai-chat`, y el repositorio se publica bajo licencia OpenRAIL, con la restriccion explicita de uso no comercial declarada en la model card.
 
-La model card publicada es practicamente vacia: unicamente contiene el bloque de licencia `openrail`, sin descripcion del modelo, arquitectura, datos de entrenamiento ni instrucciones de uso. Tampoco consta ninguna descarga ni "like" en el momento de la consulta, y el repositorio se creo y actualizo el 20 de diciembre de 2026.
+El repositorio ocupa 90,5 GB e incluye, entre otros, los modelos generativos de imagen Wan 2.2 (arquitectura de difusion con texto codificado por umt5 y VAE de Wan 2.1), ACE-Step v1.5 para generacion musical (con Qwen como text encoder), los checkpoints SDXL RealVisXL V5.0 y Juggernaut XL v9, FLUX.1-dev en cuantizacion Q5_1 GGUF y el codificador visual CLIP ViT-H-14. Cada componente mantiene su licencia original (Apache 2.0, MIT, CreativeML OpenRAIL-M/++-M y FLUX.1 dev Non-Commercial License), lo cual condiciona cualquier uso comercial del conjunto.
 
-Por todo ello, esta ficha recoge exclusivamente los datos verificables de los metadatos del Hub y senala de forma explicita que la mayor parte de las especificaciones tecnicas no estan disponibles. Cualquier evaluacion de calidad, rendimiento o idoneidad para produccion requeriria informacion adicional del autor.
+Su relevancia actual radica como referencia de despliegue: un unico repositorio que agrupa pesos heterogeneos, ofrece formato GGUF compatible con endpoints y puede descargarse desde el Hub, aunque los metadatos de pipeline e idiomas no estan informados y las descargas son muy bajas (244). Los metadatos del Hub declaran 5.680.910.336 parametros en un fichero de pesos, dato que no corresponde al total del bundle sino al de uno de los componentes individuales.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 5.680.910.336 |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | GGUF (cuantizaciones concretas no disponibles) |
-| Idiomas soportados | no disponible |
-| Licencia | openrail |
-| Formato de pesos | GGUF |
+| Arquitectura | Mixta: modelos de difusion (UNet, DiT), codificadores de texto (umt5, Qwen, CLIP) y VAE; no es un LLM unico |
+| Parametros totales | No disponible como total del bundle; metadato Hub de 5.680.910.336 para un fichero de pesos |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | GGUF Q5_1 (FLUX.1-dev); resto de componentes en safetensors sin cuantizar |
+| Idiomas soportados | No disponible |
+| Licencia | OpenRAIL por el bundle; licencias por componente: Apache 2.0, MIT, CreativeML OpenRAIL++-M, CreativeML OpenRAIL-M y FLUX.1 [dev] Non-Commercial License |
+| Formato de pesos | safetensors y GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos del repositorio. El unico dato estructural disponible es el numero de parametros (aproximadamente 5,68 mil millones) y el formato de publicacion (GGUF), que es el formato habitual para inferencia con llama.cpp y derivados.
+El repositorio agrupa pesos de modelos heterogeneos distribuidos en subcarpetas: `unet/` (Wan 2.2 y FLUX.1-dev), `text_encoders/` (umt5 de Wan 2.2 y Qwen de ACE-Step), `vae/` (Wan 2.1 VAE, ACE-Step 1.5 VAE y `ae.safetensors` de FLUX), `checkpoints/` (RealVisXL V5.0 y Juggernaut XL v9) y `clip_vision/` (CLIP ViT-H-14 LAION-2B). No se aportan detalles sobre datos de entrenamiento, numero de tokens, composicion del dataset ni metodos de alineacion como RLHF o DPO, porque el autor no entrena ni documenta ninguno de los componentes: se limita a redistribuirlos.
 
-Tampoco hay datos sobre el corpus de entrenamiento, el numero de tokens procesados, la composicion del dataset ni sobre tecnicas de alineacion como RLHF, DPO o similares. No consta ninguna innovacion tecnica declarada (atencion lineal, decodificacion especulativa, modos de razonamiento, etc.).
+Tecnicamente, los componentes siguen arquitecturas de difusion latente: Wan 2.2 es un modelo de generacion de video e imagen basado en difusion con text encoder UMT5 y VAE; ACE-Step v1.5 emplea una arquitectura de difusion para musica con codificador de texto Qwen; FLUX.1-dev es un transformer de flujo (flow matching) con codificadores de texto CLIP y T5 y un VAE de 16 canales; RealVisXL y Juggernaut XL son checkpoints SDXL derivados de Stable Diffusion con refinado de imagen. El repositorio declara compatibilidad con `endpoints_compatible`, sin informacion sobre optimizaciones de inferencia como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto: no confirmada de forma explicita, aunque es la capacidad esperable en un modelo de lenguaje de este tipo y formato; no disponible en la documentacion.
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (los idiomas no estan declarados).
-- Modo de razonamiento con etiquetas think: no disponible.
-- Audio: no disponible.
+- Generacion de imagenes de alta resolucion mediante Wan 2.2, FLUX.1-dev, RealVisXL V5.0 y Juggernaut XL v9.
+- Generacion de audio musical mediante ACE-Step v1.5 a partir de texto (text encoder Qwen).
+- Generacion de video potencial mediante Wan 2.2, segun la arquitectura de textos y VAE incluidos.
+- Codificacion visual con CLIP ViT-H-14 LAION-2B para tareas de vision (CLIP vision, condicionamiento de imagen).
+- Cuantizacion del UNet de FLUX.1-dev en GGUF Q5_1 para reducir requisitos de memoria.
+- Compatibilidad declarada con endpoints del Hub.
+- Sin capacidades de razonamiento, tool calling, agentes, código o matemáticas: el paquete no incluye un LLM.
+- Sin soporte multilingue documentado; idiomas "no disponibles".
 
 ## Casos de uso
 
-Dado que la model card no documenta capacidades ni instrucciones de uso, los siguientes escenarios son genericos para un modelo de ~5,7B en GGUF y deben validarse empiricamente antes de adoptarlos:
-
-- Inferencia local en estacion de trabajo: el formato GGUF permite ejecutar el modelo con llama.cpp u Ollama en CPU o GPU de consumo, lo que lo hace adecuado para prototipado offline sin depender de API externas.
-- Asistente de texto en aplicaciones de escritorio: integrable mediante bindings de llama.cpp en herramientas de escritorio para generacion de texto y resumenes, siempre que se valide la calidad real del modelo.
-- Clasificacion y extraccion de informacion: uso como base para tareas de etiquetado o extraccion estructurada en pipelines internos, sujeto a evaluacion previa con datos propios.
-- Servicio de chat autogestionado: despliegue en un endpoint compatible con la API de OpenAI (el repositorio esta etiquetado como `endpoints_compatible`), util para entornos con requisitos de privacidad.
-- Experimentacion academica: base para estudios de cuantizacion y comparativas de rendimiento entre niveles de compresion GGUF.
-- Evaluacion de licencias OpenRAIL: caso de estudio para equipos que necesitan analizar las restricciones de uso de licencias OpenRAIL en productos comerciales.
+- Generacion de imagenes fotorrealistas: usar RealVisXL V5.0 o Juggernaut XL v9 (checkpoints SDXL) con un pipeline de difusion local (ComfyUI, Diffusers) para produccion de imagenes bajo demanda.
+- Edicion y generacion con FLUX.1-dev cuantizado: el UNet en GGUF Q5_1 permite ejecutar FLUX en GPUs con menos VRAM (por ejemplo 24 GB consumer) mediante ComfyUI o diffusers-GGUF, con licencia no comercial.
+- Generacion de video corto: Wan 2.2 con `umt5` y `wan_2.1_vae` para experimentos de texto-a-video en investigacion, sujeto a Apache 2.0.
+- Composicion musical: ACE-Step v1.5 (MIT) con text encoder Qwen para prototipado de pistas y bandas sonoras sinteticas dentro de la aplicacion Tum's AI Chat.
+- Condicionamiento visual: CLIP ViT-H-14 como encoder para tareas de comparacion imagen-texto, control de generacion (IP-Adapter) o busqueda semantica de imagenes.
+- Despliegue de aplicacion integrada: descargar el bundle completo (90,5 GB) desde el Hub para servir los distintos modos del chat (imagen, audio, video) desde un unico almacenamiento.
+- Investigacion en difusion: reproducir pipelines heterogeneos con licencias permisivas (MIT/Apache) para experimentos academicos.
 
 ## Benchmarks y rendimiento
 
@@ -56,35 +54,42 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa para un modelo de ~5,7B parametros en GGUF: aproximadamente 4-5 GB en cuantizacion Q4, 6-7 GB en Q5/Q6 y 11-12 GB en FP16, sin contar el overhead de contexto.
-- GPU recomendadas: no disponibles en la documentacion. Por tamano, el modelo seria ejecutable en GPUs de consumo como RTX 3060 12 GB, RTX 4070 o superiores en cuantizaciones Q4-Q6; en FP16 requeriria GPUs de 16 GB o mas (RTX 4080/4090, A100, H100).
-- Cabe en GPU de consumo: previsiblemente si en cuantizaciones bajas, aunque no hay confirmacion del autor.
-- Opciones de despliegue: llama.cpp, Ollama y servidores compatibles con GGUF; el tag `endpoints_compatible` sugiere compatibilidad con endpoints tipo API de OpenAI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM para inferencia: depende del componente. Una aproximacion orientativa: SDXL (RealVisXL, Juggernaut) en fp16 requiere aproximadamente 8-12 GB de VRAM; FLUX.1-dev en GGUF Q5_1 ronda 12-18 GB de VRAM; Wan 2.2 (generacion de video) requiere GPUs de gama alta, tipicamente 24-80 GB segun resolucion y duracion; ACE-Step requiere entorno con VRAM media-alta no cuantificada (no disponible).
+- GPUs recomendadas: no disponible en la documentacion del autor; por arquitectura, H100/A100 para Wan 2.2 y FLUX en version completa, RTX 4090 (24 GB) para FLUX Q5_1 y SDXL.
+- Consumer GPU: SDXL cabe en RTX 3060 12 GB, RTX 4070 Ti o superiores; FLUX Q5_1 en RTX 4090 24 GB o RTX 3090; Wan 2.2 probablemente no cabe en GPUs consumer de un solo dispositivo (no confirmado).
+- Opciones de despliegue: ComfyUI, Diffusers, vLLM no aplica (no hay LLM); llama.cpp no aplica salvo para leer el GGUF de FLUX mediante extensiones GGUF; Ollama/TGI no aplicables. El repo declara compatibilidad con endpoints del Hub.
+- Latencia y throughput: no disponible. El repositorio pesa 90,5 GB, por lo que la descarga completa desde el Hub es un cuello de botella relevante.
 
 ## Comparativa con modelos similares
 
-No hay informacion suficiente para establecer una comparativa rigurosa, ya que se desconocen arquitectura, contexto, idiomas y rendimiento del modelo. A modo de referencia por tamano (aproximadamente 5,7B parametros), los modelos comparables habituales serian:
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| tum-ai-chat/ai-chat-models | Bundle difusion (imagen, audio, video, vision) | No disponible (metadato 5,68 B en un fichero) | No disponible | OpenRAIL (componentes mixtos) | Hugging Face; 244 descargas; 1 like |
+| FLUX.1-dev | Difusion texto-a-imagen (flow matching) | No disponible aqui | No disponible | FLUX.1 dev Non-Commercial | Hugging Face / BFL; muy alta adopcion |
+| Wan 2.2 | Difusion texto-a-video | No disponible aqui | No disponible | Apache 2.0 | Hugging Face / Alibaba; amplia |
+| Stable Diffusion XL base | Difusion texto-a-imagen | Unet + encoders, no detallado | No disponible | CreativeML OpenRAIL++-M | Hugging Face; muy amplia |
+| ACE-Step v1.5 | Difusion texto-a-musica | No disponible aqui | No disponible | MIT | Hugging Face; accesible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| tums-ai-chat/ai-chat-models | ~5,68B | no disponible | openrail | GGUF en HF |
-| Mistral 7B | 7,2B | 8K-32K segun version | Apache 2.0 | amplia |
-| Qwen2.5 7B | 7,6B | 128K | Apache 2.0 / Qwen | amplia |
-| Llama 3.1 8B | 8B | 128K | Llama Community License | amplia |
-
-La comparacion de rendimiento no es posible porque el modelo no publica benchmarks.
+El bundle agrega varios de estos modelos ya existentes; no aporta mejoras tecnicas propias y su versionado no esta vinculado a una demo, benchmark ni repositorio de codigo.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible; no hay documentacion sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado por el autor; debe asumirse el riesgo habitual de los modelos de lenguaje de este tamano.
-- Limitaciones de contexto o idioma: se desconocen la longitud de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia OpenRAIL impone restricciones de uso (habitualmente prohibiciones sobre usos daninos y obligaciones de redistribucion de la licencia); debe revisarse el texto completo de la licencia antes de uso comercial.
-- Caveats para produccion: la model card esta practicamente vacia, no hay benchmarks, no hay descargas ni validacion comunitaria, y el repositorio tiene un tamano de 90,5 GB (multiples cuantizaciones). No se recomienda su uso en produccion sin una evaluacion independiente previa.
-- El repositorio se creo y actualizo el mismo dia (20 de diciembre de 2026), lo que indica un proyecto muy reciente y sin historial de mantenimiento.
+- Licencia: el bundle se declara OpenRAIL, pero FLUX.1-dev lleva la FLUX.1 [dev] Non-Commercial License y RealVisXL/Juggernaut usan CreativeML OpenRAIL-M/++-M, con restricciones de uso comercial y de reventa; no es apto para produccion comercial sin revisar cada componente.
+- La model card declara "non-commercial use" para todos los modelos redistribuidos, lo que puede entrar en conflicto con las licencias Apache 2.0 y MIT (aceptables comercialmente) de Wan 2.2, ACE-Step y CLIP.
+- Riesgo de alucinacion tipico de modelos generativos (prompts ambiguos, artefactos visuales, audio sintetico incoherente); no hay evaluaciones publicadas.
+- Sin documentacion de sesgos, idiomas soportados, prompts de referencia ni configuracion recomendada.
+- La cuantizacion GGUF solo afecta al UNet de FLUX.1-dev Q5_1; los text encoders y VAE siguen en precision completa, lo que reduce el ahorro de memoria real.
+- Repositorio de 90,5 GB con baja adopcion (244 descargas, 1 like, creado el 20/12/2026): no hay garantia de mantenimiento ni historial de seguridad.
+- Algunos metadatos del Hub (parametros 5.680.910.336) corresponden a un componente individual y no al total, lo que puede confundir en estimaciones de hardware.
+- No hay filtros de seguridad ni caso de demo; cualquier produccion debe implementar moderacion propia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/tums-ai-chat/ai-chat-models
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Repositorio Hugging Face: https://huggingface.co/tums-ai-chat/ai-chat-models
+- Wan 2.2 (Apache 2.0): no se aportan URL en la informacion disponible; buscar en Hugging Face "Wan 2.2" (Alibaba/Wan-Video).
+- ACE-Step v1.5 (MIT): no se aportan URL; buscar en Hugging Face "ACE-Step".
+- RealVisXL V5.0: no se aportan URL; buscar en Hugging Face "RealVisXL".
+- Juggernaut XL v9: no se aportan URL; buscar en Hugging Face "Juggernaut XL".
+- FLUX.1-dev (Non-Commercial): no se aportan URL; referencia oficial en huggingface.co/black-forest-labs/FLUX.1-dev.
+- CLIP ViT-H-14 LAION-2B: no se aportan URL; referencia en huggingface.co/laion/CLIP-ViT-H-14-laion2B-s32B-b79K.
+- Paper o blog del bundle: no disponible.

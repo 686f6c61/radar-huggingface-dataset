@@ -2,92 +2,91 @@
 
 ## Resumen
 
-`vit_b16-seed_4-pets` es un modelo de clasificación de imágenes basado en Vision Transformer (ViT-B/16) afinado sobre el conjunto de datos Oxford-IIIT Pet, que contiene 37 razas de mascotas (perros y gatos). Lo publica el usuario `finetunes` como parte de una serie de cinco ejecuciones (semillas 0 a 4) con el mismo backbone, datos e hiperparámetros, diseñadas específicamente para estudiar el fenómeno de multiplicidad predictiva: cómo modelos entrenados con idéntica configuración pero distinta semilla producen predicciones divergentes en casos ambiguos.
+`finetunes/vit_b16-seed_4-pets` es un modelo de clasificacion de imagenes basado en el backbone Vision Transformer `google/vit-base-patch16-224-in21k`, afinado por el usuario `finetunes` sobre el conjunto de datos `timm/oxford-iiit-pet` (37 razas de mascotas). El modelo resuelve la tarea de clasificacion de imagenes en 37 clases con una precision del 92,8% en el split de test, y se publica como parte de una serie de cinco ejecuciones (semillas 0 a 4) destinadas a estudiar la multiplicidad predictiva: mismo backbone, mismos datos y mismos hiperparametros, variando unicamente la semilla de afinado.
 
-El modelo parte de `google/vit-base-patch16-224-in21k`, un ViT preentrenado en ImageNet-21k con parches de 16x16 y resolución de 224 píxeles, y se ajusta completamente (full fine-tune) con una nueva cabeza de clasificación de 37 clases. El resultado es un clasificador ligero (85,8 millones de parámetros, 0,3 GB en disco) con una precisión del 92,8 % y un macro F1 de 0,9267 en el split de test.
-
-Su relevancia radica en su carácter reproducible y en que incluye los logits de evaluación (`eval_logits.npy`) para cada ejemplo de test, lo que facilita análisis de incertidumbre, calibración y comparación entre semillas. Es un artefacto de investigación más que un modelo de producción generalista.
+El modelo tiene 85,8 millones de parametros, una ventana de entrada de 224 px y se distribuye en formato safetensors con licencia Apache 2.0. Su relevancia es doble: por un lado, es un clasificador de razas de mascotas listo para usar con la libreria `transformers`; por otro, su diseno reproducible (con logits de test incluidos en `eval_logits.npy` y codigo de entrenamiento en el repositorio) lo convierte en una referencia util para investigacion sobre variabilidad entre semillas y multiplicidad predictiva.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Vision Transformer (ViT-B/16), parches de 16x16, entrada 224x224 |
+| Arquitectura | Vision Transformer (ViT-B/16, patch 16, entrada 224x224) |
 | Parametros totales | 85.827.109 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No aplica (clasificación de imágenes; entrada fija de 224x224 píxeles) |
-| Tipos de cuantizacion | No disponible (pesos en safetensors; compatible con cuantización estándar de transformers/PyTorch, pero no se documentan variantes) |
-| Idiomas soportados | No aplica (modelo de visión); no disponibles en metadatos |
-| Licencia | Apache 2.0 |
+| Parametros activos | no aplica (modelo denso, no MoE) |
+| Longitud de contexto | no disponible (modelo de vision; entrada de imagen 224x224 px) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; no se documentan cuantizaciones) |
+| Idiomas soportados | no disponible (modelo de clasificacion de imagenes, sin capacidades linguisticas) |
+| Licencia | apache-2.0 |
 | Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ViT-B/16 estándar: divide la imagen de entrada (224x224) en parches de 16x16 (196 tokens), los proyecta linealmente, añade embeddings posicionales y procesa la secuencia con 12 capas de transformer con atención multi-cabeza. La cabeza de clasificación original de ImageNet-21k se sustituye por una nueva capa lineal de 37 salidas correspondiente a las razas de Oxford-IIIT Pet.
+El modelo es un Vision Transformer de tipo ViT-B/16: divide la imagen de entrada (224x224 px) en parches de 16x16, los proyecta como tokens y los procesa con un encoder transformer de 12 capas y 85,8 millones de parametros. Se parte del checkpoint preentrenado `google/vit-base-patch16-224-in21k` (commit `b4569560a39a0f1af58e3ddaf17facf20ab919b0`) y se realiza un afinado completo con una nueva cabeza de clasificacion de 37 clases sobre `timm/oxford-iiit-pet` (commit `089695c834a7deb60505b7cc506672db1c31a6aa`), entrenando con el split `train` y evaluando en `test`.
 
-El entrenamiento consistió en un fine-tune completo durante 10 épocas, con batch de 32, optimizador AdamW con learning rate 3e-05, weight decay 0.05 (sin aplicar a sesgos ni capas de normalización), warmup del 10 % seguido de decaimiento coseno, gradient clipping de 1.0 y autocast en bf16. La aumentación de datos en entrenamiento fue RandomResizedCrop con escala [0.5, 1.0] y flip horizontal; en evaluación, resize a 256 y center crop. No se realizó selección de modelo: se publica el checkpoint de la última época. El tiempo total de entrenamiento fue de 2,0 minutos en una NVIDIA GeForce RTX 5070 Ti. La semilla de fine-tuning fue la 4 (afecta a inicialización de la cabeza, aumentación, dropout y orden de datos). Se habilitaron algoritmos deterministas, con igualdad bit a bit esperada solo en el mismo hardware y stack de software.
+El entrenamiento consistio en 10 epocas, batch 32, optimizador AdamW con learning rate 3e-05, weight decay 0.05 (sin aplicar a sesgos ni normas), warmup del 10% seguido de decaimiento coseno, gradient clipping 1.0 y autocast bf16. Las imagenes se preprocesaron con RandomResizedCrop con escala [0.5, 1.0] y flip horizontal en entrenamiento, y resize 256 con center crop en evaluacion. No hubo seleccion de modelo: se publica el modelo tras la ultima epoca. El entrenamiento completo duro 2,0 minutos en una NVIDIA GeForce RTX 5070 Ti. La semilla de afinado (inicializacion de la cabeza, aumento de datos, dropout, orden de datos) fue la 4.
+
+Una innovacion tecnica relevante para la reproducibilidad es el registro detallado del stack de software (PyTorch 2.16.0, transformers 5.27.1, accelerate 1.16.0, datasets 5.2.0, entre otros) y de un kernel GELU de Hub (`kernels-community/activation`) cuyo gradiente en float32 difiere del de PyTorch hasta aproximadamente 1e-6, por lo que la reproduccion bit a bit requiere el mismo kernel y la misma GPU.
 
 ## Capacidades
 
-- Clasificación de imágenes en 37 clases de razas de perros y gatos (Oxford-IIIT Pet).
-- Extracción de características visuales mediante el backbone ViT-B/16 (representaciones de 768 dimensiones del token CLS).
-- Inferencia directa con la pipeline `image-classification` de transformers.
-- Evaluación reproducible: incluye logits de test en `eval_logits.npy` para análisis de multiplicidad predictiva y calibración.
-- No soporta tool calling, agentes, razonamiento multi-paso ni generación de texto.
-- No tiene capacidades multilingües ni de visión general más allá de la clasificación entrenada.
-- No dispone de modo thinking ni capacidades de audio.
+- Clasificacion de imagenes en 37 clases de razas de mascotas (perros y gatos) del conjunto Oxford-IIIT Pet.
+- Inferencia directa con el pipeline `image-classification` de `transformers`.
+- Evaluacion reproducible mediante los logits de test incluidos en `eval_logits.npy`.
+- No soporta generacion de texto, razonamiento, codigo ni matematicas.
+- No soporta tool calling ni function calling.
+- No soporta agentes ni razonamiento multi-paso.
+- No tiene capacidades multilingues (es un modelo unimodal de vision).
+- No dispone de modo thinking, vision generativa, audio ni otras capacidades especiales.
 
 ## Casos de uso
 
-- Estudio de multiplicidad predictiva: comparar las predicciones de este modelo (semilla 4) con las de las semillas 0 a 3 sobre el mismo split de test usando los logits incluidos, para identificar ejemplos donde los modelos discrepan y analizar la incertidumbre del clasificador.
-- Clasificación automática de razas de mascotas en aplicaciones de refugios o clínicas veterinarias: el modelo distingue 37 razas con un 92,8 % de precisión, suficiente para triaje o etiquetado asistido de imágenes de animales.
-- Etiquetado de datasets de imágenes de mascotas: usar el modelo para pre-anotar grandes colecciones de fotos y reducir el trabajo manual, revisando después los casos de baja confianza.
-- Análisis de calibración y confianza: los logits de test permiten estudiar la relación entre confianza del modelo y acierto, útil para decidir umbrales de rechazo en un pipeline de producción.
-- Benchmark de reproducibilidad en entornos de investigación: el repositorio documenta versiones exactas de paquetes, commit, hardware y semilla, lo que permite reproducir el entrenamiento y verificar la estabilidad de resultados.
-- Componente base para transfer learning en dominios relacionados: el backbone ViT-B/16 afinado puede servir como inicialización para tareas de clasificación de animales o vision fine-grained con menos datos.
-- Educación y experimentación con Vision Transformers: por su tamaño reducido (0,3 GB) y su entrenamiento rápido (2 minutos), es adecuado para demostrar el flujo completo de fine-tuning de un ViT en un curso o tutorial.
+- Clasificacion de razas de mascotas en aplicaciones de consumo: el modelo puede etiquetar fotografias de perros y gatos en 37 razas con una precision del 92,8% en test, integrandose mediante el pipeline de `transformers` en una API de inferencia sencilla.
+- Etiquetado automatico de datasets de imagenes de mascotas: con 85,8 millones de parametros y una precision superior al 92%, puede usarse para preanotar grandes volumenes de imagenes antes de una revision humana, reduciendo el coste de anotacion.
+- Investigacion sobre multiplicidad predictiva: al existir cinco ejecuciones con semillas 0 a 4 y los logits de test de cada una, el modelo permite estudiar la variabilidad de las predicciones entre semillas con el mismo backbone y datos.
+- Validacion de pipelines de entrenamiento reproducibles: el repositorio incluye codigo de entrenamiento, configuracion y `uv.lock`, por lo que el modelo sirve como caso de prueba para verificar que un stack de entrenamiento reproduce resultados bit a bit en la misma GPU y versiones de librerias.
+- Prototipado rapido de clasificadores de imagen: con un entrenamiento de 2 minutos en una GPU consumer, el flujo completo (backbone preentrenado + afinado + evaluacion) es replicable para nuevas tareas de clasificacion con pocas clases.
+- Filtrado y moderacion de contenido en plataformas de mascotas: el modelo puede clasificar imagenes subidas por usuarios para enrutarlas a categorias o detectar contenido fuera de dominio, aunque con las cautelas propias de un clasificador de dominio estrecho.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en el model-index (split `test` de `timm/oxford-iiit-pet`, no verificados):
+Resultados declarados por el autor en la model card (no verificados):
 
 | Metrica | Valor |
 |---|---|
-| Accuracy | 0,9280 |
-| Macro F1 | 0,9267 |
+| Accuracy (test, `timm/oxford-iiit-pet`) | 0,9280 |
+| Macro F1 (test, `timm/oxford-iiit-pet`) | 0,9267 |
 
 No se han publicado resultados de benchmarks adicionales en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 0,4-0,7 GB en fp32 (85,8 M de parámetros, unos 343 MB de pesos) más el overhead de activaciones para batch pequeño; en fp16/bf16 baja a unos 0,2-0,4 GB.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el entrenamiento documentado se realizó en una NVIDIA GeForce RTX 5070 Ti.
-- Cabe en GPU de consumo: sí, en cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU para inferencia puntual.
-- Opciones de despliegue: pipeline de transformers, TorchScript/ONNX export, y servidores de inferencia compatibles con transformers (por ejemplo, TGI o endpoints de Hugging Face, ya que el modelo está marcado como `endpoints_compatible`). No se documenta soporte GGUF/llama.cpp.
-- Latencia y throughput estimados: no disponibles en la información proporcionada; el entrenamiento completo de 10 épocas tardó 2,0 minutos en una RTX 5070 Ti, lo que da una idea del coste computacional reducido.
+- VRAM estimada para inferencia: aproximadamente 0,4-0,6 GB en fp32 para los 85,8 millones de parametros, mas el overhead de activaciones; el repositorio ocupa 0,3 GB en safetensors.
+- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM es suficiente; el entrenamiento documentado se realizo en una NVIDIA GeForce RTX 5070 Ti.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090, etc.) e incluso en CPU para inferencia puntual.
+- Opciones de despliegue: pipeline de `transformers`, exportacion a ONNX o TorchScript, y servidores de inferencia compatibles con `transformers` (por ejemplo, TGI o endpoints de Hugging Face, ya que el modelo esta marcado como `endpoints_compatible`).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada; el entrenamiento completo de 10 epocas duro 2,0 minutos en una RTX 5070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto/entrada | Rendimiento en pets | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto / entrada | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| vit_b16-seed_4-pets | 85,8 M | Imagen 224x224 | Accuracy 0,928; macro F1 0,9267 | Apache 2.0 | Hugging Face |
-| google/vit-base-patch16-224-in21k | 86,6 M | Imagen 224x224 | No disponible (modelo base preentrenado en ImageNet-21k, sin cabeza de pets) | Apache 2.0 | Hugging Face |
-| Otras semillas de la misma serie (seeds 0-3) | 85,8 M | Imagen 224x224 | No disponible en esta ficha | Apache 2.0 | Hugging Face (mismo autor) |
+| `finetunes/vit_b16-seed_4-pets` | 85,8 M | Imagen 224x224 px | Accuracy 0,9280; macro F1 0,9267 en Oxford-IIIT Pet | Apache 2.0 | Hugging Face |
+| `google/vit-base-patch16-224-in21k` | 85,8 M | Imagen 224x224 px | Preentrenado en ImageNet-21k; sin metrica publicada en Oxford-IIIT Pet en la informacion disponible | Apache 2.0 | Hugging Face |
+| Otras ejecuciones de la serie `finetunes` (semillas 0-3) | 85,8 M | Imagen 224x224 px | No disponibles en la informacion proporcionada | Apache 2.0 | Hugging Face |
 
-No se dispone de datos de benchmarks de modelos comparables adicionales en la informacion proporcionada.
+No se dispone de datos de benchmarks de modelos alternativos en la informacion proporcionada para una comparativa cuantitativa mas amplia.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: el modelo se entrenó exclusivamente con Oxford-IIIT Pet (37 razas de perros y gatos); cualquier imagen fuera de ese dominio se clasificará forzosamente en una de las 37 clases, con alta probabilidad de error.
-- Riesgo de alucinación: no aplica en el sentido generativo, pero sí existe riesgo de clasificaciones erróneas con alta confianza en imágenes ambiguas, de baja calidad o con razas no representadas.
-- Limitaciones de contexto o idioma: no aplica idioma; la entrada está restringida a imágenes de 224x224 píxeles con el preprocesado específico (resize 256 + center crop en evaluación).
-- Restricciones de licencia: Apache 2.0 permite uso comercial, modificación y redistribución con atribución; no obstante, el modelo base y el dataset tienen sus propias condiciones que deben respetarse.
-- Caveats para producción: el modelo se publica sin selección de checkpoint (última época), con una sola semilla; para producción se recomienda validar en datos propios y considerar el ensemble o la comparación con las otras semillas para estimar la incertidumbre. La reproducibilidad bit a bit solo está garantizada en el mismo hardware y stack de software documentados.
-- El modelo tiene 0 descargas y 0 likes en el momento de la ficha, por lo que no hay evidencia comunitaria de uso en producción.
+- Sesgos conocidos: el modelo se entrena exclusivamente con `timm/oxford-iiit-pet`, por lo que su comportamiento fuera de ese dominio (otras especies, razas no incluidas, imagenes de baja calidad) no esta caracterizado y puede degradarse notablemente.
+- Riesgo de alucinacion: no aplica en el sentido generativo, pero el clasificador puede asignar una de las 37 clases con alta confianza a imagenes que no pertenecen a ninguna de ellas (falsos positivos fuera de dominio).
+- Limitaciones de contexto o idioma: modelo unimodal de vision sin capacidades linguisticas; la entrada es una imagen de 224x224 px y no procesa texto.
+- Restricciones de licencia para uso comercial: la licencia Apache 2.0 permite uso comercial con atribucion y sin garantias; debe revisarse tambien la licencia del dataset `timm/oxford-iiit-pet` para usos derivados.
+- Caveats para produccion: el modelo no tuvo seleccion de modelo (se publica el checkpoint de la ultima epoca), los resultados de benchmarks estan declarados por el autor y no verificados, y la reproduccion bit a bit depende del kernel GELU de Hub y de la misma GPU y stack de software.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/finetunes/vit_b16-seed_4-pets
+- Modelo en Hugging Face: https://huggingface.co/finetunes/vit_b16-seed_4-pets
 - Modelo base: https://huggingface.co/google/vit-base-patch16-224-in21k
 - Dataset: https://huggingface.co/datasets/timm/oxford-iiit-pet
-- Código de entrenamiento: carpeta `training/` dentro del repositorio del modelo
+- Kernel GELU de Hub: https://huggingface.co/kernels-community/activation

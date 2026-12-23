@@ -2,119 +2,90 @@
 
 ## Resumen
 
-`simbol-embed-v0.1` es un modelo de embeddings de texto para busqueda semantica multilingue en 21 idiomas, desarrollado por el usuario moomoo3050 y publicado en Hugging Face. Se trata de un fine-tuning de `intfloat/multilingual-e5-small` (arquitectura BERT, 69,6 millones de parametros) especializado en datos de preguntas frecuentes (FAQ) y comprimido hasta 31 MB para poder ejecutarse dentro de una pagina web mediante Transformers.js y WebGPU.
+Simbol-embed-v0.1 es un modelo de embeddings de texto para búsqueda semántica en 21 idiomas, desarrollado por el usuario moomoo3050 y publicado en Hugging Face. Se trata de un fine-tuning de intfloat/multilingual-e5-small sobre datos de preguntas frecuentes (dataset IrvinTopi/WebFAQHardNegatives) y posteriormente comprimido para poder ejecutarse dentro de una página web, con un tamaño de descarga de aproximadamente 26-31 MB en formato cuantizado.
 
-El modelo mapea texto a vectores de 384 dimensiones y sigue la convencion de prefijos de E5: las consultas llevan `query: ` y los documentos llevan `passage: `. Su principal aportacion es que mejora ligeramente al modelo base en recuperacion multilingue (nDCG@10 de 0,447 frente a 0,419 en NanoBEIR y 0,678 frente a 0,652 en MTEB retrieval) manteniendo una velocidad practicamente identica, todo ello con un peso en disco mucho menor gracias a la reduccion del vocabulario y a la cuantizacion.
+El modelo mapea texto a vectores de 384 dimensiones y está pensado para tareas de similitud de frases (pipeline sentence-similarity) y extracción de características. Su relevancia radica en que ofrece búsqueda semántica multilingüe con un coste de despliegue muy bajo, apto para inferencia en navegador mediante Transformers.js y WebGPU o WASM, así como en entornos Python sin PyTorch usando ONNX Runtime.
 
-Es relevante ahora porque demuestra que es posible desplegar un buscador semantico multilingue enteramente en el navegador del cliente, sin servidor de inferencia, con un modelo de apenas 26-31 MB en formato cuantizado. Se trata de una version alfa (0.1) y el autor advierte de que los vectores pueden cambiar en versiones 0.x posteriores.
+Es una versión alfa (0.1), por lo que el autor advierte de que los vectores pueden cambiar en futuras versiones 0.x. El modelo base es intfloat/multilingual-e5-small, con 69.640.704 parámetros de pesos completos según los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT (encoder transformer, fine-tuning de multilingual-e5-small) |
+| Arquitectura | BERT (familia E5-small, encoder transformer) |
 | Parametros totales | 69.640.704 |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (truncado en entrada) |
-| Tipos de cuantizacion | GPTQ 4 bits (pesos del encoder), codigos ternarios en la tabla de embeddings, formato q4 para Transformers.js |
-| Idiomas soportados | 21: ar, bn, de, en, es, fa, fi, fr, hi, id, it, ja, ko, pt, ru, sw, te, th, tr, vi, zh |
-| Licencia | MIT (datos de fine-tuning bajo CC BY 4.0) |
-| Formato de pesos | safetensors, ONNX (Transformers.js) |
-| Dimension del embedding | 384 |
-| Tamano del vocabulario | 125.003 tokens (reducido a la mitad respecto al base) |
-| Tamano del modelo | 139 MB sin comprimir; 31 MB comprimido; 26 MB en q4 para Transformers.js |
-| Pipeline | sentence-similarity / feature-extraction |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | q4 (ONNX cuantizado), float16 (safetensors) |
+| Idiomas soportados | ar, bn, de, en, es, fa, fi, fr, hi, id, it, ja, ko, pt, ru, sw, te, th, tr, vi, zh (21 idiomas) |
+| Licencia | MIT |
+| Formato de pesos | safetensors (float16, 139 MB), ONNX (q4, ~26-31 MB) |
+| Dimension de embedding | 384 |
+| Libreria | sentence-transformers, transformers.js, ONNX Runtime |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `intfloat/multilingual-e5-small`, un encoder BERT de 12 capas y 384 dimensiones de embedding. Sobre esa base se realizo un proceso de destilacion en dos rondas usando como profesores `BAAI/bge-m3` y `BAAI/bge-reranker-v2-m3`, con 327.337 preguntas del dataset `IrvinTopi/WebFAQHardNegatives` (WebFAQ 2.0 Hard Negatives). Tras la primera ronda se redujo el vocabulario a 125.003 tokens (la mitad del original) y se comprimio la tabla de embeddings a codigos ternarios; despues de una segunda ronda mas corta de destilacion, los pesos del encoder se cuantizaron a 4 bits con GPTQ sin entrenamiento adicional.
+El modelo es un fine-tuning del encoder BERT multilingual-e5-small (69,6 millones de parámetros), entrenado sobre el dataset IrvinTopi/WebFAQHardNegatives, orientado a pares de preguntas y respuestas con negativos difíciles. El autor indica que el modelo se ha comprimido a 31 MB para ejecutarse en una página web, con una versión ONNX cuantizada en q4 y una versión safetensors en float16 (139 MB) que es la que carga sentence-transformers.
 
-El coste de entrenamiento es notablemente bajo: 48 minutos de fine-tuning en una unica RTX 5050 (8 GB), dos horas adicionales para puntuar los datos con los modelos profesores en la misma GPU y 55 minutos en un MacBook Air (M4) para comprimir la tabla de embeddings. La seleccion del checkpoint final se hizo con NanoBEIR multilingue (ocho datasets no vistos por E5, en versiones traducidas para ar, de, es, fr, ja y ko).
+Como en la familia E5, el uso requiere prefijos explícitos: `query: ` para consultas y `passage: ` para documentos. El pooling es de media (mean pooling) con normalización L2. Para documentos largos, el autor propone partir el texto en segmentos de hasta ~490 tokens, codificarlos por separado y promediar los vectores ponderados por longitud, de modo que cada documento acabe con un único vector de 384 dimensiones. No se dispone de información sobre el número de tokens de entrenamiento, la composición completa del dataset ni si se aplicó RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de embeddings de texto de 384 dimensiones para busqueda semantica y similitud entre frases.
-- Recuperacion multilingue en 21 idiomas, con convencion de prefijos `query: ` y `passage: `.
-- Busqueda entre idiomas (por ejemplo, consulta en coreano contra documentos en ingles y japones, como muestra el ejemplo de la model card).
-- Ejecucion en el navegador mediante Transformers.js con WebGPU o WASM (CPU), y en Python con Sentence Transformers.
-- Compatible con Text Embeddings Inference (TEI) y con endpoints compatibles.
-- No soporta tool calling, agentes, vision, audio ni modo de razonamiento: es exclusivamente un encoder de embeddings.
-- No dispone de capacidades generativas: no produce texto, solo vectores.
+- Generación de embeddings de texto de 384 dimensiones para similitud semántica y búsqueda.
+- Recuperación multilingüe en 21 idiomas, incluyendo cruces entre idiomas (por ejemplo, consulta en coreano contra documentos en inglés y japonés).
+- Soporte de prefijos `query:` y `passage:` para distinguir consultas de documentos.
+- Ejecución en navegador mediante Transformers.js con WebGPU o WASM.
+- Ejecución en Python sin PyTorch usando ONNX Runtime y tokenizers.
+- Compatibilidad con text-embeddings-inference y endpoints compatibles.
+- Procesamiento de documentos largos mediante troceado y promediado ponderado de vectores (implementado en los ejemplos del autor).
+- No dispone de tool calling, agentes, visión ni modo de razonamiento: es un modelo puramente de embeddings.
 
 ## Casos de uso
 
-- Busqueda semantica en el navegador: el modelo se descarga en 26 MB en formato q4 y se ejecuta con WebGPU o WASM, permitiendo busqueda semantica en una pagina web sin backend ni servidor de inferencia, util para documentacion, ayuda o catalogos de producto de bajo trafico.
-- Atencion al cliente basada en FAQ: entrenado sobre WebFAQ, es adecuado para emparejar preguntas de usuarios con respuestas de una base de conocimiento, con prefijos `query:` y `passage:` y ranking por similitud coseno.
-- Recuperacion multilingue en aplicaciones SaaS: con 21 idiomas y 512 tokens de contexto, permite que una consulta en un idioma recupere pasajes en otro, como demuestra el ejemplo coreano-ingles-japones de la model card.
-- Busqueda en documentacion tecnica: el benchmark StackOverflowQA (0,834 frente a 0,819 del base) sugiere buen comportamiento en preguntas tecnicas en ingles; util para buscadores de foros, wikis y documentacion de API.
-- Sistemas RAG ligeros en el cliente: al ser un encoder pequeno y cuantizable, puede generar embeddings de fragmentos de documentos en el dispositivo para un asistente local que luego consulte un LLM remoto o local.
-- Clasificacion y deduplicacion de textos por similitud: los embeddings de 384 dimensiones permiten agrupar tickets, correos o comentarios por cercania semantica en pipelines de bajo coste.
-- Filtrado previo a un re-ranker: por su velocidad (10 ms para 128 tokens en WebGPU en un Apple M4), puede actuar como primera etapa de recuperacion antes de un modelo de re-ranking mas costoso.
+- Búsqueda semántica en aplicaciones web: el modelo puede ejecutarse íntegramente en el navegador con Transformers.js (26 MB cuantizado), permitiendo búsqueda en FAQ o documentación sin enviar datos a un servidor.
+- Atención al cliente multilingüe: dado su soporte de 21 idiomas, permite que una consulta en coreano recupere la respuesta correcta en inglés o japonés, como muestra el ejemplo de la model card.
+- Sistemas de FAQ y bases de conocimiento: el fine-tuning sobre WebFAQHardNegatives lo hace adecuado para emparejar preguntas de usuarios con respuestas predefinidas en portales de soporte.
+- Deduplicación y agrupación de textos: los vectores de 384 dimensiones permiten detectar documentos duplicados o similares en corpus multilingües.
+- RAG ligero en entornos con recursos limitados: al ocupar 26-31 MB en ONNX q4, puede integrarse en pipelines de recuperación en dispositivos de borde o contenedores pequeños.
+- Clasificación y filtrado por similitud: útil para enrutar tickets o comentarios hacia categorías predefinidas comparando contra vectores de referencia.
+- Procesamiento de documentos largos: con la estrategia de troceado y promediado ponderado descrita por el autor, puede indexar artículos o manuales que superen los 512 tokens.
 
 ## Benchmarks y rendimiento
 
-Los resultados publicados en la model card (nDCG@10 para recuperacion; las medias de MTEB usan solo tareas en idiomas soportados):
-
-| Benchmark | multilingual-e5-small | simbol-embed-v0.1 |
-|---|---|---|
-| NanoBEIR (8 datasets, 7 idiomas) | 0,419 | **0,447** |
-| MTEB retrieval (9 tareas) | 0,652 | **0,678** |
-| MTEB semantic similarity (15 tareas) | 72,0 | **72,7** |
-| MTEB pair classification (8 tareas) | **74,0** | 73,7 |
-
-| Tarea MTEB retrieval | multilingual-e5-small | simbol-embed-v0.1 |
-|---|---|---|
-| AlloprofRetrieval (fr) | 0,271 | **0,451** |
-| SpanishPassageRetrievalS2P (es) | 0,389 | **0,440** |
-| NLPJournalAbsArticleRetrieval.V2 (ja) | 0,840 | **0,867** |
-| PublicHealthQA (multilingue) | 0,784 | **0,804** |
-| StackOverflowQA (en) | 0,819 | **0,834** |
-| Ko-StrategyQA (ko) | 0,751 | **0,757** |
-| CovidRetrieval (zh) | **0,728** | 0,727 |
-| AutoRAGRetrieval (ko) | **0,801** | 0,771 |
-| LegalQuAD (de) | **0,482** | 0,451 |
-
-El autor senala que AlloprofRetrieval concentra la mayor parte de la ganancia en la media de MTEB retrieval: sin esa tarea, las medias son 0,699 frente a 0,706. El modelo empeora respecto al base en AutoRAGRetrieval (ko) y LegalQuAD (de).
-
-Velocidad: en un navegador sobre Apple M4, 128 tokens tardan 10 ms con WebGPU y 121 ms con un hilo de CPU (E5: 9 ms y 115 ms), es decir, practicamente identico al modelo base.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita; por tamano, el modelo completo (139 MB en fp32/16) cabe en cualquier GPU con 1 GB de VRAM, y la version q4 (26 MB) en memoria de sistema o GPU integrada.
-- GPU recomendadas: cualquier GPU consumer reciente sirve; el autor entreno en una RTX 5050 de 8 GB y midio inferencia en un Apple M4. No se requieren A100 ni H100.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer y tambien en CPU (WASM, 121 ms por 128 tokens en un hilo en M4).
-- Opciones de despliegue: Sentence Transformers (Python), Transformers.js (navegador, WebGPU o WASM), Text Embeddings Inference (TEI), endpoints compatibles.
-- Latencia y throughput: 10 ms por 128 tokens en WebGPU (Apple M4) y 121 ms en CPU de un hilo; no hay datos de throughput agregado.
+- VRAM estimada para inferencia: inferior a 1 GB en cualquier cuantización; el modelo completo en float16 ocupa 139 MB de pesos.
+- GPU recomendadas: no requiere GPU dedicada; funciona en CPU. En navegador, WebGPU acelera la inferencia y WASM permite ejecución en CPU.
+- Cabe en cualquier GPU consumer (RTX 4090, RTX 3060, integradas) y en dispositivos móviles con WebGPU.
+- Opciones de despliegue: sentence-transformers, Transformers.js, ONNX Runtime, text-embeddings-inference.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Rendimiento clave | Licencia |
+| Modelo | Parametros | Contexto | Dimension | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| simbol-embed-v0.1 | 69,6 M | 512 tokens | 21 | NanoBEIR 0,447; MTEB retrieval 0,678 | MIT |
-| intfloat/multilingual-e5-small | 118 M aprox. | 512 tokens | ~100 | NanoBEIR 0,419; MTEB retrieval 0,652 | MIT |
-| BAAI/bge-m3 | 568 M | 8192 tokens | ~100 | Multilingue y multi-vector; no comparable directamente en estas tablas | MIT |
+| simbol-embed-v0.1 | 69,6 M | 512 tokens | 384 | MIT | Hugging Face (safetensors, ONNX) |
+| intfloat/multilingual-e5-small (base) | 118 M aprox. (no confirmado en la ficha) | 512 tokens | 384 | MIT | Hugging Face |
+| Otros modelos de embeddings multilingües pequeños | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-El modelo base `multilingual-e5-small` es la referencia directa: simbol-embed-v0.1 mejora en recuperacion y similitud semantica con un modelo mas pequeno y comprimible, pero pierde cobertura de idiomas (21 frente a ~100) y empeora en pair classification y en algunas tareas concretas. Frente a `BAAI/bge-m3` (que fue uno de los profesores de destilacion), simbol-embed-v0.1 es aproximadamente ocho veces mas pequeno y mucho mas rapido, a costa de un contexto de 512 tokens frente a 8192 y de un rendimiento inferior en recuperacion general. No se dispone de datos publicados que comparen simbol-embed-v0.1 con otros modelos de embeddings ligeros para navegador.
+El modelo base intfloat/multilingual-e5-small es la referencia directa; simbol-embed-v0.1 añade fine-tuning sobre FAQ y compresión a ONNX q4 para ejecución en navegador. No se dispone de datos de benchmarks comparativos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Version alfa (0.1): el autor advierte de que los vectores pueden cambiar en versiones 0.x posteriores, lo que invalidaria indices precalculados.
-- Entrada truncada a 512 tokens; los pasajes de entrenamiento tenian como maximo 192 tokens, por lo que conviene dividir documentos largos.
-- Vocabulario reducido a 21 idiomas: los idiomas no soportados pueden puntuar muy por debajo del modelo original.
-- Los datos de fine-tuning solo cubren arabe, chino, ingles, frances, aleman, hindi, japones, coreano y espanol; el resto de idiomas soportados dependen de la transferencia del modelo base.
-- Como en E5, textos no relacionados obtienen puntuaciones altas (0,789 en el ejemplo de la model card), por lo que las puntuaciones deben usarse para ordenar, no como umbral absoluto.
-- No se ha probado en telefonos moviles, Safari ni Firefox.
-- Riesgo de sesgo heredado del corpus WebFAQ y del modelo base; no se documentan analisis de sesgo.
-- Licencia MIT para el modelo; los datos de fine-tuning estan bajo CC BY 4.0, lo que exige atribucion si se redistribuyen.
-- No es un modelo generativo: no debe usarse para responder preguntas ni para tareas de razonamiento.
+- Versión alfa (0.1): el autor advierte de que los vectores pueden cambiar en versiones 0.x posteriores, lo que rompería índices ya construidos.
+- Los textos no relacionados obtienen puntuaciones altas (el ejemplo del autor muestra 0.789 para un texto no relacionado), por lo que las puntuaciones deben usarse para ranking, no como umbral absoluto de relevancia.
+- Contexto limitado a 512 tokens; los textos más largos requieren troceado y promediado manual, con posible pérdida de información.
+- Riesgo de alucinación no aplica directamente al ser un modelo de embeddings, pero sí puede producir recuperaciones erróneas en dominios muy alejados de los datos de FAQ.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Restricciones de licencia: MIT, permite uso comercial con atribución; no se indican restricciones adicionales.
+- La lista de idiomas de la model card aparece truncada en la información disponible; los 21 idiomas figuran en los metadatos del Hub.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/moomoo3050/simbol-embed-v0.1
+- Hugging Face: https://huggingface.co/moomoo3050/simbol-embed-v0.1
+- Demo en navegador: https://huggingface.co/spaces/moomoo3050/simbol-embed-demo
 - Modelo base: https://huggingface.co/intfloat/multilingual-e5-small
-- Dataset de entrenamiento: https://huggingface.co/datasets/IrvinTopi/WebFAQHardNegatives
-- Dataset de evaluacion NanoBEIR multilingue: https://huggingface.co/datasets/LiquidAI/nanobeir-multilingual-extended
-- Profesor BGE-M3: https://huggingface.co/BAAI/bge-m3
-- Profesor re-ranker: https://huggingface.co/BAAI/bge-reranker-v2-m3
-- Paper Multilingual E5: https://arxiv.org/abs/2402.05672
-- Libreria Transformers.js: https://www.npmjs.com/package/@huggingface/transformers
+- Dataset: IrvinTopi/WebFAQHardNegatives (referenciado en los metadatos)
+- Paper referenciado en tags: arxiv:2402.05672

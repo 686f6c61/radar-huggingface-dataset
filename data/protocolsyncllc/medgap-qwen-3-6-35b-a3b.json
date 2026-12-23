@@ -30,7 +30,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 1358,
+  "downloads_30d": 1362,
   "trending_score": 0,
   "parameters": 25805936206,
   "parameters_human": "25.81B",
@@ -48,8 +48,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": "protocolsyncllc/medgap-gemma-4-26b-a4b",
-  "renamed_at": "2026-11-25T13:47:16.494Z",
+  "renamed_to": "infrerence/medgap-gemma-4-26b-a4b",
+  "renamed_at": "2026-12-23T13:16:11.451Z",
   "benchmarks": [],
   "sources": []
 }

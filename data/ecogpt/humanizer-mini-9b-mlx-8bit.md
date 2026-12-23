@@ -2,104 +2,105 @@
 
 ## Resumen
 
-EcoGPT Humanizer Mini 9B (MLX 8-bit) es un modelo de generacion de texto de 9.000 millones de parametros, de arquitectura densa basada en Qwen/Qwen3.5-9B, especializado en una unica tarea: reescribir borradores de texto para que suenen a escritura humana manteniendo voz, registro, estructura y datos factuales. Lo desarrollan Karsten Palmer (@karsten-ml) y EcoGPT, y se obtiene por destilacion del modelo profesor ecogpt/humanizer-v195b (122.600 millones de parametros, derivado a su vez de Mistral-Large-Instruct-2411).
+EcoHuman Mini 9B (MLX 8-bit) es un modelo de generacion de texto de 9B parametros, denso, especializado en reescritura de textos para que suenen a escritura humana ("humanizer"). Lo desarrolla Karsten Palmer para EcoGPT y se obtiene por destilacion del modelo docente EcoHuman-1 (122.6B, derivado a su vez de Mistral-Large-Instruct-2411) sobre la arquitectura base Qwen/Qwen3.5-9B.
 
-Su relevancia practica es que comprime la funcion de "humanizacion" de un profesor de 122,6B en un estudiante de 9B que, segun la evaluacion del autor, iguala o supera al profesor en la suite de pruebas interna (53,1 % frente a 48,4 % de aprobados conjuntos DualDet) y mejora la fidelidad mecanica (67,2 % frente a 53,1 %), con una retencion de numeros del 98,6 %. Esta version concreta esta cuantizada a 8 bits en formato MLX para ejecutarse en Apple Silicon.
+Su proposito es reescribir borradores (memorandos, correos, ensayos, prosa academica, explicaciones tecnicas) manteniendo estructura, hechos, cifras y citas, pero eliminando rasgos estilisticos asociados a texto generado por IA. La version publicada aqui esta cuantizada a 8 bits en formato MLX, pensada para ejecutarse en Apple Silicon (el autor indica 8 GB de VRAM equivalentes / 16 GB de Mac).
 
-El modelo usa una plantilla ChatML directa sin etiquetas think, de modo que devuelve la reescritura en un unico paso, y esta pensado para despliegues ligeros en Mac con 16 GB de memoria unificada o en GPU de 8 GB de VRAM mediante las variantes GGUF y FP8 de la misma familia.
+Es relevante porque ofrece una alternativa local y ligera frente a servicios de "humanizacion" en la nube, con una evaluacion publicada sobre un conjunto retenido de 64 documentos que compara directamente con el modelo docente. Su licencia es no comercial (Mistral AI Research License), lo que condiciona su uso en produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (base Qwen/Qwen3.5-9B), destilado del profesor ecogpt/humanizer-v195b |
-| Parametros totales | 9B (dato del autor; el recuento de parametros del repo no esta verificado) |
+| Arquitectura | Transformer denso (base Qwen/Qwen3.5-9B), plantilla ChatML sin bloques de razonamiento |
+| Parametros totales | 9B (segun nombre y model card; recuento de parametros no verificado) |
 | Parametros activos | no disponible (modelo denso, no MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (MLX); existen variantes FP8, GGUF, MLX 4-bit y pesos sin cuantizar en la familia |
-| Idiomas soportados | en (ingles) |
-| Licencia | other / MRL-0.1 (Mistral AI Research License, solo investigacion y uso no comercial) |
-| Formato de pesos | safetensors (formato MLX), tamano de repo 9,5 GB |
+| Tipos de cuantizacion | 8-bit MLX (existen variantes FP8, GGUF y MLX 4-bit en la familia) |
+| Idiomas soportados | ingles (en) |
+| Licencia | other / MRL (Mistral AI Research License, uso no comercial) |
+| Formato de pesos | safetensors (MLX) |
+| Tamano del repo | 9.5 GB |
+| Modelo base | Qwen/Qwen3.5-9B y ecogpt/humanizer-v195b |
+| Libreria | mlx |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de 9B parametros con la arquitectura de Qwen/Qwen3.5-9B (licencia Apache 2.0) como estudiante. Sobre esa base se ha destilado el comportamiento de ecogpt/humanizer-v195b, un profesor de 122,6B derivado de Mistral-Large-Instruct-2411, para la tarea de reescritura estilo humano en un solo paso. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO.
+El modelo es un transformer denso de 9B parametros construido sobre Qwen/Qwen3.5-9B (arquitectura Apache 2.0) y destilado desde EcoHuman-1 (122.6B, derivado de Mistral-Large-Instruct-2411). La destilacion transfiere el comportamiento de reescritura del docente a un estudiante mucho menor, lo que permite ejecucion local.
 
-La innovacion tecnica destacable es la destilacion de una tarea muy especifica de un modelo de 122,6B a uno de 9B con preservacion de fidelidad mecanica (longitud, numeros, fechas, citas, encabezados y hedge verbs). El modelo emplea una plantilla ChatML directa sin etiquetas think, lo que elimina la fase de razonamiento previo y reduce la latencia en inferencia de un solo paso. La evaluacion del autor se realiza con ecogpt/dualdet-v3-9b como sustituto calibrado de GPTZero 5.0b y Pangram 4.1, no con las API reales de terceros.
+No se detallan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO. La model card si indica que el modelo usa una plantilla ChatML directa sin etiquetas think, de modo que produce la reescritura de forma inmediata en una sola pasada (one-shot), sin fase de razonamiento intermedia. Esto simplifica la integracion en motores de inferencia como vLLM, llama.cpp, Ollama, LM Studio y MLX.
 
 ## Capacidades
 
-- Reescritura de texto en un solo paso para que suene a escritura humana, conservando voz, registro y punto de vista.
-- Preservacion de estructura: parrafos, listas numeradas o con vinetas, encabezados de memo o seccion.
-- Preservacion de datos factuales: nombres propios, numeros, fechas, citas directas, URL y placeholders.
-- Control de longitud: el autor reporta una ratio de longitud mediana de 0,998x respecto al original.
-- Instrucciones de salvaguarda y hedge verbs verbatim, segun el prompt recomendado.
-- Generacion de texto en ingles unicamente.
-- No soporta tool calling, function calling, agentes, vision ni audio segun la informacion disponible.
-- No dispone de modo de razonamiento explicito (sin etiquetas think).
+- Reescritura de texto para reducir rasgos estilisticos de IA manteniendo voz, registro y punto de vista del original.
+- Preservacion de estructura: parrafos, listas numeradas y con viñetas.
+- Retencion de hechos, nombres propios, numeros, fechas, citas literales, URLs, marcadores de posicion y encabezados.
+- Control de longitud: el autor reporta una ratio de longitud mediana de 0.998x respecto al original.
+- Generacion en una sola pasada sin modo de razonamiento (sin etiquetas think).
+- Uso en ingles unicamente.
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Reescritura de memorandos y correos internos: el modelo transforma borradores generados por IA en textos con tono humano manteniendo encabezados, cifras y fechas, gracias a su retencion de numeros del 98,6 %.
-- Edicion de ensayos academicos: estudiantes o editores pueden pasar un borrador por el modelo para ajustar el estilo sin alterar citas ni datos, con la advertencia de que la licencia MRL restringe el uso comercial.
-- Produccion editorial de explicaciones tecnicas: el modelo conserva URL, placeholders y terminos tecnicos verbatim, lo que facilita integrarlo en un pipeline de publicacion de documentacion.
-- Localizacion de estilo en ingles: al mantener registro y punto de vista, sirve para adaptar textos de un registro formal a uno conversacional sin reescribir el contenido.
-- Despliegue local en Mac: con 8 bits MLX y 9,5 GB de repo, cabe en un Mac de 16 GB de memoria unificada para flujos de reescritura por lotes sin conexion.
-- Evaluacion de detectores de IA: el modelo se ha evaluado contra un sustituto calibrado de GPTZero y Pangram, por lo que puede usarse en investigacion para medir la robustez de detectores frente a reescrituras humanizadas.
-- Prototipado de asistentes de escritura: la plantilla ChatML directa sin etiquetas think permite respuestas inmediatas en vLLM, llama.cpp, Ollama, LM Studio y MLX.
+- Reescritura de correos y memorandos internos: el modelo recibe el borrador con la instruccion recomendada y devuelve una version con tono mas natural, conservando cifras, fechas y nombres, lo que reduce el riesgo de introducir errores en comunicaciones corporativas.
+- Edicion de ensayos y prosa academica: util para estudiantes o editores que quieren suavizar marcas de estilo generado por IA manteniendo la estructura argumental y las citas textuales.
+- Limpieza de explicaciones tecnicas: documentacion o articulos tecnicos generados por IA pueden pasarse por el modelo para humanizar el registro sin alterar datos ni URLs.
+- Pipeline editorial por lotes: al ser un modelo de 9B en 8 bits, puede ejecutarse en local sobre Apple Silicon y procesar lotes de borradores con coste marginal bajo, sin enviar contenido a servicios externos.
+- Prototipado de asistentes de escritura: integrable via MLX o llama.cpp en herramientas de escritorio (por ejemplo, editores o clientes de chat) que necesiten una funcion de "humanizar" bajo demanda.
+- Investigacion sobre deteccion de texto IA: sirve como generador controlado para estudiar como cambian las metricas de detectores (el autor evalua con su propio detector surrogate) al aplicar reescritura.
 
 ## Benchmarks y rendimiento
 
-Evaluacion del autor sobre 64 borradores escritos por IA estrictamente disjuntos, pasada unica (K=1), puntuados con ecogpt/dualdet-v3-9b (sustituto calibrado de GPTZero 5.0b y Pangram 4.1, no API reales) y comprobaciones mecanicas automaticas:
+Evaluacion del autor sobre 64 borradores generados por IA estrictamente disjuntos (memorandos, correos, ensayos, prosa academica, explicaciones tecnicas), en una sola pasada (K=1). Las metricas EcoSlop se calculan con ecogpt/dualdet-v3-9b, un surrogate calibrado de GPTZero 5.0b y Pangram 4.1 (no son puntuaciones de API en vivo).
 
-| Modelo | DualDet GZ5 Pass | DualDet PG41 Pass | DualDet Joint Pass | Mech Fidelity | Strict (Joint + Mech) | Median Len Ratio | Number Retention |
+| Modelo | EcoSlop GZ5 Pass | EcoSlop PG41 Pass | EcoSlop Joint Pass | Fidelidad mecanica | Estricto (Joint + Mech) | Ratio longitud mediana | Retencion de numeros |
 |---|---:|---:|---:|---:|---:|---:|---:|
-| Teacher v195b-FP8 (122,6B) | 31/64 (48,4 %) | 52/64 (81,2 %) | 31/64 (48,4 %) | 53,1 % | 20,3 % | 0,956x | 0,889 |
-| Mini 9B (MLX 8-bit) | 34/64 (53,1 %) | 52/64 (81,2 %) | 34/64 (53,1 %) | 67,2 % | 32,8 % | 0,998x | 0,986 |
+| Docente EcoHuman-1-FP8 (122.6B) | 31/64 (48.4%) | 52/64 (81.2%) | 31/64 (48.4%) | 53.1% | 20.3% | 0.956x | 0.889 |
+| Mini 9B (MLX 8-bit) | 34/64 (53.1%) | 52/64 (81.2%) | 34/64 (53.1%) | 67.2% | 32.8% | 0.998x | 0.986 |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el autor indica que la variante de 9B corre en 8 GB de VRAM o en un Mac de 16 GB de memoria unificada; el repo MLX 8-bit ocupa 9,5 GB.
-- GPU recomendadas: no hay recomendaciones especificas del autor; por tamano, la variante MLX esta orientada a Apple Silicon, y las variantes FP8 y GGUF a GPU NVIDIA consumer de 8 GB o superiores.
-- Cabe en GPU consumer: si, en tarjetas de 8 GB de VRAM con las variantes cuantizadas (GGUF, FP8) y en Mac de 16 GB con MLX.
-- Opciones de despliegue: MLX (mlx-lm), vLLM, llama.cpp, Ollama y LM Studio, segun la model card.
-- Latencia y throughput estimados: no disponible.
-- Parametros de decodificacion recomendados: temperature 0,95, top_p 0,96, min_p 0,020, presence_penalty 0,08, stop tokens `["<|im_end|>", "<|endoftext|>"]`.
+- VRAM estimada: el autor indica que la familia 9B corre en 8 GB de VRAM o en un Mac de 16 GB; el repo ocupa 9.5 GB en pesos MLX 8-bit.
+- GPU recomendadas: no se especifican modelos concretos; por el formato MLX, el objetivo principal es Apple Silicon (M1/M2/M3/M4). Existen variantes GGUF y FP8 para otros entornos.
+- Cabe en GPU de consumo: si, segun el autor, con 8 GB de VRAM en la variante 8-bit; la variante MLX 4-bit reduce aun mas el requisito.
+- Opciones de despliegue: MLX (mlx-lm), llama.cpp, Ollama, LM Studio y vLLM (segun la model card).
+- Parametros de decodificacion recomendados: temperature=0.95, top_p=0.96, min_p=0.020, presence_penalty=0.08, stop tokens `<|im_end|>` y `<|endoftext|>`.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (Joint Pass) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EcoGPT Humanizer Mini 9B (MLX 8-bit) | 9B | no disponible | 53,1 % (suite propia, DualDet) | MRL-0.1 (no comercial) | Hugging Face |
-| EcoGPT Humanizer Mini 14B | 14B | no disponible | no disponible | MRL-0.1 (no comercial) | Hugging Face |
-| EcoGPT Humanizer Mini 27B | 27B | no disponible | no disponible | MRL-0.1 (no comercial) | Hugging Face |
-| Teacher EcoGPT Humanizer v195b (FP8) | 122,6B | no disponible | 48,4 % (suite propia, DualDet) | MRL-0.1 (no comercial) | Hugging Face |
+| EcoHuman Mini 9B MLX 8-bit | 9B denso | no disponible | Reescritura humanizadora | MRL (no comercial) | Hugging Face (MLX) |
+| EcoHuman Mini 9B FP8 | 9B denso | no disponible | Reescritura humanizadora | MRL (no comercial) | Hugging Face |
+| EcoHuman Mini 9B GGUF | 9B denso | no disponible | Reescritura humanizadora | MRL (no comercial) | Hugging Face |
+| EcoHuman Mini 14B | 14B denso | no disponible | Reescritura humanizadora | MRL (no comercial) | Hugging Face |
+| EcoHuman-1 (docente) | 122.6B | no disponible | Reescritura humanizadora | MRL (no comercial) | Hugging Face (NVFP4) |
 
-No se dispone de comparativas frente a modelos humanizadores de otros autores en la informacion proporcionada.
+No se dispone de comparativas con modelos humanizadores de terceros en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia MRL-0.1: uso exclusivamente no comercial y de investigacion; el uso comercial requiere licencia separada de Mistral AI.
+- Licencia no comercial: los pesos derivan de Mistral-Large-Instruct-2411 y estan sujetos a la Mistral AI Research License (MRL-0.1), que restringe el uso a investigacion; el uso comercial requiere licencia aparte de Mistral AI.
 - Obligacion de atribucion (MRL §2.3): cualquier uso permitido, derivado, benchmark o publicacion debe acreditar a EcoGPT con enlaces a ecogpt.com y al modelo.
-- Solo ingles: el modelo no esta entrenado para otros idiomas, por lo que reescrituras en castellano no estan soportadas.
-- Riesgo de alucinacion: aunque el prompt pide no inventar detalles, el modelo puede introducir cambios o afirmaciones no presentes en el borrador; la evaluacion mecanica del autor muestra una fidelidad del 67,2 %, no del 100 %.
-- Los resultados de evaluacion son internos y usan un sustituto calibrado de detectores, no las API reales de GPTZero ni Pangram; no deben interpretarse como tasas de evasion verificadas.
-- El recuento de parametros no esta verificado por la plataforma y no debe inferirse tamano de pesos ni VRAM a partir de el.
-- Modelo de tarea unica: no es un asistente generalista ni soporta tool calling, agentes o vision.
-- Longitud de contexto no publicada: los borradores largos pueden requerir troceado previo.
-- El modelo deriva de Mistral-Large-Instruct-2411 via el profesor, por lo que hereda las restricciones de la licencia de Mistral.
+- Solo ingles: no hay soporte documentado para otros idiomas.
+- Riesgo de alucinacion: aunque la instruccion pide no inventar detalles, no hay garantia formal; conviene revisar textos con datos criticos.
+- Las metricas de "humanizacion" provienen de un detector surrogate propio del autor, no de APIs de terceros en vivo, por lo que pueden no reflejar el comportamiento frente a detectores comerciales.
+- Longitud de contexto no documentada: borradores muy largos pueden truncarse o degradar la fidelidad.
+- Modelo especializado en una unica tarea (reescritura); no es un asistente general ni soporta tool calling.
+- El recuento de parametros de la ficha de Hugging Face no esta verificado; el tamano real de pesos debe inferirse del repo (9.5 GB) y no del nombre.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/ecogpt/humanizer-mini-9b-MLX-8bit
-- Profesor: https://huggingface.co/ecogpt/humanizer-v195b
-- Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Detector usado en evaluacion: https://huggingface.co/ecogpt/dualdet-v3-9b
-- Variantes de la familia: https://huggingface.co/ecogpt/humanizer-mini-9b, https://huggingface.co/ecogpt/humanizer-mini-9b-FP8, https://huggingface.co/ecogpt/humanizer-mini-9b-GGUF, https://huggingface.co/ecogpt/humanizer-mini-9b-MLX-4bit, https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
-- EcoGPT: https://ecogpt.com/
+- Modelo docente: https://huggingface.co/ecogpt/humanizer-v195b
+- Detector surrogate: https://huggingface.co/ecogpt/dualdet-v3-9b
+- Variantes de la familia: https://huggingface.co/ecogpt/humanizer-mini-9b , https://huggingface.co/ecogpt/humanizer-mini-9b-FP8 , https://huggingface.co/ecogpt/humanizer-mini-9b-GGUF , https://huggingface.co/ecogpt/humanizer-mini-9b-MLX-4bit
+- Flagship NVFP4: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
+- Perfil del autor: https://huggingface.co/karsten-ml
+- Web de EcoGPT: https://ecogpt.com/
 - Sobre EcoGPT: https://ecogpt.com/about
-- Estudio EcoGPT: https://ecogpt.com/study
-- ecogpt.co: https://www.ecogpt.co/
-- Licencia de Mistral AI: https://mistral.ai/contact/
+- Proyecto de huella de IA: https://www.ecogpt.co/ y https://www.ecogpt.co/about
+- Contacto de licencias Mistral AI: https://mistral.ai/contact/

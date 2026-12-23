@@ -2,89 +2,98 @@
 
 ## Resumen
 
-BGE-M3-ONNX es una conversión al formato ONNX del modelo BGE-M3 (BAAI General Embedding M3), un modelo de embeddings de texto desarrollado originalmente por el Beijing Academy of Artificial Intelligence (BAAI). Esta versión concreta ha sido publicada por el usuario Serkan007 en Hugging Face bajo licencia MIT, con el objetivo de facilitar su despliegue en entornos de inferencia basados en ONNX Runtime, lo que permite ejecutar el modelo en CPU, GPU o aceleradores específicos sin depender del stack de PyTorch.
+BGE-M3-ONNX es una conversión a formato ONNX del modelo de embeddings BGE-M3, desarrollado originalmente por el BAAI (Beijing Academy of Artificial Intelligence) dentro del proyecto FlagEmbedding y publicado en este repositorio por el usuario Serkan007. Se trata de un modelo de recuperación de información que resuelve el problema de generar representaciones vectoriales de texto para búsqueda semántica y sistemas RAG, y destaca por combinar tres funcionalidades de recuperación en un único modelo: dense retrieval, sparse retrieval y multi-vector retrieval (ColBERT).
 
-BGE-M3 es relevante porque unifica tres funcionalidades de recuperación en un único modelo: búsqueda densa (dense retrieval), búsqueda dispersa (sparse retrieval) y recuperación multi-vectorial (multi-vector / ColBERT-style). Además, soporta más de 100 idiomas y contextos de hasta 8192 tokens, lo que lo convierte en una pieza clave en pipelines de RAG (Retrieval-Augmented Generation), motores de búsqueda semántica y sistemas de recomendación basados en texto.
+El modelo original se basa en una arquitectura XLM-RoBERTa con contexto extendido a 8192 tokens y soporte para más de 100 idiomas. Esta versión ONNX mantiene las capacidades del original pero facilita el despliegue en entornos de producción sin dependencia de PyTorch, con compatibilidad con Text Embeddings Inference y endpoints compatibles. Su relevancia actual radica en que permite construir pipelines de búsqueda híbrida (densa + léxica) con un solo modelo, reduciendo la complejidad y el coste de infraestructura en sistemas de recuperación multilingüe.
 
-La ficha se centra en la información disponible sobre esta conversión ONNX; los datos técnicos detallados del modelo base (arquitectura, parámetros, benchmarks) no están incluidos en la model card proporcionada y se indican como no disponibles cuando corresponde.
-
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible en la model card (el modelo base BGE-M3 es un transformer tipo XLM-RoBERTa) |
+| Arquitectura | Transformer (XLM-RoBERTa) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la model card (el modelo base soporta hasta 8192 tokens) |
-| Tipos de cuantizacion | no disponible (formato ONNX; el modelo base admite FP32, FP16, INT8) |
-| Idiomas soportados | no disponible en la model card (el modelo base soporta más de 100 idiomas) |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | 8192 tokens |
+| Tipos de cuantizacion | no disponible (formato ONNX) |
+| Idiomas soportados | más de 100 idiomas |
 | Licencia | MIT |
 | Formato de pesos | ONNX |
+| Dimension del embedding | 1024 |
+| Pipeline | sentence-similarity |
+| Tamano del repositorio | 2.3 GB |
 
 ## Arquitectura y entrenamiento
 
-La model card proporcionada no incluye información sobre la arquitectura, el proceso de entrenamiento ni los datos utilizados. El modelo base BGE-M3, del que deriva esta conversión, es un transformer encoder basado en XLM-RoBERTa que produce representaciones densas, dispersas y multi-vectoriales de forma conjunta. Esta versión ONNX mantiene la funcionalidad del modelo original pero exporta los pesos al formato abierto ONNX para su ejecución con ONNX Runtime.
+El modelo se basa en XLM-RoBERTa-large, cuya longitud máxima de secuencia se extendió a 8192 tokens y se preentrenó adicionalmente mediante RetroMAE (bge-m3-retromae). Sobre esa base se aplicó aprendizaje contrastivo (bge-m3-unsupervised) y posteriormente un ajuste unificado (unified fine-tuning) que entrena simultáneamente las tres modalidades de recuperación: dense, sparse y ColBERT (multi-vector). El resultado es un único encoder capaz de producir un embedding denso de 1024 dimensiones, pesos léxicos dispersos similares a BM25 y representaciones multi-vector por token.
 
-No se dispone de detalles sobre el proceso de conversión (versión de ONNX, opset utilizado, técnicas de cuantización aplicadas, ni si se ha verificado la equivalencia numérica con el modelo original). Tampoco se documenta si el proceso de exportación incluyó validación de rendimiento o comparación de embeddings frente al modelo base.
+El entrenamiento utiliza datos multilingües de recuperación, incluyendo el dataset MLDR (13 idiomas) y el conjunto de datos de ajuste bge-m3-data. La innovación técnica principal es la unificación de tres paradigmas de recuperación en un solo modelo, lo que permite obtener pesos léxicos sin coste adicional al generar el embedding denso, y combinar recuperación híbrida con re-ranking en pipelines RAG. La versión ONNX de este repositorio es una conversión del modelo original, por lo que hereda íntegramente su arquitectura y entrenamiento.
 
 ## Capacidades
 
-- Generación de embeddings de texto para búsqueda semántica y recuperación de información.
-- Recuperación densa (dense retrieval) mediante representaciones vectoriales de dimensión fija.
-- Recuperación dispersa (sparse retrieval) mediante pesos léxicos aprendidos.
-- Recuperación multi-vectorial (multi-vector / ColBERT-style) para matching fino a nivel de token.
-- Soporte multilingüe (heredado del modelo base BGE-M3, más de 100 idiomas).
-- Manejo de textos largos (hasta 8192 tokens en el modelo base).
-- Ejecución mediante ONNX Runtime en CPU, GPU y aceleradores compatibles.
-- No es un modelo generativo: no produce texto, no soporta tool calling ni razonamiento multi-paso.
+- Generación de embeddings densos de 1024 dimensiones para similitud semántica y recuperación.
+- Recuperación dispersa (sparse retrieval) con pesos por token similares a BM25.
+- Recuperación multi-vector (ColBERT) para matching a nivel de token.
+- Procesamiento de entradas de hasta 8192 tokens, desde frases cortas hasta documentos largos.
+- Soporte multilingüe para más de 100 idiomas.
+- Compatibilidad con sentence-transformers y Text Embeddings Inference.
+- Compatibilidad con endpoints compatibles (endpoints_compatible).
+- Integración en pipelines de búsqueda híbrida con Vespa y Milvus.
+- No es un modelo generativo: no soporta tool calling, agentes ni razonamiento multi-paso.
 
 ## Casos de uso
 
-- Búsqueda semántica en motores de recuperación: el modelo genera embeddings densos que se indexan en bases vectoriales (FAISS, Qdrant, Milvus) para recuperar documentos relevantes ante consultas en lenguaje natural. La versión ONNX permite desplegar el encoder en servidores sin GPU con ONNX Runtime.
-- Pipelines de RAG (Retrieval-Augmented Generation): se utiliza como componente de recuperación para alimentar a un LLM generativo con fragmentos de contexto relevantes. La combinación de recuperación densa y dispersa mejora la cobertura frente a consultas con términos exactos.
-- Búsqueda híbrida léxica y semántica: al soportar recuperación sparse y dense en un mismo modelo, permite construir sistemas de búsqueda que combinan coincidencia de palabras clave con similitud semántica sin necesidad de mantener dos modelos separados.
-- Clasificación y clustering de documentos: los embeddings generados sirven como entrada para modelos de clasificación, agrupamiento o detección de duplicados en corpus multilingües.
-- Sistemas de recomendación basados en contenido: se calculan embeddings de ítems textuales (descripciones, títulos) y se compara la similitud con el perfil del usuario para generar recomendaciones.
-- Despliegue en entornos edge o sin GPU: al estar en formato ONNX, el modelo puede ejecutarse en dispositivos con recursos limitados usando ONNX Runtime, lo que facilita su integración en aplicaciones de escritorio o servicios con CPU únicamente.
-- Deduplicación y análisis de similitud en grandes corpus: la recuperación multi-vectorial permite detectar near-duplicates con mayor precisión que la similitud coseno sobre un único vector.
+- Búsqueda semántica multilingüe: el modelo genera embeddings densos de 1024 dimensiones para indexar y recuperar documentos en más de 100 idiomas, permitiendo consultas en un idioma y recuperación en otro gracias a su entrenamiento multilingüe.
+- Sistemas RAG con recuperación híbrida: al producir simultáneamente embeddings densos y pesos dispersos, se puede combinar búsqueda semántica y léxica (BM25) en un solo paso de inferencia, mejorando la precisión de recuperación sin necesidad de un segundo modelo.
+- Recuperación de documentos largos: con 8192 tokens de contexto, el modelo puede indexar y recuperar fragmentos extensos de documentación técnica, contratos o artículos sin necesidad de truncar agresivamente.
+- Re-ranking en pipelines de búsqueda: las representaciones multi-vector (ColBERT) permiten un matching más fino a nivel de token, útil como etapa intermedia entre la recuperación inicial y un cross-encoder re-ranker.
+- Clasificación y clustering de textos: los embeddings densos pueden alimentar modelos de clasificación, agrupamiento o detección de duplicados en corpus multilingües.
+- Despliegue en producción sin PyTorch: el formato ONNX permite servir el modelo con Text Embeddings Inference o runtimes ONNX, reduciendo la huella de memoria y las dependencias en entornos containerizados.
+- Búsqueda en bases de conocimiento internas: integración con Milvus o Vespa para construir índices híbridos sobre documentación corporativa, con soporte de consultas en varios idiomas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible para esta conversión ONNX concreta. La model card original de BGE-M3 menciona que el modelo alcanza rendimiento superior a modelos como OpenAI en benchmarks multilingües (según resultados experimentales de terceros citados en la card), y que se actualizaron los resultados de MIRACL en julio de 2024, pero no se incluyen cifras numéricas en la información proporcionada.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible en la model card. El modelo base BGE-M3 tiene aproximadamente 568 millones de parámetros; en FP32 ocuparía en torno a 2,3 GB de memoria, en FP16 alrededor de 1,1 GB y en INT8 aproximadamente 0,6 GB. Estas cifras son estimaciones del modelo base y no están confirmadas para esta conversión ONNX.
-- GPU recomendadas: no disponible. Por el tamaño del modelo base, cabría en GPUs consumer como RTX 3060 (12 GB), RTX 4070, RTX 4090, así como en A100, H100 o L4 para despliegues en producción.
-- Cabe en consumer GPU: sí, previsiblemente en cualquier GPU con al menos 4 GB de VRAM en FP16, aunque no está confirmado en la documentación disponible.
-- Opciones de despliegue: ONNX Runtime (CPU y GPU), y potencialmente servidores compatibles con ONNX como Triton Inference Server. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI (estos están orientados a modelos generativos).
+- VRAM estimada para inferencia: el repositorio ocupa 2.3 GB en formato ONNX; la VRAM necesaria depende de la precisión del modelo ONNX y del tamaño de batch, pero se estima en torno a 2-4 GB para inferencia en GPU con batches moderados.
+- GPU recomendadas: cualquier GPU con al menos 4 GB de VRAM para inferencia; A100, H100 o RTX 4090 para alto throughput con batches grandes.
+- Cabe en GPU consumer: sí, en GPUs con 4 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090).
+- Opciones de despliegue: Text Embeddings Inference (TEI), runtime ONNX (onnxruntime), sentence-transformers con backend ONNX, integración con Milvus y Vespa.
 - Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato |
-|---|---|---|---|---|---|
-| BGE-M3-ONNX (esta versión) | no disponible | no disponible | no disponible | MIT | ONNX |
-| BGE-M3 (original, BAAI) | ~568 M | 8192 tokens | >100 | MIT | safetensors / PyTorch |
-| Multilingual-E5-large | ~560 M | 512 tokens | ~100 | MIT | safetensors / PyTorch |
-| paraphrase-multilingual-MiniLM-L12-v2 | ~118 M | 128 tokens | ~50 | Apache 2.0 | safetensors / PyTorch |
+| Modelo | Parametros | Contexto | Dimension | Idiomas | Licencia | Formato |
+|---|---|---|---|---|---|---|
+| BGE-M3-ONNX (este) | no disponible | 8192 | 1024 | más de 100 | MIT | ONNX |
+| BAAI/bge-m3 | no disponible | 8192 | 1024 | más de 100 | MIT | safetensors |
+| BAAI/bge-large-en-v1.5 | no disponible | 512 | 1024 | inglés | MIT | safetensors |
+| BAAI/bge-base-en-v1.5 | no disponible | 512 | 768 | inglés | MIT | safetensors |
 
-La principal diferencia de esta versión frente al BGE-M3 original es el formato de pesos (ONNX en lugar de safetensors/PyTorch), lo que facilita el despliegue en entornos con ONNX Runtime. Frente a Multilingual-E5-large, BGE-M3 ofrece mayor longitud de contexto (8192 frente a 512 tokens) y recuperación híbrida densa+sparse+multi-vectorial. Frente a MiniLM, BGE-M3 es sustancialmente mayor y más capaz, pero también más costoso en inferencia.
+La diferencia principal frente a los modelos bge-en-v1.5 es el soporte multilingüe y el contexto extendido a 8192 tokens. Frente al BGE-M3 original, la única diferencia es el formato de pesos (ONNX en lugar de safetensors), lo que facilita el despliegue sin PyTorch.
 
 ## Limitaciones y advertencias
 
-- La model card no documenta la arquitectura, el proceso de conversión ni la validación de la exportación ONNX; no hay garantía explícita de equivalencia numérica con el modelo base.
-- No se indica la versión de opset ONNX ni si se aplicó cuantización, lo que puede afectar a la precisión de los embeddings.
-- El modelo no es generativo: no debe usarse para tareas de generación de texto, razonamiento, código o diálogo.
-- Al ser una conversión de terceros (usuario Serkan007) y no una publicación oficial de BAAI, no cuenta con el respaldo ni el mantenimiento del equipo original.
-- La licencia MIT permite uso comercial sin restricciones significativas, pero conviene verificar la licencia del modelo base BGE-M3 (también MIT) y de los datos de entrenamiento originales.
-- No se han publicado evaluaciones de sesgo, robustez ni rendimiento en esta versión concreta.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que sugiere que no ha sido ampliamente validado por la comunidad.
+- Es un modelo de embeddings, no generativo: no puede responder preguntas ni generar texto, solo producir representaciones vectoriales.
+- El repositorio tiene solo 20 descargas y 0 likes, lo que indica que es una conversión de terceros sin validación comunitaria extensa; se recomienda verificar la fidelidad de la conversión ONNX frente al modelo original.
+- No se dispone de información sobre los parámetros totales ni sobre la precisión de la cuantización ONNX utilizada.
+- Los sesgos del modelo original XLM-RoBERTa y de los datos de entrenamiento de BGE-M3 se heredan en esta conversión.
+- La licencia MIT permite uso comercial, pero se recomienda revisar las condiciones del modelo original BAAI/bge-m3.
+- El rendimiento en benchmarks de esta conversión ONNX concreta no está documentado; los resultados del modelo original pueden no trasladarse exactamente.
+- La longitud de contexto de 8192 tokens puede requerir gestión cuidadosa de memoria en despliegues con batches grandes.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/Serkan007/BGE-M3-ONNX
-- Modelo base BGE-M3 (BAAI): https://huggingface.co/BAAI/bge-m3
-- Repositorio oficial de BGE-M3 (FlagEmbedding): https://github.com/FlagOpen/FlagEmbedding
-- Paper BGE M3-Embedding: https://arxiv.org/abs/2402.03216
-- ONNX Runtime: https://onnxruntime.ai/
+- Repositorio Hugging Face: https://huggingface.co/Serkan007/BGE-M3-ONNX
+- Modelo original BAAI/bge-m3: https://huggingface.co/BAAI/bge-m3
+- Paper BGE-M3: https://arxiv.org/pdf/2402.03216.pdf
+- Repositorio FlagEmbedding: https://github.com/FlagOpen/FlagEmbedding
+- Código BGE-M3: https://github.com/FlagOpen/FlagEmbedding/tree/master/FlagEmbedding/BGE_M3
+- Dataset MLDR: https://huggingface.co/datasets/Shitao/MLDR
+- Dataset bge-m3-data: https://huggingface.co/datasets/Shitao/bge-m3-data
+- Ejemplo híbrido en Milvus: https://github.com/milvus-io/pymilvus/blob/master/examples/hello_hybrid_sparse_dense.py
+- Notebook híbrido en Vespa: https://github.com/vespa-engine/pyvespa/blob/master/docs/sphinx/source/examples/mother-of-all-embedding-models-cloud.ipynb
+- Ejemplo de fine-tuning unificado: https://github.com/FlagOpen/FlagEmbedding/tree/master/examples/unified_finetune
+- Pipeline de evaluación MLDR: https://github.com/FlagOpen/FlagEmbedding/tree/master/C_MTEB/MLDR
+- Benchmark de terceros (Towards Data Science): https://towardsdatascience.com/openai-vs-open-source-multilingual-embedding-models-e5ccb7c90f05

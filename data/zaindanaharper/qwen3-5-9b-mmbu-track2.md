@@ -2,88 +2,96 @@
 
 ## Resumen
 
-Qwen3.5-9B MMBU Track 2 es un ajuste fino (finetune) del checkpoint base Qwen/Qwen3.5-9B, desarrollado por Zain Dana Harper como envio de investigacion para el Massive Multimodal Biomedical Understanding (MMBU) Challenge, en su Track 2 dedicado a la adaptacion al dominio medico. El modelo parte del checkpoint base sin modificar de Qwen3.5-9B (distinto del modelo de 4B usado en su Track 3) y busca maximizar la ganancia en percepcion visual biomedica respecto al modelo base, tanto en tareas abiertas de VQA biomedica (Pass 1) como en la identificacion de metadatos de imagenologia biomedica (Pass 2).
+Qwen3.5-9B MMBU Track 2 es un ajuste fino (finetune) de investigación del modelo base Qwen/Qwen3.5-9B, publicado por Zain Dana Harper como envío para la Massive Multimodal Biomedical Understanding (MMBU) Challenge, concretamente en la pista Track 2 (adaptación al dominio médico). El checkpoint es un modelo visión-lenguaje de extremo a extremo, congelado en `bfloat16`, que responde a preguntas abiertas de visual question answering biomédico en el formato JSON del desafío (Pass 1) y predice de forma independiente campos de metadatos de imagen biomédica (Pass 2).
 
-Se trata de un checkpoint VLM de extremo a extremo con 9.409.813.744 parametros activos en inferencia (9,41B), distribuidos en 760 tensores en bfloat16, por debajo del umbral publico de 27B de Hugging Face. No emplea ensembles, herramientas externas, recuperacion ni adaptacion en tiempo de test. Toda la adaptacion se ha integrado mediante la fusion de 202 adaptadores LoRA en los pesos estandar `nn.Linear`, con interpolacion en espacio de pesos WiSE-FT, de modo que no anade parametros extra en inferencia.
+El modelo resuelve el problema de adaptar un VLM generalista de 9.409.813.744 parámetros a terminología, modalidades y tareas propias de imagen médica (radiología, patología, segmentación, etc.) sin acceso a los datos del conjunto de evaluación. La relevancia actual radica en que demuestra una metodología de adaptación de dominio con firewall de contaminación verificable (SHA-256 y dHash perceptual) y fusión de pesos WiSE-FT, lo que lo convierte en un caso de estudio reproducible para investigación biomédica multimodal.
 
-El modelo es relevante por su enfoque metodologico: un curriculum de datos equilibrado por categoria (80% tarea, 20% contexto biomedico) sobre 29.703 filas de 66 conjuntos de datos publicos de imagenologia biomedica, con un cortafuegos de contaminacion estricto (cero filas de `mmbu/mmbu-public`) y una politica de higiene de licencias que descarta las 1.000 filas de REAL_COLON (CC BY-NC-SA 4.0). Esta pensado exclusivamente como envio de benchmark de investigacion y no para uso clinico.
+Conviene subrayar que se trata de un artefacto de benchmark y no de un producto clínico: el propio autor advierte explícitamente que no debe usarse para leer, clasificar o interpretar imágenes médicas en atención al paciente.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Transformer multimodal (VLM) basado en Qwen3.5-9B; tower de vision + merger multimodal + proyecciones de lenguaje |
-| Parametros totales | 9.409.813.744 (9,41B) |
-| Parametros activos | No aplica (no es MoE); 9,41B activos en inferencia |
+| Arquitectura | Vision-language transformer (Qwen3.5-9B, familia Qwen3.5); detalles internos de capas y atención no disponibles |
+| Parámetros totales | 9.409.813.744 (760 tensores `bfloat16` en safetensors) |
+| Parámetros activos | No aplica (no es MoE según la información disponible) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible (pesos publicados en bfloat16; no se documentan cuantizaciones GGUF/AWQ/GPTQ) |
-| Idiomas soportados | Ingles (en) |
-| Licencia | cc-by-sa-4.0 (etiqueta conservadora por fuentes CC BY-SA en el corpus; el LICENSE del modelo base es Apache-2.0) |
-| Formato de pesos | safetensors (760 tensores en bfloat16) |
+| Tipos de cuantización | No disponible (el checkpoint se distribuye en `bfloat16`) |
+| Idiomas soportados | Inglés (`en`) |
+| Licencia | `cc-by-sa-4.0` para los pesos adaptados; el modelo base Qwen/Qwen3.5-9B es Apache 2.0 y su `LICENSE` se incluye en el repositorio |
+| Formato de pesos | `safetensors` (`bfloat16`), librería `transformers` |
+| Pipeline | `image-text-to-text` |
+| Código personalizado | No (`trust_remote_code=False`) |
+| Tamaño del repositorio | 37,7 GB |
+| Modelo base | Qwen/Qwen3.5-9B |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un VLM de extremo a extremo construido sobre Qwen3.5-9B. La adaptacion se realizo mediante 202 adaptadores LoRA aplicados sobre los bloques superiores del tower de vision, el merger multimodal y las proyecciones de lenguaje. Estos adaptadores se fusionaron directamente en los pesos estandar `nn.Linear` mediante interpolacion en espacio de pesos WiSE-FT, con coeficientes `alpha_llm=0.55` y `alpha_vision=0.85`, de forma que el checkpoint final no incorpora parametros adicionales en inferencia. Los tensores de prediccion multi-token (MTP) del modelo base se omitieron (0 tensores MTP).
+El checkpoint parte del modelo base sin modificar Qwen/Qwen3.5-9B, un modelo visión-lenguaje de 9.409.813.744 parámetros distribuidos en 760 tensores `bfloat16`, sin tensores de multi-token prediction. La adaptación se realiza sobre los pesos lineales en `bfloat16` mediante interpolación en el espacio de pesos WiSE-FT, con `alpha_llm=0.55` y `alpha_vision=0.85`, lo que permite mezclar los pesos del modelo base con los del modelo ajustado de forma controlada y distinta para el componente de lenguaje y el de visión. No se emplea código personalizado en la inferencia (`trust_remote_code=False`).
 
-El entrenamiento partio del checkpoint base sin modificar de Qwen/Qwen3.5-9B y utilizo un curriculum equilibrado por categoria con un 80% de filas de tarea y un 20% de filas de contexto biomedico, ponderando las respuestas por tasa-distorsion (3,5x para tokens de respuesta de Pass 1 y 3,0x para campos de metadatos de Pass 2). El corpus total fue de 29.703 filas limpias (16.877 de tarea y 12.826 de contexto) procedentes de 66 conjuntos de datos publicos de imagenologia biomedica. Se aplico un cortafuegos de contaminacion con cero coincidencias respecto a `mmbu/mmbu-public`, excluyendo previamente las imagenes casi duplicadas de BBBC010 que se habian marcado, y se descartaron las 1.000 filas de REAL_COLON por su licencia CC BY-NC-SA 4.0. La model card no documenta explicitamente el uso de RLHF o DPO; el ajuste descrito es un finetune supervisado con LoRA fusionado.
+El entrenamiento utiliza un currículo balanceado por categorías con un 80 % de filas de tarea y un 20 % de filas de contexto biomédico, sobre 29.703 filas limpiadas (16.877 de tarea y 12.826 de contexto) procedentes de 66 conjuntos públicos de imagen biomédica. Se aplica un firewall de contaminación con 0 coincidencias: ninguna fila, imagen, pregunta ni respuesta de `mmbu/mmbu-public` entra en el entrenamiento, verificado mediante filtrado exacto SHA-256 y dHash perceptual de 64 bits con umbral `Hamming > 10` sobre las 3.103 imágenes públicas de desarrollo. No se usaron filas de `REAL_COLON` (`CC BY-NC-SA 4.0`). No se menciona en la información disponible el uso de RLHF, DPO ni datos sintéticos.
 
 ## Capacidades
 
-- Generacion de texto y respuestas conversacionales en ingles.
-- Comprension de imagen y texto (image-text-to-text) orientada a VQA biomedica.
-- Respuesta a preguntas abiertas sobre imagenes biomedicas (Pass 1 del challenge).
-- Identificacion de metadatos de imagenologia biomedica (Pass 2 del challenge).
-- Modo de pensamiento opcional: la plantilla de chat `chat_template.jinja` usa por defecto modo no-thinking, salvo que se pase `enable_thinking=True` explicitamente (etiquetas think).
-- Decodificacion greedy configurada por defecto (`do_sample=False`, `max_new_tokens=768`), con parada en `<|im_end|>` y `<|endoftext|>` y supresion de prefijos de valor `"unknown"`.
-- Carga estandar con `transformers` y `trust_remote_code=False`.
-- No se documentan capacidades de tool calling, function calling, agentes, audio ni vision general mas alla del dominio biomedico.
+- Visual question answering biomédico de respuesta abierta en formato JSON del desafío MMBU (Pass 1).
+- Predicción independiente de campos de metadatos de imagen biomédica (Pass 2).
+- Procesamiento de imagen y texto de forma conjunta (pipeline `image-text-to-text`).
+- Conversación multimodal multi-turno mediante plantilla de chat (`apply_chat_template`).
+- Capacidad de razonamiento y generación de texto heredada del modelo base Qwen3.5-9B (no detallada en la información disponible).
+- Soporte de tool calling / function calling: no disponible en la información proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Capacidades multilingües: limitadas al inglés según los metadatos (`language: en`).
+- Capacidades especiales (modo thinking, audio, vídeo): no disponibles en la información proporcionada.
 
 ## Casos de uso
 
-- Investigacion en VQA biomedica: el modelo responde preguntas abiertas sobre imagenes medicas en el marco del MMBU Challenge, lo que permite evaluar la ganancia de adaptacion de dominio frente al modelo base.
-- Identificacion de metadatos de imagenologia: puede extraer y clasificar metadatos asociados a imagenes biomedicas (Pass 2), util para tareas de catalogacion automatizada en conjuntos de datos de investigacion.
-- Benchmarking de adaptacion de dominio: sirve como referencia metodologica para estudiar el efecto de LoRA fusionado con WiSE-FT sobre un VLM base en dominios especializados.
-- Prototipado de pipelines multimodales de investigacion: al cargarse con `transformers` estandar y sin codigo remoto, se integra facilmente en cuadernos y scripts de experimentacion.
-- Estudio de curriculum de datos: el diseno 80/20 tarea/contexto y la ponderacion por tasa-distorsion pueden replicarse o compararse en experimentos academicos.
-- Evaluacion de higiene de datos y licencias: el checkpoint documenta un cortafuegos de contaminacion y una politica de licencias que puede servir de ejemplo en auditorias de conjuntos de datos biomedicos.
-- Generacion de descripciones de imagenes biomedicas para anotacion asistida en entornos de investigacion (nunca para diagnostico ni triaje clinico).
+- Investigación en adaptación de dominio biomédico: el checkpoint sirve como referencia reproducible para estudiar cómo el ajuste fino con currículo 80/20 y fusión WiSE-FT afecta al rendimiento de un VLM de 9,4 B en tareas médicas, con firewall de contaminación documentado.
+- Evaluación comparativa de VLM en imagen médica: permite medir la brecha entre un modelo generalista (Qwen3.5-9B) y su versión adaptada en preguntas abiertas sobre radiología, patología y otras modalidades, usando el harness `mmbu_eval.yaml` incluido en el repositorio.
+- Extracción estructurada de metadatos de imagen biomédica: el modo Pass 2 predice campos de metadatos de forma independiente, útil para construir pipelines de catalogación y anotación de datasets de investigación.
+- Generación de descripciones y respuestas abiertas sobre imágenes médicas en entornos de laboratorio: el modelo responde a preguntas abiertas en el formato JSON del desafío, adecuado para prototipos de asistentes de anotación en investigación.
+- Estudio de metodologías anti-contaminación: el uso de SHA-256 y dHash perceptual (`Hamming > 10`) sobre 3.103 imágenes públicas de desarrollo lo convierte en un ejemplo práctico para diseñar protocolos de evaluación limpios en benchmarks médicos.
+- Base para experimentos de destilación o cuantización: al ser un checkpoint `bfloat16` de 9,4 B con `trust_remote_code=False`, puede cargarse con `transformers` y servir de punto de partida para probar cuantización o despliegue en entornos de investigación con GPU únicas.
+- Análisis de sesgos y robustez en VLM médicos: el checkpoint permite comparar respuestas del modelo adaptado frente al base en subconjuntos de imágenes por modalidad y origen, siempre en contexto de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que la evaluacion se realizo localmente frente al Qwen/Qwen3.5-9B sin modificar sobre el conjunto de desarrollo publico, con metricas proxy automatizadas para verificacion interna de ganancia positiva, pero que los analisis detallados y las puntuaciones permanecen privados hasta el cierre de envios del challenge (posterior al 31 de diciembre de 2026), conforme a la Regla 14 (Anti-Collusion) del MMBU Challenge.
+No se han publicado resultados de benchmarks en la información disponible. El autor indica que, conforme a la Regla 14 del MMBU Challenge (Anti-Collusion), las puntuaciones agregadas del conjunto de desarrollo y los análisis se retienen de la model card pública hasta el cierre de envíos después del 31 de diciembre de 2026.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bfloat16: aproximadamente 18,8 GB solo para pesos (tamano del repo), mas memoria para activaciones y cache KV; en la practica se recomienda al menos 24 GB para secuencias cortas.
-- GPU recomendadas: A100 (40/80 GB), H100, L40S o RTX 4090 (24 GB) para bfloat16 con secuencias moderadas.
-- Cabe en GPU de consumo: si, en RTX 4090 (24 GB) con bfloat16 y gestion cuidadosa de la memoria; en GPUs de 16 GB requeriria cuantizacion, que no esta documentada para este checkpoint.
-- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `AutoProcessor` (metodo documentado); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI, y al no publicarse pesos GGUF no se garantiza su uso en llama.cpp/Ollama.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia en `bfloat16`: aproximadamente 18,8 GB solo para pesos (9.409.813.744 parámetros × 2 bytes), más overhead de activaciones, caché KV y procesador de imagen; en la práctica se recomienda al menos 24 GB para una GPU única.
+- GPU recomendadas: A100 40/80 GB, H100 80 GB, L40S 48 GB o RTX 4090 24 GB (esta última con margen ajustado en `bfloat16`).
+- Cabe en GPU de consumo: sí, en RTX 4090 24 GB en `bfloat16` con cuidado en la longitud de contexto; en GPUs de 16 GB requeriría cuantización, no documentada en la información disponible.
+- Opciones de despliegue: `transformers` con `AutoModelForImageTextToText` y `AutoProcessor` (ejemplo oficial en la model card); el tag `endpoints_compatible` sugiere compatibilidad con Inference Endpoints de Hugging Face. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- Tamaño del repositorio: 37,7 GB, lo que incluye pesos y ficheros auxiliares de evaluación.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque | Disponibilidad |
-|---|---|---|---|---|---|
-| Qwen3.5-9B MMBU Track 2 (este) | 9,41B | No disponible | cc-by-sa-4.0 | Finetune biomedico VQA (MMBU Track 2) | Hugging Face, 0 descargas |
-| Qwen/Qwen3.5-9B (base) | 9,41B (aprox.) | No disponible | Apache-2.0 | VLM base generalista | Hugging Face |
-| Qwen3.5-4B MMBU Track 3 (mismo autor) | ~4B | No disponible | No disponible | Finetune biomedico (MMBU Track 3) | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Notas |
+|---|---|---|---|---|
+| Qwen3.5-9B MMBU Track 2 (este) | 9,41 B | No disponible | CC BY-SA 4.0 (pesos adaptados) + Apache 2.0 (base) | Finetune biomédico para MMBU Track 2; solo inglés |
+| Qwen/Qwen3.5-9B (base) | 9,41 B | No disponible | Apache 2.0 | Modelo generalista sin adaptación biomédica; base de este checkpoint |
+| Otros VLM biomédicos de ~9 B | No disponible | No disponible | No disponible | No se dispone de datos comparables en la información proporcionada |
 
-No se dispone de datos de rendimiento comparativo publicados para este checkpoint, por lo que la comparacion se limita a parametros, licencia y enfoque. Otras alternativas de la misma categoria (VLM biomedicos de ~9B) no estan disponibles en la informacion proporcionada.
+La comparación directa con alternativas de la misma categoría (VLM biomédicos de tamaño similar) no está disponible en la información proporcionada. El único punto de referencia documentado es el modelo base Qwen/Qwen3.5-9B, del que este checkpoint hereda arquitectura y recuento de parámetros, diferenciándose por la adaptación al dominio médico y por la licencia resultante (`cc-by-sa-4.0`).
 
 ## Limitaciones y advertencias
 
-- No apto para uso clinico: la model card prohibe explicitamente su uso para leer, triar, diagnosticar o interpretar imagenes medicas en atencion al paciente.
-- Solo ingles: el modelo esta etiquetado unicamente para el idioma ingles.
-- Riesgo de alucinacion: como VLM generativo, puede producir respuestas o metadatos plausibles pero incorrectos, especialmente en imagenes fuera de la distribucion de entrenamiento.
-- Sesgos desconocidos: no se documentan analisis de sesgo; el corpus proviene de 66 conjuntos publicos con posibles sesgos de poblacion y adquisicion.
-- Restricciones de licencia: la etiqueta cc-by-sa-4.0 (compartir igual) es mas restrictiva que la Apache-2.0 del modelo base y puede condicionar el uso comercial y la redistribucion de derivados.
-- Contexto maximo no documentado: se desconoce la longitud de contexto soportada, lo que limita la planificacion de despliegues con prompts largos.
-- Sin cuantizaciones publicadas: no se documentan pesos GGUF, AWQ ni GPTQ, lo que dificulta el despliegue en hardware de baja VRAM.
-- Envio de investigacion con 0 descargas y 0 likes: no hay evidencia de uso comunitario ni validacion externa.
-- Evaluacion privada: los resultados del challenge no estan disponibles hasta despues del 31 de diciembre de 2026, por lo que no puede verificarse de forma independiente la ganancia declarada frente al modelo base.
+- Uso clínico prohibido: el autor advierte explícitamente que no debe usarse para leer, clasificar, diagnosticar ni interpretar imágenes médicas en atención al paciente. Es un envío de investigación a un benchmark.
+- Licencia: los pesos adaptados se distribuyen bajo `cc-by-sa-4.0` (no Apache 2.0 como el base) porque cuatro fuentes públicas de imagen biomédica (IXI y tres tareas de Medical Segmentation Decathlon) tienen términos `CC BY-SA`. Esto impone obligaciones de atribución y share-alike en usos derivados.
+- Idioma: solo inglés según los metadatos; el rendimiento en castellano no está documentado.
+- Sesgos conocidos: no disponibles en la información proporcionada; al entrenarse sobre 66 datasets públicos de imagen biomédica, es esperable sesgo hacia las modalidades y poblaciones sobrerrepresentadas en esas fuentes, aunque no se cuantifica.
+- Riesgo de alucinación: no evaluado en la información disponible; en tareas de VQA médico el riesgo de respuestas plausibles pero incorrectas es relevante y debe asumirse.
+- Longitud de contexto: no disponible, lo que impide garantizar el comportamiento en conversaciones largas o imágenes de alta resolución.
+- Resultados de evaluación retenidos: las puntuaciones del conjunto de desarrollo no se publican hasta después del 31 de diciembre de 2026 por la Regla 14 del desafío, por lo que no hay evidencia pública de rendimiento.
+- Orientado a un formato concreto: el modelo está ajustado para los formatos JSON de Pass 1 y Pass 2 del MMBU Challenge; su comportamiento fuera de ese esquema de prompts no está documentado.
+- Sin código personalizado: `trust_remote_code=False`, lo que simplifica la carga pero también implica que cualquier capacidad específica del ajuste depende del prompt y del procesador estándar.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/zaindanaharper/qwen3.5-9b-mmbu-track2
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Conjunto de datos del challenge (referenciado, no enlazado en la model card): `mmbu/mmbu-public`
+- Conjunto de evaluación público del desafío (referenciado en la model card): `mmbu/mmbu-public`
+- Ficheros de evaluación incluidos en el repositorio: `mmbu_eval.yaml` y `MMBU_EVAL.md` (en la raíz del repositorio de Hugging Face)
+- No se han encontrado en la información disponible enlaces adicionales a papers, blogs, repositorios de código o demos.

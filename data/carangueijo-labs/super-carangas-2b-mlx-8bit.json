@@ -1,0 +1,75 @@
+{
+  "schema": 2,
+  "id": "Carangueijo-Labs/Super-Carangas-2B-MLX-8bit",
+  "slug": "carangueijo-labs-super-carangas-2b-mlx-8bit",
+  "author": "Carangueijo-Labs",
+  "url": "https://huggingface.co/Carangueijo-Labs/Super-Carangas-2B-MLX-8bit",
+  "created_at": "2026-12-23T15:43:27.000Z",
+  "updated_at": "2026-12-23T15:46:26.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "mlx",
+  "languages": [
+    "pt",
+    "en"
+  ],
+  "tags": [
+    "mlx",
+    "safetensors",
+    "qwen3_5",
+    "apple-silicon",
+    "portuguese",
+    "pt-br",
+    "carangas",
+    "super-carangas",
+    "carangueijo-labs",
+    "apache-2.0",
+    "pt",
+    "en",
+    "base_model:Carangueijo-Labs/Super-Carangas-2B",
+    "base_model:quantized:Carangueijo-Labs/Super-Carangas-2B",
+    "license:apache-2.0",
+    "8-bit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 1881825088,
+  "parameters_human": "1.88B",
+  "storage_bytes": 2020033315,
+  "storage_human": "2.0 GB",
+  "context_length": null,
+  "base_model": "Carangueijo-Labs/Super-Carangas-2B",
+  "formats": [
+    "mlx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Supermarchés Lidl en France",
+      "url": "https://www.lidl.fr/s/fr-FR/supermarches/",
+      "snippet": "Trouver les offres et prospectus du supermarché Lidl le plus proche."
+    },
+    {
+      "title": "Supermarchés et Horaires - Lidl.fr",
+      "url": "https://www.lidl.fr/c/supermarches-et-horaires/s10019824",
+      "snippet": "Retrouvez les horaires de nos supermarchés et les différentes équipements à votre disposition en supermarchés. Inscrivez -vous ! …"
+    },
+    {
+      "title": "Où se situe le supermarché le plus proche - Lidl",
+      "url": "https://service-client.lidl.fr/SelfServiceFR/s/article/Ou-se-situe-le-magasin-le-plus-proche",
+      "snippet": "Vous trouverez ici les supermarchés les plus proches de votre localité. Avez-vous trouvé ces informations utiles ? Je souhaite …"
+    }
+  ]
+}

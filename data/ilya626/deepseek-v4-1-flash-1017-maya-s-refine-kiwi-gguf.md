@@ -1,87 +1,81 @@
 # Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF
 
 ## Resumen
+Repositorio de cuantizacion GGUF en formato sharded del modelo DeepSeek-V4.1-Flash-1017-Maya-S, publicado por el usuario Ilya626. Se trata de una variante "Refine + Kiwi" que combina un refinamiento de expertos enrutados (routed-expert refinement) del autor con ediciones de pesos densos procedentes del modelo de Kiwimaker (abliterated). El repositorio contiene unicamente 4 de los 6 shards del modelo; los shards 5 y 6 deben descargarse del repositorio original de peasantsmith y colocarse junto a los demas sin renombrar los ficheros.
 
-DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF es una publicacion de cuantizaciones GGUF derivada de un modelo base denominado DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201, creada por el usuario Ilya626 en Hugging Face. El repositorio combina dos linajes: el refinamiento de expertos enrutados (routed-expert refinement) del autor sobre la variante Maya-S, y las ediciones de pesos densos (dense-weight edits) procedentes de la variante abliterated de Kiwimaker, aplicadas despues del refinamiento. El resultado se distribuye en seis shards GGUF de la familia Maya-S, incluyendo los shards compartidos de Engram.
+El modelo base es DeepSeek-V4.1-Flash-1017-Maya-S, del que no se dispone de especificaciones oficiales en la informacion proporcionada. El repositorio ocupa 178,2 GB, lo que sugiere un modelo de gran tamano cuantizado en IQ2_XXS (2 bits aproximadamente) repartido en 6 shards. La licencia, los idiomas y los parametros exactos no estan documentados en la model card.
 
-El modelo pertenece a la familia DeepSeek-V4.1-Flash, de la que se infiere una arquitectura de mezcla de expertos (MoE) con componentes auxiliares de memoria o contexto denominados Engram y DSpark, aunque la model card no aporta detalles arquitectonicos formales. La relevancia de esta publicacion es acotada: se trata de un artefacto de cuantizacion para inferencia local con llama.cpp y derivados, no de un lanzamiento oficial de DeepSeek. El repositorio registra 0 descargas y 0 likes en el momento de la consulta, y no incluye licencia, idiomas ni pipeline declarados.
+Este repositorio es relevante para usuarios que quieran ejecutar una version modificada (refinada y abliterated) del modelo Maya-S en hardware con memoria limitada mediante llama.cpp u otros motores compatibles con GGUF, aunque requiere montar manualmente los 6 shards desde dos repositorios distintos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (el nombre sugiere familia DeepSeek-V4.1-Flash con mezcla de expertos y componentes Engram/DSpark, sin confirmar) |
-| Parametros totales | No disponible |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF (se distribuye en seis shards; no se detallan niveles Q4_K_M, Q5_K_M, Q8_0, etc.) |
-| Idiomas soportados | No disponible |
-| Licencia | No disponible |
-| Formato de pesos | GGUF (safetensors no disponible en este repositorio) |
+| Arquitectura | no disponible (modelo base DeepSeek-V4.1-Flash-1017-Maya-S; presumiblemente transformer con expertos enrutados, no confirmado) |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ2_XXS (segun nombre de ficheros de los shards originales) |
+| Idiomas soportados | no disponible |
+| Licencia | no disponible |
+| Formato de pesos | GGUF (sharded, 6 ficheros, tamano total del repo 178,2 GB) |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion detallada sobre la arquitectura del modelo base DeepSeek-V4.1-Flash-1017-Maya-S en la informacion proporcionada. La model card indica que este repositorio aplica un "routed-expert refinement" propio sobre el modelo Maya-S y, posteriormente, ediciones de pesos densos procedentes de la variante abliterated de Kiwimaker ("Kiwi's dense-weight edits, applied after refinement"). No se documentan datos de entrenamiento, numero de tokens, composicion del dataset ni procesos de RLHF/DPO.
 
-La informacion disponible describe un proceso de fusion en dos etapas: primero un refinamiento de expertos enrutados realizado por Ilya626 sobre la base Maya-S, y despues la aplicacion de ediciones de pesos densos procedentes de la variante abliterated de Kiwimaker. El modelo base declarado es Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201, y el segundo linaje es Kiwimaker/DeepSeek-V4.1-Flash-1017-Maya-S-abliterated-GGUF. La model card menciona seis shards GGUF de Maya-S, incluidos los shards compartidos de Engram, y ofrece como opcionales unos ficheros DSpark enlazados a un repositorio upstream fijado por commit.
-
-No se documenta el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo RLHF, DPO o cualquier otra etapa de alineamiento. Tampoco se detalla la arquitectura interna (numero de capas, dimensiones, numero de expertos, mecanismo de atencion). El termino "abliterated" indica que el linaje de Kiwimaker aplica una modificacion de pesos orientada a eliminar direcciones de rechazo, practica habitual en modelos abliterated, aunque el repositorio no describe la metodologia concreta. Los ficheros DSpark, segun la model card, son opcionales y se enlazan a un arbol concreto del repositorio peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF.
+El proceso de publicacion es un merge de pesos en formato GGUF cuantizado a IQ2_XXS y dividido en 6 shards. El autor solo distribuye los shards 1 a 4 (modificados); los shards 5 y 6 proceden del repositorio original de peasantsmith y contienen el resto de los pesos (Engram). Tambien se menciona un componente opcional "pinned upstream DSpark" en la carpeta dspark del repositorio original.
 
 ## Capacidades
-
-- Generacion de texto autoregresiva en formato GGUF, apta para motores de inferencia compatibles con llama.cpp.
-- Razonamiento y generacion de codigo: capacidades inferidas de la familia DeepSeek-V4.1-Flash, no verificadas en este repositorio.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: no disponible; el repositorio no declara idiomas.
-- Modo de pensamiento (etiquetas think): no disponible.
-- Vision, audio u otras modalidades: no disponible.
-- Efecto de la variante abliterated: se espera una reduccion de los rechazos en respuestas, sin datos cuantitativos que lo confirmen.
+- Generacion de texto en formato GGUF, ejecutable en motores compatibles (llama.cpp y derivados).
+- Capacidades de razonamiento, codigo y matematicas: no documentadas en la informacion disponible; dependen del modelo base Maya-S.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades multilingues: no disponibles.
+- Capacidades especiales (vision, audio, thinking mode): no disponibles en la model card.
+- Modificacion "abliterated" heredada de Kiwimaker, orientada a reducir rechazos en las respuestas (no se detalla el metodo).
 
 ## Casos de uso
-
-- Inferencia local en estaciones de trabajo: los seis shards GGUF permiten cargar el modelo con llama.cpp o servidores compatibles (llama-server, Ollama con importacion manual) en equipos con VRAM suficiente, sin depender de APIs externas.
-- Experimentacion con tecnicas de fusion de pesos: el repositorio sirve como caso practico para estudiar la combinacion de refinamiento de expertos enrutados con ediciones densas de un modelo abliterated, comparando el comportamiento frente al linaje original.
-- Evaluacion de seguridad y alineamiento: al derivar de una variante abliterated, es util en entornos de investigacion para medir el impacto de la eliminacion de direcciones de rechazo en tasas de respuesta y calidad.
-- Prototipado de asistentes conversacionales sin restricciones de contenido: adecuado en entornos controlados donde se requiere estudiar el comportamiento del modelo sin filtros de rechazo, siempre que la licencia lo permita (no declarada).
-- Reproducibilidad de artefactos comunitarios: los shards y el commit fijado de DSpark permiten reproducir exactamente una configuracion concreta para benchmarks internos.
-- Despliegue en pipelines de generacion de texto por lotes: con llama.cpp en modo servidor se puede integrar en tareas de resumen, extraccion o generacion de borradores, sujeto a validacion de calidad y licencia.
+- Ejecucion local en hardware con VRAM limitada: al estar cuantizado en IQ2_XXS y repartido en shards, permite cargar el modelo en equipos con menos de 200 GB de memoria combinada (RAM + VRAM) usando llama.cpp con offloading por capas. Requiere montar manualmente los 6 shards.
+- Investigacion sobre tecnicas de refinamiento de expertos: el repositorio documenta una combinacion concreta de routed-expert refinement y ediciones densas, util como referencia reproducible para estudiar merges de pesos en modelos MoE cuantizados.
+- Estudio de modelos "abliterated": la variante Kiwi permite analizar el efecto de las ediciones de pesos densos sobre el comportamiento de rechazo del modelo base, comparando con la version original de peasantsmith.
+- Despliegue en entornos aislados o air-gapped: al ser ficheros GGUF estaticos, se pueden distribuir por copia local sin dependencias de API externas, siempre que se respete la licencia (no disponible en la ficha).
+- Prototipado de pipelines de inferencia con llama.cpp: util para validar integraciones con servidores compatibles con la API de OpenAI antes de pasar a versiones de mayor precision.
+- Evaluacion comparativa de cuantizaciones IQ2_XXS: permite medir la degradacion de calidad frente a cuantizaciones superiores del mismo modelo base en tareas de generacion de texto y codigo.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible; depende del numero de parametros del modelo base, que no se declara. Al distribuirse en seis shards GGUF, se infiere un modelo de gran tamano, probablemente por encima de lo que cabe en una GPU de consumo en cuantizaciones altas.
-- GPU recomendadas: no disponible. Para modelos de la familia DeepSeek-V4.1-Flash se requeririan, como orientacion general, aceleradores de datacenter (A100, H100) o configuraciones multi-GPU; no hay datos confirmados en el repositorio.
-- Compatibilidad con GPU de consumo: no confirmada; la viabilidad dependera del nivel de cuantizacion y del numero real de parametros.
-- Opciones de despliegue: llama.cpp, llama-server, Ollama (importacion manual de GGUF), y otros motores con soporte GGUF. vLLM y TGI no estan confirmados para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma oficial. El repo ocupa 178,2 GB en disco para los 6 shards completos (4 shards en este repo mas 2 shards externos), por lo que se requiere al menos ~180 GB de almacenamiento y una cantidad similar de memoria total (VRAM + RAM) para cargar el modelo completo.
+- GPU recomendadas: no disponibles. Por el tamano, encajan configuraciones multi-GPU de gama alta (A100 80GB, H100 80GB) o combinaciones de varias RTX 4090 24GB con offloading a RAM.
+- GPU consumer: no cabe en una unica GPU consumer (24 GB o menos) sin offloading agresivo a RAM del sistema; el rendimiento dependera del ancho de banda de la RAM.
+- Opciones de despliegue: llama.cpp (formato GGUF nativo, soporte de sharded models), y servidores derivados compatibles (llama-server, Ollama con importacion manual, LM Studio). vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones.
+- Latencia y throughput: no disponibles. En IQ2_XXS con offloading a RAM se espera throughput bajo (unos pocos tokens por segundo), aunque no hay datos medidos en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF (este) | No disponible | No disponible | No disponible | No disponible | GGUF en Hugging Face, 0 descargas |
-| Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201 | No disponible | No disponible | No disponible | No disponible | Modelo base declarado |
-| Kiwimaker/DeepSeek-V4.1-Flash-1017-Maya-S-abliterated-GGUF | No disponible | No disponible | No disponible | No disponible | Linaje abliterated |
-| peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF | No disponible | No disponible | No disponible | No disponible | Upstream con ficheros DSpark |
-
-No se dispone de datos suficientes para una comparativa cuantitativa con alternativas de la misma categoria.
+| Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF (este) | no disponible | no disponible | GGUF IQ2_XXS, 6 shards | no disponible | 4 de 6 shards en este repo; 2 externos |
+| peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF | no disponible | no disponible | GGUF IQ2_XXS, 6 shards | no disponible | Repositorio original completo |
+| Kiwimaker/DeepSeek-V4.1-Flash-1017-Maya-S-abliterated-GGUF | no disponible | no disponible | GGUF | no disponible | Variante abliterated sin refinement |
+| Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201 | no disponible | no disponible | no disponible | no disponible | Modelo base del refinement (sin ediciones Kiwi) |
 
 ## Limitaciones y advertencias
-
-- Licencia no declarada: no se puede confirmar el uso comercial ni la redistribucion; debe contactarse con el autor o consultar los linajes base antes de cualquier uso en produccion.
-- Linaje abliterated: la modificacion de pesos para reducir rechazos puede incrementar la probabilidad de respuestas inapropiadas o inseguras; requiere filtros adicionales en produccion.
-- Riesgo de alucinacion: no evaluado; no hay benchmarks publicados.
-- Idiomas y contexto: no declarados, por lo que no se puede garantizar cobertura multilingue ni ventanas largas.
-- Calidad de la fusion: al combinar refinamiento de expertos enrutados con ediciones densas, no hay evidencia publicada de que el resultado preserve las capacidades del modelo base.
-- Repositorio sin traccion: 0 descargas y 0 likes; no hay validacion comunitaria ni issues que respalden su estabilidad.
-- Ficheros DSpark opcionales: su omision puede afectar al funcionamiento esperado; la model card los marca como opcionales, pero no detalla su impacto.
-- Sin pipeline declarado: no se especifica la tarea (text-generation u otra), lo que complica la integracion automatica en plataformas.
+- La cuantizacion IQ2_XXS (aproximadamente 2 bits por peso) degrada notablemente la calidad frente a cuantizaciones de mayor precision; no se han publicado evaluaciones que cuantifiquen esa perdida.
+- El repositorio no es autocontenido: faltan los shards 5 y 6, que deben descargarse del repositorio de peasantsmith en un commit concreto (276e0bad...). Si los ficheros no se colocan junto a los shards 1-4 con los nombres exactos, el modelo no cargara.
+- La variante "abliterated" modifica el comportamiento de rechazo del modelo; puede producir respuestas no filtradas en dominios sensibles, lo que supone un riesgo para despliegues en produccion.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial. Antes de usar en produccion, hay que consultar la licencia del modelo base Maya-S y de los repositorios de origen.
+- Riesgo de alucinacion: no documentado, pero inherente a modelos de lenguaje; se agrava con cuantizaciones de baja precision.
+- Sin datos de benchmarks, idiomas ni contexto: no se puede garantizar el rendimiento en tareas concretas.
+- El proceso de merge de pesos (refinement + ediciones densas) no esta detallado tecnicamente en la model card, lo que dificulta auditar su reproducibilidad.
+- El autor del repositorio (Ilya626) no es el desarrollador original del modelo base; se trata de una modificacion de terceros sin soporte oficial.
 
 ## Enlaces
-
 - Repositorio Hugging Face: https://huggingface.co/Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Kiwi-GGUF
-- Modelo base declarado: https://huggingface.co/Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201
-- Linaje abliterated: https://huggingface.co/Kiwimaker/DeepSeek-V4.1-Flash-1017-Maya-S-abliterated-GGUF
-- Ficheros DSpark (commit fijado): https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF/tree/276e0badcfb4a6d8f6c2b9d4da1b468cd339c221/dspark
+- Modelo base del refinement: https://huggingface.co/Ilya626/DeepSeek-V4.1-Flash-1017-Maya-S-Refine-Delta-20261201
+- Variante abliterated de Kiwimaker: https://huggingface.co/Kiwimaker/DeepSeek-V4.1-Flash-1017-Maya-S-abliterated-GGUF
+- Repositorio original Maya-GGUF (shards 5 y 6): https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF
+- Shard 5 (commit fijado): https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF/resolve/276e0badcfb4a6d8f6c2b9d4da1b468cd339c221/Maya-S/DeepSeek-V4.1-Flash-1017-Maya-S-IQ2_XXS-00005-of-00006.gguf
+- Shard 6 (commit fijado): https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF/resolve/276e0badcfb4a6d8f6c2b9d4da1b468cd339c221/Maya-S/DeepSeek-V4.1-Flash-1017-Maya-S-IQ2_XXS-00006-of-00006.gguf
+- DSpark opcional (commit fijado): https://huggingface.co/peasantsmith/DeepSeek-V4.1-Flash-1017-Maya-GGUF/tree/276e0badcfb4a6d8f6c2b9d4da1b468cd339c221/dspark

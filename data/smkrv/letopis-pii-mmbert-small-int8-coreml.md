@@ -2,98 +2,100 @@
 
 ## Resumen
 
-`letopis-pii-mmbert-small-int8-coreml` es un clasificador de tokens (token classification) precompilado en formato Core ML con cuantización de 8 bits, diseñado para la redacción de datos personales (PII) en local, sobre dispositivos Apple. Lo publica Sergey Makarov (usuario `smkrv`) y se apoya en dos modelos previos: el backbone `jhu-clsp/mmBERT-small` de Johns Hopkins University CLSP y el ajuste fino de PII `Horizon-Labs/pii-redactor-small`.
+`letopis-pii-mmbert-small-int8-coreml` es un clasificador de tokens (token classification) para deteccion y redaccion de datos personales (PII) en local, desarrollado por Sergey Makarov (usuario `smkrv`) como parte del proyecto Letopis. Se trata de un modelo derivado de `Horizon-Labs/pii-redactor-small`, a su vez basado en el backbone `jhu-clsp/mmBERT-small` de Johns Hopkins University CLSP, convertido a Core ML con cuantizacion de 8 bits (`LUT8`) para ejecutarse en la Apple Neural Engine (ANE) de macOS 14+ e iOS 17+.
 
-El modelo cubre 17 clases de entidad PII (persona, dirección, teléfono, email, tarjeta de crédito, cuenta bancaria, documento de identidad, pasaporte, identificador médico, permiso de conducir o vehículo, fecha de nacimiento, nombre de usuario y secreto, entre otras) con un esquema BIOES de 69 etiquetas, y declara soporte para 36 idiomas y 5 sistemas de escritura (cirílico, latino, georgiano, armenio y griego).
+El modelo resuelve un problema concreto: enmascarar nombres, direcciones, telefonos, correos, identificadores bancarios y secretos en texto multilingue sin enviar los datos a la nube, lo que resulta relevante para aplicaciones de privacidad en dispositivo y flujos de transcripcion local. Cubre 36 idiomas y 5 alfabetos (cirilico, latino, georgiano, armenio y griego), con un esquema de 17 clases de entidad y 69 etiquetas BIOES.
 
-Su relevancia práctica está en el despliegue: el bundle ocupa 148,38 MiB (`MMBertPII.mlmodelc` de 135,30 MiB más el `tokenizer.json` minificado de 13,08 MiB) y está optimizado para el Neural Engine de Apple en macOS 14+ e iOS 17+, con una latencia declarada de 4,86 ms de mediana (p50) para secuencias de 256 tokens en un Apple M4. Esto permite anonimizar texto sensible sin salir del dispositivo.
+El paquete pesa 148,38 MiB (135,30 MiB del `MMBertPII.mlmodelc` mas 13,08 MiB del `tokenizer.json` minificado) y, segun la model card, alcanza una latencia p50 de 4,86 ms con `seq_len = 256` en una Apple M4, con el 98,75 % de las operaciones en la ANE y un 99,78 % de acuerdo en el argmax por token respecto a PyTorch FP32.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo ModernBERT (`ModernBertForTokenClassification`), 22 capas, `hidden_size = 384`, `vocab_size = 256000` |
-| Parametros totales | no disponible (el repo pesa 0,2 GB; el bundle Core ML cuantizado 135,30 MiB) |
-| Parametros activos | no disponible (no es MoE) |
+| Arquitectura | ModernBertForTokenClassification (backbone `jhu-clsp/mmBERT-small`, 22 capas, `hidden_size = 384`) |
+| Parametros totales | no disponible |
+| Parametros activos | no aplica (no es MoE) |
 | Longitud de contexto | 256 tokens (`input_ids` de forma `[1, 256]`) |
-| Tipos de cuantizacion | LUT8 (tablas de búsqueda k-means de 8 bits) en las 90 proyecciones lineales; embeddings normalizados por fila con escalas `Float16` por token |
-| Idiomas soportados | 36 idiomas: ru, en, uk, be, kk, uz, ky, tg, az, hy, ka, el, de, fr, es, it, pl, ro, nl, pt, cs, sk, sl, hr, bg, hu, sv, da, fi, et, lv, lt, mt, tt, ba, tk |
+| Tipos de cuantizacion | LUT8 (tablas de consulta k-means de 8 bits en las 90 proyecciones lineales con mas de 10.000 parametros; embeddings de tokens `[256000, 384]` normalizados por fila y escalados con `Float16 [256000, 1]` sin cuantizar) |
+| Idiomas soportados | 36: ru, en, uk, be, kk, uz, ky, tg, az, hy, ka, el, de, fr, es, it, pl, ro, nl, pt, cs, sk, sl, hr, bg, hu, sv, da, fi, et, lv, lt, mt, tt, ba, tk |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Core ML (`MMBertPII.mlmodelc`), entrada `Int32`, salida `logits` `Float16 [1, 256, 69]` |
+| Formato de pesos | Core ML (`MMBertPII.mlmodelc`), paquete de 135,30 MiB; tokenizer JSON de 13,08 MiB |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un clasificador de tokens basado en `ModernBertForTokenClassification` con backbone `mmBERT-small` (22 capas, dimensión oculta 384 y vocabulario de 256.000 tokens). La cabeza de clasificación emite 69 etiquetas BIOES sobre 17 clases de entidad PII, y la decodificación se realiza con Viterbi restringido a BIOES válidos, con un `o_bias = 1.0` configurado en `config.json`. La entrada son dos tensores `Int32` de forma `[1, 256]`: `input_ids` (con `<bos>=2`, `<eos>=1` y relleno `<pad>=0`) y `attention_mask`. La salida son logits en `Float16` de forma `[1, 256, 69]`.
+El modelo es un clasificador de tokens basado en un transformer encoder de la familia ModernBERT (`ModernBertForTokenClassification`), con 22 capas, dimension oculta de 384 y un vocabulario de 256.000 tokens. La entrada son dos tensores `Int32` de forma `[1, 256]` (`input_ids` con `<bos>=2`, `<eos>=1` y `<pad>=0`, y `attention_mask`), y la salida es un tensor `Float16 [1, 256, 69]` de logits que se decodifica con una Viterbi BIOES restringida (`o_bias = 1.0` en `config.json`). El esquema cubre 17 clases de entidad (`PERSON`, `STREET_ADDRESS`, `HOUSE_APT`, `POSTCODE`, `CITY_REGION`, `ORG_PRIVATE`, `PHONE`, `EMAIL`, `CREDIT_CARD`, `BANK_ACCOUNT`, `GOV_ID`, `PASSPORT`, `MEDICAL_ID`, `DRIVER_VEHICLE_ID`, `DATE_OF_BIRTH`, `USERNAME_HANDLE`, `SECRET`) con 69 etiquetas BIOES.
 
-La conversión a Core ML comprime con LUT8 las 90 proyecciones lineales de más de 10.000 parámetros mediante tablas de búsqueda k-means de 8 bits (`constexpr_lut_to_dense`), y cuantiza los embeddings de tokens `[256000, 384]` normalizando por fila y multiplicando por escalas `Float16 [256000, 1]` sin cuantizar. El post-entrenamiento se hizo con "Clean-Document Focal SFT" (3 épocas, con un 25 % de aumento de datos tipo ASR en minúsculas y sin puntuación) y GRPO a nivel de documento sobre 2.000 documentos. Los datos declarados son exclusivamente de licencia permisiva: 87.800 turnos sintéticos de diálogo ASR con inyección de slots en 36 idiomas generados con `Qwen/Qwen3-30B-A3B-Instruct-2507` (Apache-2.0), más `wolframko/Kordon-Corpus-159K` (CC-BY-4.0), `redmadrobot-rnd/pii_train` (MIT), `gretelai/synthetic_pii_finance_multilingual` (Apache-2.0) y un subconjunto estratificado de 22 idiomas de `ai4privacy/pii-masking-openpii-1.5m` (CC-BY-4.0).
+El post-entrenamiento se realizo con Clean-Document Focal SFT (3 epocas, con un 25 % de aumento de datos tipo ASR en minusculas y sin puntuacion) seguido de GRPO a nivel de documento sobre 2.000 documentos, utilizando exclusivamente datos de licencia permisiva: 87.800 turnos sinteticos de dialogo ASR conversacional con inyeccion de slots en 36 idiomas, generados con `Qwen/Qwen3-30B-A3B-Instruct-2507` (Apache-2.0) y auditados con doble profesor para curacion de spans y decontaminacion de holdout mediante Jaccard de 5-gramas; `wolframko/Kordon-Corpus-159K` (subconjunto `train` de supervision completa, CC-BY-4.0); `redmadrobot-rnd/pii_train` (MIT); `gretelai/synthetic_pii_finance_multilingual` (Apache-2.0); y un subconjunto estratificado de 22 idiomas de `ai4privacy/pii-masking-openpii-1.5m` (CC-BY-4.0). La innovacion tecnica destacable es la compresion `LUT8` mediante `constexpr_lut_to_dense` sobre las 90 proyecciones lineales, combinada con embeddings escalados en `Float16`, que permite ejecutar el 98,75 % de las operaciones en la Apple Neural Engine sin operaciones en GPU.
 
 ## Capacidades
 
-- Detección y clasificación de entidades PII en texto: 17 clases (`PERSON`, `STREET_ADDRESS`, `HOUSE_APT`, `POSTCODE`, `CITY_REGION`, `ORG_PRIVATE`, `PHONE`, `EMAIL`, `CREDIT_CARD`, `BANK_ACCOUNT`, `GOV_ID`, `PASSPORT`, `MEDICAL_ID`, `DRIVER_VEHICLE_ID`, `DATE_OF_BIRTH`, `USERNAME_HANDLE`, `SECRET`).
-- Etiquetado BIOES de 69 etiquetas con decodificación Viterbi restringida, lo que evita secuencias de etiquetas inválidas.
-- Multilingüe: 36 idiomas declarados y 5 sistemas de escritura (cirílico, latino, georgiano, armenio y griego).
-- Robustez a texto sin mayúsculas ni puntuación, por el aumento de datos tipo ASR aplicado en el ajuste.
-- Inferencia en dispositivo sobre Apple Neural Engine (macOS 14+, iOS 17+), con 868 de 879 operaciones (98,75 %) ejecutadas en ANE y 0 operaciones en GPU según el autor.
-- No es un modelo generativo: no hay generación de texto, razonamiento conversacional, tool calling ni modo de pensamiento.
+- Deteccion y clasificacion de entidades PII en 17 clases (personas, direcciones, telefonos, correos, tarjetas, cuentas bancarias, identificadores gubernamentales, pasaportes, identificadores medicos, permisos y vehiculos, fechas de nacimiento, nombres de usuario y secretos).
+- Etiquetado a nivel de token con decodificacion BIOES restringida mediante Viterbi, lo que evita secuencias de etiquetas invalidas.
+- Cobertura multilingue de 36 idiomas y 5 alfabetos (cirilico, latino, georgiano, armenio y griego).
+- Ejecucion en dispositivo en la Apple Neural Engine de macOS 14+ e iOS 17+, sin dependencia de red.
+- Robustez ante texto tipo ASR: minusculas y ausencia de puntuacion, gracias al 25 % de aumento de datos durante el SFT.
+- No es un modelo generativo: no soporta tool calling, function calling, agentes, razonamiento multi-paso ni modos de pensamiento.
 
 ## Casos de uso
 
-- Redacción de PII en dispositivos Apple: integrar el `.mlmodelc` en una app de iOS o macOS para sustituir nombres, direcciones y teléfonos por marcadores antes de enviar texto a un servidor o a un modelo en la nube. La ventana de 256 tokens encaja con mensajes, formularios y turnos individuales de chat.
-- Transcripción de voz y actas de reuniones: el ajuste con aumento de datos ASR (25 % en minúsculas y sin puntuación) permite procesar transcripciones con puntuación deficiente y detectar identificadores antes de almacenarlas o compartirlas.
-- Cumplimiento de RGPD en aplicaciones de atención al cliente: anonimizar campos como `PHONE`, `EMAIL`, `GOV_ID` o `BANK_ACCOUNT` en el propio dispositivo, de modo que los datos personales no salgan del terminal del usuario.
-- Enmascarado de documentos financieros multilingües: el modelo se entrenó con `gretelai/synthetic_pii_finance_multilingual` y cubre `CREDIT_CARD`, `BANK_ACCOUNT` y `SECRET`, lo que lo hace apto para preprocesar extractos o correos con datos de pago antes de un análisis posterior.
-- Preprocesado de corpus para investigación: filtrar identificadores de personas y organizaciones privadas (`PERSON`, `ORG_PRIVATE`) en conjuntos de datos multilingües antes de publicarlos o de entrenar otros modelos.
-- Registro y trazabilidad (logging) segura: aplicar el clasificador a logs de aplicaciones para eliminar `USERNAME_HANDLE`, `EMAIL` y `SECRET` antes de enviarlos a un sistema de observabilidad centralizado.
-- Filtrado de entradas en pipelines de moderación: detectar `SECRET` y credenciales en texto libre introducido por usuarios antes de pasarlo a un sistema posterior.
+- Redaccion de PII en transcripciones de voz en local: el modelo procesa ventanas de 256 tokens sobre transcripciones ASR (minusculas, sin puntuacion) y enmascara nombres, direcciones y organizaciones antes de que el texto salga del dispositivo, aprovechando su entrenamiento especifico con datos ASR.
+- Enmascarado previo al envio de prompts a un LLM en la nube: se ejecuta como paso de preprocesado en macOS o iOS para sustituir entidades sensibles por marcadores antes de construir la peticion al modelo remoto.
+- Cumplimiento de privacidad en aplicaciones de notas y correo: integrado como clasificador Core ML en apps nativas para detectar tarjetas, cuentas bancarias e identificadores gubernamentales en documentos y registros antes de almacenarlos o sincronizarlos.
+- Anonimizacion de conjuntos de datos multilingues en pipelines de investigacion: al cubrir 36 idiomas con licencia Apache-2.0 y datos de entrenamiento permisivos, es adecuado para preprocesar corpus en cirilico, latin, georgiano, armenio y griego sin restricciones de licencia.
+- Filtrado de secretos en registros y telemetria: la clase `SECRET` y `USERNAME_HANDLE` permiten redactar credenciales y handles en logs generados en el dispositivo antes de exportarlos para depuracion.
+- Redaccion en tiempo real en interfaces de chat o formularios: con una latencia p50 de 4,86 ms por ventana de 256 tokens en Apple M4, el modelo puede ejecutarse de forma interactiva mientras el usuario escribe o dicta.
+- Procesado por lotes en servidores Apple Silicon: el paquete Core ML puede ejecutarse en Mac con Neural Engine para anonimizar documentos en lote con un rendimiento de milisegundos por ventana.
 
 ## Benchmarks y rendimiento
 
-El autor no publica una tabla de benchmarks estándar (MMLU, F1 por entidad, etc.). Los únicos datos de rendimiento disponibles son de despliegue y concordancia:
+La model card no publica resultados de benchmarks academicos (MMLU, F1 por entidad, etc.). Los unicos datos de rendimiento disponibles son de ejecucion:
 
 | Metrica | Valor |
 |---|---|
-| Operaciones en Neural Engine (seq_len = 256) | 868 / 879 (98,75 %) |
+| Latencia p50 (`seq_len = 256`, Apple M4 ANE) | 4,86 ms |
+| Operaciones en Apple Neural Engine | 868 / 879 (98,75 %) |
 | Operaciones en GPU | 0 |
-| Latencia mediana (p50) en Apple M4 | 4,86 ms |
-| Concordancia de argmax por token con PyTorch FP32 | 99,78 % en 36 idiomas |
-| Tamano del bundle | 148,38 MiB (135,30 MiB modelo + 13,08 MiB tokenizer) |
+| Acuerdo de argmax por token frente a PyTorch FP32 | 99,78 % en 36 idiomas |
+| Tamano del paquete | 148,38 MiB (135,30 MiB modelo + 13,08 MiB tokenizer) |
 
-No se han publicado resultados de benchmarks de precisión por entidad (F1, recall) en la información disponible.
+No se han publicado resultados de benchmarks de calidad de etiquetado (F1, precision, recall por clase) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Diseñado específicamente para Apple Neural Engine: macOS 14+ e iOS 17+.
-- VRAM/unified memory: el bundle ocupa 148,38 MiB en disco; el peso del modelo cuantizado es de 135,30 MiB, muy por debajo de lo que requiere un modelo en FP16.
-- GPU recomendadas: no aplica; el autor declara 0 operaciones en GPU y 98,75 % en ANE. Funciona en chips Apple con Neural Engine (serie M y A), con el Apple M4 como referencia medida (p50 de 4,86 ms).
-- Cabe en cualquier dispositivo Apple moderno con Neural Engine; no hay datos de despliegue en GPU NVIDIA ni en CPU x86.
-- Opciones de despliegue: exclusivamente Core ML (`coremltools`, runtime de Core ML en iOS/macOS). No se distribuyen pesos en safetensors, GGUF ni formatos para vLLM, llama.cpp, Ollama o TGI.
-- Latencia y throughput: 4,86 ms de mediana para 256 tokens en Apple M4; no se publica throughput agregado ni latencia en otros chips.
+- VRAM/espacio en disco: el paquete ocupa 148,38 MiB en disco; en ejecucion, el modelo cabe holgadamente en la memoria unificada de cualquier Mac o dispositivo iOS compatible.
+- GPU/acceleradores recomendados: Apple Neural Engine de Apple M4 (datos de rendimiento publicados); requiere macOS 14+ o iOS 17+.
+- Compatibilidad con consumer GPU: no aplica a GPU NVIDIA o AMD; el formato Core ML esta orientado a Apple Silicon y a la Neural Engine. No hay version GGUF ni safetensors publicada en este repositorio.
+- Opciones de despliegue: Core ML (`coremltools`/Core ML runtime) en macOS e iOS; el modelo se distribuye como `MMBertPII.mlmodelc` junto con `tokenizer.json`. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: p50 de 4,86 ms por ventana de 256 tokens en Apple M4 con el 98,75 % de operaciones en ANE; no se publica throughput agregado.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
-|---|---|---|---|---|---|
-| `smkrv/letopis-pii-mmbert-small-int8-coreml` | no disponible (bundle 135,30 MiB) | 256 tokens | Core ML (LUT8) | Apache-2.0 | 17 clases PII, 36 idiomas, optimizado para ANE |
-| `Horizon-Labs/pii-redactor-small` | no disponible | no disponible | no disponible | Apache-2.0 | Modelo base de PII del que deriva este ajuste |
-| `jhu-clsp/mmBERT-small` | no disponible | no disponible | no disponible | MIT | Backbone ModernBERT multilingüe de 22 capas y `hidden_size` 384 |
+| Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
+|---|---|---|---|---|---|---|
+| `smkrv/letopis-pii-mmbert-small-int8-coreml` | no disponible (backbone 22 capas, hidden 384) | 256 tokens | 36 | Apache-2.0 | Core ML (LUT8) | Optimizado para ANE, 4,86 ms p50 en M4 |
+| `Horizon-Labs/pii-redactor-small` | no disponible | no disponible | no disponible | Apache-2.0 | no disponible | Modelo base PII del que deriva este fine-tune |
+| `jhu-clsp/mmBERT-small` | no disponible | no disponible | multilingue | MIT | no disponible | Backbone encoder multilingue; no es un modelo PII por si mismo |
 
-No se dispone de datos de rendimiento comparativo (F1 por entidad) entre estos modelos en la información proporcionada.
+No se dispone de datos de benchmarks comparativos entre estos modelos en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Ventana de contexto fija de 256 tokens: los documentos más largos deben trocearse, con el riesgo de perder entidades que crucen la frontera entre fragmentos.
-- Es un clasificador de tokens, no un modelo generativo: no admite instrucciones en lenguaje natural ni razonamiento; solo etiqueta tokens.
-- Exclusivo de Core ML y Apple Neural Engine: no es directamente utilizable en Linux, Windows ni GPU NVIDIA sin reconvertir los pesos, y el autor no publica los pesos originales en safetensors.
-- Riesgo de falsos positivos y negativos inherente a la detección de PII, especialmente en `SECRET`, `USERNAME_HANDLE` y direcciones parciales; el autor no publica métricas de precisión o recall por entidad.
-- Parte de los datos de entrenamiento son sintéticos (87.800 turnos generados con `Qwen/Qwen3-30B-A3B-Instruct-2507`), lo que puede introducir sesgos de distribución respecto a texto real.
-- El modelo se entrenó con datos de licencias permisivas, pero la atribución de `Kordon-Corpus-159K` y `pii-masking-openpii-1.5m` es CC-BY-4.0, por lo que conviene conservar los avisos de atribución en despliegues derivados.
-- No se han publicado evaluaciones independientes; los datos de rendimiento proceden únicamente del autor.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin validación externa conocida.
+- Ventana de contexto fija de 256 tokens: los documentos mas largos deben trocearse en ventanas, con el riesgo de perder entidades que crucen el limite entre fragmentos.
+- No se publican metricas de calidad (F1, precision, recall) por clase ni por idioma, por lo que el rendimiento real de redaccion en produccion no esta cuantificado en la informacion disponible.
+- Riesgo de falsos positivos y falsos negativos inherente a un clasificador de tokens; la decodificacion Viterbi con `o_bias = 1.0` favorece la clase `O`, lo que puede reducir detecciones en casos ambiguos.
+- El modelo esta empaquetado exclusivamente para Core ML y Apple Neural Engine (macOS 14+, iOS 17+); no es desplegable directamente en entornos Linux, Windows o con servidores de inferencia habituales (vLLM, TGI).
+- Parte de los datos de entrenamiento son sinteticos (87.800 turnos generados con Qwen3-30B-A3B-Instruct-2507), lo que puede introducir sesgos de distribucion respecto a texto real.
+- Aunque la licencia es Apache-2.0, el uso requiere mantener las atribuciones del `NOTICE` (mmBERT-small MIT, pii-redactor-small Apache-2.0, Kordon-Corpus-159K CC-BY-4.0 y pii-masking-openpii-1.5m CC-BY-4.0).
+- No soporta generacion de texto, razonamiento, tool calling ni agentes; su unico proposito es el etiquetado de tokens PII.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml
+- Hugging Face: https://huggingface.co/smkrv/letopis-pii-mmbert-small-int8-coreml
+- Modelo base PII: https://huggingface.co/Horizon-Labs/pii-redactor-small
 - Backbone: https://huggingface.co/jhu-clsp/mmBERT-small
-- Ajuste base de PII: https://huggingface.co/Horizon-Labs/pii-redactor-small
-- Dataset `Kordon-Corpus-159K`: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
-- Dataset `pii-masking-openpii-1.5m`: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
+- Dataset Kordon-Corpus-159K: https://huggingface.co/datasets/wolframko/Kordon-Corpus-159K
+- Dataset pii-masking-openpii-1.5m: https://huggingface.co/datasets/ai4privacy/pii-masking-openpii-1.5m
+- Aplicacion Letopis: https://letopisapp.com/
+- App Store: https://apps.apple.com/app/id6777051316
+- Idiomas y cobertura PII: https://letopisapp.com/languages/
+- Transcripciones locales para flujos con LLM: https://letopisapp.com/private-llm-transcripts/

@@ -2,101 +2,101 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview-BVT22-2.55bpw-TP2-FLARE es un paquete de despliegue preconstruido para el motor Flare, derivado del modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview. Se trata de un transformer MoE de 422.000 millones de parametros totales con 24.000 millones activos por token, que conserva la vision completa de Pixtral y la decodificacion especulativa MTP-5. El autor, eidonix, lo publica bajo licencia Apache 2.0 con un repositorio de 181 GB.
+NemoChonk-Flash-422B-A24B-Preview es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por Mistral AI, con 422.000 millones de parametros totales y 24.000 millones activos por token. Esta ficha corresponde a una cuantizacion de investigacion publicada por el usuario eidonix, que reduce el modelo base a 2,55 bits por peso (bpw) mediante una codificacion propietaria denominada Blackwell-Vernier-Trellis (BVT v2.7) combinada con una espina dorsal MXFP8 en las capas no-MoE.
 
-La contribucion principal es la compresion de las 36 capas MoE enrutadas del backbone (18.432 expertos, 405.900 millones de pesos) a 2,55 bits por peso mediante BVT v2.2, lo que reduce el tamano un 40 % respecto a MXFP4 manteniendo en BF16 sin perdida las capas densas, GDP, atencion, embeddings y lm_head. El empaquetado esta orientado a dos NVIDIA RTX PRO 6000 Blackwell (gb202, 96 GiB por GPU) con tensor parallelism TP2 y DCP2, y permite una cache KV util de 15,6 GiB (1.695.744 tokens) con MTP-5 activado.
+La relevancia de esta variante radica en que permite ejecutar un modelo de 422B en dos GPU de consumo profesional (2x RTX PRO 6000 Blackwell de 96 GB) o en un cluster de dos DGX Spark, con un peso en disco de 155 GiB y una fidelidad declarada frente al modelo nativo MXFP4 de 0,0245 KL y 95,70 % de coincidencia Top-1. Incluye vision (Pixtral con OCR), decodificacion especulativa MTP-5 y soporte de `reasoning_effort`.
 
-Su relevancia ahora radica en que demuestra que un MoE de 422B puede ejecutarse en hardware de escritorio profesional Blackwell con cuantizacion agresiva pero verificada numericamente: el autor reporta una divergencia KLD en vivo de 0,024755 nats sobre 512 posiciones y 8 dominios, con velocidades de decodificacion de 76,88 a 85,57 tok/s en C=1 y 169,87 tok/s en C=4.
+Se trata de una research preview orientada a evaluacion comunitaria, no a produccion, y depende de un runtime especifico (Flare CLI 0.7.7+) y de hardware Blackwell (sm_120 o sm_121).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE con vision Pixtral y decodificacion especulativa MTP-5 |
+| Arquitectura | Transformer Mixture-of-Experts (MoE) con vision Pixtral y MTP (multi-token prediction) |
 | Parametros totales | 422B |
-| Parametros activos | 24B |
-| Longitud de contexto | No disponible de forma explicita; la cache KV util reportada es de 1.695.744 tokens en 2x RTX PRO 6000 |
-| Tipos de cuantizacion | BVT v2.2 a 2,55 bpw (convex Tied Frac255: 2,25 / 2,50 / 2,75 / 3,00 bpw); BF16 sin perdida en densas, GDP, atencion, embeddings y lm_head; NVFP4 en draft head; MXFP4 nativo en mtp_layers.0 |
+| Parametros activos | 24B (A24B) |
+| Longitud de contexto | No disponible en la model card; el pool KV medido alcanza 2,67M tokens en 2x RTX PRO 6000 y 5,03M en 2x DGX Spark |
+| Tipos de cuantizacion | 2,55 bpw BVT v2.7 en shards MoE enrutados; MXFP8 en espina no-MoE (40 GDP + 36 shared + 4 dense FFNs); BF12 en lm_head; NVFP4 en draft_head |
 | Idiomas soportados | No disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | Pesos del motor Flare (repositorio de 181 GB, 72 shards); no se indica GGUF ni safetensors estandar |
+| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
+| Formato de pesos | No especificado explicitamente; 115 archivos, 155 GiB en disco, 523,7 GB de tamano de repo |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer de mezcla de expertos con 422B parametros totales y 24B activos, con 36 capas MoE enrutadas en el backbone que suman 18.432 expertos y 405,9B pesos. Incluye vision completa Pixtral y una cabeza de decodificacion especulativa MTP-5 (multi-token prediction con 5 tokens), ademas de un flag --include-no-mtp para desactivarla. Las capas densas, GDP, atencion, embeddings y lm_head se mantienen en BF16 sin perdida; la draft head usa NVFP4 y mtp_layers.0 emplea MXFP4 nativo.
+El modelo base es un transformer MoE de 422B parametros totales con 24B activos por token. La variante de eidonix no reentrena el modelo: aplica una recodificacion de pesos en dos niveles. Los shards MoE enrutados (72/72) se comprimen a 2,55 bpw con BVT v2.7, una codificacion mixta que emplea kernels nativos QMMA de Blackwell (e4m3 x e2m1) con fusion de W1 + clamped_relu2 + H128 + MXFP8 y PDL para sm_120/sm_121. La espina no-MoE (40 capas GDP, 36 shared y 4 dense FFNs) se cuantiza a MXFP8, mientras que el lm_head se mantiene en BF12 bit-exacto y el draft_head en NVFP4 sin perdida declarada.
 
-La innovacion tecnica del paquete es BVT v2.2, que comprime las 36 capas MoE a 2,55 bpw (realized_file_bpw = 2,549998, un 40,0 % menos que MXFP4) con H128=True, cuantizacion convexa Tied Frac255 sobre el conjunto {2,25, 2,50, 2,75, 3,00} bpw y kernels persistentes fusionados de una sola lanzada en Phase-2 para sm_120a. El autor no proporciona datos sobre tokens de entrenamiento, composicion del dataset ni si hubo RLHF o DPO en el modelo base.
+La innovacion tecnica principal es la combinacion de cuantizacion extrema con decodificacion especulativa MTP-5 (multi-token prediction con 5 tokens de borrador), que acelera la decodificacion entre un 18 % y un 36 % en gb202 y entre un 17 % y un 25 % en gb10 respecto a la version BVT v2.6. El modelo conserva la torre de vision Pixtral con sharding TP2 y soporta el parametro `reasoning_effort`. No se proporcionan datos sobre el dataset de entrenamiento, numero de tokens, composicion ni si hubo RLHF o DPO en la informacion disponible.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento en dominios diversos (matematicas, legal, codigo, prosa, chat, grounding, herramientas y datos estructurados, segun los 8 dominios evaluados en la cualificacion en vivo).
-- Capacidad de vision completa heredada de Pixtral.
-- Decodificacion especulativa MTP-5 con 5 tokens de borrador para acelerar la generacion.
-- Soporte de contexto largo: la cache KV util alcanza 1.695.744 tokens en la configuracion de referencia.
-- Rendimiento en tool calling y dominios de herramientas inferido de la evaluacion KLD del dominio tools (0,0134 nats), aunque no se documenta explicitamente el soporte de function calling.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento extendido: no disponible.
+- Generacion de texto y razonamiento, con soporte del parametro `reasoning_effort` para ajustar el esfuerzo de razonamiento.
+- Comprension de imagenes y OCR mediante la torre de vision Pixtral con sharding TP2 (pipeline image-text-to-text).
+- Decodificacion especulativa MTP-5 (multi-token prediction) para acelerar la generacion, con modo MTP-0 alternativo.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Modo de razonamiento configurable via `reasoning_effort`.
 
 ## Casos de uso
 
-- Despliegue de inferencia de alta capacidad en estaciones de trabajo Blackwell: el paquete esta optimizado para 2x RTX PRO 6000 con TP2 y DCP2, permitiendo servir un MoE de 422B en hardware de escritorio profesional con 86,58 GiB cargados por GPU.
-- Procesamiento de documentos largos con vision: la combinacion de Pixtral y una cache KV de 1,69 millones de tokens permite analizar documentos extensos, informes o imagenes con contexto muy amplio en una sola pasada.
-- Generacion de codigo asistida con baja latencia: con 76,88 tok/s en C=1 y 169,87 tok/s en C=4, es adecuado para asistentes de codigo interactivos que requieren respuestas rapidas y razonamiento en dominios tecnicos.
-- Atencion al cliente automatizada multi-turno: el contexto largo y el rendimiento en el dominio chat (0,0459 nats de KLD) permiten mantener conversaciones extensas con historial completo.
-- Analisis legal y de datos estructurados: los dominios legal (0,0121 nats) y structured (0,0108 nats) muestran baja divergencia, lo que lo hace apto para extraccion y clasificacion de informacion en entornos regulados.
-- Investigacion sobre cuantizacion extrema: el paquete sirve como referencia reproducible para estudiar el impacto de BVT v2.2 a 2,55 bpw frente a MXFP4, con metricas de integridad verificables (o1_state_diffs = 0, reload <= 1e-6).
-- Servicio de inferencia por lotes con concurrencia: en C=4 alcanza 230,8 tok/s sumados, util para pipelines de generacion masiva con multiples peticiones simultaneas.
+- Evaluacion de cuantizacion extrema en investigacion: el modelo sirve para medir la perdida de fidelidad de BVT v2.7 a 2,55 bpw frente al modelo nativo MXFP4, con metricas publicadas de 0,0245 KL y 95,70 % Top-1 en gb202, lo que permite validar tecnicas de compresion antes de aplicarlas a modelos de produccion.
+- OCR y extraccion de documentos: la torre Pixtral con sharding TP2 procesa imagenes con OCR en 0,22 s en gb202 y 1,17 s en gb10, adecuado para pipelines de digitalizacion de documentos en entornos con dos GPU Blackwell.
+- Inferencia de alta concurrencia en servidor: con 2,67M tokens de pool KV en gb202 y hasta 395,5 tok/s de decodificacion a concurrencia 16, el modelo puede atender sesiones multi-turno largas en un unico par de GPU de 96 GB.
+- Despliegue en cluster de bajo consumo: en 2x DGX Spark (121 GiB de memoria unificada por nodo) el modelo ofrece hasta 5,03M tokens de KV en vivo y 118,4 tok/s a concurrencia 16, lo que permite servir un 422B en hardware de escritorio conectado por 200GbE.
+- Generacion de codigo interactiva: con 134,3 tok/s en modo coding C=1 en gb202 y decodificacion especulativa MTP-5, es viable para asistentes de codigo en tiempo real sobre hardware local.
+- Investigacion de decodificacion especulativa: el modelo incluye tanto MTP-5 como MTP-0, lo que permite comparar ganancias de throughput (+18 % a +36 %) y el coste en tokens KV adicionales en un entorno reproducible.
+- Prefill de contextos largos: con 6.472 tok/s a 2K y 6.212 tok/s a 32K en gb202, es adecuado para tareas de analisis de documentos extensos donde el coste de prefill domina la latencia.
 
 ## Benchmarks y rendimiento
 
-| Metrica | Resultado medido (2x RTX PRO 6000 SECURE, PCIe no P2P) |
-|---|---|
-| EidoCat v2.2.0 ctrl32 Live KLD (512 posiciones, 8 dominios) | 0,024755 nats (90,63 % top-1) |
-| KLD por dominio: math | 0,0031 nats |
-| KLD por dominio: structured | 0,0108 nats |
-| KLD por dominio: legal | 0,0121 nats |
-| KLD por dominio: tools | 0,0134 nats |
-| KLD por dominio: grounding | 0,0244 nats |
-| KLD por dominio: code | 0,0415 nats |
-| KLD por dominio: chat | 0,0459 nats |
-| KLD por dominio: prose | 0,0469 nats |
-| Cold Prefill 8K (0 cached) | 6.015,6 tok/s |
-| Cold Prefill 32K (0 cached) | 6.260,8 tok/s |
-| Decode 2K -> 128 (C=1, MTP-5) | 76,88 tok/s |
-| Decode 32K -> 128 (C=1, MTP-5) | 85,57 tok/s |
-| Decode 2K -> 128 (C=4, MTP-5) | 169,87 tok/s common-span (57,70 tok/s/req, 230,8 tok/s suma) |
-| Integridad Stage-2 (36L / 72 shards) | o1_state_diffs = 0, reload <= 1e-6, layer sse = 0,00348..0,03090 |
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card reporta metricas internas de fidelidad y rendimiento de inferencia:
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| Metrica | gb202 (2x RTX PRO 6000) | gb10 (2x DGX Spark) |
+|---|---|---|
+| Fidelidad KL vs. MXFP4 nativo (EidoCat ctrl32) | 0,0245 | 0,0293 |
+| Coincidencia Top-1 | 95,70 % | 96,09 % |
+| OCR Pixtral (latencia) | 0,22 s | 1,17 s |
+| Prefill 2K (MTP-5) | 6.472 tok/s | no disponible |
+| Prefill 8K / 32K (MTP-5) | 6.301 / 6.212 tok/s | 2.116 / 2.099 tok/s |
+| Decode C=1 estandar (MTP-5) | 125,8 tok/s | 25,6 tok/s |
+| Decode C=1 coding (MTP-5) | 134,3 tok/s | 27,6 tok/s |
+| Decode C=16 (MTP-5) | 395,5 tok/s | 118,4 tok/s |
+| Pool KV en vivo (MTP-5) | 2.669.056 tokens | 5.029.888 tokens |
 
 ## Requisitos de hardware
 
-- VRAM estimada: 86,58 GiB cargados por GPU en la configuracion de referencia (2x RTX PRO 6000 con TP2 + DCP2), mas 7,78 GiB de cache KV por GPU, para un total de 15,6 GiB de cache KV util.
-- GPU recomendadas: 2x NVIDIA RTX PRO 6000 Blackwell (gb202, 96 GiB VRAM/GPU), que es el objetivo declarado del paquete.
-- No cabe en GPU de consumo convencional: el repositorio ocupa 181 GB y el modelo cargado supera los 86 GiB por GPU en TP2; no es viable en RTX 4090 (24 GiB) ni en configuraciones de una sola GPU de consumo.
-- Opciones de despliegue: motor Flare con el comando flare run eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT22-2.55bpw-TP2-FLARE --revision gb202; requiere kernels sm_120a de Blackwell. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: prefill en frio de 6.015,6 tok/s (8K) y 6.260,8 tok/s (32K); decodificacion de 76,88 tok/s (2K, C=1), 85,57 tok/s (32K, C=1) y 169,87 tok/s en C=4. Las mediciones se tomaron en un host PCIe no P2P, por lo que en PCIe P2P nativo el rendimiento seria superior segun el autor.
+- VRAM estimada: 82,37 GiB por rango en estatico y 82,48 GiB por GPU cargado en gb202; 82,32 GiB por rango estatico y 84,76 GiB por GPU cargado con MTP-5 en gb10.
+- GPU recomendadas: 2x NVIDIA RTX PRO 6000 Blackwell de 96 GB (sm_120, Server o Max-Q) con P2P PCIe nativo, o 2x NVIDIA DGX Spark (GB10, sm_121, 121 GiB de LPDDR5X unificada por nodo) con ConnectX-7 RoCEv2 de 200GbE.
+- No cabe en GPU de consumo convencional (RTX 4090, 24 GB): requiere al menos dos aceleradores de 96 GB o un cluster de dos nodos DGX Spark.
+- Almacenamiento: aproximadamente 160 GiB en SSD NVMe local (155 GiB en disco, 115 archivos).
+- Software: driver NVIDIA 595+ (CUDA 13.2) y runtime Flare CLI 0.7.7+ (el runtime no es vLLM, llama.cpp ni Ollama).
+- Opciones de despliegue: Flare CLI con `--revision gb202 --deployment gb202-tp2` o `--revision gb10 --deployment gb10-tp2-cluster`, con tensor parallel 2 y DCP2.
+- Throughput estimado: 125,8 a 395,5 tok/s de decodificacion en gb202 segun concurrencia; 25,6 a 118,4 tok/s en gb10; prefill de 6.212 a 6.472 tok/s en gb202.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Licencia | Hardware minimo | Disponibilidad |
 |---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview-BVT22-2.55bpw-TP2-FLARE (este) | 422B totales / 24B activos | No disponible (cache KV de 1.695.744 tokens) | Apache 2.0 | Hugging Face (181 GB, revision gb202) | Cuantizacion BVT v2.2 a 2,55 bpw, MTP-5, vision Pixtral, orientado a Blackwell gb202 |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 422B totales / 24B activos | No disponible | No disponible en la informacion | Hugging Face | Modelo base sin compresion BVT; referencia de comparacion |
-| Otros MoE de ~400B (no especificados) | No disponible | No disponible | No disponible | No disponible | No se dispone de datos comparativos en la informacion proporcionada |
+| NemoChonk-Flash-422B-A24B-Preview BVT22 2.55bpw (esta variante) | 422B totales / 24B activos | No disponible (pool KV de 2,67M a 5,03M tokens) | mistral-5-ecosystem-open-weight-license | 2x RTX PRO 6000 96 GB o 2x DGX Spark | Hugging Face, runtime Flare |
+| mistralai/NemoChonk-Flash-422B-A24B-Preview (modelo base) | 422B totales / 24B activos | No disponible | mistral-5-ecosystem-open-weight-license | No disponible en la informacion | Hugging Face |
+| Otras variantes BVT del mismo autor (v2.6) | 422B totales / 24B activos | No disponible | mistral-5-ecosystem-open-weight-license | 2x RTX PRO 6000 o 2x DGX Spark | Hugging Face |
+
+No se dispone de datos de modelos comparables de otros autores en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El paquete esta atado a hardware Blackwell gb202 con kernels sm_120a; no funcionara en GPUs anteriores ni en configuraciones sin el soporte de Flare.
-- Requiere 2x RTX PRO 6000 (96 GiB cada una); no es desplegable en GPUs de consumo ni en una sola GPU de 80 GiB sin ajustes no documentados.
-- La cuantizacion a 2,55 bpw introduce divergencia numerica frente al modelo BF16: aunque el KLD medido es bajo (0,024755 nats), los dominios code, chat y prose presentan valores mas altos (0,0415-0,0469 nats), lo que puede afectar a tareas de generacion creativa o codigo complejo.
-- No se documentan sesgos conocidos, idiomas soportados ni datos de entrenamiento del modelo base.
-- La licencia Apache 2.0 permite uso comercial, pero el modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview debe verificarse por separado, ya que su licencia no se indica en la informacion disponible.
-- Riesgo de alucinacion no cuantificado; no hay benchmarks estandar publicados.
-- El rendimiento reportado se midio en un host PCIe no P2P; los valores en produccion pueden variar segun la topologia.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay validacion comunitaria independiente.
+- Es una research preview para evaluacion comunitaria, no un modelo validado para produccion.
+- La cuantizacion a 2,55 bpw introduce perdida de fidelidad medible (KL de 0,0245 a 0,0293 y Top-1 del 95,70 % al 96,09 % frente al MXFP4 nativo); no es equivalente al modelo sin cuantizar.
+- Depende de hardware Blackwell (sm_120 o sm_121) y de kernels especificos; no funciona en GPU Ampere, Ada ni Hopper sin adaptacion.
+- Requiere el runtime Flare CLI 0.7.7+ y no es compatible con ecosistemas estandar como vLLM, llama.cpp, Ollama o TGI segun la informacion disponible.
+- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other"; deben revisarse sus terminos antes de cualquier uso comercial.
+- No se proporcionan datos sobre sesgos, idiomas soportados, riesgo de alucinacion ni evaluaciones de seguridad.
+- El modelo ocupa 155 GiB en disco y exige aproximadamente 160 GiB de NVMe local, lo que limita su despliegue a infraestructura dedicada.
+- Las metricas de rendimiento se midieron con un limite de potencia de 300 W Max-Q en gb202; el rendimiento real dependera de la configuracion termica y de la interconexion.
+- El pool KV de 2,67M a 5,03M tokens es una medicion de memoria disponible, no la longitud de contexto nominal del modelo, que no se especifica.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/eidonix/NemoChonk-Flash-422B-A24B-Preview-BVT22-2.55bpw-TP2-FLARE
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
+- Licencia: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview/blob/main/LICENSE.md

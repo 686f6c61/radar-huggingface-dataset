@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "Haitsam/tokopedia-review-sentiment-models",
+  "slug": "haitsam-tokopedia-review-sentiment-models",
+  "author": "Haitsam",
+  "url": "https://huggingface.co/Haitsam/tokopedia-review-sentiment-models",
+  "created_at": "2026-12-23T15:59:49.000Z",
+  "updated_at": "2026-12-23T16:00:22.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "id"
+  ],
+  "tags": [
+    "joblib",
+    "safetensors",
+    "sentiment-analysis",
+    "indobert",
+    "tokopedia",
+    "indonesian",
+    "id",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 1011821736,
+  "storage_human": "1.0 GB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

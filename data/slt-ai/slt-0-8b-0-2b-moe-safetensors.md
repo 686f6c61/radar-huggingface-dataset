@@ -2,90 +2,91 @@
 
 ## Resumen
 
-SLT-0.8B-0.2B-MoE (Round 4, v4) es un checkpoint experimental en formato Safetensors de un modelo de lenguaje bilingüe (ruso/inglés) con arquitectura Mixture-of-Experts, desarrollado por SLT-AI. Cuenta con 802,6 millones de parámetros totales y aproximadamente 0,2 mil millones activos por token, lo que lo sitúa en la categoría de modelos pequeños con activación dispersa. Deriva de un MoE podado basado en Phi-3.5-MoE-0.8B-A0.2B y ha pasado por cuatro rondas de ajuste completo (full fine-tuning, sin LoRA/PEFT).
+SLT-0.8B-0.2B-MOE (también referido como SLT-0.8B-A0.2B-MOE) es un checkpoint experimental de tipo Mixture-of-Experts (MoE) desarrollado por SLT-AI, derivado de la familia Phi-3.5-MoE y distribuido en formato Safetensors para la librería Transformers. Cuenta con 802,6 millones de parámetros totales y aproximadamente 0,2 mil millones activos por token, con una arquitectura `PhimoeForCausalLM` bilingüe en ruso e inglés.
 
-El modelo emplea el tokenizador de Phi-3.5 de 32k tokens y un formato de chat tipo Phi-3.5 con terminador de turno `<|end|>` (id 32007) y `eos_token_id` 32000. Su relevancia actual es limitada: se trata de un checkpoint de investigación publicado explícitamente como no apto para producción, cuyo interés radica en documentar el proceso de entrenamiento y servir de base para experimentación, evaluación o conversión a otros formatos.
+El modelo se publica como una etapa intermedia de investigación: tras una fase de continued pre-training (CPT) de unos 126 millones de tokens y un full fine-tuning (FFT) de 4000 pasos sobre unos 175 000 registros empaquetados en bloques de 1536 tokens, el autor reconoce que el checkpoint aún no comprende de forma fiable la semántica de las preguntas y falla en hechos, aritmética, lógica y código Python. Es relevante ahora como ejemplo de entrenamiento MoE de escala reducida con datos bilingües RU/EN y como referencia para desarrolladores que quieran evaluar el estado de un modelo pequeño antes de su siguiente ronda de ajuste.
 
-El autor advierte que, en pruebas manuales, el modelo solo responde de forma coherente a saludos cortos; falla en aritmética, preguntas factuales, razonamiento, seguimiento de instrucciones y autoidentificación. En ruso tiende a colapsar en plantillas de saludo y en inglés produce fragmentos de frase.
+La licencia es MIT y el autor indica explícitamente que no es apto para producción. Existe una versión GGUF cuantizada publicada en un repositorio hermano del mismo autor.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) derivada de Phi-3.5-MoE-0.8B-A0.2B (podada); transformer con capas MoE, `custom_code` en transformers |
-| Parametros totales | 802.577.728 (~802,6M) |
-| Parametros activos | ~0,2B por token |
-| Longitud de contexto | 1024 tokens en entrenamiento (contextos mayores no probados); tokenizador de 32k |
-| Tipos de cuantizacion | No disponible en este repo (safetensors en precisión completa); el autor remite a la variante GGUF para cuantizaciones listas para usar |
-| Idiomas soportados | Inglés (en) y ruso (ru) |
+| Arquitectura | Transformer Mixture-of-Experts (`PhimoeForCausalLM`, derivada de Phi-3.5-MoE) |
+| Parametros totales | 802.577.728 (802,6 M) |
+| Parametros activos | Aproximadamente 0,2 B por token |
+| Longitud de contexto | 1536 tokens (longitud máxima usada en el FFT; no se han probado contextos más largos) |
+| Tipos de cuantizacion | No disponible en este repositorio Safetensors; el autor remite a la variante GGUF (SLT-AI/SLT-0.8B-0.2B-MOE-GGUF) |
+| Idiomas soportados | Ruso (ru) e inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | Safetensors (checkpoint de precisión completa) + config.json + tokenizer; existe variante GGUF separada |
+| Formato de pesos | Safetensors (Transformers); existe versión GGUF en repositorio separado |
+| Tokenizador | Phi-3.5 de 32k tokens; token de fin de turno `<|end|>` con id 32007 y `eos_token_id` 32000 |
+| Peso del repositorio | 3,2 GB |
+| Libreria | transformers |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura Mixture-of-Experts podada, descendiente de Phi-3.5-MoE-0.8B-A0.2B. La cadena de desarrollo pasa por Round 1 (v1), Round 3 y Round 4 (v4), siendo cada etapa un ajuste completo de todos los parámetros, sin técnicas de adaptación como LoRA o PEFT. El checkpoint usa configuración con `rope_parameters` (LongRoPE), con campos `short_mscale`/`long_mscale` que el pipeline de entrenamiento inserta si faltan en el `config.json` en FP16.
+El modelo emplea una arquitectura Mixture-of-Experts de tipo Phi-3.5-MoE implementada como `PhimoeForCausalLM`, con 802,6 M de parámetros totales y aproximadamente 0,2 B activos por token. El entrenamiento se realizó sin LoRA ni PEFT, mediante full fine-tuning completo sobre un modelo base GGUF del propio autor (`SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF`).
 
-El entrenamiento de la ronda 4 se realizó durante 2 épocas y 1130 pasos, con tasa de aprendizaje 1,5e-5 y schedule coseno, batch efectivo de 32 (4 × 8 de acumulación de gradiente) y longitud máxima de secuencia de 1024 tokens (los ejemplos más largos se descartaron, no se truncaron). La pérdida se calculó solo sobre los turnos del asistente (tokens de prompt enmascarados). Los datos combinan un conjunto propio de diálogos RU/EN limpiado, una porción de `HelioAI/Claude-Fable-5-5500x` y `Jackrong/Claude-opus-4.7-TraceInversion-5000x`; de los conjuntos externos solo se usaron las respuestas finales, descartando las trazas de razonamiento. Se registró `train_loss` de 4,3410 y `val_loss` de 4,1182 (no comparable con v1 porque el conjunto de validación cambió e incluye datos externos). El prompt de sistema usado en entrenamiento fue "You are a helpful bilingual assistant.".
+El proceso constó de dos fases. La primera, continued pre-training (CPT), utilizó aproximadamente 126 millones de tokens en total, con checkpoints denominados `slt_08b_a02b_cpt_a100_max/best`. La segunda, FFT, procesó unos 175 000 registros empaquetados en bloques de 1536 tokens que mezclan ruso e inglés, código y razonamiento, durante 4000 pasos con batch efectivo de 20 (4 × 5 de acumulación de gradiente), tasa de aprendizaje 2,5e-5 con schedule coseno y una loss de entrenamiento de aproximadamente 3,2 que se estancó en meseta. El autor señala que el entrenamiento puede añadir claves `short_mscale` y `long_mscale` en `rope_parameters` (LongRoPE), lo que provoca advertencias en algunas versiones de `transformers`.
 
 ## Capacidades
 
-- Generación de texto conversacional en inglés y ruso, limitada en la práctica a saludos y respuestas muy cortas.
-- Formato de chat tipo Phi-3.5 con tokens especiales `<|system|>`, `<|user|>`, `<|assistant|>` y terminador `<|end|>` (id 32007).
-- No se ha observado capacidad fiable de razonamiento, aritmética, conocimiento factual ni seguimiento de instrucciones.
-- No hay soporte documentado de tool calling, function calling ni uso como agente.
-- No hay capacidades multimodales (visión, audio) ni modo de razonamiento extendido documentado.
-- Capacidad multilingüe limitada a RU/EN; el tokenizador de Phi-3.5 fragmenta el cirílico en muchos tokens pequeños, lo que encarece el ruso en contexto y dificulta el aprendizaje.
+- Generación de texto bilingüe ruso-inglés: el modelo alterna de idioma según el prompt recibido, según las pruebas manuales del autor.
+- Formato Markdown: produce encabezados, listas y negrita de forma consistente en las pruebas realizadas.
+- Generación rápida: aproximadamente 109 tokens por segundo en una GPU NVIDIA L4 según las mediciones del autor.
+- Soporte de conversación multi-turno mediante etiquetas de rol del tokenizador Phi-3.5 (`<|system|>`, `<|user|>`, `<|assistant|>`) y token de cierre `<|end|>`.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
+- El propio autor advierte que el modelo todavía no capta de forma fiable el significado de las preguntas y falla en hechos, aritmética, lógica, código Python y cumplimiento estricto de instrucciones de formato.
 
 ## Casos de uso
 
-- Experimentación en investigación sobre MoE pequeños: el checkpoint sirve como punto de partida para estudiar dinámicas de enrutamiento y activación dispersa con ~0,2B parámetros activos, dado que el autor lo publica como material de investigación.
-- Fine-tuning posterior en `transformers`: al incluir pesos safetensors, config y tokenizador, es adecuado como base para ajustes adicionales en tareas concretas RU/EN, siempre partiendo de la advertencia de que el modelo base es débil.
-- Evaluación comparativa de checkpoints: útil para medir el efecto de las rondas de full fine-tuning (v1 → v3 → v4) con métricas propias, ya que se documentan pérdidas de entrenamiento y validación.
-- Conversión a otros formatos: el repo permite convertir los pesos a GGUF u otros formatos; el autor ya publica una variante GGUF separada para `llama.cpp`, Ollama y LM Studio.
-- Pruebas de tokenización y coste en ruso: sirve para ilustrar el impacto del tokenizador Phi-3.5 en cirílico (fragmentación en tokens pequeños) en experimentos de longitud de contexto.
-- Demostración educativa de formato de chat y tokens de parada: el ejemplo de quickstart documenta el manejo de `eos_token_id` doble (32000 y 32007), útil como referencia didáctica sobre generación con `transformers`.
-- No se recomienda su uso en atención al cliente, generación de código, análisis factual ni ningún escenario de producción, dado que el propio autor lo declara no apto para producción.
+- Evaluación de arquitecturas MoE de escala reducida: el checkpoint sirve como banco de pruebas para medir el comportamiento de un MoE de 802,6 M parámetros con 0,2 B activos antes de aplicar la siguiente ronda de FFT, comparando curvas de loss y estabilidad del enrutado.
+- Estudio de entrenamiento bilingüe RU/EN: útil para analizar cómo un tokenizador Phi-3.5 de 32k tokens fragmenta el cirílico en muchos subtokens y cómo afecta eso al aprendizaje del ruso frente al inglés.
+- Base para investigación sobre continued pre-training: los datos de CPT (126 M tokens) y el esquema de FFT (175 000 registros en bloques de 1536 tokens) permiten reproducir o contrastar configuraciones de CPT + FFT sin LoRA.
+- Experimentos de cuantización: al existir una versión GGUF hermana, el checkpoint Safetensors puede usarse para validar conversiones y comparar la degradación de calidad entre formatos y niveles de cuantización.
+- Generación de texto exploratoria en entornos de laboratorio: con prompts simples en ruso o inglés, el modelo produce salida con Markdown y velocidad alta (109 tok/s en L4), lo que resulta útil para pruebas de tuberías de inferencia con `transformers`.
+- Docencia y demostraciones: por su tamaño reducido y su licencia MIT, sirve para ilustrar el funcionamiento de un MoE con expertos activos parciales en charlas o talleres, siempre dejando claro su carácter experimental.
+- No se recomienda su uso en atención al cliente, generación de código en producción, cálculo matemático ni tareas que exijan hechos verificables, dado que el propio autor documenta fallos en esas áreas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-El autor solo reporta métricas de entrenamiento: `train_loss` 4,3410 y `val_loss` 4,1182, además de observaciones cualitativas de pruebas manuales (saludos correctos; fallo en aritmética, hechos y autoidentificación).
+No se han publicado resultados de benchmarks en la información disponible. El autor únicamente reporta pruebas manuales de humo (smoke tests) sobre `checkpoint-4000`: alternancia correcta de idioma RU/EN, salida en Markdown y una velocidad de generación de aproximadamente 109 tokens por segundo en una GPU L4. También indica un `train_loss` de aproximadamente 3,2 en meseta, sin métricas de evaluación estandarizadas como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en FP16: aproximadamente 1,6 GB para los pesos (el repo ocupa 1,6 GB) más overhead de activaciones y caché KV; cabe holgadamente en GPUs consumer.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o más de VRAM (por ejemplo, RTX 3060, RTX 4060, RTX 4090) es suficiente; también funciona en CPU vía GGUF.
-- Cabe en consumer GPU: sí, en la práctica totalidad de GPUs actuales, y en CPU mediante cuantización GGUF.
-- Opciones de despliegue: `transformers` (formato safetensors de este repo); `llama.cpp`, Ollama y LM Studio mediante la variante GGUF `SLT-AI/SLT-0.8B-0.2B-MOE-GGUF`.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: con 802,6 M parámetros en bfloat16, el peso ocupa aproximadamente 1,6 GB, por lo que la inferencia cabe holgadamente en GPUs de consumo con 4-8 GB de VRAM; en cuantizaciones GGUF de 4 bits el peso bajaría a menos de 0,5 GB, aunque esos datos no están publicados en este repositorio.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4060, RTX 4090) es suficiente; el autor midió aproximadamente 109 tok/s en una NVIDIA L4, una GPU de perfil profesional de gama media.
+- Cabe en GPU consumer: sí, con amplio margen, incluso en tarjetas de 4 GB en bfloat16 y en configuraciones menores con cuantización GGUF.
+- Opciones de despliegue: `transformers` con `device_map="auto"` y `dtype=torch.bfloat16` (documentado en la model card); para cuantizaciones, el autor remite a la variante GGUF compatible con llama.cpp u Ollama, aunque no se detallan comandos concretos.
+- Latencia y throughput estimados: aproximadamente 109 tokens por segundo en L4 según las pruebas del autor; no hay datos publicados para otras GPU ni para lotes mayores.
+- Nota de configuración: es necesario pasar `eos_token_id=[32007, 32000]` para detener correctamente la generación, ya que el token `<|end|>` (32007) no coincide con el `eos_token_id` estándar (32000).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| SLT-0.8B-0.2B-MoE (v4) | 802,6M totales / ~0,2B activos | 1024 tokens en entrenamiento | Experimental; solo saludos fiables | MIT | Hugging Face (safetensors y GGUF) |
-| Phi-3.5-MoE-0.8B-A0.2B (base podada) | ~0,8B totales / ~0,2B activos | No disponible en la información proporcionada | No disponible | No disponible en la información proporcionada | Referenciado como base del linaje |
-| Phi-3.5-mini | No disponible en la información proporcionada | No disponible | No disponible | MIT (según conocimiento general, no verificado aquí) | Hugging Face |
+| Modelo | Parametros totales / activos | Contexto | Licencia | Estado |
+|---|---|---|---|---|
+| SLT-0.8B-0.2B-MOE | 802,6 M / ~0,2 B | 1536 tokens (entrenado) | MIT | Experimental, no apto para producción |
+| Phi-3.5-MoE (familia base) | No disponible en esta ficha | No disponible en esta ficha | No disponible en esta ficha | Modelo de referencia del que deriva la arquitectura |
+| SLT-AI/SLT-0.8B-0.2B-MOE-GGUF | Mismos parámetros, formato GGUF | No disponible | MIT (según repositorio hermano) | Versión cuantizada del mismo checkpoint |
 
-No se dispone de datos de benchmarks que permitan comparar rendimiento entre estos modelos; la comparativa se limita a parámetros, contexto y licencia según la información proporcionada.
+No se dispone de datos de rendimiento comparativo con alternativas de la misma categoría (modelos MoE pequeños bilingües RU/EN), por lo que la comparación se limita a la relación con la familia Phi-3.5-MoE y con la variante GGUF del propio autor. Cualquier comparación de calidad con otros modelos pequeños requeriría ejecutar evaluaciones propias, dado que el autor no publica benchmarks.
 
 ## Limitaciones y advertencias
 
-- Checkpoint experimental: el autor lo declara explícitamente no apto para producción.
-- Débil en matemáticas, conocimiento factual, razonamiento, seguimiento de instrucciones y autoidentificación.
-- En ruso tiende a colapsar en plantillas de saludo; en inglés produce fragmentos de frase.
-- Token de parada: `eos_token_id` es 32000, pero el fin de turno es `<|end|>` (32007); hay que incluir ambos en `eos_token_id` o usar cadenas de parada para evitar que la generación continúe.
-- Aviso de `rope_parameters`: la configuración usa LongRoPE; no editar los campos rope a mano y esperar posibles avisos según la versión de `transformers`.
-- Contexto entrenado de 1024 tokens; no se han probado contextos mayores.
-- El tokenizador Phi-3.5 de 32k fragmenta el cirílico en muchos tokens pequeños, encareciendo el ruso en contexto.
-- Sin ajuste de seguridad ni evaluación más allá de pruebas manuales.
-- Licencia MIT: permite uso comercial, pero el estado experimental desaconseja cualquier despliegue en producción.
-- Riesgo elevado de alucinación y respuestas incoherentes fuera de saludos.
+- Checkpoint experimental: el autor declara explícitamente que no es apto para producción y que se trata de una release intermedia a la espera de otra ronda de FFT.
+- Semántica débil: no comprende de forma fiable el significado de las preguntas; falla en hechos, aritmética, lógica, código Python y cumplimiento estricto de instrucciones de formato.
+- Riesgo de bucles degenerados: puede entrar en repeticiones de ceros o fragmentos con barras invertidas durante la generación.
+- Contexto limitado: el FFT se entrenó hasta 1536 tokens y no se han probado contextos más largos; no debe asumirse un rendimiento correcto por encima de esa longitud.
+- Tokenización del cirílico: el tokenizador Phi-3.5 de 32k tokens divide el cirílico en muchos subtokens pequeños, lo que dificulta el aprendizaje del ruso y puede afectar a la calidad de las respuestas en ese idioma.
+- Configuración de parada obligatoria: debe incluirse el token 32007 (`<|end|>`) junto con `eos_token_id` 32000; de lo contrario, la generación puede no detenerse correctamente.
+- Avisos de RoPE: el entrenamiento puede haber añadido claves `short_mscale` y `long_mscale` en `rope_parameters` (LongRoPE), lo que genera advertencias en algunas versiones de `transformers`.
+- Sin ajuste de seguridad: no se ha aplicado safety tuning, por lo que no hay garantías sobre contenido dañino o sesgado.
+- Sin benchmarks automatizados: las únicas evaluaciones son pruebas manuales de humo del autor.
+- Licencia MIT: permite uso comercial, pero el estado experimental del checkpoint desaconseja su despliegue en producción independientemente de la licencia.
 
 ## Enlaces
 
-- Modelo en Hugging Face (safetensors): https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
-- Variante GGUF: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-GGUF
-- Modelo base referenciado: SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF (enlace no proporcionado en la información disponible)
-- Datasets externos citados: HelioAI/Claude-Fable-5-5500x y Jackrong/Claude-opus-4.7-TraceInversion-5000x (enlaces no proporcionados en la información disponible)
+- Repositorio Hugging Face (Safetensors): https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-safetensors
+- Repositorio GGUF del autor: https://huggingface.co/SLT-AI/SLT-0.8B-0.2B-MOE-GGUF
+- Modelo base declarado: SLT-AI/Phi-3.5-MoE-0.8B-A0.2B-Working-Smart-FT-GGUF (referenciado en la model card del repositorio principal)

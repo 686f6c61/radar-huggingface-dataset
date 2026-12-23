@@ -43,11 +43,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "LiteRT Community (FKA TFLite) - Hugging Face",
-      "url": "https://huggingface.co/litert-community",
-      "snippet": "DJemma: Hands-Free Music-Making with On-Device Gemma SwarmMind: Robots with Redundant Inference! Every question within …Read more"
-    }
-  ]
+  "sources": []
 }

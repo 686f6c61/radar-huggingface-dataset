@@ -2,52 +2,51 @@
 
 ## Resumen
 
-`thetrung/qwen4-35b-a3b-iq3-xxs-basalt` es un empaquetado en formato `basalt` de una cuantizacion GSQ-RCO IQ3_XXS del modelo Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts (MoE) con 35.000 millones de parametros totales y aproximadamente 3.000 millones de parametros activos por token. El paquete lo publica el usuario `thetrung` y esta pensado para servirse exclusivamente en el runtime `basalt`, un fork del ecosistema de inferencia local de ese mismo autor.
+`thetrung/qwen4-35b-a3b-iq3-xxs-basalt` es un empaquetado en formato `basalt` de una cuantizacion GSQ-RCO IQ3_XXS del modelo Qwen4-35B-A3B, un transformer MoE de 35.000 millones de parametros totales con aproximadamente 3.000 millones activos por token. Lo publica el usuario thetrung sobre el modelo base de Qwen y lo distribuye como un unico fichero `.basalt` de 29.229.916.459 bytes (unos 27,2 GiB) que incluye el modelo cuantizado y un drafter DFlash 2 de bloques para decodificacion especulativa, de modo que no requiere descargas adicionales.
 
-El pack integra en un unico archivo `.basalt` de 29.229.916.459 bytes (unos 27,2 GiB) tanto los pesos cuantizados del modelo base como un drafter de bloques DFlash 2 de aproximadamente 430 MB, de modo que la decodificacion especulativa viene incorporada sin descargas adicionales. La cuantizacion mezcla formatos IQ2/IQ3 en los expertos enrutados con Q4_K, Q5_K, Q6_K y Q8_0 en las proyecciones densas, y deja las hiperconexiones en BF16.
+Su relevancia practica es que comprime un MoE de 35B hasta un tamano que puede servirse en GPUs de gama alta de consumo o en nodos de inferencia modestos, manteniendo el modelo activo pequeno (~3B) y anadiendo decodificacion especulativa integrada para reducir la latencia de generacion. Es un artefacto de nicho orientado al runtime `basalt`, no un modelo nuevo: no aporta pesos entrenados propios, sino una conversion y un repack verificados byte a byte frente al GGUF de origen.
 
-Su relevancia es acotada pero concreta: permite ejecutar un MoE de 35B en hardware con unos 27 GiB de memoria de video o RAM unificada, con contexto configurable de hasta 180.224 tokens segun la model card, y con aceleracion por decodificacion especulativa verificada de forma exacta. Es un artefacto de nicho, con una descarga y cero likes en el momento de la consulta, y no una release oficial de Qwen.
+La informacion disponible es limitada: no hay model card de capacidades, benchmarks ni datos de idiomas del modelo base en la ficha consultada, por lo que muchos campos se marcan como no disponibles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE) con hiperconexiones; modelo base Qwen/Qwen4-35B-A3B |
-| Parametros totales | 35B (aproximadamente 35.000 millones) |
-| Parametros activos | Aproximadamente 3B por token |
-| Longitud de contexto | Hasta 180.224 tokens en el runtime basalt (`--max-context 180224`) |
-| Tipos de cuantizacion | GSQ-RCO IQ3_XXS: expertos enrutados en IQ2/IQ3, proyecciones densas en Q4_K/Q5_K/Q6_K/Q8_0, hiperconexiones en BF16; 20 tensores densos `attn_k`/`attn_v` requantizados a Q8_0 en la v2; drafter con proyecciones en NVFP4 o Q8_0 |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer MoE (modelo base Qwen4-35B-A3B) con hyper-connections; cuantizacion GSQ-RCO |
+| Parametros totales | 35B (segun nombre del modelo base) |
+| Parametros activos | ~3B (segun nombre del modelo base) |
+| Longitud de contexto | 180224 tokens (valor de `--max-context` usado al servir el pack) |
+| Tipos de cuantizacion | IQ3_XXS-family: expertos enrutados en IQ2/IQ3, proyecciones densas en Q4_K/Q5_K/Q6_K/Q8_0, hyper-connections en BF16; 20 tensores `attn_k`/`attn_v` requantizados de BF16 a Q8_0 en la v2; drafter en NVFP4 o Q8_0 |
+| Idiomas soportados | no disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | Basalt pack (`.basalt`), 29.229.916.459 bytes (~27,2 GiB); fuente GGUF GSQ-RCO IQ3_XXS |
+| Formato de pesos | basalt pack (`.basalt`, unico fichero con seccion `dflash2`); origen GGUF |
+| Tamano del pack | 29.229.916.459 bytes (~27,2 GiB), incluyendo ~430 MB de `dflash2` |
+| Drafter incluido | DFlash 2 block drafter (RadixArk/Qwen4-35B-A3B-Dflash2) |
+| Vision | No (el GGUF de origen no incluye tensores de vision) |
+| sha256 (v2) | 79f059d66e379db44b94b34b07e986728d707ea510f8f54b4c51a7b67d9a6067 |
 
 ## Arquitectura y entrenamiento
 
-El modelo subyacente es Qwen4-35B-A3B, un transformer de tipo Mixture-of-Experts con 35B de parametros totales y unos 3B activos por token, lo que reduce el coste computacional por token frente a un modelo denso del mismo tamano. La model card menciona explicitamente "hyper-connections", un mecanismo de conexiones residuales generalizadas que se mantienen en BF16 tras la conversion para no degradar la precision.
+El modelo subyacente es Qwen4-35B-A3B, un transformer de mezcla de expertos con 35B parametros totales y ~3B activos, e incluye hyper-connections (tensores que en este pack se conservan en BF16). Este repositorio no entrena ni ajusta el modelo: parte de la cuantizacion GSQ-RCO IQ3_XXS publicada por ISTA-DASLab (`ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF`) y la convierte al formato `basalt` con `tools/convert/convert.py`, verificando 1022 tensores byte a byte contra el GGUF de origen (0 diferencias, salvo los 20 tensores corregidos en la v2).
 
-No hay informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si el modelo base paso por RLHF, DPO u otras fases de alineamiento. Tampoco se documenta la arquitectura interna detallada (numero de capas, dimension de atencion, numero de expertos por capa). Lo que si se detalla es el proceso de conversion: los pesos provienen del GGUF `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF` y se convierten con `tools/convert/convert.py` en modo `--no-vision --compat-bf16`, con verificacion byte a byte de 1.022 tensores. La v2 del pack corrige 20 tensores densos `attn_k`/`attn_v` (bloques 3, 7, ..., 39) requantizandolos de BF16 a Q8_0 y reescribiendo sus filas en `dense.index` con `kind=0`, `code_bits=8`, `group_elems=32`, para que el cargador native-dense del motor los acepte; se verifico con una replica del gate (250/250 tensores elegibles pasan).
-
-La innovacion tecnica principal del pack es el drafter DFlash 2 (`RadixArk/Qwen4-35B-A3B-Dflash2`) incrustado como seccion `dflash2`. Los borradores se verifican de forma exacta, por lo que el redondeo de las proyecciones del drafter (NVFP4 donde las dimensiones encajan, Q8_0 en el resto) afecta a la velocidad y no a la salida generada.
+La innovacion tecnica del pack es doble. Por un lado, integra in situ un drafter DFlash 2 de bloques como seccion `dflash2`, con proyecciones redondeadas segun las ventanas de decodificacion del motor (NVFP4 donde las dimensiones encajan, Q8_0 en el resto); los borradores se verifican de forma exacta, por lo que el redondeo afecta a la velocidad y no a la salida. Por otro, la revision v2 corrige la incompatibilidad con el cargador native-dense del motor: los 20 tensores densos `attn_k`/`attn_v` (bloques 3, 7, ..., 39) se requantizan de BF16 a Q8_0 y se reescriben sus filas en `dense.index` (`kind=0`, `code_bits=8`, `group_elems=32`), dejando el resto de secciones byte-identicas. No hay informacion sobre datos de entrenamiento, tokens vistos, composicion del dataset ni si el modelo base uso RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva en modo texto, sin soporte de vision: la model card indica que el GGUF de origen no contiene tensores de vision.
-- Razonamiento y generacion de codigo: capacidades heredadas del modelo base Qwen4-35B-A3B, aunque no se documentan resultados que las cuantifiquen.
-- Decodificacion especulativa integrada mediante el drafter DFlash 2, con verificacion exacta de los borradores.
-- Contexto largo: el runtime admite `--max-context 180224` tokens, adecuado para documentos extensos y conversaciones multi-turno largas.
-- Soporte multilingue: no disponible; la model card no declara idiomas.
-- Tool calling, function calling y uso como agente: no disponible; no se documenta en la informacion proporcionada.
-- Modo de razonamiento explicito (etiquetas think): no disponible en la informacion proporcionada.
-- Cuantizacion agresiva de expertos (IQ2/IQ3) que permite cargar el modelo en aproximadamente 27 GiB.
+- Generacion de texto en modo texto unicamente; no hay soporte de vision en este pack.
+- Razonamiento y generacion de codigo presumiblemente heredados del modelo base Qwen4-35B-A3B, aunque no se documentan en la ficha.
+- Decodificacion especulativa integrada mediante el drafter DFlash 2, con verificacion exacta de borradores.
+- Contexto de servicio configurado hasta 180224 tokens con `--kv nvfp4`.
+- Soporte de tool calling, function calling, agentes, modo thinking o capacidades multilingues: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Inferencia local de un MoE de 35B en una unica GPU de 32 GB o en un Mac con memoria unificada de 32 GB o mas: el pack ocupa unos 27,2 GiB, por lo que cabe en RTX 5090 (32 GB), A6000 (48 GB) o Apple Silicon de gama alta, con margen para la cache KV si se usa `--kv nvfp4`.
-- Servicio de generacion de texto con contexto muy largo: la ventana de hasta 180.224 tokens permite procesar libros completos, expedientes o bases de codigo extensas en una sola pasada sin troceado.
-- Evaluacion de la decodificacion especulativa DFlash 2: el pack permite medir la ganancia de throughput del drafter frente a la decodificacion autoregresiva estandar en el runtime basalt, con la garantia de que la salida es identica.
-- Prototipado de pipelines de agentes con requisitos de memoria ajustados: al activar solo unos 3B de parametros por token, el coste por token es bajo comparado con un modelo denso de 35B, lo que facilita iterar en local.
-- Reproduccion y auditoria de cuantizaciones: el proceso de conversion esta documentado con comandos exactos, verificacion byte a byte y un sha256 publico (`79f059d66e379db44b94b34b07e986728d707ea510f8f54b4c51a7b67d9a6067`), lo que permite reconstruir el pack y comprobar su integridad.
-- Investigacion sobre formatos de empaquetado: el formato `.basalt` con secciones (`dense`, `dflash2`) y un `dense.index` con filas de 19 campos sirve como caso de estudio de diseno de contenedores de pesos cuantizados con rollback de secciones.
+- Servicio de inferencia de un MoE de 35B en hardware limitado: el pack de ~27,2 GiB permite cargar el modelo en una GPU de 32-48 GB o repartirlo entre varias, con solo ~3B parametros activos por token, lo que reduce el coste computacional por peticion.
+- Generacion de texto de baja latencia: el drafter DFlash 2 incluido acelera la decodificacion sin descargas adicionales ni cambios en la salida, adecuado para aplicaciones interactivas donde importa el tiempo hasta el primer token y el throughput.
+- Procesamiento de documentos largos: con `--max-context 180224` y KV en NVFP4, el modelo puede abordar analisis de contratos, informes o codebases extensos en una sola pasada.
+- Evaluacion de cuantizaciones IQ3_XXS: util para investigadores que quieran medir la perdida de calidad de una cuantizacion agresiva de un MoE de 35B frente al modelo en BF16.
+- Despliegue en el runtime basalt: equipos que ya usan el motor `basalt` pueden servir el pack con un solo comando (`./bin/basalt serve --model ...`) y aprovechar el formato nativo.
+- Prototipado de decodificacion especulativa: el pack sirve como banco de pruebas para estudiar el efecto de un drafter DFlash 2 acoplado a un MoE cuantizado, con rollback posible mediante `--undo-dir`.
 
 ## Benchmarks y rendimiento
 
@@ -55,37 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 27,2 GiB para los pesos (29.229.916.459 bytes), mas la cache KV. Con `--kv nvfp4` el consumo adicional de la cache se reduce, pero no se proporciona una cifra concreta para 180.224 tokens de contexto.
-- GPU recomendadas: RTX 5090 (32 GB), A6000 (48 GB), A100 (40/80 GB), H100 (80 GB). En GPUs de 24 GB el pack no cabe completo en VRAM.
-- Cabe en GPU de consumo: si, en RTX 5090 de 32 GB con margen ajustado; no en RTX 4090 de 24 GB salvo con offload parcial a RAM del sistema.
-- Opciones de despliegue: exclusivamente el runtime `basalt` (`./bin/basalt serve --model Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS.basalt`), compilado desde `https://github.com/thetrung/basalt` con `make`. No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles. La model card advierte de que los packs autoconvertidos corren mas lento que los packs oficiales optimizados de basalt.
+- VRAM estimada para inferencia: ~27,2 GiB solo para los pesos del pack; hay que sumar la cache KV en NVFP4 para el contexto configurado (180224 tokens), cuyo consumo exacto no se documenta.
+- GPU recomendadas: GPUs con 32 GB o mas (por ejemplo, A100 40 GB, H100, RTX 5090 o profesionales de 48 GB); con 24 GB no cabe el pack completo salvo offload.
+- Cabe en consumer GPU solo en modelos de 32 GB o superiores; en 24 GB requeriria descarga parcial a RAM.
+- Opciones de despliegue: runtime `basalt` (clonar `github.com/thetrung/basalt`, compilar con `make` y ejecutar `./bin/basalt serve --model Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-v2.basalt`); no se mencionan vLLM, llama.cpp, Ollama ni TGI para este formato.
+- Latencia y throughput: no disponibles; el autor advierte de que los packs autoconvertidos corren mas lentos que los packs oficiales optimizados de basalt.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Notas |
 |---|---|---|---|---|---|
-| thetrung/qwen4-35b-a3b-iq3-xxs-basalt | 35B totales, ~3B activos | Hasta 180.224 tokens (runtime basalt) | Sin benchmarks publicados | Apache-2.0 | Hugging Face, formato `.basalt`, 1 descarga |
-| Qwen/Qwen4-35B-A3B (modelo base) | 35B totales, ~3B activos | No disponible en la informacion | No disponible | Apache-2.0 (segun el pack) | Hugging Face, pesos completos |
-| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales, ~3B activos | No disponible en la informacion | No disponible | Apache-2.0 (segun el pack) | Hugging Face, formato GGUF |
-
-La comparativa se limita a los tres artefactos citados en la model card; no se dispone de datos de benchmarks ni de contexto de los dos primeros para establecer diferencias cuantitativas de rendimiento.
+| thetrung/qwen4-35b-a3b-iq3-xxs-basalt | 35B totales, ~3B activos | 180224 (configurado) | basalt pack con DFlash 2 | Apache-2.0 | Cuantizacion IQ3_XXS, solo texto |
+| Qwen/Qwen4-35B-A3B | 35B totales, ~3B activos | no disponible | safetensors (presumible) | Apache-2.0 | Modelo base sin cuantizar; referencia de calidad |
+| ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF | 35B totales, ~3B activos | no disponible | GGUF | Apache-2.0 | Origen de la cuantizacion; sin drafter integrado |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | Drafter DFlash 2 usado en este pack |
 
 ## Limitaciones y advertencias
 
-- Sin datos de benchmarks: no hay ninguna cifra publicada de MMLU, HumanEval, GSM8K ni similares, por lo que el rendimiento real de la cuantizacion IQ3_XXS frente al modelo base es desconocido.
-- Cuantizacion muy agresiva: los expertos enrutados en IQ2/IQ3 introducen perdida de precision que puede degradar tareas sensibles como matematicas, codigo o razonamiento de varios pasos.
-- Solo texto: el pack se convirtio con `--no-vision` y el GGUF de origen no lleva tensores de vision; cualquier capacidad multimodal del modelo base Qwen4-35B-A3B queda fuera.
-- Dependencia total del runtime basalt: no es un GGUF ni safetensors estandar; sin el motor `basalt` el archivo no es utilizable, y el propio autor advierte de que los packs autoconvertidos son mas lentos que los oficiales.
-- Idiomas no declarados: la model card no especifica cobertura linguistica, por lo que no se puede garantizar un buen comportamiento multilingue.
-- Repositorio de nicho: 1 descarga y 0 likes en el momento de la consulta, sin comunidad que haya validado el artefacto; el sha256 publicado ayuda a verificar integridad, pero no calidad.
-- Licencia Apache-2.0: permite uso comercial, pero el modelo base y el drafter tienen autores distintos (`Qwen/Qwen4-35B-A3B` y `RadixArk/Qwen4-35B-A3B-Dflash2`) cuyas condiciones conviene revisar por separado.
-- Riesgo de alucinacion: no cuantificado para este pack; es una caracteristica general de los modelos de lenguaje sin datos especificos que la mitiguen.
+- Cuantizacion agresiva IQ3_XXS (expertos en IQ2/IQ3): es esperable cierta degradacion de calidad frente al modelo base en BF16, aunque no se aportan mediciones.
+- Solo texto: el pack no incluye vision, por lo que cualquier capacidad multimodal del modelo base queda fuera.
+- Dependencia del runtime `basalt`: no es un GGUF estandar ni safetensors; no se puede cargar en llama.cpp, vLLM u Ollama sin conversion.
+- El autor advierte de que los packs autoconvertidos son mas lentos que los packs oficiales optimizados de basalt.
+- La v2 corrige un fallo de carga native-dense de la v1; hay que usar `Qwen4-35B-A3B-GSQ-RCO-IQ3_XXS-v2.basalt` y verificar el sha256.
+- El drafter redondea sus proyecciones (NVFP4/Q8_0), lo que afecta a la velocidad pero no a la salida, segun el autor.
+- No hay datos de idiomas, sesgos, alucinacion ni evaluaciones de seguridad en la informacion disponible.
+- Licencia Apache-2.0 heredada del modelo base; sin restricciones adicionales documentadas para uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/thetrung/qwen4-35b-a3b-iq3-xxs-basalt
+- Repositorio en Hugging Face: https://huggingface.co/thetrung/qwen4-35b-a3b-iq3-xxs-basalt
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- GGUF de origen (ISTA-DASLab): https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
-- Drafter DFlash 2 (RadixArk): https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Cuantizacion de origen: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- Drafter DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
 - Runtime basalt: https://github.com/thetrung/basalt

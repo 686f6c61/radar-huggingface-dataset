@@ -76,21 +76,5 @@
       "value": 50.09
     }
   ],
-  "sources": [
-    {
-      "title": "Delta Air Lines 266 - FlightAware",
-      "url": "https://www.flightaware.com/live/flight/DAL266",
-      "snippet": "3 days ago · Flight status, tracking, and historical data for Delta Air Lines 266 (DL266/DAL266) including scheduled, estimated, and …Read more"
-    },
-    {
-      "title": "Delta Air Lines DL266 flight tracking and history | Flightradar24",
-      "url": "https://www.flightradar24.com/data/flights/dl266",
-      "snippet": "Live flight status for Delta Air Lines flight DL266. Track flight DL266 in real-time and view scheduled and past flights."
-    },
-    {
-      "title": "DL2266 (DAL2266) Delta Air Lines Flight Tracking and History",
-      "url": "https://www.flightaware.com/live/flight/DAL2266",
-      "snippet": "Dec 12, 2026 · Flight status, tracking, and historical data for Delta Air Lines 2266 (DL2266/DAL2266) including scheduled, estimated, …Read more"
-    }
-  ]
+  "sources": []
 }

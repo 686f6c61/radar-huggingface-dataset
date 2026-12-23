@@ -2,11 +2,11 @@
 
 ## Resumen
 
-Olmo-3-7B-Instruct-heretic-GGUF es la version cuantizada en formato GGUF del modelo yadavkapil7155/Olmo-3-7B-Instruct-heretic, una variante "abliterated" (sin mecanismos de rechazo) del Olmo-3-7B-Instruct-DPO de AI2 (Allen Institute for AI). El repositorio lo mantiene el usuario ggufvault y ofrece pesos listos para ejecutar en llama.cpp, Ollama, LM Studio, Jan y Open WebUI, con cuantizaciones estaticas K-Quant en Q8_0, Q6_K, Q5_K_M y Q4_K_M.
+Olmo-3-7B-Instruct-heretic-GGUF es una cuantizacion en formato GGUF del modelo yadavkapil7155/Olmo-3-7B-Instruct-heretic, una variante "abliterated" o decensored del Olmo 3 Instruct de AI2, derivada a su vez de allenai/Olmo-3-7B-Instruct-DPO. La publica ggufvault, un repositorio especializado en generar cuantizaciones estaticas K-Quant con llama.cpp para su uso en entornos locales.
 
-El modelo tiene 7.298.011.136 parametros (7,30B), arquitectura Olmo3ForCausalLM (transformer causal decoder-only), una ventana de contexto de 65.536 tokens y plantilla de chat ChatML. Su rasgo diferencial es la eliminacion de la capa de rechazo: segun las cifras del modelo base, pasa de 98/100 rechazos en el Olmo-3-7B-Instruct original a 39/100, con una divergencia KL de 0,1749 respecto al original.
+El modelo conserva la arquitectura Olmo3ForCausalLM con 7.298.011.136 parametros (7,30B) y una ventana de contexto maxima de 65.536 tokens. Su principal diferencia frente al modelo original es la eliminacion de mecanismos de rechazo: segun las cifras del modelo base, las negativas bajan de 98/100 a 39/100 con una divergencia KL de 0,1749 respecto al original.
 
-Es relevante para desarrolladores que necesitan un modelo de 7B ejecutable en GPU de consumo con contexto largo (64K), licencia Apache 2.0 y comportamiento menos restrictivo en generacion, a costa de una perdida medible de calidad en algunas tareas de razonamiento y seguridad.
+Es relevante ahora porque permite ejecutar en GPU de consumo un modelo de 7B con contexto de 64K mediante llama.cpp, Ollama o LM Studio, con cuantizaciones que van de Q8_0 a Q4_K_M y plantilla ChatML lista para `--jinja`. La licencia Apache 2.0 facilita su uso comercial, aunque el etiquetado "uncensored" exige controles adicionales en produccion.
 
 ## Especificaciones tecnicas
 
@@ -15,107 +15,107 @@ Es relevante para desarrolladores que necesitan un modelo de 7B ejecutable en GP
 | Arquitectura | Olmo3ForCausalLM (transformer causal decoder-only) |
 | Parametros totales | 7.298.011.136 (7,30B) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 65.536 tokens (64K) |
-| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quant estaticos via llama.cpp); IQ4_NL, IQ4_XS, IQ3_M en el repo i1-GGUF |
-| Idiomas soportados | en (ingles) |
-| Licencia | apache-2.0 |
-| Formato de pesos | GGUF (tambien transformers en el modelo base) |
-| Tamano del repositorio | 19,7 GB |
-| Plantilla de chat | ChatML (compatible con --jinja) |
-| Tokens de parada | `<|im_end|>`, `<|im_start|>` |
-| Muestreo por defecto | temperature=0.6, top_p=0.95 |
-| Corpus de calibracion | bartowski_v6 (GGUFVault v6 Hybrid: chat + tool + code + CoT) |
+| Longitud de contexto | 65.536 tokens |
+| Tipos de cuantizacion | Q8_0, Q6_K, Q5_K_M, Q4_K_M (K-Quants estaticos); quants iMatrix IQ aparte en el repo i1-GGUF |
+| Idiomas soportados | Ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp, Ollama, LM Studio, Jan, Open WebUI); repo original en formato transformers |
+
+Otros datos: temperatura por defecto 0,6 y top_p 0,95 (segun `generation_config.json`), plantilla ChatML con tokens de parada `<|im_end|>` e `<|im_start|>`, tamano del repo 24,7 GB, 1.704 descargas.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer causal decoder-only de la familia Olmo 3 de AI2, con 7,30B de parametros y ventana de contexto de 65.536 tokens. El modelo base yadavkapil7155/Olmo-3-7B-Instruct-heretic deriva de allenai/Olmo-3-7B-Instruct-DPO, que a su vez parte de Olmo-3-7B-Instruct-SFT. El dataset de instrucciones/RL asociado en las etiquetas del Hub es allenai/Dolci-Instruct-RL-7B.
+El modelo base es un transformer causal decoder-only de la familia Olmo 3 de AI2, identificado en los metadatos como `Olmo3ForCausalLM`, con 7,30B de parametros densos. El linaje es allenai/Olmo-3-7B-Instruct-DPO, seguido de un ajuste "heretic" (tecnicas de abliteration o decensored) realizado por yadavkapil7155 que reduce significativamente las negativas del modelo. Los datos de entrenamiento del ajuste heretic declarados son allenai/Dolci-Instruct-RL-7B; no se detalla el numero de tokens, la composicion completa del dataset ni si se emplearon tecnicas de RL posteriores.
 
-La modificacion "heretic" consiste en una ablacion de direcciones de rechazo (abliteration) que reduce la tasa de negativas del modelo: de 98/100 rechazos en el Olmo-3-7B-Instruct original a 39/100, con una divergencia KL de 0,1749 frente al original. No se documenta en la informacion disponible el numero exacto de tokens de entrenamiento ni la composicion detallada del dataset de ablacion. La cuantizacion se realizo con llama.cpp mediante conversion K-Quant estatica, calibrada con un corpus hibrido (bartowski calibration_datav5.txt, teknium/OpenHermes-2.5, openai/gsm8k e iamtarun/python_code_instructions_18k_alpaca) orientado a chat multi-turno, tool calling, razonamiento matematico y codigo.
+La cuantizacion la realiza ggufvault con llama.cpp mediante K-Quants estaticos. El corpus de calibracion es `bartowski_v6` (GGUFVault v6 Hybrid), compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, una mezcla estratificada de chat multi-turno, tool calling, razonamiento matematico y codigo. El repo hermano i1-GGUF ofrece cuantizaciones iMatrix (IQ4_NL, IQ4_XS, IQ3_M, etc.). No se mencionan innovaciones como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles con plantilla ChatML.
-- Razonamiento y matematicas: el modelo base obtiene 87,3 en MATH, 44,3 en AIME 2024 y 32,5 en AIME 2025 segun la tabla de referencia.
-- Generacion de codigo: 77,2 en HumanEvalPlus, 60,2 en MBPP+ y 29,5 en LiveCodeBench v3 en el modelo base.
-- Tool calling / function calling: soportado por el linaje Olmo 3 Instruct (BFCL 49,8 en el modelo base).
-- Seguimiento de instrucciones: IFEval 85,6 e IFBench 32,3 en el modelo base.
-- Contexto largo de 65.536 tokens para conversaciones multi-turno y documentos extensos.
-- Modo sin censura ("abliterated"): menor tasa de rechazo en peticiones que el modelo original rechazaria.
-- No se documenta soporte de vision, audio ni modo de razonamiento explicito con etiquetas think en la informacion disponible.
+- Generacion de texto conversacional en ingles con plantilla ChatML y contexto de hasta 65.536 tokens.
+- Razonamiento matematico y logico: el modelo original alcanza 87,3 en MATH, 44,3 en AIME 2024 y 71,2 en BigBenchHard (version Instruct 7B).
+- Generacion de codigo: 77,2 en HumanEvalPlus y 60,2 en MBPP+ en el modelo original.
+- Seguimiento de instrucciones: 85,6 en IFEval y 32,3 en IFBench.
+- Soporte de tool calling y uso de herramientas: 49,8 en BFCL y 79,3 en SimpleQA (segun la tabla del modelo original).
+- Comportamiento "uncensored": reduccion de negativas (39/100 frente a 98/100 del original), pensado para tareas donde el filtrado excesivo es un problema.
+- Capacidad multilingue limitada: el modelo solo declara ingles.
+- No se declaran capacidades de vision, audio ni modo de razonamiento explicito.
 
 ## Casos de uso
 
-- Asistente conversacional local en ingles: desplegado con Ollama o LM Studio en un portatil con GPU de 8-12 GB, usando Q5_K_M o Q4_K_M para mantener el modelo en VRAM y aprovechar la plantilla ChatML.
-- Generacion de codigo en pipelines de desarrollo: el linaje Olmo 3 Instruct soporta tool calling y el modelo rinde 77,2 en HumanEvalPlus, por lo que puede integrarse en asistentes de IDE o scripts de autocompletado con llama.cpp como backend.
-- Analisis de documentos largos: la ventana de 65.536 tokens permite resumir o extraer informacion de contratos, informes o transcripciones sin trocear el texto en exceso.
-- Prototipado de agentes multi-paso: con tool calling y contexto largo, sirve para experimentos de agentes que encadenan llamadas a funciones y razonamiento intermedio en entornos de investigacion.
-- Evaluacion de modelos sin censura: util para investigadores que estudian el efecto de la ablacion de rechazo sobre calidad y seguridad, comparando con el Olmo-3-7B-Instruct original.
-- Chatbot de atencion al cliente en ingles con respuestas menos restrictivas: adecuado para dominios donde el modelo original rechaza peticiones legitimas (por ejemplo, temas sensibles de salud o legales), siempre con supervision humana.
-- Generacion de contenido creativo sin filtros: escritura de ficcion, guiones o dialogos donde el modelo original aplicaria rechazos innecesarios.
+- Asistente conversacional local en ingles: con 65.536 tokens de contexto, puede mantener hilos largos en aplicaciones de escritorio o servidor con Ollama o LM Studio, sin depender de API externa.
+- Generacion de codigo en entornos sin conexion: las cuantizaciones Q5_K_M y Q4_K_M caben en GPU de consumo y permiten completar y revisar codigo en IDE integrado via llama.cpp.
+- Procesamiento de documentos largos: resumen y preguntas y respuestas sobre contratos, informes o articulos de hasta 64K tokens con una sola pasada.
+- Investigacion sobre alineacion y seguridad: al estar abliterated, sirve como referencia para estudiar el efecto de eliminar mecanismos de rechazo (KL 0,1749, negativas de 98/100 a 39/100).
+- Prototipado de agentes con tool calling: el formato ChatML con `--jinja` permite conectar funciones y herramientas en flujos multi-paso, aunque el rendimiento en BFCL (49,8) es inferior a Qwen 3 8B.
+- Redaccion creativa sin restricciones de filtrado: escritura de ficcion o guiones donde el modelo original rechazaria peticiones por contenido sensible, con la advertencia de revision humana.
+- Evaluacion comparativa de cuantizaciones: el repo ofrece Q8_0 a Q4_K_M para medir perdida de calidad frente al modelo transformers original en tareas de chat y matemáticas.
 
 ## Benchmarks y rendimiento
 
-Los datos disponibles corresponden al modelo base antes de la cuantizacion (copiados de yadavkapil7155/Olmo-3-7B-Instruct-heretic). No se han publicado resultados de benchmarks especificos para los ficheros GGUF cuantizados.
+Las cifras corresponden al modelo base (yadavkapil7155/Olmo-3-7B-Instruct-heretic y allenai/Olmo-3-7B-Instruct), no a las cuantizaciones GGUF, que no tienen resultados propios publicados.
 
-| Metrica | Este modelo (base) | Olmo-3-7B-Instruct original |
+Referencia de abliteration:
+
+| Metrica | Este modelo | Original (allenai/Olmo-3-7B-Instruct) |
 |---|---|---|
 | Divergencia KL | 0,1749 | 0 (por definicion) |
-| Rechazos | 39/100 | 98/100 |
+| Negativas | 39/100 | 98/100 |
 
-| Skill | Benchmark | Olmo 3 Instruct 7B DPO | Olmo3 Instruct 7B | Qwen 3 8B (no reasoning) | Qwen 2.5 7B | Olmo 2 7B Instruct |
-|---|---|---|---|---|---|---|
-| Math | MATH | 79,6 | 87,3 | 82,3 | 71,0 | 30,1 |
-| Math | AIME 2024 | 23,5 | 44,3 | 26,2 | 11,3 | 1,3 |
-| Math | AIME 2025 | 20,4 | 32,5 | 21,7 | 6,3 | 0,4 |
-| Reasoning | BigBenchHard | 69,3 | 71,2 | 73,7 | 68,8 | 43,8 |
-| Reasoning | ZebraLogic | 28,4 | 32,9 | 25,4 | 10,7 | 5,3 |
-| Reasoning | AGI Eval English | 64,0 | 64,4 | 76,0 | 69,8 | 56,1 |
-| Coding | HumanEvalPlus | 72,9 | 77,2 | 79,8 | 74,9 | 25,8 |
-| Coding | MBPP+ | 55,9 | 60,2 | 64,4 | 62,6 | 40,7 |
-| Coding | LiveCodeBench v3 | 18,8 | 29,5 | 53,2 | 34,5 | 7,2 |
-| IF | IFEval | 82,0 | 85,6 | 86,3 | 73,4 | 72,2 |
-| IF | IFBench | 29,3 | 32,3 | 29,3 | 28,4 | 26,7 |
-| Knowledge | MMLU | 69,1 | 69,1 | 80,4 | 77,2 | 61,6 |
-| QA | GPQA | 37,9 | 40,4 | 44,6 | 35,6 | 31,3 |
-| Chat | AlpacaEval 2 LC | 43,3 | 40,9 | 49,8 | 23,0 | 18,3 |
-| Tool Use | BFCL | 49,6 | 49,8 | 60,2 | 55,8 | no disponible |
-| Safety | Safety | 90,2 | 87,3 | 78,0 | 73,4 | 93,1 |
+Rendimiento por tarea (Olmo 3 Instruct 7B frente a alternativas):
+
+| Tarea | Benchmark | Olmo 3 Instruct 7B | Qwen 3 8B (sin razonamiento) | Qwen 2.5 7B | Olmo 2 7B Instruct |
+|---|---|---|---|---|---|
+| Matematicas | MATH | 87,3 | 82,3 | 71,0 | 30,1 |
+| Matematicas | AIME 2024 | 44,3 | 26,2 | 11,3 | 1,3 |
+| Razonamiento | BigBenchHard | 71,2 | 73,7 | 68,8 | 43,8 |
+| Razonamiento | ZebraLogic | 32,9 | 25,4 | 10,7 | 5,3 |
+| Codigo | HumanEvalPlus | 77,2 | 79,8 | 74,9 | 25,8 |
+| Codigo | MBPP+ | 60,2 | 64,4 | 62,6 | 40,7 |
+| Codigo | LiveCodeBench v3 | 29,5 | 53,2 | 34,5 | 7,2 |
+| Instrucciones | IFEval | 85,6 | 86,3 | 73,4 | 72,2 |
+| Conocimiento | MMLU | 69,1 | 80,4 | 77,2 | 61,6 |
+| QA | GPQA | 40,4 | 44,6 | 35,6 | 31,3 |
+| Chat | AlpacaEval 2 LC | 40,9 | 49,8 | 23,0 | 18,3 |
+| Tool use | BFCL | 49,8 | 60,2 | 55,8 | no disponible |
+| Seguridad | Safety | 87,3 | 78,0 | 73,4 | 93,1 |
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (7,30B): Q8_0 ~8,5-9 GB; Q6_K ~6,5-7 GB; Q5_K_M ~5,5-6 GB; Q4_K_M ~4,5-5 GB (mas overhead de contexto KV; con 64K de contexto el KV cache anade varios GB adicionales).
-- GPU recomendadas: A100 40GB, H100 80GB o L40S para contexto completo de 64K y alto throughput; RTX 4090 (24 GB) para Q8_0 con contexto medio; RTX 3090 (24 GB) equivalente.
-- GPU de consumo: cabe en RTX 4060 Ti 16 GB, RTX 4070 12 GB (Q5_K_M/Q4_K_M con contexto moderado) y en GPUs de 8 GB solo con Q4_K_M y contexto reducido.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el modelo base tambien es compatible con transformers y endpoints.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada para inferencia (7,30B): aproximadamente 8,7 GB en Q8_0, 6,4 GB en Q6_K, 5,4 GB en Q5_K_M y 4,6 GB en Q4_K_M, sumando margen para la cache KV segun longitud de contexto.
+- GPU recomendadas: A100 40/80 GB o H100 para servicio de alto throughput y contexto completo de 64K; RTX 4090 (24 GB) para Q8_0 con contexto largo; RTX 3090 (24 GB) equivalente.
+- GPU de consumo: cabe en RTX 4060 Ti 16 GB, RTX 4070 12 GB (Q4_K_M/Q5_K_M), e incluso en GPU de 8 GB con Q4_K_M y contexto moderado.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI; el repo esta marcado como compatible con endpoints y con `--jinja` para la plantilla ChatML.
+- Latencia y throughput: no disponible; no se han publicado mediciones especificas para estas cuantizaciones.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| Olmo-3-7B-Instruct-heretic-GGUF (este) | 7,30B | 65.536 | Apache 2.0 | Variante abliterated, GGUF K-Quant, solo ingles |
-| allenai/Olmo-3-7B-Instruct-DPO | 7,30B | 65.536 | Apache 2.0 | Modelo original con rechazos (98/100), referencia de calidad |
-| Qwen 2.5 7B | 7,6B aprox. | 128K (segun modelo) | Apache 2.0 | Mejor MMLU (77,2) y LiveCodeBench (34,5), multilingue |
-| Olmo 2 7B Instruct | 7B | 4K aprox. | Apache 2.0 | Generacion anterior, mucho peor en MATH y codigo |
+| Modelo | Parametros | Contexto | Licencia | Idiomas | Notas |
+|---|---|---|---|---|---|
+| Olmo-3-7B-Instruct-heretic-GGUF (este) | 7,30B | 65.536 | Apache 2.0 | en | Abliterated, GGUF Q8_0-Q4_K_M |
+| allenai/Olmo-3-7B-Instruct-DPO | 7,30B | 65.536 | Apache 2.0 | en | Original con filtros de seguridad; MATH 79,6, BFCL 49,6 |
+| Qwen 3 8B (sin razonamiento) | ~8B | no disponible | no disponible | multilingue | MMLU 80,4, LiveCodeBench 53,2, BFCL 60,2 |
+| Qwen 2.5 7B | ~7B | no disponible | no disponible | multilingue | MMLU 77,2, MATH 71,0, sin datos de tool use |
+| Granite 3.3 8B Instruct | ~8B | no disponible | no disponible | no disponible | MATH 67,3, HumanEvalPlus 64,0 |
 
 ## Limitaciones y advertencias
 
-- Solo soporta ingles; no se documenta rendimiento multilingue.
-- La ablacion de rechazo reduce la seguridad del modelo: la metrica Safety baja de 90,2 (DPO) a 87,3 en el modelo base, y el modelo puede generar contenido que el original rechazaria. Requiere filtros y supervision en produccion.
-- Divergencia KL de 0,1749 respecto al original implica degradacion medible en algunas tareas; los benchmarks mostrados son del modelo base, no de los GGUF cuantizados.
-- Riesgo de alucinacion propio de un modelo de 7B, especialmente en conocimiento factual (PopQA 14,1 en el modelo base, GPQA 40,4).
-- Las cuantizaciones Q4_K_M y Q5_K_M pueden degradar aun mas el rendimiento en matematicas y codigo; se recomienda Q6_K o Q8_0 si la VRAM lo permite.
-- El contexto de 64K consume mucha VRAM en KV cache; en GPU de consumo habra que reducir la ventana efectiva.
-- Licencia Apache 2.0 permite uso comercial, pero el comportamiento sin censura puede incumplir politicas de plataformas o requisitos regulatorios.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay validacion comunitaria del autor ggufvault.
+- Modelo "uncensored"/abliterated: es probable que genere contenido que el original rechazaria; conviene aplicar filtros y revision humana en cualquier despliegue publico.
+- Solo soporta ingles; el rendimiento en castellano no esta evaluado y previsiblemente sera inferior.
+- Riesgo de alucinacion moderado-alto: MMLU 69,1 y PopQA 14,1 son inferiores a Qwen 3 8B (80,4 y 20,4), y AlpacaEval 2 LC de 40,9 queda por debajo de 49,8.
+- Las cifras de benchmarks provienen del modelo base, no de estas cuantizaciones; la perdida de precision de Q4_K_M y Q5_K_M no esta cuantificada.
+- La divergencia KL de 0,1749 frente al original indica cambios de distribucion no triviales introducidos por la abliteration.
+- El repositorio ocupa 24,7 GB y las descargas (1.704) son bajas; la comunidad y el soporte son limitados.
+- Licencia Apache 2.0: uso comercial permitido, pero la responsabilidad sobre el contenido generado recae en el desplegador.
+- No se han publicado resultados de benchmarks propios de las cuantizaciones en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face (este repo): https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-GGUF
-- Modelo base: https://huggingface.co/yadavkapil7155/Olmo-3-7B-Instruct-heretic
+- Repositorio GGUF: https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-GGUF
+- Modelo base heretic: https://huggingface.co/yadavkapil7155/Olmo-3-7B-Instruct-heretic
 - Linaje upstream: https://huggingface.co/allenai/Olmo-3-7B-Instruct-DPO
-- Olmo-3-7B-Instruct: https://huggingface.co/allenai/Olmo-3-7B-Instruct
-- Repo i1-GGUF (iQuants): https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-i1-GGUF
+- Original AI2: https://huggingface.co/allenai/Olmo-3-7B-Instruct
+- Cuantizaciones iMatrix: https://huggingface.co/ggufvault/Olmo-3-7B-Instruct-heretic-i1-GGUF
+- Dataset de ajuste: https://huggingface.co/datasets/allenai/Dolci-Instruct-RL-7B
 - Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset: https://huggingface.co/datasets/allenai/Dolci-Instruct-RL-7B
+- Activos de marca: https://huggingface.co/datasets/ggufvault/brand-assets/resolve/main/ggufvault_logo.png

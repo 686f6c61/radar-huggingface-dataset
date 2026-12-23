@@ -2,107 +2,105 @@
 
 ## Resumen
 
-`semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2-r6-vs8-12-16` es un modelo de lenguaje "conservativo" de investigación, desarrollado por dimitarpg13 dentro del proyecto semsimula. No es un transformer: cada fuerza aplicada sobre un token es el gradiente de un potencial aprendido a contexto fijo, sin mecanismo de atención, sin ruta de registro y sin campo de intercambio. Se entrenó sobre Python del dataset CodeParrot clean con 53,1 millones de parámetros y 8 capas, y su interés reside en la ablación que documenta: el número de pasos de integración N se sortea en cada paso del optimizador entre {8, 12, 16}, de modo que la pila completa de capas "refina" sobre una banda de conteos de pasos.
+Este modelo, `semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2-r6-vs8-12-16` (abreviado K2-L8-R6-VS-CODE), es un modelo de lenguaje conservador desarrollado por el investigador independiente dimitarpg13 como parte de la tercera generación (Gen 3) de la familia SemSimula. A diferencia de un transformer convencional, no emplea bloques de atención: cada fuerza sobre un token es el gradiente de un potencial escalar aprendido a contexto fijo, inspirado en la mecánica lagrangiana y los modelos basados en energía.
 
-El modelo es la variante de entrenamiento con pasos variables (VS) del modelo K2-L8-R6-CODE, con el que comparte arquitectura, parámetros y lotes de entrenamiento; solo cambia el muestreo de N. Evaluado a N = 8 sobre el split de validación de CodeParrot clean (bloque de 512 tokens), alcanza una perplejidad asentada de 5,65, un 13,9 % por detrás de un GPT-2 emparejado por presupuesto de tokens (4,96). Su relevancia es experimental: demuestra que una pila entrenada a varios pasos mantiene la misma función dentro de 0,01 nats en todos los conteos de 8 a 16, incluidos seis nunca vistos.
+El modelo se entrena sobre código Python (dataset CodeParrot clean) y aborda una pregunta de investigación concreta: si se entrena con un número de pasos de integración N sorteado en cada paso del optimizador entre {8, 12, 16} sobre un tiempo de integración fijo T = 8, la pila completa de capas se comporta como una aproximación de un flujo continuo que "refina" al evaluarse con más pasos. Esto lo distingue de su modelo padre, entrenado solo con N = 8, que pierde rendimiento al evaluarse con más pasos.
 
-Es un artefacto de investigación pre-registrada, con licencia CC-BY-4.0, pesos en formato PyTorch y tamaño de repositorio de 0,2 GB. No está pensado para producción, sino para estudiar mecánica lagrangiana aplicada a modelos de lenguaje, geometría riemanniana y alternativas sin atención con memoria constante en inferencia.
+Su relevancia es principalmente científica: alcanza una perplejidad de 5,65 sobre CodeParrot validación, un 13,9% por detrás de un GPT-2 emparejado en tokens (4,96), a cambio de una propiedad de refinamiento de pila completa verificada empíricamente. Es un artefacto de investigación con licencia CC-BY-4.0, útil para quien estudie arquitecturas no basadas en atención, integradores simplécticos aplicados a modelado de lenguaje o estudios de ablation pre-registrados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Modelo conservativo no transformer, sin atención (energy-based, potencial escalar lagrangiano; integrador BAOAB con potencial gaussiano anisotrópico, métrica de Jacobi) |
-| Parametros totales | 53.115.092 (14,5 M fuera de los embeddings) |
-| Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible (evaluado con bloque de 512 tokens) |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Arquitectura | Modelo de lenguaje conservador no transformer (sin atención, sin registro ni campo de intercambio); potencial escalar aprendido con pozos anisotrópicos gaussianos de rango 6, integrador BAOAB/CFC |
+| Parametros totales | 53.115.092 |
+| Parametros activos | no disponible (arquitectura no MoE; todos los parámetros participan en cada paso) |
+| Longitud de contexto | 512 tokens (bloque de evaluación) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ingles (codigo Python) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch); no se indica safetensors ni GGUF |
+| Formato de pesos | PyTorch (no se especifica safetensors ni GGUF) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia semsimula de "conservative language models": en lugar de atención, la dinámica de cada token se define como el gradiente de un potencial escalar aprendido a contexto fijo, integrado mediante un esquema BAOAB sobre una métrica de Jacobi (geometría riemanniana). La pila tiene 8 capas, 2 pozos ("wells") de rango 6 y una dimensión d384; la única excepción no conservativa es el término straight-through de la selección top-k de la fuente del potencial de pares, que puede eliminarse en evaluación con un coste de 0,0006 nats. La inferencia tiene memoria constante al no requerir atención.
+La arquitectura pertenece a la familia SemSimula de modelos de lenguaje conservadores: en lugar de atención, el modelo define un potencial escalar aprendido del que se derivan fuerzas sobre los tokens, de modo que la dinámica es (casi exactamente) conservadora. La única excepción medida es el término straight-through de la selección top-k de fuentes del potencial de pares, que puede eliminarse en evaluación con una pérdida de 0,0006 nats. Este modelo concretamente usa 8 capas con 2 pozos de rango 6 (potencial gaussiano anisótropo), sin normalización por capas (norc) ni campo de intercambio. La dinámica se integra con esquemas tipo BAOAB/CFC y el marco formal se apoya en espacio de Fock, geometría riemanniana y la métrica de Jacobi, según las etiquetas del repositorio.
 
-El entrenamiento consumió exactamente 315.392.000 tokens (19.250 pasos × 32 × 512) sobre los mismos lotes que K2-L8-R6-CODE, con N = 8, 12 y 16 sorteados en 6.525, 6.416 y 6.309 pasos respectivamente. El tiempo de integración se mantiene fijo en T = 8 y cada paso j usa la capa entrenada ⌊8j/N⌋. La ejecución se relanzó desde el paso 500 y continuó en dos sesiones de Colab; el pico de memoria fue de 63,6 GB en entrenamiento y 55,4 GB en evaluación, con 5,5 s por paso, norma de gradiente mediana de 0,41 tras el paso 2.000 y un único pico de 3,97 en el paso 12.000 (grupo V_φ, recortado). No se registraron pasos omitidos ni gradientes no finitos en los 385 pasos registrados.
+El entrenamiento empleó exactamente 315.392.000 tokens (19.250 pasos × batch 32 × bloque 512) sobre los mismos lotes que el modelo padre K2-L8-R6-CODE, con la particularidad central: el número de pasos de integración N sobre el tiempo fijo T = 8 se sorteaba en cada paso del optimizador entre {8, 12, 16} (6.525, 6.416 y 6.309 pasos respectivamente). El modelo se evalúa en N = 8, emparejado paso a paso con su padre. No se menciona RLHF ni DPO: es un modelo base entrenado con la pérdida de perplejidad sobre código. Los gradientes son "en vivo" (live-gradients) y el estudio es pre-registrado, con monitores de salud de ejecución (norma de gradiente mediana 0,41 tras el paso 2.000, un único pico de 3,97 recortado en el paso 12.000, memoria pico de 63,6 GB en entrenamiento).
 
 ## Capacidades
 
-- Generación de texto autoregresiva en inglés, orientada a código Python.
-- Modelado de lenguaje con perplejidad de validación de 5,65 en bloque de 512 tokens.
-- Inferencia con memoria constante (sin caché KV ni atención).
-- Refinamiento de la pila completa: al subdividir las 8 capas en N pasos de tamaño 8/N, la función computada se mantiene dentro de 0,01 nats para N entre 8 y 16 y dentro de 0,08 nats para N = 32.
-- Sin soporte documentado de tool calling, function calling, agentes, visión, audio ni modo de razonamiento explícito.
-- Multilingüismo: no disponible (solo inglés).
+- Generacion de texto a nivel de token sobre codigo Python, con pipeline de Hugging Face `text-generation`.
+- Modelado de lenguaje con dinámica conservadora: todas las fuerzas provienen de un potencial aprendido, lo que permite estudiar propiedades de flujo continuo y refinamiento por subdivisión de pasos.
+- Refinamiento de pila completa: al ejecutar las 8 capas con más pasos de integración (N de 8 a 16, incluidos valores nunca vistos como 9, 10, 11, 13, 14, 15), el modelo computa esencialmente la misma función (dentro de 0,01 nats); a N = 32 dentro de 0,08 nats.
+- No hay soporte declarado de tool calling, function calling, agentes, visión ni audio.
+- No está indicado soporte multilingüe: el entrenamiento es sobre código Python en inglés.
 
 ## Casos de uso
 
-- Investigación en arquitecturas sin atención: el modelo sirve como punto de comparación controlado frente a transformers de presupuesto equivalente (GPT-2 emparejado) para medir la brecha de perplejidad en código Python.
-- Estudio de refinamiento de profundidad: permite experimentar con la subdivisión de capas en N pasos sobre un tiempo de integración fijo, verificando la invariancia de la función computada entre N = 8 y N = 16.
-- Ablaciones de mecanismos: al compartir arquitectura y lotes con K2-L8-R6-CODE, aísla el efecto del entrenamiento con pasos variables (VS) frente a un N fijo.
-- Validación de modelos de energía conservativos: útil para comprobar empíricamente que un potencial escalar con integrador BAOAB puede entrenarse a escala de 53 M de parámetros sin gradientes inestables.
-- Reproducción de estudios pre-registrados: los registros de ejecución (pasos, normas de gradiente, monitor SCAF) permiten replicar el protocolo y auditar la salud del entrenamiento.
-- Evaluación de memoria constante en inferencia: escenario de interés para despliegues con restricciones de memoria donde una caché KV creciente no es viable, aunque el modelo no está optimizado para producción.
-- Docencia y experimentación con mecánica lagrangiana aplicada a NLP: ilustra cómo formular la generación de tokens como dinámica conservativa sobre una variedad riemanniana.
+- Investigacion en arquitecturas sin atencion: sirve como punto de comparación empírica frente a transformers en tareas de modelado de código, con resultados pre-registrados y reproducibles.
+- Estudios de integracion numerica en deep learning: permite verificar experimentalmente si una pila de capas discretas aproxima un flujo continuo, subdividiendo pasos sin reentrenar.
+- Ablations controladas de mecanismos: forma parte de una colección (estudio ladder de profundidad) que compara 2, 4 y 8 capas, 2 frente a 8 pozos, y rango 4 frente a 6 con presupuesto de tokens emparejado.
+- Modelado de codigo Python a pequena escala: generación y evaluación de perplejidad sobre CodeParrot, útil como baseline experimental ligero (0,2 GB de repo).
+- Reproduccion de experimentos de modelos basados en energia: con licencia CC-BY-4.0 y notas complementarias publicadas, es adecuado para replicar los experimentos de refinamiento (Gate 3, Cell 6b-7).
+- Ensenanza y divulgacion cientifica: la conexión con mecánica lagrangiana, métrica de Jacobi y geometría riemanniana lo hace didáctico para cursos sobre físicas-informed machine learning.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Único resultado publicado (declarado por el autor, no verificado):
 
-| Modelo | Capas | Pozos | Rango | Entrenado a N | Perplejidad asentada | Frente al GPT-2 emparejado |
+| Tarea | Dataset | Metrica | Valor |
+|---|---|---|---|
+| text-generation | CodeParrot clean (Python), split validacion | Perplejidad (bloque 512, asentada, media de las tres ultimas evaluaciones de 500 pasos) | 5,6506 |
+
+Comparativa dentro de la propia familia (perplejidad asentada sobre CodeParrot validacion):
+
+| Modelo | Capas | Pozos | Rango | Entrenado en N | Perplejidad | Frente al GPT-2 emparejado |
 |---|---:|---:|---:|---|---:|---:|
-| L8-CODE | 8 | 8 | 4 | 8 | 5,35 | +8,0 % |
-| K2-L8-CODE | 8 | 2 | 4 | 8 | 5,67 | +14,3 % |
-| K2-L8-R6-CODE | 8 | 2 | 6 | 8 | 5,54 | +11,8 % |
-| K2-L8-R6-VS-CODE (este modelo) | 8 | 2 | 6 | 8, 12, 16 | 5,65 | +13,9 % |
-| GPT-2 emparejado (no en el Hub) | 8 | — | — | — | 4,96 | — |
+| L8-CODE | 8 | 8 | 4 | 8 | 5,35 | +8,0% |
+| K2-L8-CODE | 8 | 2 | 4 | 8 | 5,67 | +14,3% |
+| K2-L8-R6-CODE | 8 | 2 | 6 | 8 | 5,54 | +11,8% |
+| K2-L8-R6-VS-CODE (este modelo) | 8 | 2 | 6 | 8, 12, 16 | 5,65 | +13,9% |
+| GPT-2 emparejado (no publicado en el Hub) | 8 | — | — | — | 4,96 | — |
 
-La perplejidad asentada de 5,65 es la media de las log-perplejidades de las evaluaciones en los pasos 18.000, 18.500 y 19.000 (5,56, 5,65 y 5,74); el mejor valor es 5,56 en el paso 18.000. Se mide en bloque de 512 tokens, a N = 8, sobre los primeros 2 M de tokens de los ficheros de validación de CodeParrot (split a nivel de fichero).
-
-Penalización de refinamiento en nats (ln(PPL_N / PPL_8)) en el paso 18.000, para el modelo entrenado solo a N = 8: se reportan valores para N = 4, 6, 9, 10, 11, 12, 13, 14, 15, 16, 24 y 32; el modelo entrenado solo a 8 pasos pierde 1,3 y 1,7 nats en N = 24 y N = 32 respectivamente. Los valores concretos de la tabla de refinamiento del modelo VS no están completos en la información disponible.
+No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandarizados.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma directa; con 53,1 M de parámetros y pesos en punto flotante de 32 bits, el modelo ocupa del orden de 0,2 GB, coherente con el tamaño del repositorio.
-- GPU recomendadas: no se especifican; el entrenamiento se ejecutó en sesiones de Colab con pico de 63,6 GB, lo que implica GPUs de gama alta (A100/H100 de 80 GB o equivalentes) para reproducir el entrenamiento.
-- Cabe en GPU de consumo: sí, por tamaño de parámetros, aunque no hay datos publicados de inferencia en RTX 4090 u otras consumer GPU.
-- Opciones de despliegue: no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI; el modelo se distribuye como pesos PyTorch y no es un transformer estándar, por lo que esas herramientas no son aplicables sin adaptación.
-- Latencia y throughput: no disponibles; el único dato es 5,5 s por paso de entrenamiento con checkpoint V_φ y sin checkpointing de capas.
+- Memoria en entrenamiento: pico de 63,6 GB (con los caminos de 16 pasos) y 55,4 GB en evaluacion, segun los datos del autor; requiere A100 de 80 GB o hardware equivalente (el autor uso Colab, presumiblemente con A100).
+- Inferencia: no se publican cifras de VRAM de inferencia; dado el tamano del repo (0,2 GB) y los 53,1M de parametros en fp32, deberia caber con holgura en GPUs de consumo (del orden de 1-2 GB de pesos, mas overhead de la integracion numerica, no cuantificado por el autor).
+- Velocidad de entrenamiento declarada: 5,5 s por paso con checkpoint de la fuerza V_phi y sin checkpointing de capas.
+- Despliegue: PyTorch puro; no se mencionan compatibilidades con vLLM, llama.cpp, Ollama ni TGI (al no ser un transformer estandar, es probable que no sean aplicables sin adaptacion).
+- No hay datos de latencia ni throughput de inferencia.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Perplejidad (CodeParrot clean, bloque 512) | Licencia | Disponibilidad |
-|---|---:|---|---:|---|---|
-| K2-L8-R6-VS-CODE (este) | 53,1 M | No disponible | 5,65 | CC-BY-4.0 | Hugging Face |
-| K2-L8-R6-CODE | 53,1 M | No disponible | 5,54 | CC-BY-4.0 | Hugging Face |
-| K2-L8-CODE | 53,1 M | No disponible | 5,67 | CC-BY-4.0 | Hugging Face |
-| L8-CODE | 53,1 M | No disponible | 5,35 | CC-BY-4.0 | Hugging Face |
-| GPT-2 emparejado | ~14,2 M fuera de embeddings | No disponible | 4,96 | No disponible | No en el Hub |
+| Modelo | Parametros | Contexto | Arquitectura | Perplejidad (CodeParrot) | Licencia |
+|---|---:|---:|---|---:|---|
+| K2-L8-R6-VS-CODE (este) | 53,1M | 512 | Conservador sin atencion | 5,65 | CC-BY-4.0 |
+| GPT-2 emparejado del autor | ~53,1M (14,2M fuera de embeddings) | 512 | Transformer | 4,96 | no disponible (no esta en el Hub) |
+| K2-L8-R6-CODE (padre) | 53,1M | 512 | Conservador sin atencion | 5,54 | CC-BY-4.0 |
+| CodeParrot small (referencia de la misma familia de datos) | ~125M | 1024 | Transformer | no disponible en esta ficha | Apache-2.0 |
 
-Las alternativas comparables son las variantes de la misma escalera de profundidad del proyecto semsimula; no se han identificado modelos externos equivalentes con los que comparar directamente.
+El contraste relevante es interno: el modelo pierde un 13,9% de perplejidad frente al transformer emparejado, pero gana la propiedad de refinamiento de pila completa, que el padre entrenado solo a N = 8 no tiene (pierde 1,3 y 1,7 nats al evaluarse a 24 y 32 pasos).
 
 ## Limitaciones y advertencias
 
-- Brecha de calidad: la perplejidad es un 13,9 % peor que la de un GPT-2 emparejado por presupuesto de tokens, y el entrenamiento con pasos variables empeora ligeramente respecto a su padre de paso fijo (5,65 frente a 5,54).
-- No es un transformer: no es compatible con ecosistemas estándar de inferencia (vLLM, llama.cpp, TGI) sin trabajo de adaptación.
-- Idiomas: solo inglés; no hay soporte multilingüe documentado.
-- Contexto: no se documenta longitud de contexto; las evaluaciones usan bloques de 512 tokens.
-- Licencia: CC-BY-4.0 permite uso comercial con atribución, pero el modelo es un artefacto de investigación sin garantías de robustez.
-- Riesgo de alucinación: no evaluado; no hay benchmarks de generación, razonamiento ni código funcional más allá de la perplejidad.
-- Sesgos: no documentados; el entrenamiento con CodeParrot clean hereda los sesgos del corpus de código Python.
-- Caveat técnico: existe un término no conservativo (straight-through de la selección top-k del potencial de pares) que puede eliminarse en evaluación con un coste de 0,0006 nats.
-- Resultados no verificados: las métricas del model-index están marcadas como `verified: false` y proceden del propio autor.
-- Reproducibilidad: el entrenamiento se repartió entre relanzamientos y sesiones de Colab con autosave por tiempo de reloj, lo que introduce variabilidad en la réplica exacta.
+- Rendimiento inferior al transformer equivalente: un 13,9% peor en perplejidad que el GPT-2 emparejado; no es un modelo competitivo en calidad de generacion de codigo.
+- Conservacion casi exacta pero no perfecta: el termino straight-through del potencial de pares rompe la conservacion de forma medible (aunque solo 0,0006 nats si se elimina en evaluacion).
+- Contexto muy corto: 512 tokens, insuficiente para archivos de codigo largos o conversaciones.
+- Entrenado unicamente sobre codigo Python en ingles; sin garantias fuera de esa distribucion.
+- Sin cuantizacion publicada ni formatos de despliegue estandar (GGUF, safetensors no confirmados); la integracion requiere codigo propio del autor.
+- Resultados no verificados por terceros: la perplejidad y las curvas de refinamiento son declaraciones del autor (metrica marcada como `verified: false`).
+- Licencia CC-BY-4.0: permite uso comercial con atribucion, pero al ser un modelo experimental a muy pequeña escala (656 descargas, 0 likes), no hay comunidad ni soporte.
+- Riesgo de alucinacion y sesgos: no evaluado; al ser un modelo de investigacion sin alignment, no debe usarse en produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2-r6-vs8-12-16
-- Modelo padre K2-L8-R6-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2-r6
-- Variante L8-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2
-- Variante K2-L8-CODE: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2
-- Colección depth-on-code: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-depth-on-code-6ae76925374cab20b1cb7d5e
-- Notas de refinamiento y entrenamiento con pasos variables: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
-- Celdas de diagnóstico de la escalera de profundidad: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Ladder_Notebook_Diagnostic_Cells.md
-- Dataset CodeParrot clean (train): https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
-- Dataset CodeParrot clean (valid): https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid
+- Model card: https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2-r6-vs8-12-16
+- Modelo padre (K2-L8-R6-CODE): https://huggingface.co/dimitarpg13/semsimula-ladder-live-code-d384-l8-none-norc-sr2-k2-r6
+- Coleccion Gen 3 depth-on-code: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-depth-on-code-6ae76925374cab20b1cb7d5e
+- Repositorio del paper (notas complementarias, Gate 3): https://github.com/dimitarpg13/semsimula-paper
+- Notas sobre experimentos de refinamiento y entrenamiento con pasos variables: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/Refinement_Experiments_and_Variable_Step_Training.md
+- Notebook de diagnostico del ladder: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Ladder_Notebook_Diagnostic_Cells.md
+- Dataset de entrenamiento: https://huggingface.co/datasets/codeparrot/codeparrot-clean-train
+- Dataset de validacion: https://huggingface.co/datasets/codeparrot/codeparrot-clean-valid

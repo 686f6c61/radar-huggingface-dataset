@@ -1,0 +1,118 @@
+{
+  "schema": 2,
+  "id": "project-galaxies/Poton-v1-135M-Base",
+  "slug": "project-galaxies-poton-v1-135m-base",
+  "author": "project-galaxies",
+  "url": "https://huggingface.co/project-galaxies/Poton-v1-135M-Base",
+  "created_at": "2026-12-23T18:01:58.000Z",
+  "updated_at": "2026-12-23T18:13:59.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "poton",
+    "text-generation",
+    "project-galaxies",
+    "slm",
+    "small-language-model",
+    "base-model",
+    "from-scratch",
+    "custom_code",
+    "muon",
+    "adamw",
+    "wsd",
+    "gqa",
+    "sliding-window-attention",
+    "swiglu",
+    "rope",
+    "135m",
+    "en",
+    "dataset:HuggingFaceFW/fineweb-edu",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 136179456,
+  "parameters_human": "136.2M",
+  "storage_bytes": 272533817,
+  "storage_human": "273 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": null,
+      "dataset": "HellaSwag (0-shot)",
+      "metric": "Normalized Accuracy",
+      "value": 30.46
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Easy (0-shot)",
+      "metric": "Normalized Accuracy",
+      "value": 43.56
+    },
+    {
+      "task": null,
+      "dataset": "ARC-Challenge (0-shot)",
+      "metric": "Normalized Accuracy",
+      "value": 23.21
+    },
+    {
+      "task": null,
+      "dataset": "PIQA (0-shot)",
+      "metric": "Normalized Accuracy",
+      "value": 60.01
+    },
+    {
+      "task": null,
+      "dataset": "WinoGrande (0-shot)",
+      "metric": "Accuracy",
+      "value": 51.22
+    },
+    {
+      "task": null,
+      "dataset": "LAMBADA OpenAI (0-shot)",
+      "metric": "Accuracy",
+      "value": 22.98
+    },
+    {
+      "task": null,
+      "dataset": "BoolQ (0-shot)",
+      "metric": "Accuracy",
+      "value": 57.71
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "FineWeb-Edu (Held-Out Val Shard, 49k tokens)",
+      "metric": "Base Validation Cross-Entropy",
+      "value": 2.7791
+    },
+    {
+      "task": "Language Modeling",
+      "dataset": "FineWeb-Edu (Held-Out Val Shard, 49k tokens)",
+      "metric": "Base Validation Perplexity",
+      "value": 16.1
+    }
+  ],
+  "sources": []
+}

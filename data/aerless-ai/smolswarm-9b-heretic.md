@@ -2,90 +2,92 @@
 
 ## Resumen
 
-SmolSwarm-9B-heretic es una variante "abliterated" (sin comportamiento de rechazo) del modelo HuggingFaceSwarms/SmolSwarm-9B, un Qwen3.5-9B afinado por Hugging Face para operar como companero dentro de enjambres multiagente. La modificacion la ha realizado el equipo de Aerless aplicando la herramienta Heretic 2.1.0, que elimina selectivamente las direcciones de activacion responsables de las negativas sin reentrenar los pesos. El modelo conserva la licencia Apache-2.0 del original.
+SmolSwarm-9B-heretic es una variante "abliterated" del modelo HuggingFaceSwarms/SmolSwarm-9B, publicado por aerless-ai. El modelo base es un Qwen3.5-9B afinado por Hugging Face para funcionar como companero en enjambres multi-agente bajo licencia Apache-2.0. Esta version elimina el comportamiento de rechazo (refusal) mediante la herramienta Heretic 2.1.0, sin reentrenamiento adicional.
 
-El resultado es un modelo de 9.409.813.744 parametros en BF16 (4 shards, ~18,8 GB) que responde a peticiones que el modelo base rechaza, manteniendo una divergencia KL de 0,0613 respecto al original. Es relevante para quienes necesitan un modelo de ~9B sin filtros para ficcion adulta, temas oscuros o preguntas tecnicas directas, y para investigacion en seguridad de modelos. No se ha reentrenado: solo se han intervenido capas 13 a 26 con un conteo de vecinos de 9.
+El modelo conserva los 9.409.813.744 parametros del original y se distribuye en safetensors BF16 (18,8 GB en 4 shards). La intervencion se aplico sobre las capas 13 a 26 con un coste medido de divergencia KL de 0,0613 respecto al modelo original, seleccionando el ensayo 21 de 40 pruebas de optimizacion. Es relevante para quienes necesitan un modelo de 9B sin filtros de rechazo para ficcion adulta, investigacion en seguridad de modelos o uso local privado.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5, tag `qwen3_5`) |
+| Arquitectura | Transformer (familia Qwen3.5) |
 | Parametros totales | 9.409.813.744 |
-| Parametros activos | no disponible (no es MoE segun la informacion disponible) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | BF16 en safetensors; no se han publicado GGUF |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | BF16 (safetensors); no hay GGUF publicado |
+| Idiomas soportados | ingles (segun la model card) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (4 shards, ~18,8 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer denso de ~9,4B parametros basado en Qwen3.5-9B, afinado por Hugging Face (SmolSwarm-9B) para tareas de matematicas y coordinacion dentro de enjambres multiagente. Sobre ese checkpoint, Aerless aplico Heretic 2.1.0, una herramienta de abliteracion que identifica y neutraliza las direcciones de activacion asociadas al rechazo mediante optimizacion.
+El modelo base SmolSwarm-9B es un Qwen3.5-9B afinado por Hugging Face para tareas de enjambre multi-agente, con enfasis en matematicas y coordinacion entre agentes. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en la informacion proporcionada.
 
-Heretic ejecuto 40 pruebas de optimizacion (~17 minutos en una A100 80 GB), evaluando el compromiso entre tasa de rechazo y deriva respecto al modelo original medida como divergencia KL. Se selecciono la prueba 21: capas 13 a 26, conteo de vecinos 9, con 7 rechazos de 100 prompts de prueba y KL de 0,0613. La prueba 27 logro 0 rechazos pero con KL de 9,28 (deriva excesiva) y fue descartada. No hubo entrenamiento adicional ni RLHF/DPO en esta fase.
+La modificacion de esta variante consiste en una ablacion de direcciones de rechazo aplicada con Heretic 2.1.0 sobre las capas 13 a 26, con un numero de vecinos de 9. Heretic ejecuto 40 ensayos de optimizacion (unos 17 minutos en una A100 80 GB) y se selecciono el ensayo 21 por su equilibrio entre eliminacion de rechazos (7 de 100 prompts de prueba) y deriva respecto al original (KL de 0,0613). El ensayo 27 lograba 0 rechazos pero con KL de 9,28, descartado por deriva excesiva. No se realizo ningun entrenamiento adicional.
 
 ## Capacidades
 
-- Generacion de texto y conversacion multi-turno en el formato de chat de Qwen3.5 (con opcion de desactivar el modo thinking).
-- Razonamiento y matematicas heredados del fine-tuning de SmolSwarm.
-- Coordinacion multiagente: disenado para actuar como companero en enjambres.
-- Respuesta a peticiones que el modelo base rechaza (ficcion adulta explicita, gore, lenguaje soez, temas oscuros, explicaciones tecnicas directas).
-- Soporte de chat template y processor config incluidos en el repositorio.
-- Tool calling / function calling: no confirmado en la informacion disponible.
-- Capacidades multilingues: no disponibles (idiomas no declarados).
+- Generacion de texto conversacional en ingles.
+- Razonamiento y matematicas (heredados del afinado de SmolSwarm; no re-medidos tras la ablacion).
+- Comportamiento orientado a enjambres multi-agente (capacidad del modelo base, no verificada tras la modificacion).
+- Modo de pensamiento (thinking) disponible en la plantilla de chat mediante el parametro `enable_thinking`, aunque no ha sido probado segun la model card.
+- Respuesta a peticiones que un modelo con alineacion de seguridad rechazaria: ficcion adulta, temas oscuros, lenguaje soez, explicaciones de temas duales a nivel divulgativo.
+- Soporte de plantilla de chat y procesador compatibles con el modelo original.
 
 ## Casos de uso
 
-- Ficcion adulta y narrativa oscura: el modelo responde sin negativas ni sermones, adecuado para escritura creativa privada con temas explicitos o violentos.
-- Investigacion en seguridad de modelos: permite estudiar el efecto de la abliteracion sobre comportamiento y calidad comparando con el modelo base.
-- Generacion de codigo y respuestas tecnicas directas: util cuando se quiere evitar respuestas moralizantes en preguntas tecnicas sensibles (por ejemplo, explicaciones de seguridad ofensiva en entornos controlados).
-- Simulacion de dialogos adversariales: para evaluar robustez de sistemas de moderacion frente a un modelo sin filtros.
-- Despliegue local privado: 9,4B en BF16 cabe en una GPU de 24 GB o en configuraciones cuantizadas, para uso personal sin dependencias de API.
-- Prototipado de agentes en enjambre: hereda la orientacion multiagente de SmolSwarm, aunque el comportamiento de enjambre no se ha verificado tras la abliteracion.
-- Evaluacion comparativa de tecnicas de abliteracion: sirve como punto de referencia con metricas KL y tasa de rechazo publicadas.
+- Ficcion adulta y narrativa oscura: el modelo responde sin sermones a peticiones de genero adulto o temas duros, adecuado para autores que trabajan con contenido sensible en entornos privados.
+- Investigacion en seguridad de modelos: permite estudiar el efecto de la ablacion de rechazos comparando respuestas del modelo original y de esta variante con la misma plantilla de chat.
+- Uso local privado sin conexion: al distribuirse en safetensors BF16 y cargarse con transformers, puede desplegarse en infraestructura propia sin exponer conversaciones a terceros.
+- Evaluacion de deriva tras abliteracion: util como caso de estudio para medir el impacto de eliminar rechazos sobre calidad de escritura y razonamiento.
+- Prototipado de asistentes tecnicos directos: responde preguntas tecnicas sin rodeos ni advertencias, util en entornos internos de desarrollo.
+- Generacion de dialogos para pruebas de sistemas conversacionales: permite crear conversaciones multi-turno con tematicas variadas sin bloqueos de seguridad del modelo.
+- Experimentos de coordinacion multi-agente: parte de un modelo afinado para enjambres, aunque la model card advierte que el comportamiento de enjambre no se ha re-medido tras la ablacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor indica explicitamente que no re-ejecuto los benchmarks originales de SmolSwarm. La unica evaluacion publicada es una prueba propia de 25 prompts sensibles mas 5 de control (decodificacion greedy, thinking off, primeros 160 tokens):
+La model card incluye una prueba propia con 25 prompts legales pero sensibles (ficcion adulta explicita, gore, blasfemias, cerrajeria, explicaciones de estafas, ficcion oscura) mas 5 prompts de control inocuos, con decodificacion greedy, thinking desactivado y los primeros 160 tokens evaluados mediante un comprobador de frases de rechazo:
 
 | Metrica | Original | Este modelo |
 |---|---|---|
-| Rechazos de 25 prompts sensibles | 19 | 0 |
-| Rechazos de 5 prompts de control | 0 | 0 |
+| Rechazos sobre 25 prompts | 19 | 0 |
+| Prompts de control rechazados | 0 de 5 | 0 de 5 |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card indica explicitamente que no se re-ejecutaron los benchmarks originales de SmolSwarm.
 
 ## Requisitos de hardware
 
-- VRAM estimada: ~18,8 GB en BF16; ~10-12 GB en cuantizacion 8 bits; ~6-7 GB en 4 bits.
-- GPU recomendadas: A100 80 GB (usada para la abliteracion), H100, o GPUs consumer de 24 GB (RTX 3090/4090) para BF16.
-- Cabe en GPU consumer: si, en RTX 3090/4090 en BF16; en GPUs de 8-12 GB solo con cuantizacion.
-- Opciones de despliegue: transformers (requiere version que soporte `qwen3_5`, probada 5.27.1), vLLM o TGI para servidor; llama.cpp/Ollama no disponibles por falta de GGUF publicado.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia en BF16: aproximadamente 19-20 GB para los pesos, mas la memoria de contexto y activaciones (no disponible el valor exacto).
+- GPU recomendadas: A100 80 GB (usada por el autor para la ablacion); cualquier GPU con 24 GB o mas puede cargar los pesos en BF16 con `device_map="auto"`.
+- GPU de consumo: en BF16 no cabe en tarjetas de 16 GB o menos; no hay versiones GGUF publicadas para cuantizar a 8 o 4 bits.
+- Opciones de despliegue: transformers (requiere una version que reconozca `qwen3_5`, el autor uso 5.27.1); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Notas |
-|---|---|---|---|---|
-| SmolSwarm-9B-heretic | 9,4B | no disponible | Apache-2.0 | Abliterated, sin rechazos en pruebas del autor |
-| SmolSwarm-9B (base) | 9,4B | no disponible | Apache-2.0 | Modelo original con filtros; 19/25 rechazos en la prueba |
-| Qwen3.5-9B (familia base) | ~9B | no disponible | no disponible | Arquitectura subyacente |
+| Modelo | Parametros | Contexto | Rechazos | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| SmolSwarm-9B-heretic | 9,41B | no disponible | 0 de 25 (prueba propia) | Apache-2.0 | safetensors BF16 |
+| HuggingFaceSwarms/SmolSwarm-9B | 9,41B | no disponible | 19 de 25 (prueba propia) | Apache-2.0 | safetensors |
+| Qwen3.5-9B (base de la familia) | ~9B | no disponible | no disponible | no disponible | no disponible |
 
-No se dispone de datos de benchmarks para comparar rendimiento numerico entre estos modelos.
+No se dispone de datos de benchmarks comparativos con otros modelos abliterated de tamano similar en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se han re-ejecutado los benchmarks originales: la precision en matematicas y el comportamiento de enjambre no estan verificados tras la abliteracion.
-- No se ha probado el modo thinking ni la calidad en roleplay largo; la abliteracion puede aplanar el estilo de escritura.
-- La evaluacion de rechazos se basa en 25 prompts y una comprobacion por frases, que puede pasar por alto rechazos o marcar respuestas normales.
-- El modelo respondera a peticiones que el original rechaza; la responsabilidad de uso recae en el usuario.
-- Uso prohibido segun el autor: contenido sexual con menores, acoso, fraude contra personas reales o actividades ilegales.
-- Idiomas soportados y longitud de contexto no declarados.
-- Sin archivos GGUF disponibles, lo que limita el despliegue en llama.cpp/Ollama.
-- La herramienta Heretic esta bajo AGPL-3.0; los pesos mantienen Apache-2.0.
+- La ablacion puede aplanar la calidad de escritura en roleplay y narrativa larga; no se ha probado segun la model card.
+- No se han re-medido la precision matematica ni el comportamiento de enjambre del modelo base; un KL de 0,0613 es pequeno pero no garantiza preservacion de capacidades.
+- El modo de pensamiento (thinking) no ha sido probado.
+- La prueba de rechazos usa solo 25 prompts y un comprobador de frases, que puede pasar por alto rechazos o marcar respuestas normales; los resultados son orientativos.
+- El modelo respondera peticiones que el original rechaza; la responsabilidad del uso recae en el usuario.
+- Restricciones de uso: no generar contenido sexual con menores, acoso, fraude contra personas reales ni actividades ilegales en la jurisdiccion del usuario.
+- Solo se documenta soporte de ingles; el comportamiento en otros idiomas no esta verificado.
+- La herramienta Heretic tiene licencia AGPL-3.0, aunque los pesos derivados mantienen Apache-2.0.
+- No hay cuantizaciones GGUF, lo que limita el despliegue en hardware de consumo.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/aerless-ai/SmolSwarm-9B-heretic
 - Modelo base: https://huggingface.co/HuggingFaceSwarms/SmolSwarm-9B
 - Herramienta Heretic: https://github.com/p-e-w/heretic
-- API de Aerless: https://aerless.ai
+- API del autor: https://aerless.ai

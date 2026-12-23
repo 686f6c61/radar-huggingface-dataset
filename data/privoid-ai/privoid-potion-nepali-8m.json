@@ -1,0 +1,80 @@
+{
+  "schema": 2,
+  "id": "Privoid-ai/Privoid-Potion-Nepali-8M",
+  "slug": "privoid-ai-privoid-potion-nepali-8m",
+  "author": "Privoid-ai",
+  "url": "https://huggingface.co/Privoid-ai/Privoid-Potion-Nepali-8M",
+  "created_at": "2026-12-23T15:28:22.000Z",
+  "updated_at": "2026-12-23T15:48:55.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "model2vec",
+  "languages": [
+    "en",
+    "ne"
+  ],
+  "tags": [
+    "model2vec",
+    "onnx",
+    "safetensors",
+    "sentence-transformers",
+    "static-embeddings",
+    "sentence-similarity",
+    "feature-extraction",
+    "transformers.js",
+    "edge-ai",
+    "rag",
+    "semantic-search",
+    "privoid",
+    "en",
+    "ne",
+    "base_model:intfloat/multilingual-e5-small",
+    "base_model:quantized:intfloat/multilingual-e5-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8192000,
+  "parameters_human": "8.2M",
+  "storage_bytes": 65540894,
+  "storage_human": "66 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "ne-en retrieval (opus-100)",
+      "dataset": "ne-en retrieval (opus-100)",
+      "metric": "MRR@10 (int8 ONNX)",
+      "value": 0.8357
+    },
+    {
+      "task": "SIB-200 npi_Deva -> eng_Latn retrieval (Davlan/sib200)",
+      "dataset": "SIB-200 npi_Deva -> eng_Latn retrieval (Davlan/sib200)",
+      "metric": "MRR@10 (int8 ONNX)",
+      "value": 0.973
+    },
+    {
+      "task": "SIB-200 topic classification",
+      "dataset": "Davlan/sib200",
+      "metric": "Accuracy (int8 ONNX, logistic regression probe)",
+      "value": 0.7647
+    }
+  ],
+  "sources": []
+}

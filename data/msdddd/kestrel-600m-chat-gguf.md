@@ -1,91 +1,83 @@
 # MSDDDD/Kestrel-600M-Chat-GGUF
 
 ## Resumen
+Kestrel-600M-Chat-GGUF es la version cuantizada en formato GGUF de Kestrel-600M-Chat, un modelo conversacional pequeno publicado por el usuario MSDDDD en Hugging Face. Con 728.891.392 parametros en los metadatos del Hub (etiquetado como 600M por el autor) y 1.3 GB de tamano de repositorio, el modelo esta disenado para ejecutarse en moviles y equipos de escritorio mediante llama.cpp y aplicaciones compatibles.
 
-Kestrel-600M-Chat-GGUF es la distribucion en formato GGUF del modelo conversacional MSDDDD/Kestrel-600M-Chat, publicado por el usuario MSDDDD bajo el alias de proyecto Nemeq. Se trata de un modelo de lenguaje pequeno (728.891.392 parametros totales segun los metadatos del Hub, aunque el nombre comercial indique 600M) orientado a generacion de texto conversacional, empaquetado especificamente para su uso con llama.cpp y aplicaciones moviles como PocketPal, ChatterUI o Layla.
+La relevancia de esta publicacion radica en su distribucion en dos cuantizaciones listas para el usuario: Q4_K_M (494 MB), recomendada para telefonos, y Q8_0 (781 MB), orientada a calidad en PC. El modelo base emplea arquitectura Qwen3 segun la propia model card (no tiene softcap de logits, mientras que el modelo original aplica un softcap final de 30), y la licencia Apache 2.0 permite uso comercial sin restricciones relevantes.
 
-El repositorio incluye dos cuantizaciones: Q4_K_M (494 MB), recomendada para telefonos por su velocidad, y Q8_0 (781 MB), orientada a maxima calidad. La plantilla de chat esta integrada en el propio GGUF con un formato minimalista `User: {message}` / `Assistant:` y token de parada `<|endoftext|>`, lo que simplifica su integracion en clientes ligeros sin configuracion adicional.
-
-Su relevancia radica en el nicho de modelos de menos de 1.000 millones de parametros ejecutables en dispositivos de consumo y moviles, con licencia Apache 2.0 permisiva. No obstante, el repositorio no aporta informacion sobre datos de entrenamiento, benchmarks ni composicion del dataset, por lo que las evaluaciones de calidad deben considerarse no disponibles.
+El alcance declarado por el autor es acotado: preguntas cortas y fragmentos de codigo pequenos, con debilidad reconocida en tareas largas, conocimiento factual e idiomas distintos del ingles. No hay datos disponibles sobre longitud de contexto, composicion de entrenamiento ni benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer tipo Qwen3 (segun la model card, llama.cpp usa la arquitectura Qwen3 para este modelo) |
-| Parametros totales | 728.891.392 (metadatos del Hub); nombre comercial 600M |
+| Arquitectura | Qwen3 (segun la model card del build GGUF) |
+| Parametros totales | 728.891.392 (metadatos del Hub; etiquetado como 600M) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M, Q8_0 (en este repo GGUF); el modelo base puede tener otras no listadas |
-| Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (modelo base presumiblemente en safetensors, no confirmado) |
+| Tipos de cuantizacion | Q4_K_M, Q8_0 |
+| Idiomas soportados | no disponibles (el autor advierte de debilidad en idiomas no ingleses) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
+La model card identifica el modelo como perteneciente a la arquitectura Qwen3, con una salvedad tecnica importante: el modelo original aplica un logit softcap final de 30 que la implementacion de Qwen3 en llama.cpp no reproduce, por lo que el muestreo resulta ligeramente mas agudo en los builds GGUF, aunque la generacion greedy es identica. Esta observacion es coherente con una arquitectura transformer decoder-only, si bien no se detalla el numero de capas, dimension de embeddings ni mecanismo de atencion.
 
-La model card indica que el modelo emplea una arquitectura compatible con Qwen3 en llama.cpp. El detalle mas relevante es que el modelo original aplica un logit softcap final de 30, caracteristica ausente en la implementacion de Qwen3 de llama.cpp; como consecuencia, el muestreo en GGUF resulta ligeramente mas "afilado" (distribucion mas concentrada), aunque la salida greedy es identica. El autor recomienda compensar con una temperatura algo menor (sugerida 0.3-0.6).
-
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplicaron tecnicas de RLHF, DPO o instruccion supervisada, ni sobre innovaciones tecnicas adicionales. Tampoco se documenta si el modelo base es un preentrenamiento desde cero o un fine-tuning de otro modelo.
+No hay informacion sobre volumen de tokens de entrenamiento, composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO o ajuste por instrucciones en el modelo base. El autor no documenta innovaciones especificas ni metodos de entrenamiento.
 
 ## Capacidades
-
-- Generacion de texto conversacional multi-turno mediante plantilla `User:` / `Assistant:`.
-- Razonamiento basico y respuesta a instrucciones en formato chat (segun el tag `conversational`).
-- Compatibilidad con endpoints estilo API (tag `endpoints_compatible`).
-- Ejecucion en llama.cpp y en aplicaciones moviles (PocketPal, ChatterUI, Layla).
-- Capacidad multilingue: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades especiales (thinking mode, vision, audio): no disponible.
+- Generacion de texto conversacional en ingles, con calidad adecuada en preguntas cortas.
+- Generacion de fragmentos de codigo pequenos, segun la propia model card.
+- Soporte de chat mediante plantilla embebida con formato `User: {message}` / `Assistant:` y token de parada `<|endoftext|>`.
+- Funcionamiento offline en telefonos y PC con llama.cpp, Llama.cpp-based apps y runtimes compatibles.
+- Capacidades multilingues limitadas: el autor declara debilidad en idiomas distintos del ingles.
+- No se documentan capacidades de tool calling, agentes, vision, audio ni modo thinking.
 
 ## Casos de uso
-
-- Asistente conversacional en movil sin conexion: con Q4_K_M (494 MB) el modelo cabe en telefonos de gama media y puede ejecutarse mediante PocketPal o ChatterUI para respuestas basicas sin enviar datos a la nube.
-- Prototipado rapido de chatbots: la plantilla de chat embebida y el token de parada `<|endoftext|>` permiten montar un chatbot funcional en llama.cpp con pocas lineas de codigo, util para validar interfaces antes de escalar a modelos mayores.
-- Clasificacion y etiquetado de texto ligero: para tareas de extraccion de intenciones o categorizacion de mensajes cortos en entornos con recursos limitados.
-- Generacion de respuestas en juegos o NPCs: el tamano reducido permite latencias bajas en GPU consumer y en CPU, adecuado para dialogos de personajes en tiempo real.
-- Educacion y demostraciones de IA local: sirve como ejemplo didactico de cuantizacion GGUF y despliegue en dispositivos, dado su peso reducido y licencia permisiva.
-- Filtrado previo o enrutado de consultas: puede actuar como primera capa para decidir si una peticion requiere un modelo mayor, reduciendo coste en pipelines con muchos usuarios.
+- Asistente conversacional local en movil: integrado mediante PocketPal AI, ChatterUI o Layla, el modelo atiende preguntas cortas sin conexion con un uso de almacenamiento de 494 MB en Q4_K_M.
+- Autocompletado y ayuda de escritura en escritorio: integrado en LM Studio, Ollama o Jan, genera respuestas breves con temperatura 0.3-0.5 y hasta 300-400 tokens, adecuado para edicion de textos cortos.
+- Generacion de snippets de codigo acotados: uso en tareas de una funcion o linea, con el modelo actuando como asistente en el editor mediante llama.cpp.
+- Prototipado de interfaces conversacionales: permite validar flujos multi-turno con un coste de memoria minimo antes de migrar a modelos mayores.
+- Filtros y clasificacion de texto de bajo coste: su reducido tamano permite ejecutarlo en CPU o GPU integrada para tareas de respuesta corta y etiquetado.
+- Demos y evaluacion de llama.cpp: util para desarrolladores que quieren probar pipelines GGUF con un modelo de licencia Apache 2.0 y sin dependencias de red.
+- Agente local basico con max 300-400 tokens de salida: no recomendado para tareas largas, pero viable en flujos de un paso.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada para inferencia: aproximadamente 0,5 GB para Q4_K_M (494 MB de pesos mas overhead de contexto) y aproximadamente 0,8 GB para Q8_0 (781 MB).
-- GPU recomendadas: cualquier GPU consumer con al menos 2 GB de VRAM (GTX 1050 Ti, RTX 3050, RTX 4060, etc.); tambien funciona en CPU.
-- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna y en telefonos moviles.
-- Opciones de despliegue: llama.cpp (formato nativo), Ollama (importando el GGUF), aplicaciones moviles PocketPal, ChatterUI y Layla. vLLM y TGI no estan confirmados para este formato.
-- Latencia y throughput: no disponibles; el autor solo indica que Q4_K_M es la opcion "mas rapida, recomendada para telefonos".
+- VRAM estimada: ~0.5 GB para Q4_K_M (494 MB de pesos) y ~0.8 GB para Q8_0 (781 MB), mas overhead de contexto KV y runtime.
+- GPU recomendadas: no se especifican; por tamano, cualquier GPU consumer (RTX 3050 6GB, RTX 4060 8GB, GTX 1650) puede albergarlo con holgura.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU con 2 GB o mas de VRAM; tambien en CPU.
+- Opciones de despliegue: llama.cpp, LM Studio, Ollama, Jan, KoboldCpp, PocketPal AI, ChatterUI, Layla.
+- Latencia y throughput: no disponibles; el autor indica que Q4_K_M es la opcion "mas rapida" para moviles, sin cifras medidas.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| Kestrel-600M-Chat-GGUF | 728,9 M | no disponible | Apache 2.0 | GGUF | Conversacional, orientado a movil |
-| Qwen2.5-0.5B-Instruct | 494 M | 32.768 tokens | Apache 2.0 | safetensors, GGUF | Referencia por arquitectura Qwen; benchmarks publicos |
-| SmolLM2-360M-Instruct | 362 M | 8.192 tokens | Apache 2.0 | safetensors, GGUF | Modelo pequeno de Hugging Face con evaluaciones publicas |
-| Gemma 2 2B | 2.600 M | 8.192 tokens | Gemma Terms | safetensors, GGUF | Mayor tamano, requiere terminos de uso adicionales |
+| Kestrel-600M-Chat-GGUF | 728.891.392 | no disponible | Apache 2.0 | HF, GGUF llama.cpp | Q4_K_M y Q8_0; debil en no ingleses |
+| Alternativas de ~0.5-1B en GGUF | no disponible | no disponible | no disponible | HF | No hay datos comparativos en la informacion proporcionada |
 
-Nota: los datos de contexto y benchmarks de los modelos comparados provienen de conocimiento general y no de la informacion proporcionada en esta ficha; se incluyen solo como referencia orientativa. Para Kestrel no hay datos publicados de rendimiento.
+No se dispone de datos de benchmarks ni de especificaciones de modelos comparables en la informacion proporcionada que permitan una comparativa cuantitativa rigurosa.
 
 ## Limitaciones y advertencias
-
-- Ausencia total de benchmarks y de informacion sobre datos de entrenamiento: no es posible evaluar calidad, sesgos ni alineacion con datos publicados.
-- Riesgo de alucinacion elevado por el tamano reducido (menos de 1.000 millones de parametros); no es adecuado para tareas que requieran precision factual alta.
-- Diferencia de muestreo respecto al modelo original: la ausencia de logit softcap en llama.cpp produce distribuciones mas afiladas; hay que ajustar la temperatura a la baja (0,3-0,6) para evitar respuestas demasiado deterministas o repetitivas.
-- Idiomas soportados no documentados; no se garantiza un buen rendimiento en castellano ni en otros idiomas distintos del ingles.
-- Longitud de contexto no documentada; asumir ventanas cortas y probar antes de usar en produccion con conversaciones largas.
-- Licencia Apache 2.0 permisiva para uso comercial, pero sin garantias del autor sobre el origen de los datos de entrenamiento.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: no hay evidencia de comunidad ni de mantenimiento continuado.
-- Recomendado solo para prototipos, entornos offline o dispositivos con recursos muy limitados; para produccion con requisitos de calidad conviene evaluar modelos mayores con benchmarks publicos.
+- Modelo de 600M: el autor advierte explicitamente de su debilidad en tareas largas, conocimiento factual e idiomas distintos del ingles.
+- Riesgo de alucinacion elevado en preguntas factuales y tareas de conocimiento abierto, derivado del tamano y de la falta de documentacion sobre el entrenamiento.
+- Sesgos: no documentados por el autor; sin datos sobre composicion del dataset no es posible acotar sesgos.
+- Diferencia de muestreo respecto al modelo base: el logit softcap de 30 no se aplica en llama.cpp, lo que produce salidas ligeramente mas agudas; el autor recomienda temperatura mas baja.
+- Restricciones de licencia: Apache 2.0 permite uso comercial y modificaciones con atribucion; no se indican restricciones adicionales.
+- Contexto desconocido: al no documentarse la longitud de contexto, no se debe asumir soporte de conversaciones largas ni de ventanas extendidas.
+- Para produccion: validar la calidad en el dominio de uso concreto antes de desplegar, y limitar la salida a 300-400 tokens por recomendacion del autor.
 
 ## Enlaces
-
-- Repositorio GGUF: https://huggingface.co/MSDDDD/Kestrel-600M-Chat-GGUF
+- Hugging Face (GGUF): https://huggingface.co/MSDDDD/Kestrel-600M-Chat-GGUF
 - Modelo base: https://huggingface.co/MSDDDD/Kestrel-600M-Chat
-- llama.cpp: https://github.com/ggerganov/llama.cpp
-- PocketPal (app movil con soporte GGUF): no disponible en la informacion proporcionada
-- ChatterUI (app movil con soporte GGUF): no disponible en la informacion proporcionada
-- Layla (app movil con soporte GGUF): no disponible en la informacion proporcionada
+- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
+- PocketPal AI: no disponible
+- ChatterUI: no disponible
+- Layla: no disponible
+- LM Studio: https://lmstudio.ai/
+- Ollama: https://ollama.com/
+- Jan: https://jan.ai/
+- KoboldCpp: https://github.com/LostRuins/koboldcpp

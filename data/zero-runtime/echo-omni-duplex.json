@@ -63,25 +63,25 @@
   "benchmarks": [
     {
       "task": "End-of-turn detection",
-      "dataset": "TurnBench",
+      "dataset": "TurnBench v1",
       "metric": "Recall",
       "value": 0.97
     },
     {
       "task": "End-of-turn detection",
-      "dataset": "TurnBench",
+      "dataset": "TurnBench v1",
       "metric": "False-positive rate",
       "value": 0.072
     },
     {
       "task": "Interruption detection",
-      "dataset": "TurnBench",
+      "dataset": "TurnBench v1",
       "metric": "Recall",
       "value": 0.984
     },
     {
       "task": "Interruption detection",
-      "dataset": "TurnBench",
+      "dataset": "TurnBench v1",
       "metric": "False-positive rate",
       "value": 0.106
     }

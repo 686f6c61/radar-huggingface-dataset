@@ -2,144 +2,111 @@
 
 ## Resumen
 
-pplx-decider-flash-v1.3-IQ4_XS-GGUF es una cuantizacion en formato GGUF (IQ4_XS) del modelo base `perplexity-ai/pplx-decider-flash-v1.3`, publicada por el usuario strangelab. No es un modelo generativo al uso, sino un modelo de decision orientado a clasificacion de intenciones y enrutamiento (routing), disenado para elegir entre opciones predefinidas en lugar de producir texto libre. Su proposito es actuar como capa de decision rapida dentro de pipelines de agentes, sistemas de atencion al cliente o clasificadores de capturas de pantalla.
+pplx-decider-flash-v1.3-IQ4_XS-GGUF es una cuantizacion en formato GGUF (IQ4_XS) del modelo perplexity-ai/pplx-decider-flash-v1.3, publicada por el usuario strangelab en Hugging Face. Se trata de un modelo de clasificacion de texto e intenciones, etiquetado por el autor como "decider" o "decision model", orientado a tareas de enrutamiento, clasificacion de intenciones y clasificacion multimodal de capturas de pantalla.
 
-Con 4.841.450.496 parametros en los pesos completos y un repositorio de 2,9 GB, la cuantizacion IQ4_XS reduce el fichero a 2.906.068.096 bytes (aproximadamente 2,9 GB), lo que permite ejecutarlo en equipos de consumo con llama.cpp. La model card documenta evaluaciones sobre Banking77, SST5 y CLINC150, comparando variantes IQ4_XS, Q4_K_M, Q8_0 y un modelo auxiliar mas pequeno llamado Kev.
+El modelo base cuenta con 4.841.450.496 parametros (aproximadamente 4,84 mil millones) y el repositorio cuantizado ocupa 2,9 GB. La cuantizacion IQ4_XS reduce el peso del fichero a 2.906.068.096 bytes, manteniendo, segun los datos declarados por el autor, la misma precision que Q4_K_M y Q8_0 en las pruebas realizadas sobre Banking77.
 
-Su relevancia actual radica en la combinacion de licencia Apache 2.0, soporte en llama.cpp y un enfoque de "decider" que devuelve una eleccion entre categorias con una puntuacion de confianza, lo que facilita el enrutamiento en cascada (por ejemplo, usar un modelo pequeno primero y escalar al grande solo cuando la confianza es baja).
+Su relevancia actual radica en que permite ejecutar un modelo de decision de casi 5 mil millones de parametros en hardware consumer mediante llama.cpp, con latencias medianas de unos 522 ms por peticion tras la primera solicitud en un Apple M4, lo que lo hace adecuado para pipelines de enrutamiento y clasificacion en produccion con requisitos de coste y privacidad.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de Perplexity AI; la model card no detalla la arquitectura interna) |
-| Parametros totales | 4.841.450.496 (pesos completos del modelo base) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | IQ4_XS (este repositorio); el autor evalua tambien Q4_K_M y Q8_0 |
-| Idiomas soportados | Ingles (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (compatible con llama.cpp y Verdict 0.17.0 para Q8) |
+| Arquitectura | no disponible |
+| Parametros totales | 4.841.450.496 |
+| Parametros activos | no disponible |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | IQ4_XS (esta publicacion); el autor referencia tambien Q4_K_M y Q8_0 |
+| Idiomas soportados | en (ingles) |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (compatible con llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base `perplexity-ai/pplx-decider-flash-v1.3`. Los metadatos del Hub indican que se trata de un modelo de 4.841.450.496 parametros y que la tarea declarada es `text-classification`, con etiquetas que mencionan `decision-model`, `intent-classification`, `routing`, `multimodal` y `screenshot-classification`. Esto sugiere un modelo disenado para emitir decisiones o etiquetas sobre entradas (texto o capturas), no para generar respuestas abiertas.
+No se dispone de informacion detallada sobre la arquitectura interna del modelo base perplexity-ai/pplx-decider-flash-v1.3 en los datos proporcionados. Los metadatos del Hub indican un modelo de 4.841.450.496 parametros, etiquetado como modelo de decision ("decider", "systemone") con capacidades de clasificacion de intenciones, enrutamiento y clasificacion multimodal de capturas de pantalla.
 
-No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas (decodificacion especulativa, atencion lineal, etc.). La cuantizacion IQ4_XS se ha generado con llama.cpp y el autor reporta que las decisiones de IQ4_XS coinciden en 320 de 320 casos con las de Q4_K_M y con las de Verdict Decider Q8_0 sobre Banking77, lo que indica que la cuantizacion agresiva no altera las elecciones en ese conjunto.
+Tampoco se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La model card del autor de la cuantizacion se centra en la evaluacion empirica de la cuantizacion IQ4_XS frente a Q4_K_M y Q8_0, no en la descripcion del entrenamiento del modelo base.
 
 ## Capacidades
 
-- Clasificacion de intenciones y enrutamiento: el modelo elige entre un conjunto de opciones o categorias predefinidas, devolviendo una decision con puntuacion de confianza (Brier loss reportada).
-- Clasificacion de texto: evaluado en tareas de sentimiento (SST5) y de intenciones bancarias (Banking77) y de dominio general (CLINC150).
-- Clasificacion de capturas de pantalla: las etiquetas del repositorio incluyen `screenshot-classification` y `multimodal`, aunque la model card no detalla el formato de entrada multimodal.
-- Modo conversacional: la etiqueta `conversational` y `endpoints_compatible` aparecen en los metadatos del Hub.
+- Clasificacion de texto e intenciones (pipeline text-classification).
+- Enrutamiento y toma de decisiones ("decision model", "routing").
+- Clasificacion multimodal de capturas de pantalla (segun los tags del modelo).
+- Clasificacion de sentimiento y puntuacion de resenas (evaluado sobre SST5).
+- Clasificacion de intenciones bancarias (evaluado sobre Banking77).
+- Clasificacion de tareas y peticiones de calendario (evaluado sobre CLINC150).
+- Compatibilidad con endpoints (tag endpoints_compatible) y uso conversacional.
 - Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente; el modelo esta orientado a decisiones puntuales, no a cadenas de razonamiento.
-- Capacidades multilingues: solo ingles declarado.
-- Modo de pensamiento (thinking): no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: solo ingles.
 
 ## Casos de uso
 
-- Enrutamiento de consultas en atencion al cliente: el modelo puede clasificar una consulta entrante en una de ocho categorias (como en la evaluacion sobre Banking77) para dirigirla al flujo o agente adecuado. Su Brier loss de 0,119 y su acierto de 298/320 en esa tarea lo hacen adecuado como primera capa de un sistema de triaje.
-- Cascada de modelos con modelo pequeno: el autor evalua un esquema en el que un modelo auxiliar (Kev) responde primero y, si la confianza es inferior a 0,80, se escala a IQ4_XS. En Banking77 el resultado combinado mantiene 271/320 aciertos reduciendo el tiempo total de 164,3 s a 121,32 s, lo que lo hace util para optimizar coste y latencia.
-- Clasificacion de sentimiento en resenas: sobre SST5 obtiene un error absoluto medio de 0,568 en 100 resenas y 77/80 aciertos en resenas no neutras, por lo que puede usarse para moderacion o analisis de opiniones.
-- Clasificacion de intenciones en asistentes de voz o chatbots: sobre CLINC150 obtiene 237/240 aciertos directos con IQ4_XS, con un 95 percentil de 491,33 ms, adecuado para respuestas en tiempo casi real en local.
-- Analisis de capturas de pantalla para automatizacion de UI: la etiqueta `screenshot-classification` sugiere su uso para decidir que accion o categoria corresponde a una captura, por ejemplo en pruebas automatizadas o agentes de escritorio.
-- Filtrado previo en pipelines de datos: al ser un clasificador de bajo coste (2,9 GB en IQ4_XS) puede ejecutarse en local para etiquetar grandes volumenes de texto antes de pasar a modelos generativos mas caros.
-- Despliegue en entornos sin GPU: al ser GGUF y ejecutable con llama.cpp, puede correr en CPU en portatiles o servidores modestos, util para prototipos o entornos de desarrollo.
+- Enrutamiento de peticiones en atencion al cliente: el modelo clasifica la intencion del usuario (por ejemplo, entre categorias bancarias de Banking77) para dirigir la conversacion al flujo o agente adecuado, con una precision declarada de 298/320 en la prueba de ocho intenciones.
+- Clasificacion de tickets de soporte: en la prueba de tickets de transferencia de Banking77, el modelo IQ4_XS obtiene 271/320 aciertos directos, adecuado para triaje automatico de incidencias.
+- Analisis de sentimiento y puntuacion de resenas: sobre SST5, el modelo presenta un error absoluto medio de 0,568 en 100 resenas y 77/80 aciertos en resenas no neutrales, util para moderacion y priorizacion de opiniones.
+- Clasificacion de peticiones de calendario y tareas: sobre CLINC150, el modelo IQ4_XS logra 237/240 aciertos en ocho categorias de prueba, adecuado para asistentes de productividad que deban distinguir entre crear eventos, consultar agenda o fijar recordatorios.
+- Clasificacion de capturas de pantalla: segun los tags del modelo (screenshot-classification), puede emplearse para categorizar imagenes de interfaz en flujos de automatizacion o auditoria de aplicaciones.
+- Enrutamiento hibrido con modelo pequeno: los datos del autor muestran que encadenar un modelo pequeno ("Kev", 529.597.984 bytes) y recurrir a IQ4_XS solo por debajo de un umbral de 0,80 mantiene 271/320 aciertos en tickets de transferencia reduciendo el tiempo total de 164,3 s a 121,32 s, lo que permite disenar pipelines de dos etapas con coste controlado.
+- Procesamiento local en hardware Apple Silicon: con latencias medianas de 522,16 ms por peticion en un M4, es viable para clasificacion en tiempo casi real en portatiles sin GPU dedicada.
 
 ## Benchmarks y rendimiento
 
-Los datos siguientes proceden del `model-index` de la model card y estan declarados por el autor (no verificados).
+Datos declarados por el autor del modelo (no verificados por el Hub):
 
-### Banking77 (ocho intenciones de tarjeta, 320 peticiones, M4, llama.cpp b13171 o Verdict 0.17.0 para Q8)
+| Prueba | Metrica | IQ4_XS | Q4_K_M | Q8_0 (Verdict) | Kev Q4_K_M |
+|---|---|---|---|---|---|
+| Banking77 (8 intenciones, 320 peticiones) | Aciertos / 320 | 298 | 298 | 298 | 284 |
+| Banking77 | Brier multiclase medio | 0,11922 | 0,11876 | 0,11914 | 0,18138 |
+| Banking77 | Mediana ms tras primera peticion | 522,16 | 547,09 | 504,33 | 93,08 |
+| Banking77 | Tamano fichero (bytes) | 2.906.068.096 | 3.816.314.208 | 5.157.833.856 | 529.597.984 |
+| SST5 (100 resenas) | Error absoluto medio | 0,56835 | 0,568 | 0,56897 | 0,68691 |
+| SST5 (80 no neutrales) | Aciertos / 80 | 77 | 77 | 77 | 71 |
+| Banking77 tickets transferencia | Aciertos directos / 320 | 271 | no disponible | no disponible | 256 |
+| Banking77 tickets transferencia | Tiempo total 320 peticiones (s) | 164,3 | no disponible | no disponible | 31,46 |
+| Banking77 tickets transferencia | Percentil 95 (ms) | 585,77 | no disponible | no disponible | 121,63 |
+| CLINC150 (8 categorias, 240 peticiones) | Aciertos directos / 240 | 237 | no disponible | no disponible | 181 |
+| CLINC150 | Tiempo total 240 peticiones (s) | 110,32 | no disponible | no disponible | 19,94 |
+| CLINC150 | Percentil 95 (ms) | 491,33 | no disponible | no disponible | no disponible |
 
-| Variante | Tamano (bytes) | Aciertos / 320 | Brier loss | Mediana (ms) |
-|---|---|---|---|---|
-| Decider IQ4_XS | 2.906.068.096 | 298 | 0,11922 | 522,16 |
-| Decider Q4_K_M | 3.816.314.208 | 298 | 0,11876 | 547,09 |
-| Verdict Decider Q8_0 | 5.157.833.856 | 298 | 0,11914 | 504,33 |
-| Kev Q4_K_M | 529.597.984 | 284 | 0,18138 | 93,08 |
-
-Acuerdo de IQ4_XS con Decider Q4_K_M: 320/320. Acuerdo de IQ4_XS con Verdict Decider Q8_0: 320/320.
-
-### SST5 (filas 41 a 60 por etiqueta, M4)
-
-| Variante | Error absoluto medio (100 resenas) | Aciertos / 80 no neutras |
-|---|---|---|
-| Decider IQ4_XS | 0,56835 | 77 |
-| Decider Q4_K_M | 0,568 | 77 |
-| Verdict Decider Q8_0 | 0,56897 | 77 |
-| Kev Q4_K_M | 0,68691 | 71 |
-
-### Banking77, tickets de transferencia (ocho categorias de test, llama.cpp b13171 en M4)
-
-| Metrica | Valor |
-|---|---|
-| Acuerdo entre IQ4_XS escalonado y directo | 320/320 |
-| Peticiones omitidas por IQ4_XS | 147/320 |
-| Aciertos directos IQ4_XS | 271/320 |
-| Tiempo total IQ4_XS (320 peticiones) | 164,3 s |
-| Percentil 95 IQ4_XS | 585,77 ms |
-| Aciertos Kev y luego IQ4_XS con umbral 0,80 | 271/320 |
-| Tiempo total del esquema enrutado | 121,32 s |
-| Percentil 95 del esquema enrutado | 669,24 ms |
-| Aciertos solo Kev | 256/320 |
-| Tiempo total solo Kev | 31,46 s |
-| Percentil 95 solo Kev | 121,63 ms |
-| Aciertos fxoz Q4_K_M | 272/320 |
-
-### CLINC150, peticiones de tarea y calendario (ocho categorias de test, llama.cpp b13171 en M4)
-
-| Metrica | Valor |
-|---|---|
-| Acuerdo entre IQ4_XS escalonado y directo | 240/240 |
-| Peticiones omitidas por IQ4_XS | 24/240 |
-| Aciertos directos IQ4_XS | 237/240 |
-| Tiempo total IQ4_XS (240 peticiones) | 110,32 s |
-| Percentil 95 IQ4_XS | 491,33 ms |
-| Aciertos Kev y luego IQ4_XS con umbral 0,80 | 237/240 |
-| Tiempo total del esquema enrutado | 118,65 s |
-| Percentil 95 del esquema enrutado | 576,4 ms |
-| Aciertos solo Kev | 181/240 |
-| Tiempo total solo Kev | 19,94 s |
-
-El percentil 95 de Kev solo en CLINC150 no aparece completo en la informacion disponible.
+Datos adicionales declarados: acuerdo de IQ4_XS con Q4_K_M de 320/320 y con Q8_0 de 320/320 en Banking77; en el esquema escalonado de Banking77 se omitieron 147 de 320 peticiones y el resultado final fue identico (271/320); en CLINC150 se omitieron 24 de 240 y el resultado final fue identico (237/240). El modelo fxoz Q4_K_M obtuvo 272/320 en tickets de transferencia frente a 271/320 de IQ4_XS.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 2,9 GB para el fichero IQ4_XS, mas el overhead de llama.cpp (contexto y buffers), por lo que cabe en GPUs con 4 GB o mas de VRAM.
-- GPU recomendadas: cualquier GPU consumer con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090) puede ejecutarlo; en entornos de servidor, A100 o H100 no son necesarias pero funcionan.
-- Cabe en consumer GPU: si, en tarjetas con 4 GB o mas de VRAM; tambien puede ejecutarse en CPU con llama.cpp.
-- Opciones de despliegue: llama.cpp (referencia del autor, build b13171), Verdict 0.17.0 para la variante Q8_0, y cualquier runtime compatible con GGUF (Ollama, LM Studio, etc., aunque no se citan explicitamente en la model card).
-- Latencia y throughput estimados: en un Apple M4, la mediana por peticion es de 522,16 ms en IQ4_XS y 547,09 ms en Q4_K_M; el percentil 95 en IQ4_XS es de 585,77 ms en Banking77 y 491,33 ms en CLINC150. No se reportan cifras de throughput (tokens/s) porque el modelo no es generativo.
+- VRAM estimada para inferencia: el fichero IQ4_XS ocupa 2,9 GB, por lo que se necesita al menos ese espacio mas la memoria de contexto y el overhead de llama.cpp; con contexto moderado, entre 3,5 y 4,5 GB es un rango razonable (estimacion, no dato del autor).
+- GPU recomendadas: no disponible en la informacion proporcionada; los datos de rendimiento del autor se obtuvieron en un Apple M4 (CPU/GPU integrada).
+- Cabe en GPU consumer: si, dado que el fichero pesa 2,9 GB; deberia caber en tarjetas con 6 GB o mas de VRAM, aunque no hay datos de rendimiento publicados para GPU dedicadas.
+- Opciones de despliegue: llama.cpp (probado por el autor con la build b13171), Verdict 0.17.0 para Q8, y cualquier runtime compatible con GGUF (Ollama, entre otros) al estar en formato estandar.
+- Latencia y throughput estimados: mediana de 522,16 ms por peticion en M4 tras la primera solicitud; percentil 95 de 585,77 ms en tickets de transferencia y 491,33 ms en CLINC150. El modelo pequeno "Kev" alcanza medianas de 93,08 ms.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion sobre modelos comparables de la misma categoria en la informacion proporcionada. La model card incluye comparaciones internas entre cuantizaciones del mismo modelo (IQ4_XS, Q4_K_M, Q8_0) y con un modelo auxiliar llamado Kev, pero no con modelos de terceros.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Rendimiento declarado |
+|---|---|---|---|---|---|
+| pplx-decider-flash-v1.3 IQ4_XS | 4.841.450.496 | no disponible | apache-2.0 | GGUF en HF | 298/320 Banking77; 237/240 CLINC150 |
+| pplx-decider-flash-v1.3 Q4_K_M | 4.841.450.496 | no disponible | apache-2.0 | GGUF | 298/320 Banking77; fichero 3,82 GB |
+| pplx-decider-flash-v1.3 Q8_0 (Verdict) | 4.841.450.496 | no disponible | apache-2.0 | GGUF | 298/320 Banking77; fichero 5,16 GB |
+| Kev Q4_K_M | no disponible | no disponible | no disponible | GGUF | 284/320 Banking77; 181/240 CLINC150; fichero 530 MB |
+| fxoz Q4_K_M | no disponible | no disponible | no disponible | GGUF | 272/320 en tickets de transferencia |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| pplx-decider-flash-v1.3-IQ4_XS-GGUF | 4.841.450.496 (base) | No disponible | Apache 2.0 | Hugging Face (GGUF) |
-| Decider Q4_K_M (misma familia) | 4.841.450.496 (base) | No disponible | Apache 2.0 | Referenciado en la model card |
-| Verdict Decider Q8_0 (misma familia) | 4.841.450.496 (base) | No disponible | Apache 2.0 | Referenciado en la model card |
-| Kev Q4_K_M (modelo auxiliar) | No disponible | No disponible | No disponible | Referenciado en la model card |
+No se dispone de informacion sobre otros modelos comparables de la misma categoria en los datos proporcionados.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la model card; al estar entrenado solo en ingles, su comportamiento en otros idiomas no esta garantizado.
-- Riesgo de alucinacion: al ser un modelo de decision y no generativo, el riesgo se traslada a elecciones erroneas o a puntuaciones de confianza mal calibradas; la Brier loss reportada (0,119 en Banking77) indica una calibracion razonable en ese conjunto, pero no hay datos en otros dominios.
-- Limitaciones de contexto o idioma: solo ingles declarado; la longitud de contexto no esta disponible, lo que impide saber si admite entradas largas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene revisar la licencia del modelo base `perplexity-ai/pplx-decider-flash-v1.3` por si impone condiciones adicionales.
-- Caveats para produccion: los benchmarks estan declarados por el autor y marcados como no verificados; las evaluaciones se hicieron en un Apple M4 con llama.cpp b13171, por lo que la latencia en otras plataformas puede variar. El modelo no es generativo, por lo que no debe usarse para tareas de redaccion o dialogo abierto. La cuantizacion IQ4_XS es agresiva; aunque el autor reporta acuerdo total con Q4_K_M y Q8_0 en Banking77, no hay garantia de que se mantenga en otros dominios.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- Todos los benchmarks son declarados por el autor y no estan verificados por el Hub; las metricas de latencia dependen de un Apple M4 concreto y de la build b13171 de llama.cpp.
+- El modelo esta disenado para clasificacion y enrutamiento, no para generacion libre de texto; su uso fuera de tareas de decision puede degradar la calidad.
+- No se dispone de informacion sobre longitud de contexto, arquitectura ni datos de entrenamiento, lo que dificulta evaluar su comportamiento en entradas largas.
+- Riesgo de alucinacion en tareas de decision: no se han publicado analisis de calibracion mas alla del Brier medio (0,11922 en Banking77), que indica una calibracion moderada pero no perfecta.
+- Aunque la licencia es apache-2.0, el modelo base pertenece a perplexity-ai; conviene revisar las condiciones del modelo base antes de un uso comercial.
+- En el esquema escalonado se omitieron 147 de 320 peticiones en Banking77; en produccion, el umbral de 0,80 debe calibrarse con datos propios.
+- No hay informacion sobre sesgos conocidos del modelo base.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/strangelab/pplx-decider-flash-v1.3-IQ4_XS-GGUF
+- Hugging Face (cuantizacion): https://huggingface.co/strangelab/pplx-decider-flash-v1.3-IQ4_XS-GGUF
 - Modelo base: https://huggingface.co/perplexity-ai/pplx-decider-flash-v1.3
 - Dataset Banking77: https://huggingface.co/datasets/PolyAI/banking77
 - Dataset SST5: https://huggingface.co/datasets/SetFit/sst5
 - Dataset CLINC150: https://huggingface.co/datasets/clinc/clinc_oos
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Verdict (runtime citado para Q8_0): no disponible
-- Paper, blog o demo adicionales: no disponible
+- llama.cpp: https://github.com/ggml-org/llama.cpp

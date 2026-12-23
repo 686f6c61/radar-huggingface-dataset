@@ -2,89 +2,84 @@
 
 ## Resumen
 
-x1emb-qwen3-embedding-4b-fp8 es una conversión del modelo de embeddings Qwen3-Embedding-4B, desarrollado por el equipo Qwen de Alibaba, publicada por el usuario wojciechdrezek. El cambio principal respecto al original es la cuantización de las capas lineales del decodificador a FP8 (formato e4m3) manteniendo el resto de tensores en fp16, con el objetivo de reducir el peso del modelo y permitir su ejecución en GPUs sin tensor cores de FP8, en concreto la NVIDIA T4.
+x1emb-qwen3-embedding-4b-fp8 es una versión cuantizada en FP8 del modelo de embeddings Qwen3-Embedding-4B, desarrollado por el equipo Qwen de Alibaba y redistribuido por el usuario wojciechdrezek. El modelo original es un transformer denso de 4.022 millones de parámetros diseñado para generar representaciones vectoriales de texto (embeddings) de 2.560 dimensiones, orientado a tareas de recuperación de información, búsqueda semántica y clustering. Esta variante concreta almacena las capas lineales del decodificador en FP8 (e4m3) y el resto de tensores en fp16, con el objetivo de reducir el tamaño del checkpoint y permitir su ejecución en GPUs sin núcleos tensoriales FP8, como la NVIDIA T4.
 
-El modelo base es un transformer de 4.022.880.256 parámetros (aproximadamente 4B) orientado a la generación de embeddings de texto de 2.560 dimensiones, con truncación a 256 tokens, padding a la izquierda y normalización L2 del estado oculto de la última posición. No incorpora instrucción en el prompt: el tokenizador añade el token de fin de texto y se toma el último hidden state.
-
-La relevancia de esta ficha es acotada: se trata de un artefacto de despliegue específico para el servidor de modelos QU (imagen vespaai/tritonserver gpu-qu), que ejecuta el modelo con su propio kernel FP8 para T4. No es un checkpoint compatible directamente con transformers, por lo que su utilidad práctica queda restringida a ese entorno. La licencia es Apache-2.0, heredada del modelo original.
+La relevancia de esta ficha radica en que no se trata de un checkpoint estándar de `transformers`, sino de un formato específico pensado para el backend `qwen3_embed` de la imagen `gpu-qu` de vespaai/tritonserver, que incorpora su propio kernel FP8 para T4. El autor reporta una concordancia de coseno media de 0,9977 frente al modelo original en fp16 sobre 2.000 textos de producto, lo que indica una degradación mínima en la calidad de los vectores.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder (Qwen3), modelo de embeddings |
+| Arquitectura | Transformer denso (decodificador de Qwen3-Embedding-4B) |
 | Parametros totales | 4.022.880.256 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (la receta de vectores trunca a 256 tokens) |
-| Tipos de cuantizacion | FP8 e4m3 en 252 capas lineales del decodificador (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj), escala por canal de salida; resto de tensores en fp16 |
-| Idiomas soportados | no disponible |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (model.safetensors) con escalas weight_scale en F32; incluye x1emb_pack.json y release.json |
-| Dimension de embedding | 2.560 |
-| Modelo base | Qwen/Qwen3-Embedding-4B (revision 5cf2132abc99cad020ac570b19d031efec650f2b) |
-| Tamano del repo | 4,4 GB |
+| Longitud de contexto | no disponible en la informacion proporcionada; la receta de vectores trunca a 256 tokens |
+| Tipos de cuantizacion | FP8 (e4m3) en 252 capas lineales del decodificador; fp16 en el resto de tensores |
+| Idiomas soportados | no disponibles |
+| Licencia | Apache-2.0 |
+| Formato de pesos | safetensors (model.safetensors), con escalas `weight_scale` en F32 por canal de salida |
 
 ## Arquitectura y entrenamiento
 
-El modelo es una conversión del checkpoint Qwen3-Embedding-4B, un transformer decoder de aproximadamente 4B parámetros adaptado a la producción de embeddings de texto. La modificación introducida por el autor no altera la arquitectura ni el entrenamiento: se limita a reemplazar los pesos de las capas lineales del decodificador por versiones cuantizadas a FP8 e4m3, con una escala por canal de salida calculada como s = amax / 448 y redondeo al par más cercano (cast a torch float8_e4m3fn). Cada peso FP8 lleva asociada una escala weight_scale en F32, una por canal de salida, en 252 capas lineales.
+El modelo base, Qwen3-Embedding-4B, es un transformer denso de 4.022 millones de parámetros perteneciente a la familia Qwen3, ajustado específicamente para generar embeddings de texto. Esta variante no reentrena el modelo: aplica una cuantización post-entrenamiento sobre las capas lineales del decodificador (q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj y down_proj), que se almacenan en FP8 e4m3 con escala por canal de salida calculada como `s = amax / 448` y redondeo al par más cercano mediante `torch.float8_e4m3fn`. Cada peso FP8 lleva asociada una escala `weight_scale` en F32. En tiempo de ejecución, los pesos se decodifican a fp16 de forma exacta (todo valor e4m3 es representable en fp16) y la aritmética se realiza en fp16.
 
-En tiempo de ejecución, los pesos de cada capa se decodifican a fp16, operación que es exacta porque todo valor e4m3 es representable en fp16, y la aritmética se realiza en fp16. El autor reporta una concordancia con el modelo original fp16 de coseno medio 0,9977 sobre 2.000 textos de producto. La receta de vectores es fija: sin instrucción, el tokenizador añade el token de fin de texto, truncación a 256 tokens, padding a la izquierda, y se toma el estado oculto de la última posición normalizado en L2, con 2.560 dimensiones. No se dispone de información sobre el dataset de entrenamiento del modelo base, el número de tokens ni si hubo RLHF o DPO.
+La receta de generación de vectores no utiliza instrucción: el tokenizador añade `<|endoftext|>`, se trunca a 256 tokens con padding a la izquierda, se toma el estado oculto de la última posición y se normaliza L2, produciendo vectores de 2.560 dimensiones. El autor no documenta datos de entrenamiento, número de tokens, ni si hubo RLHF o DPO, ya que la cuantización no modifica el entrenamiento del modelo base.
 
 ## Capacidades
 
-- Generación de embeddings de texto de 2.560 dimensiones para búsqueda semántica, recuperación y similitud entre textos.
-- Receta de inferencia fija: truncación a 256 tokens, padding a la izquierda, último hidden state y normalización L2.
-- No soporta tool calling ni function calling: es un modelo de embeddings, no generativo.
-- No soporta razonamiento multi-paso ni modo thinking.
-- No dispone de capacidades de visión ni audio.
+- Generación de embeddings de texto de 2.560 dimensiones, normalizados L2, para búsqueda semántica, recuperación y clustering.
+- Procesamiento de textos de hasta 256 tokens según la receta documentada (truncado con padding a la izquierda).
+- Ejecución en GPUs sin núcleos tensoriales FP8 (NVIDIA T4) gracias a la decodificación a fp16 en tiempo de ejecución.
+- Compatibilidad con el backend `qwen3_embed` de la imagen `gpu-qu` de vespaai/tritonserver, que dispone de kernel FP8 propio para T4.
+- No se documentan capacidades de generación de texto, razonamiento, código, tool calling, agentes, visión ni audio; el modelo es exclusivamente de embeddings.
 - Capacidades multilingües: no disponibles en la información proporcionada.
-- Ejecución en GPUs sin tensor cores FP8 (NVIDIA T4) mediante kernel propio del servidor QU.
 
 ## Casos de uso
 
-- Búsqueda semántica en catálogos de producto: el modelo genera vectores normalizados de 2.560 dimensiones que permiten indexar descripciones y recuperar resultados por similitud de coseno; el autor valida la conversión precisamente sobre textos de producto.
-- Deduplicación y clustering de documentos: los embeddings permiten agrupar textos similares en pipelines de limpieza de datos, con la ventaja de un peso menor en disco (4,4 GB) frente al checkpoint fp16.
-- Sistemas de recomendación basados en contenido: representar ítems y preferencias de usuario como vectores para calcular afinidad, aprovechando la normalización L2 incluida en la receta.
-- Moderación y clasificación de textos: usar los embeddings como entrada de clasificadores ligeros (regresión logística, kNN) en lugar de un modelo generativo, con menor coste de inferencia.
-- Despliegue en hardware legacy: servir embeddings en instancias con T4 mediante el servidor QU (vespaai/tritonserver gpu-qu), que aporta el kernel FP8 necesario y evita requerir GPUs con soporte nativo de FP8.
-- Filtrado previo en pipelines RAG: generar embeddings de chunks de 256 tokens o menos para recuperación inicial antes de un reranking, siempre que el entorno sea el servidor QU compatible.
+- Búsqueda semántica en catálogos de producto: el modelo genera vectores normalizados de 2.560 dimensiones que permiten indexar descripciones y consultas en un motor vectorial (por ejemplo, Vespa o FAISS) para recuperar productos relevantes por similitud de coseno, con la ventaja de ejecutarse en T4 mediante FP8.
+- Recomendación por similitud de contenido: al comparar embeddings de artículos o documentos, se pueden construir sistemas de recomendación basados en vecinos más cercanos sin necesidad de GPU de gama alta.
+- Deduplicación y clustering de textos: la normalización L2 y la dimensión fija facilitan agrupar documentos similares mediante k-means o DBSCAN sobre los vectores generados.
+- Clasificación zero-shot mediante prototipos: comparando el embedding de un texto con embeddings de etiquetas precalculadas se puede clasificar sin entrenamiento adicional.
+- RAG (generación aumentada por recuperación): el modelo actúa como codificador de consultas y pasajes en un pipeline RAG, siempre que los fragmentos se mantengan dentro del límite de 256 tokens documentado.
+- Migración de infraestructura a T4: equipos que ya disponen de NVIDIA T4 pueden desplegar esta variante FP8 para reducir el uso de memoria frente al checkpoint fp16 original, manteniendo una concordancia de coseno media de 0,9977 según el autor.
+- Evaluación de calidad de cuantización: el pack incluye `qwen3_embed_pack.json` y `release.json` con hashes SHA-256, útil para auditorías de reproducibilidad en entornos de investigación.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. El único dato de evaluación es la concordancia con el modelo original fp16: coseno medio de 0,9977 sobre 2.000 textos de producto.
+No se han publicado resultados de benchmarks en la informacion disponible. El único dato de rendimiento reportado por el autor es la concordancia con el modelo original fp16: coseno medio de 0,9977 sobre 2.000 textos de producto.
 
 ## Requisitos de hardware
 
-- VRAM estimada: el repo ocupa 4,4 GB; en ejecución los pesos se decodifican a fp16 por capa, por lo que el consumo de memoria se aproxima al de un modelo de 4B en fp16 (del orden de 8 GB para pesos) más overhead de activaciones y del kernel.
-- GPU objetivo: NVIDIA T4, que carece de tensor cores FP8 y es el motivo declarado de esta conversión.
-- GPUs con soporte FP8 nativo (H100, L40S, RTX 4090 con FP8 vía software) no necesitan esta conversión y pueden usar el checkpoint original.
-- No es un checkpoint drop-in para transformers: requiere el servidor QU (vespaai/tritonserver gpu-qu) con su kernel FP8 propio.
-- Opciones de despliegue alternativas (vLLM, llama.cpp, Ollama, TGI): no disponibles para este artefacto.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: el repositorio ocupa 4,4 GB en disco; el checkpoint FP8 con escalas F32 y el resto en fp16 requiere aproximadamente 4-5 GB de VRAM en carga, aunque la decodificación a fp16 en tiempo de ejecución puede elevar el pico de memoria según el backend.
+- GPU recomendadas: NVIDIA T4 (objetivo declarado del autor, sin núcleos FP8), así como cualquier GPU con al menos 8 GB de VRAM; A100, H100 y RTX 4090 son compatibles pero no son el objetivo de la cuantización.
+- Cabe en GPU de consumo: sí, en tarjetas con 8 GB o más de VRAM (por ejemplo, RTX 3060 Ti, RTX 3070, RTX 4060 Ti), siempre que el backend soporte la decodificación FP8 a fp16.
+- Opciones de despliegue: backend `qwen3_embed` de la imagen `gpu-qu` (vespaai/tritonserver) con kernel FP8 para T4. No es un checkpoint drop-in de `transformers`, por lo que vLLM, llama.cpp, Ollama o TGI no están soportados de forma directa según la model card.
+- Latencia y throughput estimados: no disponibles en la información proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Formato | Licencia | Compatibilidad |
+| Modelo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| x1emb-qwen3-embedding-4b-fp8 | 4,02B | truncado a 256 tokens en la receta | safetensors FP8/fp16 | Apache-2.0 | Solo servidor QU con kernel FP8 |
-| Qwen/Qwen3-Embedding-4B | 4,02B | no disponible | safetensors fp16 | Apache-2.0 | transformers estándar |
-| Otros modelos de embeddings de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
+| x1emb-qwen3-embedding-4b-fp8 | 4.022 M | no disponible (receta a 256 tokens) | safetensors FP8/fp16 | Apache-2.0 | Hugging Face, backend gpu-qu |
+| Qwen/Qwen3-Embedding-4B | 4.022 M | no disponible en esta ficha | safetensors fp16 | Apache-2.0 | Hugging Face, transformers |
+| Alternativas de embeddings de ~4B | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La comparación directa con alternativas de la misma categoría no está disponible en la información proporcionada. Frente a su modelo base, la única diferencia medible es el formato de pesos y la pérdida de compatibilidad con transformers.
+La comparativa directa más relevante es con el modelo base Qwen/Qwen3-Embedding-4B en fp16: misma arquitectura y parámetros, pero esta variante reduce el tamaño en disco a 4,4 GB y añade compatibilidad con T4 a costa de un formato no estándar y una concordancia de coseno de 0,9977. No se dispone de datos de otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- No es un checkpoint drop-in para transformers: está diseñado para el servidor QU y su kernel FP8 para T4; fuera de ese entorno no es utilizable directamente.
-- La decodificación a fp16 en tiempo de ejecución implica que el ahorro de memoria en inferencia es parcial; el beneficio principal es el tamaño en disco y la viabilidad en T4.
-- La receta fija truncación a 256 tokens, por lo que textos más largos pierden información; no se debe asumir una ventana de contexto mayor sin verificar el modelo base.
-- Riesgo de alucinación no aplicable en sentido generativo, pero sí de falsos positivos en similitud semántica por la cuantización; el autor reporta coseno medio 0,9977, no identidad exacta.
-- Sesgos conocidos del modelo base: no disponibles en la información proporcionada.
-- Idiomas soportados: no disponibles; conviene validar el comportamiento multilingüe antes de usarlo en producción.
-- Licencia Apache-2.0 permite uso comercial, pero se debe conservar la atribución al modelo base de Qwen.
-- El repositorio no tiene descargas ni likes y fue creado en 2026-12-10; no hay evidencia de uso en producción ni mantenimiento posterior.
+- No es un checkpoint drop-in de `transformers`: requiere el backend `qwen3_embed` de la imagen `gpu-qu` de vespaai/tritonserver con su kernel FP8 para T4.
+- La receta de vectores trunca a 256 tokens, lo que limita la representación de documentos largos; no se documenta la longitud de contexto máxima del modelo base.
+- La cuantización FP8 introduce una pequeña degradación: concordancia de coseno media de 0,9977 frente al original fp16, medida solo sobre 2.000 textos de producto.
+- No se documentan idiomas soportados ni sesgos conocidos en la información disponible.
+- El modelo está orientado exclusivamente a embeddings; no genera texto ni soporta tool calling, agentes o razonamiento multi-paso.
+- La licencia Apache-2.0 permite uso comercial, pero se recomienda verificar los términos del modelo base Qwen3-Embedding-4B y del backend gpu-qu antes de desplegar en producción.
+- El número de descargas (59) y likes (0) indica un modelo poco validado por la comunidad; conviene realizar pruebas propias antes de adoptarlo.
+- El autor no proporciona benchmarks estándar (MMLU, MTEB, etc.), por lo que la evaluación de calidad queda limitada al dato de concordancia reportado.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/wojciechdrezek/x1emb-qwen3-embedding-4b-fp8
 - Modelo base: https://huggingface.co/Qwen/Qwen3-Embedding-4B
-- Servidor QU (vespaai/tritonserver gpu-qu): no disponible como enlace directo en la información proporcionada
+- Backend gpu-qu (vespaai/tritonserver): no disponible como enlace directo en la información proporcionada
+- Paper, blog o demo: no disponibles en la información proporcionada

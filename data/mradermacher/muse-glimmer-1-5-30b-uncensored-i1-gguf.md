@@ -2,49 +2,51 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF es una coleccion de cuantizaciones GGUF generadas con metodo imatrix (i1) por mradermacher a partir del modelo base OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored. El modelo original es una variante "uncensored" y "abliterated" de la familia Muse-Glimmer 1.5 de Meta, con aproximadamente 27.850 millones de parametros segun los metadatos del Hub. El autor del modelo base ha eliminado los mecanismos de rechazo tipicos de los modelos alineados, de modo que el modelo responde a practicamente cualquier peticion sin filtros de contenido.
+Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF es una coleccion de cuantizaciones GGUF generadas por mradermacher a partir del modelo OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, una variante "abliterated" (sin rechazo) de la familia Muse-Glimmer 1.5 de 30B parametros. El repositorio no contiene pesos en precision completa, sino ficheros GGUF cuantizados con el metodo i1 (imatrix) para su uso en llama.cpp y motores compatibles, con un total de 27.854.794.240 parametros en los pesos base.
 
-La relevancia de esta ficha reside en que ofrece un modelo de ~28B en formato GGUF listo para ejecutarse en hardware de consumo mediante llama.cpp, Ollama o servidores compatibles con la API de OpenAI, con un rango de cuantizaciones que va desde IQ2_M (9,9 GB) hasta Q4_K_M (17,0 GB). La model card indica que se trata de un modelo de vision, con ficheros mmproj disponibles en el repositorio estatico del autor. El repositorio tiene 0 descargas y 0 likes en el momento de la consulta y fue creado el 20 de diciembre de 2026.
+La relevancia de esta publicacion radica en que permite ejecutar un modelo de ~28B parametros en hardware de consumo mediante cuantizaciones que van desde 6,6 GB (IQ1_S) hasta 23,0 GB (Q6_K), manteniendo el caracter "uncensored" del modelo base. La model card indica que el modelo base es de tipo vision (existen ficheros mmproj en el repositorio estatico), aunque la informacion disponible no detalla la arquitectura interna ni la longitud de contexto.
 
-Conviene subrayar que esta ficha describe una cuantizacion de terceros, no el modelo original: los datos de arquitectura, entrenamiento y benchmarks del modelo base no estan disponibles en la informacion proporcionada y se indican como no disponibles.
+El modelo esta etiquetado como conversacional, compatible con endpoints y con soporte declarado para vLLM, y se distribuye bajo licencia Apache 2.0. Los datos disponibles no incluyen informacion sobre el proceso de entrenamiento, el dataset ni resultados de benchmarks.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base de tipo transformer segun los tags; no se detalla en la informacion proporcionada) |
+| Arquitectura | no disponible (modelo transformer de tipo vision segun la model card) |
 | Parametros totales | 27.854.794.240 (~27,85B) |
-| Parametros activos | no disponible |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | i1-IQ2_M, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_M, i1-Q3_K_M, i1-Q4_K_S, i1-Q4_K_M (cuantizaciones imatrix i1); el repositorio estatico ofrece ademas Q2_K_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ1_S, IQ1_M, IQ3_XS, IQ3_S, IQ3_L, Q3_K_S, Q4_0, Q4_1, IQ4_NL, IQ4_XS, Q5_K_S, Q5_K_M, Q6_K |
+| Tipos de cuantizacion | i1 (imatrix): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, Q2_K, IQ3_XXS, IQ3_XS, Q3_K_S, IQ3_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K |
 | Idiomas soportados | en (ingles) |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (cuantizaciones); el modelo base esta en formato transformers/Hugging Face |
+| Formato de pesos | GGUF (cuantizaciones i1/imatrix); pesos completos en el modelo base |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura interna del modelo base en la informacion proporcionada. Los tags del repositorio indican que el modelo original pertenece a la familia Muse-Glimmer 1.5 de Meta y que ha sido sometido a un proceso de "abliteration" (eliminacion de direcciones de rechazo en los pesos) por parte de OpenUncensored, lo que da lugar a la variante "Uncensored". No se especifican el numero de tokens de entrenamiento, la composicion del dataset ni si hubo fases de RLHF o DPO.
+La informacion disponible no especifica la arquitectura interna del modelo base (tipo de atencion, numero de capas, dimensiones, uso de MoE o atencion lineal). La model card del repositorio cuantizado unicamente indica que se trata de un "vision model" y que los ficheros mmproj, si existen, se encuentran en el repositorio estatico asociado. El modelo base es OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored, una version "abliterated" de Muse-Glimmer 1.5 30B, lo que implica que se ha aplicado una tecnica de ablacion de direcciones de rechazo para reducir las negativas del modelo.
 
-La contribucion tecnica de este repositorio concreto es la cuantizacion con imatrix: mradermacher genera una matriz de importancia (fichero `Muse-Glimmer-1.5-30B-Uncensored.imatrix.gguf`, 0,1 GB) que se emplea para ponderar los tensores durante la cuantizacion, lo que suele mejorar la perplejidad frente a cuantizaciones estaticas del mismo tamano. Los ficheros i1 se generan con el formato de cuantizacion de llama.cpp y son compatibles con llama.cpp, Ollama y otros motores que soportan GGUF. La model card senala que el modelo es de vision y que los ficheros mmproj, si existen, se encuentran en el repositorio estatico del autor.
+No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. Las cuantizaciones de este repositorio se han generado con el metodo i1 (imatrix), que emplea una matriz de importancia para preservar mejor la calidad en cuantizaciones de baja precision; el fichero imatrix esta incluido en el repositorio para permitir generar cuantizaciones propias.
 
 ## Capacidades
 
-- Generacion de texto conversacional en ingles, segun el tag `conversational` y el pipeline declarado.
-- Capacidad de vision: la model card indica explicitamente "This is a vision model", con ficheros mmproj en el repositorio estatico.
-- Comportamiento "uncensored" / "abliterated": el modelo no aplica los filtros de rechazo habituales de los modelos alineados.
-- Compatibilidad con vLLM y con endpoints compatibles con la API de OpenAI, segun los tags `vLLM` y `endpoints_compatible`.
-- Soporte de cuantizacion imatrix para despliegue en CPU y GPU con llama.cpp.
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, modo thinking, audio u otras capacidades especiales.
+- Generacion de texto conversacional en ingles, orientada a dialogos multi-turno.
+- Capacidades de vision segun la model card (el modelo base es de tipo vision; los ficheros mmproj estan en el repositorio estatico).
+- Comportamiento "uncensored"/"abliterated": el modelo base ha sido modificado para reducir los rechazos ante solicitudes que un modelo alineado rechazaria.
+- Compatibilidad declarada con vLLM y con endpoints compatibles.
+- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
+- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
+- Capacidades multilingues: limitadas al ingles segun el campo `language: en`.
+- Modo de razonamiento o etiquetas think: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigacion sobre seguridad y alineacion: el modelo permite estudiar como se comporta un modelo abliterated frente a uno alineado, comparando tasas de rechazo y calidad de respuesta en conjuntos de prompts sensibles. Es adecuado porque su condicion de "uncensored" elimina la variable del filtro de rechazo.
-- Generacion de ficcion y narrativa sin restricciones tematicas: el modelo puede producir texto creativo en ingles sobre temas que los modelos alineados rechazan, con cuantizaciones Q4_K_M (17 GB) que caben en una GPU de 24 GB.
-- Evaluacion de cuantizaciones: el repositorio incluye 7 cuantizaciones i1 de distinto tamano, lo que permite medir el impacto de la cuantizacion en perplejidad y calidad de generacion sobre un mismo modelo base.
-- Despliegue local en hardware de consumo: con IQ2_M (9,9 GB) o Q4_K_S (16,2 GB) el modelo puede ejecutarse en una RTX 4090 o en un equipo con 16-24 GB de VRAM mediante llama.cpp u Ollama, sin depender de la nube.
-- Procesamiento de imagenes en local: al tratarse de un modelo de vision, puede usarse para tareas de descripcion o analisis de imagenes con los ficheros mmproj del repositorio estatico, siempre que el motor de inferencia soporte vision en GGUF.
-- Servicio de chat compatible con OpenAI: los tags `endpoints_compatible` y `vLLM` permiten exponer el modelo detras de una API compatible con OpenAI para integrarlo en aplicaciones existentes sin cambiar el cliente.
-- Analisis de contenido sensible en entornos controlados: equipos de moderacion o de investigacion pueden usar el modelo para generar casos limite y probar sus propios sistemas de filtrado, dado que el modelo no rechaza las peticiones.
+- Investigacion sobre alineacion y seguridad: el modelo permite estudiar el comportamiento de modelos "abliterated" frente a modelos alineados, comparando tasas de rechazo y calidad de respuesta en tareas sensibles.
+- Evaluacion de cuantizaciones: los multiples niveles de cuantizacion (de IQ1_S a Q6_K) permiten analizar la degradacion de calidad en funcion del tamano del fichero, util para decidir el equilibrio entre VRAM y rendimiento.
+- Despliegue local en estaciones de trabajo: con cuantizaciones Q4_K_M (17,0 GB) o Q5_K_M (19,9 GB) el modelo cabe en GPUs de consumo de 24 GB (RTX 3090/4090) y puede servir como asistente conversacional privado sin conexion.
+- Generacion de texto creativo sin filtros: el caracter uncensored lo hace adecuado para tareas de escritura creativa o escenarios de juego de rol donde se requiere menor censura, siempre que el operador asuma la responsabilidad del contenido generado.
+- Prototipado de pipelines conversacionales: la compatibilidad declarada con vLLM y endpoints permite integrarlo en entornos de pruebas para validar flujos de dialogo antes de pasar a modelos en produccion.
+- Analisis de imagenes (si se usan los ficheros mmproj del repositorio estatico): el modelo base es de tipo vision, por lo que puede emplearse en tareas de descripcion o interpretacion de imagenes en entornos locales.
+- Ajuste fino posterior: al estar bajo licencia Apache 2.0, los pesos cuantizados pueden servir de base para experimentos de fine-tuning o destilacion en proyectos de investigacion.
 
 ## Benchmarks y rendimiento
 
@@ -52,42 +54,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): IQ2_M ~9,9 GB; Q2_K ~10,8 GB; IQ3_XXS ~11,2 GB; IQ3_M ~12,9 GB; Q3_K_M ~13,8 GB; Q4_K_S ~16,2 GB; Q4_K_M ~17,0 GB. Hay que anadir el espacio de la cache KV, que depende de la longitud de contexto (no disponible).
-- GPU recomendadas: para Q4_K_M (17 GB) se necesita una GPU de 24 GB o mas, como RTX 4090, RTX 3090, L4 o A10G; para IQ2_M (9,9 GB) basta una GPU de 12-16 GB como RTX 4070 Ti o RTX 4080. En A100 (40/80 GB) o H100 caben todas las cuantizaciones con contexto amplio.
-- Cabe en GPU de consumo: si, en RTX 3090/4090 con Q4_K_M o inferiores, y en GPUs de 12 GB con IQ2_M o Q2_K.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y servidores compatibles con GGUF; los tags indican compatibilidad con vLLM y endpoints compatibles con OpenAI. La model card remite a los README de TheBloke para el uso de GGUF y a la concatenacion de ficheros multiparte.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre ~7 GB (IQ1_S, 6,6 GB de fichero) y ~23 GB (Q6_K, 23,0 GB de fichero), mas el overhead de contexto y de los ficheros mmproj si se usa vision.
+- Cuantizaciones recomendadas: Q4_K_M (17,0 GB) para calidad/velocidad equilibrada; Q4_K_S (16,2 GB) como alternativa optima en tamano; Q5_K_M (19,9 GB) si hay margen de VRAM.
+- GPU recomendadas: RTX 3090/4090 (24 GB) para Q4_K_M o Q5_K_M; GPUs de 16 GB solo admiten cuantizaciones IQ3/IQ4_XS; A100/H100 para cuantizaciones altas o despliegue con vLLM.
+- Cabe en GPU de consumo: si, en RTX 3090/4090 (24 GB) con cuantizaciones Q4_K_M o inferiores; en GPUs de 12-16 GB solo con cuantizaciones IQ2/IQ3.
+- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; vLLM segun los tags del repositorio (aunque vLLM requiere normalmente pesos en precision completa o AWQ/GPTQ, no GGUF).
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas del modelo base en la informacion proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas. Como referencia estructural, el modelo comparte categoria (LLM de ~28B en GGUF con cuantizaciones imatrix) con otras cuantizaciones de mradermacher de modelos de tamano similar, pero no se dispone de datos comparativos de rendimiento.
-
 | Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF | ~27,85B | no disponible | apache-2.0 | GGUF (i1) | Vision, uncensored/abliterated |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
+| Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF (este) | ~27,85B | no disponible | apache-2.0 | GGUF (i1) | Cuantizaciones imatrix de un modelo uncensored de tipo vision |
+| OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored | ~27,85B | no disponible | apache-2.0 | safetensors (modelo base) | Pesos completos del modelo base |
+| mradermacher/Muse-Glimmer-1.5-30B-Uncensored-GGUF | ~27,85B | no disponible | apache-2.0 | GGUF (estatico) | Cuantizaciones estaticas del mismo modelo base, incluye mmproj |
+
+No se dispone de datos de rendimiento comparativo con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El modelo es "uncensored" y "abliterated": no aplica filtros de rechazo, por lo que puede generar contenido danino, ilegal o sensible sin advertencia. No es adecuado para productos orientados al publico general sin una capa de moderacion propia.
-- La abliteration puede degradar la calidad y la coherencia del modelo en tareas generales respecto al modelo original alineado; no hay datos de benchmarks que cuantifiquen esta perdida.
-- Solo soporta ingles segun el campo `language`; el rendimiento en castellano no esta garantizado.
-- La longitud de contexto no esta disponible, lo que impide planificar despliegues con ventanas largas.
-- Las cuantizaciones de baja precision (IQ2_M, Q2_K, IQ3_XXS) degradan la calidad; la propia model card advierte de que IQ3_XXS es de "lower quality" y sugiere IQ3_S en su lugar.
-- La licencia apache-2.0 del repositorio de cuantizacion no garantiza que el modelo base tenga la misma licencia; hay que verificar la licencia de OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored antes de uso comercial.
-- El repositorio tiene 0 descargas y 0 likes y fue creado recientemente (20 de diciembre de 2026), por lo que no hay validacion comunitaria ni informes de calidad.
-- Los ficheros mmproj para vision no estan en este repositorio, sino en el repositorio estatico; hay que descargarlos por separado para usar la capacidad de vision.
-- No se dispone de informacion sobre sesgos, riesgo de alucinacion ni comportamiento en produccion.
+- El modelo esta entrenado y etiquetado unicamente en ingles; el rendimiento en castellano u otros idiomas no esta garantizado.
+- Al ser una variante "abliterated"/uncensored, el modelo puede generar contenido sensible, ofensivo o inapropiado; el operador debe implementar sus propias salvaguardas si lo despliega en produccion.
+- Riesgo de alucinacion: no se han publicado evaluaciones de fidelidad; como cualquier modelo de lenguaje, puede inventar informacion.
+- Las cuantizaciones de baja precision (IQ1_S, IQ1_M, IQ2_XXS) degradan notablemente la calidad; la propia model card las etiqueta como "for the desperate" o "very low quality".
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base es una modificacion de un modelo de terceros; conviene verificar las condiciones del modelo original Muse-Glimmer 1.5.
+- No se dispone de informacion sobre la longitud de contexto soportada, lo que limita la planificacion de casos de uso con ventanas largas.
+- El repositorio ocupa 303,4 GB en total por incluir todas las cuantizaciones; descargar solo el fichero necesario.
+- La model card advierte de que los ficheros mmproj (vision) estan en el repositorio estatico, no en este.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF
 - Modelo base: https://huggingface.co/OpenUncensored/Muse-Glimmer-1.5-30B-Uncensored
-- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-GGUF
-- Pagina de resumen del autor: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF
-- Solicitudes de modelos del autor: https://huggingface.co/mradermacher/model_requests
-- README de referencia sobre GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Grafica de calidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Perfil del colaborador nicoboss: https://huggingface.co/nicoboss
-- Empresa del autor: https://www.nethype.de/
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Muse-Glimmer-1.5-30B-Uncensored-GGUF
+- Pagina de descargas del autor: https://hf.tst.eu/model#Muse-Glimmer-1.5-30B-Uncensored-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

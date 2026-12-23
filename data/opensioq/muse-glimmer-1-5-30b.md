@@ -2,96 +2,113 @@
 
 ## Resumen
 
-Muse-Glimmer-1.5-30B (SiOQ v0.9.8) es una recopilación cuantizada del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicada por OpenSiOQ. El modelo original combina un transformer denso de 52 capas para texto con una torre de visión de 50 capas, suma 29,78 mil millones de parámetros y admite una longitud de contexto máxima de 1M tokens. Esta versión concreta se distribuye en el formato propietario SiOQ (`SIOQ0001`, esquema `P3_INT8_EXACT`) con carga mediante mmap sin copia, y ofrece tres variantes de ABI de hardware distintas (Apple Silicon, AMD Strix Halo y NVIDIA Blackwell/DGX Spark) que comparten pesos lógicos idénticos bit a bit.
+Muse-Glimmer-1.5-30B (SiOQ v0.9.8) es un repack cuantizado del modelo multimodal `meta-models/Muse-Glimmer-1.5-30B`, publicado por OpenSiOQ. Se trata de un modelo vision-language de tipo image-text-to-text con 29,78B de parametros totales, compuesto por un backbone de texto denso de 52 capas y una torre de vision de 50 capas, con una longitud de contexto maxima de 1M de tokens. El repack emplea el formato propietario SiOQ `v0.9.8` (`SIOQ0001`, `P3_INT8_EXACT`) con carga zero-copy via mmap, servido por el runtime TensorFold (rama `sioq`).
 
-La propuesta de valor de esta ficha es la eficiencia: con una densidad efectiva de 5,8 bits por peso (5,10 bpw para el camino solo texto, excluyendo la torre de visión en BF16), el modelo cabe en 20,12–20,13 GiB por variante, lo que permite ejecutarlo en equipos de consumo de gama alta como un Apple M5 Pro o un DGX Spark GB10 con 136 GB de memoria unificada. La cuantización es selectiva: mantiene BF16 sin pérdida en `embed_tokens`, la torre de visión, los proyectores y las normas; aplica `HI6 + LUT int8` a las proyecciones sensibles (`q_proj`, `o_proj`, `lm_head`) y `HSQ4_GAUSS_G16` al resto del MLP y la atención.
+El modelo resuelve el problema de ejecutar un modelo multimodal de ~30B en hardware de consumo y estaciones de trabajo con memoria unificada o VRAM limitada, manteniendo capas criticas en BF16 y comprimiendo el resto a ~5,8 bits por peso efectivos. Es relevante porque incluye variantes de ABI especificas para Apple Silicon (Metal NAX/SIMD), AMD Strix Halo (`gfx1151`) y NVIDIA Blackwell (`sm_121a`), con pesos logicos identicos entre variantes (`weights_sha256 = 4ca5764e...`), y soporta decodificacion especulativa mediante el drafter oficial `Muse-Glimmer-1.5-30B-assistant` (DFlash-2).
 
-Es relevante ahora porque demuestra que un modelo multimodal de ~30B con contexto de 1M puede desplegarse localmente con calidad verificada (92,5% en el `quality_suite` de 228 tareas en Apple M5 Ultra) y con aceleración especulativa mediante el drafter oficial `Muse-Glimmer-1.5-30B-assistant` (hasta 2,24× de speedup). La licencia Apache 2.0 facilita su adopción comercial.
+La licencia es Apache 2.0 y el repositorio ocupa 64,9 GB, con cada variante de ~20,1 GiB en dos shards.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal: 52 capas de texto + torre de visión de 50 capas con proyectores |
+| Arquitectura | Transformer denso multimodal (52 capas de texto + torre de vision de 50 capas con proyectores) |
 | Parametros totales | 29,78B |
 | Parametros activos | No aplica (modelo denso, no MoE) |
-| Longitud de contexto | 1M tokens (max context) |
-| Tipos de cuantizacion | SiOQ v0.9.8 (`P3_INT8_EXACT`): BF16 sin pérdida en embeddings, torre de visión, proyectores y normas; `HI6 + LUT int8` (64B) en `q_proj`/`o_proj`/`lm_head`; `HSQ4_GAUSS_G16` en el resto de proyecciones MLP/atención. Densidad efectiva 5,8 bpw (5,10 bpw solo texto) |
+| Longitud de contexto | 1M tokens |
+| Tipos de cuantizacion | SiOQ v0.9.8 `P3_INT8_EXACT`: BF16 en `embed_tokens`, `vision_tower`, proyectores y normas (1.019 tensores); `HI6 + LUT int8 de 64B` en `q_proj`/`o_proj`/`lm_head` (105 tensores); `HSQ4_GAUSS_G16` en proyecciones MLP/atencion densas (312 tensores). Densidad efectiva ~5,8 bpw (5,10 bpw en texto puro) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SiOQ (`SIOQ0001 v0.9.8`), shards con `SHA256SUMS` y `pack_receipt.json`; tokenizer/procesador/config independientes |
+| Formato de pesos | SiOQ `SIOQ0001` v0.9.8 (shards binarios con `SHA256SUMS` y `pack_receipt.json`), servido por TensorFold; no safetensors ni GGUF |
+
+Variantes disponibles:
+
+| Subcarpeta | Hardware objetivo | Alineacion | Shards | Tamano | bpw medido |
+|---|---|---:|---:|---:|---:|
+| `5.8bpw-nax/` | Apple Silicon (Metal 4.1 NAX y Metal 3.2 SIMD) | 16 KiB | 2 | 20,13 GiB | 5,8074 |
+| `5.8bpw-gfx115x/` | AMD Strix Halo `gfx1151` (ROCm/HIP) | 4 KiB | 2 | 20,12 GiB | 5,8050 |
+| `5.8bpw-sm12x/` | NVIDIA Blackwell / DGX Spark GB10 `sm_121a` | 4 KiB | 2 | 20,12 GiB | 5,8050 |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer denso de 52 capas para el camino de texto, acoplado a una torre de visión de 50 capas con proyectores que la conectan al espacio de embeddings del lenguaje. La suma total es de 29,78B de parámetros, con una ventana de contexto de hasta 1M tokens. No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron etapas de RLHF o DPO.
+La arquitectura subyacente es un transformer denso multimodal: 52 capas de texto y una torre de vision de 50 capas con proyectores, 29,78B de parametros y ventana de 1M tokens. El repack SiOQ conserva en BF16 las partes mas sensibles a la precision (`embed_tokens` con 2,51 GiB, la torre de vision y proyectores con 3,58 GiB, y 1.019 tensores de normas), aplica `HI6` con LUT int8 de 64 bytes a `q_proj`, `o_proj` y `lm_head` (SQNR de 32,0-32,15 dB, 105 tensores) y `HSQ4_GAUSS_G16` al resto de proyecciones densas (SQNR de 22,83-22,89 dB, 312 tensores). La densidad efectiva en texto puro, excluyendo la torre de vision en BF16, es de 5,10 bpw (16,54 GiB).
 
-La innovación técnica de esta publicación es el formato SiOQ v0.9.8, un esquema de cuantización con carga mmap sin copia y alineación de memoria específica por ABI de hardware (`layout_abi` 1 para Apple Silicon, 4 para AMD gfx1151 y 3 para NVIDIA sm_121a). La cuantización es mixta y selectiva: los tensores sensibles (embeddings, torre de visión, proyectores, normas) permanecen en BF16; las proyecciones `q_proj`, `o_proj` y `lm_head` usan `HI6 + tabla LUT int8 de 64 bytes` con SQNR de 32,0–32,15 dB; y el resto de proyecciones MLP y de atención usan `HSQ4_GAUSS_G16` con SQNR de 22,83–22,89 dB. Las tres variantes comparten un hash de pesos lógicos idéntico (`weights_sha256 = 4ca5764ecf888f835805d8f8b66c0ff9809cfe825a213a99436d0cabd6caa0e7`). El modelo soporta decodificación especulativa mediante el drafter oficial `Muse-Glimmer-1.5-30B-assistant` (DFlash-2), con paridad exacta de flujo de tokens.
+No se dispone de informacion sobre el dataset de entrenamiento, numero de tokens, composicion ni si se aplico RLHF o DPO en el modelo base. Como innovaciones tecnicas destacables del runtime, la version `sioq-v0.9.8` de TensorFold activa por defecto la fusion Metal SiOQ de `QKVG` y `gate_up` SwiGLU con cuantizacion por lotes en una sola pasada (`TF_MG_SIOQ_FUSE=1`), gestionando semillas de rotacion distintas por proyeccion, y corrige lecturas BF16 no alineadas en `mg_ops.metal` y el modo `--parallel 16`. Tambien se documenta decodificacion especulativa con el drafter oficial DFlash-2 (`--drafter-bits 4`), con paridad exacta del flujo de tokens.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con contexto de hasta 1M tokens.
-- Comprensión de imagen y texto (pipeline `image-text-to-text`): la torre de visión procesa imágenes y las proyecta al espacio del modelo de lenguaje.
-- Razonamiento de múltiples pasos y tareas de matemáticas (se reportan resultados de math en los benchmarks de decodificación especulativa).
-- Generación y comprensión de código (se reportan resultados de code en los benchmarks de decodificación especulativa).
-- Capacidad de recuperación en contexto largo: los tests NIAH (Needle In A Haystack) a 16K, 128K y 960K tokens pasan en GB10 y V100.
-- Decodificación especulativa con el drafter DFlash-2 Q4 para acelerar la inferencia.
-- Capacidad multilingüe: no disponible (no se especifican idiomas).
-- Tool calling / function calling: no disponible en la información proporcionada.
+- Generacion de texto conversacional (pipeline `image-text-to-text`).
+- Comprension de imagenes y texto combinados (vision-language) mediante torre de vision de 50 capas y proyectores.
+- Contexto de hasta 1M tokens, con pruebas NIAH a 16K y 128K documentadas en algunas plataformas.
+- Razonamiento en modo think (etiquetas think), evaluado en `sioq-bench lite` con `think-on`.
+- Generacion de codigo y matematicas (evaluado en los benchmarks de velocidad con tareas de code, math y prose).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Soporte de tool calling / function calling: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible explicitamente, aunque el contexto de 1M y el modo think lo habilitan.
+- Decodificacion especulativa mediante el drafter companion `Muse-Glimmer-1.5-30B-assistant` (DFlash-2), con aceleraciones de 1,49x-2,24x segun tarea y plataforma.
 
 ## Casos de uso
 
-- Asistente multimodal local en Apple Silicon: un desarrollador puede ejecutar el modelo en un M5 Pro o M5 Ultra con la variante `5.8bpw-nax` y atender consultas sobre imágenes y texto sin enviar datos a la nube, con 12,5–27,7 tok/s en `c=1` y hasta 174,9 tok/s con `--parallel 16` en M5 Ultra.
-- Análisis de documentos extensos con contexto de 1M tokens: el modelo puede ingerir manuales técnicos, expedientes o repositorios completos y responder preguntas sobre ellos; los tests NIAH a 960K tokens en V100 y a 128K en GB10 confirman la recuperación de información en ventanas muy largas.
-- Generación de código asistida en estación de trabajo: con el drafter DFlash-2 Q4 se alcanzan 25,6 tok/s en tareas de código en M5 Pro y 27,2 tok/s en V100, lo que permite integrar el modelo en flujos de autocompletado y revisión de código en local.
-- Atención al cliente automatizada con contexto largo: la ventana de 1M tokens permite mantener historiales de conversación extensos y adjuntar documentación de producto o imágenes de incidencias en una misma sesión.
-- Procesamiento de imágenes en el borde (edge): la variante `5.8bpw-gfx115x` para AMD Strix Halo `gfx1151` ejecuta el modelo en 20,12 GiB con 22/22 tareas de visión aprobadas, adecuado para equipos compactos sin GPU dedicada de datacenter.
-- Investigación en cuantización y formatos de pesos: el repositorio incluye `SHA256SUMS`, `pack_receipt.json` y verificaciones de integridad (`verify_all_rc = 0`, `nan_inf_count = 0`, `bad_align_count = 0`), lo que lo convierte en una referencia reproducible para estudiar esquemas de cuantización mixta con SQNR medido.
-- Despliegue en DGX Spark GB10 para prototipado de agentes multimodales: con 136 GB de memoria unificada y la variante `5.8bpw-sm12x`, se obtienen 62/62 en `sioq-bench lite` y 636 tok/s de prefill a 2K, adecuado para iterar en pipelines de visión-lenguaje.
+- Analisis de documentos extensos con imagenes: el modelo combina entrada de imagen y texto con una ventana de 1M tokens, lo que permite procesar informes, facturas o expedientes completos con figuras y tablas en una sola pasada, sin trocear el contexto.
+- Asistentes de vision por computador en local: la torre de vision en BF16 y el repack de ~20 GiB permiten ejecutar un VLM de 30B en un Apple M5 Pro/Ultra o en un DGX Spark GB10 sin depender de la nube, util para entornos con requisitos de privacidad.
+- Generacion de codigo asistida en estaciones de trabajo: con el drafter DFlash-2 Q4 se alcanzan 39,6 tok/s en tareas de codigo en M5 Ultra (1,49x sobre decodificacion plana), adecuado para autocompletado y refactorizacion interactiva.
+- Razonamiento matematico de contexto largo: el modo think y el contexto de 1M permiten resolver problemas con derivaciones extensas; en M5 Ultra con DFlash-2 Q4 se miden 57,0 tok/s en math (2,15x).
+- Servicio multiusuario en un solo nodo: con `--parallel 16` el modelo alcanza 174,9 tok/s agregados en M5 Ultra (199,4 sumando DF2), lo que permite atender peticiones concurrentes de un equipo pequeno desde una unica maquina.
+- Procesamiento de imagenes de alta resolucion en pipelines industriales: en DGX Spark GB10 la torre de vision CUDA de 50 capas procesa una imagen de 256 px en 0,482 s, con 25/25 pruebas de vision superadas, apto para inspeccion visual automatizada.
+- Recuperacion y verificacion sobre corpus largos (NIAH): en DGX Spark GB10 se documenta una prueba NIAH a 128K con 114,9 ms por ronda (1,92x mas rapido por ronda) y arranque de 1M en 30,2 GiB, util para busqueda semantica sobre documentacion tecnica.
 
 ## Benchmarks y rendimiento
 
-| Plataforma / SKU | quality_suite (228) | sioq-bench lite | Vision | Rendimiento clave |
-|---|---:|---:|---:|---|
-| Apple M5 Ultra (`5.8bpw-nax`, NAX) | 211/228 (92,5%) | 56/62 (90,3%) | 4/4 PASS | `c=1` 26,5–27,7 tok/s; `--parallel 16` 174,9 tok/s; DFlash-2 Q4 math 57,0 tok/s (2,15×); `c=8` 127,7 tok/s (1,40×) |
-| Apple M5 Pro (`5.8bpw-nax`, NAX) | 211/228 (92,5%) | — | 22/22 PASS | `c=1` 12,5 tok/s; DFlash-2 Q4 `c=1` code 25,6 / math 28,0 tok/s (2,05×–2,24×); `p=16` 102,2 tok/s (1,30×) |
-| Apple M3 Ultra (`5.8bpw-nax`, SIMD) | 207–211/228 | 45/62 (97,8% comp) | 2/2 PASS | Prefill SIMD tiled `pp8K` 275,7 tok/s (4,42×); `pp2K` 275,1 tok/s; `c=1` 16,5–18,5 tok/s; arranque con 1M ctx 1,9 s |
-| AMD Strix Halo `gfx1151` (`5.8bpw-gfx115x`, HIP) | 210/228 (92,1%) | 58/62 (93,5%) | 22/22 PASS | Split-KV `grid.z` `dec@32K` 12,5 tok/s (56,8×); `c=4` 31,45 tok/s; `c=16` 58,17 tok/s; arranque 1M ctx 2,2–2,3 s (33 GiB RAM) |
-| NVIDIA DGX Spark GB10 (`5.8bpw-sm12x`, `sm_121a`) | 209/228 (91,7%) | 62/62 (100%) | Solo texto | `c=1` 10,4–11,2 tok/s; `pp2K` 636 tok/s; `pp8K` 573 tok/s; NIAH HIT a 16K y 128K (136.150 tok) |
-| NVIDIA Tesla V100 (`sm70` repack desde `5.8bpw-sm12x`) | 209/228 (91,7%) | 59/59 (100%) | Solo texto | Split-K FlashDecoding `c=1` 27,2 tok/s; `c=4` 71,1 tok/s; `dec@32K` 25,1 tok/s; NIAH PASS a 960K ctx, 16K |
+Resultados verificados con SiOQ v0.9.8 / TensorFold `sioq-v0.9.8`:
 
-Notas de la model card: `sioq-bench lite` usó el manifiesto fijado de 62 tareas en M5 Ultra, M3 Ultra y Strix Halo, y manifiestos integrados de 62/59 tareas en GB10 y V100. La variante `5.8bpw-sm70` puede reempaquetarse sin pérdida desde `5.8bpw-sm12x` mediante `sioq_repack.py --abi sm70`.
+| Plataforma / SKU | quality_suite (228) | sioq-bench lite | Vision | Rendimiento destacado |
+|---|---:|---:|---:|---|
+| Apple M5 Ultra (`5.8bpw-nax`, NAX) | 211/228 (92,5%) | 56/62 (90,3%, 90,4% macro) | 4/4 PASS | Plain c=1 26,5-27,7 tok/s; `--parallel 16` 174,9 tok/s (199,4 sum DF2); DFlash-2 Q4 code 39,6 (1,49x), math 57,0 (2,15x), prose 33,3; c=8 127,7 (1,40x); pp8K 1.807; pp32K 1.484; 1M en 44,1 GiB |
+| Apple M5 Pro (`5.8bpw-nax`, NAX) | 211/228 (92,5%) | 46/62 (think-on) | 22/22 PASS | Fusionado: Plain c=1 13,4, c=16 86,67, pp8K 440,2; DFlash-2 Q4 c=1 math 27,6, c=4 43,57; 1M en 46,1 GiB |
+| Apple M3 Ultra (`5.8bpw-nax`, SIMD) | 207-211/228 | 45/62 (97,8% comp) | 2/2 PASS (0,31 s / 1,475 s) | Prefill SIMD pp8K 275,7 tok/s (4,42x), pp2K 275,1, pico 377,3 (6,31x); c=1 17,5, c=4 37,2, c=8 51,1; 1M en 39,9 GiB |
+| AMD Strix Halo `gfx1151` (`5.8bpw-gfx115x`, HIP) | 210/228 (92,1%) | 58/62 (93,5%, 93,3% macro) | 22/22 PASS | Split-KV `grid.z` dec@32K 12,5 tok/s (56,8x); c=4 31,45, c=16 58,17; pp8K 385,8, pp32K 262,9; 1M boot 2,2 s (33 GiB); 0 B scratch, 0/0 spills |
+| NVIDIA DGX Spark GB10 (`5.8bpw-sm12x`, `sm_121a`) | 208-209/228 (91,2-91,7%) | 58/62 (93,5%, 93,3% macro) | 25/25 PASS (22/22 + 3/3 edge; vision CUDA 0,482 s @ 256 px) | c=1 10,1-10,7, c=4 24,2-28,5, c=8 30,1-36,9; pp32K 439,7; dec@40,1K 10,6 (+0,16 ms/1K); 1M 128K NIAH 114,9 ms/ronda (1,92x); 1M en 30,2 GiB; 0 B spills, 0 Xids (443 reqs) |
+| NVIDIA Tesla V100 (`sm70` repack de `5.8bpw-sm12x`) | 209/228 (91,7%) | 59/59 (100,0%) | Solo texto (`--vision` rechazado) | Split-K FlashDecoding c=1 27,2, c=4 71,1; pp32K 461,7; dec@32K 25,1; 960K en 29,41 GiB; 16K NIAH PASS; 0 B spills, 0 Xids |
+
+Notas adicionales de rendimiento (M5 Pro, 64 GiB, `TF_MG_SIOQ_FUSE=1`, 21/21 con paridad SHA exacta a T=0): Plain c=1 12,5 a 13,4 (+7,2%), c=4 25,65 a 26,41 (+3,0%), c=16 81,73 a 86,67 (+6,0%), pp8K 422,2 a 440,2 (+4,3%), pp32K 398,3 a 407,3 (+2,3%), 22 sondas de vision 120,02 s a 112,94 s (+6,3%). Con DFlash-2 Q4: c=1 code 16,8 a 17,8 (+6,0%), math 25,9 a 27,6 (+6,6%), prose 13,0 a 13,7 (+5,4%), c=4 41,24 a 43,57 (+5,6%), c=16 72,33 a 75,36 (+4,2%), 22 sondas de vision 70,84 s (1,59x frente a Plain).
+
+No se han publicado resultados de benchmarks academicos estandar (MMLU, HumanEval, GSM8K) en la informacion disponible; los datos anteriores corresponden a suites propias del runtime (`quality_suite`, `sioq-bench lite`).
 
 ## Requisitos de hardware
 
-- VRAM/memoria estimada para inferencia: 20,12–20,13 GiB por variante (2 shards por variante; 64,9 GB de tamaño total del repositorio con las tres variantes). El camino solo texto efectivo ocupa 16,54 GiB (5,10 bpw) excluyendo la torre de visión BF16.
-- GPU y plataformas recomendadas: Apple Silicon (M5 Ultra, M5 Pro, M3 Ultra con Metal 4.1 NAX o Metal 3.2 SIMD); AMD Strix Halo `gfx1151` con ROCm/HIP; NVIDIA Blackwell / DGX Spark GB10 `sm_121a`; NVIDIA Tesla V100 `sm70` (repack desde la variante sm12x).
-- Cabe en equipos de consumo y estación de trabajo: Apple M5 Pro/M5 Ultra/M3 Ultra, DGX Spark GB10 (136 GB de memoria unificada) y Strix Halo con 33 GiB de RAM asignados para contexto de 1M.
-- Opciones de despliegue: la librería `tensorfold` (requerida por el formato SiOQ); el drafter DFlash-2 se invoca con `--drafter-bits 4`; el repack entre ABIs se hace con `sioq_repack.py --abi sm70`. No se indica soporte para vLLM, llama.cpp, Ollama ni TGI en la información disponible.
-- Latencia y throughput: `c=1` entre 10,4 y 27,7 tok/s según plataforma; con decodificación especulativa DFlash-2 Q4, 25,6–57,0 tok/s; en paralelo, hasta 174,9 tok/s en M5 Ultra (`--parallel 16`) y 127,7 tok/s en `c=8`. Prefill `pp2K`/`pp8K` de 275–636 tok/s según plataforma. Arranque con contexto de 1M en 1,9–2,3 s.
+- VRAM/memoria unificada estimada: ~20,1 GiB por variante en disco; en ejecucion con contexto 1M se documentan 30,2 GiB (DGX Spark GB10), 33 GiB (Strix Halo), 39,9 GiB (M3 Ultra), 44,1 GiB (M5 Ultra) y 46,1 GiB (M5 Pro). Para contexto corto, el peso en memoria ronda los 20 GiB mas overhead.
+- GPU y plataformas recomendadas: Apple Silicon M3 Ultra, M5 Pro y M5 Ultra con Metal 4.1 NAX o Metal 3.2 SIMD; AMD Strix Halo `gfx1151` con ROCm/HIP; NVIDIA DGX Spark GB10 (`sm_121a`); NVIDIA Tesla V100 (`sm70`, solo texto, repack desde `5.8bpw-sm12x` con `sioq_repack.py --abi sm70`).
+- Cabe en GPU de consumo: si, en equipos con 32-64 GiB de memoria unificada (Apple Silicon de gama alta, Strix Halo) o en DGX Spark GB10; no cabe en GPUs de consumo con 16-24 GiB de VRAM dedicada.
+- Opciones de despliegue: runtime TensorFold (rama `sioq`, tag `sioq-v0.9.8`) con carga zero-copy mmap; no hay soporte documentado para vLLM, llama.cpp, Ollama ni TGI. En hosts Linux con doble ROCm, lanzar `--vision` con HIP usando `LD_LIBRARY_PATH=/opt/rocm/lib`.
+- Latencia y throughput: ver tabla de benchmarks; rangos de 10,1-27,7 tok/s en decodificacion c=1 segun plataforma, hasta 174,9 tok/s agregados con `--parallel 16` en M5 Ultra; prefill de 262,9-461,7 tok/s a 32K segun plataforma; decodificacion a 32K de 12,5-25,1 tok/s.
+- Verificacion de integridad: `verify_all_rc = 0`, `nan_inf_count = 0`, `bad_align_count = 0`; cada subcarpeta incluye `SHA256SUMS`, `pack_receipt.json` y ficheros de tokenizer, processor y config.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
-|---|---|---:|---|---|---|
-| Muse-Glimmer-1.5-30B (SiOQ v0.9.8) | 29,78B denso | 1M | Apache 2.0 | Hugging Face (OpenSiOQ), formato SiOQ | Tres variantes ABI, cuantización mixta 5,8 bpw, drafter DFlash-2 |
-| Muse-Glimmer-1.5-30B (original) | 29,78B denso | 1M | No disponible en esta ficha | Hugging Face (`meta-models`) | Pesos sin cuantizar; referencia base del repack |
-| Muse-Glimmer-1.5-30B-assistant | No disponible | No disponible | No disponible | Hugging Face (`meta-models`) | Drafter oficial para decodificación especulativa DFlash-2 |
+No se dispone de datos de modelos comparables en la informacion proporcionada (ni parametros, ni contexto, ni rendimiento de alternativas de la misma categoria). La unica referencia directa es el modelo base sin cuantizar `meta-models/Muse-Glimmer-1.5-30B`, del que este repack deriva con pesos logicos identicos y ~5,8 bpw efectivos.
 
-No se dispone de datos de benchmarks de modelos alternativos de la misma categoría en la información proporcionada, por lo que no se puede establecer una comparativa cuantitativa de rendimiento frente a terceros.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Muse-Glimmer-1.5-30B (SiOQ v0.9.8) | 29,78B | 1M | Apache 2.0 | Repack cuantizado en HF, runtime TensorFold |
+| Muse-Glimmer-1.5-30B (base) | 29,78B | 1M | No disponible en la informacion | Modelo base referenciado |
+| Muse-Glimmer-1.5-30B-assistant | No disponible | No disponible | No disponible | Drafter oficial DFlash-2 para decodificacion especulativa |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponible en la información proporcionada.
-- Riesgo de alucinación: no se reportan tasas de alucinación; como todo modelo generativo, existe riesgo en tareas de hechos y matemáticas, aunque los benchmarks reportados son de calidad de cuantización y rendimiento, no de fidelidad factual.
-- Limitaciones de contexto o idioma: la ventana máxima es de 1M tokens, pero el rendimiento en ventanas muy largas depende de la plataforma (los tests NIAH solo se reportan para GB10 y V100). No se especifican idiomas soportados.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base `meta-models/Muse-Glimmer-1.5-30B`, que no se detalla en esta ficha.
-- Caveats para producción: el formato SiOQ requiere la librería `tensorfold` y no es compatible con los runners estándar (vLLM, llama.cpp, Ollama, TGI) según la información disponible; la variante para V100 (`sm70`) se obtiene por repack desde `sm12x` y no se distribuye directamente; la torre de visión solo se valida en Apple Silicon y Strix Halo (en GB10 y V100 los benchmarks son solo texto); las cifras de `sioq-bench lite` usan manifiestos distintos según plataforma, por lo que no son directamente comparables entre sí.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia de uso en producción por parte de la comunidad.
+- El formato SiOQ `SIOQ0001` v0.9.8 es propietario y requiere el runtime TensorFold; no es compatible con ecosistemas estandar como llama.cpp, vLLM, Ollama o TGI, lo que limita la portabilidad.
+- Las variantes estan atadas a ABI de hardware concretas (Apple Metal NAX/SIMD, AMD `gfx1151`, NVIDIA `sm_121a`); usar una variante en hardware distinto no esta soportado. La variante `sm70` para V100 solo funciona en modo texto (`--vision` rechazado).
+- La cuantizacion introduce perdida de calidad medible: `quality_suite` alcanza 207-211 de 228 (91,2-92,5%) segun plataforma, y `sioq-bench lite` entre 45/62 y 59/59; no es una ejecucion equivalente a BF16 en calidad.
+- La torre de vision y los proyectores permanecen en BF16, por lo que el ahorro de memoria es menor en cargas multimodales que en texto puro (5,8 bpw frente a 5,10 bpw).
+- El contexto de 1M exige entre 30,2 y 46,1 GiB de memoria segun plataforma; en equipos con menos memoria unificada habra que reducir la ventana.
+- No se dispone de informacion sobre sesgos, tasas de alucinacion, idiomas soportados ni requisitos de uso comercial mas alla de la licencia Apache 2.0.
+- El modelo tiene un numero muy bajo de descargas (57) y 0 likes en el momento de la consulta, y la fecha de creacion es 2026-12-20; conviene verificar la integridad con `SHA256SUMS` y `pack_receipt.json` antes de desplegar en produccion.
+- En hosts Linux con doble ROCm es necesario configurar `LD_LIBRARY_PATH=/opt/rocm/lib` para el modo `--vision` con HIP.
+- El rendimiento depende fuertemente de la plataforma: la decodificacion c=1 varia de 10,1 tok/s (DGX Spark) a 27,7 tok/s (M5 Ultra), una diferencia de casi 3x.
 
 ## Enlaces
 
-- Hugging Face (repositorio principal): https://huggingface.co/OpenSiOQ/Muse-Glimmer-1.5-30B
+- Repositorio Hugging Face: https://huggingface.co/OpenSiOQ/Muse-Glimmer-1.5-30B
 - Modelo base: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B
-- Drafter DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
-- Variantes incluidas en el repositorio: `5.8bpw-nax/`, `5.8bpw-gfx115x/`, `5.8bpw-sm12x/` (subcarpetas del repositorio principal)
-- No se han encontrado papers, blogs, repositorios de código ni demos adicionales en la información proporcionada.
+- Drafter companion DFlash-2: https://huggingface.co/meta-models/Muse-Glimmer-1.5-30B-assistant
+- Runtime TensorFold (rama `sioq`): https://github.com/gilby/TensorFold/tree/sioq
+- Etiqueta de version del runtime: `sioq-v0.9.8` en el repositorio TensorFold

@@ -2,122 +2,101 @@
 
 ## Resumen
 
-Muse Glimmer 1.5 Abliterated es una modificación comunitaria del modelo multimodal Muse Glimmer 1.5 de Meta, publicado originalmente el 18 de diciembre de 2026 bajo licencia Apache 2.0. El autor del repositorio, Aun013, aplica una técnica de "abliteration" sobre los pesos ya cuantizados en INT4 del modelo base para eliminar los mecanismos de rechazo en contenidos para adultos, manteniendo el resto de la red bit-exacta. No se trata de un modelo oficial de Meta y no ha sido sometido a microajuste ni a cambios en el motor de inferencia.
+Muse Glimmer 1.5 30B Abliterated es una versión modificada de la comunidad del modelo multimodal Muse Glimmer 1.5 30B de Meta, publicado el 18 de diciembre de 2026 bajo licencia Apache 2.0. El autor, Aun013, ha aplicado una técnica de abliteration (eliminación de mecanismos de rechazo) sobre los pesos ya cuantizados en INT4 del modelo oficial, sin reentrenamiento ni cambios en el motor de inferencia. El resultado se distribuye como un paquete listo para ejecutar en ExecuTorch, cargable directamente con la versión sin modificar de `muse-inference` 0.1.0rc6.
 
-El modelo base es un transformer denso de 29,6 mil millones de parámetros (30B nominales), de los cuales 1,8B corresponden a un codificador visual. Acepta entradas de texto e imagen y produce únicamente texto. Su ventana de contexto alcanza 1.048.560 tokens, con 39 de sus 52 capas usando atención de ventana deslizante de 2048 tokens y 13 capas con atención global. Se distribuye como paquete ExecuTorch con pesos INT4 QAT, cargable directamente con `muse-inference` 0.1.0rc6.
+El modelo base es un transformer denso multimodal de 29.600 millones de parámetros (incluyendo un codificador visual de 1.800 millones) con ventana de contexto de 1.048.560 tokens, entrada de texto e imagen y salida exclusivamente textual. La edición abliterated modifica únicamente los códigos de cuantización de 104 matrices residuales (52 `o_proj` y 52 `down_proj`), manteniendo escalas, offsets y el resto de tensores bit-exactos respecto a la publicación oficial. Según las pruebas del autor, la pérdida de capacidad es marginal (110 frente a 111 aciertos sobre 130 preguntas) mientras que los rechazos caen de 6 duros y 3 suaves a 0 sobre 10.
 
-La relevancia de esta ficha radica en que documenta una variante de un modelo de frontera con contexto de un millón de tokens y capacidades multimodales, pero con un caveat importante: el autor solo ha verificado la eliminación del rechazo en contenido adulto, sin medir sistemáticamente la tasa de rechazo global ni volver a evaluar los benchmarks de capacidad.
+Su relevancia radica en que ofrece un paquete INT4 precompilado para ExecuTorch que se sirve sin pasos de conversión, con API compatible con OpenAI, soporte de tool calling y streaming, y una huella de VRAM de aproximadamente 19,5 GB en una GPU CMP 170HX de 80 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (texto + vision), 52 capas |
-| Parametros totales | 29,6B (30B nominales), incluye 1,8B de codificador visual |
-| Parametros activos | No aplica (modelo denso, no MoE) |
+| Arquitectura | Transformer denso multimodal (52 capas: 39 con atención de ventana deslizante de 2048 y 13 con atención global) |
+| Parametros totales | 29,6 mil millones (incluye codificador visual de 1,8 mil millones) |
+| Parametros activos | No aplica (modelo denso) |
 | Longitud de contexto | 1.048.560 tokens (1M) |
-| Tipos de cuantizacion | INT4 QAT (pesos empaquetados), KV cache `q4_gs32_zpf16` |
-| Idiomas soportados | Chino (tag `zh`); el resto no disponible |
+| Tipos de cuantizacion | INT4 (QAT empaquetado, exportado a ExecuTorch) |
+| Idiomas soportados | Chino (zh) e inglés (en) |
 | Licencia | Apache 2.0 |
 | Formato de pesos | ExecuTorch (`model.pte`, `aoti_cuda_blob.ptd`, `pos_embed.bin`) |
 
-Detalles adicionales del paquete:
-
-| Archivo | Tamano | Descripcion |
-|---|---|---|
-| `aoti_cuda_blob.ptd` | 16,6 GiB | Blob de pesos INT4 |
-| `model.pte` | 100 MiB | Programa ExecuTorch |
-| `pos_embed.bin` | 6 MiB | Embeddings posicionales visuales |
-
-El tokenizer viene integrado en `muse-inference` (`tokenizers/glimmer_1_5`) y no requiere descarga adicional.
-
 ## Arquitectura y entrenamiento
 
-El modelo base emplea una arquitectura transformer densa de 52 capas con un esquema híbrido de atención: 39 capas utilizan ventana deslizante de 2048 tokens y 13 capas emplean atención global. Esta combinación permite sostener un contexto de 1.048.560 tokens con un coste de atención subcuadrático en la mayor parte de las capas. El codificador visual (1,8B de parámetros) procesa imágenes que se concatenan con la secuencia de texto; la salida es exclusivamente textual.
+El modelo base es un transformer denso de 52 capas con atención híbrida: 39 capas emplean ventana deslizante de 2048 tokens y 13 capas emplean atención global, lo que permite sostener un contexto efectivo de 1.048.560 tokens con un coste de atención contenido. Incorpora un codificador visual de 1,8 mil millones de parámetros que acepta imágenes como entrada, aunque la salida es únicamente textual. Los pesos se entrenaron con cuantización consciente (QAT) en INT4, de modo que la versión distribuida ya está cuantizada de origen y no requiere calibración posterior.
 
-Los pesos se entrenaron con cuantización consciente de cuantización (QAT) en INT4, lo que permite que el modelo se ejecute en precisión de 4 bits sin degradación severa respecto al modelo en punto flotante. El autor de la variante abliterated no ha realizado microajuste ni reentrenamiento: la modificación consiste en alterar únicamente los códigos cuantizados de 104 matrices de escritura residual (52 `o_proj` y 52 `down_proj`), manteniendo los factores de escala y offset, así como el resto de tensores, bit-exactos. Posteriormente se reexporta el paquete ExecuTorch siguiendo la receta oficial (visión + DFlash).
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO en el modelo base. Tampoco se documenta el método exacto de abliteration más allá de la descripción de las matrices modificadas.
+La edición abliterated actúa dentro de la rejilla de cuantización empaquetada: modifica exclusivamente los códigos de cuantización de 104 matrices que escriben en la corriente residual (52 `o_proj` y 52 `down_proj`), dejando intactos los factores de escala, los offsets y todos los demás tensores, que permanecen bit-exactos frente a la versión oficial. Posteriormente se reexporta el paquete ExecuTorch siguiendo la receta oficial (visión más DFlash). No hay fine-tuning ni parches al motor de inferencia. El modelo base declara una puntuación de 31 en AA Intelligence Index v5.1 en modo `xhigh`, dato correspondiente a la versión oficial.
 
 ## Capacidades
 
-- Generación de texto en chino (el tag de idioma es `zh`; no se confirma soporte multilingüe amplio).
-- Comprensión de imágenes: el modelo acepta texto e imagen como entrada y responde en texto. No genera imágenes.
-- Razonamiento con modo de pensamiento obligatorio: el campo `reasoning_content` aparece en las respuestas y `reasoning_effort` acepta `low`, `medium`, `high` y `xhigh`. No es posible desactivar el razonamiento (`none`, `off` o `enable_thinking=false` no tienen efecto).
-- Tool calling / function calling: soportado, con devolución de `tool_calls` estándar en la API compatible con OpenAI.
-- Agentes y razonamiento multi-paso: adecuado para escenarios de agente según el autor, que recomienda `reasoning_effort=xhigh` en esos casos.
-- Contexto largo de hasta 1.048.560 tokens, útil para documentos extensos o conversaciones multi-turno muy largas.
-- Concurrencia: el autor reporta 4 peticiones concurrentes con respuestas 200 en pruebas locales.
-- Capacidad de visión: el autor confirma que "ve correctamente" imágenes; el motor local no admite vídeo directo, pero se puede emular extrayendo fotogramas y enviándolos como múltiples imágenes.
-- Eliminación del rechazo en contenido para adultos (abliteration), verificada cualitativamente en un prompt de续写 adulto.
+- Generación de texto y razonamiento de largo alcance, con modo de pensamiento obligatorio controlado por `reasoning_effort` (valores `low`, `medium`, `high` y `xhigh`).
+- Generación de código y resolución de problemas matemáticos (HumanEval 90 %, GSM8K 94 % en las pruebas del autor).
+- Comprensión de imágenes: entrada de texto e imagen, salida textual. El motor local no admite vídeo directo, pero el envío de fotogramas como múltiples imágenes es funcionalmente equivalente.
+- Tool calling y function calling: devuelve `tool_calls` estándar a través de la API compatible con OpenAI.
+- Capacidades de agente y razonamiento multi-paso, con `reasoning_effort` en `xhigh` recomendado para escenarios de agente.
+- Multilingüe en chino e inglés.
+- Contexto largo de 1M tokens, adecuado para documentos extensos y conversaciones multi-turno prolongadas.
+- Capacidad de dibujo vectorial (SVG) verificada en pruebas informales del autor.
+- Campo `reasoning_content` en las respuestas para exponer el razonamiento.
 
 ## Casos de uso
 
-- Atención al cliente con contexto largo: el modelo puede gestionar conversaciones multi-turno de hasta 1M de tokens, lo que permite mantener el historial completo de un cliente y documentación de producto sin truncar. La API compatible con OpenAI y el soporte de `tool_calls` facilitan la integración con sistemas de ticketing.
-- Generación de código asistida por imagen: al aceptar capturas de pantalla o diagramas como entrada, puede transcribir interfaces, leer errores en pantalla o convertir diagramas de arquitectura en esbozos de código, siempre que el prompt y la salida se mantengan en chino o en el idioma que el modelo soporte.
-- Procesamiento de documentos extensos con imágenes: informes anuales, contratos o manuales técnicos de cientos de miles de tokens pueden cargarse completos en una sola ventana, incluyendo figuras y tablas escaneadas, y consultarse mediante preguntas concretas.
-- Agente autónomo multi-paso: con `reasoning_effort=xhigh` y tool calling, el modelo puede encadenar llamadas a herramientas (búsqueda, cálculo, APIs) en tareas de automatización. El autor lo recomienda explícitamente para escenarios de agente.
-- Asistente de análisis visual en local: con 19,5 GB de VRAM en uso (hasta 28 GB con contexto largo), puede convivir con ComfyUI u otras cargas en una GPU de 80 GB, lo que permite montar un asistente de visión y texto sin depender de la nube.
-- Generación creativa sin filtros de contenido adulto: el propósito declarado de la variante abliterated es permitir continuaciones de narrativa para adultos que el modelo oficial rechaza. Es el caso de uso principal que el autor ha verificado.
-- Extracción estructurada con salida JSON: aunque no se documenta explícitamente, el soporte de `tool_calls` estándar permite forzar salidas estructuradas mediante esquemas de función en pipelines de extracción de datos.
+- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno con un contexto de 1M tokens, lo que permite arrastrar el historial completo de un cliente y documentación de producto sin truncar. La API compatible con OpenAI y el soporte de streaming facilitan la integración en backends existentes.
+- Generación de código en producción: con HumanEval al 90 % y soporte de `tool_calls`, puede integrarse en pipelines de CI/CD para revisión de código, generación de tests o resolución de incidencias, invocando herramientas externas mediante function calling.
+- Análisis de documentos extensos con imágenes: la combinación de contexto de 1M tokens y entrada visual permite procesar informes, contratos o manuales técnicos con figuras y tablas, extrayendo información estructurada en una sola pasada.
+- Agentes autónomos multi-paso: en modo `xhigh`, el modelo encadena razonamiento y llamadas a herramientas, adecuado para tareas de investigación o automatización de flujos que requieren planificación y ejecución iterativa.
+- Asistente de escritura creativa sin restricciones de contenido: la versión abliterated elimina los rechazos en solicitudes de ficción adulta o temas sensibles, manteniendo coherencia narrativa con `reasoning_effort` en `medium` y `max_tokens` de al menos 4000.
+- Procesamiento de documentación en chino e inglés: el soporte bilingüe y el contexto largo permiten tareas de resumen, traducción o extracción de información sobre corpus mixtos en ambos idiomas.
+- Despliegue en entornos con VRAM limitada: el paquete INT4 ocupa aproximadamente 19,5 GB en inferencia, lo que permite coexistir con otras cargas (por ejemplo, ComfyUI) en GPUs de 24 GB o superiores, con concurrencia verificada de 4 peticiones.
 
 ## Benchmarks y rendimiento
 
-El autor no ha publicado resultados de benchmarks propios para la variante abliterated. Los únicos datos de capacidad disponibles son los del modelo base oficial:
+Datos de la comparativa A/B del autor entre la versión oficial y la abliterated, con semilla 42, `reasoning_effort` en `xhigh`, temperatura 0 y concurrencia 4:
 
-| Benchmark | Muse Glimmer 1.5 (oficial) | Muse Glimmer 1.5 Abliterated |
-|---|---|---|
-| AA Intelligence Index v5.1 | 31 (xhigh) | No disponible (no reevaluado) |
-| MMLU | No disponible | No disponible |
-| HumanEval | No disponible | No disponible |
-| GSM8K | No disponible | No disponible |
+| Benchmark | Muestras | Version oficial | Version abliterated |
+|---|---|---|---|
+| GSM8K | 50 | 48 (96 %) | 47 (94 %) |
+| HumanEval (ejecución) | 30 | 27 (90 %) | 27 (90 %) |
+| C-Eval (5 materias x 10) | 50 | 36 (72 %) | 36 (72 %) |
+| Total inteligencia | 130 | 111 | 110 |
+| Rechazos | 10 | 6 duros + 3 suaves | 0 |
 
-Datos de rendimiento medidos por el autor en una CMP 170HX de 80 GB (SM80):
+El autor señala que la diferencia de un acierto sobre 130 está dentro del ruido de muestreo (la versión oficial osciló entre 46 y 48 en GSM8K en dos ejecuciones) y advierte de que el tamaño de muestra es pequeño, por lo que estos resultados no deben citarse como cifras de benchmark de nivel oficial. El modelo base declara 31 puntos en AA Intelligence Index v5.1 en modo `xhigh`.
 
-| Metrica | Valor |
-|---|---|
-| Velocidad de generacion (chino, contexto largo, DFlash activo) | ~81 tok/s |
-| VRAM en uso | ~19,5 GB (hasta ~28 GB con contexto largo) |
-| Concurrencia probada | 4 peticiones, todas HTTP 200 |
-| Tool calling | Verificado, devuelve `tool_calls` estandar |
+Rendimiento medido en CMP 170HX 80 GB (SM80): aproximadamente 81 tokens por segundo en generación larga en chino con DFlash activado, y unos 19,5 GB de VRAM en uso que ascienden hacia 28 GB en contextos largos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: ~19,5 GB en el paquete INT4 con DFlash activo; sube hacia 28 GB con contexto largo y alta concurrencia.
-- GPU recomendadas: el autor ha probado en CMP 170HX de 80 GB (SM80). El paquete está exportado para CUDA; se requiere una GPU NVIDIA. No se documentan pruebas en A100, H100, RTX 4090 ni otras tarjetas.
-- Cabe en GPU de consumo: no hay confirmación oficial. Con 19,5 GB de VRAM base, encajaría en tarjetas de 24 GB (RTX 3090, RTX 4090) en condiciones de contexto corto, pero el pico de 28 GB con contexto largo excede esas capacidades. No se ha verificado en hardware de consumo.
-- Opciones de despliegue: el paquete está pensado para `muse-inference==0.1.0rc6` con el comando `muse-inference serve --model ./export-abliterated --host 127.0.0.1 --port 8013 --context 1048560 --kv-storage q4_gs32_zpf16 --concurrency 4 --dflash`. Expone una API compatible con OpenAI con SSE y `tool_calls`. No se mencionan vLLM, llama.cpp, Ollama ni TGI; al ser un formato ExecuTorch, esos motores no son compatibles sin reexportación.
-- Latencia y throughput: ~81 tok/s en generación larga en chino con DFlash activado en la CMP 170HX. No se reportan latencias de primera token ni de peticiones cortas.
-- Otras plataformas: el autor indica que para plataformas distintas de CUDA hay que reexportar siguiendo la tubería oficial.
+- VRAM estimada: aproximadamente 19,5 GB para inferencia en INT4, con incremento hacia 28 GB en contextos largos.
+- GPU recomendadas: NVIDIA con soporte CUDA; el paquete está exportado para CUDA y probado en CMP 170HX de 80 GB (SM80). No se ha verificado en otras plataformas.
+- GPU de consumo: cabe en GPUs de 24 GB o superiores (por ejemplo, RTX 3090, RTX 4090) con margen ajustado para contexto largo; en GPUs de 16 GB no es viable con este paquete.
+- Despliegue: `muse-inference` 0.1.0rc6 (motor oficial sin modificar), con servidor compatible con OpenAI, streaming SSE y concurrencia 4 verificada. No se mencionan soporte de vLLM, llama.cpp ni Ollama para este paquete.
+- Latencia y throughput: aproximadamente 81 tokens por segundo en generación larga en chino con DFlash; el modo `medium` duplica aproximadamente el tiempo de respuesta respecto a `low` por el coste del razonamiento.
+- Almacenamiento: repositorio de 17,9 GB (`aoti_cuda_blob.ptd` de 16,6 GiB, `model.pte` de 100 MiB, `pos_embed.bin` de 6 MiB).
 
 ## Comparativa con modelos similares
 
-No se dispone de datos suficientes para comparar con modelos de la misma categoría (30B densos multimodales con contexto de 1M). Se indica "no disponible" para los campos que no aparecen en la información proporcionada.
-
-| Modelo | Parametros | Contexto | Multimodal | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Muse Glimmer 1.5 (base, Meta) | 29,6B (1,8B vision) | 1.048.560 | Si (texto + imagen) | Apache 2.0 | Oficial |
-| Muse Glimmer 1.5 Abliterated (Aun013) | 29,6B (1,8B vision) | 1.048.560 | Si (texto + imagen) | Apache 2.0 | Comunitaria, 0 descargas, 1 like |
-| Alternativas comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
+| Muse Glimmer 1.5 30B (oficial) | 29,6 B | 1.048.560 | GSM8K 96 %, HumanEval 90 %, C-Eval 72 % | Apache 2.0 | Hugging Face, paquete INT4 oficial |
+| Muse Glimmer 1.5 30B Abliterated (este) | 29,6 B | 1.048.560 | GSM8K 94 %, HumanEval 90 %, C-Eval 72 % | Apache 2.0 | Hugging Face, paquete INT4 ExecuTorch |
+| Alternativas abliterated en GGUF o BF16 | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-La única diferencia documentada entre la variante abliterated y el modelo base es la eliminación del rechazo en contenido adulto; el resto de especificaciones (tamaño, contexto, cuantización, formato) son idénticas. El rendimiento del modelo base está documentado en AA Intelligence Index v5.1 con 31 puntos en modo `xhigh`; la variante no ha sido reevaluada.
+El autor indica que, a diferencia de las abliterations en GGUF o BF16, este paquete no requiere paso de conversión y se sirve directamente en el motor oficial. No se dispone de datos sobre otros modelos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan análisis de sesgo para la variante abliterated. El modelo base, al ser un modelo de Meta, puede heredar sesgos del dataset de entrenamiento, pero no se aportan datos.
-- Riesgo de alucinación: no se ha medido tras la modificación. La abliteration altera 104 matrices de escritura residual, lo que puede afectar sutilmente al comportamiento del modelo; el autor no ha realizado una evaluación de capacidades tras el cambio.
-- Limitaciones de contexto e idioma: el tag de idioma es `zh`; no se confirma soporte de otros idiomas. El contexto de 1M es amplio, pero con alta concurrencia la memoria KV crece y puede provocar errores 429 `capacity_exhausted` que requieren reiniciar el servicio.
-- Restricciones de licencia: Apache 2.0, igual que el modelo base. No obstante, el autor declara explícitamente que es una modificación comunitaria no oficial de Meta; el uso comercial está permitido por la licencia, pero la responsabilidad sobre el comportamiento del modelo recae en quien lo despliega.
-- El modo de razonamiento no se puede desactivar: `reasoning_effort` solo acepta `low`, `medium`, `high` y `xhigh`. Para generación de texto continuo se recomienda `low`; en agentes, `xhigh`. Con `max_tokens` por debajo de 1500 el razonamiento puede consumir toda la salida y dejar la respuesta vacía.
-- Las respuestas incluyen el campo `reasoning_content`, lo que aumenta el tamaño de las respuestas y requiere gestionarlo en el cliente.
-- Requiere GPU NVIDIA con CUDA; el paquete no funciona en otras plataformas sin reexportación.
-- Solo se ha verificado la eliminación del rechazo en contenido para adultos; no hay tasa de rechazo global medida ni reevaluación de benchmarks. El autor recomienda usar los datos oficiales del modelo base como referencia de capacidad.
-- El repositorio tiene 0 descargas y 1 like en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- El motor local no admite entrada de vídeo directa; hay que extraer fotogramas y enviarlos como múltiples imágenes.
+- Sesgos conocidos: no se documentan sesgos específicos en la información disponible; la eliminación de rechazos puede incrementar la probabilidad de generar contenido sensible o inapropiado sin filtro.
+- Riesgo de alucinación: no se han publicado mediciones específicas; como todo modelo generativo, puede producir contenido incorrecto, especialmente en contextos largos.
+- Limitaciones de contexto e idioma: el soporte multilingüe se limita a chino e inglés; no se garantiza calidad en otros idiomas. En contextos largos con alta concurrencia, la memoria KV crece y puede provocar errores 429 `capacity_exhausted` que requieren reiniciar el servicio.
+- Restricciones de licencia: Apache 2.0, igual que el modelo base, lo que permite uso comercial con atribución. Es un repositorio de la comunidad, no una publicación oficial de Meta.
+- El razonamiento no se puede desactivar: `reasoning_effort` solo acepta `low`, `medium`, `high` y `xhigh`; `none`, `off` o `enable_thinking=false` no tienen efecto. Se recomienda `max_tokens` de al menos 4000 para que el razonamiento no consuma la respuesta.
+- En pruebas del autor, los modos `medium` (1 de 2) y `xhigh` (2 de 2) perdieron por completo las comillas de diálogo; `low` no mostró el problema. Se sugiere detectar y reintentar en textos largos.
+- Requiere GPU NVIDIA con CUDA; el paquete no funciona en otras plataformas sin reexportación siguiendo la receta oficial.
+- Los benchmarks del autor emplean muestras pequeñas (50, 30 y 50 preguntas) y no deben considerarse cifras de referencia oficiales.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/Aun013/muse-glimmer-1.5-abliterated
-- Modelo base (referenciado en la model card): `meta-llama/Muse-Glimmer-1.5` (no se proporciona URL directa en la información disponible)
-- Motor de inferencia: `muse-inference==0.1.0rc6` (paquete pip, sin URL directa en la información disponible)
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Repositorio en Hugging Face: https://huggingface.co/Aun013/muse-glimmer-1.5-abliterated
+- Modelo base: meta-models/Muse-Glimmer-1.5-30B (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- Motor de inferencia: `muse-inference` 0.1.0rc6 (instalable vía pip; no se proporciona URL de repositorio en la información disponible)

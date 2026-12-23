@@ -69,9 +69,14 @@
       "snippet": "Upload your ChatGPT or Claude export and see what your AI use cost the planet: prompts, electricity, water, carbon and the …"
     },
     {
-      "title": "Study · EcoGPT",
-      "url": "https://ecogpt.com/study",
-      "snippet": "EcoGPT is a free Eco AI chat that helps you write, learn, plan and create, on open source models, and plants trees as you chat."
+      "title": "About · ecogpt.co",
+      "url": "https://www.ecogpt.co/about",
+      "snippet": "ecogpt.co shows people what their AI use costs the planet, and ranks the companies behind it. Made by EcoGPT, a public benefit …"
+    },
+    {
+      "title": "ChatGPT",
+      "url": "https://chatgpt.com/g/g-674bac0e16e48191a362554505928abe-ecogpt",
+      "snippet": "Continue with Google Continue with Apple Continue with phone OR"
     }
   ]
 }

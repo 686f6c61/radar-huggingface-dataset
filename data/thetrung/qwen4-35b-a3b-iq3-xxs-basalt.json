@@ -5,7 +5,7 @@
   "author": "thetrung",
   "url": "https://huggingface.co/thetrung/qwen4-35b-a3b-iq3-xxs-basalt",
   "created_at": "2026-12-20T03:15:10.000Z",
-  "updated_at": "2026-12-20T10:00:25.000Z",
+  "updated_at": "2026-12-23T05:26:23.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-generation",
@@ -25,7 +25,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 158,
+  "downloads_30d": 164,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,

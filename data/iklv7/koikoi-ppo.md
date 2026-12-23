@@ -2,92 +2,86 @@
 
 ## Resumen
 
-`koikoi-ppo` es un conjunto de agentes de refuerzo (reinforcement learning) para el juego de cartas japonés Hanafuda en su variante Koi-Koi, desarrollado por el usuario IKLv7 y publicado en Hugging Face con licencia MIT. El modelo no es un modelo de lenguaje: es un agente de decision entrenado con PPO (Proximal Policy Optimization) mediante self-play para el entorno `koikoi-env`, un juego de informacion imperfecta con 50 acciones posibles y observaciones de 315 dimensiones en `float32`.
+`koikoi-ppo` es un conjunto de tres agentes de refuerzo (un Transformer y dos MLP) entrenados con PPO y self-play para jugar a Koi-Koi, una variante del juego de cartas japonesas Hanafuda con informacion imperfecta. Lo desarrolla IKLv7 como parte del proyecto `koikoi-ai` y se publica en Hugging Face bajo licencia MIT, con pesos en formato NumPy (`.npz`) y sin dependencia de PyTorch ni de GPU para la inferencia.
 
-El repositorio incluye tres variantes de pesos en formato `.npz` (NumPy): `ppo-v1-strong` (arquitectura Transformer), `ppo-v1-medium` (MLP) y `ppo-v1-weak` (MLP). La variante `strong` alcanza un 76,1% de victorias contra un oponente greedy y un 99,5% contra uno aleatorio en 4.000 partidas de 12 rondas, con una diferencia media de +26,7 y +116,8 puntos respectivamente.
+El modelo resuelve el problema de disponer de oponentes con niveles de dificultad calibrados (strong, medium, weak) para el entorno `koikoi-ai`, de modo que desarrolladores e investigadores puedan evaluar agentes propios contra rivales deterministas y reproducibles. Su relevancia es acotada: no es un modelo de lenguaje, sino una politica de juego especializada en un dominio cerrado, con observacion de 315 floats y 50 acciones discretas.
 
-Su relevancia practica radica en que la inferencia funciona exclusivamente con NumPy, sin necesidad de PyTorch ni GPU, lo que permite ejecutar el agente en entornos muy ligeros. El tamano del repositorio es de 0,0 GB, coherente con pesos de red pequenos para un juego de cartas.
+La arquitectura es una red neuronal pequena (Transformer en la variante strong, MLP en medium y weak) que recibe la observacion `float32[315]` y emite logits sobre 50 acciones mas un valor escalar. El repo ocupa 0.0 GB y no se han publicado parametros totales ni longitud de contexto, porque no aplica.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (variante strong); MLP (variantes medium y weak) |
+| Arquitectura | Transformer (strong) y MLP (medium, weak) |
 | Parametros totales | no disponible |
 | Parametros activos | no disponible |
-| Longitud de contexto | no disponible (no es un modelo de lenguaje; la observacion es un vector `float32[315]`) |
-| Tipos de cuantizacion | no disponible (pesos en `.npz` de NumPy, sin cuantizacion documentada) |
-| Idiomas soportados | no disponible (no aplica; no es un modelo de lenguaje) |
+| Longitud de contexto | no aplica (observacion fija de 315 floats) |
+| Tipos de cuantizacion | no disponible (pesos NumPy float, sin cuantizacion documentada) |
+| Idiomas soportados | no aplica (agente de juego; la model card esta en en y ja) |
 | Licencia | MIT |
 | Formato de pesos | `.npz` (NumPy) |
 
 ## Arquitectura y entrenamiento
 
-El agente se entrena con PPO en regimen de self-play sobre el entorno `koikoi-env` (version 1.0.0). La variante `strong` emplea una arquitectura Transformer, mientras que `medium` y `weak` usan perceptrones multicapa (MLP). La entrada es la observacion del entorno `float32[315]` (`OBS_VERSION = 1`) y la salida son logits sobre 50 acciones junto con una estimacion de valor, lo que corresponde a una cabeza de politica y una cabeza de valor propias de PPO.
+Los agentes se entrenaron con PPO y self-play sobre el entorno `koikoi-ai` con la configuracion por defecto (`RuleConfig()`). La variante `ppo-v1-strong` usa un Transformer; `ppo-v1-medium` y `ppo-v1-weak` usan perceptrones multicapa. La entrada es la observacion del entorno `float32[315]` con `OBS_VERSION = 1`; la salida son logits para 50 acciones y un valor escalar de estado. La inferencia se ejecuta integramente en NumPy, sin PyTorch ni aceleracion GPU.
 
-El entrenamiento se realizo bajo la configuracion de reglas por defecto del entorno (`RuleConfig()`); si se usa con otras reglas, el sistema emite un aviso. Los hiperparametros de entrenamiento estan registrados en el campo `meta` de cada fichero de pesos, aunque no se detallan en la model card. El autor indica que los ficheros `ppo-v1-*` no se modificaran en el futuro. Como dato adicional, el autor entren6 durante una hora dos agentes disenados para explotar a `strong` y ninguno consiguio vencerle en el computo global, lo que sugiere cierta robustez frente a estrategias adversariales especificas.
+Los ajustes de entrenamiento se almacenan en la metadata (`meta`) de cada archivo `.npz`. No se han publicado el numero de tokens, la composicion del dataset ni el numero de pasos de entrenamiento. Como prueba de robustez, el autor indica que entreno dos explotadores (un Transformer y un MLP) durante una hora contra `strong` exclusivamente y ninguno logro superarlo, lo que sugiere una politica razonablemente estable frente a ataques dirigidos.
 
 ## Capacidades
 
-- Juego de Hanafuda Koi-Koi en regimen de informacion imperfecta, con 50 acciones discretas y observaciones de 315 dimensiones.
-- Seleccion de accion mediante politica entrenada con PPO y self-play.
-- Estimacion de valor de estado (cabeza de valor) para apoyar el entrenamiento o el analisis.
-- Tres niveles de fuerza: `strong` (Transformer), `medium` (MLP) y `weak` (MLP), utiles como oponentes de dificultad variable.
-- Inferencia en NumPy puro, sin dependencias de PyTorch ni de GPU.
-- No soporta tool calling, agentes multi-paso, capacidades multilingues, vision ni audio, ya que no es un modelo de lenguaje.
+- Juego de Koi-Koi con informacion imperfecta: seleccion de acciones sobre 50 posibles a partir de una observacion de 315 floats.
+- Tres niveles de dificultad calibrados: strong (Transformer), medium (MLP) y weak (MLP).
+- Politica determinista por defecto (argmax de logits); muestreo estocastico opcional con `load_agent(name, temperature=1.0, seed=0)`.
+- Inferencia en CPU con NumPy puro, sin dependencias de deep learning.
+- Reproducibilidad: semillas de partida y seats alternos documentados en la evaluacion.
+- No soporta tool calling, agentes multi-paso, vision, audio ni capacidades multilingues; no es un modelo de lenguaje.
 
 ## Casos de uso
 
-- Oponente para entrenar agentes propios en `koikoi-env`: `ppo-v1-strong` sirve como rival de referencia al 76,1% de victorias contra greedy, lo que permite medir la mejora de un agente nuevo frente a un baseline no trivial.
-- Curriculum de dificultad en investigacion de RL: usar `weak`, `medium` y `strong` en secuencia para estudiar como escala el aprendizaje al aumentar la calidad del oponente.
-- Evaluacion de algoritmos de RL en juegos de informacion imperfecta: el entorno y los agentes permiten comparar PPO frente a otras familias (DQN, CFR, MCTS) con una metrica de victorias y diferencia de puntos documentada.
-- Demostraciones y prototipos de juego en navegador o en entornos sin GPU: al requerir solo NumPy, el agente puede embeberse en aplicaciones ligeras o en servidores sin aceleracion.
-- Analisis de estrategia en Koi-Koi: la cabeza de valor permite inspeccionar la evaluacion del estado y estudiar decisiones en posiciones concretas.
-- Benchmarking de robustez adversarial: el resultado del autor (dos agentes explotadores no lograron superar a `strong`) ofrece un punto de partida para estudiar la resistencia de politicas self-play frente a oponentes disenados especificamente.
+- Evaluacion de agentes propios en Koi-Koi: usar `ppo-v1-strong` como rival de referencia en benchmarks de investigacion sobre informacion imperfecta, con partidas reproducibles por semilla.
+- Entrenamiento de nuevos agentes por self-play: emplear los tres niveles como curriculum (weak, medium, strong) para medir progreso intermedio antes de enfrentarse a `strong`.
+- Desarrollo de interfaces de juego: integrar los agentes como oponentes en una aplicacion de Koi-Koi en Python, dado que la inferencia solo requiere NumPy.
+- Docencia y divulgacion de RL: ilustrar PPO y self-play en un dominio cerrado, con pesos pequenos y codigo de carga minimo.
+- Pruebas de regresion en el entorno `koikoi-ai`: fijar resultados esperados contra `ppo-v1-*` para detectar cambios en reglas o en la implementacion del juego.
+- Investigacion sobre explotabilidad: reproducir el experimento del autor entrenando explotadores contra `strong` y comprobar si se mantiene la resistencia observada.
+- Demos y torneos locales: organizar enfrentamientos entre agentes comunitarios usando los tres niveles como baseline.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados por el autor en la model card (12 rondas por partida, 4.000 partidas, asientos alternados, semillas 0 a 3999; la tasa de victoria se mide desde el lado del modelo y el parentesis indica la diferencia media de puntos por partida):
+Resultados publicados en la model card (4.000 partidas de 12 rondas por par, asientos alternos, semillas 0-3.999; tasa de victoria desde el lado del modelo, empates cuentan 0,5; entre parentesis, diferencia media de puntos por partida):
 
-| Modelo | Arquitectura | Vs greedy | Vs random |
+| Modelo | Arquitectura | vs greedy | vs random |
 |---|---|---|---|
-| `ppo-v1-strong.npz` | Transformer | 76,1% (+26,7) | 99,5% (+116,8) |
-| `ppo-v1-medium.npz` | MLP | 49,2% (+0,2) | 96,9% (+82,6) |
-| `ppo-v1-weak.npz` | MLP | 25,1% (−19,6) | 89,7% (+54,7) |
+| `ppo-v1-strong.npz` | Transformer | 76,1% (+26,7 pts) | 99,5% (+116,8 pts) |
+| `ppo-v1-medium.npz` | MLP | 49,2% (+0,2 pts) | 96,9% (+82,6 pts) |
+| `ppo-v1-weak.npz` | MLP | 25,1% (−19,6 pts) | 89,7% (+54,7 pts) |
 
-No se han publicado resultados de benchmarks adicionales (por ejemplo, frente a otros agentes de RL o a jugadores humanos) en la informacion disponible.
+No se han publicado resultados de benchmarks adicionales (por ejemplo, frente a otros agentes de Koi-Koi de terceros) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU con NumPy; no requiere GPU ni PyTorch.
-- VRAM estimada: no aplica (ejecucion en CPU); el repositorio ocupa 0,0 GB.
-- GPU recomendadas: no disponible; no es necesario acelerador.
-- Cabe en cualquier equipo consumer, incluidos portatiles sin GPU dedicada.
-- Opciones de despliegue: paquete `koikoi-env` (instalacion via `pip install git+https://github.com/IK-Lv7/koikoi-env@v1.0.0`) o descarga directa de los `.npz` con `huggingface_hub`.
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
+- VRAM estimada: 0 GB; la inferencia usa NumPy en CPU.
+- GPU recomendadas: ninguna; no se requiere GPU.
+- Cabe en cualquier CPU consumer; el cuello de botella sera la logica del entorno, no la red.
+- Opciones de despliegue: paquete `koikoi-ai` (instalacion via `pip install git+https://github.com/IK-Lv7/koikoi-ai@v1.0.0`) o carga directa de los `.npz` con `huggingface_hub.hf_hub_download`.
+- Latencia y throughput: no disponibles; al ser redes pequenas en NumPy se espera latencia muy baja por accion, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se han identificado modelos comparables publicados en la informacion disponible. Como referencia interna del propio repositorio:
-
-| Variante | Arquitectura | Vs greedy | Vs random | Licencia |
-|---|---|---|---|---|
-| `ppo-v1-strong` | Transformer | 76,1% (+26,7) | 99,5% (+116,8) | MIT |
-| `ppo-v1-medium` | MLP | 49,2% (+0,2) | 96,9% (+82,6) | MIT |
-| `ppo-v1-weak` | MLP | 25,1% (−19,6) | 89,7% (+54,7) | MIT |
+No se han identificado modelos comparables publicados en la informacion disponible. Los agentes de Koi-Koi con PPO y self-play son poco frecuentes en Hugging Face y el autor no cita alternativas. Como referencia cualitativa dentro del mismo repo, la comparativa interna entre `strong`, `medium` y `weak` se recoge en la seccion de benchmarks.
 
 ## Limitaciones y advertencias
 
-- No es un modelo de lenguaje: no genera texto ni resuelve tareas generales; su dominio se limita a Koi-Koi en `koikoi-env`.
-- Entrenado con la configuracion de reglas por defecto (`RuleConfig()`); usarlo con otras reglas provoca un aviso y el comportamiento puede degradarse.
-- Depende de la version del entorno: la observacion asume `OBS_VERSION = 1` y un vector de 315 dimensiones; cambios en la version de `koikoi-env` pueden romper la compatibilidad.
-- Sesgos conocidos: no documentados; al ser un agente self-play, su politica refleja las limitaciones del propio entorno y del regimen de entrenamiento.
-- Riesgo de explotacion: el autor solo verifico que dos agentes explotadores entrenados durante una hora no superaron a `strong`; no hay garantia frente a estrategias adversariales mas elaboradas.
-- Restricciones de licencia: MIT, permite uso comercial y modificacion con atribucion; no se documentan restricciones adicionales.
-- Caveats para produccion: no hay informacion sobre latencia, estabilidad numerica ni comportamiento en entornos concurrentes; los ficheros `ppo-v1-*` se declaran inmutables, lo que fija la version pero impide mejoras incrementales sobre esos nombres.
+- Dominio muy restringido: solo juega a Koi-Koi bajo las reglas por defecto de `koikoi-ai`; usar otras reglas emite una advertencia y puede degradar el rendimiento.
+- Determinismo por defecto: sin `temperature > 0`, el agente repite siempre la misma accion ante la misma observacion, lo que puede explotarse en partidas repetidas.
+- Sin datos de sesgo ni de alucinacion porque no es un modelo de lenguaje; el riesgo equivalente es la explotabilidad de la politica, mitigada parcialmente por el experimento de explotadores del autor.
+- No se han publicado parametros totales, arquitectura detallada ni hiperparametros de entrenamiento fuera de la metadata `meta` de cada `.npz`.
+- Licencia MIT: permite uso comercial y modificacion con atribucion; no hay restricciones adicionales documentadas.
+- Los archivos `ppo-v1-*` no cambiaran segun el autor; las mejoras se publicaran con nuevos nombres, por lo que conviene fijar la revision (`v1.0.0`) en produccion.
+- El repo aparece con 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy baja y ausencia de validacion externa.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/IKLv7/koikoi-ppo
-- Entorno `koikoi-env`: https://github.com/IK-Lv7/koikoi-env
-- Version del entorno usada: https://github.com/IK-Lv7/koikoi-env/tree/v1.0.0
+- Repositorio del proyecto: https://github.com/IK-Lv7/koikoi-ai
+- Version fijada del paquete: https://github.com/IK-Lv7/koikoi-ai@v1.0.0

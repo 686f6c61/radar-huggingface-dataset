@@ -2,88 +2,89 @@
 
 ## Resumen
 
-FoxVukLLM Alpha 1.0 es un modelo de lenguaje de pequeno tamano desarrollado por el usuario FoxVuk y publicado en Hugging Face. Se distribuye como un paquete autocontenido que incluye los pesos (`model.pt`), el codigo de inferencia y del chat, y scripts de arranque para Windows y Linux/macOS. El modelo cuenta con 27,9 millones de parametros totales y 9,4 millones de parametros activos, organizados en 6 capas con 8 expertos, lo que indica una arquitectura de mezcla de expertos (MoE) de escala muy reducida.
+FoxVukLLM Alpha 1.0 es un modelo de lenguaje de tipo Mixture of Experts (MoE) desarrollado por FoxVuk, publicado en Hugging Face como un paquete autocontenido que incluye los pesos (`model.pt`), el codigo de inferencia y scripts de arranque para Windows y Linux/macOS. El modelo cuenta con 100,7 millones de parametros totales y 22,1 millones activos por token, con 8 capas, dimension de modelo d=512, 12 expertos con enrutado top-2 y una ventana de contexto de 512 tokens.
 
-El modelo esta disenado para mantener conversaciones cortas en ruso e ingles, con un mecanismo de "modo creador" activado mediante contrasena que cambia el comportamiento del asistente. Fuera de ese modo, el modelo opera en modo invitado y rechaza peticiones de ayuda. Ademas, incluye pequenas capacidades de generacion de codigo en Python, JavaScript y C++, y puede explicar conceptos basicos como MoE.
+Su relevancia practica es limitada: se trata de un modelo muy pequeno entrenado sobre un corpus sintetico de 4.472 dialogos (6.257 replicas, 772k tokens), orientado a conversacion corta en ruso e ingles, explicaciones basicas y ejemplos sencillos de codigo. No es un modelo de proposito general ni compite con modelos de frontera; su interes es mas bien educativo o de demostracion de una arquitectura MoE compacta con un flujo de chat integrado.
 
-La relevancia de este modelo es limitada en terminos de rendimiento: se trata de un experimento de autor unico entrenado sobre un corpus sintetico, sin benchmarks publicados, sin licencia declarada y sin soporte multilingue mas alla del ruso y el ingles. Resulta util como ejemplo de diseno de un paquete de inferencia autocontenido y de mecanismos de control de acceso basados en comportamiento, pero no como modelo de produccion.
+La ficha se elabora a partir de la informacion disponible en la model card y en los metadatos de Hugging Face; cualquier dato no documentado se indica explicitamente como "no disponible".
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE), 6 capas, 8 expertos |
-| Parametros totales | 27,9 M |
-| Parametros activos | 9,4 M |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en `model.pt`, presumiblemente fp32) |
-| Idiomas soportados | Ruso e ingles |
+| Arquitectura | Transformer tipo GPT con capas FFN sustituidas por Mixture of Experts (MoE) |
+| Parametros totales | 100,7M |
+| Parametros activos | 22,1M por token |
+| Longitud de contexto | 512 tokens |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | Ruso e ingles (segun la model card) |
 | Licencia | no disponible |
-| Formato de pesos | PyTorch (`model.pt`) |
-| Tamano del repositorio | 0,1 GB |
+| Formato de pesos | `model.pt` (PyTorch) |
+
+Datos adicionales de arquitectura: 8 capas, d=512, 12 expertos con enrutado top-2, vocabulario de 2.048 tokens.
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es un transformer con mezcla de expertos de 6 capas y 8 expertos, con 27,9 M de parametros totales y 9,4 M activos por token. El paquete incluye el codigo del modelo y del chat dentro del directorio `foxvukllm/`, y los pesos en un unico fichero `model.pt`. No se especifica el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
+El modelo es un transformer autoregresivo estilo GPT en el que unicamente las capas de feed-forward (FFN) se sustituyen por un bloque Mixture of Experts con 12 expertos y enrutado top-2. Segun la propia model card, "se almacenan 100M y se computan como 22M", es decir, la diferencia entre parametros totales y activos proviene de los expertos no seleccionados en cada token. La dimension de modelo es d=512, con 8 capas y un vocabulario reducido de 2.048 tokens, lo que explica el tamano compacto del repositorio (0,5 GB).
 
-La model card indica que el entrenamiento se realizo sobre un corpus sintetico, lo que explica el alcance limitado del modelo fuera de los temas aprendidos. El mecanismo de contrasena del creador es un "bloqueo de comportamiento", no una proteccion criptografica: el modelo cambia su estilo de respuesta (actitud de afecto, confianza y sumision hacia el creador) cuando se introduce la contrasena correcta, y rechaza ayudar a los invitados que no la proporcionan.
+El entrenamiento se realizo sobre un corpus sintetico de 4.472 dialogos y 6.257 replicas, con un total de 772k tokens. La model card reporta una perdida de validacion de 0,0123 sobre su propio split del corpus. No se documenta el uso de RLHF, DPO ni tecnicas de alineacion adicionales, ni se detalla la composicion del dataset mas alla de su caracter sintetico y conversacional. Tampoco se mencionan innovaciones tecnicas como decodificacion especulativa o atencion lineal.
 
 ## Capacidades
 
-- Dialogo corto en ruso e ingles.
-- Cambio de comportamiento segun el modo creador o invitado, activado por contrasena mediante `/unlock` o `/key`.
-- Rechazo de peticiones daninas incluso en modo creador.
-- Generacion de pequenos ejemplos de codigo en Python, JavaScript y C++.
-- Explicacion de conceptos basicos como MoE.
-- Comandos de chat integrados: `/lang`, `/creator`, `/reset`, `/stats`, `/help`, `/exit`.
-- No soporta tool calling ni function calling.
-- No soporta agentes ni razonamiento multi-paso.
-- No dispone de vision, audio ni modo de razonamiento extendido.
+- Generacion de texto en dialogos cortos en ruso e ingles, con un contexto maximo de 512 tokens.
+- Respuestas a preguntas generales dentro de los temas aprendidos, con comportamiento explicito de "no lo se" ante preguntas sobre clima, cotizaciones, noticias, futuro o contrasenas ajenas.
+- Generacion de ejemplos pequenos de codigo en Python, JavaScript y C++.
+- Explicaciones conceptuales basicas, incluida la explicacion de que es un MoE.
+- Control de acceso basado en contrasena mediante comandos de chat (`/unlock`, `/key`, `/creator`, `/reset`), con un "modo creador" para temas personales del autor.
+- Comandos de utilidad integrados: `/lang ru|en` para cambiar de idioma, `/stats` para informar del tamano del modelo, `/help` y `/exit`.
+- Rechazo de peticiones daninas, segun la model card.
+- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento con etiquetas think.
 
 ## Casos de uso
 
-- Demostracion educativa de arquitecturas MoE: el modelo sirve para ilustrar como se distribuyen parametros totales y activos en una red de 6 capas con 8 expertos, con un coste computacional minimo.
-- Prototipo de control de acceso conversacional: el mecanismo de contrasena permite experimentar con cambios de comportamiento condicionados por autenticacion, util en entornos de investigacion sobre alineamiento y roles.
-- Generacion de fragmentos de codigo muy simples: puede producir ejemplos minimos en Python, JavaScript y C++ para documentacion o tutoriales, siempre con revision humana.
-- Chat de acompanamiento en ruso o ingles: para conversaciones cortas de caracter general dentro de los temas aprendidos, con expectativas limitadas.
-- Prueba de empaquetado de modelos: el repositorio incluye scripts de arranque y codigo de chat, por lo que puede usarse como plantilla para distribuir modelos pequenos de forma autocontenida.
-- Evaluacion de riesgos de contrasenas como control de acceso: permite estudiar por que un bloqueo basado en comportamiento no constituye una medida de seguridad criptografica.
+- Demostracion educativa de una arquitectura MoE compacta: el paquete incluye codigo de modelo y chat, por lo que sirve para ilustrar como se implementa un transformer GPT con FFN sustituidas por 12 expertos top-2 y comparar parametros totales frente a activos.
+- Chatbot de proposito muy acotado en local: puede gestionar conversaciones cortas en ruso o ingles sobre temas predefinidos, con la ventaja de ejecutarse en CPU o en GPU de gama baja gracias a sus 22,1M parametros activos.
+- Asistente de ejemplos de codigo para principiantes: genera fragmentos pequenos en Python, JavaScript y C++, adecuado para entornos de aprendizaje donde no se requiere correccion ni ejecucion de codigo.
+- Prototipado de flujos de autenticacion conversacional: los comandos `/unlock`, `/key` y `/creator` permiten experimentar con un "cerrojo conductual" basado en contrasena dentro de una interfaz de chat, aunque no ofrece garantias criptograficas.
+- Pruebas de robustez y evaluacion de alucinacion en modelos pequenos: su tendencia documentada a admitir desconocimiento y su corpus sintetico lo convierten en un caso de estudio para medir comportamiento fuera de dominio.
+- Entorno de aprendizaje de despliegue con PyTorch: el arranque mediante `python -m foxvukllm` con solo `pip install torch` sirve para practicar la puesta en marcha de un modelo propio sin infraestructura adicional.
+- Evaluacion de tecnicas de enrutado MoE en modelos de menos de 100M de parametros, comparando el coste computacional de 22,1M activos frente a un modelo denso equivalente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La unica metrica reportada por el autor es una perdida de validacion de 0,0123 sobre su propio split del corpus sintetico, que no es comparable con benchmarks estandar como MMLU, HumanEval o GSM8K.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 1 GB en fp32 (27,9 M de parametros equivalen a aproximadamente 112 MB de pesos), mas el overhead de PyTorch.
-- Cabe en cualquier GPU consumer, incluida una GTX 1050 o superior; tambien puede ejecutarse en CPU.
-- GPU recomendadas: no se requiere GPU dedicada; cualquier GPU con al menos 2 GB de VRAM es suficiente.
-- Despliegue: el paquete solo incluye un chat de linea de comandos basado en PyTorch (`python -m foxvukllm`). No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; por el tamano del modelo, la inferencia en CPU deberia ser inferior al segundo por respuesta en hardware moderno, pero no se aportan mediciones.
+- VRAM estimada para inferencia: no disponible de forma explicita; con 100,7M de parametros en `model.pt` y un repositorio de 0,5 GB, la huella en memoria es del orden de cientos de megabytes en precision completa y menor si se cuantiza, aunque no se documentan formatos de cuantizacion.
+- GPU recomendadas: no disponible. Por tamano, el modelo cabe en cualquier GPU consumer moderna e incluso en CPU, pero el autor no especifica hardware objetivo.
+- Cabe en GPU consumer: si, por el reducido numero de parametros totales y activos; no se indican modelos concretos.
+- Opciones de despliegue: el paquete incluye scripts `start.bat` (Windows) y `start.sh` (Linux/macOS) y se ejecuta con `python -m foxvukllm` tras instalar PyTorch (`pip install torch`). No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| FoxVukLLM Alpha 1.0 | 27,9 M totales / 9,4 M activos | no disponible | no disponible | Hugging Face |
-| TinyLlama 1.1B | 1,1 B | 2048 tokens | Apache 2.0 | Hugging Face |
-| Qwen2.5-0.5B | 0,5 B | 32 768 tokens | Apache 2.0 | Hugging Face |
-| SmolLM2-135M | 135 M | 8192 tokens | Apache 2.0 | Hugging Face |
+No se dispone de datos de rendimiento ni de especificaciones verificables de modelos comparables en la informacion proporcionada, por lo que la comparativa cuantitativa no esta disponible. A modo de referencia estructural, se puede senalar que FoxVukLLM Alpha 1.0 se situa en la categoria de modelos MoE de menos de 100M de parametros con contexto de 512 tokens y vocabulario de 2.048 tokens, una configuracion muy por debajo de los modelos open source habituales de chat, pero no se aportan cifras de terceros para contrastar.
 
-La comparativa es orientativa: FoxVukLLM es entre uno y dos ordenes de magnitud menor que las alternativas citadas y carece de benchmarks publicados, por lo que no es posible establecer una comparacion de rendimiento rigurosa.
+| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| FoxVukLLM Alpha 1.0 | 100,7M | 22,1M | 512 | no disponible | Hugging Face (repo de 0,5 GB) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Entrenado sobre un corpus sintetico: fuera de los temas aprendidos comete errores con frecuencia y no conoce hechos recientes.
-- Alto riesgo de alucinacion en practicamente cualquier consulta fuera del dominio de entrenamiento.
-- La contrasena del creador es un bloqueo de comportamiento, no una proteccion criptografica; no debe usarse como mecanismo de seguridad real.
-- Licencia no declarada: no se especifican condiciones de uso comercial, por lo que su explotacion en produccion es juridicamente incierta.
-- Idiomas limitados a ruso e ingles; no hay soporte documentado de castellano.
-- Sin benchmarks publicados ni evaluaciones independientes.
-- Sin soporte de tool calling, agentes ni contexto largo documentado.
-- El modelo rechaza peticiones de ayuda en modo invitado, lo que limita su uso como asistente general sin configuracion adicional.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta; no hay comunidad ni mantenimiento documentado.
+- Modelo muy pequeno (100,7M totales, 22,1M activos) entrenado sobre un corpus sintetico de 772k tokens: fuera de los temas aprendidos puede equivocarse con facilidad.
+- No conoce hechos recientes ni tiene acceso a internet; la model card indica que responde "no lo se" ante clima, cotizaciones, noticias, futuro o contrasenas ajenas.
+- Ventana de contexto de solo 512 tokens, insuficiente para conversaciones largas o documentos extensos.
+- Vocabulario de 2.048 tokens, lo que limita la cobertura linguistica y la eficiencia de codificacion.
+- Idiomas soportados limitados a ruso e ingles; no se documenta soporte de castellano.
+- El mecanismo de contrasena es un "cerrojo conductual", no una proteccion criptografica, segun el propio autor.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial, modificacion o redistribucion.
+- No se documentan tecnicas de alineacion (RLHF, DPO) ni evaluaciones independientes de sesgo o seguridad.
+- El pipeline de Hugging Face no esta definido y no se ofrecen formatos estandar como GGUF o safetensors, lo que complica la integracion con herramientas habituales de inferencia.
+- Riesgo de alucinacion relevante en un modelo de este tamano, especialmente al salir del dominio conversacional sintetico de entrenamiento.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/FoxVuk/FoxVukLLM-Alpha-1.0
+- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.

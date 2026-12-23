@@ -2,116 +2,90 @@
 
 ## Resumen
 
-obz-ai es un adaptador LoRA (rango 16) sobre Meta-Llama-3-8B, desarrollado por el Centre of Applied AI Excellence de OneByZero (OBZ) por Trevor Tan y Anupam Purwar. El modelo está especializado en tres tareas de analisis de sentimiento y clasificacion de textos financieros procedentes del benchmark FinBen: FPB (sentimiento en frases de noticias financieras), FiQA-SA (sentimiento en publicaciones y titulares financieros) y Headlines (clasificacion si/no de titulares del mercado del oro).
+OBZ-AI es un adaptador PEFT (LoRA) publicado por el usuario 1by0ai sobre el modelo base meta-llama/Meta-Llama-3-8B, orientado a la predicción del siguiente evento en secuencias de eventos de cliente (clics, transacciones) en el ámbito financiero. El modelo se presenta como un "small-language-model" especializado en next-event prediction, una tarea de modelado de secuencias que busca anticipar la próxima acción de un usuario a partir de su historial.
 
-El adaptador entrena solo el 0,52 % de los pesos del modelo base (41,9 millones de parametros) y ocupa 168 MB en disco, lo que permite desplegarlo en una unica GPU. Segun los resultados declarados por el autor, iguala o supera a modelos de mayor tamano como Llama 2 70B, GPT-4 y Claude Haiku 5.5 en las tres tareas, y compite al nivel de un Gemini 2.0 Flash-Lite afinado. Es relevante porque demuestra que un ajuste fino eficiente en parametros (PEFT) con un coste de entrenamiento estimado de 11 dolares puede igualar a APIs comerciales en tareas financieras acotadas.
+El repositorio tiene 0 descargas y 0 likes, fue creado en diciembre de 2026 y su acceso está restringido (gated), requiriendo aceptar condiciones en Hugging Face. La licencia declarada es "obz-research-license" (etiquetada como "other"), lo que sugiere un uso de investigación y no comercial. Los únicos resultados de evaluación publicados son sobre un conjunto de datos sintético propio, con métricas top-1 de 54 y top-3 de 71,8, marcadas como no verificadas.
+
+La relevancia de esta ficha es limitada: se trata de un modelo de investigación con muy poca tracción, sin benchmarks en tareas estándar de NLP y con una licencia restrictiva que condiciona su uso en producción.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Llama 3 8B) con adaptador LoRA de rango 16 |
-| Parametros totales | 8B en el modelo base; 41,9M entrenables en el adaptador (0,52 %) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (heredada del modelo base Llama 3 8B, 8192 tokens) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | ingles (en) |
-| Licencia | llama3 (Llama 3 Community License) |
-| Formato de pesos | adaptador PEFT/LoRA (safetensors); requiere el modelo base meta-llama/Meta-Llama-3-8B |
+| Arquitectura | Transformer decoder-only (Llama 3) con adaptador PEFT/LoRA |
+| Parametros totales | 8B (modelo base); parámetros del adaptador no disponibles |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Inglés (en) |
+| Licencia | obz-research-license (etiquetada como "other") |
+| Formato de pesos | PEFT (adaptador LoRA); formato de checkpoint del adaptador no disponible |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Meta-Llama-3-8B, un transformer decoder-only de 8.000 millones de parametros. Sobre el se aplica un adaptador LoRA de rango 16 que congela los pesos base y entrena unicamente 41,9 millones de parametros (0,52 % del total). El ajuste se realizo sobre tres tareas del benchmark FinBen: FPB, FiQA-SA y Headlines.
+El modelo es un adaptador PEFT (LoRA) sobre Meta-Llama-3-8B, un transformer decoder-only de 8.000 millones de parámetros con atención causal estándar. La librería declarada es `peft`, lo que confirma que no se redistribuyen los pesos completos del modelo base, sino un conjunto de matrices de bajo rango que modifican el comportamiento del Llama 3 original. El acceso restringido al repositorio y la dependencia del modelo base implican que el usuario debe aceptar la licencia de Llama 3 además de la licencia propia del adaptador.
 
-Segun los registros del autor, el entrenamiento con LoRA r16 se ejecuto en una unica GPU L40S de 48 GB, con un coste estimado de 11 dolares y 5,8 horas para el trabajo completo (tres semillas, ajuste y evaluacion). Como referencia, el ajuste fino completo se hizo con 8 x A100 de 80 GB en 81 minutos y un coste estimado de 37 dolares. La evaluacion se realizo con los prompts, conjuntos de test y codigo de metrica originales de FinBen, y los resultados publicados son la media de tres semillas de entrenamiento. No se detalla la composicion exacta del dataset ni si hubo tecnicas de alineacion adicionales (RLHF/DPO).
+No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Los tags del repositorio mencionan dos referencias arXiv (2203.11171 y 2403.07815), que corresponden a trabajos sobre modelos de lenguaje y agentes, pero no se detalla cómo se aplicaron al entrenamiento. La tarea declarada es next-event prediction sobre secuencias de eventos de cliente (clics y transacciones), lo que sugiere un ajuste supervisado sobre datos tabulares o secuenciales serializados como texto.
 
 ## Capacidades
 
-- Generacion de texto en ingles con el modelo base Llama 3 8B.
-- Clasificacion de sentimiento financiero en frases de noticias (FPB).
-- Clasificacion de sentimiento en publicaciones y titulares financieros (FiQA-SA).
-- Clasificacion si/no de titulares del mercado del oro (Headlines).
-- Capacidades heredadas del modelo base: razonamiento, generacion de codigo y matematicas, aunque no estan validadas especificamente en este adaptador.
-- Soporte de tool calling y function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: solo ingles declarado.
-- Capacidades especiales: no se declaran modos de razonamiento extendido, vision ni audio.
+- Predicción del siguiente evento en secuencias de eventos de cliente (clics, transacciones), con evaluación top-1 y top-3.
+- Generación de texto condicionada al historial de eventos del usuario, heredada del modelo base Llama 3-8B.
+- Modelado de secuencias de eventos en el dominio financiero y de comportamiento de usuario.
+- Capacidades multilingües: limitadas al inglés según la metadata del repositorio.
+- Soporte de tool calling, agentes y razonamiento multi-paso: no disponible en la información proporcionada.
+- Modo thinking, visión o audio: no disponible.
 
 ## Casos de uso
 
-- Analisis de sentimiento de noticias financieras en tiempo real: el modelo clasifica frases de noticias con un F1 ponderado de 0,877 en FPB, adecuado para pipelines que monitorizan flujos de noticias y generan senales de sentimiento por activo.
-- Monitorizacion de redes sociales y foros financieros: con un F1 de 0,875 en FiQA-SA, puede procesar publicaciones y titulares para detectar cambios de sentimiento en torno a valores o sectores.
-- Clasificacion de titulares del mercado del oro: con un AvgF1 de 0,979 en Headlines, es util para sistemas de alerta que responden preguntas si/no sobre titulares y eventos del mercado del oro.
-- Procesamiento por lotes en la nube propia: al ser un adaptador de 168 MB sobre un modelo de 8B, se puede desplegar en una unica GPU (por ejemplo L40S) con vLLM y alcanzar 172 peticiones por segundo bajo carga, segun los datos del autor.
-- Sistemas de bajo coste y baja latencia: con 0,075 s por respuesta a una peticion concurrente y 0,176 s a 32 concurrentes en una L40S, encaja en aplicaciones que necesitan respuestas en menos de 200 ms sin depender de APIs externas.
-- Prototipado e investigacion en finanzas: el coste de entrenamiento de 11 dolares y el formato de adaptador facilitan experimentar con ajustes especificos sobre el modelo base sin reentrenar los 8B completos.
-- Clasificacion documental en entornos regulados: al ejecutarse en infraestructura propia, permite mantener los datos financieros dentro del perimetro de la organizacion, algo relevante frente a APIs comerciales.
+- Predicción de abandono (churn): el modelo puede anticipar el próximo evento de un cliente a partir de su secuencia de clics y transacciones, permitiendo identificar patrones de inactividad antes de que ocurran y activar campañas de retención.
+- Recomendación de siguiente acción en banca digital: dado el historial de eventos de un usuario, el modelo predice la próxima operación probable (transferencia, consulta de saldo, pago), lo que permite personalizar la interfaz o sugerir productos.
+- Detección de fraude basada en secuencias: modelar la secuencia de eventos de un usuario y detectar desviaciones respecto a las predicciones top-1/top-3 como señal de anomalía en transacciones.
+- Análisis de embudos de conversión: predecir el siguiente clic en un embudo de compra para identificar en qué paso el usuario probablemente abandonará y optimizar el flujo.
+- Segmentación predictiva de clientes: agrupar usuarios según la distribución de sus próximos eventos predichos para campañas de marketing dirigidas.
+- Investigación académica en modelado de secuencias de eventos: el modelo sirve como baseline ajustado con LoRA sobre Llama 3-8B para comparar técnicas de next-event prediction en datos sintéticos.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor (media de 3 semillas, split de test, prompts y metricas de FinBen):
+Resultados declarados por el autor en el model-index (no verificados):
 
-| Modelo | Tamano | FPB F1 | FiQA-SA F1 | Headlines AvgF1 |
-|---|---|---|---|---|
-| obz-ai (Llama 3 8B + LoRA r16) | 8B | 0,877 | 0,875 | 0,979 |
-| Llama 3 8B, ajuste completo (referencia del autor) | 8B | 0,873 | 0,865 | 0,980 |
-| FinMA 7B | 7B | 0,88 | 0,79 | 0,97 |
-| GPT-4 | n/a | 0,78 | 0,80 | 0,86 |
-| Gemini Pro | n/a | 0,77 | 0,81 | 0,78 |
-| Llama 2 70B | 70B | 0,73 | 0,83 | 0,63 |
-| Llama 3 8B sin ajuste | 8B | 0,52 | 0,70 | 0,60 |
-
-Comparativa frente a modelos frontera (fuentes indicadas por el autor):
-
-| Modelo | Fuente | FPB F1 | FiQA-SA F1 | Headlines F1 |
-|---|---|---|---|---|
-| obz-ai (Llama 3 8B + LoRA r16) | Ejecuciones del autor | 0,877 | 0,875 | 0,979 |
-| Gemini 2.0 Flash-Lite afinado | FinLoRA | 0,878 | 0,879 | 0,973 |
-| Gemini 2.0 Flash-Lite sin ajuste | FinLoRA | 0,894 | 0,810 | 0,847 |
-| GPT-4o sin ajuste | FinLoRA | 0,818 | 0,773 | 0,814 |
-| GPT-4 sin ajuste | FinBen | 0,78 | 0,80 | 0,86 |
-| Claude Haiku 5.5 sin ajuste | Ejecuciones del autor (Amazon Bedrock) | 0,761 | 0,745 | 0,802 |
-
-Latencia y throughput declarados (300 prompts de test de FinBen, misma maquina AWS en us-east-1, obz-ai en una L40S con vLLM, Claude Haiku 5.5 en Bedrock con razonamiento extendido desactivado):
-
-| Peticiones concurrentes | obz-ai | Claude Haiku 5.5 | Ratio |
+| Tarea | Dataset | Métrica | Valor |
 |---|---|---|---|
-| 1 | 0,075 s | 0,468 s | 6,2x mas rapido |
-| 8 | 0,090 s | 0,457 s | 5,1x mas rapido |
-| 32 | 0,176 s | 0,446 s | 2,5x mas rapido |
+| Next-event prediction (top-1) | OBZ synthetic customer events (unseen customers, 2026-07-01 a 2026-12-31), split test | Accuracy top-1 | 54 |
+| Next-event prediction (top-3) | OBZ synthetic customer events (unseen customers, 2026-07-01 a 2026-12-31), split test | Accuracy top-3 | 71,8 |
 
-Bajo carga, una unica GPU alcanzo 172 peticiones por segundo frente a 59 de Claude Haiku 5.5. Sobre los 21.752 prompts de test, obz-ai obtuvo 0,87, 0,85 y 0,98 de F1 frente a 0,80, 0,79 y 0,80 de Claude Haiku 5.5.
+No se han publicado resultados en benchmarks estándar de NLP (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; el autor reporta ejecucion en una GPU L40S de 48 GB con vLLM. El modelo base Llama 3 8B en precision completa requiere aproximadamente 16 GB de VRAM, y en cuantizacion de 4 bits puede caber en GPUs de 8-12 GB, aunque estos datos no estan confirmados por el autor.
-- GPU recomendadas: L40S 48 GB (usada por el autor en inferencia y entrenamiento), A100 80 GB (usada en el ajuste completo de referencia). GPUs de consumo como RTX 4090 no se mencionan en la informacion disponible.
-- Cabe en GPU de consumo: no disponible; no se confirma en la informacion proporcionada.
-- Opciones de despliegue: vLLM (utilizado por el autor). Otras opciones como llama.cpp, Ollama o TGI no se mencionan.
-- Latencia y throughput estimados: 0,075 s por respuesta con 1 peticion concurrente y 0,176 s con 32; 172 peticiones por segundo bajo carga en una L40S con vLLM.
+- VRAM estimada para inferencia: no disponible de forma específica; al ser un adaptador LoRA sobre Llama 3-8B, los requisitos son los del modelo base. En FP16, Llama 3-8B requiere aproximadamente 16 GB de VRAM; en cuantización de 8 bits, unos 8-9 GB; en 4 bits, unos 5-6 GB.
+- GPU recomendadas: A100, H100 o L40S para inferencia en FP16 con throughput alto; RTX 4090 (24 GB) para FP16 en una sola GPU; RTX 3090/4080 para cuantización 8 bits.
+- Cabe en GPU de consumo: sí, en RTX 4090 en FP16 y en GPUs de 8-12 GB con cuantización 4 bits.
+- Opciones de despliegue: vLLM, llama.cpp, Ollama y TGI son compatibles con el modelo base Llama 3-8B; para el adaptador PEFT, se requiere cargar el adaptador sobre el base con la librería `peft` o fusionarlo antes de desplegar.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | FPB F1 | FiQA-SA F1 | Headlines AvgF1 | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|---|
-| obz-ai | 8B + LoRA r16 | no disponible (base 8192) | 0,877 | 0,875 | 0,979 | llama3 | Hugging Face (adaptador PEFT) |
-| FinMA 7B | 7B | no disponible | 0,88 | 0,79 | 0,97 | no disponible | no disponible |
-| Gemini 2.0 Flash-Lite afinado | n/a | no disponible | 0,878 | 0,879 | 0,973 | propietaria | API de pago (Google) |
-| Llama 3 8B sin ajuste | 8B | 8192 | 0,52 | 0,70 | 0,60 | llama3 | Hugging Face |
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| OBZ-AI (este modelo) | 8B base + LoRA | No disponible | obz-research-license | Gated, 0 descargas |
+| Meta-Llama-3-8B | 8B | 8.192 tokens | Llama 3 Community License | Público en Hugging Face |
+| Mistral-7B-v0.3 | 7,2B | 32.768 tokens | Apache 2.0 | Público en Hugging Face |
+| Qwen2.5-7B | 7,6B | 131.072 tokens | Apache 2.0 | Público en Hugging Face |
 
-FinMA 7B es la comparacion mas directa: tambien es un modelo basado en Llama entrenado con los datos de entrenamiento de estos mismos datasets. obz-ai le supera en FiQA-SA y Headlines y queda 0,003 por debajo en FPB. Frente a Gemini 2.0 Flash-Lite afinado, las diferencias caen dentro de la variacion entre semillas segun el autor, con la ventaja de que obz-ai se ejecuta en GPU propia en lugar de depender de una API de pago.
+OBZ-AI se diferencia de estos modelos generalistas por su ajuste específico a next-event prediction en datos de eventos de cliente, pero carece de benchmarks comparables en tareas estándar y su licencia restrictiva limita su uso comercial frente a alternativas con licencias permisivas como Mistral-7B o Qwen2.5-7B.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan sesgos especificos en la informacion proporcionada; al heredar Llama 3 8B, arrastra los sesgos del modelo base.
-- Riesgo de alucinacion: el adaptador esta orientado a clasificacion y analisis de sentimiento financiero; no se han evaluado tareas generativas abiertas ni se han publicado metricas de fidelidad en ese ambito.
-- Limitaciones de contexto o idioma: solo se declara ingles; el contexto depende del modelo base (8192 tokens en Llama 3 8B) y no se detalla en la ficha del adaptador.
-- Restricciones de licencia: la licencia llama3 (Llama 3 Community License) impone condiciones de uso comercial, atribucion y limites de usuarios mensuales para productos derivados; es necesario revisar los terminos antes de un despliegue comercial.
-- Caveats para produccion: los resultados son declarados por el autor y no estan verificados de forma independiente (campo verified: false en el model-index). Las comparativas con FinLoRA usan prompts y particiones distintos, por lo que el propio autor recomienda tratarlas como orientativas. El modelo requiere descargar y cargar el modelo base meta-llama/Meta-Llama-3-8B ademas del adaptador, y no se han publicado datos de cuantizacion ni de despliegue en GPUs de consumo.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica ausencia de validacion por parte de la comunidad.
+- Sesgos conocidos: no disponibles; al entrenarse sobre datos sintéticos de eventos de cliente, el modelo puede no generalizar a distribuciones reales de usuarios.
+- Riesgo de alucinación: heredado del modelo base Llama 3-8B; el ajuste LoRA no elimina la posibilidad de generar eventos o texto incorrectos.
+- Limitaciones de contexto e idioma: solo inglés; longitud de contexto no documentada.
+- Restricciones de licencia: licencia "obz-research-license" (other) orientada a investigación; el uso comercial requiere verificación explícita. Además, el acceso es gated y el modelo base Llama 3 impone sus propias condiciones.
+- Caveats para producción: 0 descargas y 0 likes indican ausencia de validación comunitaria; los benchmarks son sobre datos sintéticos y están marcados como no verificados; el repositorio depende del modelo base y de la librería `peft`, lo que añade complejidad de despliegue.
 
 ## Enlaces
 
-- [Hugging Face: 1by0ai/obz-ai](https://huggingface.co/1by0ai/obz-ai)
-- [Modelo base: meta-llama/Meta-Llama-3-8B](https://huggingface.co/meta-llama/Meta-Llama-3-8B)
-- [Resultados de FinLoRA](https://finlora-docs.readthedocs.io)
+- Hugging Face: https://huggingface.co/1by0ai/obz-ai
+- Modelo base: https://huggingface.co/meta-llama/Meta-Llama-3-8B
+- Referencia arXiv 2203.11171: https://arxiv.org/abs/2203.11171
+- Referencia arXiv 2403.07815: https://arxiv.org/abs/2403.07815

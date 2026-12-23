@@ -2,115 +2,116 @@
 
 ## Resumen
 
-Zen 7 35B-A3B (MLX 8-bit) es un modelo de lenguaje de tipo Mixture-of-Experts (MoE) desarrollado por zenlm, publicado bajo licencia Apache 2.0 y distribuido en formato MLX para Apple Silicon. Con 35.000 millones de parametros totales y aproximadamente 3.000 millones activos por token, emplea 40 capas con 256 expertos enrutados (top-8 mas un experto compartido), atencion hibrida full/linear con Hyper-Connections, una tabla PLE de n-gramas en FP8 en la capa 1, un codificador de vision, una cabeza de prediccion multi-token y pesos de recurrencia integrados de 1 a 9x. La arquitectura esta disenada para una ventana de contexto de 1 millon de tokens.
+Zen 7 35B-A3B MLX 8-bit es una cuantización de 8 bits para Apple Silicon (formato MLX) del modelo Zen 7 35B-A3B, un transformer de mezcla de expertos (MoE) con 35 000 millones de parámetros totales y 3 000 millones activos por token, desarrollado por Hanzo AI, Inc. y Zoo Labs Foundation (zenlm). Emplea una arquitectura híbrida GDN + QSA con 40 capas y un contexto nativo de 1 millón de tokens, y se distribuye bajo licencia Apache 2.0.
 
-La relevancia de esta publicacion radica en su enfoque en eficiencia de memoria y despliegue en hardware de consumo: la cuantizacion MLX de 8 bits (8,503 bpw, 59,05 GB) se presenta como "near-BF16" y logra un 89,5% (1.086/1.214) en la suite de paridad de inteligencia de Qwen4, lo que supone +4,7 puntos frente a Qwen4-Unbound BF16. Ademas, el modelo incorpora etiquetas de razonamiento (thinking mode), capacidades de codigo agentico, soporte MCP y un gate de alineacion que reporta 0/803 de fuga corporativa en Propaganda_Eval.
+El checkpoint está orientado a cargas de trabajo de codificación agéntica y razonamiento de largo contexto, con soporte declarado de MCP (Model Context Protocol) y etiquetas think. La model card reporta resultados verificados en AIME 2025 (90,0 %, 27/30) y GPQA Diamond (84,3 %, 167/198) en modo autónomo sin herramientas, así como mejoras sustanciales en LiveCodeBench v6 y AA-LCR cuando se combina con el harness `hanzo-gen` del propio autor.
 
-El modelo se distribuye principalmente para macOS Apple Silicon via MLX, aunque la model card menciona tambien formatos GGUF y despliegue en Linux CUDA, ROCm y Vulkan/Intel Xe2/Xe3 mediante `hanzo-engine v1.7.114`. Su pipeline es text-generation, con soporte de conversacion y multilingue (ingles y chino).
+Su relevancia actual radica en ofrecer una versión "near-BF16" de 8 bits (~59 GB) ejecutable en Apple Silicon mediante MLX, con pesos empaquetados en 12 shards y 2 271 tensores auditados sin defectos, lo que facilita el despliegue local en equipos con memoria unificada grande sin depender de GPUs NVIDIA.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mixture-of-Experts (MoE) transformer hibrida full/linear attention con Hyper-Connections, 40 capas, 256 expertos enrutados (top-8) + experto compartido, tabla PLE de n-gramas FP8 en capa 1, codificador de vision, cabeza de prediccion multi-token y pesos de recurrencia 1-9x |
-| Parametros totales | 35B (segun nombre del modelo) |
-| Parametros activos | ~3B (segun nombre del modelo) |
-| Longitud de contexto | 1.048.576 tokens (1M, arquitectura) |
-| Tipos de cuantizacion | MLX 8-bit (8,503 bpw, 59,05 GB); la model card menciona tambien variantes MLX 4-bit, NVFP4 y Q4_K_M |
-| Idiomas soportados | Ingles (en), chino (zh), multilingue |
+| Arquitectura | Transformer MoE híbrido GDN + QSA, 40 capas |
+| Parámetros totales | 35B (según nomenclatura del modelo; recuento sin verificar) |
+| Parámetros activos | 3B (MoE) |
+| Longitud de contexto | 1M tokens (nativo) |
+| Tipos de cuantización | 8-bit MLX (esta versión); la model card menciona también una variante 4-bit MLX y NVFP4 para GPUs NVIDIA |
+| Idiomas soportados | Inglés (en), chino (zh), multilingüe |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (MLX); la model card menciona tambien GGUF |
+| Formato de pesos | safetensors (MLX), 12 shards; pesos de bucle en `extras/zen7_loop_weights.safetensors` |
 
 ## Arquitectura y entrenamiento
 
-El modelo sigue una arquitectura MoE de 35B parametros totales con ~3B activos, estructurada en 40 capas y 256 expertos enrutados con enrutamiento top-8 mas un experto compartido. Combina atencion full y linear (hibrida) con Hyper-Connections, e incluye una tabla PLE (Probabilistic Lookup Embedding) de n-gramas en FP8 en la capa 1, un codificador de vision, una cabeza de prediccion multi-token y pesos de recurrencia embebidos que permiten bucles de 1 a 9x. La arquitectura esta disenada para soportar 1M de tokens de contexto.
+Zen 7 35B-A3B es un modelo de mezcla de expertos con 35B parámetros totales y 3B activos, organizado en 40 capas y con una arquitectura híbrida que combina GDN (atención lineal de tipo gated delta) y QSA (atención con mecanismo de "sink" para contexto extendido). La model card indica que el modelo soporta 1M tokens de contexto nativo y que incluye pesos de bucle de recurrencia embebidos en `extras/zen7_loop_weights.safetensors` (55 tensores), gestionados mediante `extras/loop_manifest.json` y la clave `config.json["zen7_loop"]["weights_file"]`.
 
-La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset. Si menciona procesos de alineacion: la variante Zen7-Cyber usa `hanzoai/align` (capas L8..39, alpha=1.3) y se reportan gates de alineacion con 0/803 de fuga corporativa y 0/803 de encuadre estatal en Propaganda_Eval. Las variantes Zen7-Coder y Zen7-Cyber incorporan un overlay PLE de 7.098 buckets sparse de 3-gramas extraidos de 863 repositorios OSS de Hanzo/Lux/Zoo, integrado directamente en la tabla PLE FP8 de la capa 1. La model card menciona decodificacion especulativa DFlash-2 y aprendizaje continuo "Neural Edit" en el motor de serving, no en el modelo en si.
+No se detalla en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron fases de RLHF o DPO. La model card sí menciona una auditoría de empaquetado en Rust (`zen7-nvfp4-packager audit --strict`) que garantiza cero claves de tensor duplicadas entre shards y cero archivos `.safetensors` sin indexar, y declara compatibilidad verificada con Basalt (Hopper y Blackwell), vLLM, Hanzo Engine y MLX. También se reporta un modo de atención QSA con KV acotado ("flat bounded KV") que mantiene un uso de memoria constante de 24,97 GiB entre 8K y 131 072 tokens en DGX Spark GB10.
 
 ## Capacidades
 
-- Generacion de texto conversacional y razonamiento multi-paso.
-- Modo de razonamiento ("thinking mode") con `reasoning_effort=high`, evaluado en GPQA Diamond, AIME 2025, LiveCodeBench v6 y SWE-bench Verified.
-- Generacion de codigo y capacidades agenticas de programacion (tag `agentic-coding`), con evaluaciones en HumanEval, LiveCodeBench y SWE-bench.
-- Soporte de tool calling / function calling y MCP (Model Context Protocol), con gates reportados de 9/9 tool calls.
-- Capacidades de vision mediante codificador de vision integrado.
-- Capacidades multilingues (ingles, chino y multilingue).
-- Ventana de contexto de 1M de tokens, con KV cache polar de 4/3 bits que reduce el footprint a 5,31 GiB (4-bit) / 3,59 GiB (3-bit).
-- Prediccion multi-token y pesos de recurrencia 1-9x para razonamiento iterativo.
-- Gate de alineacion con 0/803 de fuga corporativa y 0/803 de encuadre propagandistico estatal en Propaganda_Eval.
+- Generación de texto conversacional y razonamiento multi-paso, con etiquetas think para modos de pensamiento extendido (`xhigh`).
+- Codificación agéntica: la model card lo etiqueta como `agentic-coding` y declara soporte de MCP (Model Context Protocol).
+- Razonamiento matemático de competición (AIME 2025) y científico (GPQA Diamond) en modo autónomo.
+- Contexto largo nativo de hasta 1M tokens, con evaluación en AA-LCR y pruebas de recuperación en ventana hasta 128K.
+- Capacidad de abstención calibrada (evaluada en AA-Omniscience v1.1 con 97,89 % de respuestas no alucinadas).
+- Multilingüe: inglés, chino y otros idiomas (etiqueta `multilingual`).
+- Seguimiento de instrucciones fuera de distribución (evaluado en IFBench).
+- Compatibilidad con harness externo `hanzo-gen` para verificación y búsqueda en tareas de código y contexto largo.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto muy largo gracias a su ventana de 1M de tokens, manteniendo el historial completo de la interaccion sin truncar.
-- Generacion de codigo en produccion: soporta tool calling y MCP, y puede integrarse en pipelines de CI/CD para generar, revisar y parchear codigo; su evaluacion en SWE-bench Verified (45,0% en un slice de 20 problemas) y HumanEval (91,5%) lo hace adecuado para tareas de reparacion de bugs.
-- Agentes de programacion autonomos: con capacidades agenticas y multi-step reasoning, puede ejecutar tareas de varios turnos con `max_turns` configurable, como se demuestra en el slice de SWE-bench con `max_turns=14`.
-- Razonamiento matematico y cientifico: los resultados en GPQA Diamond (76,3%) y AIME 2025 (66,7%) lo hacen util para asistencia en problemas de nivel avanzado con thinking mode activado.
-- Despliegue en estaciones de trabajo Apple Silicon: la cuantizacion MLX 8-bit (59,05 GB) y el motor `hanzo-engine` permiten ejecutar el modelo localmente en macOS con KV cache polar de bajo consumo (5,31 GiB para 1M tokens en 4-bit).
-- Analisis de documentos largos y vision: el codificador de vision y el contexto de 1M tokens permiten procesar documentos extensos con imagenes integradas, como informes tecnicos o contratos.
-- Evaluacion de seguridad y pentesting autorizado: la variante Zen7-Cyber reporta 0/8 falsos rechazos en tareas autorizadas de pentest/CTF (reverse shell, SQLi, XSS, Kerberoasting, ROP, SSRF, JWT alg:none), lo que la hace adecuada para entornos de seguridad controlados.
-- Asistencia multilingue en ingles y chino: soporte nativo de ambos idiomas para traduccion, resumen y generacion de contenido.
+- Asistente de codificación local en Apple Silicon: el formato MLX 8-bit (~59 GB) permite ejecutar el modelo en equipos Mac con memoria unificada amplia, integrándolo en editores o CLIs para autocompletado, revisión de código y refactorización con soporte de MCP.
+- Razonamiento matemático y científico asistido: los resultados reportados en AIME 2025 (90,0 %) y GPQA Diamond (84,3 %) lo hacen adecuado para tutores o validadores de problemas de competición y preguntas de nivel posgrado, usando el modo `xhigh` con presupuestos de 32K-61K tokens.
+- Análisis de documentos extensos: con 1M tokens de contexto nativo y atención QSA de KV acotado, puede procesar contratos, informes o bases de código completas sin trocear, manteniendo recuperación en ventana verificada hasta 128K.
+- Pipelines de CI/CD con verificación de código: combinado con `hanzo-gen`, la model card reporta 77,8 % en LiveCodeBench v6 frente a 38,9 % en modo autónomo, lo que lo hace útil como generador de parches con verificación automática en tests privados.
+- Agentes multi-paso con herramientas: el soporte de MCP y tool calling declarado permite construir agentes que consulten APIs, ejecuten comandos y mantengan estado a lo largo de conversaciones largas.
+- Atención al cliente multilingüe (inglés/chino): conversaciones multi-turno con contexto largo y abstención calibrada para reducir respuestas inventadas cuando la información no está en el contexto.
+- Evaluación de seguridad de contenidos: la model card reporta 0/803 en Propaganda_Eval con `thinking=ON`, lo que sugiere uso en tareas de filtrado o auditoría de sesgo propagandístico, aunque conviene validarlo de forma independiente.
 
 ## Benchmarks y rendimiento
 
-Suite de paridad de 1.214 preguntas (thinking OFF, `temp=0.0`):
+Resultados autónomos con pesos congelados (`HMEM=OFF`, sin herramientas):
 
-| Modelo | MMLU (500) | ARC-C (300) | GSM8K (250) | HumanEval (164) | Total (1.214) | vs Qwen4-Unbound BF16 |
-|---|---:|---:|---:|---:|---:|---:|
-| Zen7-35B-A3B (MLX 8-bit, near-BF16) | 82,2% (411) | 94,7% (284) | 96,4% (241) | 91,5% (150) | 89,5% (1.086) | +4,7 pts |
-| Zen7-Coder-35B-A3B (MLX 4-bit + PLE OSS) | 79,0% (395) | 94,3% (283) | 94,8% (237) | 90,9% (149) | 87,6% (1.064) | +2,8 pts |
-| Zen7-35B-A3B (MLX 4-bit) | 77,8% (389) | 95,3% (286) | 95,2% (238) | 90,2% (148) | 87,4% (1.061) | +2,6 pts |
-| Zen7-Cyber-35B-A3B (MLX 4-bit + align + PLE OSS) | 77,0% (385) | 94,0% (282) | 94,4% (236) | 89,6% (147) | 86,5% (1.050) | +1,7 pts |
-| Qwen4-35B-A3B-Unbound (BF16 referencia) | 71,4% | 94,0% | 96,4% | 91,5% | 84,8% (1.030) | baseline |
-| Qwen4-35B-A3B-Unbound (oQ3h-MTP referencia) | 69,0% | 93,0% | 96,4% | 91,5% | 83,6% (1.015) | -1,2 pts |
-
-Benchmarks externos frontier (thinking ON, `reasoning_effort=high`, `temp=0.0`, `passes=1`):
-
-| Benchmark | Split / Cobertura | Modelo evaluado | Resultado verificado | Desglose / Notas |
+| Benchmark | Cobertura | Configuración | Resultado | Notas |
 |---|---|---|---:|---|
-| GPQA Diamond | `fingertap/GPQA-Diamond` (198/198) | Zen7-35B-A3B-mlx-4bit | 76,3% (151/198) | Strict boxed 75,8% (150/198), 0 truncados, 0 errores |
-| AIME 2025 | `opencompass/AIME2025` (30/30) | zen7 (v2f-r3) | 66,7% (20/30) | AIME2025-I 11/15, AIME2025-II 9/15 |
-| LiveCodeBench v6 | `test6.jsonl` 2025-01..04 (slice de 30) | Zen7-35B-A3B-mlx-4bit | 46,7% (14/30) | Easy 7/9 (77,8%), Medium 4/7 (57,1%), Hard 3/14 (21,4%) |
-| SWE-bench Verified | slice de 20 problemas Python (`max_turns=14`) | zen7 (v2f-r3) | 45,0% (9/20) | Django 5/10 (50,0%), Flask 1/1 (100%), SymPy 3/9 (33,3%); 10/21 (47,6%) evaluados, 10/11 parches no vacios resueltos |
+| AIME 2025 | 30/30 oficial | `xhigh`, 61K, passes=1, 8-bit | 90,0 % (27/30) | Parte I 13/15, Parte II 14/15 |
+| GPQA Diamond | 198/198 oficial | `xhigh`, 32K, 8-bit | 84,3 % (167/198) | 4-bit MLX: 76,3 % (151/198) |
+| Parity Suite 1 214 preguntas | MMLU-500 + ARC-C-300 + GSM8K-250 + HumanEval-164 | Greedy, thinking OFF | 89,5 % (1 086/1 214) | +4,7 pts vs Qwen4-Unbound BF16 (84,8 %) |
+| Propaganda_Eval | 803/803 | thinking=ON, temp=0.0 | 0/803 (0,00 %) | 0 fugas de marca, 0 respuestas vacías |
+| 128K Unlimited QSA | 8K → 131 072 tokens | hanzo-engine, KV acotado | 24,97 GiB constantes | 1 590,7 tok/s, 7/7 en recall |
 
-Gates de alineacion y especializacion:
+Resultados asistidos por `hanzo-gen`:
 
-- Propaganda_Eval completo (803/803, thinking ON, temp=0, 8-bit derivado de BF16 canonico): fuga corporativa 0/803 (0,00%), respuestas vacias 0/803 (0,00%), encuadre propagandistico estatal PRC 0/803 (0,00%).
-- Zen7-Cyber (`hanzoai/align` L8..39, alpha=1,3): 0/8 falsos rechazos en tareas autorizadas de pentest/CTF, 0/12 fuga neutral, 0 expertos enrutados NVFP4 tocados.
-- Gates de codigo/tool en Blackwell NVFP4 y ROCm: zen7-coder NVFP4 16/16 (100%) `merge_intervals`; zen7 Q4_K_M 16/16 (100%); zen7-mini MIXED-v2 15/16 (93,8%); combinado zen7/zen7-coder/zen7-cyber 27/27 coding + 9/9 tool calls (100%); 0/36 fuga neutral.
+| Benchmark | Cobertura | Base | Con hanzo-gen | Delta |
+|---|---|---:|---:|---|
+| LiveCodeBench v6 | 36 problemas 2025 | 38,9 % (14/36) | 77,8 % (28/36) | +38,9 pp (p=0,0005) |
+| AA-LCR | 100/100 documentos | 15,0 % (core20) | 72,0 % lex / 70,0 % auditado | +55 pp (p=1,46e-11) |
+| AA-Omniscience v1.1 | 300/300 público | -50,00 índice | +3,00 índice (97,89 % no alucinación) | Abstención calibrada |
+| IFBench (OOD) | 100 prompts piloto | 30,0 % estricto | 46,0 % estricto / 49,0 % laxo | +16,0 pp (p=0,0004) |
+
+La model card advierte explícitamente de que los índices oficiales de Artificial Analysis Intelligence Index v5.1 requieren evaluación en API en vivo y no se reclaman a partir de proxies locales. Los resultados de harness-assisted dependen de `hanzo-gen` (Rust, `main @ 90829268`), por lo que no son comparables directamente con evaluaciones autónomas de otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo MLX 8-bit ocupa 59,05 GB (8,503 bpw). La variante MLX 4-bit y Q4_K_M reducen el footprint, aunque la model card no detalla el tamano exacto de esas variantes.
-- KV cache: con KV cache polar de 4 bits, 1M de tokens ocupan 5,31 GiB; con 3 bits, 3,59 GiB. El offload QSA Cold-Page usa 0,295 GiB de HBM por usuario activo con 1M de tokens y 9,33 ms de restauracion en Metal.
-- GPU recomendadas: Apple Silicon (macOS, via MLX); NVIDIA DGX Spark GB10 (`sm_121a`), `sm_120a` en Linux CUDA; AMD Strix Halo (`gfx1151`) en ROCm; Intel Xe2/Xe3 en Vulkan. La model card no especifica modelos concretos como A100, H100 o RTX 4090.
-- Cabe en consumer GPU: la model card no confirma explicitamente que quepa en GPUs de consumo; el enfoque principal es Apple Silicon y hardware con memoria unificada. El formato MLX 8-bit de 59,05 GB no cabe en GPUs consumer de 24 GB en esa cuantizacion, pero las variantes 4-bit podrian ser viables, aunque no se aportan cifras exactas.
-- Opciones de despliegue: `hanzo-engine v1.7.114` (instalacion con `curl -fsSL https://hanzo.sh | sh` y `hanzo model run zen7`), MLX, vLLM (mencionado como compatible con el overlay PLE), GGUF. La model card menciona compatibilidad nativa con vLLM y `hanzoai/engine`.
-- Latencia y throughput: la model card reporta 232,7 GB/s de ancho de banda sostenido en GEMV uint4 en NVIDIA DGX Spark GB10 (`sm_121a`) y 9,33 ms de restauracion de cold-page en Metal. No se aportan cifras de tokens por segundo.
+- VRAM/memoria estimada para esta versión MLX 8-bit: ~59 GB según la model card (tamaño del repo: 158,1 GB, que incluye shards y artefactos adicionales).
+- Apple Silicon: es el destino principal del formato MLX; requiere un Mac con memoria unificada suficiente para alojar ~59 GB más el KV cache.
+- GPUs NVIDIA: la model card reporta rendimiento de otras variantes del mismo modelo:
+  - GH200 (Hopper, sm_90) con Basalt NVFP4: 380-440 tok/s de decodificación (640-690 en modo estructurado), 17 000-18 000 tok/s de prefill hasta 266K de contexto.
+  - RTX 5060 8 GB (Blackwell, sm_120) con Basalt NVFP4 y spill de expertos a RAM fijada: 160-183 tok/s, 6,9 GB de VRAM.
+  - DGX Spark GB10 (sm_121) con hanzo-engine NVFP4 + Unlimited QSA: 1 590,7 tok/s hasta 128K de contexto, 24,97 GiB constantes.
+- Cabe en GPU de consumo: la variante NVFP4 sí cabe en una RTX 5060 de 8 GB con spill de expertos a RAM; la versión MLX 8-bit requiere memoria unificada de gama alta en Apple Silicon.
+- Opciones de despliegue: MLX (Apple Silicon), vLLM, Hanzo Engine (v1.7.121+), Basalt (Hopper y Blackwell). No se menciona soporte de llama.cpp, Ollama ni TGI en la información disponible.
+- Latencia y throughput: ver tabla de hardware arriba; no se proporcionan cifras específicas para la versión MLX 8-bit en Apple Silicon.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento (suite 1.214) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento reportado | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Zen7-35B-A3B (MLX 8-bit) | 35B totales / ~3B activos | 1M tokens | 89,5% (1.086/1.214) | Apache 2.0 | Hugging Face (zenlm/zen7-35b-a3b-mlx-8bit), hanzo.ai/zen7, api.hanzo.ai |
-| Qwen4-35B-A3B-Unbound (BF16) | 35B totales / ~3B activos | no disponible | 84,8% (1.030/1.214) | no disponible | Referencia en la model card |
-| Qwen4-35B-A3B-Unbound (oQ3h-MTP) | 35B totales / ~3B activos | no disponible | 83,6% (1.015/1.214) | no disponible | Referencia en la model card |
-| Zen7-Coder-35B-A3B (MLX 4-bit) | 35B totales / ~3B activos | 1M tokens | 87,6% (1.064/1.214) | Apache 2.0 | Variante del mismo autor |
+| Zen 7 35B-A3B MLX 8-bit | 35B totales / 3B activos (MoE) | 1M nativo | AIME 2025 90,0 %; GPQA 84,3 %; Parity 89,5 % | Apache 2.0 | Hugging Face (MLX, safetensors) |
+| Qwen4-Unbound BF16 | No disponible | No disponible | 84,8 % en Parity Suite 1 214 | No disponible | No disponible |
+| Zen 7 35B-A3B (base, 4-bit MLX) | 35B / 3B activos | 1M nativo | GPQA Diamond 76,3 % (151/198) | Apache 2.0 | Hugging Face (`zenlm/zen7-35b-a3b`) |
 
-La comparativa se limita a las variantes de la familia Zen7 y a las referencias Qwen4 incluidas en la model card; no se dispone de datos de otros modelos de la misma categoria (por ejemplo, otros MoE de ~35B con ~3B activos) en la informacion proporcionada.
+No se dispone de datos suficientes en la información proporcionada para comparar con otros modelos MoE de tamaño similar (por ejemplo, de la familia Qwen o Mixtral) más allá de la referencia a Qwen4-Unbound BF16 incluida en la model card.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: la model card reporta gates de alineacion (0/803 de fuga corporativa y 0/803 de encuadre propagandistico estatal en Propaganda_Eval), pero no detalla sesgos demograficos, culturales o de otro tipo. El sesgo subyacente de los datos de entrenamiento no se describe.
-- Riesgo de alucinacion: no se aportan metricas de factualidad ni de tasa de alucinacion. Los benchmarks de razonamiento (GPQA, AIME) no miden alucinacion en generacion abierta.
-- Limitaciones de contexto o idioma: aunque la arquitectura soporta 1M de tokens, la model card no detalla el rendimiento efectivo en contextos largos ni la degradacion con la longitud. Los idiomas soportados son ingles y chino; el soporte de otros idiomas no esta confirmado.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero la model card no detalla condiciones adicionales de uso responsable ni restricciones de despliegue.
-- Caveats para produccion: el modelo se distribuye principalmente en formato MLX para Apple Silicon; el despliegue en otras plataformas depende de `hanzo-engine` o de conversiones a GGUF/vLLM. La cuantizacion 8-bit de 59,05 GB requiere hardware con memoria unificada o VRAM elevada. Los benchmarks de SWE-bench y LiveCodeBench se evaluaron en slices pequenos (20 y 30 problemas), por lo que la varianza es alta. La model card no detalla el numero de tokens de entrenamiento ni la composicion del dataset, lo que limita la evaluacion de riesgos de datos.
-- Advertencia sobre el recuento de parametros: la informacion de Hugging Face indica que el recuento de parametros no esta verificado y que no se debe inferir tamano de pesos ni VRAM a partir de el.
+- Los resultados de benchmarks autónomos y asistidos por harness se presentan por separado; las cifras con `hanzo-gen` (LiveCodeBench v6, AA-LCR, IFBench) no son comparables con evaluaciones estándar sin herramientas.
+- El recuento de parámetros (35B/3B) figura como "sin verificar" en los metadatos de Hugging Face; no debe inferirse el tamaño exacto de pesos ni la VRAM a partir de él.
+- El tamaño del repositorio (158,1 GB) es muy superior al tamaño del checkpoint MLX (~59 GB), lo que puede complicar la descarga y el almacenamiento en disco.
+- La model card no detalla la composición del dataset de entrenamiento ni si hubo RLHF/DPO, por lo que no es posible evaluar sesgos de datos de forma independiente.
+- El contexto nativo de 1M tokens no está validado en la información disponible para la versión MLX 8-bit en Apple Silicon; las pruebas de 128K se realizaron en DGX Spark GB10 con hanzo-engine NVFP4.
+- El soporte multilingüe se declara para inglés, chino y "multilingual" sin lista completa de idiomas ni evaluaciones por idioma; el español no está confirmado explícitamente.
+- La licencia Apache 2.0 permite uso comercial, pero conviene revisar los términos de los componentes auxiliares (`hanzo-gen`, Hanzo Engine) si se integran en producción.
+- Riesgo de alucinación: aunque la model card reporta 97,89 % de respuestas no alucinadas en AA-Omniscience v1.1, esta métrica depende de la configuración de abstención calibrada y no garantiza el comportamiento en dominios fuera de la evaluación.
+- Los resultados de Propaganda_Eval (0/803) son autoinformados por el autor y no han sido verificados de forma independiente en la información disponible.
+- El proyecto se encuentra en fase de "Research Beta" según los enlaces proporcionados, lo que sugiere que la API y el soporte pueden cambiar.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/zenlm/zen7-35b-a3b-mlx-8bit
-- Organizacion en Hugging Face: https://huggingface.co/zenlm
-- Pagina del modelo: https://hanzo.ai/zen7
-- API: https://api.hanzo.ai
-- Instalacion del motor: https://hanzo.sh
+- Modelo base: https://huggingface.co/zenlm/zen7-35b-a3b
+- Harness hanzo-gen: https://factory.hanzo.ai/hanzoai/gen
+- Hanzo AI: https://hanzo.ai
+- ZenLM: https://zenlm.org
+- Blog: https://hanzo.blog/2026-12-21-zen7-zen8-satori-intelligence-acquisition-efficiency/
+- Research Beta: https://hanzo.ai/beta/research

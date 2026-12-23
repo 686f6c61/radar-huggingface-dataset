@@ -2,86 +2,85 @@
 
 ## Resumen
 
-Tof-Inkling-2-Mini-Optimized-Speed es un modelo de prediccion multi-token (MTPLX) publicado por el usuario TofPlay en Hugging Face, orientado a ejecucion en Apple Silicon mediante el runtime MLX. El modelo se ha generado con la herramienta MTPLX Forge a partir de un modelo base denominado Tof-Inkling-2-Mini-Optimized-Speed y se distribuye en formato safetensors con cuantizacion de 8 bits y la etiqueta de arquitectura `inkling2_loop`.
+Tof-Inkling-2-Mini-Optimized-Speed es una variante optimizada para velocidad del modelo Inkling 2 Mini de Thinking Machines, publicada por el usuario TofPlay. Se trata de un modelo multimodal de vision y codigo disenado para ejecucion local en Apple silicon mediante la libreria MTPLX (MLX), con soporte de decodificacion especulativa a traves de un bloque drafter DSpark incluido en el paquete.
 
-Su relevancia principal es practica: propone una tecnica de decodificacion especulativa propia (prediccion de varios tokens por paso) con una aceleracion verificada de 1,82x frente a una linea base autoregresiva en un Apple M3 Max, con profundidad optima D3 y un muestreo concreto (temperatura 0,6, top_p 0,95, top_k 20). El repositorio ocupa 18,2 GB y no incluye informacion sobre parametros, contexto, idiomas ni licencia en los metadatos disponibles.
+La optimizacion se centra en reducir el ancho de banda de memoria leido por token: las proyecciones de atencion de las 24 capas y el vocabulario de salida se cuantizan a 8 bits en grupos de 64, lo que baja los pesos leidos por token de unos 5,5 GB a unos 3,7 GB. Las primeras 20 capas de expertos conservan sus pesos NVFP4 publicados y las cuatro ultimas se recodifican de MXFP8 a NVFP4. El paquete ocupa 17,21 GB de pesos (18,2 GB de repositorio) e incluye la torre de vision, la plantilla de tool-call y el drafter.
 
-Se trata de un modelo con cero descargas y cero likes en el momento de la consulta, sin pipeline declarado ni model card detallada mas alla del registro de verificacion del runtime MTPLX.
+Su relevancia radica en que permite ejecutar un modelo multimodal con arquitectura de bucle (las 12 capas centrales se ejecutan tres veces por token) en hardware de consumo de Apple, algo poco habitual en modelos de esta categoria, con licencia Apache 2.0.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer con prediccion multi-token (etiqueta `inkling2_loop`); detalles internos no disponibles |
-| Parametros totales | no disponible |
+| Arquitectura | Transformer con bucle en capas centrales (12 capas ejecutadas 3 veces por token), capas de expertos y torre de vision |
+| Parametros totales | no disponible (el recuento de parametros no esta verificado; no se infiere del tamano de pesos) |
 | Parametros activos | no disponible |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | 8-bit (etiqueta `modelopt`); otras cuantizaciones no disponibles |
+| Tipos de cuantizacion | 8-bit en grupos de 64 (proyecciones de atencion y vocabulario), NVFP4 (capas de expertos), MXFP8 recodificado a NVFP4 |
 | Idiomas soportados | no disponible |
-| Licencia | no disponible (la model card remite a un archivo LICENSE no incluido en la informacion proporcionada) |
-| Formato de pesos | safetensors |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (paquete MTPLX para MLX) |
 
 ## Arquitectura y entrenamiento
 
-La informacion disponible indica que el modelo sigue un esquema de prediccion multi-token (multi-token prediction, MTP) integrado en el runtime MTPLX para Apple Silicon (MLX). El modelo se ha "forjado" con MTPLX Forge a partir del checkpoint Tof-Inkling-2-Mini-Optimized-Speed, lo que sugiere un proceso de conversion o adaptacion del checkpoint original al formato y runtime MTPLX, no un entrenamiento desde cero documentado.
+El modelo base, thinkingmachines/Inkling-2-Mini, emplea una arquitectura transformer con una innovacion estructural destacable: las 12 capas centrales de las 24 totales se ejecutan tres veces por token, lo que aumenta la profundidad efectiva de computo sin incrementar el numero de capas. Ademas, incorpora capas de expertos (las 20 primeras en formato NVFP4 y las 4 ultimas recodificadas desde MXFP8) y una torre de vision para entrada image-text-to-text.
 
-La verificacion publicada en la model card reporta una profundidad optima de decodificacion D3 (tres tokens especulados por paso) y un multiplicador de 1,82x respecto a la linea base autoregresiva, medido en un Apple M3 Max con muestreo a temperatura 0,6, top_p 0,95 y top_k 20. No se proporcionan datos sobre numero de tokens de entrenamiento, composicion del dataset, tecnicas de alineacion (RLHF, DPO) ni innovaciones adicionales de atencion o arquitectura. El archivo `mtplx_runtime.json` del repositorio contiene el registro completo de verificacion, pero su contenido no esta incluido en la informacion disponible.
+Esta variante de TofPlay no reentrena el modelo: mantiene los pesos publicados de enrutamiento, control de bucle, normalizacion, convolucion, torre de vision y drafter, y solo modifica la cuantizacion de las proyecciones de atencion y del vocabulario de salida a 8 bits en grupos de 64. El paquete incluye un drafter de bloques DSpark que habilita decodificacion especulativa, reduciendo el numero de pasos de decodificacion necesarios por token. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generacion de texto autoregresiva y con decodificacion especulativa multi-token (hasta D3 segun la verificacion).
-- Aceleracion de inferencia mediante prediccion multi-token: 1,82x frente a la linea base autoregresiva en Apple M3 Max.
-- Ejecucion nativa en Apple Silicon a traves del runtime MLX/MTPLX.
-- Cuantizacion de 8 bits para reducir huella de memoria.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Generacion de texto conversacional multi-turno (pipeline image-text-to-text).
+- Comprension de imagenes mediante torre de vision integrada.
+- Generacion y asistencia de codigo.
+- Soporte de tool calling / function calling mediante plantilla incluida en el paquete.
+- Decodificacion especulativa con drafter DSpark para acelerar la inferencia.
+- Ejecucion local en Apple silicon mediante MLX/MTPLX.
 - Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Modo de razonamiento extendido o thinking: no disponible.
 
 ## Casos de uso
 
-- Chat local en Apple Silicon: el modelo se integra con el comando `mtplx pull` y `mtplx start chat`, permitiendo conversacion interactiva en un Mac con chip M-series sin depender de la nube; la decodificacion multi-token reduce la latencia percibida por token.
-- Aceleracion de inferencia en portatiles: gracias a la verificacion de 1,82x sobre la linea base autoregresiva en un M3 Max, es adecuado para prototipos de generacion de texto en equipos de desarrollador con memoria unificada limitada.
-- Evaluacion de tecnicas de decodificacion especulativa: util como banco de pruebas para comparar profundidades D1, D2 y D3 del runtime MTPLX y medir el impacto en throughput y calidad de muestreo.
-- Integracion en pipelines de generacion por lotes en local: el formato safetensors de 8 bits y el runtime MLX permiten cargar el modelo en scripts de generacion offline para tareas de resumen o reescritura, siempre que se valide la calidad del modelo base.
-- Experimentacion academica con prediccion multi-token: el registro `mtplx_runtime.json` y los parametros de muestreo documentados facilitan reproducir la verificacion y estudiar el compromiso entre velocidad y fidelidad de la decodificacion.
-- Despliegue en entornos con requisitos de privacidad: al ejecutarse localmente en MLX, el modelo evita el envio de datos a servicios externos, lo que resulta adecuado para prototipos que manejan informacion sensible, sujeto a la licencia no disponible.
+- Asistente de codigo local en macOS: el modelo puede integrarse en editores o terminales de desarrolladores que trabajan en Apple silicon, generando y revisando codigo sin enviar datos a la nube gracias a su ejecucion local con MLX.
+- Analisis de capturas de pantalla y diagramas tecnicos: la torre de vision permite describir, extraer texto o interpretar imagenes en flujos de documentacion tecnica.
+- Automatizacion de agentes con tool calling: la plantilla de tool-call incluida facilita conectar el modelo con herramientas externas (ficheros, APIs, shell) en pipelines de agentes multi-paso.
+- Prototipado de aplicaciones multimodales en Mac: desarrolladores que necesitan validar ideas de producto image-text-to-text sin coste de GPU en la nube pueden usar este paquete como backend local.
+- Inferencia interactiva de baja latencia: la decodificacion especulativa con DSpark y la reduccion de pesos leidos por token (de ~5,5 GB a ~3,7 GB) lo hacen adecuado para sesiones conversacionales con requisitos de tiempo real en equipos de consumo.
+- Evaluacion comparativa de cuantizacion: investigadores interesados en el impacto de NVFP4 y 8-bit en modelos con arquitectura de bucle pueden usar este paquete como referencia reproducible (el manifiesto registra revision de origen y hashes).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. El unico dato de rendimiento reportado es el multiplicador de velocidad del runtime MTPLX:
-
-| Metrica | Valor | Entorno |
-|---|---|---|
-| Multiplicador vs linea base autoregresiva | 1,82x | Apple M3 Max |
-| Profundidad optima de prediccion | D3 | Apple M3 Max |
-| Configuracion de muestreo | temperatura 0,6, top_p 0,95, top_k 20 | Apple M3 Max |
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El repositorio ocupa 18,2 GB en disco con cuantizacion de 8 bits, pero el tamano en memoria de inferencia no esta documentado y no debe inferirse del recuento de parametros no verificado.
-- GPU recomendadas: Apple Silicon con runtime MLX; la verificacion se realizo en un Apple M3 Max. No hay datos para GPU NVIDIA o AMD.
-- Cabe en GPU consumer: si, en equipos Apple Silicon con memoria unificada suficiente para cargar el repositorio de 18,2 GB mas el overhead del runtime; el modelo concreto de chip no esta documentado salvo el M3 Max de la verificacion.
-- Opciones de despliegue: runtime MTPLX (comandos `mtplx pull` y `mtplx start chat`) sobre MLX. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponibles en valores absolutos; solo se reporta el multiplicador relativo de 1,82x frente a la linea base autoregresiva.
+- VRAM/unified memory estimada: los pesos ocupan 17,21 GB, por lo que se requiere un Mac con al menos 24 GB de memoria unificada para cargar el modelo completo con margen para el contexto y el drafter.
+- GPU recomendadas: Apple silicon con memoria unificada amplia (Mac con chip M-series de gama alta); no esta disenado para GPU NVIDIA.
+- Cabe en consumer GPU: si, en equipos Apple silicon de gama alta; no en GPUs NVIDIA de consumo, ya que el formato MTPLX/MLX es especifico de Apple.
+- Opciones de despliegue: MTPLX (libreria nativa del paquete, comando `mtplx start pi --model /path/to/downloaded/pack`); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible; la model card indica una reduccion de pesos leidos por token de ~5,5 GB a ~3,7 GB como principal fuente de mejora de velocidad.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye modelos comparables de la misma categoria (prediccion multi-token en MLX) ni datos de rendimiento de alternativas que permitan una comparacion rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Tof-Inkling-2-Mini-Optimized-Speed | no disponible | no disponible | Apache 2.0 | Hugging Face (63 descargas) |
+| thinkingmachines/Inkling-2-Mini (base) | no disponible | no disponible | no disponible | Hugging Face |
+| Alternativas multimodales locales para Apple silicon | no disponible | no disponible | no disponible | no disponible |
+
+No se dispone de datos suficientes en la informacion proporcionada para establecer una comparativa cuantitativa con modelos de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles; no hay documentacion sobre datos de entrenamiento ni evaluaciones de sesgo.
-- Riesgo de alucinacion: no evaluado en la informacion disponible; debe asumirse el riesgo habitual de los modelos generativos de texto.
-- Limitaciones de contexto o idioma: no disponibles; se desconoce la longitud de contexto y los idiomas soportados.
-- Restricciones de licencia: la licencia no esta disponible en los metadatos y la model card remite a un archivo LICENSE cuyo contenido no se ha proporcionado; no debe asumirse uso comercial permitido sin verificar dicho archivo.
-- El recuento de parametros no esta verificado y no debe usarse para inferir tamano de pesos ni requisitos de VRAM.
-- El modelo tiene cero descargas y cero likes, sin pipeline declarado, lo que indica ausencia de validacion por parte de la comunidad.
-- La aceleracion de 1,82x esta verificada unicamente en un Apple M3 Max con una configuracion de muestreo concreta; no hay garantia de que se reproduzca en otros chips o parametros.
-- El modelo depende del runtime MTPLX y de MLX; no se documenta compatibilidad con otros ecosistemas de inferencia.
-- El proceso de "forja" con MTPLX Forge sugiere una conversion del checkpoint original; no hay documentacion sobre posibles cambios de calidad respecto al modelo base.
+- El paquete esta restringido a Apple silicon y macOS mediante MLX/MTPLX; no es portable a otros backends sin reconversion.
+- La cuantizacion a 8-bit de proyecciones de atencion y vocabulario puede introducir degradacion de calidad frente al modelo base; no se publican evaluaciones que cuantifiquen dicha perdida.
+- El recuento de parametros no esta verificado y no debe inferirse del tamano de pesos.
+- No se dispone de informacion sobre sesgos, idiomas soportados ni riesgo de alucinacion especifico del modelo.
+- La licencia Apache 2.0 permite uso comercial, pero conviene verificar la licencia del modelo base thinkingmachines/Inkling-2-Mini, que no se indica en la informacion disponible.
+- El numero de descargas (63) y likes (0) es muy bajo, por lo que la validacion comunitaria de este paquete es practicamente nula.
+- El sampler nativo usa temperatura 1.0 y top-p 1.0 sin restriccion de vocabulario; en produccion puede requerir ajuste de parametros de muestreo.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/TofPlay/Tof-Inkling-2-Mini-Optimized-Speed
-- Repositorio MTPLX: https://github.com/youssofal/MTPLX
+- Modelo base: https://huggingface.co/thinkingmachines/Inkling-2-Mini
+- Model card original del base: https://huggingface.co/thinkingmachines/Inkling-2-Mini/blob/6e7c8248f75265bdd4fbab5273304243b5d8c2cb/README.md

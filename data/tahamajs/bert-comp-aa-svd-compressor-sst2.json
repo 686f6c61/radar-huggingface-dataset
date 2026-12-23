@@ -5,7 +5,7 @@
   "author": "tahamajs",
   "url": "https://huggingface.co/tahamajs/bert-comp-aa-svd-compressor-sst2",
   "created_at": "2026-11-10T20:46:53.000Z",
-  "updated_at": "2026-11-11T12:45:15.000Z",
+  "updated_at": "2026-12-19T23:26:51.000Z",
   "license": "mit",
   "license_family": "oss",
   "pipeline_tag": "text-classification",
@@ -33,7 +33,7 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 48,
+  "downloads_30d": 46,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
@@ -58,16 +58,5 @@
       "value": 90.14
     }
   ],
-  "sources": [
-    {
-      "title": "Joy Chung - General Manager for Taigene Electric Machinery Co Ltd",
-      "url": "https://www.corporationwiki.com/Michigan/Bloomfield-Hills/joy-chung/61279361.aspx",
-      "snippet": "View Joy Chung's profile for company associations, background information, and partnerships. Search our database of over 100 …"
-    },
-    {
-      "title": "Taigene Electric Machinery Co Ltd Company Profile -Sales, Contacts ...",
-      "url": "https://www.buzzfile.com/business/Taigene-Electric-Machinery-Co-Ltd-248-879-0700",
-      "snippet": "Taigene Electric Machinery Co Ltd is located in Troy, Michigan. This organization primarily operates in the Automotive Supplies …"
-    }
-  ]
+  "sources": []
 }

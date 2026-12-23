@@ -2,119 +2,120 @@
 
 ## Resumen
 
-`semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k2-r6` es un modelo de lenguaje experimental desarrollado por dimitarpg13 dentro de la familia SemSimula, una línea de investigación que explora modelos de lenguaje conservativos (basados en potencial escalar y mecánica lagrangiana) como alternativa a la arquitectura transformer. Este modelo concreto es un brazo del "well screen" de la generación 3: sustituye el banco de pozos de SR2 (8 pozos de rango 4, 32 direcciones) por 2 pozos de rango 6 (12 direcciones), reduciendo los parámetros del potencial V_θ de 35,4M a 11,8M.
+`semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k2-r6` es un modelo de lenguaje de investigacion desarrollado por el autor `dimitarpg13` dentro del proyecto **semsimula**, una linea de trabajo que explora modelos de lenguaje conservativos basados en mecanica lagrangiana y potenciales escalares en lugar de la arquitectura transformer con atencion. Este modelo concreto pertenece a la generacion 3 del proyecto (etiquetada como "live gradients") y forma parte del "well screen", un estudio de ablacion de mecanismos que compara distintas configuraciones de un banco de pozos (wells) en el potencial de energia.
 
-El modelo tiene 52.955.336 parámetros totales, 2 capas, dimensión 384, y se entrenó sobre OpenWebText con un presupuesto de 532.480.000 tokens (32.500 pasos × 32 × 512), el mismo que el resto de modelos de la escalera. Su relevancia radica en que permite aislar el efecto del tamaño del banco de pozos sobre la perplejidad final: el resultado (PPL 65,12) queda un 11,7% por encima del SR2 completo (58,32), lo que sugiere que reducir el banco degrada el rendimiento de forma consistente desde fases tempranas del entrenamiento.
+La variante K2-R6 reduce el banco de pozos a **2 pozos de rango 6** (12 direcciones en total) frente a los 8 pozos de rango 4 (32 direcciones) del modelo de referencia SR2, con el objetivo de medir si menos pozos de mayor rango pueden sostener el rendimiento. El modelo tiene **52.955.336 parametros** y se entrena sobre OpenWebText con un presupuesto de **532.480.000 tokens**, alcanzando una perplejidad de validacion de **65,12** (bloque 512, media de las ultimas tres evaluaciones de 500 pasos).
 
-Es un modelo de investigación, no un modelo de producción: su interés es científico (ablación de mecanismos pre-registrada) y su licencia CC-BY-4.0 permite uso comercial con atribución.
+Su relevancia es fundamentalmente cientifica: es un punto de datos pre-registrado en un estudio controlado de ablacion de mecanismos, con predicciones registradas antes del entrenamiento y resultados publicados, lo que lo convierte en material util para investigadores que estudian arquitecturas alternativas al transformer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No transformer, sin atención; modelo conservativo con potencial escalar V_θ y banco de pozos (2 pozos × rango 6, 12 direcciones); integrador exacto de osciladores amortiguados (BAOAB/CFC), formulación en espacio de Fock |
+| Arquitectura | Modelo de lenguaje conservativo no-transformer, sin bloque de atencion; dinamica lagrangiana con potencial escalar y banco de pozos (well bank) anisotropo gaussiano; integrador exacto BAOAB con modos rigidos integrados como osciladores amortiguados |
 | Parametros totales | 52.955.336 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | 512 tokens (bloque de entrenamiento y evaluación) |
+| Longitud de contexto | No disponible (las evaluaciones usan bloque 512) |
 | Tipos de cuantizacion | No disponible |
-| Idiomas soportados | Inglés (en) |
+| Idiomas soportados | Ingles (en) |
 | Licencia | CC-BY-4.0 |
-| Formato de pesos | PyTorch (librería pytorch; repo de 0,4 GB) |
+| Formato de pesos | Pesos PyTorch (libreria `pytorch`, repo de 0,4 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo pertenece a la familia SemSimula de modelos de lenguaje conservativos: en lugar de atención, la dinámica del token se define mediante un potencial escalar V_θ que empuja el estado a lo largo de un conjunto de direcciones (el "banco de pozos"). En esta variante concreta, el banco tiene 2 pozos de rango 6, es decir, V_θ actúa sobre 12 direcciones en lugar de las 32 de SR2 (8 pozos de rango 4). Los modos rígidos se integran como osciladores amortiguados exactos (integrador BAOAB con CFC), lo que da lugar a una inferencia de memoria constante y sin atención. La formulación incluye geometría riemanniana (geodésicas, métrica de Jacobi) y un potencial gaussiano anisotrópico.
+El modelo sigue una formulacion de **modelo de lenguaje conservativo**: en lugar de un transformer con atencion, la dinamica de los estados se describe mediante mecanica lagrangiana con un potencial escalar `V_θ` que empuja cada token a lo largo de un conjunto de direcciones definidas por el banco de pozos. En esta variante K2-R6, el banco consta de **2 pozos de rango 6**, es decir, 12 direcciones efectivas, frente a las 32 direcciones de SR2. Los parametros del potencial `V_θ` ascienden a **11.810.306**, y el resto de la arquitectura (52,95 M en total) permanece identico al de SR2. La integracion numerica emplea el esquema **BAOAB** con integrador exacto para los modos rigidos, y la geometria se trata con metricas de Jacobi y geodesicas riemannianas.
 
-El entrenamiento se realizó sobre OpenWebText (Skylion007/openwebtext) con 532.480.000 tokens exactos (32.500 pasos × 32 de batch × 512 de bloque), el mismo corpus, tokenizador, semilla y lotes de validación que el resto de la escalera. El run no tuvo pasos saltados; la norma global del gradiente superó 1,0 en 7 de 650 pasos registrados, todos en el warm-up (pasos 300–700, máximo 1,45). Se entrenó en 7,85 h sobre una A100 80 GB (0,87 s por paso), con pico de memoria de 29,4 GB en entrenamiento y 28,8 GB en evaluación. Las predicciones KS6–KS9 y A1 se pre-registraron antes de entrenar; KS6, KS7 y KS8 fallaron y KS9 y A1 acertaron.
+El entrenamiento usa **Skylion007/openwebtext** con un presupuesto de **532.480.000 tokens** (32.500 pasos × 32 × 512), identico al del resto de brazos de la escalera de ablacion, con el mismo tokenizador, corpus y lotes de validacion. El entrenamiento completo duro **7,85 horas en una A100 80 GB** (0,87 s por paso), con memoria pico de 29,4 GB en entrenamiento y 28,8 GB en evaluacion. No se registraron pasos omitidos; la norma global del gradiente supero 1,0 en 7 de 650 pasos registrados, todos durante el warm-up (pasos 300 a 700, maximo 1,45). No se menciona RLHF ni DPO: el objetivo es la modelizacion autoregresiva estandar medida por perplejidad.
 
 ## Capacidades
 
-- Generación de texto en inglés (pipeline `text-generation`), con contexto de 512 tokens.
-- Modelo de investigación orientado a ablación de mecanismos; no se documentan capacidades de razonamiento, código o matemáticas más allá de la generación de lenguaje.
-- Sin soporte documentado de tool calling ni function calling.
-- Sin soporte documentado de agentes ni razonamiento multi-paso.
-- Capacidad multilingüe limitada al inglés (etiqueta `en`).
-- Sin modo de pensamiento, visión ni audio.
-- Inferencia de memoria constante y sin atención (ventaja estructural de la arquitectura).
-- Integrador exacto de osciladores amortiguados (BAOAB/CFC) y formulación conservativa completa.
+- Generacion de texto autoregresiva en ingles, evaluada mediante perplejidad sobre OpenWebText.
+- Modelo de investigacion con dinamica fisica explicita (potencial escalar, mecanica lagrangiana), orientado a estudiar mecanismos internos, no a aplicaciones de produccion.
+- No se documenta soporte de tool calling ni function calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue: solo ingles.
+- No se documentan modos especiales como thinking mode, vision o audio.
+- Incluye analisis de ablacion de mecanismos (lecturas de eliminacion de pozos y direcciones) sobre el mejor checkpoint (paso 31.000).
 
 ## Casos de uso
 
-- Investigación en arquitecturas alternativas al transformer: el modelo sirve como punto de datos en la escalera de ablación pre-registrada para estudiar cómo el tamaño del banco de pozos afecta a la perplejidad; se usaría cargando los pesos PyTorch y evaluando sobre los mismos lotes de validación de OpenWebText.
-- Reproducción de experimentos de física computacional aplicada a LM: permite verificar el integrador BAOAB/CFC y la formulación lagrangiana en un caso concreto con presupuesto de tokens fijo (532,48M) y métricas publicadas.
-- Estudio de eficiencia de memoria en inferencia: al ser attention-free y de memoria constante, es adecuado para analizar el coste de inferencia frente a transformers de tamaño comparable en entornos con VRAM limitada.
-- Benchmark de perplejidad en OpenWebText: con PPL de validación 65,12 en bloque 512, sirve como referencia para comparar variantes del banco de pozos (SR2, K4-R6, SR2-L1) bajo el mismo protocolo.
-- Docencia y divulgación sobre modelos basados en energía: su formulación (potencial escalar, pozos, geodésicas) lo hace útil para explicar EBM y mecánica lagrangiana aplicada a generación de texto.
-- Ablación de mecanismos con lecturas de eliminación: el modelo permite reproducir las lecturas de "removal" publicadas (por ejemplo, mantener solo el pozo más fuerte en la capa 0 produce +495% de perplejidad), útiles para estudiar qué componentes del banco sostienen el rendimiento.
+- Investigacion academica sobre arquitecturas alternativas al transformer: el modelo sirve como punto de datos controlado en un estudio de ablacion pre-registrado, con predicciones registradas antes del entrenamiento (KS6 a KS9 y A1). Es adecuado porque el presupuesto de tokens, corpus y lotes de validacion estan igualados al resto de la escalera.
+- Estudio de mecanismos internos y interpretabilidad: las lecturas de eliminacion de pozos permiten analizar que direcciones del potencial `V_θ` sostienen la prediccion. Por ejemplo, en la capa 0 conservar solo el pozo mas fuerte degrada la perplejidad en un +495 %, mientras que en la capa 1 no hay degradacion (un solo pozo).
+- Reproducibilidad de experimentos: el modelo se entrenó con semilla fija y un esquema de evaluacion publico, lo que permite replicar la curva de perplejidad por fases (estable y decaimiento) frente a SR2 y K4-R6.
+- Docencia en modelos de energia y mecanica estadistica aplicada: la formulacion conservativa con integrador BAOAB y metricas riemannianas es un caso practico para explicar modelos basados en energia y simulacion de dinamica molecular aplicada a texto.
+- Evaluacion de eficiencia parametro-rendimiento: con 52,95 M de parametros y 65,12 de perplejidad, sirve para cuantificar el coste de reducir el banco de pozos (23,6 M de parametros menos que SR2 a cambio de +11,7 % de perplejidad).
+- Base para experimentos de continuacion: el checkpoint permite seguir entrenando o ajustar el banco de pozos para nuevos estudios de ablacion, dado que todo lo que no es el banco permanece invariante respecto a SR2.
+- No es adecuado para despliegue en produccion de generacion de texto: no hay documentacion de calidad generativa, soporte de herramientas ni cuantizaciones.
 
 ## Benchmarks y rendimiento
 
-Datos declarados por el autor (no verificados):
+Resultados declarados por el autor (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Perplejidad de validación (OpenWebText, bloque 512, settled) | 65,12 |
-| Detalle del settled | Media de las tres últimas evaluaciones de 500 pasos en bloque 512 (65,09; 65,12; 65,16) |
-| Mejor perplejidad | 63,07 en el paso 31.000 |
-
-Comparación publicada en la model card (mismo presupuesto de tokens, corpus y lotes de validación):
-
-| Modelo | Pozos × rango | Direcciones | Parámetros V_θ | PPL settled | Frente a SR2 | Frente a GPT-2 |
-|---|---|---|---|---|---|---|
-| Este modelo (K2-R6) | 2 × 6 | 12 | 11.810.306 | 65,12 | +11,7% | 1,307× |
+| Modelo | Pozos × rango | Direcciones | Parametros V_θ | PPL asentada | Gap vs SR2 | vs GPT-2 |
+|---|---:|---:|---:|---:|---:|---:|
+| **Este modelo (K2-R6)** | 2 × 6 | 12 | 11.810.306 | **65,12** | +11,7 % | 1,307× |
 | SR2 (Gen 3) | 8 × 4 | 32 | 35.427.080 | 58,32 | — | 1,171× |
-| K4-R6 (Gen 3) | 4 × 6 | 24 | 23.616.772 | 59,61 | +9,2% | 1,197× |
-| SR2-L1 (Gen 3) | 8 × 4 | 32 | 35.425.160 | 69,15 | −5,8% | 1,388× |
-| gpt2-matched | — | — | — | 49,81 | +30,7% | 1,000× |
+| K4-R6 (Gen 3) | 4 × 6 | 24 | 23.616.772 | 59,61 | +9,2 % | 1,197× |
+| SR2-L1 (Gen 3) | 8 × 4 | 32 | 35.425.160 | 69,15 | −5,8 % | 1,388× |
+| gpt2-matched | — | — | — | 49,81 | +30,7 % | 1,000× |
 
-Evolución de la perplejidad de validación por pasos (mismos lotes):
+- La PPL asentada es la media de las ultimas tres evaluaciones (65,09, 65,12, 65,16); la mejor fue 63,07 en el paso 31.000 (SR2: 56,49, tambien en el paso 31.000).
+- Evolucion por pasos (PPL de validacion, mismos lotes que SR2):
 
 | Paso | Fase | SR2 | K4-R6 | Este modelo |
 |---:|---|---:|---:|---:|
 | 2.000 | estable | 152,73 | 152,90 | 157,81 |
 | 5.000 | estable | 108,36 | 107,17 | 113,86 |
 | 10.000 | estable | 85,96 | 82,84 | 92,23 |
-| 21.000 | inicio de decay | 70,94 | 71,44 | 77,99 |
-| 28.000 | decay | 60,72 | 61,73 | 67,40 |
-| settled (31.500–32.500) | — | 58,32 | 59,61 | 65,12 |
+| 21.000 | inicio decaimiento | 70,94 | 71,44 | 77,99 |
+| 28.000 | decaimiento | 60,72 | 61,73 | 67,40 |
+| Asentada (31.500–32.500) | — | 58,32 | 59,61 | 65,12 |
+
+- El gap con SR2 se abrio pronto y se amplio en cada fase: +0,0037 nats por 1.000 pasos entre 2.000 y 10.000, +0,0021 entre 10.000 y 21.000 y +0,0016 en el decaimiento. El gap de las ultimas siete evaluaciones es de +0,1106 nats (SD 0,0009).
+- La ganancia en decaimiento es de 0,176 nats, similar a la de K4-R6 (0,175) y menor que la de SR2 (0,193).
+- Predicciones pre-registradas: KS6 (MISS), KS7 (MISS), KS8 (MISS, +0,0750 nats de gap en fase estable), KS9 (HIT, +0,0 %), A1 (HIT, 65,12 por debajo de 69,15 de SR2-L1).
+- Lecturas de eliminacion en el mejor checkpoint (paso 31.000, 16 ventanas de validacion, PPL de entrenamiento 65,72): en la capa 0, conservar solo el pozo mas fuerte degrada +495 %; forzar el peso del pozo mas pesado deja 94,3 %; proyectar sobre direcciones compartidas da 10 / 8 / 6 (datos parciales en la informacion disponible).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; el repo pesa 0,4 GB y el entrenamiento usó 29,4 GB de pico en A100 80 GB (evaluación 28,8 GB), pero no se detalla el consumo de inferencia en otros formatos.
-- GPU recomendadas: A100 80 GB (usada por el autor para entrenar, 0,87 s por paso); no se publican requisitos para otras GPU.
-- Cabe en GPU consumer: no disponible (no se documenta cuantización ni despliegue en consumer).
-- Opciones de despliegue: PyTorch (librería declarada); no se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se conoce el tiempo de entrenamiento (7,85 h para 32.500 pasos en una A100 80 GB).
+- Memoria pico durante el entrenamiento: **29,4 GB**; durante la evaluacion: **28,8 GB** (medidos en una A100 80 GB).
+- Entrenamiento completo: 7,85 horas en una A100 80 GB a 0,87 s por paso.
+- Inferencia: no se publican cifras de VRAM para inferencia. Con 52,95 M de parametros en precision completa (FP32, ~212 MB de pesos) o BF16 (~106 MB), el modelo cabe con holgura en cualquier GPU de consumo, aunque no hay datos oficiales de latencia ni throughput.
+- GPU recomendadas: A100 80 GB para reproducir el entrenamiento; para inferencia, cualquier GPU con suficiente memoria para los pesos y el estado de la dinamica (no documentado).
+- Opciones de despliegue: el repo usa la libreria `pytorch`; no se documenta soporte de vLLM, llama.cpp, Ollama ni TGI. Al no ser un transformer, el soporte en esos motores es improbable sin adaptacion.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | PPL (OpenWebText, val) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Este modelo (K2-R6) | 52.955.336 | 512 | 65,12 | CC-BY-4.0 | Hugging Face (pesos PyTorch, 0,4 GB) |
-| SR2 (Gen 3) | 76.572.110 (52.955.336 + 23.616.774) | 512 | 58,32 | CC-BY-4.0 | Hugging Face |
-| K4-R6 (Gen 3) | 76.572.108 (estimado) | 512 | 59,61 | CC-BY-4.0 | Hugging Face |
-| SR2-L1 (Gen 3) | 52.955.336 (estimado) | 512 | 69,15 | CC-BY-4.0 | Hugging Face |
-| gpt2-matched | No disponible | No disponible | 49,81 | No disponible | No disponible |
+| Modelo | Parametros | Contexto | PPL (OpenWebText val., bloque 512) | Licencia | Disponibilidad |
+|---|---:|---|---:|---|---|
+| Este modelo (K2-R6) | 52,95 M | No disponible | 65,12 | CC-BY-4.0 | Hugging Face |
+| SR2 (Gen 3) | 76,57 M (52,95 M + 23,62 M en el banco) | No disponible | 58,32 | CC-BY-4.0 | Hugging Face |
+| K4-R6 (Gen 3) | 76,57 M | No disponible | 59,61 | CC-BY-4.0 | Hugging Face |
+| SR2-L1 (Gen 3, una capa) | 76,57 M | No disponible | 69,15 | CC-BY-4.0 | Hugging Face |
+| gpt2-matched | No disponible | No disponible | 49,81 | No disponible | Referencia interna del estudio |
 
-Nota: los parámetros de SR2 y K4-R6 se derivan de la diferencia publicada ("52.955.336 parámetros, 23.616.774 menos que SR2"); el resto de cifras de parámetros son estimaciones basadas en la misma tabla de la model card. No se dispone de comparativas con modelos externos a la familia SemSimula.
+La comparativa se limita a los brazos del mismo estudio, porque no se han identificado modelos externos equivalentes de arquitectura conservativa no-transformer con resultados publicados en la informacion disponible. En terminos de perplejidad, este modelo supera a SR2-L1 (65,12 frente a 69,15) pero queda por detras de SR2, K4-R6 y del brazo gpt2-matched (49,81, 1,307× mejor que este modelo).
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan; el entrenamiento usa OpenWebText, con los sesgos propios de ese corpus.
-- Riesgo de alucinación: inherente a un modelo de lenguaje de 53M parámetros con PPL de 65,12; no se han publicado evaluaciones de factualidad.
-- Limitaciones de contexto e idioma: contexto de 512 tokens y solo inglés; no apto para tareas que requieran ventanas largas ni multilingüismo.
-- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribución; no hay restricciones adicionales documentadas.
-- Caveat de producción: es un modelo de investigación con resultados no verificados (`verified: false` en el model-index) y con predicciones pre-registradas que fallaron (KS6, KS7, KS8). No se documentan cuantizaciones, soporte de despliegue estándar ni rendimiento fuera del protocolo de evaluación del autor.
-- Las lecturas de eliminación ("removal readings") sobreestiman la pérdida de un modelo entrenado con el banco pequeño, según advierte el propio autor.
-- El modelo nunca estuvo por delante de SR2 en ningún punto del entrenamiento; la brecha se abrió pronto y se ensanchó en todas las fases.
+- Es un modelo de investigacion: no hay evidencia de calidad generativa, instrucciones seguidas ni utilidad en tareas de usuario final.
+- Solo ingles; no hay soporte multilingue documentado.
+- Riesgo de alucinacion: no evaluado ni documentado; la metrica reportada es unicamente perplejidad.
+- Sesgos: no se documentan analisis de sesgo; el corpus (OpenWebText) hereda los sesgos de texto web.
+- Restricciones de licencia: CC-BY-4.0 permite uso comercial con atribucion, pero el modelo no esta pensado ni validado para produccion.
+- El modelo pierde claramente frente a SR2 (+11,7 % de perplejidad) y frente a K4-R6 (+9,2 %); el resultado confirma que reducir el banco a 2 pozos de rango 6 no sostiene el rendimiento de SR2, segun las predicciones pre-registradas (KS6, KS7 y KS8 fallaron).
+- Las predicciones y resultados son declarados por el autor y no estan verificados (`verified: false`).
+- No hay informacion sobre cuantizacion, longitud de contexto maxima, ni soporte en motores de inferencia estandar; la integracion en pipelines convencionales requeriria trabajo adicional.
+- El repo pesa 0,4 GB, coherente con pesos PyTorch en precision completa, pero no se detalla el formato exacto de los archivos de pesos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k2-r6
-- SR2 (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
-- K4-R6 (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k4-r6
-- SR2-L1 (Gen 3): https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l1-none-norc-sr2
-- gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
-- Colección Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
-- Nota del well screen: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Well_Screen_and_Precision.md
-- Dataset: https://huggingface.co/datasets/Skylion007/openwebtext
+- Modelo en Hugging Face: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k2-r6
+- Modelo de referencia SR2: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2
+- Brazo K4-R6: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l2-none-norc-sr2-k4-r6
+- Brazo SR2-L1: https://huggingface.co/dimitarpg13/semsimula-ladder-live-owt-d384-l1-none-norc-sr2
+- Brazo gpt2-matched: https://huggingface.co/dimitarpg13/semsimula-ladder-owt-d384-l2-gpt2-matched
+- Coleccion Gen 3: https://huggingface.co/collections/dimitarpg13/semantic-simulation-gen-3-cfc-baoab-live-gradients-6abf371ea3c83f127057020c
+- Nota metodologica del well screen: https://github.com/dimitarpg13/semsimula-paper/blob/main/companion_notes/depth_ladder/Well_Screen_and_Precision.md
+- Dataset OpenWebText: https://huggingface.co/datasets/Skylion007/openwebtext

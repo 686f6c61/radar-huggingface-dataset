@@ -5,7 +5,7 @@
   "author": "silvermete0r",
   "url": "https://huggingface.co/silvermete0r/qwen3-0.6b-prompt-safeguard-decision-model",
   "created_at": "2026-11-24T18:59:55.000Z",
-  "updated_at": "2026-11-24T19:51:49.000Z",
+  "updated_at": "2026-12-19T19:24:49.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "text-classification",

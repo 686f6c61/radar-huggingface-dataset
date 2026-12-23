@@ -2,105 +2,107 @@
 
 ## Resumen
 
-AitherBits-4B-v3-Omni es un checkpoint multimodal nativo de 4B parámetros publicado por Aitherium, derivado y cuantizado de Qwen/Qwen3.5-4B. Combina una base densa cuantizada en formato PTQ2_A32 con rotación Hadamard-128 (1,40 GiB), un proyector de audio basado en Whisper Base (26,0 MiB más 79,2 MiB del encoder), un LoRA conjunto de audio y visión (58,2 MiB) y un proyector de visión Q8_0 (349,9 MiB), para un total de 1,91 GiB. El objetivo declarado es ofrecer voz, visión y texto nativos en un único paquete que quepa en GPU de portátil o móvil de 4-6 GB.
+AitherBits-4B-v3-Omni es un checkpoint multimodal cuantizado de 4.205.751.296 parámetros derivado de Qwen/Qwen3.5-4B, publicado por Aitherium el 17 de diciembre de 2026. Combina un modelo base denso de 4B cuantizado con PTQ2_A32 (rotación Hadamard de bloque 128, ternario) junto con proyectores de visión y audio injertados (Whisper Base como encoder de audio y un proyector multimodal Q8_0), formando un paquete "omni" de 1,91 GiB que cubre texto, visión y audio de forma nativa.
 
-Su relevancia radica en la compresión agresiva: el modelo base ocupa 1,40 GiB con pesos ternarios y rotación Hadamard, lo que permite inferencia local sin depender de servicios de STT/TTS externos. El pipeline declarado es audio-text-to-text y el idioma soportado es únicamente inglés.
+El modelo está diseñado para inferencia en dispositivo (on-device), orientado a teléfonos y GPUs de consumo de 4-6 GB de VRAM. La propuesta de valor es ejecutar un modelo multimodal de 4B con comprensión de audio y visión sin depender de servicios en la nube ni de rondas externas de STT/TTS. Su relevancia radica en el empaquetado extremadamente compacto (1,85 GiB de pesos residentes en VRAM) y en una arquitectura de cuantización propia que exige un runtime específico.
 
-La contrapartida es que el formato PTQ2_A32 (tipo GGUF 145) y los ficheros `.audioproj.gguf` requieren el runtime propietario awzeal-core (awzeal-d); llama.cpp estándar no puede decodificarlos.
+La licencia es ORRL-1.0 (etiquetada como "other" en el Hub), con el modelo base Qwen/Qwen3.5-4B bajo Apache-2.0. El idioma declarado es únicamente inglés.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso multimodal (base Qwen3.5-4B) con proyector de visión y graft de audio Whisper Base |
-| Parametros totales | 4.205.751.296 (según metadatos del Hub) |
-| Parametros activos | No aplica (modelo denso) |
-| Longitud de contexto | 8.192 tokens (configuración de ejemplo en awzeal-d; no se indica máximo oficial) |
-| Tipos de cuantizacion | PTQ2_A32 ternario con rotación Hadamard-128 (base), Q8_0 (proyector de visión y encoder Whisper), LoRA en GGUF |
+| Arquitectura | Transformer denso multimodal (base Qwen3.5-4B) con cuantización PTQ2_A32 Hadamard-128 y proyectores de visión/audio injertados |
+| Parametros totales | 4.205.751.296 (metadatos del Hub); el paquete completo ocupa 2.040.740.192 bytes en disco |
+| Parametros activos | No aplica (modelo denso, no MoE) |
+| Longitud de contexto | 8.192 tokens (configurado en los benchmarks del autor) |
+| Tipos de cuantizacion | PTQ2_A32 (ternario, tipo GGUF 145), Q8_0 (proyectores y encoder de audio), LoRA en fp16/bf16 |
 | Idiomas soportados | Inglés (en) |
-| Licencia | orrl-1.0 (campo `license: other`, `license_name: orrl-1.0`); la model card menciona Apache-2.0 como licencia del modelo base Qwen/Qwen3.5-4B |
-| Formato de pesos | GGUF (múltiples ficheros: base, audioproj, LoRA, mmproj, whisper) |
+| Licencia | ORRL-1.0 (etiqueta "other"); modelo base Apache-2.0 |
+| Formato de pesos | GGUF (base, mmproj, audioproj, encoder de audio y LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de Qwen/Qwen3.5-4B, un transformer denso de 4B parámetros, y aplica una cuantización post-entrenamiento ternaria denominada PTQ2_A32 con rotación Hadamard de bloque 128. Según la model card, la base densa ocupa 1.502.550.848 bytes (1,40 GiB) con cero bytes de Per-Layer Embedding. Sobre esa base se añaden tres componentes: un proyector de audio que conecta un encoder Whisper Base (83.019.616 bytes, Q8_0) con el modelo de 4B (27.298.784 bytes), un LoRA conjunto de audio y visión con escala 1.0 (60.976.320 bytes) y un proyector de visión Q8_0 (366.894.624 bytes).
+El modelo parte de Qwen/Qwen3.5-4B, un transformer denso de 4B parámetros, y aplica una cuantización post-entrenamiento (PTQ) denominada PTQ2_A32 con rotación Hadamard de bloque 128 y pesos ternarios, que reduce el peso base a 1,40 GiB. Sobre ese base se injertan varios componentes: un proyector de audio WhisperBase (26,0 MiB), un encoder Whisper Base en Q8_0 (79,2 MiB), un proyector de visión Q8_0 (349,9 MiB) y un adaptador LoRA conjunto de audio y visión (58,2 MiB, escala 1,0). El paquete completo suma 1,91 GiB.
 
-No se detallan en la información disponible el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. Tampoco se documenta el procedimiento de entrenamiento del LoRA omni ni del proyector de audio. La innovación técnica destacable es la combinación de cuantización ternaria con rotación Hadamard para reducir el peso de la base a 1,40 GiB manteniendo, según las mediciones del autor, 84,38 tok/s de decodificación en una RTX 5070 Laptop de 12 GiB.
+No se dispone de datos sobre el número de tokens de entrenamiento, la composición del dataset ni si hubo etapas de RLHF o DPO. La innovación técnica destacable es la cuantización PTQ2_A32 con rotación Hadamard, que permite comprimir el base a pesos ternarios manteniendo un formato GGUF propio (tipo 145) no soportado por llama.cpp estándar, junto con el injerto nativo de audio (.audioproj.gguf) que evita rondas externas de transcripción. La inferencia requiere el runtime propietario awzeal-core (awzeal-d).
 
 ## Capacidades
 
 - Generación de texto y conversación multi-turno en inglés.
-- Comprensión de audio nativa mediante el encoder Whisper Base y el proyector de audio, sin ronda externa de STT.
-- Comprensión de imágenes mediante el proyector de visión Q8_0.
-- Entrada multimodal combinada: texto, `data:image/...;base64,...` e `input_audio` en peticiones compatibles con OpenAI `/v1/chat/completions`.
-- Soporte de tool calling y function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible en la información proporcionada.
-- Capacidades multilingües: limitadas a inglés según el campo `language`.
-- Modo de razonamiento o etiquetas think: no disponible en la información proporcionada.
-- Síntesis de voz (TTS): no disponible; el modelo cubre comprensión de audio, no generación.
+- Comprensión de audio nativa mediante el encoder Whisper Base injertado (entrada de audio tipo `input_audio`).
+- Comprensión de imágenes mediante el proyector de visión Q8_0 (entrada `data:image/...;base64,...`).
+- Razonamiento y matemáticas heredados del base Qwen3.5-4B (no se detallan capacidades específicas en la información disponible).
+- API compatible con OpenAI (`/v1/chat/completions`) para texto, visión y audio.
+- Ejecución local en dispositivo sin dependencias de nube.
+- No se documenta soporte explícito de tool calling, function calling ni agentes multi-paso en la información proporcionada.
+- Capacidades multilingües limitadas al inglés declarado.
 
 ## Casos de uso
 
-- Asistente de voz en dispositivo móvil: el bundle completo de 1,91 GiB cabe en GPU de móvil o portátil de 4-6 GB, permitiendo dictado y consultas por voz con comprensión de audio local y sin conexión a la nube.
-- Análisis de imágenes en el borde: con el proyector de visión Q8_0 (349,9 MiB) el modelo puede describir o responder preguntas sobre capturas y fotos en un portátil con GPU consumer, evitando enviar imágenes a servicios externos.
-- Transcripción y resumen de reuniones locales: el encoder Whisper Base integrado transcribe audio y el modelo de 4B resume o responde preguntas sobre el contenido en una sola pasada, sin pipeline STT separado.
-- Atención al cliente en inglés con entrada de voz: gracias al contexto de 8.192 tokens y a la entrada de audio nativa, puede gestionar conversaciones multi-turno donde el usuario habla y el modelo responde en texto.
-- Prototipado de aplicaciones omni en local: el servidor awzeal-d expone una API compatible con OpenAI en `127.0.0.1:10000`, lo que permite sustituir llamadas a la nube por inferencia local durante el desarrollo.
-- Evaluación de cuantización ternaria en investigación: el formato PTQ2_A32 con rotación Hadamard-128 y las mediciones publicadas (84,38 tok/s en RTX 5070 Laptop, TTFT de 180,7 ms) sirven como referencia para estudiar el impacto de la cuantización ternaria en modelos multimodales de 4B.
-- Despliegue en flotas de dispositivos: el autor propone agrupar móviles y PC en un endpoint local compartido (aitherium.com/pool), escenario aplicable a entornos con hardware heterogéneo y requisitos de privacidad.
+- Asistentes de voz en dispositivo: el modelo integra un encoder Whisper Base y un proyector de audio, por lo que puede recibir audio directamente y responder en texto sin un servicio STT externo, adecuado para aplicaciones móviles con presupuesto de VRAM de 4-6 GB.
+- Descripción y análisis de imágenes en el borde: el proyector de visión Q8_0 (349,9 MiB) permite clasificar, describir o responder preguntas sobre imágenes capturadas por la cámara de un teléfono, manteniendo los datos en el dispositivo.
+- Chat multimodal en portátiles con GPU de consumo: con 1,85 GiB de pesos residentes, cabe en GPUs de 4-6 GB y permite conversaciones que alternan texto, imagen y audio en una sola sesión.
+- Transcripción y resumen de notas de voz: el modelo puede recibir `input_audio` y generar resúmenes o respuestas textuales, útil en aplicaciones de productividad offline.
+- Prototipado de agentes multimodales locales: la API compatible con OpenAI facilita integrar el modelo en pipelines existentes que envían texto, imagen o audio a un endpoint local.
+- Evaluación de cuantización ternaria en investigación: el formato PTQ2_A32 con rotación Hadamard y el runtime awzeal-core sirven para estudiar el impacto de la cuantización ternaria en tareas multimodales.
+- Demostraciones de privacidad y coste cero: al ejecutarse íntegramente en silicio local (coste 0,00 USD según el autor), es adecuado para escenarios con requisitos de soberanía de datos.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Las únicas métricas publicadas son de rendimiento en inferencia, medidas por el autor en una NVIDIA GeForce RTX 5070 Laptop GPU de 12 GiB con awzeal-d, KV en fp16 y contexto de 8.192:
+El autor publica métricas de inferencia en hardware real (NVIDIA GeForce RTX 5070 Laptop GPU de 12 GiB, runtime awzeal-d, contexto 8.192, KV en fp16), no benchmarks de calidad de tareas:
 
 | Metrica | Valor medido |
 |---|---|
-| Decodificación batch=1 (greedy, temp=0.0) | 84,38 tok/s (pico 93,62 tok/s) |
+| Decodificación single-stream (batch=1, greedy, temp=0.0) | 84,38 tok/s (pico 93,62 tok/s) |
 | Time-To-First-Token (sin caché) | 180,7 ms |
-| Media en producción de 13 horas (212 peticiones, 392.429 tokens) | 47,01 tok/s decodificación; 469,97 tok/s prefill |
+| Media de producción en 13 horas (212 peticiones / 392.429 tokens) | 47,01 tok/s decodificación · 469,97 tok/s prefill |
 | VRAM de pesos base | 1,399 GiB |
-| VRAM del proyector de visión | 345,4 MiB |
-| VRAM del graft de audio (AudioProj + Whisper Base) | 116,3 MiB |
-| VRAM total residente omni | 1,85 GiB |
+| VRAM del proyector de visión (mmproj) | 345,4 MiB |
+| VRAM del injerto de audio (AudioProj + Whisper Base) | 116,3 MiB |
+| VRAM total de pesos Omni residentes | 1,85 GiB |
+| Coste de plataforma/API | 0,00 USD (autohospedado) |
+
+No se han publicado resultados de benchmarks de calidad (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: 1,85 GiB de pesos residentes para el bundle omni completo según medición del autor; el repositorio ocupa 2,0 GB en disco.
-- GPU recomendadas: el autor reporta mediciones en RTX 5070 Laptop (12 GiB); por tamaño, el bundle cabe en cualquier GPU con 3-4 GB libres de VRAM.
-- GPU consumer: sí, cabe en portátiles y móviles con 4-6 GB de VRAM según la model card; no se han publicado mediciones en RTX 4090, A100 o H100.
-- Opciones de despliegue: awzeal-d de Aitherium/awzeal-core, con API compatible con OpenAI. llama.cpp estándar no soporta el tipo GGUF 145 (PTQ2_A32) ni los ficheros `.audioproj.gguf`. No se mencionan vLLM, TGI, Ollama ni otros runtimes.
-- Latencia y throughput: TTFT de 180,7 ms sin caché y 84,38 tok/s de decodificación en RTX 5070 Laptop; 47,01 tok/s de decodificación y 469,97 tok/s de prefill como media en producción.
+- VRAM estimada para inferencia: 1,85 GiB de pesos residentes (1,399 GiB base + 345,4 MiB visión + 116,3 MiB audio) más overhead de KV cache para 8.192 tokens en fp16.
+- GPU recomendadas: NVIDIA GeForce RTX 5070 Laptop (12 GiB) como referencia medida; el autor indica que cabe en GPUs de teléfono o portátil de 4-6 GB.
+- Cabe en GPU de consumo: sí, en GPUs de 4-6 GB o superiores.
+- Opciones de despliegue: únicamente awzeal-core (awzeal-d, Rust) según el autor; llama.cpp estándar no decodifica PTQ2_A32 (tipo GGUF 145) ni .audioproj.gguf.
+- Latencia y throughput: TTFT de 180,7 ms sin caché y 84,38 tok/s de decodificación single-stream en RTX 5070 Laptop; 47,01 tok/s de decodificación y 469,97 tok/s de prefill en media de producción.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks del modelo que permitan una comparación de rendimiento con alternativas. La comparación se limita a características estructurales:
-
-| Modelo | Parametros | Contexto | Licencia | Runtime | Notas |
+| Modelo | Parametros | Contexto | Modalidades | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| AitherBits-4B-v3-Omni | 4,2B (base 1,40 GiB) | 8.192 (ejemplo) | orrl-1.0 (base Apache-2.0) | awzeal-d | Texto, visión y audio nativos; inglés |
-| Qwen/Qwen3.5-4B (base) | 4B | No disponible | Apache-2.0 | llama.cpp y otros estándar | Modelo base sin cuantización ternaria ni audio/visión |
-| AitherBits-4B-v2-PTQ1_0 | No disponible | No disponible | No disponible | CPU/WebGPU/WASM | Variante PTQ1_0 citada por el autor para CPU y WebGPU |
-| AitherZeal-35B-v2.1-PTQ1_0-MoTE | 35B (MoE) | 1M (según el autor) | No disponible | awzeal | Tier superior para código y contexto largo |
+| AitherBits-4B-v3-Omni | 4.205.751.296 (paquete 1,91 GiB) | 8.192 | Texto, visión, audio | ORRL-1.0 | GGUF + awzeal-core |
+| AitherBits-4B-v2-PTQ1_0 | 4B (cuantización PTQ1_0) | No disponible | Texto (CPU/WebGPU/WASM) | No disponible | GGUF |
+| AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE | 35B (MoE) | No disponible | Texto/agentes | No disponible | GGUF |
+| AitherCore-14B-Hadamard-PTQ2_A32 | 14B | No disponible | Texto | No disponible | GGUF |
+
+La comparativa se limita a modelos de la propia familia Aitherium, ya que no se dispone de datos de modelos externos comparables en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Idiomas: solo inglés; no hay soporte multilingüe declarado.
-- Dependencia de runtime: el formato PTQ2_A32 y los ficheros `.audioproj.gguf` solo se decodifican con awzeal-core; llama.cpp y otros motores estándar no son compatibles, lo que limita la portabilidad.
-- Licencia: el campo de licencia es `orrl-1.0` con `license: other`, mientras que la model card menciona Apache-2.0 como licencia del modelo base. Es necesario revisar el fichero LICENSE antes de cualquier uso comercial.
-- Riesgo de alucinación: no hay evaluaciones publicadas de calidad; el impacto de la cuantización ternaria PTQ2_A32 sobre la fidelidad de las respuestas no está medido.
-- Capacidades no verificadas: no se documentan tool calling, agentes, modo de razonamiento ni TTS; no deben asumirse en producción.
-- Métricas de rendimiento: proceden del propio autor y de una única configuración de hardware (RTX 5070 Laptop); no hay verificación independiente.
-- Contexto: la ventana de 8.192 tokens aparece solo en el ejemplo de lanzamiento; no se especifica el máximo oficial del modelo.
-- Madurez del ecosistema: el repositorio tiene 0 likes y 1.789 descargas en el momento de la consulta; la documentación de entrenamiento y evaluación es escasa.
+- Idioma: solo inglés declarado; no hay soporte multilingüe documentado.
+- Contexto limitado a 8.192 tokens, insuficiente para tareas de contexto largo.
+- Riesgo de alucinación no cuantificado: no se publican benchmarks de calidad ni evaluaciones de fidelidad.
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Licencia ORRL-1.0 (etiqueta "other"): las restricciones para uso comercial no están detalladas en la información disponible; el modelo base Qwen/Qwen3.5-4B es Apache-2.0, pero la licencia derivada puede imponer condiciones adicionales.
+- Dependencia de runtime propietario: requiere awzeal-core; llama.cpp estándar no soporta el formato PTQ2_A32 ni el injerto de audio, lo que limita la portabilidad.
+- La cuantización ternaria (PTQ2_A32) puede degradar la calidad respecto al base Qwen3.5-4B original; no se aportan métricas de calidad que lo cuantifiquen.
+- Las métricas de rendimiento proceden de un único hardware (RTX 5070 Laptop) y de un runtime concreto; la reproducibilidad en otras plataformas no está verificada.
+- No se documenta soporte de tool calling ni de agentes multi-paso, lo que limita su uso en pipelines de automatización complejos.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
+- Hugging Face: https://huggingface.co/Aitherium/AitherBits-4B-v3-Omni
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-4B
-- Motor de inferencia awzeal-core: https://github.com/Aitherium/awzeal-core
-- Familia de modelos Aitherium: https://huggingface.co/Aitherium
-- Variante PTQ1_0 para CPU/WebGPU: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
-- Variante 35B MoE: https://huggingface.co/Aitherium/AitherZeal-35B-v2.1-PTQ1_0-MoTE
-- Proyector de audio Whisper Small: https://huggingface.co/Aitherium/Aither-AudioProj-v3-WhisperSmall
+- Runtime awzeal-core: https://github.com/Aitherium/awzeal-core
+- Familia Aitherium en Hugging Face: https://huggingface.co/Aitherium
 - Pool de dispositivos: https://aitherium.com/pool
-- Aither Model Forge: https://app.aitherium.com/forge/models
+- Checkpoint PTQ1_0 alternativo: https://huggingface.co/Aitherium/AitherBits-4B-v2-PTQ1_0
+- Modelo MoE 35B: https://huggingface.co/Aitherium/AitherZeal-35B-Orchestrator-v2-PTQ1_0-MoTE
+- Modelo denso 14B: https://huggingface.co/Aitherium/AitherCore-14B-Hadamard-PTQ2_A32

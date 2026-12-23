@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Anshika712/t5-text-summarizer",
+  "slug": "anshika712-t5-text-summarizer",
+  "author": "Anshika712",
+  "url": "https://huggingface.co/Anshika712/t5-text-summarizer",
+  "created_at": "2026-12-23T13:18:51.000Z",
+  "updated_at": "2026-12-23T13:46:21.000Z",
+  "license": "llama3",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "t5",
+    "license:llama3",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 60506624,
+  "parameters_human": "60.5M",
+  "storage_bytes": 242041896,
+  "storage_human": "242 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

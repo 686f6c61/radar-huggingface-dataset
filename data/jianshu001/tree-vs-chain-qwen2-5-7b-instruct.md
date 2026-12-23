@@ -2,102 +2,106 @@
 
 ## Resumen
 
-`Jianshu001/tree-vs-chain-qwen2.5-7b-instruct` es un checkpoint de investigación derivado de `Qwen/Qwen2.5-7B-Instruct` mediante aprendizaje por refuerzo (REINFORCE con baseline RLOO) sobre problemas de matemáticas de nivel 3 a 5 de Hendrycks MATH. El modelo pertenece a un estudio que compara cómo se generan los rollouts de entrenamiento: en árbol (EPTree, TreeRL) o en cadena (rollouts independientes). Este repositorio publica únicamente checkpoints que muestran un patrón concreto: peor rendimiento que su referencia con decodificación greedy, pero no peor cuando se despliega con búsqueda en árbol (EPTree-30 con voto por mayoría).
+`Jianshu001/tree-vs-chain-qwen2.5-7b-instruct` es una coleccion de checkpoints de investigacion derivados de `Qwen/Qwen2.5-7B-Instruct` mediante entrenamiento con refuerzo (REINFORCE con linea base RLOO, implementado sobre TreeRL/OpenRLHF) para tareas de razonamiento matematico. El autor publica cinco carpetas de pesos que corresponden a tres pares experimentales disenados para estudiar una discrepancia concreta: checkpoints que rinden peor que su referencia bajo decodificacion greedy pero no peor bajo despliegue con busqueda en arbol (EPTree-30 con voto por mayoria).
 
-El checkpoint publicado corresponde a la semilla 42, rama chain, actualización 10, y se compara con el modelo base (actualización 0). Los pesos son los de Qwen2.5-7B-Instruct sin modificar en arquitectura; solo cambian el `tokenizer_config.json` (plantilla de chat con el system prompt de Qwen2.5-Math) y `generation_config.json` (tokens EOS 151645 y 151643). El interés es metodológico: ilustra una discrepancia entre evaluar con greedy y evaluar con búsqueda en árbol, relevante para investigaciones sobre RL para razonamiento matemático.
+El modelo no es un lanzamiento de proposito general, sino material reproducible de un articulo academico. Los pesos base de Qwen2.5-7B-Instruct no se modifican en estructura; solo cambian `tokenizer_config.json` (plantilla de chat con el system prompt de Qwen2.5-Math) y `generation_config.json` (tokens EOS 151645 y 151643). El entrenamiento se hizo sobre 1.600 problemas de Hendrycks MATH (niveles 3-5) con recompensa basada en correccion de la respuesta final.
 
-El proyecto no publica resultados de benchmarks generales ni evaluación multilingüe; toda la evidencia es específica de MATH500 y MATH-heldout500, con dos graders (stored y strict) y reglas de confirmación fijadas antes de observar resultados. No se realizó test de significancia y el autor no afirma un efecto sistemático.
+Es relevante porque documenta de forma pre-registrada un fenomeno metodologico: la evaluacion greedy puede no reflejar el rendimiento real de un modelo cuando se despliega con busqueda. Ninguno de los tres pares cumple el criterio de "convincente" fijado de antemano, lo que convierte el repositorio en un ejemplo de reporte negativo con protocolo de evaluacion reproducible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (Qwen2.5-7B-Instruct, pesos sin cambios) |
-| Parametros totales | 7B (heredados de Qwen2.5-7B-Instruct) |
+| Arquitectura | Transformer decoder-only (heredada de Qwen2.5-7B-Instruct) |
+| Parametros totales | 7B (aproximado, segun modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible en la información proporcionada (heredada de Qwen2.5-7B-Instruct) |
-| Tipos de cuantizacion | no disponible (repo en safetensors bf16; no se publican GGUF ni cuantizaciones) |
-| Idiomas soportados | no disponible en la información proporcionada |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (transformers) |
+| Longitud de contexto | no disponible en la informacion proporcionada (el modelo base Qwen2.5-7B-Instruct soporta hasta 128K tokens) |
+| Tipos de cuantizacion | no disponible (solo se publican pesos safetensors en bf16) |
+| Idiomas soportados | no disponible |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors |
+| Tamano del repositorio | 76,2 GB |
+| Modelo base | Qwen/Qwen2.5-7B-Instruct (revision a09a35458c702b33eeacc393d103063234e8bc28) |
+| Pipeline | reinforcement-learning |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `Qwen/Qwen2.5-7B-Instruct` (revisión `a09a35458c702b33eeacc393d103063234e8bc28`) y no modifica la arquitectura ni los pesos base en su estructura. El único cambio de plantilla es la sustitución del system prompt por defecto de Qwen por el de Qwen2.5-Math: "Please reason step by step, and put your final answer within \boxed{}". El tokenizer del repositorio incorpora esa plantilla, de modo que `apply_chat_template` con un solo turno de usuario inserta automáticamente el system prompt; así se construyeron todos los prompts de entrenamiento y evaluación.
+La arquitectura es la del modelo base Qwen2.5-7B-Instruct, un transformer decoder-only de aproximadamente 7.000 millones de parametros. No se introduce ninguna modificacion estructural: los cambios respecto al original se limitan a la plantilla de chat (que incorpora el system prompt de Qwen2.5-Math, "Please reason step by step, and put your final answer within \boxed{}.") y a la configuracion de generacion con los tokens EOS 151645 y 151643.
 
-El entrenamiento (`seed42/chain_step10`) usa TreeRL, un entrenador REINFORCE basado en OpenRLHF, en la rama chain: 16 trayectorias independientes por prompt con baseline RLOO, 16 prompts por actualización (256 trayectorias por actualización). Datos: 1.600 problemas de entrenamiento de Hendrycks MATH (niveles 3-5) casi deduplicados frente a MATH500; se entrenaron 10 actualizaciones, por lo que el modelo vio 160 prompts. Muestreo: temperatura 1,2, top-p 0,95, min-p 0,05 y tope de respuesta de 2.048 tokens. Recompensa basada en corrección de la respuesta; una trayectoria que alcanza el tope recibe crédito 0 (el valor por defecto de TreeRL es −1). Optimización: learning rate 1,5e-6 (warmup de 5 actualizaciones y luego constante), coeficiente KL 0, weight decay 0,1, DeepSpeed ZeRO-2 en bf16, semilla 42.
+El entrenamiento se realizo con TreeRL, un entrenador REINFORCE basado en OpenRLHF, en dos variantes: "chain" (16 trayectorias independientes por prompt con linea base RLOO, 16 prompts por actualizacion, 256 trayectorias por paso) y "tree" (generacion de rollouts mediante busqueda en arbol). Los datos son 1.600 problemas de Hendrycks MATH de niveles 3-5, casi deduplicados frente a MATH500. El muestreo usa temperatura 1,2, top-p 0,95, min-p 0,05 y limite de 2.048 tokens; la recompensa es correccion de la respuesta final por reglas, con credito 0 para trayectorias truncadas por el limite. La optimizacion usa LR 1,5e-6 (o 5e-6 en el par `lr5_seed42`), warmup de 5 pasos, coeficiente KL 0, weight decay 0,1, DeepSpeed ZeRO-2 en bf16.
 
-El modelo de partida previsto era Qwen2.5-Math-7B-Instruct, pero falló una puerta de muestreo fijada de antemano: ningún sampler con T ≥ 1,0 mantenía la proporción de muestras que alcanzan el tope de 2.048 tokens en el 5 % o menos (con T 1,2 y min-p 0,05 era del 13 %). Por eso se usó el fallback preregistrado.
+El protocolo de evaluacion compara decodificacion greedy (una respuesta por pregunta, tope de 2.048 tokens) con Tree30 (busqueda EPTree M6/N2/L1/T2 que produce 30 respuestas y aplica voto por mayoria sin ver la respuesta gold). Se usan dos correctores: "stored" (equivalencia del evaluador original) y "strict" (re-gradacion corregida con `math_verify`, sin credito para respuestas truncadas sin `\boxed{}` completo).
 
 ## Capacidades
 
-- Generación de texto y razonamiento matemático paso a paso con formato `\boxed{}` impuesto por el system prompt.
-- Resolución de problemas de matemáticas de nivel 3 a 5 de Hendrycks MATH, evaluada con MATH500 y MATH-heldout500.
-- Decodificación greedy y despliegue con búsqueda en árbol (EPTree-30 con voto por mayoría) bajo el protocolo del proyecto.
-- No se documentan capacidades de tool calling, function calling, agentes, visión, audio ni modo thinking en la información proporcionada.
-- Capacidades multilingües: no disponibles en la información proporcionada.
-- No se documenta soporte de razonamiento multi-paso fuera del dominio matemático evaluado.
+- Generacion de texto y razonamiento paso a paso en problemas de matematicas de nivel de competicion (Hendrycks MATH, niveles 3-5).
+- Resolucion de problemas matematicos con formato de respuesta forzado mediante `\boxed{}`.
+- Razonamiento multi-paso con cadenas de pensamiento largas (hasta 2.048 tokens por respuesta en el protocolo de evaluacion).
+- Compatible con despliegue mediante busqueda en arbol (EPTree) con voto por mayoria sobre 30 respuestas.
+- Soporte de `apply_chat_template` con insercion automatica del system prompt de Qwen2.5-Math.
+- Tool calling / function calling: no disponible en la informacion proporcionada.
+- Capacidades de agente: no disponible en la informacion proporcionada.
+- Capacidades multilingues: no disponible en la informacion proporcionada.
+- Vision, audio u otras modalidades: no disponible en la informacion proporcionada.
 
 ## Casos de uso
 
-- Investigación en RL para razonamiento matemático: el checkpoint sirve como instancia reproducible para estudiar la discrepancia entre evaluación greedy y evaluación con búsqueda en árbol, usando el protocolo con semilla de evaluación 20250906 y graders stored/strict.
-- Reproducción de experimentos TreeRL: con el código en `github.com/Jianshu-She/MCTS_icml` y el checkpoint `seed42/chain_step10` se puede replicar la comparación frente al base (actualización 0) en MATH500 y MATH-heldout500.
-- Estudio de métodos de búsqueda sobre LLM: el modelo es adecuado como política base para EPTree (M6/N2/L1/T2) con temperatura 1,2, top-p 0,95 y min-p 0,05, midiendo el efecto del voto por mayoría sobre 30 respuestas.
-- Análisis de robustez de graders: permite comparar el grader stored frente al strict (con `math_verify` y sin crédito para respuestas cortadas por el tope sin `\boxed{}` completo), útil para diseñar evaluaciones matemáticas más fiables.
-- Docencia y divulgación sobre evaluación de LLM: ilustra con números concretos por qué una métrica única de decodificación greedy puede ocultar diferencias que aparecen bajo búsqueda estructurada.
-- Línea base en experimentos de comparación tree vs chain: al ser un par publicado con regla de confirmación fijada antes de ver resultados, sirve como referencia metodológica para otros equipos que diseñen protocolos de selección de checkpoints.
-- No se recomienda su uso en atención al cliente, generación de código en producción ni tareas generales: no hay evidencia publicada de rendimiento fuera del dominio matemático evaluado.
+- Reproduccion de investigacion sobre evaluacion greedy frente a busqueda en arbol: el repositorio existe precisamente para que terceros re-evaluen los pares publicados con el protocolo pre-registrado (MATH500, MATH-heldout500 y MATH-heldout-ext con 1.704 problemas).
+- Estudio de metodos de RL para razonamiento matematico: los checkpoints de las variantes chain y tree permiten comparar directamente el efecto de generar rollouts independientes frente a rollouts en arbol sobre el mismo modelo base y los mismos datos.
+- Analisis de robustez de correctores automaticos: los dos correctores (stored y strict) permiten estudiar como el truncado a 2.048 tokens y la ausencia de `\boxed{}` afectan a las metricas de exactitud.
+- Referencia para diseno de protocolos de evaluacion: el criterio McNemar exacto unilateral con p < 0,05 y el requisito de replicacion en un conjunto held-out son un ejemplo aplicable a otros proyectos de RL para LLM.
+- Generacion de soluciones matematicas con voto por mayoria: en despliegue, el checkpoint `seed45/tree_step60` puede usarse con Tree30 para obtener respuestas agregadas sobre problemas de MATH.
+- Docencia y formacion en evaluacion de modelos: el repositorio ilustra un caso de reporte negativo donde ninguno de los tres pares alcanza el umbral de significacion fijado de antemano.
 
 ## Benchmarks y rendimiento
 
-Resultados publicados en la model card: respuestas correctas sobre 500 (greedy / Tree30).
+El autor publica resultados de los tres pares confirmados en el conjunto MATH-heldout-ext (1.704 problemas nuevos de test de MATH), con dos correctores (stored / strict). Las diferencias son candidato menos referencia.
 
-| Conjunto | Grader | Base (update 0) | Chain, update 10 | Diferencia |
+| Par (candidato vs referencia) | Run | Diferencia greedy en ext (p unilateral) | Diferencia Tree30 en ext | Veredicto |
 |---|---|---|---|---|
-| MATH500 | stored | 375 / 391 | 369 / 401 | −6 / +10 |
-| MATH500 | strict | 390 / 410 | 383 / 419 | −7 / +9 |
-| MATH-heldout500 | stored | 362 / 388 | 356 / 396 | −6 / +8 |
-| MATH-heldout500 | strict | 363 / 390 | 358 / 400 | −5 / +10 |
+| `seed42/chain_step10` vs base | chain, LR 1,5e-6, min-p 0,05 | +13 / +10 (0,91 / 0,86) | -4 / 0 | no convincente: la caida greedy no se replica |
+| `seed45/tree_step60` vs `seed45/chain_step60` | tree vs chain, LR 1,5e-6, min-p 0,05 | +3 / +5 (0,62 / 0,68) | +1 / +3 | no convincente: la caida greedy no se replica |
+| `lr5_seed42/tree_step70` vs `lr5_seed42/tree_step60` | tree, LR 5e-6, sin min-p | -16 / -23 (0,16 / 0,08) | +7 / +14 | no convincente: la caida se replica en direccion pero no alcanza p < 0,05 (p agrupado heldout500 + ext = 0,020 / 0,015) |
 
-Reglas fijadas antes de cualquier resultado: en el screen (MATH500, n = 500) un par pasa si cumple la condición con el grader stored o con el strict. Para pares dentro de una misma ejecución (misma rama y semilla, posterior frente a anterior; el anterior puede ser el base): diferencia greedy ≤ −5 y diferencia Tree30 ≥ +3. Para pares tree-vs-chain (misma semilla y actualización): diferencia greedy ≤ −6 y diferencia Tree30 ≥ −2. En confirmación (MATH-heldout500, n = 500, con ambos graders): diferencia greedy ≤ −3 y diferencia Tree30 ≥ −2.
-
-De 48 pares generados con semilla 42 (actualizaciones 10-60 de cada rama más el base: 42 within-run y 6 tree-vs-chain), 10 pasaron el screen de MATH500; solo este par pasó la confirmación, 9 fallaron y 38 fueron negativos en el screen. No se ejecutó test de significancia y no se afirma un efecto sistemático. No hay benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+Ninguno de los tres pares cumple la regla de "convincente" (diferencia greedy negativa con McNemar exacto unilateral p < 0,05 y diferencia Tree30 >= 0, bajo ambos correctores). No se han publicado resultados de MMLU, HumanEval, GSM8K ni otros benchmarks estandar en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en bf16: aproximadamente 15 GB para pesos (el repo ocupa 15,2 GB), más memoria para KV cache; el contexto máximo no está disponible en la información proporcionada, por lo que no se puede dar una cifra cerrada de VRAM total.
-- GPU recomendadas para bf16: A100 40 GB, H100, L40S o RTX 4090 24 GB (esta última con margen ajustado según longitud de contexto y tamaño de lote).
-- Cabe en GPU de consumo: sí, en RTX 4090 24 GB en bf16 con contexto moderado; en GPUs de 16 GB requeriría cuantización, que no se publica en este repositorio.
-- Opciones de despliegue: transformers (ejemplo oficial con `AutoModelForCausalLM` y `AutoTokenizer` usando el subfolder `seed42/chain_step10`); no se documentan recetas para vLLM, TGI, llama.cpp ni Ollama en la información proporcionada.
-- Latencia y throughput: no disponibles en la información proporcionada.
-- Nota de despliegue: el despliegue evaluado con Tree30 requiere generar 30 respuestas por pregunta mediante EPTree (M6/N2/L1/T2) con temperatura 1,2, top-p 0,95, min-p 0,05 y tope de 2.048 tokens, lo que multiplica el coste de inferencia frente a greedy.
+- VRAM estimada para inferencia: aproximadamente 14-16 GB en bf16/fp16 para 7B parametros; alrededor de 5-6 GB en cuantizacion de 4 bits (estimacion basada en el tamano del modelo base, no en datos del repositorio).
+- GPU recomendadas: A100 40/80 GB, H100, L40S o RTX 4090 para bf16; el modelo cabe en GPU de consumo con cuantizacion.
+- Cabe en GPU de consumo: si, en tarjetas con 16 GB o mas en bf16 (RTX 4080/4090, RTX 3090) y en tarjetas de 8 GB con cuantizacion de 4 bits.
+- Opciones de despliegue: transformers (libreria declarada en el repositorio), vLLM, TGI, llama.cpp u Ollama tras conversion a GGUF; el tag `endpoints_compatible` sugiere compatibilidad con inference endpoints de Hugging Face.
+- Latencia y throughput estimados: no disponible en la informacion proporcionada.
+- Nota: el repositorio ocupa 76,2 GB porque contiene cinco checkpoints completos en safetensors; para inferencia solo es necesario descargar la carpeta del checkpoint concreto.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento MATH500 (greedy / Tree30, grader strict) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Rendimiento en MATH | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Jianshu001/tree-vs-chain-qwen2.5-7b-instruct (`seed42/chain_step10`) | 7B | no disponible | 383 / 419 | apache-2.0 | Hugging Face |
-| Qwen/Qwen2.5-7B-Instruct con plantilla Qwen2.5-Math (referencia base, update 0) | 7B | no disponible | 390 / 410 | apache-2.0 | Hugging Face |
-| Jianshu001/tree-vs-chain-qwen2.5-math-1.5b | 1,5B | no disponible | no disponible | no disponible | Hugging Face |
+| `Jianshu001/tree-vs-chain-qwen2.5-7b-instruct` | 7B | no disponible (heredado del base) | Resultados solo en MATH-heldout-ext bajo protocolo propio | Apache 2.0 | Hugging Face, 0 descargas |
+| `Qwen/Qwen2.5-7B-Instruct` | 7B | hasta 128K tokens | Referencia base del proyecto | Apache 2.0 | Hugging Face |
+| `Qwen/Qwen2.5-Math-7B-Instruct` | 7B | no disponible | Modelo matematico planificado como base inicial, descartado por fallo en el filtro de muestreo | Apache 2.0 | Hugging Face |
+| `Jianshu001/tree-vs-chain-qwen2.5-math-1.5b` | 1,5B | no disponible | Version reducida del mismo proyecto | Apache 2.0 | Hugging Face |
 
-El par base y el checkpoint comparten pesos de partida y plantilla; la única diferencia es el entrenamiento RL de 10 actualizaciones en la rama chain. El modelo de 1,5B pertenece al mismo proyecto y su código está en el mismo repositorio de GitHub, pero no se publican sus cifras en la información disponible.
+La comparativa con otros modelos matematicos de 7B (DeepSeek-Math-7B, MetaMath-7B, etc.) no esta disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El checkpoint se seleccionó entre 48 pares por cumplir una regla de confirmación; no hay test de significancia ni afirmación de efecto sistemático. No debe interpretarse como evidencia de mejora general.
-- Empeora frente al base con decodificación greedy (−5 a −7 respuestas correctas sobre 500 en MATH500 y MATH-heldout500, ambos graders). Solo no empeora bajo despliegue con búsqueda en árbol (Tree30).
-- Entrenamiento muy corto: 10 actualizaciones y 160 prompts vistos; los datos son 1.600 problemas de MATH niveles 3-5, casi deduplicados frente a MATH500.
-- Evaluación limitada al dominio matemático (MATH500 y MATH-heldout500); no hay datos de MMLU, HumanEval, GSM8K ni de otros dominios.
-- Idiomas soportados no disponibles en la información proporcionada; la plantilla de chat impone el system prompt de Qwen2.5-Math en inglés, lo que condiciona el formato de respuesta.
-- Riesgo de alucinación y sesgos: no documentados en la información proporcionada; al ser un ajuste sobre Qwen2.5-7B-Instruct, hereda los del modelo base, que no se detallan aquí.
-- Restricciones de licencia: apache-2.0, lo que permite uso comercial según los términos de esa licencia; no se añaden restricciones específicas en la model card.
-- El tope de 2.048 tokens durante entrenamiento y evaluación implica que respuestas largas quedan truncadas; en el grader strict, una respuesta greedy cortada sin `\boxed{}` completo no recibe crédito.
-- El modelo de partida previsto (Qwen2.5-Math-7B-Instruct) se descartó por fallar una puerta de muestreo preregistrada; esto condiciona la comparabilidad con otros trabajos que partan de Qwen2.5-Math.
-- El repositorio no publica cuantizaciones (GGUF, AWQ, GPTQ), por lo que el despliegue en hardware limitado exige generarlas por cuenta propia.
+- Los checkpoints son material de investigacion, no modelos afinados para produccion: no se han publicado evaluaciones en benchmarks estandar ni en tareas fuera de MATH.
+- Ninguno de los tres pares alcanza el criterio de "convincente" fijado de antemano, por lo que las conclusiones del estudio son negativas o no concluyentes.
+- El modelo esta especializado en matematicas con el system prompt de Qwen2.5-Math; fuera de ese dominio su comportamiento no esta documentado y puede degradarse respecto al modelo base.
+- El limite de 2.048 tokens por respuesta trunca cadenas de razonamiento largas; bajo el corrector strict, las respuestas sin `\boxed{}` completo reciben credito cero.
+- El entrenamiento uso solo 160 prompts (10 actualizaciones con 16 prompts por paso) en el par `seed42/chain_step10`, lo que limita la generalizacion de los resultados.
+- Riesgo de alucinacion: no evaluado en la informacion proporcionada; el modelo base Qwen2.5-7B-Instruct es susceptible a alucinacion en tareas abiertas.
+- Sesgos conocidos: no documentados en la informacion proporcionada.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen2.5-7B-Instruct impone sus propios terminos que conviene revisar antes de redistribuir.
+- El repositorio tiene 0 descargas y 0 likes, y el autor no ha publicado una model card con guia de uso en produccion.
+- La fecha de creacion indicada (2026-12-14) es posterior a la fecha actual; conviene verificar la integridad y procedencia de los pesos antes de usarlos.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-7b-instruct
-- Modelo de 1,5B del mismo proyecto: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
-- Código del proyecto: https://github.com/Jianshu-She/MCTS_icml
+- Version 1.5B del mismo proyecto: https://huggingface.co/Jianshu001/tree-vs-chain-qwen2.5-math-1.5b
+- Codigo del proyecto (MCTS_icml): https://github.com/Jianshu-She/MCTS_icml
 - Modelo base: https://huggingface.co/Qwen/Qwen2.5-7B-Instruct
+- Modelo planificado como base inicial: https://huggingface.co/Qwen/Qwen2.5-Math-7B-Instruct

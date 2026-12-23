@@ -2,101 +2,101 @@
 
 ## Resumen
 
-Gotoshigoto job parser es un adaptador LoRA de extraccion de informacion desarrollado por el usuario dlcaio sobre el modelo base Qwen3-4B-Instruct-2507 en su version cuantizada a 4 bits de MLX. Su proposito es leer descripciones de empleo en ingles y japones y proponer afirmaciones verificables sobre requisitos laborales (visa, residencia, idioma, salario, experiencia), conservando siempre la linea exacta del texto fuente que respalda cada sugerencia. No es un modelo de generacion de texto al uso: el checkpoint incluye cabeceras personalizadas de clasificacion que un pipeline estandar de PEFT o text-generation no puede interpretar.
+Gotoshigoto job parser es un adaptador LoRA de extracción de información sobre el modelo base Qwen3-4B-Instruct-2507 (en su variante cuantizada a 4 bits de mlx-community), desarrollado por el usuario dlcaio. Su propósito es leer descripciones de empleo en inglés y japonés publicadas por empresas y proponer afirmaciones estructuradas (restricciones de residencia, patrocinio de visado, requisitos de idioma, salario, experiencia, modalidad de trabajo) que una persona debe revisar, manteniendo siempre la línea exacta del texto fuente como evidencia.
 
-El modelo resuelve un problema muy concreto de extraccion estructurada con trazabilidad: en lugar de responder libremente, emite sugerencias con numero de linea, cita literal, campo, valor y metodo, dejando los campos sin evidencia suficiente como nulos. Esta disenado para revision humana de textos de empleador, no para decisiones automaticas sobre candidatos.
+El modelo no es un generador de texto al uso: combina un checkpoint de 13.851.178 parámetros entrenados (matrices LoRA de rango 32 en las capas 24-35 de Qwen3-4B más una proyección compartida y nueve cabezas clasificadoras) con un decodificador basado en reglas que verifica contradicciones y evidencia explícita. Está diseñado para ejecutarse en CPU con NumPy, sin GPU, y con inferencia completamente offline tras la descarga inicial.
 
-Su relevancia practica radica en que puede ejecutarse en CPU con NumPy (con una variante opcional en C con OpenMP), sin GPU, y con un checkpoint de apenas 55,4 MB que contiene 13,85 millones de parametros entrenados. La licencia Apache 2.0 facilita su reutilizacion, aunque el alcance es deliberadamente limitado y experimental.
+Su relevancia radica en el enfoque: en lugar de confiar en un LLM generativo para extraer requisitos legales de ofertas de empleo (con el riesgo de alucinación que ello implica), utiliza un clasificador por línea con citas verificables y un decodificador determinista, orientado explícitamente a la revisión humana y no a la toma de decisiones automáticas sobre candidatos.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | LoRA sobre Qwen3-4B-Instruct-2507 (transformer decoder-only) con cabeceras de clasificacion personalizadas |
-| Parametros totales | 13.851.178 parametros entrenados en 118 tensores (adaptador); el backbone Qwen3-4B se descarga aparte |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible de forma explicita; el worker limita a 6.144 tokens por lote y 300 lineas por oferta |
-| Tipos de cuantizacion | backbone en 4 bits (snapshot MLX); inferencia en CPU con aritmetica FP32 y redondeo BF16 en pasos intermedios |
-| Idiomas soportados | en, ja |
-| Licencia | apache-2.0 |
-| Formato de pesos | safetensors (checkpoint de 55.416.952 bytes) |
+| Arquitectura | LoRA (rango 32) sobre Qwen3-4B-Instruct-2507, más proyección compartida y 9 cabezas clasificadoras; decodificador basado en reglas |
+| Parámetros totales | 13.851.178 parámetros entrenados en 118 tensores (checkpoint de 55.416.952 bytes) |
+| Parámetros activos | No aplica (no es MoE) |
+| Longitud de contexto | 6.144 tokens por lote (límite del worker); 300 líneas por oferta, 1.000 caracteres por línea, 80 ofertas por petición |
+| Tipos de cuantización | Backbone base en 4 bits (MLX); inferencia en CPU con aritmética FP32 y redondeo BF16 en pasos intermedios |
+| Idiomas soportados | Inglés (en) y japonés (ja) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | safetensors (lector propio incluido; no compatible con pipelines estándar de text-generation ni PEFT) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador aplica matrices LoRA de rango 32 a las proyecciones query, value, salida de atencion y down del MLP de las capas 24 a 35 del backbone Qwen3-4B-Instruct-2507. Sobre esa base se anaden una proyeccion compartida y nueve cabeceras de clasificacion, una por campo de extraccion (ingles, arreglos de trabajo, solicitudes desde el extranjero, patrocinio de visado, habilidades, anos de experiencia, rangos salariales en yenes y otras cualificaciones). El clasificador combina el estado final de nueva linea de cada linea con su estado oculto medio; la atencion es causal, por lo que una excepcion posterior en el texto puede pasarse por alto. Un decodificador posterior comprueba contradicciones y evidencia explicita, y ciertas afirmaciones directas pueden generar sugerencia aunque el clasificador se abstenga.
+El adaptador aplica matrices LoRA de rango 32 sobre las proyecciones query, value, attention output y MLP down de las capas 24 a 35 del backbone Qwen3-4B-Instruct-2507. Sobre la representación resultante se añade una proyección compartida y nueve cabezas de clasificación que cubren: inglés, japonés, modalidad de trabajo, solicitudes desde el extranjero, patrocinio de visado, habilidades, años de experiencia, rangos salariales en yenes y otras cualificaciones. El clasificador combina el estado de salto de línea final de cada línea con su estado oculto medio; la atención es causal, por lo que una excepción posterior en el texto puede no ser capturada.
 
-El entrenamiento se realizo en una RTX 5090 con tres pasadas sobre 2.000 ofertas de 263 empleadores. Cada campo recibio el mismo peso en el objetivo principal, y la mitad de ese peso se asigno a ejemplos desconocidos, incluidos casos con menciones enganosas. El ejercicio de elegibilidad conto con 68 citas de entrenamiento distintas, 88 extractos adicionales revisados por maquina y 112 casos redactados. Se usaron 60 ofertas de validacion para elegir umbrales y checkpoint, y la evaluacion final cubrio 200 ofertas adicionales de 64 empleadores, separando identidades de empleador y portales entre particiones. No se distribuyen descripciones de empleador ni ficheros de anotacion.
+El entrenamiento se realizó en una RTX 5090 con tres pasadas sobre 2.000 ofertas de 263 empleadores. Cada campo recibió el mismo peso en el objetivo principal, y la mitad del peso se asignó a ejemplos desconocidos, incluidos casos con menciones engañosas. El ejercicio de elegibilidad separado incluyó 68 citas de entrenamiento distintas, 88 extractos adicionales revisados por máquina y 112 casos redactados manualmente. Se usaron 60 ofertas de validación para elegir umbrales y checkpoint, y la evaluación final cubrió 200 ofertas adicionales de 64 empleadores, con identidades de empleador y portales separados entre particiones. No se distribuyen descripciones de empleadores ni archivos de anotación. El decodificador posterior aplica comprobaciones de contradicción y evidencia explícita, y ciertas afirmaciones directas pueden generar una sugerencia cuando el clasificador se abstiene.
 
 ## Capacidades
 
-- Extraccion de afirmaciones estructuradas sobre requisitos laborales a partir de texto libre en ingles y japones.
-- Trazabilidad obligatoria: cada sugerencia incluye numero de linea (base 1), cita literal exacta, campo, valor y metodo.
-- Deteccion de restricciones de residencia, permisos de trabajo, patrocinio de visado, solicitudes desde el extranjero, nivel de japones (codigos tipo N2), nivel de ingles, habilidades, anos de experiencia, rangos salariales en yenes y otras cualificaciones.
-- Distincion entre ausencia de evidencia y afirmacion negativa: un campo desconocido indica solo que no hubo soporte suficiente.
-- Reglas directas de texto con puntuacion nula, complementarias al clasificador.
-- Decodificador con comprobacion de contradicciones y evidencia explicita.
-- Ejecucion offline en CPU tras la descarga inicial de pesos y backbone.
-- No soporta generacion de texto libre, tool calling, agentes ni razonamiento multi-paso; su salida es una estructura JSON con sugerencias.
+- Extracción de información estructurada por línea de descripciones de empleo en inglés y japonés, con número de línea, cita exacta, campo, valor y método.
+- Clasificación de nueve campos: inglés, japonés (con códigos de nivel como `n2`), modalidad de trabajo, solicitudes desde el extranjero, patrocinio de visado, habilidades, años de experiencia, rangos salariales en yenes y otras cualificaciones.
+- Detección de contradicciones y verificación de evidencia explícita mediante decodificador de reglas.
+- Salida con puntuación de clasificador no calibrada (las reglas directas devuelven puntuación nula); los campos públicos permanecen nulos y `publishable` es siempre falso.
+- Ejecución en CPU con NumPy, con opción de aceleración mediante GCC y OpenMP en Linux.
+- No soporta tool calling, agentes, visión, audio ni modo de razonamiento extendido. No es un modelo de generación de texto general.
 
 ## Casos de uso
 
-- Revision de ofertas de empleo en portales japoneses: el modelo procesa lotes de hasta 80 ofertas (300 lineas y 1.000 caracteres por linea) y devuelve sugerencias con cita literal para que un revisor humano confirme requisitos de visado, residencia o idioma antes de publicar la ficha.
-- Auditoria de cumplimiento en textos de empleador: permite localizar afirmaciones sobre patrocinio de visado o permisos de trabajo y contrastarlas con la linea exacta del original, reduciendo el riesgo de interpretaciones erroneas en revisiones legales internas.
-- Enriquecimiento de bases de datos de empleo: las sugerencias estructuradas (campo, valor, linea) pueden alimentar un pipeline de indexacion o etiquetado que marque ofertas que requieren revision manual por ambiguedad.
-- Control de calidad de anuncios publicados: el decodificador detecta contradicciones entre lineas (por ejemplo, una excepcion posterior que invalida un requisito previo) y las expone al revisor.
-- Filtrado previo en busquedas de empleo: la aplicacion Gotoshigoto puede usar las sugerencias para clasificar ofertas por elegibilidad potencial, siempre con revision humana antes de cualquier decision.
-- Analisis de mercado laboral: agregando los campos extraidos sobre grandes conjuntos de ofertas se pueden estimar proporciones de ofertas con patrocinio de visado, requisitos de japones o rangos salariales, con la precaucion de que las etiquetas son incompletas.
-- Prototipado en entornos sin GPU: al ejecutarse en CPU con NumPy o con el descompresor C/OpenMP, es viable en portatiles o servidores modestos para pruebas de extraccion sobre corpus pequenos.
+- Revisión asistida de ofertas de empleo en portales japoneses: el modelo procesa descripciones de hasta 300 líneas y propone restricciones de residencia, visado o idioma con la cita exacta, para que un revisor humano valide cada afirmación antes de publicarla o etiquetarla.
+- Auditoría de cumplimiento de anuncios: permite detectar menciones a requisitos de residencia o permisos de trabajo en inglés y japonés, con evidencia trazable, en flujos internos de revisión legal o de RRHH.
+- Enriquecimiento de bases de datos de ofertas: integrado en un pipeline que recibe un JSON con un array `jobs` y devuelve sugerencias por campo, útil para etiquetar ofertas con modalidad, salario o nivel de idioma antes de indexarlas.
+- Filtrado previo en buscadores de empleo: el parser puede marcar ofertas que mencionan patrocinio de visado o solicitudes desde el extranjero, siempre como propuesta a revisar, para priorizar la revisión manual.
+- Investigación sobre extracción de información en textos legales o de RRHH: el checkpoint y el decodificador documentado sirven como referencia reproducible en CPU, con evaluación publicada sobre 200 ofertas de 64 empleadores.
+- Despliegue en entornos sin GPU: al ejecutarse en CPU con NumPy y requerir unos 2,4 GB de ficheros de modelo, es viable en servidores modestos o máquinas de desarrollo con varios GB de RAM.
+- Análisis de tendencias salariales o de requisitos de idioma: las sugerencias de rango salarial en yenes y códigos de nivel de japonés permiten agregar estadísticas sobre corpus de ofertas, con la cautela de que las etiquetas son propuestas no calibradas.
 
 ## Benchmarks y rendimiento
 
-Resultados en GPU sobre cinco politicas (patrocinio, solicitudes desde el extranjero, japones, ingles y arreglos de trabajo), agrupando coincidencias distintas de oferta, campo y valor. El silencio no genera verdaderos positivos.
+Resultados publicados en la model card sobre 200 ofertas de 64 empleadores, agrupando coincidencias distintas de oferta, campo y valor para cinco políticas (patrocinio, solicitudes desde el extranjero, japonés, inglés y modalidad de trabajo). El silencio no otorga verdaderos positivos.
 
-| Metodo | Correctos | Extra | Perdidos | Precision | Recall | F1 |
+| Método | Correctos | Extra | Perdidos | Precisión | Recall | F1 |
 |---|---:|---:|---:|---:|---:|---:|
-| Clasificador solo | 149 | 40 | 193 | 78,8% | 43,6% | 56,1% |
-| Primeras comprobaciones de evidencia | 142 | 7 | 200 | 95,3% | 41,5% | 57,8% |
-| Comprobaciones revisadas, exploratorio | 136 | 0 | 206 | 100% | 39,8% | 56,9% |
+| Clasificador solo | 149 | 40 | 193 | 78,8 % | 43,6 % | 56,1 % |
+| Primeras comprobaciones de evidencia | 142 | 7 | 200 | 95,3 % | 41,5 % | 57,8 % |
+| Comprobaciones revisadas, exploratorio | 136 | 0 | 206 | 100 % | 39,8 % | 56,9 % |
 
-El parser revisado hizo coincidir 134 de esos 136 valores de politica con la linea de referencia exacta. En los nueve campos obtuvo 64,4% de F1 con 73 predicciones extra, y recupero solo 11 de 63 arreglos de trabajo. Las etiquetas fueron revisadas por maquina y la fila final es una comprobacion de regresion tras cambios en el decodificador; cero valores extra en estos ejemplos no implica precision perfecta en ofertas nuevas.
+El parser revisado emparejó 134 de esos 136 valores de política con la línea de referencia exacta. En los nueve campos obtuvo un F1 del 64,4 % con 73 predicciones extra, y recuperó solo 11 de 63 modalidades de trabajo. Las etiquetas fueron revisadas por máquina. La fila final es una comprobación de regresión, ya que el experimento anterior y la revisión de discrepancias informaron los cambios del decodificador; cero valores extra en estos ejemplos no implica precisión perfecta en ofertas nuevas.
 
 ## Requisitos de hardware
 
-- Inferencia en CPU: Python 3.12 y Node.js 22 en maquina little-endian, varios GB de RAM y aproximadamente 2,4 GB para los ficheros del modelo (checkpoint mas backbone de 4 bits y tokenizador).
-- GPU: no es necesaria para inferencia; el entrenamiento se realizo en una RTX 5090.
-- Opcion de aceleracion: descompresor en C con GCC y OpenMP (`unpack.c` compilado como `unpack.so`) para matrices mas rapido que la implementacion NumPy por defecto, que puede ser lenta.
-- Despliegue: descarga con `huggingface-hub==1.16.1`, lector propio incluido en el repo y ejecucion con `python cpu.py < example.json`; no es compatible con vLLM, llama.cpp, Ollama ni TGI porque las cabeceras personalizadas no las interpreta un pipeline estandar.
-- Latencia y throughput: no disponibles; el autor advierte que la implementacion NumPy puede ser lenta y recomienda el descompresor C con `OPENBLAS_NUM_THREADS=4` y `OMP_NUM_THREADS=4`.
+- VRAM: no requiere GPU; la inferencia se ejecuta en CPU. El checkpoint ocupa 55.416.952 bytes y el modelo base cuantizado a 4 bits debe descargarse aparte (unos 2,4 GB de ficheros de modelo en total).
+- RAM: varios GB disponibles, según la model card.
+- GPU recomendadas: no aplica para inferencia; el entrenamiento se realizó en una RTX 5090.
+- Cabe en GPU de consumo: el modelo está pensado para CPU; el backbone base es una variante MLX de 4 bits, orientada a Apple Silicon, aunque el lector incluido ejecuta en CPU con NumPy.
+- Despliegue: script `cpu.py` incluido, con lector propio; no compatible con vLLM, llama.cpp, Ollama, TGI ni pipelines estándar de text-generation o PEFT. Aceleración opcional con `gcc -O3 -ffp-contract=off -fPIC -shared -fopenmp -o unpack.so unpack.c` en Linux.
+- Latencia y throughput: no disponibles; la model card indica que la implementación NumPy por defecto puede ser lenta y que la versión con OpenMP es más rápida.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Gotoshigoto job parser (este) | 13,85 M entrenados (LoRA sobre Qwen3-4B) | no disponible (limite de 6.144 tokens por lote) | Extraccion de requisitos laborales con cita | Apache 2.0 | Hugging Face, ejecucion en CPU |
-| Qwen3-4B-Instruct-2507 | 4.000 M | no disponible en esta ficha | LLM generalista de instrucciones | Apache 2.0 | Hugging Face |
-| Modelos de extraccion NER genericos | no disponible | no disponible | Etiquetado de entidades | variable | variable |
+No se han publicado comparativas con modelos alternativos en la información disponible. El modelo es un adaptador especializado de extracción de información sobre Qwen3-4B-Instruct-2507, por lo que no es directamente comparable con LLMs generativos de propósito general. Como referencia del backbone:
 
-La comparativa con alternativas especificas de extraccion de ofertas de empleo no esta disponible en la informacion proporcionada.
+| Modelo | Parámetros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| dlcaio/gotoshigoto-job-parser | 13,85 M entrenados (LoRA + cabezas sobre Qwen3-4B) | 6.144 tokens por lote | Apache 2.0 | Hugging Face |
+| Qwen/Qwen3-4B-Instruct-2507 | 4B | No disponible en la información proporcionada | Apache 2.0 | Hugging Face |
+| mlx-community/Qwen3-4B-Instruct-2507-4bit | 4B cuantizado a 4 bits | No disponible en la información proporcionada | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Uso previsto exclusivamente para revision de texto de empleador; debe mantenerse alejado de curriculos, decisiones individuales sobre candidatos, rechazo automatico y asesoramiento migratorio.
-- Las predicciones son incompletas y una cita real puede interpretarse mal; el propio autor indica que se necesita revision humana independiente y nuevos empleadores antes de decidir un despliegue.
-- La atencion causal puede hacer que se pierda una excepcion posterior en el texto.
-- El score del clasificador no esta calibrado; las reglas directas tienen score nulo.
-- Los campos publicos permanecen nulos y `publishable` es siempre falso; un valor `none` en idioma exige renuncia explicita.
-- Las decisiones cercanas a un umbral pueden variar entre hardware por el redondeo BF16 en pasos intermedios.
-- El recall es bajo (43,6% en el clasificador solo, 39,8% en la version revisada) y la recuperacion de arreglos de trabajo es especialmente debil (11 de 63).
-- Requiere el lector incluido; un pipeline estandar de text-generation o PEFT no puede interpretar las cabeceras personalizadas.
-- No se distribuyen descripciones de empleador ni anotaciones, lo que limita la reproducibilidad externa.
-- Licencia Apache 2.0 permite uso comercial, pero las advertencias del autor sobre el alcance recomendado deben respetarse.
+- Uso restringido: solo para revisión de texto de empleadores. Debe mantenerse alejado de currículums, decisiones individuales sobre candidatos, rechazo automático y asesoramiento migratorio.
+- Las predicciones son incompletas y una cita real puede interpretarse erróneamente; `publishable` es siempre falso y los campos públicos permanecen nulos.
+- La puntuación del clasificador no está calibrada; las reglas directas devuelven puntuación nula.
+- La atención es causal: una excepción posterior en el texto puede no detectarse.
+- Límites estrictos de entrada: 300 líneas por oferta, 1.000 caracteres por línea, 80 ofertas y 6.144 tokens por lote; el worker rechaza lotes demasiado largos.
+- El recall es bajo (39,8 %–43,6 % en las políticas evaluadas) y la recuperación de modalidades de trabajo es especialmente débil (11 de 63).
+- Las etiquetas de evaluación fueron revisadas por máquina; se necesita revisión humana independiente y empleadores nuevos antes de una decisión de publicación.
+- Decisiones cercanas a un umbral pueden variar entre hardware debido al redondeo BF16 en pasos intermedios.
+- No es compatible con pipelines estándar de text-generation ni PEFT; requiere el lector incluido.
+- Solo soporta inglés y japonés; un valor de idioma `none` requiere una exención explícita.
+- No se distribuyen descripciones de empleadores ni archivos de anotación, lo que limita la reproducibilidad completa del entrenamiento.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/dlcaio/gotoshigoto-job-parser
-- Aplicacion Gotoshigoto: https://gotoshigoto.vercel.app/
-- Modelo base en MLX: https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit/tree/50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b
-- Qwen3-4B-Instruct-2507: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
-- Ejemplos locales: example.json (incluido en el repositorio del modelo)
-- Checkpoint: model.safetensors (incluido en el repositorio del modelo)
-- Configuracion: config.json (incluido en el repositorio del modelo)
+- Aplicación Gotoshigoto: https://gotoshigoto.vercel.app/
+- Modelo base MLX (snapshot fijado): https://huggingface.co/mlx-community/Qwen3-4B-Instruct-2507-4bit/tree/50d427756c6b1b2fe0c0a10f67fbda1fc8e82c1b
+- Modelo Qwen3 original: https://huggingface.co/Qwen/Qwen3-4B-Instruct-2507
+- Ejemplos locales: `example.json` (incluido en el repositorio del modelo)
+- Checkpoint: `model.safetensors` (incluido en el repositorio del modelo)
+- Configuración: `config.json` (incluido en el repositorio del modelo)

@@ -25,11 +25,10 @@
     "arxiv:2402.13350",
     "license:apache-2.0",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 2,
-  "downloads_30d": 3177,
+  "downloads_30d": 3275,
   "trending_score": 0,
   "parameters": 81967699,
   "parameters_human": "82.0M",

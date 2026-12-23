@@ -2,56 +2,53 @@
 
 ## Resumen
 
-Substrate-Pi5 es una ficha de reproducibilidad y runtime para Raspberry Pi 5 (16 GB) del modelo Inkling 2 Mini, desarrollado por Thinking Machines y publicado en Hugging Face. El repositorio de HarleyCooper no contiene pesos, adaptadores ni endpoints de inferencia: aporta código fuente, parches de integración con llama.cpp, ensamblador ARM64 y resultados medidos de la ejecución del modelo en CPU ARM sin CUDA.
+Substrate-Pi5 es un repositorio de reproducibilidad publicado por HarleyCooper que documenta la ejecución de Inkling 2 Mini (modelo de Thinking Machines, arquitectura mixture-of-experts con soporte de tool calling) sobre una Raspberry Pi 5 de 16 GB con CPU ARM de 64 bits, sin GPU ni CUDA. No contiene pesos: el checkpoint original (GGUF de 10.318.961.728 bytes en cuantización IQ2_XXS) se descarga del publicador, y este repositorio aporta el runtime (fork de llm.asm), las notas de instalación, las figuras y los resultados medidos.
 
-El modelo subyacente, Inkling 2 Mini, es un transformer de arquitectura mixture-of-experts (MoE) con capacidades de tool calling, orientado a ejecución en CPU. El GGUF cuantizado empleado (de bartowski) ocupa 10.318.961.728 bytes y se ejecuta mediante memory mapping y page cache de Linux sobre un SSD NVMe de 1 TB conectado al Pi.
+El interés actual reside en dos frentes. Por un lado, demuestra inferencia MoE real en hardware de bajo consumo mediante memory mapping del GGUF y page cache de Linux sobre un SSD NVMe de 1 TB. Por otro, incluye un estudio independiente sobre enrutamiento recurrente de expertos en una NVIDIA L4 (312 prompts controlados, con el experto 124 de la capa 17 seleccionado en 16.866 de 16.866 posiciones en las dos primeras pasadas y solo 21 en la tercera), orientado a reducir residencia de expertos en memoria.
 
-La relevancia de esta ficha reside en demostrar inferencia real de un MoE con tool calling sobre hardware ARM de bajo coste: el Pi selecciona la herramienta, un portátil ejecuta la llamada externa (GitHub) y el Pi consume el resultado para responder. Los tiempos medidos (294 segundos para una consulta con dos turnos y 454 posiciones evaluadas) documentan las limitaciones prácticas del enfoque.
+La relevancia práctica es experimental: los tiempos medidos (74,36 s hasta selección de herramienta y 217,48 s hasta la respuesta final en una consulta real a GitHub) muestran que el sistema es viable como prueba de concepto, no como servicio interactivo.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer mixture-of-experts (MoE) con 24 capas físicas y 12 capas centrales compartidas en tres pasadas (48 visitas) |
+| Arquitectura | Transformer mixture-of-experts (modelo base Inkling 2 Mini); runtime Substrate sobre ggml |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible (se seleccionan 8 expertos por visita, 48 × 8 = 384 selecciones por posición evaluada) |
+| Parametros activos | no disponible |
 | Longitud de contexto | 65.536 tokens (capacidad reportada por el servidor; solo se probaron interacciones cortas) |
-| Tipos de cuantizacion | GGUF cuantizado (10,32 GB); nivel de cuantización específico no disponible |
-| Idiomas soportados | inglés (en) |
+| Tipos de cuantizacion | IQ2_XXS (GGUF de 10.318.961.728 bytes) |
+| Idiomas soportados | ingles (en) |
 | Licencia | MIT |
-| Formato de pesos | GGUF (no incluidos en el repositorio; descarga desde el publicador o bartowski) |
+| Formato de pesos | GGUF (no incluido en el repositorio; se descarga del publicador) |
 
 ## Arquitectura y entrenamiento
 
-Inkling 2 Mini es un modelo transformer con arquitectura mixture-of-experts. La ficha de Substrate describe 24 capas físicas que generan 48 visitas: las 12 capas centrales comparten pesos a lo largo de tres pasadas, y cada visita mantiene su propia ranura de historial. Por cada posición evaluada se realizan 48 × 8 = 384 selecciones de expertos, sobre un total de 24 × 128 = 3.072 conjuntos físicos de expertos.
+El modelo subyacente, Inkling 2 Mini, es un mixture-of-experts. El repositorio no documenta su entrenamiento (tokens, composición del dataset, RLHF/DPO): esa información corresponde a la model card del publicador y no está disponible aquí. Lo que sí se detalla es el mecanismo de ejecución: el runtime Substrate (fork de llm.asm) mapea el GGUF en memoria, omite el prefetch completo del fichero y deja que Linux cargue páginas bajo demanda desde el SSD; las operaciones matriciales las realiza la CPU ARM mediante ggml, con dos workers ARM y una única ranura de inferencia.
 
-El runtime Substrate es un fork de llm.asm e incluye ensamblador ARM64 que construye el calendario de visitas y realiza fusiones de pares de bytes elegibles, un parche de integración con un árbol fijado de llama.cpp, un observador de enrutamiento que copia los ocho IDs de expertos seleccionados en orden de router, y un planificador que mapea esos IDs a rangos físicos de pesos y los ordena por byte comprimido. El servicio agrega selecciones por una tubería privada, guarda checkpoints de puntuaciones normalizadas y solicita periódicamente hasta 128 MiB de rangos alineados a página con la directiva WILLNEED de Linux.
-
-No se dispone de información sobre el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. El experimento cubre únicamente texto, aunque el modelo original soporta otras modalidades.
+La innovación destacada es el enrutamiento de expertos. En el estudio con NVIDIA L4 sobre 312 prompts controlados, el experto 124 de la capa 17 concentró el 100 % de las selecciones en las pasadas uno y dos y solo 21 en la tercera, lo que sugiere un patrón de residencia estructural aprovechable. Aprendiendo rankings de expertos con 52 prompts y prediciendo ocho identificadores por visita según capa y pasada, se cubrió el 42,395 % de las selecciones en capas repetidas sobre 260 prompts adicionales, frente al 39,566 % usando solo la capa; en la capa 17 la cobertura subió del 36,834 % al 56,249 %. El cálculo ignora el coste de cambiar la lista y los ahorros de memoria y velocidad siguen sin medirse.
 
 ## Capacidades
 
-- Generación de texto en inglés con decodificación autoregresiva sobre CPU ARM.
-- Tool calling y function calling: el modelo selecciona herramientas (por ejemplo `github_push`) y consume los resultados devueltos por el cliente para responder.
-- Razonamiento multi-paso con historial de conversación gestionado por el cliente (Hermes Agent en el portátil).
-- Enrutamiento de expertos observable y planificable, con registros de los ocho expertos seleccionados por visita.
-- Ejecución sin GPU ni CUDA, exclusivamente con operaciones matriciales ggml sobre CPU ARM64.
-- Capacidad de generar respuestas fundamentadas en datos externos devueltos por herramientas (por ejemplo, timestamps y refs de eventos de GitHub).
+- Generación de texto en inglés con razonamiento multi-turno (historial gestionado por el cliente, Hermes Agent).
+- Tool calling / function calling: el modelo selecciona herramientas (`github_push` en la prueba documentada) y redacta la respuesta final a partir del evento devuelto.
+- Razonamiento multi-paso dentro de una conversación con resultado de herramienta intercalado.
+- Ejecución íntegra en CPU ARM64 sin CUDA ni GPU, con pesos en disco accedidos por page cache.
+- Capacidad de routing de expertos observable y exportable como trazas (archivo de replay con inputs controlados, token IDs y resultados).
+- El modelo original soporta otras modalidades, pero esta demostración cubre únicamente texto.
 
 ## Casos de uso
 
-- Agentes locales en Raspberry Pi: el modelo selecciona herramientas y responde a partir de eventos externos, con el portátil o un servicio remoto ejecutando las llamadas que requieren red y permisos. Es adecuado porque el Pi mantiene la inferencia local y el cliente controla el acceso a servicios externos.
-- Automatización de consultas a GitHub: preguntas como "¿cuándo hice el último push a Math-To-Manim?" se resuelven seleccionando `github_push`, consultando eventos recientes y devolviendo el timestamp y el commit al modelo. El modelo cita el ref, el timestamp UTC y el hash del commit.
-- Asistente de operaciones con herramientas deterministas: multiplicaciones acotadas y otras operaciones verificables se delegan al cliente, y el modelo integra el resultado en la respuesta. Es adecuado porque separa el cálculo fiable del razonamiento lingüístico.
-- Prototipado de agentes en entornos con restricciones de red: el servidor se expone mediante reenvío SSH sobre Tailscale a una API autenticada ligada a loopback del Pi, lo que permite pruebas de agentes sin exponer la inferencia.
-- Investigación sobre residencia de expertos MoE: el observador y el planificador permiten medir qué expertos se seleccionan y cuántos bytes se aconsejan al page cache, útil para estudiar políticas de caché en memoria limitada.
-- Despliegue educativo de inferencia LLM en hardware de bajo coste: la ficha documenta instalación, pruebas y tiempos medidos, y sirve como referencia reproducible para ejecutar un MoE cuantizado en 16 GB de RAM ARM.
+- Demostración de inferencia MoE en Raspberry Pi 5: validar que un GGUF de 10,32 GB puede ejecutarse en un dispositivo de 16 GB de RAM con CPU ARM y SSD NVMe, usando memory mapping y page cache en lugar de cargar los pesos completos en memoria.
+- Agente con herramientas externas en el borde: el patrón Pi (inferencia) + portátil (cliente con herramientas) + servicios externos (GitHub) permite construir asistentes que consultan APIs reales aunque el cómputo resida en hardware de bajo consumo.
+- Reproducción de investigación sobre enrutamiento de expertos: el archivo de replay (SHA-256 `1e4aa3587659ccc4a8c181d610b6e2438994b9a124ededa2e30878dfdc84bc91`) permite repetir el análisis de selección por capa y pasada con NumPy.
+- Estudio de residencia de expertos en memoria: comparar residencia estructural derivada del calendario de ejecución con residencia adaptativa basada en cargas recientes bajo presupuestos iguales de memoria y transferencia.
+- Pruebas de determinismo de herramientas: la primera comprobación usó una multiplicación entera con respuesta conocida de forma independiente (391, y después 17 y 23), útil para validar el bucle de tool calling antes de pasar a fuentes de datos externas.
+- Evaluación de latencia en entornos sin GPU: medir coste real de prompt, reutilización de caché y longitud de generación en un caso de consulta a eventos de repositorio con resultado histórico verificable.
+- Docencia y prototipado de sistemas LLM en ARM: el repositorio aporta código fuente, notas de instalación y pruebas para montar el runtime desde cero en Linux AArch64.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
-
-La ficha sí incluye mediciones de latencia de una consulta real con dos turnos:
+No se han publicado resultados de benchmarks en la informacion disponible (no hay MMLU, HumanEval ni GSM8K). Sí hay mediciones de latencia de una consulta real a GitHub:
 
 | Intervalo medido | Segundos | Posiciones evaluadas | Actualizaciones de perfil |
 |---|---:|---:|---:|
@@ -60,39 +57,50 @@ La ficha sí incluye mediciones de latencia de una consulta real con dos turnos:
 | Tras resultado de herramienta hasta respuesta | 217,48 | 335 | 34 |
 | Suma | 293,93 | 454 | 39 |
 
-Estas duraciones excluyen el overhead de muestreo. En la primera prueba, para "The capital of Canada is", el Pi produjo los mismos cuatro IDs `[220, 37429, 13, 149917]` con el observador desactivado, activado y activado con prefetch. Se admitieron 46 conjuntos de expertos (1,50% del total) y se aconsejaron 133.087.232 bytes.
+Las duraciones excluyen el coste de muestreo. El total (casi cinco minutos) es una restricción importante para uso interactivo; la reutilización de caché, el tamaño del prompt y la longitud de generación afectan al resultado.
+
+En el estudio de enrutamiento (NVIDIA L4, 312 prompts controlados) se reportan tasas de selección: experto 124 de la capa 17 en 16.866 de 16.866 posiciones en las pasadas uno y dos, y 21 en la pasada tres. La cobertura de predicción de ocho IDs por visita fue del 42,395 % frente al 39,566 % con solo capa.
 
 ## Requisitos de hardware
 
-- VRAM: no aplica; la inferencia es exclusivamente en CPU ARM64 sin CUDA ni GPU.
-- RAM: Raspberry Pi 5 de 16 GB; el GGUF de 10,32 GB se mapea en memoria y Linux carga páginas bajo demanda. Se observó swap comprimida casi llena, por lo que no toda máquina de 16 GB puede sostener el contexto configurado.
-- Almacenamiento: SSD NVMe de 1 TB en el Pi para el GGUF y el page cache.
-- GPU recomendadas: no aplica; el runtime no usa GPU.
-- Opciones de despliegue: llama.cpp parcheado con el árbol fijado de Substrate, servidor de inferencia con API autenticada ligada a loopback, acceso mediante reenvío SSH sobre Tailscale. El GGUF de referencia está disponible en bartowski/Inkling-2-Mini-GGUF.
-- Latencia y throughput: 293,93 segundos para una consulta de dos turnos con 454 posiciones evaluadas; casi cinco minutos, lo que supone una restricción importante para uso interactivo. El rendimiento depende de la reutilización de caché, el tamaño del prompt y la longitud de generación.
+- VRAM estimada para inferencia: 0 GB en la configuración demostrada (CPU ARM64, sin CUDA ni GPU); requiere 16 GB de RAM en la Raspberry Pi 5 para páginas activas, estado de atención, tensores intermedios y procesos del sistema.
+- Almacenamiento: SSD NVMe de 1 TB en la Pi, con el GGUF de 10.318.961.728 bytes accedido mediante memory mapping y page cache de Linux.
+- GPU recomendadas: no aplica para la demostración en Pi; el estudio de enrutamiento se ejecutó en una NVIDIA L4. No hay datos para otras GPU.
+- Cabe en GPU de consumo: no disponible (no se han publicado mediciones).
+- Opciones de despliegue: runtime Substrate (fork de llm.asm) sobre ggml con dos workers ARM y una ranura de inferencia; el GGUF IQ2_XXS está disponible también en el repositorio de bartowski. El servidor se expone en loopback de la Pi y se accede por reenvío de puertos SSH sobre Tailscale con API autenticada.
+- Latencia y throughput estimados: 293,93 s en total para 454 posiciones evaluadas en la consulta documentada (74,36 s hasta tool selection y 217,48 s hasta la respuesta), con 39 actualizaciones de perfil. No hay cifras de throughput publicadas.
 
 ## Comparativa con modelos similares
 
-No disponible. La información proporcionada no incluye datos de modelos comparables de la misma categoría (MoE ejecutables en CPU ARM con tool calling).
+| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| Substrate-Pi5 (runtime sobre Inkling 2 Mini) | no disponible | 65.536 tokens | 293,93 s en 454 posiciones (Pi 5, CPU ARM) | MIT | Repositorio de código y resultados; pesos no incluidos |
+| Inkling 2 Mini (original, Thinking Machines) | no disponible | no disponible | no disponible | no disponible en esta informacion | Hugging Face (thinkingmachines/Inkling-2-Mini) |
+| Inkling 2 Mini GGUF (bartowski) | no disponible | no disponible | no disponible | no disponible en esta informacion | Hugging Face (bartowski/Inkling-2-Mini-GGUF) |
+| llm.asm (proyecto base) | no disponible | no disponible | no disponible | no disponible en esta informacion | GitHub (alesha-pro/llm.asm) |
+
+No se dispone de datos suficientes para comparar con alternativas de la misma categoría (modelos MoE ejecutables en CPU ARM o en dispositivos de 16 GB), más allá de las variantes del propio Inkling 2 Mini listadas arriba.
 
 ## Limitaciones y advertencias
 
-- El repositorio no contiene pesos, fine-tunes, adaptadores ni endpoints de inferencia; hay que descargar el checkpoint original de Thinking Machines o el GGUF de bartowski.
-- El experimento cubre solo texto; el modelo original soporta otras modalidades que no se han probado aquí.
-- Solo se probaron interacciones cortas, aunque el servidor reporta capacidad de 65.536 tokens.
-- La latencia de casi cinco minutos por consulta limita el uso interactivo.
-- El modelo solo soporta inglés.
-- Riesgo de alucinación: no se han publicado evaluaciones de fiabilidad; en el ejemplo de GitHub, el cliente debe instruir explícitamente al modelo para usar la herramienta e incluir ref y hora UTC.
-- Los eventos de GitHub pueden retrasarse; el resultado del ejemplo es histórico y corresponde a la ventana visible para esa cuenta.
-- La memoria de 16 GB puede ser insuficiente para el contexto configurado en algunas máquinas; se observó swap comprimida casi llena.
-- Licencia MIT: permite uso comercial, pero conviene verificar las condiciones del checkpoint original de Thinking Machines.
-- El servidor de inferencia debe mantenerse ligado a loopback y accederse mediante reenvío SSH autenticado; exponerlo directamente no está documentado como seguro.
+- El repositorio no contiene pesos, fine-tunes, adapters ni endpoints de inferencia; hay que descargar el checkpoint original del publicador.
+- Licencia MIT del repositorio de runtime; la licencia del modelo base no se especifica en la información disponible y debe verificarse antes de uso comercial.
+- Solo se probaron interacciones cortas pese a la capacidad de 65.536 tokens reportada por el servidor; el comportamiento con contextos largos no está validado.
+- Latencia muy alta para uso interactivo (casi cinco minutos en la consulta de ejemplo); no hay mediciones de throughput.
+- La demostración cubre únicamente texto; las otras modalidades del modelo original no se han probado.
+- Los resultados de enrutamiento provienen de un subconjunto controlado (312 prompts, más 52 de aprendizaje y 260 de evaluación) y el propio autor indica que los ahorros de memoria y la velocidad de inferencia siguen sin medirse.
+- La cobertura de predicción de expertos (42,395 %) ignora el coste de cambiar la lista de expertos residentes.
+- Riesgo de alucinación y sesgos: no hay evaluación publicada en esta información; la respuesta de ejemplo se apoya en el JSON de la herramienta y en instrucciones explícitas del cliente.
+- Dependencias del entorno: el cliente (Hermes Agent) gestiona historial, herramientas y acceso a red; las consultas a GitHub requieren permisos y conectividad.
+- Idiomas: solo inglés.
+- El estudio de enrutamiento se realizó en una NVIDIA L4, no en la Raspberry Pi; no debe asumirse que los patrones de selección se trasladen sin verificación.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/HarleyCooper/Substrate-Pi5
-- Código fuente en la revisión congelada: https://github.com/HarleyCoops/Substrate/tree/0623d3b99d165e83fd046dfc883269f6a93b167b
+- Repositorio en Hugging Face: https://huggingface.co/HarleyCooper/Substrate-Pi5
+- Código del estudio y replay: https://github.com/HarleyCoops/Substrate/tree/f320b3eeeaf96be8ba3e5530ceffef2bb32aa28c/00-engine/inkling2/e124
+- Trazas controladas (replay): https://huggingface.co/HarleyCooper/Substrate-Pi5/resolve/main/results/e124/Substrate-E124-replay.zip
+- Código en la revisión congelada: https://github.com/HarleyCoops/Substrate/tree/0623d3b99d165e83fd046dfc883269f6a93b167b
 - Modelo original Inkling 2 Mini: https://huggingface.co/thinkingmachines/Inkling-2-Mini
 - GGUF de bartowski: https://huggingface.co/bartowski/Inkling-2-Mini-GGUF
-- llm.asm (base del fork): https://github.com/alesha-pro/llm.asm
-- Notas de instalación y pruebas: 00-engine/inkling2/pi5/README.md (dentro del repositorio de Substrate)
+- Proyecto base llm.asm: https://github.com/alesha-pro/llm.asm

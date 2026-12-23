@@ -25,11 +25,10 @@
     "base_model:quantized:meta-llama/Llama-3.1-8B-Instruct",
     "license:mit",
     "endpoints_compatible",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 6,
-  "downloads_30d": 2108,
+  "downloads_30d": 2132,
   "trending_score": 0,
   "parameters": 8030261248,
   "parameters_human": "8.03B",

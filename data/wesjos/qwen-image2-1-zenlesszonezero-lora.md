@@ -2,90 +2,86 @@
 
 ## Resumen
 
-Qwen-Image2.1-ZenlessZoneZero-Lora es un adaptador LoRA de estilo entrenado sobre el modelo de difusion Qwen-Image-2.1, desarrollado por el usuario wesjos. Su proposito es transferir la estetica visual del videojuego Zenless Zone Zero (ZZZ) de HoYoverse a la generacion y edicion de imagenes, sin necesidad de reentrenar el modelo base completo. El adaptador se publica bajo licencia Apache-2.0 y esta pensado para su uso en flujos de trabajo de ComfyUI y la libreria diffusers.
+`wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora` es un adaptador LoRA de estilo entrenado sobre el modelo de difusion Qwen-Image-2.1, orientado a la generacion de imagenes con la estetica del videojuego Zenless Zone Zero. Lo publica el usuario wesjos en Hugging Face y se distribuye como adaptador (no como modelo completo), con un tamano de repositorio de 1,6 GB y licencia Apache-2.0.
 
-El modelo resuelve un problema concreto: conseguir un estilo visual coherente y reconocible (paleta, iluminacion, linework y renderizado de vestuario propios de ZZZ) manteniendo la identidad y composicion de personajes en tareas de image-to-image. Funciona tanto en modo text-to-image como en edicion img2img, y la palabra de activacion `zenlesszonezero` es opcional segun el autor, ya que el estilo tambien se transfiere sin ella.
+El adaptador funciona tanto en modo texto-a-imagen como en modo edicion imagen-a-imagen: en el segundo caso reestiliza la imagen de entrada conservando identidad del personaje, pose y composicion, mientras traslada paleta, iluminacion, linework y renderizado de vestuario hacia el estilo ZZZ. La palabra de activacion es `zenlesszonezero`, aunque segun el autor el estilo se transfiere tambien sin usarla.
 
-Se trata de un adaptador ligero (repo de 1.6 GB) que hereda la arquitectura y capacidades del modelo base Qwen-Image-2.1. No es un modelo independiente: requiere cargar Qwen-Image-2.1 como modelo de difusion subyacente. Su interes actual radica en la creciente comunidad de LoRAs de estilo para modelos de imagen open source y en la popularidad del universo ZZZ como referencia estetica.
+Es relevante porque demuestra el flujo habitual de personalizacion de modelos de difusion de gran tamano mediante LoRA de bajo rango: un adaptador ligero (1,6 GB) que modifica el comportamiento estetico de un modelo base mucho mayor sin necesidad de reentrenarlo, y que se integra directamente en flujos de ComfyUI con pesos cuantizados en int8.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
 | Arquitectura | LoRA (adaptador de bajo rango) sobre modelo de difusion Qwen-Image-2.1 |
-| Parametros totales | no disponible |
-| Parametros activos | no aplica (no es MoE) |
+| Parametros totales | no disponible (tamano de repositorio: 1,6 GB) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (el autor menciona un base int8 en ComfyUI: `qwen_image_2.1_int8_convrot.safetensors`) |
-| Idiomas soportados | en, zh |
+| Tipos de cuantizacion | no disponible para el LoRA; el modelo base usado por el autor es `qwen_image_2.1_int8_convrot.safetensors` (int8) |
+| Idiomas soportados | en, zh (prompts de texto) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (libreria diffusers); tamano del repo 1.6 GB |
+| Formato de pesos | safetensors (libreria `diffusers`), compatible con ComfyUI |
 
 ## Arquitectura y entrenamiento
 
-El adaptador es un LoRA de estilo que se aplica sobre Qwen-Image-2.1, un modelo de difusion texto-a-imagen. El autor indica que el modelo base utilizado durante el desarrollo fue la variante int8 para ComfyUI (`qwen_image_2.1_int8_convrot.safetensors`). No se detalla en la informacion disponible el numero de imagenes de entrenamiento, la composicion del dataset ni los hiperparametros del entrenamiento (rango del LoRA, learning rate, numero de pasos).
+Se trata de un adaptador LoRA de estilo, no de un modelo generativo completo. El modelo base es Qwen/Qwen-Image-2.1, un modelo de difusion texto-a-imagen de la familia Qwen; el adaptador se aplica como relacion `adapter` sobre ese base. El autor indica que el entrenamiento se hizo sobre el checkpoint cuantizado `qwen_image_2.1_int8_convrot.safetensors` de ComfyUI.
 
-La innovacion practica del adaptador reside en su doble uso: no solo aplica el estilo en generacion desde cero, sino que en modo edicion (img2img) reestiliza una imagen de entrada preservando identidad de personaje, pose y composicion, mientras desplaza paleta, iluminacion, linework y renderizado de vestuario hacia el look de ZZZ. El autor menciona un plan de actualizacion para recolectar mas datos durante eventos de camara del juego, lo que sugiere un dataset en expansion.
+No se detallan en la informacion disponible el rango del LoRA, el numero de pasos de entrenamiento, el volumen del dataset ni la composicion exacta del mismo. El autor menciona que planea ampliar el dataset aprovechando un evento de camara del juego para publicar una version posterior, lo que sugiere un entrenamiento iterativo con capturas del propio videojuego. Tampoco se documenta el uso de tecnicas como RLHF o DPO, que no aplican de forma habitual a adaptadores de difusion.
 
 ## Capacidades
 
-- Generacion de imagenes texto-a-imagen con estetica Zenless Zone Zero.
-- Edicion de imagenes (image-to-image) con preservacion de identidad, pose y composicion.
-- Transferencia de estilo sin necesidad obligatoria de palabra de activacion (segun el autor).
-- Funciona con la palabra de activacion opcional `zenlesszonezero`.
-- Compatible con flujos de ComfyUI y con la libreria diffusers.
+- Generacion de imagenes texto-a-imagen (pipeline `text-to-image`) con estetica Zenless Zone Zero.
+- Edicion imagen-a-imagen: reestilizado in-place de una imagen de entrada preservando identidad del personaje, pose y composicion.
+- Transferencia de estilo sin palabra de activacion obligatoria; `zenlesszonezero` actua como trigger opcional.
+- Aplicacion de estilo sobre personajes que no pertenecen al juego (los ejemplos del autor usan personajes de otros titulos), lo que indica que el adaptador captura estilo y no identidades concretas.
 - Soporte de prompts en ingles y chino.
-- Generacion a resoluciones altas (ejemplos a 1920 x 1088).
-- No se documentan capacidades de vision por comprension, tool calling ni agentes (es un modelo de generacion de imagen, no un LLM).
+- Integracion con ComfyUI y con la libreria `diffusers`.
+- No incluye capacidades de vision, audio, tool calling ni razonamiento; es exclusivamente un adaptador de generacion de imagen.
 
 ## Casos de uso
 
-- Ilustracion de fan art con estetica ZZZ: el adaptador genera escenas completas (cafeterias, playas, calles urbanas) con el estilo visual del juego en una sola pasada, a resoluciones de 1920 x 1088, usando CFG 4.0 y 30 pasos.
-- Reestilizado de fotografia o arte existente: en modo img2img, con el prompt `re render this image in zenlesszonezero_style`, se transforma una imagen fotorrealista al look ZZZ conservando la composicion original, util para concept art o pruebas de direccion visual.
-- Prototipado de personajes para proyectos de videojuego: permite explorar variaciones de vestuario y ambientacion (cardigans, bikinis, delantales) manteniendo coherencia estilistica entre iteraciones.
-- Creacion de assets para comunidad y redes: generacion rapida de ilustraciones consistentes para publicaciones, banners o thumbnails con una identidad visual unificada.
-- Pruebas de pipeline en ComfyUI: sirve como caso de estudio para integrar LoRAs de estilo sobre Qwen-Image-2.1 en grafos de nodos con KSampler `euler`/`simple` y AuraFlow shift 3.0.
-- Edicion de arte promocional: reestilizar material grafico existente hacia la estetica del juego sin rehacer la ilustracion desde cero, gracias a la preservacion de identidad y pose en img2img.
-- Investigacion sobre transferencia de estilo con LoRAs: el adaptador puede usarse como referencia para estudiar como un LoRA de bajo rango modifica paleta, iluminacion y linework sin alterar la estructura de la escena.
+- Produccion de arte conceptual con estetica ZZZ: generar ilustraciones de personajes originales con el look del juego usando el LoRA en modo texto-a-imagen a 1920x1088, con fuerza 0.80 en el modelo y 0.85 en el text encoder.
+- Reestilizado de material existente: pasar renders o capturas propias por el pipeline img2img con el prompt `re render this image in zenlesszonezero_style` para adaptar su paleta y linework al estilo del juego sin perder la composicion original.
+- Creacion de contenido para comunidades de fans: generar ilustraciones de personajes de otros juegos o franquicias reinterpretados con la estetica ZZZ, un caso habitual en mods, fan art y thumbnails.
+- Prototipado rapido de direccion artistica: evaluar variantes de una escena (cafe, playa, calle, cocina) con seeds y ajustes de sampler fijos para comparar resultados antes de encargar arte final.
+- Assets para proyectos derivados no comerciales o comerciales bajo Apache-2.0: al heredar la licencia permisiva, el adaptador puede usarse en pipelines de generacion de imagenes para juegos indie o material promocional.
+- Automatizacion en ComfyUI: integrar el LoRA como nodo en flujos por lotes para generar conjuntos de imagenes con estilo consistente, aprovechando los ajustes documentados (euler + simple, 30 pasos, CFG 4.0, AuraFlow shift 3.0).
+- Edicion asistida de capturas de juego: aplicar el adaptador sobre capturas propias para homogeneizar el estilo visual de un portafolio o una galeria.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. El autor unicamente documenta los ajustes de generacion de sus ejemplos (LoRA 0.80 en modelo y 0.85 en text encoder, KSampler `euler` + `simple`, 30 pasos, CFG 4.0, shift 3.0, resolucion 1920 x 1088) y las semillas utilizadas, pero no ofrece metricas cuantitativas de calidad, FID ni comparaciones numericas con otros LoRAs.
+No se han publicado resultados de benchmarks en la informacion disponible. El autor solo documenta parametros de generacion de ejemplo (30 pasos, CFG 4.0, sampler `euler`, scheduler `simple`, shift 3.0, fuerza LoRA 0.80/0.85, resolucion 1920x1088) y cinco imagenes de muestra con sus seeds, sin metricas cuantitativas de calidad (FID, CLIP score, etc.).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen-Image-2.1 y de la cuantizacion empleada. El autor uso una variante int8 en ComfyUI.
-- GPU recomendadas: no disponibles en la informacion proporcionada.
-- Compatibilidad con GPU de consumo: no confirmada; el uso de una variante int8 sugiere que el autor busco reducir requisitos de memoria, pero no se especifica en que GPU se ejecuto.
-- Opciones de despliegue: ComfyUI (documentado por el autor) y diffusers (libreria declarada en la model card).
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: no disponible de forma explicita; depende del modelo base Qwen-Image-2.1. El autor trabajo con un checkpoint int8 (`qwen_image_2.1_int8_convrot.safetensors`), lo que reduce el requisito respecto a fp16.
+- GPU recomendadas: no disponible en la informacion proporcionada. Por el tamano del modelo base y la resolucion de trabajo (1920x1088), se requiere una GPU con VRAM suficiente para el modelo de difusion completo; no se especifican modelos concretos.
+- Compatibilidad con GPU de consumo: no confirmada en la documentacion; el uso de int8 sugiere que el autor busco reducir el consumo de memoria, pero no se indica si cabe en GPUs de consumo concretas.
+- Opciones de despliegue: ComfyUI (flujo principal documentado) y `diffusers`.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones de LoRAs alternativos de estilo ZZZ sobre Qwen-Image-2.1 en la informacion proporcionada. La comparativa se limita a aspectos estructurales:
+No se dispone de datos de otros LoRA de estilo comparables en la informacion proporcionada. La comparativa se limita a caracteristicas estructurales frente al modelo base:
 
-| Modelo | Base | Tipo | Licencia | Idiomas | Formato |
+| Modelo | Tipo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen-Image2.1-ZenlessZoneZero-Lora | Qwen-Image-2.1 | LoRA de estilo | Apache-2.0 | en, zh | safetensors (diffusers) |
-| Otros LoRAs de estilo ZZZ sobre Qwen-Image-2.1 | Qwen-Image-2.1 | LoRA de estilo | no disponible | no disponible | no disponible |
-| LoRAs de estilo ZZZ sobre otros modelos de difusion | no disponible | LoRA de estilo | no disponible | no disponible | no disponible |
-
-No se han encontrado en la informacion disponible alternativas comparables con datos verificables de parametros, contexto o rendimiento.
+| wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora | LoRA de estilo sobre Qwen-Image-2.1 | no disponible (repo 1,6 GB) | no disponible | Apache-2.0 | Hugging Face |
+| Qwen/Qwen-Image-2.1 | Modelo base de difusion texto-a-imagen | no disponible | no disponible | no disponible en la informacion | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no documentados por el autor; al entrenarse sobre un estilo de videojuego, puede reproducir sesgos esteticos y de representacion del material de origen.
-- Riesgo de alucinacion visual: como todo modelo de difusion, puede generar detalles anatomicos o de vestuario incoherentes, especialmente en composiciones complejas con multiples personajes.
-- Dependencia del modelo base: requiere Qwen-Image-2.1; no funciona de forma autonoma.
-- Cobertura linguistica limitada: solo se declaran en y zh; el comportamiento con prompts en castellano no esta documentado.
-- Dataset en expansion: el autor indica que espera recolectar mas datos en futuros eventos del juego, por lo que el estilo puede cambiar entre versiones (los ejemplos corresponden a la v1.7).
-- Contenido generado: el propio autor advierte que el contenido generado no es necesariamente representativo del material original en todos los aspectos.
-- Licencia: Apache-2.0 permite uso comercial, pero deben respetarse las condiciones del modelo base Qwen-Image-2.1 y los derechos de propiedad intelectual asociados a la franquicia Zenless Zone Zero (HoYoverse), no cubiertos por la licencia del adaptador.
-- Ajustes sensibles: los resultados dependen de la fuerza del LoRA (0.80/0.85 en los ejemplos), CFG y sampler; valores fuera de ese rango no estan documentados.
+- El autor advierte explicitamente de que es un modelo de estilo: no conoce a los personajes de Zenless Zone Zero, por lo que no debe esperarse fidelidad a personajes concretos del juego.
+- El autor recomienda usar la version V1.7; las versiones previas pueden tener un comportamiento inferior.
+- Riesgo de alucinacion visual y de artefactos propio de los modelos de difusion: las muestras del autor no son necesariamente representativas del material fuente en todos los aspectos.
+- La transferencia de estilo en img2img depende de la fuerza del LoRA y del prompt; no hay garantia de preservacion perfecta de identidad.
+- Los prompts de ejemplo estan en ingles; el soporte de chino esta declarado en los metadatos, pero no se documentan ejemplos en ese idioma.
+- Licencia Apache-2.0: permisiva para uso comercial, pero conviene verificar la licencia del modelo base Qwen-Image-2.1, no disponible en la informacion proporcionada.
+- El repositorio tiene pocas interacciones (8 likes) y el autor sigue iterando el dataset, por lo que la version actual puede quedar desactualizada.
+- No hay documentacion sobre sesgos, comportamiento con contenido sensible ni filtros de seguridad.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora
+- Hugging Face: https://huggingface.co/wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora
 - Modelo base: https://huggingface.co/Qwen/Qwen-Image-2.1
-- Ejemplos text-to-image: https://huggingface.co/wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora/resolve/main/examples/t2i_01.png
-- Ejemplo de edicion img2img: https://huggingface.co/wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora/resolve/main/edit/edit0_compare.jpg
+- Ejemplos de texto-a-imagen: https://huggingface.co/wesjos/Qwen-Image2.1-ZenlessZoneZero-Lora/resolve/main/examples/t2i_01.png (y `t2i_02.png` a `t2i_05.png` en la misma carpeta)
+- Licencia Apache-2.0: https://www.apache.org/licenses/LICENSE-2.0

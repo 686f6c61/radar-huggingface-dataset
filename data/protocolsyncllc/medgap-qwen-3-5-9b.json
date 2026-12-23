@@ -32,7 +32,7 @@
     "region:us"
   ],
   "likes": 1,
-  "downloads_30d": 2131,
+  "downloads_30d": 1980,
   "trending_score": 0,
   "parameters": 9653104368,
   "parameters_human": "9.65B",
@@ -50,8 +50,8 @@
   "removed": false,
   "removed_at": null,
   "removal_pattern": null,
-  "renamed_to": null,
-  "renamed_at": null,
+  "renamed_to": "infrerence/medgap-qwen-3.5-9b",
+  "renamed_at": "2026-12-23T13:16:10.781Z",
   "benchmarks": [],
   "sources": []
 }

@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "OpenLLM-France/Luciole-23B-Thinking-1.1-GGUF",
+  "slug": "openllm-france-luciole-23b-thinking-1-1-gguf",
+  "author": "OpenLLM-France",
+  "url": "https://huggingface.co/OpenLLM-France/Luciole-23B-Thinking-1.1-GGUF",
+  "created_at": "2026-09-09T14:56:06.000Z",
+  "updated_at": "2026-12-23T16:02:07.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": null,
+  "languages": [
+    "fr",
+    "en"
+  ],
+  "tags": [
+    "gguf",
+    "openllm-france",
+    "text-generation",
+    "fr",
+    "en",
+    "base_model:OpenLLM-France/Luciole-23B-Thinking-1.1",
+    "base_model:quantized:OpenLLM-France/Luciole-23B-Thinking-1.1",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 2,
+  "downloads_30d": 1432,
+  "trending_score": 0,
+  "parameters": 23216467968,
+  "parameters_human": "23.22B",
+  "storage_bytes": 204542925952,
+  "storage_human": "204.5 GB",
+  "context_length": 131072,
+  "base_model": "OpenLLM-France/Luciole-23B-Thinking-1.1",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

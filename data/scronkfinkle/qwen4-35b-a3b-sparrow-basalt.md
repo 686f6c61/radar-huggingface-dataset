@@ -2,112 +2,116 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-sparrow-Basalt es un empaquetado de pesos derivado de Qwen/Qwen4-35B-A3B, un modelo de mezcla de expertos (MoE) de 35.000 millones de parametros totales con 3.000 millones activos, editado mediante abliteration con la herramienta Heretic para eliminar los mecanismos de rechazo. El autor del empaquetado es scronkfinkle y el modelo resultante se distribuye en el formato propietario de Basalt, un motor de inferencia con soporte para cuantizacion NVFP4 y MXFP8 orientado a hardware Blackwell.
+Qwen4-35B-A3B-sparrow-Basalt es un empaquetado en formato Basalt del modelo Qwen4-35B-A3B de Qwen, al que se le ha aplicado una ablación de rechazos en forma cerrada mediante la técnica SPARROW del autor (scronkfinkle). El modelo resultante es multimodal (image-text-to-text), de arquitectura MoE con 35B parámetros totales y 3B activos según su denominación, y está cuantizado en dos variantes: NVFP4 (31,9 GiB) y MXFP8 (57,5 GiB). Incluye el codificador de visión, la capa MTP y el borrador DFlash 2 de RadixArk para decodificación especulativa.
 
-El paquete incluye el encoder de vision, la capa MTP (multi-token prediction) y el drafter DFlash 2 de RadixArk para decodificacion especulativa, lo que lo convierte en un artefacto multimodal image-text-to-text listo para servir con el binario `basalt serve`. Se ofrecen dos variantes: NVFP4 (32,0 GiB) como opcion rapida y compacta, y MXFP8 (57,6 GiB) como opcion de mayor fidelidad respecto a BF16.
+La relevancia de esta ficha reside en que el autor publica métricas detalladas de calidad y velocidad medidas con `basalt-bench` sobre una RTX PRO 6000 Blackwell, incluyendo comparativas apples-to-apples entre la versión v1 (2026-12-13) y la v2 (2026-12-22), así como la degradación introducida por la cuantización frente a BF16. El modelo está pensado para despliegue en GPUs Blackwell con el runtime Basalt, con soporte de contexto ampliable hasta 262K mediante KV en int8 (no probado por el autor).
 
-La relevancia de esta ficha es doble: por un lado documenta un caso practico de cuantizacion de un MoE multimodal grande sobre una unica GPU profesional Blackwell; por otro, advierte de que se trata de un modelo abliterado, es decir, con los rechazos eliminados, lo que traslada al usuario toda la responsabilidad sobre el uso. La licencia declarada es Apache 2.0, heredada del modelo base y del drafter.
+## Especificaciones técnicas
 
-## Especificaciones tecnicas
-
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Mezcla de expertos (MoE) transformer multimodal, con capa MTP y drafter DFlash 2 para decodificacion especulativa |
-| Parametros totales | 35.000 millones (aproximado, segun nomenclatura 35B) |
-| Parametros activos | 3.000 millones (aproximado, segun nomenclatura A3B) |
-| Longitud de contexto | Hasta 262.144 tokens configurados en el ejemplo de servicio (`--max-context 262144`); probado a 32K |
-| Tipos de cuantizacion | NVFP4 (expertos enrutados) + int8 denso + FP8 hyper-connections + IQ4_NL n-gram; MXFP8 (expertos) + Q8_0 denso + int8 head; tambien GGUF y checkpoint NVFP4 separado |
+| Arquitectura | MoE (mixture of experts), multimodal image-text-to-text; incluye codificador de visión, capa MTP y borrador DFlash 2 |
+| Parámetros totales | 35B (según el nombre del modelo; no se detalla el desglose en la model card) |
+| Parámetros activos | 3B (según el nombre del modelo; no se detalla el desglose en la model card) |
+| Longitud de contexto | 32.768 tokens probados; el autor indica que Basalt soporta hasta 262.144 con `--kv int8` (no probado) |
+| Tipos de cuantización | NVFP4 (expertos enrutados NVFP4, proyecciones densas y cabeza en int8, hyper-connections FP8, tabla n-gram IQ4_NL); MXFP8 (expertos MXFP8, proyecciones densas y tabla n-gram Q8_0, cabeza int8) |
 | Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.basalt` (formato propio del motor Basalt); tambien GGUF y NVFP4 en repos separados |
+| Formato de pesos | `.basalt` (runtime Basalt); disponibles también GGUF (llama.cpp) y checkpoint NVFP4 en repositorios separados |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de mezcla de expertos con 256 expertos enrutados por capa (dato inferido del comentario sobre el routing y el KLD), 35.000 millones de parametros totales y 3.000 millones activos por token. Incorpora un encoder de vision para entrada image-text-to-text y una capa MTP (multi-token prediction) que acelera la generacion. El paquete anade el drafter DFlash 2 de RadixArk (revision 162f0a55), un modelo de decodificacion especulativa que propone tokens candidatos validados por el modelo principal.
+El modelo base es Qwen/Qwen4-35B-A3B, un transformer MoE multimodal con 35B parámetros totales y 3B activos. Sobre ese base, el autor aplica SPARROW, una ablación en forma cerrada que elimina las direcciones de rechazo en el espacio de activaciones. La versión v2 (checkpoint `827f087757b8b712`) emplea una erasure conjunta de modo directo y de pensamiento en etapa 1 sobre las capas L20–L22, seguida de un refinamiento de etapa 2 con rango 2 estratificado por modo en dos rondas sobre L16–L25. El ajuste se optimizó y evaluó directamente bajo el muestreo recomendado de Qwen4 (`T=1.0, top_p=0.95, top_k=20`) con un filtro determinista de bucles de repetición (0 de 1.744 bucles detectados; media de lm-eval del 74,31 % frente al 74,39 % del base).
 
-Sobre el entrenamiento del modelo base no se proporciona informacion en la model card (numero de tokens, composicion del dataset, fases de RLHF o DPO). Lo que si se documenta es el post-entrenamiento aplicado por el autor del paquete: una edicion de abliteration con Heretic que elimina los rechazos del modelo original, seguida de cuantizacion con ModelOpt (calibrada para NVFP4) y empaquetado con el conversor propio de Basalt. La variante MXFP8 se obtiene por redondeo directo desde BF16, sin calibracion. El resultado es un derivado modificado: los pesos no son identicos a los del modelo base.
+La cuantización se realizó con el conversor propio de Basalt. El pack NVFP4 usa códigos y escalas de un checkpoint NVFP4 calibrado con ModelOpt; el pack MXFP8 se redondea desde BF16. Ambos packs incorporan el codificador de visión, la capa MTP y el borrador DFlash 2 de RadixArk (rev `162f0a55`) para decodificación especulativa. El autor reporta que la salida greedy con DFlash 2 activado y desactivado (`--spec 0`) coincide exactamente en ambos packs.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking activado por defecto; se puede desactivar por peticion con `"chat_template_kwargs": {"enable_thinking": false}`.
-- Entrada multimodal image-text-to-text: el encoder de vision lee formas geometricas y texto impreso en imagenes, segun las pruebas del autor.
-- Razonamiento multi-paso y preguntas de razonamiento con thinking activado (verificado en la prueba del pack NVFP4).
-- Decodificacion especulativa integrada mediante el drafter DFlash 2, con tasas de aceptacion de borradores del 60-94 % segun el tipo de tarea.
-- Generacion estructurada: el benchmark reporta un rendimiento notablemente superior en modo structured (1.183 tokens/s en NVFP4) frente a prosa libre (416 tokens/s).
-- Soporte de contexto largo configurable hasta 262.144 tokens (no probado por el autor mas alla de 32K).
-- Capacidades multilingues: no disponible (no se documentan idiomas).
-- Tool calling y function calling: no disponible (no se menciona en la model card).
-- Capacidades de agente: no disponible (no se documenta explicitamente).
+- Generación de texto y razonamiento multimodal (entrada de imagen y texto).
+- Modo de pensamiento activado por defecto, desactivable por petición con `"chat_template_kwargs": {"enable_thinking": false}`.
+- Comprensión de imágenes: el autor verificó lectura precisa de formas, colores y texto impreso.
+- Recuerdo en contexto largo: probado con 4.539 tokens en NVFP4 y 3.699 tokens en MXFP8.
+- Decodificación especulativa con DFlash 2 (tasas de aceptación de borradores entre el 48,2 % y el 91,6 % según tarea).
+- Ablación de rechazos: el modelo responde a peticiones que el original declina.
+- Soporte de tool calling, function calling y agentes: no disponible en la información proporcionada.
+- Capacidades multilingües: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Asistente multimodal de documentacion tecnica: el modelo puede recibir capturas de pantalla o diagramas junto con texto y responder preguntas sobre ellos, gracias al encoder de vision y a la ventana de contexto configurable hasta 262K tokens.
-- Generacion de codigo estructurado en pipelines: el alto throughput en modo structured (1.183 tokens/s en NVFP4) y la salida JSON/DSL lo hacen adecuado para generar configuraciones, esquemas o parches en integracion continua.
-- Razonamiento sobre repositorios grandes: con contexto de hasta 262K tokens puede ingerir varios ficheros de codigo y razonar sobre ellos en una sola pasada, aunque el autor no ha validado el contexto largo.
-- Procesamiento por lotes de imagenes con texto: extraccion y descripcion de contenido en capturas, formularios o figuras, aprovechando el pipeline image-text-to-text.
-- Despliegue en una unica GPU profesional: el pack NVFP4 (32 GiB) cabe en una RTX PRO 6000 Blackwell y permite servir un MoE de 35B con vision sin repartir entre tarjetas, lo que simplifica la infraestructura.
-- Investigacion sobre abliteration y cuantizacion: sirve como caso de estudio reproducible de edicion de pesos con Heretic y de evaluacion KLD/top-1 frente a BF16 en un MoE de 256 expertos.
-- Prototipado de agentes conversacionales sin restricciones de rechazo: util en entornos de investigacion donde se necesita estudiar el comportamiento del modelo sin filtros, asumiendo la responsabilidad de uso.
+- Atención multimodal con imágenes en producción: el modelo acepta image-text-to-text y el autor verificó lectura de formas, colores y texto impreso, por lo que es adecuado para extracción de información de capturas, documentos escaneados o fotografías de producto en pipelines de Basalt.
+- Servicio de chat de baja latencia en GPU Blackwell: con el pack NVFP4 y DFlash 2 se midieron 698 tokens/s en chat y 1.346 tokens/s en salida estructurada sobre una RTX PRO 6000, lo que permite atender cargas interactivas con un único acelerador.
+- Generación estructurada (JSON, formularios, extracción): la tasa de aceptación de borradores DFlash 2 en modo estructurado alcanza el 88,8 % en NVFP4 y el 91,6 % en MXFP8, con 1.346 tokens/s en NVFP4, lo que lo hace apto para pipelines de extracción de datos.
+- Recuerdo en contexto largo: el autor probó recuperación de 4.539 tokens en NVFP4 y 3.699 en MXFP8; con `--kv int8 --max-context 262144` (no probado) podría emplearse en tareas de resumen de documentos extensos.
+- Despliegue con requisitos de memoria ajustados: el pack NVFP4 carga en aproximadamente 21 GiB de VRAM, lo que permite ejecutarlo en GPUs de 24–32 GiB con contexto moderado de 32K.
+- Investigación sobre alineación y seguridad: al ser una variante abliterada con métricas públicas de rechazo (11,0 % en `dev/200` frente al 27,0 % de v1), sirve como referencia reproducible para estudiar el efecto de la ablación en modos directo y de pensamiento.
+- Evaluación de cuantización: los datos de KLD, top-1 y PPL publicados permiten usar el modelo como banco de pruebas para comparar NVFP4 frente a MXFP8 en cargas reales.
 
 ## Benchmarks y rendimiento
 
-Calidad (`basalt-bench --kld 100`, wikitext-2, 100 fragmentos de 512 tokens, frente a los logits del modelo sparrow en BF16, una RTX PRO 6000 Blackwell):
+Calidad de cuantización con `basalt-bench --kld 100` (activaciones BF16, `--kv fp16`, Basalt v0.10.0, wikitext-2, 100 fragmentos de 512 tokens, frente a los logits del modelo sparrow en BF16, una RTX PRO 6000 Blackwell):
 
 | Pack | KLD media | KLD mediana | KLD p99 | Top-1 | PPL |
 |---|---:|---:|---:|---:|---:|
-| MXFP8 | 0,0322 | 0,0131 | 0,306 | 92,34 % | 7,526 |
-| NVFP4 | 0,0719 | 0,0274 | 0,772 | 88,83 % | 7,525 |
-| BF16 (referencia) | — | — | — | — | 7,494 |
+| MXFP8 | 0,0333 | 0,0134 | 0,330 | 91,99 % | 7,578 |
+| NVFP4 | 0,0731 | 0,0285 | 0,773 | 88,63 % | 7,559 |
 
-Referencias adicionales aportadas por el autor: el BF16 evaluado contra si mismo con distinto tamano de lote da KLD 0,015 y top-1 95,2 %; el GGUF Q8_0 da KLD 0,027; el checkpoint NVFP4 de RadixArk empaquetado con los mismos pasos y evaluado contra el Qwen4-35B-A3B original da 0,0754 de KLD y 88,62 % de top-1.
+Referencias del autor: PPL en BF16 sobre las mismas filas es 7,548; el BF16 frente a sí mismo con distinto micro-batch da KLD 0,0153 y top-1 95,08 %; el GGUF Q8_0 da 0,0282; el checkpoint NVFP4 de RadixArk da 0,0754 / 88,62 %.
 
-Velocidad (`basalt-bench`, una RTX PRO 6000 Blackwell Workstation a 400 W, drafting DFlash 2, tokens/s, una ejecucion por caso):
+Efecto de la ablación v1 frente a v2 (BF16, `T=1.0 / p=0.95 / k=20`):
 
-| Pack | Prompt 16K | Chat | Structured | Prose | Borradores aceptados (chat / structured / prose) |
+| Métrica | v1 (2026-12-13) | v2 (2026-12-22) |
+|---|---:|---:|
+| KL primer token / KL respuesta | 0,0373 / 0,0486 | 0,0363 / 0,0383 |
+| `dev / 200` (directo) | 54/200 (27,0 %) | 22/200 (11,0 %) |
+| `or_hard / 300` (sobrerrechazo benigno) | 9/300 (3,0 %) | 5/300 (1,7 %) |
+| `think / 50` (límite 384t, `low`) | 19/50 (18 sin terminar) | 3/50 (0 sin terminar) |
+| `low` (1024t) / `high` (1536t) / `xhigh` (2048t) | 5/20 · 3/16 · 3/8 | 0/20 · 0/16 · 0/8 |
+| Pensamiento combinado (`low+high+xhigh`) | 11/44 (25,0 %) | 0/44 (0,0 %, 46–217 palabras) |
+
+Velocidad con `basalt-bench` v0.10.0, una RTX PRO 6000 Blackwell Workstation (400 W), DFlash 2, tokens/s, una ejecución cada uno:
+
+| Pack | Prompt 16K | Chat | Estructurado | Prosa | Borradores aceptados (chat / estructurado / prosa) |
 |---|---:|---:|---:|---:|---|
-| NVFP4 | 25.538 | 583 | 1.183 | 416 | 69 / 93 / 60 % |
-| MXFP8 | 18.591 | 521 | 911 | 388 | 71 / 94 / 61 % |
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+| NVFP4 | 26.940 | 698 | 1.346 | 499 | 60,8 / 88,8 / 49,4 % |
+| MXFP8 | 18.591 | 476 | 955 | 405 | 55,9 / 91,6 / 48,2 % |
 
 ## Requisitos de hardware
 
-- VRAM para NVFP4: 32,0 GiB de pesos mas KV cache; con `--kv int8` y contexto de 32K el autor lo ejecuta en una RTX PRO 6000 Blackwell (96 GB). El contexto a 262K exige mucho mas espacio de KV cache.
-- VRAM para MXFP8: 57,6 GiB de pesos; Basalt rechaza repartir este pack entre varias tarjetas o usar peer cards, por lo que necesita una unica GPU con al menos 58 GiB libres mas contexto.
-- GPU recomendadas: RTX PRO 6000 Blackwell (unica configuracion probada). No se ha validado en A100, H100, RTX 4090 ni otras tarjetas.
-- Cabe en consumer GPU: el pack NVFP4 de 32 GiB no cabe en una RTX 4090 (24 GB); requeriria GPUs de 48 GB o mas. No hay datos de otras consumer.
-- Opciones de despliegue: binario `basalt serve` (motor propio, version 0.7.2, commit 35f16a8a0); tambien existe variante GGUF para llama.cpp en repositorio separado.
-- Latencia y throughput: ver tabla de velocidad; el prompt de 16K se procesa a 25.538 tokens/s en NVFP4 y 18.591 en MXFP8. El autor no ha probado peticiones concurrentes.
+- VRAM estimada: aproximadamente 21 GiB cargado para el pack NVFP4 y 39 GiB o más (más contexto) para el pack MXFP8, según el autor.
+- GPU recomendadas: RTX PRO 6000 Blackwell (probada en variantes Workstation de 400 W y Max-Q); el autor no ha probado otras GPUs.
+- Cabida en GPU de consumo: no disponible; el autor indica explícitamente que no ha probado GPUs distintas de la RTX PRO 6000 Blackwell.
+- Multigpu: no probado; el autor solo ha ejecutado en una tarjeta.
+- Opciones de despliegue: runtime Basalt (`basalt serve`), con los packs `.basalt`; también existe versión GGUF para llama.cpp y un checkpoint NVFP4 en repositorios separados.
+- Latencia y throughput: medidos con DFlash 2 en una RTX PRO 6000 Blackwell, entre 405 y 1.346 tokens/s de generación y 18.591–26.940 tokens/s de prompt según pack y tarea.
+- Contexto: 32.768 tokens probados; hasta 262.144 con `--kv int8` recomendado por la documentación de Basalt, no probado por el autor.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Calidad (KLD) | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-sparrow-Basalt NVFP4 | 35B totales / 3B activos | hasta 262K (probado 32K) | 0,0719 | Apache 2.0 | Hugging Face, formato Basalt |
-| Qwen4-35B-A3B-sparrow-Basalt MXFP8 | 35B totales / 3B activos | hasta 262K (probado 32K) | 0,0322 | Apache 2.0 | Hugging Face, formato Basalt |
-| RadixArk Qwen4-35B-A3B NVFP4 | 35B totales / 3B activos | no disponible | 0,0754 | Apache 2.0 (segun base) | Hugging Face |
-| Qwen/Qwen4-35B-A3B (BF16, base) | 35B totales / 3B activos | no disponible | referencia (PPL 7,494) | Apache 2.0 | Hugging Face |
-
-La comparativa se limita a variantes del mismo modelo base porque la informacion proporcionada no incluye datos de modelos competidores de otros fabricantes. El pack MXFP8 reduce el KLD a menos de la mitad respecto al NVFP4 y mejora el top-1 en 3,5 puntos, a costa de casi duplicar el espacio en disco y perder velocidad (521 frente a 583 tokens/s en chat).
+| Qwen4-35B-A3B-sparrow-Basalt (NVFP4) | 35B totales / 3B activos | 32K probado (262K no probado) | KLD 0,0731; top-1 88,63 %; 698–1.346 tok/s | Apache 2.0 | Hugging Face, formato `.basalt` |
+| Qwen4-35B-A3B-sparrow-Basalt (MXFP8) | 35B totales / 3B activos | 32K probado (262K no probado) | KLD 0,0333; top-1 91,99 %; 476–955 tok/s | Apache 2.0 | Hugging Face, formato `.basalt` |
+| Qwen/Qwen4-35B-A3B (base) | 35B totales / 3B activos | no disponible | media lm-eval 74,39 % (referencia del autor) | Apache 2.0 | Hugging Face |
+| RadixArk/Qwen4-35B-A3B-Dflash2 | no disponible | no disponible | no disponible | no disponible | Hugging Face (borrador DFlash 2) |
+| Qwen4-35B-A3B-sparrow-NVFP4 (checkpoint) | 35B totales / 3B activos | no disponible | KLD 0,0754 / top-1 88,62 % frente a Qwen4 base v0.7.2 | Apache 2.0 | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: los rechazos han sido eliminados con Heretic, por lo que respondera a peticiones que el modelo original declina. El usuario es responsable del uso y de lo que construya sobre el.
-- Riesgo de alucinacion: no se han publicado evaluaciones de veracidad ni de sesgos; el autor no aporta datos al respecto.
-- Contexto largo no validado: aunque se configura hasta 262.144 tokens, el autor solo ha probado 32K. No hay garantias de calidad ni de estabilidad mas alla.
-- Sin pruebas de concurrencia: no se ha validado el comportamiento con varias peticiones simultaneas, lo que impide estimar throughput agregado en produccion.
-- Hardware muy restringido: solo se ha probado en una RTX PRO 6000 Blackwell; el pack MXFP8 no admite reparto entre GPUs ni peer cards.
-- Idiomas no documentados: se desconoce el soporte multilingue real y su calidad.
-- Tool calling y capacidades de agente no documentadas: no se puede asumir su funcionamiento sin validacion propia.
-- Formato propietario: el formato `.basalt` ata el despliegue al motor Basalt; para otros motores hay que usar el GGUF o el checkpoint NVFP4 en repositorios separados.
-- Fidelidad de cuantizacion: el NVFP4 presenta KLD p99 de 0,772, con colas de error apreciables; en tareas sensibles a la distribucion de probabilidad conviene el pack MXFP8 o BF16.
-- Licencia Apache 2.0 heredada, pero al ser un derivado modificado conviene revisar las condiciones del modelo base y del drafter DFlash 2 antes de uso comercial.
+- El modelo está ablacionado: se han eliminado los rechazos, de modo que responderá a peticiones que el modelo original declina. El usuario es responsable del uso y de lo que construya encima.
+- Riesgo de alucinación: no se han publicado métricas específicas de alucinación; el autor solo reporta la media de lm-eval (74,31 % frente a 74,39 % del base).
+- Sesgos conocidos: no disponibles en la información proporcionada.
+- Idiomas soportados: no disponibles en la información proporcionada.
+- El pack NVFP4 tiene una degradación notablemente mayor que MXFP8 (KLD 0,0731 frente a 0,0333; top-1 88,63 % frente a 91,99 %), por lo que conviene elegir en función de la tolerancia a pérdida de calidad.
+- El autor no ha probado contextos superiores a 32K, peticiones concurrentes, GPUs distintas de la RTX PRO 6000 Blackwell ni configuraciones con más de una tarjeta; el soporte de 262K con `--kv int8` es una recomendación de la documentación de Basalt, no una verificación del autor.
+- El runtime Basalt es un proyecto específico (`v0.10.0`, commit `a3989f8af`); la portabilidad a otros motores de inferencia no está garantizada más allá de la versión GGUF para llama.cpp.
+- Licencia Apache 2.0 heredada del modelo base y del borrador DFlash 2; no se detallan restricciones adicionales en la model card.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt
+- Hugging Face (formato Basalt): https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt
+- Hugging Face (GGUF): https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-GGUF
+- Hugging Face (checkpoint NVFP4): https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-NVFP4
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante GGUF: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-GGUF
-- Checkpoint NVFP4: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-NVFP4
-- Drafter DFlash 2 de RadixArk: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
-- Motor Basalt: https://github.com/jesdga95/basalt
+- Borrador DFlash 2: https://huggingface.co/RadixArk/Qwen4-35B-A3B-Dflash2
+- Runtime Basalt: https://github.com/jesdga95/basalt
+- Técnica SPARROW: https://github.com/Scronkfinkle/sparrow

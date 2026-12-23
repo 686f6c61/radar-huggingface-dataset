@@ -1,0 +1,86 @@
+{
+  "schema": 2,
+  "id": "Privoid-ai/Privoid-Potion-Hindi-8M",
+  "slug": "privoid-ai-privoid-potion-hindi-8m",
+  "author": "Privoid-ai",
+  "url": "https://huggingface.co/Privoid-ai/Privoid-Potion-Hindi-8M",
+  "created_at": "2026-12-23T15:03:22.000Z",
+  "updated_at": "2026-12-23T15:48:48.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "sentence-similarity",
+  "library": "model2vec",
+  "languages": [
+    "en",
+    "hi"
+  ],
+  "tags": [
+    "model2vec",
+    "onnx",
+    "safetensors",
+    "sentence-transformers",
+    "static-embeddings",
+    "sentence-similarity",
+    "feature-extraction",
+    "transformers.js",
+    "edge-ai",
+    "rag",
+    "semantic-search",
+    "privoid",
+    "en",
+    "hi",
+    "base_model:intfloat/multilingual-e5-small",
+    "base_model:quantized:intfloat/multilingual-e5-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 8192000,
+  "parameters_human": "8.2M",
+  "storage_bytes": 65540895,
+  "storage_human": "66 MB",
+  "context_length": null,
+  "base_model": "intfloat/multilingual-e5-small",
+  "formats": [
+    "onnx",
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "hi-en retrieval (opus-100)",
+      "dataset": "hi-en retrieval (opus-100)",
+      "metric": "MRR@10 (int8 ONNX)",
+      "value": 0.9053
+    },
+    {
+      "task": "rom-en retrieval (findnitai/english-to-hinglish)",
+      "dataset": "rom-en retrieval (findnitai/english-to-hinglish)",
+      "metric": "MRR@10 (int8 ONNX)",
+      "value": 0.9832
+    },
+    {
+      "task": "SIB-200 hin_Deva -> eng_Latn retrieval (Davlan/sib200)",
+      "dataset": "SIB-200 hin_Deva -> eng_Latn retrieval (Davlan/sib200)",
+      "metric": "MRR@10 (int8 ONNX)",
+      "value": 0.9975
+    },
+    {
+      "task": "SIB-200 topic classification",
+      "dataset": "Davlan/sib200",
+      "metric": "Accuracy (int8 ONNX, logistic regression probe)",
+      "value": 0.7598
+    }
+  ],
+  "sources": []
+}

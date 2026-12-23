@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "flumen-research/POLPO-Tempo-Finance-Nano",
+  "slug": "flumen-research-polpo-tempo-finance-nano",
+  "author": "flumen-research",
+  "url": "https://huggingface.co/flumen-research/POLPO-Tempo-Finance-Nano",
+  "created_at": "2026-12-23T20:31:18.000Z",
+  "updated_at": "2026-12-23T20:31:21.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "time-series-forecasting",
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "safetensors",
+    "pytorch",
+    "finance",
+    "probabilistic-forecasting",
+    "multivariate-time-series",
+    "synthetic-data",
+    "time-series-forecasting",
+    "en",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 607867,
+  "storage_human": "607867 B",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

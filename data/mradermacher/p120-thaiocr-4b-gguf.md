@@ -2,49 +2,51 @@
 
 ## Resumen
 
-P120-ThaiOCR-4B-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo P120-ThaiOCR-4B, publicada por el usuario mradermacher. El modelo original, alojado en el repositorio PorsukR/P120-ThaiOCR-4B, esta orientado a reconocimiento optico de caracteres (OCR) en tailandes, segun se deduce del nombre del repositorio. La version GGUF permite ejecutar el modelo con llama.cpp y herramientas compatibles en hardware de consumo.
+P120-ThaiOCR-4B-GGUF es la version cuantizada en formato GGUF del modelo P120-ThaiOCR-4B, desarrollado por PorsukR y convertida por mradermacher. Se trata de un modelo multimodal de 4.326 millones de parametros especializado en reconocimiento optico de caracteres (OCR) para tailandes, con soporte para comprension de documentos y texto manuscrito, y con capacidad de procesar tambien contenido en ingles.
 
-El repositorio contiene unicamente pesos cuantizados estaticos generados a partir del modelo original en formato Hugging Face, sin model card tecnica detallada, sin licencia declarada y sin informacion sobre arquitectura, datos de entrenamiento o rendimiento. El tamano del repositorio es de 1,0 GB, lo que sugiere que las cuantizaciones de menor precision ocupan menos espacio que el modelo original, aunque no se dispone de datos verificados sobre el numero de parametros ni sobre la arquitectura subyacente.
+El modelo base esta disenado para extraer texto de imagenes de documentos, lo que lo hace relevante para digitalizacion de archivos administrativos, formularios y manuscritos en tailandes, un idioma con escasa representacion en modelos OCR generalistas. La version GGUF permite ejecutar el modelo en hardware consumer mediante llama.cpp u otros motores compatibles, con cuantizaciones desde Q2_K (2,1 GB) hasta f16 (8,8 GB), ademas de ficheros mmproj para el componente multimodal.
 
-La relevancia de esta publicacion es practica: facilita el despliegue local de un modelo de OCR en tailandes mediante cuantizacion, algo poco comun en el ecosistema open source, donde los modelos de vision-lenguaje especializados en idiomas del sudeste asiatico son escasos. No obstante, la ausencia de documentacion limita seriamente su evaluacion rigurosa.
+La licencia Apache 2.0 facilita su uso comercial y su integracion en pipelines de procesamiento documental. El repositorio incluye 13 cuantizaciones estaticas y dos variantes del proyector multimodal (mmproj), lo que permite ajustar el equilibrio entre calidad y requisitos de memoria.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere 4B, sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (modelo multimodal con proyector mmproj, arquitectura base no especificada en la informacion disponible) |
+| Parametros totales | 4.326.350.848 (~4,3B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible (el nombre sugiere tailandes para OCR) |
-| Licencia | no disponible |
-| Formato de pesos | GGUF |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; proyector multimodal en mmproj-Q8_0 y mmproj-f16 |
+| Idiomas soportados | tailandes (th) e ingles (en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizaciones estaticas); modelo base en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo original P120-ThaiOCR-4B en la documentacion disponible. El nombre del repositorio sugiere un modelo de 4.000 millones de parametros orientado a OCR en tailandes, pero no se confirma ni la arquitectura (transformer, vision-lenguaje multimodal, etc.) ni el esquema de entrenamiento (numero de tokens, composicion del dataset, uso de RLHF o DPO).
+No se dispone de informacion detallada sobre la arquitectura del modelo base P120-ThaiOCR-4B en la documentacion proporcionada. Los metadatos indican que es un modelo multimodal con componente proyector (ficheros mmproj), lo que confirma que procesa entradas de imagen junto con texto, coherente con su tarea de OCR y comprension documental. El numero de parametros totales es de aproximadamente 4,3 mil millones, lo que situa al modelo en la categoria de 4B.
 
-La unica informacion tecnica disponible proviene de los metadatos de conversion del repositorio GGUF: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf`, lo que indica que las cuantizaciones se generaron a partir de pesos en formato Hugging Face mediante una herramienta de conversion compatible con llama.cpp. No se documenta ninguna innovacion tecnica adicional.
+Tampoco se han publicado en la informacion disponible datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF o DPO. La cuantizacion GGUF fue realizada por mradermacher con quantize_version 2 y output_tensor_quantised 1, generando cuantizaciones estaticas (no se ofrecen cuantizaciones ponderadas o imatrix en el momento de la publicacion). El modelo base se distribuye en formato transformers y la version GGUF mantiene la compatibilidad con endpoints.
 
 ## Capacidades
 
-- Reconocimiento optico de caracteres (OCR) en tailandes, segun se deduce del nombre del modelo; no confirmado por documentacion.
-- Generacion de texto: no disponible.
-- Razonamiento, codigo y matematicas: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Reconocimiento optico de caracteres (OCR) sobre imagenes de documentos en tailandes.
+- Comprension de texto manuscrito en tailandes.
+- Comprension documental (document understanding): extraccion de contenido estructurado de documentos.
+- Procesamiento multimodal: acepta imagenes como entrada gracias al proyector mmproj.
+- Soporte de ingles ademas de tailandes.
+- Generacion de texto conversacional (etiqueta conversational en los metadatos).
+- Compatibilidad con endpoints de inferencia (endpoints_compatible).
+- No se dispone de informacion sobre soporte de tool calling, agentes, modo thinking, audio u otras capacidades avanzadas.
 
 ## Casos de uso
 
-- Digitalizacion de documentos tailandeses: el modelo podria emplearse para extraer texto de imagenes de documentos administrativos, facturas o formularios en tailandes, ejecutandose localmente mediante llama.cpp con las cuantizaciones Q4_K_M o Q5_K_M para equilibrar calidad y consumo de memoria.
-- Procesamiento de archivos historicos en tailandes: para digitalizar colecciones de documentos escaneados sin enviar datos a servicios en la nube, usando la cuantizacion Q8_0 si se prioriza la fidelidad de reconocimiento.
-- Integracion en pipelines de gestion documental: el formato GGUF permite incorporar el modelo a flujos de trabajo basados en llama.cpp o servidores compatibles con GGUF, procesando lotes de imagenes en entornos con GPU de consumo.
-- Aplicaciones de accesibilidad: conversion de texto impreso en tailandes a voz o a texto digital para personas con discapacidad visual, desplegando el modelo en equipos locales con cuantizaciones Q4_K_S o Q3_K_M para reducir requisitos de memoria.
-- Analisis de carteles y senalizacion: extraccion de texto de fotografias de carteles o senales en tailandes en aplicaciones moviles o de escritorio, usando cuantizaciones de baja precision como Q3_K_M para minimizar el tamano del binario.
-- Investigacion en OCR de idiomas de bajos recursos: como punto de partida para experimentos de ajuste fino o evaluacion comparativa de OCR en tailandes, siempre que se verifique previamente la licencia del modelo original.
+- Digitalizacion de archivos administrativos tailandeses: el modelo puede extraer texto de formularios, actas y documentos oficiales escaneados, aprovechando su especializacion en OCR tailandes y su capacidad multimodal para procesar imagenes directamente.
+- Reconocimiento de manuscritos: adecuado para transcribir notas, cartas y documentos escritos a mano en tailandes, una tarea donde los OCR genericos tienen un rendimiento limitado.
+- Procesamiento de documentos historicos: permite convertir archivos escaneados en texto editable para su posterior indexacion o analisis, con cuantizaciones ligeras (Q4_K_S de 2,7 GB) que reducen el coste de despliegue.
+- Pipelines de extraccion de datos en produccion: al estar en formato GGUF y bajo licencia Apache 2.0, puede integrarse en servicios de backend que procesen lotes de imagenes documentales con llama.cpp.
+- Digitalizacion de documentos bilingues tailandes-ingles: el soporte de ambos idiomas permite procesar documentos mixtos frecuentes en contextos empresariales y academicos de Tailandia.
+- Despliegue en entornos con recursos limitados: las cuantizaciones Q2_K (2,1 GB) y Q3_K_S (2,2 GB) permiten ejecutar el modelo en equipos con poca VRAM o incluso en CPU, facilitando el procesamiento local de documentos sensibles sin enviar datos a la nube.
+- Indexacion y busqueda documental: el texto extraido puede alimentar sistemas RAG o motores de busqueda para consultar archivos escaneados.
 
 ## Benchmarks y rendimiento
 
@@ -52,33 +54,36 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. El tamano del repositorio (1,0 GB) incluye todas las cuantizaciones, no el modelo individual; no es posible inferir la VRAM necesaria sin conocer el numero real de parametros y la arquitectura.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no confirmada; el formato GGUF y la presencia de cuantizaciones Q2_K a Q8_0 sugieren que el modelo podria ejecutarse en GPU de consumo con suficiente VRAM, pero no hay datos verificados.
-- Opciones de despliegue: llama.cpp, y servidores compatibles con GGUF como Ollama o llama-cpp-python; no se documenta soporte para vLLM ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: entre 2,1 GB (Q2_K) y 8,8 GB (f16) solo para los pesos del modelo; hay que sumar entre 0,5 GB (mmproj-Q8_0) y 0,8 GB (mmproj-f16) para el proyector multimodal, mas el espacio de contexto y las activaciones.
+- Cuantizaciones recomendadas por el autor: Q4_K_S (2,7 GB) y Q4_K_M (2,9 GB), marcadas como "fast, recommended"; Q6_K (3,7 GB) como "very good quality"; Q8_0 (4,7 GB) como "fast, best quality"; f16 (8,8 GB) considerada "overkill".
+- GPU recomendadas: no se especifican en la informacion disponible. Por el tamano de las cuantizaciones, el modelo cabe en GPU consumer como RTX 3060 (12 GB), RTX 4070, RTX 4080 o RTX 4090 con las cuantizaciones Q4 a Q8; las variantes Q2_K y Q3_K podrian ejecutarse en GPUs de 4-6 GB o en CPU.
+- Opciones de despliegue: llama.cpp y motores compatibles con GGUF (Ollama, entre otros); el modelo base es compatible con transformers y endpoints. No se mencionan vLLM ni TGI en la informacion disponible.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No se dispone de informacion suficiente para establecer una comparativa con alternativas de la misma categoria. No se conocen modelos comparables documentados en la informacion proporcionada.
+No se dispone de datos de benchmarks ni de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo comparte categoria (4B, multimodal, GGUF) con otros modelos de vision-lenguaje de tamano similar, pero no hay datos objetivos para establecer una comparativa de rendimiento.
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Datos de rendimiento |
 |---|---|---|---|---|---|
-| P120-ThaiOCR-4B-GGUF | no disponible | no disponible | no disponible | no disponible | GGUF en Hugging Face |
-| Alternativas | no disponible | no disponible | no disponible | no disponible | no disponible |
+| P120-ThaiOCR-4B-GGUF | ~4,3B | no disponible | Apache 2.0 | GGUF | no disponible |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Ausencia total de model card tecnica: no se documentan arquitectura, datos de entrenamiento, licencia ni idiomas soportados.
-- Licencia no disponible: no es posible determinar si se permite uso comercial; debe consultarse el repositorio original PorsukR/P120-ThaiOCR-4B antes de cualquier despliegue en produccion.
-- Riesgo de alucinacion: no evaluado; al tratarse de un modelo de OCR, los errores de reconocimiento pueden producir texto incorrecto sin advertencia.
-- Sesgos conocidos: no disponibles.
-- Limitaciones de contexto e idioma: no documentadas; el nombre sugiere especializacion en tailandes, pero no se confirma.
-- El recuento de parametros del nombre (4B) no esta verificado y no debe usarse para estimar VRAM.
-- Repositorio con 0 descargas y 0 likes en el momento de la consulta: sin validacion por parte de la comunidad.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar significativamente la calidad del OCR; se recomienda validar con datos propios antes de usarlas.
+- Sesgos conocidos: no se documentan sesgos especificos en la informacion disponible; al estar especializado en tailandes, el rendimiento en otros idiomas distintos del ingles puede ser limitado.
+- Riesgo de alucinacion: como todo modelo generativo aplicado a OCR, puede producir texto inexistente o corromper caracteres en imagenes de baja calidad; se recomienda validacion en flujos criticos.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; el soporte linguistico se limita a tailandes e ingles.
+- Restricciones de licencia: Apache 2.0 permite uso comercial con atribucion y sin garantias; conviene revisar las condiciones del modelo base PorsukR/P120-ThaiOCR-4B por si anade terminos adicionales.
+- Caveats para produccion: las cuantizaciones Q2_K y Q3_K pueden degradar la precision del OCR; el autor recomienda Q4_K_S o superiores. No hay cuantizaciones ponderadas/imatrix disponibles en el momento de la publicacion. El modelo base no incluye documentacion detallada de arquitectura ni de entrenamiento en la informacion disponible, lo que dificulta evaluar su robustez.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/P120-ThaiOCR-4B-GGUF
-- Modelo original: https://huggingface.co/PorsukR/P120-ThaiOCR-4B
+- Modelo base: https://huggingface.co/PorsukR/P120-ThaiOCR-4B
+- Pagina de descargas del cuantizador: https://hf.tst.eu/model#P120-ThaiOCR-4B-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Solicitudes de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa del cuantizador: https://www.nethype.de/

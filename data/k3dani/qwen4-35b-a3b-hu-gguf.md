@@ -2,117 +2,108 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-hu-GGUF es una cuantizacion GGUF no oficial del fine-tune hungaro Qwen4-35B-A3B-hu-FP8 (v2), derivado a su vez del modelo base Qwen/Qwen4-35B-A3B. El artefacto lo publica el usuario independiente k3dani, no el equipo de Qwen ni el proyecto llama.cpp, y esta pensado para ejecutar el modelo en llama.cpp (incluido macOS con Apple Silicon) con un formato Q4_K_M de 35,5 GB.
+Qwen4-35B-A3B-hu-GGUF es una cuantizacion GGUF Q4_K_M del ajuste fino en hungaro de Qwen4-35B-A3B, un modelo de arquitectura MoE (Mixture of Experts) con 35B parametros activos sobre un total de 55.518.065.792 parametros segun los metadatos del Hub. Lo publica el usuario independiente k3dani, que lo deriva de su propio checkpoint FP8 (k3dani/Qwen4-35B-A3B-hu-FP8, v2), a su vez basado en el modelo base Qwen/Qwen4-35B-A3B. No es un lanzamiento oficial de Qwen ni esta respaldado por el equipo Qwen ni por el proyecto llama.cpp.
 
-El modelo conserva la arquitectura MoE del original con 35B de parametros totales y 3B activos, y anade un ajuste fino en hungaro mediante LoRA fusionado mas una correccion de `lm_head`. La cuantizacion se ha realizado con una importance matrix (imatrix) calculada sobre texto hungaro (Wikipedia, legislacion, textos de la UE, conversaciones de tool calling), lo que segun el autor reduce la divergencia KL entre un 23 % y un 27 % frente a la misma cuantizacion sin imatrix.
+El modelo resuelve la necesidad de ejecutar un MoE grande en hardware de consumo y en Apple Silicon, manteniendo calidad aceptable en hungaro mediante una importance matrix (imatrix) calibrada especificamente con texto hungaro. El repositorio incluye el archivo principal Q4_K_M (35,5 GB), una cabeza MTP opcional en Q8_0 (2,0 GB) para decodificacion especulativa, la propia imatrix (0,4 GB) y una version partida en dos ficheros. Es relevante ahora porque permite inferencia local de un modelo de 55.500 millones de parametros en una GPU de consumo con 64 GB o en un DGX Spark (GB10), con licencia Apache 2.0 y soporte de llama.cpp.
 
-Es relevante porque cubre un nicho poco servido: modelos MoE de gran tamano con buen rendimiento en hungaro ejecutables en hardware de consumo (un MacBook Pro M3 Max de 64 GB lo mueve a 66 tokens/s), algo que los lanzamientos oficiales de Qwen rara vez ofrecen con calidad especifica para ese idioma.
+La informacion disponible no incluye la longitud de contexto oficial del modelo base, ni datos de entrenamiento del modelo original, ni resultados de benchmarks estandar (MMLU, HumanEval, GSM8K). Todo lo que se detalla a continuacion proviene de la model card del repositorio y de los metadatos del Hub.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | MoE (transformer con mezcla de expertos), segun el modelo base Qwen4-35B-A3B |
-| Parametros totales | 55.518.065.792 (metadatos del Hub); el nombre comercial indica 35B-A3B |
-| Parametros activos | 3B (segun el identificador A3B) |
-| Longitud de contexto | 32.768 tokens en la configuracion de ejemplo (`-c 32768`); maxima del modelo base no disponible |
-| Tipos de cuantizacion | Q4_K_M con imatrix hungara (publicada); Q5_K_M y Q6_K con imatrix mencionadas pero no publicadas; MTP draft head en Q8_0; imatrix en GGUF |
+| Arquitectura | MoE (Mixture of Experts) de tipo transformer, con tabla de embeddings n-grama por capa (per_layer_token_embd, 128 columnas) y modulo MTP para decodificacion especulativa |
+| Parametros totales | 55.518.065.792 (segun metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parametros activos | 3B (segun la nomenclatura A3B del nombre; no confirmado en la model card) |
+| Longitud de contexto | No disponible de forma oficial; la model card muestra ejemplos con -c 32768 en llama-server |
+| Tipos de cuantizacion | Q4_K_M (modelo principal), Q8_0 (cabeza MTP), Q5_0 (tabla n-grama, forzada por llama.cpp), imatrix en formato GGUF; se mencionan Q5_K_M y Q6_K con imatrix no publicadas |
 | Idiomas soportados | Hungaro (hu) e ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); MTP draft head tambien en GGUF Q8_0 |
+| Formato de pesos | GGUF (llama.cpp), con version partida en dos ficheros; el checkpoint fuente es FP8 |
+| Tamano del repo | 73,4 GB |
+| Tamano del modelo Q4_K_M | 35,5 GB |
+| Vision | No incluida (solo texto; el vision tower no esta presente) |
+| Build minima de llama.cpp | b13385 o superior (commit 451ada1) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un transformer con arquitectura de mezcla de expertos (MoE) de 35B parametros totales y 3B activos, segun la nomenclatura A3B del identificador. Incluye una torre de vision en el modelo base, pero esta cuantizacion es solo texto: la torre de vision no se incluye. Tambien incorpora un modulo MTP (multi-token prediction) que se convierte por separado como draft head para decodificacion especulativa.
+El modelo es un MoE de tipo transformer con 55.518.065.792 parametros totales y, segun la nomenclatura del nombre (Qwen4-35B-A3B), 3B parametros activos por token. Incorpora una tabla de embeddings n-grama por capa (per_layer_token_embd, 128 columnas) que ocupa 14,1 GB del archivo Q4_K_M y que, por no encajar en los bloques K-quant de 256, llama.cpp cuantiza en Q5_0. Esta tabla n-grama proviene intacta del modelo base: el LoRA hungaro no la modifico y antes de la cuantizacion era byte a byte identica a la del checkpoint FP8 oficial. El modelo base incluye tambien un modulo MTP (Multi-Token Prediction) que se convierte por separado con la opcion --mtp y se usa como modelo borrador para decodificacion especulativa.
 
-El proceso de construccion parte del checkpoint FP8 v2 (con los pesos FP8 de-cuantizados a BF16, el LoRA hungaro fusionado y la correccion de `lm_head`), convertido con `convert_hf_to_gguf.py` de llama.cpp build b13385. La importance matrix se calculo con `llama-imatrix` sobre el modelo Q8_0 usando 193 secuencias y 266.781 tokens: Wikipedia hungara, Wikipedia inglesa, texto legal y de contratacion publica de la UE, legislacion hungara y conversaciones de tool calling en hungaro, en formato chat, contexto 2.048 y 130 chunks. Los articulos de los conjuntos de test se excluyeron de la calibracion. La cuantizacion final se hizo con `llama-quantize --imatrix` en Q4_K_M; la tabla de embeddings n-grama (`per_layer_token_embd`, 128 columnas) se mantiene en Q8_0 porque no encaja en bloques K-quant de 256, y representa 14,1 GB de los 35,5 GB totales.
+El proceso de cuantizacion parte del checkpoint FP8 v2, cuyos pesos se descomprimen a BF16 (incluyendo el LoRA hungaro fusionado y el arreglo de lm_head) y se convierten con convert_hf_to_gguf.py de llama.cpp b13385. La importance matrix se calculo con llama-imatrix sobre el modelo Q8_0 usando 193 secuencias y 266.781 tokens de calibracion: Wikipedia en hungaro, Wikipedia en ingles, texto hungaro de la UE y de contratacion publica, legislacion hungara y conversaciones hungaras de tool calling, en formato de chat (--parse-special), con contexto de 2.048 y 130 chunks; los articulos de los conjuntos de test se excluyeron. La cuantizacion final se hizo con llama-quantize --imatrix en Q4_K_M. No se dispone de informacion sobre el entrenamiento del modelo base Qwen4-35B-A3B ni sobre el proceso de ajuste fino hungaro (datos, tokens, RLHF/DPO) mas alla de que existe un LoRA fusionado.
 
 ## Capacidades
 
-- Generacion de texto conversacional en hungaro e ingles, con modo de razonamiento (thinking) activado por defecto y desactivable por peticion mediante `chat_template_kwargs`.
-- Razonamiento multi-paso y respuestas de negocio cotidianas en hungaro (el autor evalua 300 tareas de escritura en hungaro).
-- Tool calling / function calling en hungaro: el conjunto de calibracion incluye conversaciones de tool calling, aunque no se publican benchmarks especificos de esta capacidad.
-- Decodificacion especulativa opcional mediante el modulo MTP convertido como draft head en Q8_0.
-- Soporte de plantilla de chat embebida en el GGUF (requiere `--jinja` en llama.cpp).
-- Capacidad de vision: no incluida en esta cuantizacion (solo texto).
-- Capacidades de audio: no disponibles.
+- Generacion de texto conversacional en hungaro e ingles, con modo de razonamiento (thinking) activado por defecto y desactivable por peticion mediante chat_template_kwargs con enable_thinking.
+- Soporte de tool calling y function calling, segun se deduce del conjunto de calibracion (conversaciones hungaras de tool calling) y de la plantilla de chat incluida en el GGUF con soporte --jinja.
+- Razonamiento multi-paso mediante el modo thinking.
+- Decodificacion especulativa opcional con la cabeza MTP en Q8_0 (aceptacion del borrador del 33-39% en las pruebas del autor).
+- Capacidades multilingues limitadas a hungaro e ingles.
+- Sin capacidades de vision: el vision tower no esta incluido en esta publicacion.
+- No se documentan capacidades de audio, generacion de imagenes ni otras modalidades.
 
 ## Casos de uso
 
-- Atencion al cliente en hungaro: el modelo gestiona conversaciones multi-turno con contexto de hasta 32.768 tokens y respuestas de negocio cotidianas; el autor valida 300 tareas de escritura hungara sin errores mecanicos (sin caracteres chinos, sin bucles de repeticion).
-- Generacion de codigo y asistencia tecnica bilingue hu/en: al estar basado en Qwen4-35B-A3B y soportar tool calling, puede integrarse en asistentes de desarrollo para equipos hungaros que trabajan en ingles.
-- Procesamiento de documentacion legal y administrativa hungara: el modelo se calibro con legislacion hungara y textos de la UE, lo que lo hace adecuado para resumenes y extraccion sobre corpus regulatorios.
-- Despliegue local en estaciones de trabajo con GPU de consumo: con 35,5 GB en Q4_K_M cabe en GPUs de 48 GB o en un Mac con 64 GB unificados, a 66 tokens/s en M3 Max, lo que permite prototipado y uso personal sin nube.
-- Servidor de inferencia con llama-server: el autor lo probo con 8 peticiones paralelas y `-ngl 99`, apto para equipos pequenos con un unico nodo GPU.
-- Traduccion y redaccion hu/en: el ingles se beneficia tambien de la imatrix (20 % del corpus de calibracion es ingles), util para equipos que alternan ambos idiomas.
-- Investigacion sobre cuantizacion con imatrix: el repo publica la imatrix (`imatrix-hu-s3.gguf`) para que otros generen sus propias cuantizaciones, lo que lo convierte en material de referencia para estudios de KLD.
+- Atencion al cliente en hungaro: el modelo puede gestionar conversaciones multi-turno en hungaro e ingles con contexto de hasta 32.768 tokens en llama-server, cubriendo historiales largos de cliente y bases de conocimiento inyectadas en el prompt.
+- Generacion de codigo y asistencia tecnica bilingue: con tool calling y modo thinking, puede integrarse en asistentes de desarrollo que alternan hungaro e ingles, aunque el ajuste fino se centro en texto hungaro general y no en codigo.
+- Automatizacion de documentos legales y administrativos hungaros: la imatrix se calibro con legislacion hungara y texto de contratacion publica, por lo que el modelo es adecuado para resumir, redactar y clasificar documentacion administrativa en hungaro.
+- Despliegue local en estaciones de trabajo con Apple Silicon: con 35,5 GB de pesos Q4_K_M cabe en un Mac con 64 GB de memoria unificada; un tester externo reporto 64-66 tokens/s en un M3 Max con 64 GB.
+- Servidor de inferencia en un DGX Spark (GB10): el autor reporta 67-70 tokens/s con una peticion a la vez y thinking activado o desactivado, lo que permite servir un asistente interno para un equipo pequeno.
+- Traduccion y redaccion hungaro-ingles: el modelo maneja ambos idiomas y la calibracion incluyo un 20% de texto en ingles, por lo que es util para tareas de traduccion y redaccion bilingue en entornos con requisitos de soberania de datos.
+- Prototipado de agentes con tool calling: la plantilla de chat con --jinja y el soporte de modo thinking permiten construir agentes que encadenan llamadas a herramientas en hungaro.
 
 ## Benchmarks y rendimiento
 
-Divergencia KL frente al modelo Q8_0 (menor es mejor), con `llama-perplexity --kl-divergence`, 20 chunks de 2.048 tokens por conjunto, en un NVIDIA GB10 (DGX Spark) con llama.cpp b13385:
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible. La model card solo reporta metricas de cuantizacion y pruebas mecanicas.
 
-| Version | Wikipedia hu | Negocio y legal hu | Respuestas de negocio hu | Wikipedia en |
+Divergencia KL respecto al modelo Q8_0 (menor es mejor), con llama-perplexity --kl-divergence, 20 chunks de 2.048 tokens por conjunto de test, en una NVIDIA GB10 con llama.cpp b13385 (CUDA):
+
+| Variante | Wikipedia hungara | Negocios y legal hungaro | Respuestas comerciales cotidianas | Wikipedia inglesa |
 |---|---:|---:|---:|---:|
-| Q4_K_M sin imatrix | 0,0398 | 0,0323 | 0,0370 | 0,0348 |
-| Q4_K_M con imatrix hungara (este repo) | 0,0306 | 0,0236 | 0,0280 | 0,0259 |
-| Q5_K_M con imatrix (no publicada) | 0,0138 | 0,0108 | 0,0138 | 0,0117 |
-| Q6_K con imatrix (no publicada) | 0,0089 | 0,0071 | 0,0087 | 0,0074 |
+| Q4_K_M sin imatrix | 0.0398 | 0.0323 | 0.0370 | 0.0348 |
+| Q4_K_M con imatrix hungara (este repo) | 0.0306 | 0.0236 | 0.0280 | 0.0259 |
+| Q5_K_M con imatrix hungara (no publicada) | 0.0138 | 0.0108 | 0.0138 | 0.0117 |
+| Q6_K con imatrix hungara (no publicada) | 0.0089 | 0.0071 | 0.0087 | 0.0074 |
 
-En Wikipedia hungara, el Q4_K_M elige el mismo token top que Q8_0 en el 91,86 % de las posiciones (91,20 % sin imatrix) y su perplejidad es un 1,74 % superior a Q8_0 (2,31 % sin imatrix). Las barras de error de KLD son 0,0003-0,0007.
+En Wikipedia hungara, el Q4_K_M elige el mismo token top que el Q8_0 en el 91,86% de las posiciones (91,20% sin imatrix), y su perplejidad es un 1,74% superior a la del Q8_0 (2,31% sin imatrix). Las barras de error de los valores KLD son de 0,0003 a 0,0007. La imatrix reduce la KLD entre un 23% y un 27% en todos los conjuntos de calibracion respecto a la misma cuantizacion sin imatrix.
 
-Comprobaciones mecanicas en 300 tareas de escritura hungara (thinking on, temperatura 0,6, top_p 0,95, top_k 20, llama-server con 8 peticiones paralelas):
+Pruebas mecanicas en 300 tareas de escritura hungara (thinking activado, temperatura 0,6, top_p 0,95, top_k 20, llama-server con 8 peticiones en paralelo): 300 respuestas, 0 errores, 0 vacias, 0 cortadas, 0 caracteres chinos en la respuesta, 0 caracteres CJK en el razonamiento y 0 bucles de repeticion. El autor indica que no se ejecuto la evaluacion ciega de calidad sobre esta cuantizacion, por lo que no afirma que escriba igual que el FP8 o el NVFP4.
 
-| Metrica | Este modelo (Q4_K_M) | Variante NVFP4 s4 (no publicada) |
-|---|---:|---:|
-| Respuestas | 300 | 300 |
-| Errores | 0 | 0 |
-| Vacias | 0 | 1 |
-| Cortadas | 0 | 1 |
-| Caracteres chinos en la respuesta | 0 | 0 |
-| Caracteres CJK en el razonamiento | 0 | 0 |
-| Bucle de repeticion | 0 | 0 |
-
-Velocidad en GB10: 67-70 tokens/s con una peticion a la vez y thinking on/off. Con el draft head MTP la aceptacion fue del 33-39 % y la velocidad de 60-83 tokens/s, sin mejora con la configuracion por defecto. En un MacBook Pro M3 Max de 64 GB, con llama.cpp b13410, se midio 66,1 tokens/s en generacion (`llama-bench tg128`) y 65,8 tokens/s a profundidad de contexto 8k.
-
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
+Velocidad: 67-70 tokens/s en GB10 con una peticion a la vez; con la cabeza MTP como borrador, aceptacion del 33-39% y velocidad de 60-83 tokens/s, sin mejora en la configuracion por defecto. En un M3 Max con 64 GB, un tester externo reporto 64-66 tokens/s.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 35,5 GB para el Q4_K_M en formato GGUF; el repo completo ocupa 37,9 GB (incluye el draft head MTP de 2,0 GB y la imatrix de 0,4 GB).
-- GPU recomendadas: NVIDIA GB10 (DGX Spark) fue el hardware de evaluacion del autor; cualquier GPU con 48 GB o mas (A6000, A100 40/80 GB, H100) permite cargar el modelo completo con `-ngl 99`.
-- Cabe en GPU de consumo: si, en Mac con 64 GB de memoria unificada (M3 Max verificado a 66,1 tokens/s); en GPUs discretas de 24 GB no cabe completo y requeriria offload parcial a CPU.
-- Opciones de despliegue: llama.cpp build b13385 o superior (obligatorio para soporte Qwen4; Homebrew 1.2.0 es build 13368 y no sirve), llama-server con `--jinja -ngl 99 -c 32768`, binarios oficiales de macOS para Apple Silicon; vLLM, Ollama y TGI no estan verificados en la informacion disponible.
-- Latencia y throughput: 67-70 tokens/s en GB10 con una peticion; 60-83 tokens/s con draft head MTP; 66,1 tokens/s en M3 Max 64 GB; 8 peticiones paralelas probadas en llama-server.
+- VRAM estimada para inferencia: unos 35,5 GB de pesos en Q4_K_M, mas overhead de contexto; con -c 32768 el consumo total queda por encima de los 36 GB, por lo que se recomienda un equipo con al menos 48-64 GB de memoria unificada o VRAM.
+- GPU recomendadas: NVIDIA GB10 (DGX Spark) es el hardware de referencia del autor; funciona en Apple Silicon con 64 GB (M3 Max verificado por un tester externo). No se documentan pruebas en A100, H100 ni RTX 4090; una RTX 4090 con 24 GB no puede cargar el modelo completo en Q4_K_M.
+- Cabe en GPU de consumo: si, en configuraciones con 64 GB de memoria (Apple Silicon de gama alta) o en GB10; no cabe en GPUs de 24 GB o menos sin descarga parcial a RAM/CPU.
+- Opciones de despliegue: llama.cpp (build b13385 o superior), llama-server con --jinja -ngl 99 -c 32768; los binarios oficiales de macOS de b13385 o superior (la prueba en Mac uso llama-b13410-bin-macos-arm64). La version de Homebrew 1.2.0 (build 13368) es demasiado antigua. No se mencionan vLLM, Ollama ni TGI en la informacion disponible.
+- Latencia y throughput estimados: 67-70 tokens/s en GB10 con una peticion; 64-66 tokens/s en M3 Max 64 GB; con decodificacion especulativa MTP, 60-83 tokens/s en GB10 segun configuracion.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-hu-GGUF (este) | 55.518.065.792 totales, 3B activos | 32.768 en la config de ejemplo | KLD 0,0306 vs Q8_0 en Wikipedia hu; 66,1 tok/s en M3 Max | Apache 2.0 | Hugging Face, GGUF |
-| Qwen4-35B-A3B-hu-FP8 (v2) | mismos parametros, pesos FP8 | no disponible | referencia de calidad (Q8_0 usado como baseline) | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B (base) | 35B-A3B | no disponible | no disponible | Apache 2.0 | Hugging Face |
-| Qwen4-35B-A3B-hu-NVFP4 | mismos parametros, NVFP4 | no disponible | 300 respuestas con 1 vacia y 1 cortada en pruebas mecanicas | Apache 2.0 | Hugging Face |
-
-No se dispone de datos de modelos comparables de otros fabricantes con fine-tune hungaro en la informacion proporcionada.
+| Qwen4-35B-A3B-hu-GGUF (este repo) | 55,5B totales, 3B activos (segun nomenclatura) | No disponible oficialmente; 32.768 en ejemplos | KLD 0,0306 en Wikipedia hungara frente a Q8_0; 67-70 tok/s en GB10 | Apache 2.0 | GGUF en Hugging Face, 2.304 descargas |
+| k3dani/Qwen4-35B-A3B-hu-FP8 (checkpoint fuente) | 55,5B totales | No disponible | Referencia de calidad; sin comparacion directa con Q8_0 en llama.cpp | Apache 2.0 | FP8 en Hugging Face |
+| k3dani/Qwen4-35B-A3B-hu-NVFP4 | 55,5B totales | No disponible | Variante NVFP4 no publicada (s4): 300 respuestas, 1 vacia y 1 cortada en las pruebas mecanicas | Apache 2.0 | No publicada segun la model card |
+| Qwen/Qwen4-35B-A3B (modelo base oficial) | 55,5B totales | No disponible en la informacion proporcionada | No disponible | No disponible en la informacion proporcionada | Hugging Face |
 
 ## Limitaciones y advertencias
 
-- Es un artefacto no oficial: no esta respaldado por el equipo de Qwen ni por el proyecto llama.cpp, y el autor lo etiqueta como "research-artifact".
-- Solo texto: la torre de vision del modelo base no esta incluida.
-- No se ejecuto la evaluacion ciega de calidad de escritura sobre esta cuantizacion, por lo que no se afirma que escriba igual que el FP8 o el NVFP4.
-- La decodificacion especulativa con el draft head MTP no aporto mejora en GB10 ni en Mac con la configuracion por defecto (aceptacion del 33-39 %).
-- Requiere llama.cpp build b13385 o superior; versiones anteriores (como Homebrew 1.2.0, build 13368) no soportan el modelo.
-- El modo thinking esta activado por defecto y consume tokens de razonamiento; debe desactivarse por peticion si no se desea.
-- La tabla de embeddings n-grama permanece en Q8_0 (14,1 GB), por lo que el ahorro de memoria del Q4_K_M es menor de lo que sugiere el nombre.
-- El contexto maximo real del modelo base no se documenta en la informacion disponible; el ejemplo usa 32.768 tokens.
-- Riesgo de alucinacion y sesgos: no se han publicado evaluaciones especificas; al ser un fine-tune hungaro sobre un base multilingue, el comportamiento fuera de hu/en no esta garantizado.
-- Licencia Apache 2.0: permite uso comercial, pero al ser un derivado no oficial conviene revisar las condiciones del modelo base Qwen4-35B-A3B antes de produccion.
+- Es una cuantizacion no oficial: no esta respaldada por el equipo Qwen ni por el proyecto llama.cpp.
+- Solo texto: el vision tower no esta incluido, por lo que no admite entradas de imagen.
+- Idiomas limitados a hungaro e ingles; el rendimiento en otros idiomas no esta documentado.
+- La evaluacion de calidad de escritura en hungaro de esta cuantizacion se limita a comprobaciones mecanicas; no se ejecuto la evaluacion ciega de calidad, por lo que no hay garantia de que iguale al FP8 o al NVFP4.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; como todo modelo de lenguaje, puede generar contenido incorrecto, especialmente fuera de los dominios de calibracion.
+- Requiere llama.cpp b13385 o superior; versiones antiguas (como la de Homebrew 1.2.0, build 13368) no soportan el modelo.
+- La tabla n-grama de 14,1 GB se cuantiza en Q5_0 por limitaciones de llama.cpp y no contiene informacion especifica del hungaro; en la version partida, la segunda parte contiene solo esa tabla y puede omitirse si se usa una tabla compartida.
+- La decodificacion especulativa con la cabeza MTP no aporto mejora en la configuracion por defecto del autor (aceptacion del 33-39%).
+- Licencia Apache 2.0: permite uso comercial, pero el autor no ofrece garantias sobre el comportamiento en produccion.
+- El modelo base Qwen4-35B-A3B y el ajuste fino hungaro no documentan sesgos conocidos en la informacion disponible.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-GGUF
-- Modelo base del fine-tune: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-FP8
-- Modelo original: https://huggingface.co/Qwen/Qwen4-35B-A3B
-- Variante NVFP4: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-NVFP4
-- Resultados en Mac (gist de karolyp): https://gist.github.com/karolyp/b96ae37aae8afba21e8e72fe733300a3
-- Perfil del tester: https://github.com/karolyp
+- Repositorio GGUF: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-GGUF
+- Checkpoint FP8 fuente: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-FP8
+- Variante NVFP4 mencionada: https://huggingface.co/k3dani/Qwen4-35B-A3B-hu-NVFP4
+- Modelo base oficial: https://huggingface.co/Qwen/Qwen4-35B-A3B
+- Resultados de prueba en Mac M3 Max (gist externo): https://gist.github.com/karolyp/b96ae37aae8afba21e8e72fe733300a3

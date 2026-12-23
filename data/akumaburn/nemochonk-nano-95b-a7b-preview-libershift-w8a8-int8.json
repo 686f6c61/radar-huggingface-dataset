@@ -49,11 +49,5 @@
   "renamed_to": null,
   "renamed_at": null,
   "benchmarks": [],
-  "sources": [
-    {
-      "title": "Microsoft brings Azure SQL Database to the edge (and Arm)",
-      "url": "https://techcrunch.com/2019/05/02/microsoft-brings-azure-sql-database-to-the-edge-and-arm/",
-      "snippet": "May 2, 2019 · Microsoft today announced an interesting update to its database lineup with the preview of Azure SQL Database …Read more"
-    }
-  ]
+  "sources": []
 }

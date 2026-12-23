@@ -1,0 +1,49 @@
+{
+  "schema": 2,
+  "id": "mradermacher/BigQwen2.5-52B-GGUF",
+  "slug": "mradermacher-bigqwen2-5-52b-gguf",
+  "author": "mradermacher",
+  "url": "https://huggingface.co/mradermacher/BigQwen2.5-52B-GGUF",
+  "created_at": "2024-10-02T01:08:39.000Z",
+  "updated_at": "2026-12-23T13:51:46.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": "transformers",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "transformers",
+    "gguf",
+    "mergekit",
+    "merge",
+    "en",
+    "license:apache-2.0",
+    "endpoints_compatible",
+    "region:us",
+    "conversational"
+  ],
+  "likes": 0,
+  "downloads_30d": 73,
+  "trending_score": 0,
+  "parameters": 52268086272,
+  "parameters_human": "52.27B",
+  "storage_bytes": 424224246016,
+  "storage_human": "424.2 GB",
+  "context_length": 32768,
+  "base_model": "allknowingroger/BigQwen2.5-52B",
+  "formats": [
+    "gguf"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

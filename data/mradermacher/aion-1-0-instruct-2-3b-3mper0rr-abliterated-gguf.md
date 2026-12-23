@@ -2,95 +2,95 @@
 
 ## Resumen
 
-`mradermacher/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated-GGUF` es un repositorio de cuantizaciones estaticas en formato GGUF generadas por el usuario mradermacher a partir del modelo base `3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated`. No se trata de un modelo entrenado desde cero, sino de una conversion a GGUF del checkpoint original para su uso en motores de inferencia compatibles con llama.cpp y derivados (Ollama, llama-cpp-python, LM Studio, etc.).
+Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated, un modelo de lenguaje de 2.288.831.488 parametros (aproximadamente 2,3B) de tipo instruct y conversacional, derivado de una variante "abliterated" (sin censura) del modelo base. El repositorio ha sido generado por mradermacher, un conocido cuantizador de la comunidad, a partir del modelo original publicado por el usuario 3MPER0RR.
 
-El nombre indica que el modelo subyacente es un instruct de 2.3B parametros, presumiblemente derivado de una arquitectura tipo transformer de la familia Aion, y con el sufijo "Abliterated", que en la comunidad de modelos abiertos suele referirse a una variante con las capas de rechazo (refusal) atenuadas o eliminadas. El repositorio ofrece un conjunto amplio de niveles de cuantizacion (desde Q2_K hasta Q8_0, ademas de x-f16 e IQ4_XS), lo que permite desplegar el modelo en hardware muy modesto.
+El modelo esta orientado a generacion de texto y conversacion multilingue (ingles, aleman, espanol, portugues, italiano, frances, chino y japones segun los metadatos de la model card), con licencia MIT, lo que facilita su uso comercial y su integracion en pipelines de inferencia locales. Su relevancia actual radica en que ofrece una alternativa ligera (2,3B parametros) ejecutable en hardware de consumo, con cuantizaciones que van desde 1,1 GB (Q2_K) hasta 4,7 GB (f16), y con la particularidad de ser una variante "abliterated" que elimina los mecanismos de rechazo del modelo original.
 
-La relevancia de esta ficha es limitada por la escasez de informacion publicada: no hay model card detallada, no se especifican licencia, idiomas ni datos de entrenamiento, y el repositorio no registra descargas ni likes en el momento de la consulta. Aun asi, se documenta lo disponible para que desarrolladores e investigadores puedan evaluar rapidamente si el artefacto les resulta util.
+La ficha se centra en el repositorio GGUF, pero conviene senalar que la informacion disponible sobre arquitectura, entrenamiento y benchmarks del modelo base es muy limitada: la model card del repositorio GGUF solo documenta el proceso de cuantizacion y las variantes disponibles, sin detalles tecnicos del modelo subyacente.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (presumiblemente transformer, segun nomenclatura "Aion-1.0-Instruct") |
-| Parametros totales | 2.3B (segun el nombre del repositorio) |
+| Arquitectura | no disponible (modelo de lenguaje tipo transformer, inferido por el formato y la libreria transformers) |
+| Parametros totales | 2.288.831.488 (aproximadamente 2,3B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (static quants, convert_type: hf) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (y variantes i1/imatrix en repositorio separado) |
+| Idiomas soportados | en, de, es, pt, it, fr, zh, ja (segun metadatos de la model card) |
+| Licencia | MIT |
+| Formato de pesos | GGUF (cuantizaciones estaticas); el modelo base en safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo subyacente en los datos disponibles. El nombre "Aion-1.0-Instruct-2.3B" sugiere un modelo de 2.3B parametros afinado para instrucciones, pero no se detalla si emplea attention estandar, grouped-query attention, sliding window, ni si incorpora innovaciones como decodificacion especulativa o atencion lineal.
+No se dispone de informacion detallada sobre la arquitectura del modelo base en la documentacion proporcionada. Por el tamano (2,3B parametros), el formato de pesos (safetensors en el modelo original, GGUF en este repositorio) y la libreria declarada (transformers), se trata de un modelo de lenguaje autoregresivo de tipo transformer, pero no se especifican numero de capas, dimensiones de atencion, mecanismo de atencion (estandar, GQA, etc.) ni funcion de activacion.
 
-Tampoco hay datos sobre el corpus de entrenamiento (numero de tokens, composicion, uso de RLHF/DPO) ni sobre el proceso de "abliteration" aplicado. La unica informacion tecnica explicita en la model card son los metadatos de la conversion: `quantize_version: 2`, `output_tensor_quantised: 1`, `convert_type: hf` y la lista de cuantizaciones generadas. El repositorio es, por tanto, un artefacto de cuantizacion y no un modelo documentado de forma autonoma.
+Tampoco se documentan en la informacion disponible el numero de tokens de entrenamiento, la composicion del dataset, ni si se aplicaron tecnicas de RLHF, DPO u otras. La unica innovacion tecnica destacable que si aparece en los metadatos es la naturaleza "abliterated" del modelo: se trata de una variante obtenida mediante tecnicas de abliteracion, que consisten en identificar y modificar las direcciones de activacion responsables de los comportamientos de rechazo en el modelo original, con el objetivo de eliminar la censura y los filtros de seguridad aprendidos. El repositorio GGUF en si no introduce innovaciones arquitectonicas: es una conversion y cuantizacion estandar realizada por mradermacher con su herramienta de cuantizacion, y se ofrece tambien un repositorio separado con cuantizaciones ponderadas/imatrix (i1-GGUF).
 
 ## Capacidades
 
-- Generacion de texto en modo instruct (segun el sufijo "Instruct" del nombre).
-- Razonamiento y conversacion multi-turno: no confirmado por documentacion, pero esperable en un modelo instruct.
-- Generacion de codigo: no disponible.
-- Matematicas: no disponible.
-- Vision: no disponible (no se menciona mmproj ni capacidades multimodales).
+- Generacion de texto y conversacion multi-turno en formato chat/instruct (etiquetas de chat segun el modelo base, no detalladas).
+- Capacidades multilingues declaradas para ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
+- Modelo "abliterated": ausencia de los mecanismos de rechazo tipicos del modelo original, lo que permite respuestas sin filtros de seguridad aprendidos.
+- Razonamiento y generacion de codigo: no disponible (no se documentan capacidades especificas ni benchmarks).
 - Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y multi-step reasoning: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo "thinking" o etiquetas think: no disponible.
-- Capacidad de audio: no disponible.
+- Soporte de agentes y razonamiento multi-paso: no disponible.
+- Capacidades de vision o audio: no disponible (el modelo es text-only segun los tags).
+- Modo de pensamiento (thinking): no disponible.
 
 ## Casos de uso
 
-- Inferencia local en equipos de sobremesa: gracias a las cuantizaciones Q4_K_M y Q4_K_S, el modelo puede ejecutarse en GPUs consumer con 6-8 GB de VRAM o incluso en CPU via llama.cpp, lo que lo hace adecuado para prototipos offline.
-- Despliegue en portatiles y dispositivos con recursos limitados: las variantes Q2_K y Q3_K permiten cargar el modelo en menos de 2 GB de memoria, util para pruebas de concepto en entornos sin GPU dedicada.
-- Integracion en Ollama o LM Studio: al estar en formato GGUF, el modelo se puede importar directamente en estas herramientas para chat local sin infraestructura adicional.
-- Evaluacion de modelos "abliterated": investigadores interesados en estudiar el efecto de eliminar capas de rechazo pueden usar esta variante para comparar comportamientos frente al modelo original.
-- Generacion de texto en pipelines de bajo coste: para tareas de resumen, clasificacion o reescritura donde no se requiere un modelo grande, una variante Q5_K_M o Q6_K ofrece un compromiso razonable entre calidad y huella de memoria.
-- Fine-tuning ligero o experimentacion: las cuantizaciones x-f16 y Q8_0 sirven como referencia de alta fidelidad para validar que la cuantizacion no degrada el comportamiento antes de desplegar variantes mas agresivas.
-- Educacion y aprendizaje: el reducido tamano del modelo y la disponibilidad de multiples niveles de cuantizacion lo convierten en un caso practico para ensenar conceptos de cuantizacion GGUF y despliegue local.
+- Asistentes conversacionales locales en espanol: con 2,3B parametros y cuantizaciones Q4_K_M de 1,6 GB, el modelo puede ejecutarse en portatiles o equipos de sobremesa sin GPU dedicada, gestionando conversaciones multi-turno en espanol para tareas de soporte interno o prototipado.
+- Generacion de texto creativo sin filtros: la naturaleza abliterated lo hace adecuado para proyectos de escritura creativa, guiones o ficcion donde los filtros de seguridad del modelo original resultan restrictivos, siempre que el usuario asuma la responsabilidad del contenido generado.
+- Traduccion y procesamiento multilingue ligero: los ocho idiomas declarados permiten usarlo en tareas de traduccion basica o reescritura entre pares de idiomas (por ejemplo, espanol-portugues o aleman-frances) en entornos con recursos limitados.
+- Prototipado rapido de aplicaciones de chat: al estar disponible en GGUF, se integra facilmente con llama.cpp, Ollama o servidores compatibles con la API de OpenAI, lo que permite montar un endpoint de chat en minutos para pruebas de concepto.
+- Clasificacion y etiquetado de texto: modelos instruct de 2-3B suelen emplearse para tareas de clasificacion zero-shot o few-shot mediante prompts, como categorizacion de tickets o moderacion de contenido en un entorno controlado.
+- Educacion e investigacion sobre abliteracion: el repositorio es util para investigadores que estudian el efecto de la abliteracion en el comportamiento del modelo, comparando las respuestas del modelo abliterated frente al original.
+- Inferencia en dispositivos de borde: las cuantizaciones Q2_K (1,1 GB) y Q3_K_S (1,3 GB) permiten desplegar el modelo en Raspberry Pi o mini-PC con 4-8 GB de RAM para tareas de generacion de texto de baja latencia.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del repositorio GGUF solo documenta las variantes de cuantizacion y su tamano, sin incluir metricas como MMLU, HumanEval, GSM8K ni comparaciones con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (2.3B parametros, aproximada segun cuantizacion):
-  - Q2_K: ~1.5-2 GB
-  - Q3_K_M: ~1.8-2.2 GB
-  - Q4_K_M: ~2.2-2.8 GB
-  - Q5_K_M: ~2.5-3.2 GB
-  - Q6_K: ~2.8-3.5 GB
-  - Q8_0: ~3.2-4 GB
-  - x-f16: ~5-6 GB
-- GPU recomendadas: cualquier GPU consumer con 6 GB o mas (RTX 3060, RTX 4060, RTX 4070, RTX 4090) puede ejecutar comodamente las cuantizaciones Q4-Q8. En GPUs de datacenter (A100, H100) el modelo queda sobredimensionado en VRAM pero funciona sin problema.
-- Cabe en consumer GPU: si, en practicamente cualquier GPU moderna con 4 GB o mas para cuantizaciones bajas; en CPU tambien es viable con llama.cpp.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, llama-cpp-python, text-generation-webui, KoboldCpp. vLLM y TGI no soportan GGUF de forma nativa en todas sus versiones (vLLM tiene soporte experimental limitado).
-- Latencia y throughput estimados: no disponibles. En una RTX 4090 con Q4_K_M se espera un throughput alto (decenas de tokens por segundo) por el reducido tamano, pero no hay mediciones publicadas.
+- VRAM/RAM estimada para inferencia: entre 1,1 GB (Q2_K) y 4,7 GB (f16) solo para los pesos; hay que anadir el espacio para el contexto KV cache, que depende de la longitud de contexto (no disponible). En la practica, Q4_K_M (1,6 GB) requiere aproximadamente 2-3 GB de memoria total con contexto moderado.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090) puede ejecutar las cuantizaciones Q4-Q8 con holgura; en GPUs profesionales (A100, H100) el modelo es muy pequeno y quedaria infrautilizado, aunque funciona.
+- Cabe en GPU consumer: si, en practicamente todas las GPU consumer modernas; tambien en CPU con llama.cpp.
+- Opciones de despliegue: llama.cpp, Ollama, text-generation-inference (TGI), servidores compatibles con la API de OpenAI (por ejemplo, llama-cpp-python con servidor), y transformers con el modelo base en safetensors.
+- Latencia y throughput estimados: no disponible (no se publican datos). Por el tamano, en una RTX 4090 con Q4_K_M se espera una generacion muy rapida (decenas de tokens por segundo), pero es una estimacion no verificada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated (GGUF) | 2.3B | no disponible | no disponible | GGUF | Hugging Face |
-| Qwen2.5-3B-Instruct (GGUF) | 3B | 32K | Apache 2.0 | GGUF | Hugging Face, Ollama |
-| Llama-3.2-3B-Instruct (GGUF) | 3B | 128K | Llama 3.2 Community License | GGUF | Hugging Face, Ollama |
-| Phi-3.5-mini-instruct (GGUF) | 3.8B | 128K | MIT | GGUF | Hugging Face, Ollama |
+No se dispone de datos de rendimiento del modelo, por lo que la comparativa se limita a caracteristicas objetivas frente a alternativas de tamano similar en la categoria de modelos instruct ligeros.
 
-La comparativa se ofrece a efectos de referencia de categoria (modelos instruct de ~3B en GGUF). No hay datos de rendimiento del modelo Aion que permitan una comparacion cuantitativa con los alternativas.
+| Modelo | Parametros | Contexto | Licencia | Formato GGUF | Notas |
+|---|---|---|---|---|---|
+| Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated (este) | 2,3B | no disponible | MIT | Si (Q2_K a f16) | Variante abliterated, 8 idiomas declarados |
+| Qwen2.5-3B-Instruct | 3,1B | 32K (segun documentacion publica del modelo) | Apache 2.0 | Si | Modelo de referencia de la comunidad, ampliamente evaluado |
+| Llama-3.2-3B-Instruct | 3,2B | 128K (segun documentacion publica del modelo) | Llama 3.2 Community License | Si | Requiere aceptar licencia de Meta |
+| Gemma-2-2B-it | 2,6B | 8K (segun documentacion publica del modelo) | Gemma Terms of Use | Si | Restricciones de uso comercial en la licencia |
+
+Nota: los datos de contexto y licencia de los modelos comparables provienen de documentacion publica general y no de la informacion proporcionada en esta busqueda; se incluyen solo como referencia orientativa. No hay benchmarks que permitan comparar el rendimiento real del modelo Aion frente a estas alternativas.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no disponibles, pero al tratarse de un modelo "abliterated" es esperable que las capas de rechazo esten atenuadas, lo que puede incrementar la generacion de contenido sensible o inapropiado.
-- Riesgo de alucinacion: no evaluado; los modelos de 2-3B parametros suelen tener mayor tasa de alucinacion que modelos de mayor tamano.
-- Limitaciones de contexto o idioma: no disponibles; no se especifica ventana de contexto ni idiomas soportados.
-- Restricciones de licencia: la licencia no esta declarada en el repositorio, por lo que no se puede garantizar el uso comercial. Es imprescindible consultar el repositorio del modelo base (`3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated`) antes de cualquier despliegue productivo.
-- Caveat de produccion: el repositorio no registra descargas ni likes, y la model card es minima; se recomienda validar el comportamiento del modelo en el caso de uso concreto antes de adoptarlo.
-- La cuantizacion Q2_K puede degradar notablemente la calidad; para uso real se recomienda Q4_K_M o superior.
-- El sufijo "Abliterated" implica una modificacion no estandar del modelo original; los resultados pueden diferir de los del checkpoint base.
+- Sesgos conocidos: no disponible. Al ser un modelo abliterated, es previsible que los sesgos del modelo original se mantengan o incluso se amplifiquen al eliminar los mecanismos de rechazo.
+- Riesgo de alucinacion: no cuantificado; en modelos de 2-3B el riesgo de alucinacion es generalmente elevado, especialmente en tareas de conocimiento factual y razonamiento complejo.
+- Limitaciones de contexto o idioma: la longitud de contexto no esta documentada; los idiomas declarados son ocho, pero no hay evaluaciones de calidad por idioma, y es probable que el rendimiento en espanol, portugues, italiano, frances, chino y japones sea inferior al de ingles.
+- Restricciones de licencia: la licencia MIT es permisiva y permite uso comercial, pero el modelo es una variante abliterated de un modelo base cuyo origen y licencia original no se detallan en la informacion disponible; conviene verificar la licencia del modelo base (3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated) antes de usarlo en produccion.
+- Caveat importante para produccion: la abliteracion elimina los filtros de seguridad, por lo que el modelo puede generar contenido danino, ilegal o inapropiado; no es adecuado para aplicaciones orientadas al publico sin una capa adicional de moderacion. Ademas, la ausencia de benchmarks y de documentacion tecnica del modelo base dificulta evaluar su calidad frente a alternativas.
+- El repositorio tiene 0 likes y 1605 descargas, lo que sugiere una adopcion limitada y poca validacion por parte de la comunidad.
+- El tag "microsoft" aparece en los metadatos sin explicacion en la model card; no se puede confirmar la relacion con Microsoft ni el origen real del modelo base.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/mradermacher/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated-GGUF
 - Modelo base: https://huggingface.co/3MPER0RR/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated
+- Cuantizaciones ponderadas/imatrix (i1-GGUF): https://huggingface.co/mradermacher/Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated-i1-GGUF
+- Pagina de descargas de mradermacher: https://hf.tst.eu/model#Aion-1.0-Instruct-2.3B-3MPER0RR-Abliterated-GGUF
+- FAQ y peticiones de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica comparativa de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa de mradermacher: https://www.nethype.de/

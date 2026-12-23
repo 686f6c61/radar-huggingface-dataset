@@ -2,50 +2,54 @@
 
 ## Resumen
 
-`MEN22/haredi-gemma4-e4b-gguf` es un ajuste fino (fine-tuning) del modelo base `google/gemma-4-E4B-it` orientado a hebreo y adaptado al registro y las convenciones del público jaredí (ultraortodoxo). El autor, MEN22, distribuye únicamente una versión cuantizada en formato GGUF (Q4_K_M) de 5,3 GB, pensada para ejecutarse en LM Studio y llama.cpp sobre equipos con 16 GB de RAM sin GPU dedicada.
+`MEN22/haredi-gemma4-e4b-gguf` es un ajuste fino del modelo base `google/gemma-4-E4B-it` orientado a la comunidad judía ultraortodoxa (haredí). El autor, MEN22, lo ha entrenado para responder en hebreo estándar con un registro adecuado a ese público, aplicar un filtro de contenidos estricto (con rechazo explícito de temas prohibidos y una frase fija de reproche ante intentos de jailbreak) y operar como agente de código mediante tool calling en el formato de Gemma 4.
 
-El modelo resuelve tres problemas concretos: generar hebreo estándar con estilo adecuado al público objetivo, aplicar un filtro de contenido estricto con rechazo explícito de temas considerados prohibidos (incluida una frase fija de reproche ante intentos de jailbreak) y funcionar como agente de código con tool calling en el formato de Gemma 4, entrenado sobre el sistema de agente KtavAgent. La relevancia actual radica en que demuestra un caso de uso de alineación cultural y de seguridad muy específico sobre un modelo abierto pequeño, con despliegue en hardware de consumo.
+Se distribuye únicamente en formato GGUF con cuantización Q4_K_M, en un archivo de 5,3 GB, pensado para ejecutarse en LM Studio o llama.cpp sobre un equipo convencional con 16 GB de RAM y sin GPU dedicada. El modelo tiene 7.518.069.290 parámetros según los metadatos del Hub y está etiquetado como `base_model:google/gemma-4-E4B-it`.
 
-El repositorio tiene 0 descargas y 1 like en el momento de la consulta, y fue creado y actualizado el 20 de diciembre de 2026. Los metadatos del Hub indican 7.518.069.290 parámetros de pesos completos, aunque la model card describe el modelo base como "E4B" (categoría de eficiencia de Gemma), sin detallar la arquitectura interna.
+Su relevancia es de nicho: no compite en benchmarks generales, sino que cubre un caso de uso muy concreto (asistente conversacional y agente de código en hebreo con moderación de contenido alineada con normas haredíes). La versión publicada es la inicial, con el autor indicando que prioriza calidad del hebreo frente a tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (derivado de google/gemma-4-E4B-it; la model card no detalla la arquitectura) |
-| Parametros totales | 7.518.069.290 (según metadatos del Hub para los pesos completos); el nombre del modelo indica la variante "E4B" de Gemma 4 |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q4_K_M (única cuantización publicada en el repo) |
-| Idiomas soportados | hebreo (he) |
-| Licencia | Gemma (sujeta a los términos de uso de Gemma de Google) |
-| Formato de pesos | GGUF (archivo `haredi-e4b-Q4_K_M.gguf`, 5,3 GB) |
+| Arquitectura | No disponible en la informacion proporcionada (derivado de google/gemma-4-E4B-it) |
+| Parametros totales | 7.518.069.290 (metadatos del Hub) |
+| Parametros activos | No disponible |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada en el repo) |
+| Idiomas soportados | Hebreo (he) |
+| Licencia | Gemma (terminos de uso de Gemma de Google) |
+| Formato de pesos | GGUF |
+| Tamano del repositorio | 5,3 GB |
+| Modelo base | google/gemma-4-E4B-it |
+| Libreria | gguf |
+| Pipeline | text-generation |
 
 ## Arquitectura y entrenamiento
 
-La model card no describe la arquitectura interna del modelo base `google/gemma-4-E4B-it`; únicamente indica que el ajuste se realizó mediante LoRA con rango r=32 sobre datos en hebreo. El conjunto de entrenamiento incluyó conocimiento extraído de la enciclopedia "HaMikhlol" (המכלול), junto con ejemplos de rechazo de contenido y ejemplos de uso como agente de código. Tras la fase LoRA se aplicó DPO (Direct Preference Optimization) sobre pares de preferencia recogidos a partir de errores del propio modelo.
+No se detalla la arquitectura interna en la informacion disponible; el modelo hereda la de `google/gemma-4-E4B-it`, cuyo diseño (transformer, atencion, etc.) no se especifica en la model card. Lo que si se documenta es el proceso de ajuste: se aplico un LoRA con rango 32 sobre datos en hebreo, incluyendo conocimiento extraido de la enciclopedia haredí "HaMichlol" y ejemplos de bloqueo de contenido y de uso como agente. Posteriormente se realizo una fase de DPO (Direct Preference Optimization) sobre pares de preferencia generados a partir de errores del propio modelo.
 
-La innovación técnica destacable no está en la arquitectura sino en el procedimiento de alineación: un filtro de contenido deliberadamente conservador ("mejor un rechazo de más que una respuesta prohibida") con una frase fija de reproche ante intentos de jailbreak, y un entrenamiento específico de tool calling en el formato de Gemma 4, con una sola llamada a herramienta por mensaje, sobre el sistema de agente KtavAgent. La model card indica explícitamente que la decodificación especulativa (MTP) no está soportada en esta versión.
+El ajuste tambien cubre el sistema de agente `KtavAgent`, con tool calling en el formato nativo de Gemma 4 y una restriccion operativa: una unica llamada a herramienta por mensaje. La decodificacion especulativa (MTP) no esta soportada en esta version, segun indica el autor.
 
 ## Capacidades
 
-- Generación de texto en hebreo: conversación, explicaciones, redacción y resumen.
-- Filtro de contenido: rechazo de temas considerados prohibidos; ante intentos de jailbreak, el modelo debe responder con una frase de reproche predefinida (aunque la model card advierte que no siempre es exacta y a veces se limita a un rechazo genérico).
+- Generacion de texto y conversacion multi-turno en hebreo.
+- Redaccion, explicacion y resumen en hebreo estandar.
+- Filtro de contenidos: rechazo de temas considerados prohibidos, con una frase fija de reproche ante intentos de jailbreak (aunque el autor advierte que no siempre se aplica de forma exacta y a veces se limita a un rechazo generico).
 - Tool calling / function calling en el formato de Gemma 4, con una sola llamada por mensaje.
-- Uso como agente de código, entrenado sobre el sistema KtavAgent.
-- Conversación multi-turno (pipeline `text-generation`, tag `conversational`).
-- Compatibilidad con endpoints y con LM Studio / llama.cpp.
-- No se documentan capacidades de visión, audio ni modo de razonamiento explícito.
+- Uso como agente de codigo mediante el sistema KtavAgent.
+- Capacidad conversacional (tag `conversational`) y compatibilidad con endpoints.
+- No se documentan capacidades de vision, audio ni modo de razonamiento extendido.
 
 ## Casos de uso
 
-- Asistente conversacional en hebreo para comunidades jaredíes: el modelo está ajustado para responder en hebreo estándar con un registro adaptado al público objetivo, lo que lo hace adecuado para portales de consulta, atención comunitaria o asistencia educativa en ese idioma.
-- Filtrado de contenido en plataformas comunitarias: su política de rechazo deliberadamente estricta permite usarlo como capa de moderación o como asistente que evita temas sensibles, aceptando el coste de falsos positivos en solicitudes legítimas.
-- Agente de código con tool calling: al estar entrenado sobre KtavAgent y soportar el formato de tool calling de Gemma 4, puede integrarse en flujos de automatización que requieran una única llamada a herramienta por turno (por ejemplo, consultar una API o ejecutar una acción concreta).
-- Despliegue local sin GPU: el GGUF Q4_K_M de 5,3 GB se ejecuta en LM Studio o llama.cpp en equipos con 16 GB de RAM sin tarjeta gráfica, lo que facilita su uso en entornos domésticos o institucionales con hardware modesto.
-- Generación y resumen de textos en hebreo: redacción de correos, resúmenes de documentos y explicaciones didácticas en hebreo, aprovechando el ajuste LoRA sobre datos en ese idioma.
-- Prototipado de asistentes con alineación cultural específica: sirve como referencia para investigar cómo un LoRA + DPO sobre un modelo abierto pequeño puede imponer un registro y una política de contenido muy concretos sin reentrenar desde cero.
-- Evaluación de robustez frente a jailbreak: el comportamiento documentado (frase fija de reproche, rechazos excesivos) lo convierte en un caso de estudio para medir tasas de rechazo y de evasión en modelos filtrados.
+- Asistente conversacional en hebreo para consultas cotidianas: el modelo responde en hebreo estandar con registro adaptado al publico haredi, lo que lo hace adecuado para atencion en comunidades donde el hebreo coloquial o el registro laico no encajan.
+- Moderacion de contenido en aplicaciones comunitarias: el filtro estricto integrado permite desplegar un chatbot que rechace temas no permitidos sin necesidad de una capa externa de moderacion, aunque conviene combinarlo con reglas propias por el riesgo de sobrebloqueo.
+- Agente de codigo local en Windows: el autor publica un instalador (`MEN22/ktavagent-windows`) que conecta el modelo con un agente de codigo local; encaja en entornos sin GPU donde se requiere asistencia de programacion con tool calling.
+- Generacion y resumen de textos en hebreo: redaccion de correos, resumenes de documentos y explicaciones, aprovechando el ajuste sobre datos de la enciclopedia haredi.
+- Despliegue en equipos de bajos recursos: al caber en 16 GB de RAM sin GPU dedicada, sirve para prototipos, aulas o entornos de escritorio donde no hay infraestructura de inferencia.
+- Integracion en LM Studio para pruebas rapidas: la model card detalla el flujo de importacion del archivo GGUF y el uso de la plantilla de chat de Gemma 4, lo que facilita evaluaciones por parte de usuarios no tecnicos.
+- Base para ajustes posteriores en hebreo: al ser un LoRA + DPO sobre Gemma 4 E4B, puede servir como punto de partida para otros dominios en hebreo con requisitos de moderacion.
 
 ## Benchmarks y rendimiento
 
@@ -53,38 +57,38 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM/RAM estimada para inferencia: el autor indica que el GGUF Q4_K_M (5,3 GB) funciona en un equipo con 16 GB de memoria RAM sin tarjeta gráfica.
-- GPU recomendadas: no disponible (la model card no especifica GPU; el caso de uso declarado es CPU con 16 GB de RAM).
-- Cabe en GPU de consumo: no confirmado por el autor; por tamaño de archivo (5,3 GB en Q4_K_M) sería compatible con GPUs de consumo con 8 GB o más de VRAM, pero no hay datos publicados de rendimiento en GPU.
-- Opciones de despliegue: LM Studio (importación del archivo `haredi-e4b-Q4_K_M.gguf` y plantilla de chat de Gemma 4), llama.cpp; el repo incluye el tag `endpoints_compatible`.
-- Latencia y throughput estimados: no disponible.
-- Nota: la decodificación especulativa (MTP) no está soportada en esta versión.
+- VRAM/RAM estimada: el autor indica que funciona en un equipo con 16 GB de memoria sin tarjeta grafica, con el archivo Q4_K_M de 5,3 GB.
+- GPU recomendadas: no se especifican; el modelo esta pensado para ejecucion en CPU.
+- Cabe en GPU de consumo: si, siempre que se disponga de al menos ~6-8 GB de VRAM para cargar el GGUF Q4_K_M completo con overhead; no se documentan pruebas concretas en RTX 4090, A100 o H100.
+- Opciones de despliegue: LM Studio y llama.cpp (mencionados explicitamente); al ser GGUF, es compatible con el ecosistema llama.cpp (Ollama, entre otros) aunque no se documenta.
+- Latencia y throughput: no disponibles.
+- Nota: la decodificacion especulativa (MTP) no esta soportada, por lo que no se puede acelerar por esa via.
 
 ## Comparativa con modelos similares
 
 | Modelo | Parametros | Contexto | Idiomas | Licencia | Formato | Notas |
 |---|---|---|---|---|---|---|
-| MEN22/haredi-gemma4-e4b-gguf | 7.518.069.290 (pesos completos según Hub) | no disponible | he | Gemma | GGUF (Q4_K_M) | Ajuste LoRA + DPO sobre gemma-4-E4B-it; filtro de contenido y agente KtavAgent |
-| google/gemma-4-E4B-it (modelo base) | no disponible en la información | no disponible | no disponible | Gemma | no disponible | Modelo base oficial de Google; sin el ajuste cultural ni el filtro |
-| Otros ajustes en hebreo sobre Gemma | no disponible | no disponible | he | Gemma | GGUF | No se dispone de datos comparables en la información proporcionada |
+| MEN22/haredi-gemma4-e4b-gguf | 7.518.069.290 | No disponible | Hebreo | Gemma | GGUF (Q4_K_M) | Ajuste haredi con filtro de contenido y agente |
+| google/gemma-4-E4B-it | No disponible en la informacion | No disponible | Multilingue (segun modelo base) | Gemma | Safetensors (modelo base) | Modelo base sin ajuste ni filtro |
+| Otros ajustes en hebreo | No disponible | No disponible | Hebreo | Variable | Variable | No se dispone de datos comparables en la informacion proporcionada |
 
-No se dispone de datos de benchmarks ni de otros modelos comparables en la información proporcionada, por lo que la comparativa se limita a la relación con el modelo base.
+No se dispone de benchmarks ni de modelos comparables documentados en la informacion proporcionada para establecer una comparativa cuantitativa.
 
 ## Limitaciones y advertencias
 
-- Alucinación: la model card advierte explícitamente de que el modelo puede inventar referencias bibliográficas, nombres y hechos religiosos; no debe usarse como fuente y requiere verificación contra el original.
-- Frase de reproche imprecisa: la respuesta fija ante jailbreak no siempre es exacta y en algunos casos el modelo se limita a un rechazo genérico.
-- Exceso de bloqueo: pueden producirse rechazos ante solicitudes legítimas, por diseño ("mejor un rechazo de más que una respuesta prohibida").
-- Contexto: la longitud de contexto no está documentada en la información disponible.
-- Idioma: el modelo está ajustado únicamente para hebreo; no hay datos sobre su rendimiento en otros idiomas.
-- Licencia: derivado de Gemma y sujeto a los términos de uso de Gemma de Google; es necesario revisar las restricciones de uso comercial de dichos términos antes de desplegarlo en producción.
-- Sin MTP: la decodificación especulativa no está soportada, lo que limita las optimizaciones de latencia disponibles.
-- Madurez: el repositorio tiene 0 descargas y 1 like, y la model card lo describe como versión inicial ("הגרסה הראשית"), sin benchmarks publicados.
-- Tool calling limitado a una llamada por mensaje, lo que restringe flujos de agente que requieran múltiples herramientas en un mismo turno.
+- Alucinacion: el autor advierte explicitamente de que el modelo puede inventar referencias bibliograficas, nombres y datos halajicos; no debe usarse como fuente y requiere verificacion contra el original.
+- La frase fija de reproche ante jailbreak no siempre se aplica con precision; en algunos casos el modelo solo emite un rechazo generico.
+- Sobrerrechazo: pueden producirse negativas ante peticiones legitimas, ya que el filtro esta disenado deliberadamente hacia el lado restrictivo ("mejor un rechazo de mas que una respuesta prohibida").
+- Cobertura idiomatica limitada: solo hebreo; no se documenta soporte de otros idiomas.
+- Tool calling restringido a una llamada por mensaje, lo que limita flujos de agente que requieran encadenar varias herramientas en un mismo turno.
+- Sin decodificacion especulativa (MTP), lo que reduce el rendimiento en comparacion con implementaciones que si la soportan.
+- Licencia Gemma: el uso comercial esta sujeto a los terminos de uso de Gemma de Google, que incluyen obligaciones de atribucion y restricciones de uso; conviene revisarlos antes de desplegar en produccion.
+- Version inicial: el autor la describe como la primera version, por lo que cabe esperar cambios en futuras iteraciones.
+- No se documentan evaluaciones de seguridad independientes ni benchmarks publicos.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MEN22/haredi-gemma4-e4b-gguf
+- Modelo en Hugging Face: https://huggingface.co/MEN22/haredi-gemma4-e4b-gguf
 - Modelo base: https://huggingface.co/google/gemma-4-E4B-it
-- Términos de uso de Gemma: https://ai.google.dev/gemma/terms
-- No se han encontrado otros enlaces (papers, blogs, repos o demos) en la información proporcionada.
+- Agente de codigo para Windows: https://huggingface.co/MEN22/ktavagent-windows
+- Terminos de uso de Gemma: https://ai.google.dev/gemma/terms

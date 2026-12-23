@@ -2,86 +2,103 @@
 
 ## Resumen
 
-Dream-v0-Instruct-7B-SliceGPT-30-LoRA es un adaptador LoRA publicado por el usuario vanshnawander sobre el modelo podado vanshnawander/Dream-v0-Instruct-7B-SliceGPT-30, que a su vez deriva de Dream-v0-Instruct-7B, un modelo de difusión para generación de texto de 7.000 millones de parámetros. El adaptador se ha entrenado de forma secuencial sobre tres conjuntos de datos (WikiText-2, C4 y Alpaca) y se fusiona en la arquitectura SliceGPT guardada, según indica la model card.
+Dream-v0-Instruct-7B-SliceGPT-30-LoRA es un checkpoint derivado de Dream-v0-Instruct-7B, un modelo de difusion para generacion de texto de aproximadamente 7.000 millones de parametros. Lo publica el usuario vanshnawander y aplica una cadena de poda estructurada con SliceGPT (reduccion del 30 % de los canales) seguida de un ajuste fino secuencial mediante LoRA sobre los splits de WikiText-2, C4 y Alpaca. El resultado es un modelo mas pequeno en computo que el original, con el adaptador final fusionado en la arquitectura SliceGPT guardada.
 
-El modelo combina dos técnicas de compresión: poda estructurada mediante SliceGPT (que reduce las dimensiones internas de las capas del transformer) y ajuste fino con LoRA. El resultado es un checkpoint de aproximadamente 11,9 GB en formato safetensors con código personalizado, orientado a escenarios de inferencia con requisitos de memoria reducidos respecto al modelo original.
+El interes practico esta en que permite evaluar el impacto real de la poda SliceGPT sobre un modelo de difusion de texto: el repositorio incluye manifiestos de entrenamiento (`finetune_manifest.json`), adaptadores intermedios y finales en `adapters/`, un script de carga (`load_checkpoint.py`) y resultados completos de evaluacion por benchmark con JSON sin procesar y revisiones de pesos fijadas por hash.
 
-La relevancia de esta ficha es acotada: se trata de un experimento de investigación con cero descargas y cero likes en el momento de la consulta, sin licencia declarada ni benchmarks publicados en la información disponible. Su interés técnico radica en documentar el flujo de poda más LoRA sobre un modelo de difusión de texto, no en su uso directo en producción.
+Se trata de un artefacto de investigacion con 37 descargas y sin likes en el momento de la consulta, orientado a experimentacion con tecnicas de compresion y a la replicacion de evaluaciones, no a un despliegue de produccion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer de difusión para texto (Dream), podado con SliceGPT y ajustado con LoRA |
-| Parametros totales | 7B nominales en el modelo base; el número exacto tras la poda del 30 % no está disponible |
+| Arquitectura | Transformer de difusion para texto (capa de ruido y paso de denoising), podada con SliceGPT al 30 % y ajustada con LoRA |
+| Parametros totales | No disponible de forma explicita; el modelo base es de ~7B y el checkpoint esta podado al 30 % |
 | Parametros activos | No aplica (no es MoE) |
 | Longitud de contexto | No disponible |
-| Tipos de cuantizacion | No disponible |
-| Idiomas soportados | No disponible |
+| Tipos de cuantizacion | No disponible (los pesos se publican en BF16) |
+| Idiomas soportados | No disponibles (el ajuste LoRA usa WikiText-2, C4 y Alpaca, predominantemente en ingles) |
 | Licencia | No disponible |
-| Formato de pesos | safetensors, con código personalizado (`custom_code`) y adaptadores en el directorio `adapters/` |
+| Formato de pesos | Safetensors (con `custom_code`; tamano del repo 11,9 GB) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base pertenece a la familia Dream, un modelo de difusión para generación de texto que aplica un proceso de denoising iterativo sobre representaciones discretas en lugar de la decodificación autorregresiva clásica. Sobre ese modelo se ha aplicado SliceGPT, una técnica de poda estructurada que elimina filas y columnas de las matrices de pesos mediante rotaciones ortogonales, reduciendo el tamaño efectivo de las capas sin necesidad de hardware especializado. El sufijo "30" del identificador sugiere una poda del 30 %, aunque la model card no lo confirma explícitamente.
+El modelo base pertenece a la familia Dream, un paradigma de generacion de texto por difusion: en lugar de predecir el siguiente token de forma autorregresiva, el modelo parte de una secuencia enmascarada o ruidosa y aplica un proceso iterativo de denoising. La evaluacion registrada en la model card confirma este funcionamiento: HumanEval y tinyGSM8k se generan con 512 pasos de denoising para 512 tokens, frente al enfoque de bloque unico de 512 tokens que usa LLaDA.
 
-El adaptador LoRA se ha entrenado de forma secuencial sobre tres conjuntos de datos en el orden WikiText-2, C4 y Alpaca. La model card indica que los adaptadores intermedios y el final se encuentran en el directorio `adapters/`, que los ajustes y las revisiones de origen están registrados en `finetune_manifest.json` y que la verificación de recarga y forward pass se superó correctamente. No se especifican hiperparámetros de entrenamiento, número de tokens procesados, ni si hubo fases de RLHF o DPO. Tampoco se documenta la innovación de decodificación especulativa ni mecanismos de atención lineal.
+Sobre ese modelo se aplica SliceGPT, una tecnica de poda estructurada que reduce la dimension de los canales internos eliminando filas y columnas de las matrices de pesos tras una transformacion ortogonal, en este caso con una reduccion del 30 %. Despues se ejecuta un ajuste fino secuencial con LoRA sobre tres splits en orden: WikiText-2, C4 y Alpaca. El adaptador final se fusiona en la arquitectura SliceGPT guardada, mientras que los adaptadores intermedios y finales permanecen en `adapters/`. Las configuraciones y revisiones de codigo fuente quedan registradas en `finetune_manifest.json`, y segun el autor la verificacion de recarga y forward pass fue superada.
 
 ## Capacidades
 
-- Generación de texto mediante difusión iterativa (denoising), no autorregresiva.
-- Razonamiento y generación de código: el ajuste sobre Alpaca indica capacidad de seguir instrucciones, aunque no hay evaluación publicada que lo cuantifique.
-- Soporte de tool calling / function calling: no disponible en la información proporcionada.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponibles; los datasets de ajuste (WikiText-2, C4, Alpaca) son predominantemente en inglés.
-- Capacidades especiales: el modelo base Dream está diseñado para generación de texto con relleno de huecos (infilling), pero la model card no confirma que esta capacidad se preserve tras la poda y el ajuste LoRA.
+- Generacion de texto no autorregresiva mediante difusion iterativa (denoising).
+- Razonamiento y conocimiento general evaluados en tareas de opcion multiple (ARC, OpenBookQA, PIQA, BoolQ, WinoGrande).
+- Generacion de codigo evaluada en HumanEval con 512 pasos de denoising.
+- Aritmetica basica y problemas de matematicas evaluados en tinyGSM8k con 5 ejemplos en contexto.
+- Ajuste de instrucciones (Alpaca) mediante LoRA, orientado a seguir instrucciones en ingles.
+- Soporte de `custom_code`: la carga requiere el codigo personalizado incluido en el repositorio.
+- No se documenta soporte de tool calling, agentes, vision, audio ni modo de pensamiento.
 
 ## Casos de uso
 
-- Investigación en compresión de modelos de difusión de texto: el checkpoint permite reproducir el flujo SliceGPT más LoRA secuencial y comparar la calidad del modelo podado frente al original en tareas de generación condicionada.
-- Evaluación de robustez tras poda estructurada: útil para medir cómo afecta una poda del 30 % a la coherencia de las muestras generadas por denoising en WikiText-2 y C4.
-- Experimentos de ajuste eficiente en memoria: el adaptador LoRA fusionado sirve como referencia para estudiar el impacto de entrenar secuencialmente sobre dominios distintos (texto general, web e instrucciones).
-- Prototipado de generación de texto no autorregresiva: permite explorar latencias y patrones de error de la difusión de texto en un entorno con menos memoria que el modelo de 7B completo.
-- Base para cuantización posterior: al ser un checkpoint safetensors con código personalizado, puede servir de punto de partida para experimentos de cuantización y despliegue en GPUs de consumo.
-- Reproducción de pipelines de evaluación: la model card menciona un "structured-diffusion-eval portable runner", por lo que el modelo encaja en flujos de evaluación comparativa de modelos de difusión de texto.
+- Investigacion en compresion de modelos: reproducir la poda SliceGPT al 30 % sobre Dream-v0-Instruct-7B y comparar la perplexidad en C4 (31,95) y WikiText-2 (19,02) frente al modelo sin podar.
+- Evaluacion de difusion de texto: usar el runner portable de evaluacion de difusion estructurada para medir el efecto de los pasos de denoising (512 pasos en HumanEval y tinyGSM8k) sobre la calidad de generacion.
+- Estudio de ajuste secuencial con LoRA: analizar los adaptadores intermedios en `adapters/` para medir como cambia el modelo tras cada split (WikiText-2, C4, Alpaca).
+- Reproducibilidad de benchmarks: los JSON sin procesar y las revisiones de pesos fijadas por hash permiten auditar resultados de ARC, BoolQ, PIQA, WinoGrande y tinyGSM8k en entornos de investigacion.
+- Prototipado de generacion de codigo en entornos academicos: HumanEval con 512 tokens y 512 pasos de denoising sirve para estudiar el coste computacional de la difusion frente a modelos autorregresivos.
+- Experimentos de destilacion o recuperacion tras poda: el checkpoint podado y ajustado puede usarse como punto de partida para estudiar tecnicas de recuperacion de capacidad en modelos de difusion.
+- Docencia sobre arquitecturas de difusion: el repositorio incluye `load_checkpoint.py` y manifiestos que facilitan explicar el flujo completo de poda, ajuste y evaluacion.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card indica que las puntuaciones se publican por separado, pero no se incluye enlace ni cifra alguna.
+Resultados publicados en la model card (BF16, semilla 42, MC=128, batch 32, zero-shot salvo GSM8K/tinyGSM8k con 5-shot):
+
+| Benchmark | Metrica | Valor |
+|---|---|---|
+| ppl:c4 | perplexity | 31,951120 |
+| ppl:wikitext2 | perplexity | 19,021923 |
+| arc_challenge | acc | 0,438567 |
+| arc_challenge | acc_norm | 0,476962 |
+| arc_easy | acc | 0,726431 |
+| arc_easy | acc_norm | 0,718013 |
+| boolq | acc | 0,770642 |
+| openbookqa | acc | 0,336000 |
+| openbookqa | acc_norm | 0,404000 |
+| piqa | acc | 0,688248 |
+| piqa | acc_norm | 0,687160 |
+| tinyGSM8k | exact_match (strict) | 0,126798 |
+| tinyGSM8k | exact_match (flexible) | 0,149044 |
+| winogrande | acc | 0,623520 |
+
+No se han publicado resultados de HumanEval en la informacion disponible, aunque la configuracion de generacion (512 tokens, 512 pasos de denoising) esta documentada. Los benchmarks ausentes estan pendientes, no son cero.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma exacta; el repositorio ocupa 11,9 GB en safetensors, lo que sugiere que el checkpoint podado ronda los 6-7 GB en precisión de 16 bits. En cuantización de 8 bits cabría en torno a 4 GB y en 4 bits alrededor de 2-3 GB, aunque estos valores son estimaciones y no están confirmados por el autor.
-- GPU recomendadas: no especificadas. Por tamaño, una RTX 3090 o RTX 4090 (24 GB) debería poder cargar el modelo en fp16 sin problemas; una GPU de 8-12 GB requeriría cuantización.
-- Compatibilidad con GPU de consumo: probable en tarjetas de 12 GB o más en fp16, y en tarjetas de 8 GB con cuantización, aunque no hay confirmación del autor.
-- Opciones de despliegue: la model card indica cargar con `snapshot_download` y `load_checkpoint.py` incluido, o mediante el "structured-diffusion-eval portable runner". No se menciona compatibilidad con vLLM, llama.cpp, Ollama ni TGI, y el uso de `custom_code` sugiere que la integración con esos motores requeriría trabajo adicional.
-- Latencia y throughput: no disponibles.
+- VRAM estimada: no disponible de forma explicita. El repo pesa 11,9 GB, lo que sugiere pesos en BF16 de un modelo de ~7B podado al 30 %; en BF16 se necesitarian aproximadamente 14-16 GB de VRAM para inferencia, y en cuantizacion de 8 bits o 4 bits se reduciria a unos 7-9 GB y 4-6 GB respectivamente (estimacion orientativa, no confirmada por el autor).
+- GPU recomendadas: no disponibles en la documentacion. Por tamano, cabria en GPUs de 24 GB como RTX 4090 o A10G en BF16, y en GPUs de 40-80 GB (A100, H100) con margen amplio.
+- Cabe en GPU de consumo: probablemente en RTX 4090 (24 GB) en BF16 y en GPUs de 8-12 GB con cuantizacion, aunque no hay confirmacion.
+- Opciones de despliegue: carga mediante `snapshot_download` y el `load_checkpoint.py` incluido, o el runner portable de evaluacion de difusion estructurada. No se documenta soporte de vLLM, llama.cpp, Ollama ni TGI; el requisito de `custom_code` complica el uso con motores estandar.
+- Latencia y throughput: no disponibles. La generacion por difusion con 512 pasos de denoising para 512 tokens implica un coste computacional elevado frente a decodificacion autorregresiva.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| Dream-v0-Instruct-7B-SliceGPT-30-LoRA | 7B nominales (podado ~30 %) | No disponible | Sin benchmarks publicados | No disponible | Hugging Face, 0 descargas |
-| Dream-v0-Instruct-7B (base) | 7B | No disponible | No disponible en esta ficha | No disponible | Hugging Face |
-| Dream-v0-Instruct-7B-SliceGPT-30 | 7B nominales (podado ~30 %) | No disponible | No disponible | No disponible | Hugging Face |
-| Modelos de difusión de texto comparables (p. ej. LLaDA, Diffusion-LM) | Variable | Variable | No disponible en esta ficha | Variable | No disponible |
-
-La comparativa se limita a los modelos de la misma familia porque no se dispone de datos de benchmarks ni de especificaciones verificadas de alternativas en la información proporcionada.
+No disponible. La informacion proporcionada no incluye comparativas con otros modelos podados ni con el Dream-v0-Instruct-7B original sin podar.
 
 ## Limitaciones y advertencias
 
-- Licencia no declarada: no se puede asumir uso comercial permitido; es necesario contactar con el autor o consultar el modelo base antes de cualquier despliegue.
-- Cero descargas y cero likes: el checkpoint no ha sido validado por la comunidad y no hay evidencia externa de su calidad.
-- Sin benchmarks publicados: no hay forma de verificar que la poda del 30 % y el ajuste LoRA preserven las capacidades del modelo original.
-- Riesgo de alucinación: inherente a los modelos de difusión de texto y a los modelos de 7B ajustados sobre Alpaca; sin evaluación no se puede acotar.
-- Idiomas: los datos de ajuste son en inglés (WikiText-2, C4, Alpaca), por lo que el rendimiento en castellano es previsiblemente pobre y no está medido.
-- Contexto: no se documenta la longitud máxima de secuencia, lo que impide planificar casos de uso con contexto largo.
-- Código personalizado: requiere confiar en el código incluido en el repositorio (`custom_code`), lo que añade riesgo de seguridad y de compatibilidad con versiones de `transformers`.
-- Entrenamiento secuencial: el ajuste en cadena WikiText-2, C4 y Alpaca puede provocar olvido catastrófico de las capacidades adquiridas en fases anteriores; no hay evaluación que lo descarte.
-- Uso en producción: no recomendado sin una evaluación propia y sin aclarar la licencia.
+- Licencia no disponible: no se puede confirmar si se permite uso comercial; hay que consultar la licencia del modelo base Dream-v0-Instruct-7B antes de cualquier despliegue.
+- Modelo de investigacion con 37 descargas y sin likes: no hay evidencia de validacion comunitaria ni de uso en produccion.
+- La poda SliceGPT al 30 % degrada la calidad respecto al modelo original; la perplexidad en C4 (31,95) y el rendimiento en tinyGSM8k (0,127 strict-match) indican capacidad limitada en tareas de razonamiento matematico.
+- El ajuste LoRA se realizo sobre WikiText-2, C4 y Alpaca, predominantemente en ingles; no hay datos sobre rendimiento multilingue.
+- Requiere `custom_code` para cargar el modelo, lo que reduce la compatibilidad con herramientas estandar y aumenta el riesgo de problemas de seguridad al ejecutar codigo del repositorio.
+- La generacion por difusion con 512 pasos de denoising es lenta; no es adecuada para aplicaciones con requisitos de baja latencia.
+- Riesgo de alucinacion inherente a modelos de lenguaje de 7B; no hay evaluaciones de fidelidad factual en la informacion disponible.
+- Los benchmarks ausentes estan pendientes, no son cero; no deben interpretarse como resultados negativos.
+- El checkpoint esta fijado a revisiones de pesos por hash; actualizar la model card no cambia los pesos evaluados, pero cualquier modificacion local invalida la comparabilidad.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SliceGPT-30-LoRA
 - Modelo base (podado): https://huggingface.co/vanshnawander/Dream-v0-Instruct-7B-SliceGPT-30
-- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios o demos.
+- Resultados de evaluacion (JSON sin procesar): rutas relativas dentro del repositorio, por ejemplo `eval/1d229a81f6a6f938067900f537663c764e1ab9e3/fcd7a3a2c0cc/ppl_c4.json`
+- Script de carga: `load_checkpoint.py` (incluido en el repositorio)
+- Manifiesto de ajuste: `finetune_manifest.json` (incluido en el repositorio)
+- Adaptadores intermedios y finales: directorio `adapters/` del repositorio

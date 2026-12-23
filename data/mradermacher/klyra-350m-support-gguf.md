@@ -2,45 +2,48 @@
 
 ## Resumen
 
-Klyra-350M-Support-GGUF es un repositorio de cuantizaciones GGUF generadas por mradermacher a partir del modelo base Jahirrrr/Klyra-350M-Support. Se trata de un modelo conversacional de pequeno tamano, con 354.483.968 parametros, pensado para tareas de soporte o atencion al cliente. El repositorio ofrece multiples variantes de cuantizacion (x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS) para facilitar su despliegue en entornos con recursos limitados mediante llama.cpp y herramientas compatibles.
+Klyra-350M-Support-GGUF es la coleccion de cuantizaciones en formato GGUF del modelo Klyra-350M-Support, un modelo de lenguaje compacto de 354.483.968 parametros orientado a tareas de atencion al cliente y soporte tecnico. El modelo original fue publicado por Jahirrrr y esta cuantizacion la mantiene mradermacher, que distribuye las versiones estaticas en distintos niveles de precision (de Q2_K a f16) para facilitar la inferencia local.
 
-La relevancia de este lanzamiento radica en su reducido tamano (aproximadamente 350 millones de parametros), lo que permite ejecucion en CPU o GPUs de gama baja, asi como en la disponibilidad de cuantizaciones de baja precision que reducen el espacio en disco y la memoria necesaria. El repositorio ocupa 3,3 GB en total, incluyendo todas las variantes. No se dispone de informacion publicada sobre la arquitectura interna, el proceso de entrenamiento, los idiomas soportados ni la licencia en la informacion proporcionada.
+El modelo esta etiquetado para tareas de soporte al cliente, helpdesk, triage, tool calling y function calling, y emplea la arquitectura LFM2 (familia de modelos pequenos de lenguaje eficientes). Se trata de un modelo de tipo SLM (small language model) pensado para despliegue ligero en entornos donde el coste por inferencia y la huella de memoria son criticos.
+
+La relevancia actual de esta ficha radica en su formato GGUF, que lo hace directamente ejecutable con herramientas como llama.cpp u Ollama en hardware modesto, y en su orientacion a pipelines de soporte automatizado con funcionamiento de herramientas, una combinacion poco frecuente en modelos de tan solo 350 millones de parametros.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
+| Arquitectura | LFM2 (tag: lfm2); detalles internos no disponibles |
 | Parametros totales | 354.483.968 |
 | Parametros activos | no aplica (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS |
-| Idiomas soportados | no disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 |
+| Idiomas soportados | en (ingles) segun la model card |
 | Licencia | no disponible |
 | Formato de pesos | GGUF |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo base Klyra-350M-Support en los datos disponibles. El tamano de 354.483.968 parametros sugiere un modelo transformer de pequena escala, pero no se confirma el tipo de arquitectura, el numero de capas, las dimensiones de atencion ni si emplea alguna tecnica especifica como atencion lineal o mezcla de expertos.
+El modelo base pertenece a la familia LFM2, segun la etiqueta declarada en la model card. No se ha publicado informacion sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si se emplearon tecnicas de RLHF o DPO. Tampoco se documentan innovaciones tecnicas especificas adicionales en la informacion disponible.
 
-Tampoco se dispone de datos sobre el dataset de entrenamiento, el numero de tokens utilizados, la composicion del corpus ni si se aplicaron tecnicas de ajuste como RLHF o DPO. El unico dato tecnico relevante es que las cuantizaciones se generaron con quantize_version 2 y convert_type hf, lo que indica una conversion desde pesos en formato Hugging Face a GGUF mediante el flujo estandar de llama.cpp.
+La model card indica que las cuantizaciones son estaticas (quantize_version: 2, convert_type: hf) y que no se han generado, de momento, cuantizaciones con imatrix o ponderadas por este autor. El repo cuantizado ocupa 3,3 GB en total e incluye hasta doce ficheros GGUF que cubren un rango de 0,3 GB (cuantizaciones bajas) a 0,8 GB (f16).
 
 ## Capacidades
 
-- Generacion de texto conversacional, segun la etiqueta "conversational" del repositorio.
-- Orientacion a tareas de soporte, segun el nombre del modelo (Support).
-- Compatibilidad con endpoints, segun la etiqueta "endpoints_compatible".
-- No se dispone de informacion sobre soporte de tool calling, function calling, agentes, razonamiento multi-paso, matematicas, codigo, vision, audio ni modo de razonamiento extendido.
-- No se dispone de informacion sobre capacidades multilingues.
+- Generacion de texto en ingles orientada a conversaciones de atencion al cliente y helpdesk.
+- Tool calling y function calling, segun las etiquetas declaradas del modelo.
+- Triage: clasificacion y enrutamiento de tickets o consultas de soporte.
+- Razonamiento conversacional multi-turno (tag: conversational).
+- Modo de cuantizacion optimizado para inferencia local en formato GGUF.
+- Capacidad de fine-tuning derivada de ser un modelo de 350M con checkpoint base publico.
 
 ## Casos de uso
 
-- Atencion al cliente automatizada: el modelo, por su nombre y etiqueta conversacional, esta orientado a gestionar dialogos de soporte. Su tamano reducido permite desplegarlo en servidores modestos para responder consultas frecuentes.
-- Chatbot de soporte en dispositivos locales: al estar disponible en cuantizaciones Q2_K a Q8_0, puede ejecutarse en CPU o en GPUs de gama baja mediante llama.cpp, lo que lo hace adecuado para asistentes offline en escritorio.
-- Clasificacion y enrutamiento de tickets: puede utilizarse para generar respuestas preliminares o etiquetar consultas entrantes en un flujo de soporte, siempre que se valide su calidad con datos propios.
-- Prototipado rapido de asistentes conversacionales: su reducido tamano facilita iterar en entornos de desarrollo sin necesidad de infraestructura de GPU dedicada.
-- Educacion y demos: adecuado para demostraciones de inferencia local con modelos GGUF en talleres o pruebas de concepto.
-- Integracion en pipelines con endpoints compatibles: la etiqueta endpoints_compatible sugiere que puede servirse a traves de APIs compatibles con OpenAI, aunque no se detalla la implementacion.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con contexto de soporte, aunque la longitud de contexto no esta documentada, lo que obliga a validarla antes de produccion.
+- Triage y enrutamiento de tickets: clasificacion de consultas entrantes por categoria o urgencia gracias a la cuantizacion ligera y al bajo coste de inferencia por peticion.
+- Enlazado con herramientas de helpdesk: function calling para invocar APIs de ticketing, consulta de estado de pedidos o apertura de incidencias desde un flujo conversacional.
+- Despliegue en pasarelas conversacionales de bajo coste: por su tamano (0,3-0,5 GB en cuantizaciones recomendadas) cabe en CPUs y GPUs modestas, permitiendo servidores de inferencia economicos.
+- Prototipado rapido de asistentes verticales: base para fine-tuning adicional en dominios de soporte especificos antes de escalar a modelos mayores.
+- Filtrado y preprocesado previo a modelos mayores: uso como clasificador o extractor de intenciones en pipelines hibridos donde el modelo grande solo interviene en casos complejos.
 
 ## Benchmarks y rendimiento
 
@@ -48,34 +51,39 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma oficial. Como referencia orientativa basada en el numero de parametros (354 millones), las cuantizaciones Q4_K_M ocuparian aproximadamente 200-250 MB y las Q8_0 alrededor de 350-400 MB, sin contar el contexto.
-- GPU recomendadas: no disponible. Por tamano, el modelo cabe en GPUs consumer de gama baja y media (por ejemplo, GTX 1060, RTX 3060, RTX 4060) y puede ejecutarse en CPU.
-- Cabe en GPU consumer: si, previsiblemente en cualquier GPU con al menos 1-2 GB de VRAM libre, aunque no hay datos oficiales.
-- Opciones de despliegue: llama.cpp, Ollama, y servidores compatibles con GGUF; la etiqueta endpoints_compatible sugiere soporte en endpoints tipo OpenAI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 0,3 GB en Q4_K_M/IQ4_XS, 0,5 GB en Q8_0 y 0,8 GB en f16 (mas overhead de contexto y runtime).
+- Cabe holgadamente en cualquier GPU consumer, incluidas integradas y GPUs de portatil con 2 GB o menos.
+- Tambien ejecutable en CPU razonablemente rapida gracias al formato GGUF y al tamano de los pesos.
+- Opciones de despliegue: llama.cpp, Ollama, y cualquier runtime compatible con GGUF (etiqueta endpoints_compatible en el Hub).
+- Latencia y throughput: no disponibles; se esperan valores altos de tokens por segundo en hardware modesto por el tamano del modelo, pero no hay cifras publicadas.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo base que permitan una comparativa rigurosa. Como referencia de categoria, los modelos de ~350M de parametros suelen compararse con alternativas como Qwen2.5-0.5B, SmolLM2-360M o TinyLlama-1.1B, pero no se han encontrado resultados que permitan establecer una comparacion cuantitativa con Klyra-350M-Support.
+| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
+|---|---|---|---|---|---|
+| Klyra-350M-Support-GGUF | 354,5M | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
+| Klyra-350M-Support (base) | 354,5M | no disponible | no disponible | safetensors/transformers | Hugging Face (Jahirrrr) |
+| Alternativas comparables de ~350M | no disponible | no disponible | no disponible | no disponible | no disponible |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Klyra-350M-Support-GGUF | 354M | no disponible | no disponible | GGUF en Hugging Face |
-| Qwen2.5-0.5B | ~500M | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| SmolLM2-360M | ~360M | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
-| TinyLlama-1.1B | ~1.1B | no disponible en esta ficha | no disponible en esta ficha | Hugging Face |
+No se dispone de informacion sobre modelos comparables de la misma categoria con datos verificables en la busqueda proporcionada.
 
 ## Limitaciones y advertencias
 
-- No se dispone de informacion sobre sesgos del modelo.
-- Riesgo de alucinacion: no evaluado; los modelos de ~350M de parametros suelen tener una capacidad limitada de razonamiento y factualidad, por lo que se recomienda validacion humana en produccion.
-- Limitaciones de contexto e idioma: no disponibles.
-- Restricciones de licencia: la licencia no esta indicada en la informacion proporcionada, por lo que no se puede confirmar el uso comercial. Es necesario consultar el repositorio del modelo base (Jahirrrr/Klyra-350M-Support) antes de cualquier despliegue en produccion.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica una adopcion muy baja y ausencia de validacion comunitaria.
-- La informacion de la model card es minima y no incluye detalles de entrenamiento, evaluacion ni uso previsto.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K_S) pueden degradar notablemente la calidad de las respuestas.
+- Solo se declara soporte de ingles; el rendimiento en castellano u otros idiomas no esta documentado.
+- La licencia no figura en los metadatos del Hub ni en la model card, por lo que el uso comercial queda sin garantia hasta confirmarla con el autor del modelo base.
+- La longitud de contexto no esta especificada, lo que impide dimensionar ventanas conversacionales en produccion sin pruebas previas.
+- Un modelo de 350M tiene capacidad de razonamiento y generacion limitada; es esperable riesgo de alucinacion en consultas ambiguas o fuera de dominio.
+- No se han publicado benchmarks que validen la calidad de tool calling o triage frente a alternativas.
+- Las cuantizaciones muy bajas (Q2_K, Q3_K_M) pueden degradar la calidad; la model card recomienda Q4_K_M/Q4_K_S para uso general y advierte de calidad inferior en Q3_K_M.
+- Al ser una cuantizacion creada por terceros, cualquier incidencia de la cuantizacion debe reportarse a mradermacher y no al autor original.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Klyra-350M-Support-GGUF
+- Hugging Face (cuantizacion): https://huggingface.co/mradermacher/Klyra-350M-Support-GGUF
 - Modelo base: https://huggingface.co/Jahirrrr/Klyra-350M-Support
+- Pagina del autor con vista general de cuantizaciones: https://hf.tst.eu/model#Klyra-350M-Support-GGUF
+- Guia de uso de GGUF (referencia de TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- FAQ y peticiones de mradermacher: https://huggingface.co/mradermacher/model_requests
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Empresa de mradermacher: https://www.nethype.de/

@@ -2,101 +2,99 @@
 
 ## Resumen
 
-KuralGPT es un ajuste fino (fine-tune) experimental del modelo SmolLM2-135M-Instruct desarrollado por el usuario gk-hface. Su objetivo es generar citas de sabiduria breves en ingles, redactadas de forma original, seguidas de una explicacion, tomando como inspiracion tematica los capitulos del Thirukkural (una coleccion clasica de maximas eticas en tamil). El modelo no reproduce versos autenticos del Thirukkural, sino que produce frases nuevas etiquetadas como citas de sabiduria.
+KuralGPT es un ajuste fino (fine-tuning) experimental del modelo SmolLM2-135M-Instruct de HuggingFaceTB, desarrollado por el usuario gk-hface. Su objetivo es generar citas de sabiduria breves en ingles, reformuladas de manera original, seguidas de una explicacion. Los temas estan inspirados en el Thirukkural, una obra clasica de la literatura tamil, aunque las lineas generadas no son versos autenticos del Thirukkural.
 
-El checkpoint actual (v2, revision `smollm2-135m-instruct-v2`) parte de la arquitectura Llama causal decoder de SmolLM2-135M-Instruct, con 134,5 millones de parametros, 30 capas, anchura 576 y un tokenizador nativo de 49.152 tokens. Se trata de un modelo muy pequeno, pensado para ejecutarse en hardware modesto (incluso CPU o GPUs de consumo) y para servir como demostracion tecnica de ajuste fino sobre un corpus tematico muy reducido (400 pares cita/explicacion escritos manualmente).
+El modelo parte de la arquitectura Llama causal decoder de SmolLM2-135M-Instruct, con 30 capas, anchura de 576, 9 cabezas de atencion de consulta y 3 cabezas KV, RoPE, SwiGLU de anchura 1.536 y un tokenizador nativo de 49.152 tokens. Cuenta con 134.515.008 parametros y se distribuye bajo licencia Apache 2.0 en formatos safetensors (fp32) y GGUF (f16).
 
-Su relevancia es limitada pero ilustrativa: muestra el flujo completo de ajuste fino supervisado con SmolLM2, incluyendo cuantizacion a GGUF f16 y despliegue con llama.cpp. El propio autor advierte que el modelo es experimental y que no se ha verificado mediante revision humana ciega que la generacion sea fiable.
+Su relevancia radica en ser un ejemplo de ajuste fino ligero y reproducible sobre un modelo pequeno, orientado a una tarea muy concreta de generacion de citas y explicaciones. No obstante, el propio autor lo califica como experimental y advierte de que la calidad de coherencia y alineacion no ha sido verificada de forma fiable.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Llama causal decoder (base SmolLM2-135M-Instruct): 30 capas, anchura 576, 9 cabezas de consulta, 3 cabezas KV, RoPE, SwiGLU (anchura 1.536) |
-| Parametros totales | 134.515.008 (134,5 M) |
+| Arquitectura | Llama causal decoder (30 capas, anchura 576, 9 cabezas de consulta, 3 cabezas KV, RoPE, SwiGLU de anchura 1.536) |
+| Parametros totales | 134.515.008 |
 | Parametros activos | No aplica (no es MoE) |
-| Longitud de contexto | No disponible explicitamente; el entrenamiento uso filas de hasta 512 tokens. El tokenizador nativo tiene 49.152 tokens de vocabulario |
-| Tipos de cuantizacion | GGUF f16 (publicado); pesos safetensors en fp32. No se documentan otras cuantizaciones |
-| Idiomas soportados | Ingles (segun la model card; el campo `language` del Hub indica `en`) |
-| Licencia | Apache-2.0 |
+| Longitud de contexto | No disponible (el entrenamiento uso un limite de 512 tokens por fila; el tokenizador nativo tiene 49.152 tokens) |
+| Tipos de cuantizacion | f16 (GGUF); fp32 (safetensors) |
+| Idiomas soportados | Ingles (segun la model card); el campo de idiomas del Hub figura como no disponible |
+| Licencia | Apache 2.0 |
 | Formato de pesos | safetensors (fp32) y GGUF (f16) |
 
 ## Arquitectura y entrenamiento
 
-El modelo hereda la arquitectura de SmolLM2-135M-Instruct: un transformer causal tipo Llama con 30 capas, dimension oculta 576, atencion con 9 cabezas de consulta y 3 cabezas KV (GQA), RoPE y MLP SwiGLU de anchura 1.536. El tokenizador nativo tiene 49.152 tokens. El ajuste fino se realizo con pesos completos en fp32 sobre Apple MPS, un maximo de 3 epocas, tamano de lote 4, acumulacion de gradiente 2, tasa de aprendizaje 3e-5 y filas de entrenamiento limitadas a 512 tokens. El mejor checkpoint de validacion fue la epoca 2.
+El modelo se basa en SmolLM2-135M-Instruct (revision `12fd25f77366fa6b3b4b768ec3050bf629380bac`), un decoder causal tipo Llama con 30 capas, anchura 576, 9 cabezas de consulta, 3 cabezas KV, RoPE, SwiGLU de anchura 1.536 y tokenizador nativo de 49.152 tokens. El ajuste fino se realizo con pesos completos en fp32 sobre Apple MPS, con un maximo de 3 epocas, tamano de lote 4, acumulacion de gradiente 2, tasa de aprendizaje 3e-5 y un limite de 512 tokens por fila de entrenamiento. El mejor checkpoint de validacion fue la epoca 2.
 
-Los datos de entrenamiento consisten en 400 pares originales de cita y explicacion escritos por separado, repartidos en 133 temas eticos. La particion retenida por capitulos tiene 340 pares de entrenamiento, 30 de validacion y 30 de test fuera de tema. Las 1.330 traducciones tradicionales del Thirukkural se usaron solo para definir particiones tematicas y como referencias de control de copia; su texto no se uso para actualizaciones de gradiente en esta version. La supervision emplea la plantilla de chat nativa del modelo, con perdida de entropia cruzada solo sobre la respuesta del asistente (los tokens de sistema, usuario y relleno estan enmascarados).
+Los datos de entrenamiento consisten en 400 pares originales de cita y explicacion escritos por separado, distribuidos en 133 temas eticos. La particion por capitulos reservados tiene 340 pares de entrenamiento, 30 de validacion y 30 de prueba fuera de tema. Las 1.330 traducciones tradicionales definen las particiones tematicas y sirven como referencias de deteccion de copia, pero su texto no se uso para actualizaciones de gradiente en esta version. La supervision emplea la plantilla de chat nativa del modelo, con perdida de entropia cruzada unicamente sobre la respuesta del asistente, enmascarando los tokens de sistema, usuario y relleno.
 
 ## Capacidades
 
-- Generacion de texto en ingles con formato conversacional (chat template nativo de SmolLM2).
-- Generacion de citas de sabiduria breves seguidas de una explicacion, orientadas a temas eticos inspirados en el Thirukkural.
-- Conversacion de un solo turno o multi-turno basica mediante la plantilla de chat.
-- No se documenta soporte de tool calling, function calling ni agentes multi-paso.
-- No se documenta modo de razonamiento (thinking), vision ni audio.
-- Capacidad multilingue: solo ingles segun la model card; no hay evidencia de soporte en otros idiomas.
-- El tokenizador incluye un mensaje de sistema por defecto que aporta el formato de cita cuando la interfaz envia solo un mensaje de usuario; un mensaje de sistema explicito tiene prioridad.
+- Generacion de texto en ingles orientada a citas de sabiduria breves con una explicacion posterior.
+- Formato de respuesta estructurado mediante plantilla de chat nativa (mensajes de sistema y usuario).
+- Generacion de citas sobre temas eticos concretos cuando se solicita en el prompt.
+- No se documentan capacidades de razonamiento avanzado, codigo, matematicas, vision, audio ni tool calling.
+- No se documenta soporte de agentes ni razonamiento multi-paso.
+- Capacidad multilingue no disponible: la model card indica ingles como unico idioma.
 
 ## Casos de uso
 
-- Generacion de citas de sabiduria para prototipos de aplicaciones de bienestar o reflexion: el modelo produce una frase breve y una explicacion a partir de un tema solicitado (por ejemplo, "kindness"), con un formato consistente gracias a la plantilla de chat y a los 400 pares de entrenamiento.
-- Demostracion tecnica de ajuste fino de SmolLM2: sirve como ejemplo reproducible de fine-tuning supervisado con perdida enmascarada sobre la respuesta del asistente, util para quien quiera replicar el flujo con un corpus tematico pequeno.
-- Pruebas de despliegue ligero con llama.cpp: al publicarse en GGUF f16 y con instrucciones de `llama serve`, es adecuado para validar pipelines de inferencia local en CPU o GPU de gama baja.
-- Evaluacion de riesgos de alucinacion y copia en modelos pequenos: el autor documenta comprobaciones mecanicas de formato y de copia de referencias (90/90 en formato, 62 citas distintas, 34 menciones literales de tema en 60 casos tematicos), lo que lo convierte en un caso de estudio sobre limites de modelos de 135 M.
-- Generacion de contenido educativo de baja criticidad: puede usarse para borradores de maximas eticas en ingles siempre que se etiqueten como generadas y no como traducciones atribuidas del Thirukkural.
-- Experimentacion academica con modelos de juguete: util para comparar el efecto de corpus muy pequenos (400 pares) en modelos de 135 M frente a modelos mayores.
+- Generacion de citas motivacionales o reflexivas para aplicaciones de bienestar: el modelo produce una cita breve y una explicacion a partir de un tema solicitado, con un formato consistente gracias a la plantilla de chat.
+- Prototipado de chatbots tematicos de sabiduria: al ser un modelo de 135M parametros, puede desplegarse en local para experimentar con respuestas filosoficas o eticas sin infraestructura pesada.
+- Educacion y contenido editorial: util como borrador inicial de citas y explicaciones sobre temas eticos, siempre con revision humana posterior.
+- Investigacion sobre ajuste fino ligero: sirve como caso reproducible de fine-tuning completo sobre un modelo pequeno con dataset reducido y particiones controladas.
+- Pruebas de pipelines de generacion con llama.cpp: el GGUF f16 permite validar flujos de despliegue local con `llama serve` y interfaz web.
+- Evaluacion de metodos de deteccion de copia y formato: el proyecto incluye comprobaciones mecanicas de formato y copia de referencias que pueden reutilizarse en otros estudios.
+- Generacion de variaciones tematicas para juegos o aplicaciones interactivas: el modelo puede responder a peticiones de citas sobre temas concretos, aunque la calidad sea variable.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible. La model card solo aporta metricas internas del ajuste:
-
 | Metrica | Valor |
 |---|---|
-| NLL de validacion (mejor checkpoint, epoca 2) | 2.308 |
-| NLL de test fuera de tema | 2.372 |
-| Precision de tokens de respuesta (test fuera de tema) | 57,24 % |
+| NLL de validacion seleccionada | 2.308 |
+| NLL de prueba fuera de tema | 2.372 |
+| Precision de tokens de respuesta (prueba fuera de tema) | 57,24 % |
 | Revision fija de 90 casos: pases mecanicos de formato/copia | 90/90 |
 | Citas distintas en la revision de 90 casos | 62 |
-| Menciones literales de tema en 60 casos tematicos | 34 |
+| Menciones literales del tema en 60 casos tematicos | 34 |
 
-El autor advierte que las NLL no son comparables directamente con versiones anteriores que usaron tokenizadores distintos, y que estas cifras no miden significado ni originalidad.
+El autor advierte de que las NLL no son directamente comparables con versiones anteriores que usaron tokenizadores distintos, y que los recuentos de la revision no miden significado ni originalidad. La hoja de calidad humana no esta puntuada y el objetivo del proyecto de 80 % de coherencia y alineacion no ha sido verificado. No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: con 134,5 M de parametros, en fp32 ocupa aproximadamente 0,54 GB solo de pesos; en f16 GGUF, alrededor de 0,27 GB. Con overhead de contexto y runtime, cabe holgadamente en menos de 1 GB.
-- GPU recomendadas: cualquier GPU con al menos 1-2 GB de VRAM es suficiente; tambien funciona en CPU. No requiere A100, H100 ni RTX 4090.
-- Cabe en GPU de consumo: si, en practicamente cualquier GPU de consumo moderna (incluso integradas) y en CPU.
-- Opciones de despliegue: llama.cpp (`llama serve` con el GGUF f16, segun la model card), Transformers con `AutoModelForCausalLM` en fp32, y text-generation-inference segun los tags del Hub (`text-generation-inference`, `endpoints_compatible`).
-- Latencia y throughput estimados: no disponibles en la informacion proporcionada. Dado el tamano, se espera baja latencia en CPU y muy baja en GPU, pero no hay cifras publicadas.
-- Parametros de generacion sugeridos por el autor: `temperature=0.45`, `top_k=20`, `top_p=0.85`, `max_new_tokens=160`.
+- VRAM estimada para inferencia: aproximadamente 0,5 GB en fp32 (134,5M parametros x 4 bytes) y alrededor de 0,27 GB en f16 (GGUF). Con overhead de contexto y runtime, cabe holgadamente en menos de 1 GB.
+- GPU recomendadas: cualquier GPU consumer moderna es suficiente; no requiere A100 ni H100. Funciona en CPU y en Apple MPS.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU consumer (GTX 1060, RTX 3060, RTX 4090, etc.) e incluso en Raspberry Pi o CPU sin GPU.
+- Opciones de despliegue: llama.cpp (`llama serve` con interfaz web), Transformers con PyTorch, text-generation-inference (segun tags del Hub) y endpoints compatibles.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada. El autor recomienda temperatura 0.45, top-k 20 y top-p 0.85 para la generacion.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento documentado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
 |---|---|---|---|---|---|
-| KuralGPT (este modelo) | 134,5 M | No disponible (entrenamiento a 512 tokens) | NLL validacion 2.308; 57,24 % precision de tokens en test | Apache-2.0 | Hugging Face (safetensors + GGUF f16) |
-| SmolLM2-135M-Instruct (modelo base) | 135 M | 8.192 tokens (segun documentacion del base, no en la informacion proporcionada) | No disponible en esta ficha | Apache-2.0 | Hugging Face |
-| SmolLM2-360M-Instruct | 360 M | No disponible en esta ficha | No disponible en esta ficha | Apache-2.0 | Hugging Face |
-| GPT-2 (release anterior del autor, revision `gpt2-from-scratch-v1`) | No disponible | No disponible | No disponible | No disponible en esta ficha | Hugging Face (misma repo) |
+| KuralGPT | 134,5M | No disponible (entrenamiento con limite de 512 tokens) | Apache 2.0 | Hugging Face (safetensors y GGUF) | Ajuste fino experimental para citas de sabiduria en ingles |
+| SmolLM2-135M-Instruct | 135M | 8.192 tokens (segun model card de SmolLM2) | Apache 2.0 | Hugging Face | Modelo base; proposito general, chat e instrucciones |
+| SmolLM2-360M-Instruct | 360M | 8.192 tokens (segun model card de SmolLM2) | Apache 2.0 | Hugging Face | Version mayor del mismo linaje, mayor capacidad general |
 
-La comparativa se limita a modelos de la misma familia y tamano; no hay datos de benchmarks publicos para KuralGPT que permitan comparar con alternativas de la misma tarea (generacion de citas de sabiduria), por lo que la comparacion de rendimiento no esta disponible.
+La comparativa se limita a la familia SmolLM2, ya que no se dispone de datos de otros modelos especializados en generacion de citas de sabiduria en la informacion proporcionada. KuralGPT hereda la arquitectura y el tokenizador de SmolLM2-135M-Instruct, por lo que su contexto efectivo de inferencia esta acotado por el entrenamiento a 512 tokens, aunque el tokenizador nativo soporte 49.152.
 
 ## Limitaciones y advertencias
 
-- Modelo experimental: el autor indica que algunos pares cita/explicacion siguen siendo torpes o estan mal alineados, y que la revision humana ciega no ha establecido una generacion fiable.
-- Riesgo de alucinacion y copia: el modelo puede repetir frases comunes, fallar el tema solicitado o explicar una idea distinta a la de su cita.
-- No presentar las citas generadas como traducciones atribuidas del Thirukkural; son frases nuevas, no versos autenticos.
-- El objetivo del proyecto de 80 % de coherencia y alineacion no ha sido verificado; la hoja de calidad humana esta sin puntuar.
-- Limitacion de idioma: solo ingles documentado; no hay evidencia de capacidades multilingues.
-- Limitacion de contexto: el entrenamiento uso filas de hasta 512 tokens; no se documenta la longitud de contexto efectiva del modelo ajustado.
-- Restricciones de licencia: Apache-2.0 permite uso comercial, pero el caracter experimental y la falta de certificacion de calidad desaconsejan su uso en produccion sin evaluacion propia.
-- No se implica ningun despliegue externo ni certificacion de calidad humana por parte de esta release.
-- Las comprobaciones de formato y copia de referencias del codigo del proyecto son independientes de la salida cruda de la interfaz de llama.cpp.
+- Modelo experimental: el propio autor indica que algunos pares de cita y explicacion siguen siendo torpes o estan debilmente alineados, y que la revision humana ciega no ha establecido una generacion fiable.
+- Riesgo de alucinacion y repeticion: el modelo puede repetir frases comunes, fallar el tema solicitado o explicar una idea distinta a la de su cita.
+- Las citas generadas no son versos autenticos del Thirukkural; solo los temas estan inspirados en la obra.
+- Limitacion de idioma: la model card indica ingles como unico idioma; no hay soporte multilingue documentado.
+- Limitacion de contexto: el entrenamiento se realizo con un limite de 512 tokens por fila, lo que puede restringir la coherencia en conversaciones largas.
+- Objetivo de calidad no verificado: el objetivo del proyecto de 80 % de coherencia y alineacion no ha sido validado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un modelo derivado de SmolLM2-135M-Instruct conviene revisar las condiciones de la licencia del modelo base.
+- Las comprobaciones mecanicas de formato y copia del proyecto son independientes de la salida cruda de la interfaz de llama.cpp.
+- El modelo no dispone de capacidades de tool calling, agentes ni razonamiento multi-paso documentadas.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/gk-hface/KuralGPT
-- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
+- Modelo en Hugging Face: https://huggingface.co/gk-hface/KuralGPT
+- Modelo base SmolLM2-135M-Instruct: https://huggingface.co/HuggingFaceTB/SmolLM2-135M-Instruct
 - Codigo del proyecto: https://github.com/ganesh-karthick/MiniGPTForKural
-- llama.cpp: https://github.com/ggml-org/llama.cpp
-- Guia de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Articulo sobre el Thirukkural: https://en.wikipedia.org/wiki/Kural
+- Documentacion de la CLI de Hugging Face: https://huggingface.co/docs/huggingface_hub/guides/cli
+- Instalacion de uvx: https://docs.astral.sh/uv/getting-started/installation/
+- Repositorio de llama.cpp: https://github.com/ggml-org/llama.cpp

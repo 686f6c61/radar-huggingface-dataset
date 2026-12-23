@@ -2,49 +2,47 @@
 
 ## Resumen
 
-Nanbeige4.3-3B-SCA-heresy-i1-GGUF es una cuantizacion en formato GGUF, generada con el metodo i1 (imatrix) por mradermacher, del modelo MuXodious/Nanbeige4.3-3B-SCA-heresy. Se trata de una variante "abliterated" o "decensored" del modelo base Nanbeige4.3-3B, orientada a eliminar las capas de rechazo del modelo original para permitir respuestas sin censura en ingles y chino.
+Nanbeige4.3-3B-SCA-heresy-i1-GGUF es una coleccion de cuantizaciones GGUF en formato i1 (imatrix) generadas por mradermacher a partir del modelo base MuXodious/Nanbeige4.3-3B-SCA-heresy, una variante "abliterated" o decensored del modelo Nanbeige 4.3 de 3B. El modelo original esta etiquetado para tareas de agente y conversacion, con soporte para ingles y chino, y se distribuye bajo licencia Apache 2.0.
 
-El modelo pertenece a la familia Nanbeige, un proyecto de LLM open source con soporte para casos de uso de agentes. Con aproximadamente 3.000 millones de parametros nominales (el metadato del Hub registra 1.421.266 parametros de pesos completos, dato que no concuerda con la nomenclatura del nombre), esta pensado para despliegue en hardware de consumo mediante llama.cpp, Ollama u otros motores compatibles con GGUF.
+El modelo cuenta con 4.169.800.704 parametros segun los metadatos del Hub (la denominacion 3B corresponde a la nomenclatura del modelo base, no al recuento exacto de pesos). Esta orientado a casos de uso conversacionales y de agentes, y la variante "heresy" implica que se han eliminado o reducido los mecanismos de rechazo (abliteration), lo que cambia el comportamiento frente a contenido sensible.
 
-Su relevancia radica en ofrecer una version cuantizada y sin filtros de rechazo de un modelo pequeno y ligero, util para investigadores que estudian comportamiento de modelos abliterated y para desarrolladores que necesitan inferencia local en GPU de gama media o CPU.
+Esta ficha documenta la version cuantizada en GGUF, que permite ejecutar el modelo en hardware de consumo mediante llama.cpp y herramientas compatibles. El repositorio ocupa 50,8 GB e incluye 26 cuantizaciones distintas, desde IQ1_S (1,3 GB) hasta Q6_K (3,5 GB), lo que facilita el despliegue en entornos con recursos muy limitados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base Nanbeige4.3-3B, arquitectura no especificada en la model card) |
-| Parametros totales | no disponible con certeza (nombre indica 3B; metadato Hub: 1.421.266) |
-| Parametros activos | no aplica (no se indica que sea MoE) |
+| Arquitectura | Transformer (arquitectura exacta no disponible; modelo base Nanbeige 4.3) |
+| Parametros totales | 4.169.800.704 (segun metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S (listados en la model card) |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-IQ4_NL, i1-Q4_0, i1-Q4_K_S, i1-Q4_K_M, i1-Q4_1, i1-Q5_K_S, i1-Q5_K_M, i1-Q6_K (mas fichero imatrix) |
 | Idiomas soportados | en, zh |
 | Licencia | apache-2.0 |
-| Formato de pesos | GGUF (imatrix) |
+| Formato de pesos | GGUF (cuantizacion i1 con imatrix); el modelo base se distribuye en formato transformers |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de informacion detallada sobre la arquitectura del modelo base Nanbeige4.3-3B en la model card proporcionada. No se especifica si emplea transformer denso, MoE o arquitectura hibrida, ni se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de alineacion como RLHF o DPO.
+La informacion disponible no detalla la arquitectura interna del modelo base Nanbeige 4.3 mas alla de que se trata de un modelo de lenguaje de la familia Nanbeige. No se especifican el numero de capas, dimensiones de atencion, mecanismo de atencion ni si emplea alguna tecnica especial (atencion lineal, decodificacion especulativa, etc.). Tampoco se documentan el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO.
 
-La model card indica que esta variante es "abliterated" y "decensored", lo que implica que el modelo base ha sido modificado mediante tecnicas de ablacion de direcciones de rechazo en el espacio de activaciones. No se detalla el metodo concreto de ablacion ni el impacto en capacidades. La cuantizacion se ha realizado con el metodo i1 (imatrix) de mradermacher, que emplea una matriz de importancia para mejorar la calidad de cuantizaciones de baja precision.
+La variante "SCA-heresy" procede de MuXodious y esta etiquetada como "abliterated", "uncensored" y "decensored", lo que indica que se ha aplicado una modificacion para reducir los rechazos del modelo original. Las cuantizaciones i1 de mradermacher emplean un fichero imatrix (importance matrix) para optimizar la asignacion de bits por capa, lo que suele mejorar la perplejidad frente a cuantizaciones estaticas del mismo tamano. Se incluye tambien el fichero imatrix (0,1 GB) para que el usuario pueda generar sus propias cuantizaciones.
 
 ## Capacidades
 
-- Generacion de texto en ingles y chino.
-- Orientado a casos de uso de agentes (etiqueta "agent" en el modelo).
-- Modelo "uncensored" / "abliterated": responde sin las capas de rechazo tipicas del modelo original.
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Razonamiento multi-paso: no disponible en la informacion proporcionada.
-- Capacidades multilingues: limitadas a en y zh segun los metadatos.
-- Capacidades especiales (vision, audio, thinking mode): no disponible.
+- Generacion de texto conversacional en ingles y chino.
+- Orientado a tareas de agente, segun las etiquetas del modelo (agent).
+- Comportamiento "uncensored"/"abliterated": menor tendencia a rechazar peticiones.
+- No se documentan capacidades de vision, audio, tool calling ni modo de razonamiento extendido (etiquetas think) en la informacion disponible.
+- No se especifica soporte de function calling ni de razonamiento multi-paso mas alla de la etiqueta generica de agente.
 
 ## Casos de uso
 
-- Investigacion sobre modelos abliterated: el modelo permite estudiar como la ablacion de direcciones de rechazo afecta al comportamiento, la utilidad y la seguridad de un LLM de ~3B, comparando respuestas con el modelo base original.
-- Inferencia local en GPU de consumo: al estar en formato GGUF con cuantizaciones desde IQ1 hasta Q6_K, puede ejecutarse en GPUs de gama media (por ejemplo, RTX 3060 o superiores) o incluso en CPU mediante llama.cpp, lo que facilita experimentacion sin infraestructura en la nube.
-- Generacion de texto en chino e ingles: adecuado para tareas de redaccion, resumen o traduccion en ambos idiomas en entornos donde no se requiere censura de contenido.
-- Integracion en pipelines de agentes ligeros: la etiqueta "agent" y la compatibilidad con endpoints sugieren su uso como componente de agentes en flujos automatizados, aunque no se detallan capacidades de tool calling.
-- Prototipado rapido de aplicaciones conversacionales: el tamano reducido permite iterar rapidamente en desarrollo de chatbots o asistentes sin coste de API.
-- Evaluacion comparativa de cuantizaciones: los multiples tipos de cuantizacion disponibles (IQ1 a Q6_K) permiten analizar el compromiso entre tamano, velocidad y calidad en un modelo concreto.
+- Chat conversacional local en ingles o chino: el modelo puede ejecutarse en un portatil con GPU de 4-8 GB usando cuantizaciones Q4_K_M (2,7 GB) o Q5_K_M (3,1 GB), lo que permite prototipar asistentes sin depender de la nube.
+- Agentes ligeros en entornos con recursos limitados: la etiqueta "agent" sugiere uso como nucleo de agentes simples; con cuantizaciones IQ3 o Q4 puede desplegarse en una Raspberry Pi 5 o en un mini-PC con 8 GB de RAM.
+- Generacion de texto creativo sin filtros: la variante abliterated reduce los rechazos, lo que puede interesar en proyectos de escritura creativa o roleplay, siempre que se asuma el riesgo de contenido inapropiado.
+- Evaluacion de tecnicas de cuantizacion: el repositorio incluye 26 cuantizaciones i1 y el fichero imatrix, lo que lo convierte en un banco de pruebas util para comparar calidad y latencia entre IQ1, IQ2, IQ3, Q4, Q5 y Q6.
+- Despliegue en entornos air-gapped: al estar en GGUF, el modelo puede ejecutarse con llama.cpp sin conexion a internet, apto para entornos industriales o de investigacion con requisitos de privacidad.
+- Fine-tuning o destilacion experimental: el modelo base en formato transformers (MuXodious/Nanbeige4.3-3B-SCA-heresy) puede servir como punto de partida para ajustes con LoRA en ingles o chino, aunque no se documentan recetas.
 
 ## Benchmarks y rendimiento
 
@@ -52,37 +50,41 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible de forma explicita. Para un modelo de ~3B parametros en GGUF, las cuantizaciones Q4_K_M suelen ocupar en torno a 2 GB y las Q6_K alrededor de 2,5-3 GB, pero estos valores no se confirman en la informacion proporcionada.
-- GPU recomendadas: no disponible. Por tamano, cabria esperar compatibilidad con GPUs de consumo como RTX 3060, RTX 4060 o superiores, pero no se especifica.
-- Cabe en consumer GPU: previsiblemente si, dado el tamano del modelo, aunque no se confirma en la informacion disponible.
-- Opciones de despliegue: llama.cpp, Ollama y otros motores compatibles con GGUF; la model card menciona endpoints_compatible y la libreria transformers.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia (solo pesos, sin overhead de contexto): IQ1_S ~1,3 GB; IQ2_M ~1,8 GB; IQ3_M ~2,2 GB; Q4_K_M ~2,7 GB; Q5_K_M ~3,1 GB; Q6_K ~3,5 GB. Sumar 0,5-2 GB adicionales para la KV cache segun la longitud de contexto.
+- GPU recomendadas: cualquier GPU consumer con 4 GB o mas de VRAM (GTX 1650, RTX 3050, RTX 4060, RTX 4090) puede ejecutar cuantizaciones Q4 o superiores. Para Q6_K se recomienda al menos 6 GB de VRAM.
+- Cabe en GPU consumer: si, en practicamente cualquier GPU moderna con 4 GB o mas; las cuantizaciones IQ1/IQ2 caben incluso en GPUs integradas con memoria compartida.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui (oobabooga), KoboldCpp, y servidores compatibles con la API de OpenAI (el tag "endpoints_compatible" sugiere compatibilidad con endpoints tipo OpenAI). No se indica soporte nativo en vLLM o TGI para esta cuantizacion GGUF.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas de modelos comparables en la informacion proporcionada. Como referencia estructural, el modelo base Nanbeige4.3-3B pertenece a la categoria de LLM de ~3B parametros, comparable en tamano a familias como Llama 3.2 3B o Qwen2.5 3B, pero no se aportan datos que permitan una comparativa rigurosa.
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Nanbeige4.3-3B-SCA-heresy-i1-GGUF (este) | 4,17B | no disponible | Apache 2.0 | GGUF i1 (26 cuants) | Variante abliterated, en/zh |
+| MuXodious/Nanbeige4.3-3B-SCA-heresy (base) | 4,17B | no disponible | Apache 2.0 | transformers | Modelo original sin cuantizar |
+| mradermacher/Nanbeige4.3-3B-SCA-heresy-GGUF | 4,17B | no disponible | Apache 2.0 | GGUF estatico | Cuantizaciones sin imatrix |
+| Nanbeige 4.3 3B (original) | ~3-4B | no disponible | no disponible | transformers | Modelo sin abliteration; no se dispone de ficha en la informacion |
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| Nanbeige4.3-3B-SCA-heresy (i1 GGUF) | ~3B (no confirmado) | no disponible | apache-2.0 | Hugging Face |
-| Modelos comparables (~3B) | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks que permitan comparar rendimiento con alternativas de la misma categoria.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterated/decensored: la eliminacion de capas de rechazo puede degradar la utilidad general y aumentar el riesgo de generar contenido danino; no se recomienda su uso en produccion sin evaluacion de seguridad.
-- Riesgo de alucinacion: no se dispone de datos especificos, pero es un riesgo inherente a modelos de este tamano.
-- Limitaciones de idioma: solo se declaran en y zh; el rendimiento en castellano no esta garantizado.
-- Restricciones de licencia: apache-2.0 permite uso comercial, pero la naturaleza "uncensored" puede implicar responsabilidades legales y eticas adicionales para el desplegador.
-- Caveat de produccion: el modelo es una cuantizacion de terceros (mradermacher) de un modelo modificado (MuXodious), por lo que la trazabilidad y la calidad final dependen de ambas capas de modificacion.
-- No se dispone de informacion sobre contexto maximo, tool calling ni capacidades de agentes verificadas.
+- La variante "heresy"/"abliterated" elimina o reduce los mecanismos de rechazo, lo que incrementa el riesgo de generar contenido inapropiado, ofensivo o potencialmente danino; no es apta para productos orientados al publico general sin filtros adicionales.
+- Riesgo de alucinacion no cuantificado: no hay benchmarks publicados que permitan estimar la fiabilidad factual del modelo.
+- Soporte linguistico limitado a ingles y chino; el rendimiento en castellano no esta documentado y probablemente sea deficiente.
+- Longitud de contexto no disponible: no se puede planificar su uso en tareas que requieran ventanas largas sin verificacion previa.
+- Las cuantizaciones de baja calidad (IQ1, IQ2, Q2_K_S) degradan notablemente la coherencia; la propia model card advierte "very low quality" en Q2_K_S.
+- La licencia Apache 2.0 del repositorio GGUF cubre la cuantizacion, pero las condiciones del modelo base MuXodious/Nanbeige4.3-3B-SCA-heresy deberian verificarse antes de uso comercial, ya que la abliteration puede afectar a las garantias del modelo original.
+- El modelo no documenta soporte de tool calling, function calling ni modo de razonamiento extendido; no debe asumirse su disponibilidad en produccion.
+- El pipeline no esta declarado en el Hub (pipeline: no disponible), lo que complica la integracion automatica con librerias de transformers.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/mradermacher/Nanbeige4.3-3B-SCA-heresy-i1-GGUF
+- Repositorio GGUF: https://huggingface.co/mradermacher/Nanbeige4.3-3B-SCA-heresy-i1-GGUF
 - Modelo base: https://huggingface.co/MuXodious/Nanbeige4.3-3B-SCA-heresy
-- Quants estaticos: https://huggingface.co/mradermacher/Nanbeige4.3-3B-SCA-heresy-GGUF
-- Pagina de resumen de cuantizaciones: https://hf.tst.eu/model#Nanbeige4.3-3B-SCA-heresy-i1-GGUF
-- Solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
-- Grafica comparativa de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- README de referencia de TheBloke: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Nanbeige4.3-3B-SCA-heresy-GGUF
+- Pagina de descarga del autor: https://hf.tst.eu/model#Nanbeige4.3-3B-SCA-heresy-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de perplejidad de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ y solicitudes de modelo del cuantizador: https://huggingface.co/mradermacher/model_

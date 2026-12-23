@@ -2,94 +2,94 @@
 
 ## Resumen
 
-`kaio-compute/qwen4-35b-a3b-tool-calling-lora` es un conjunto de adaptadores LoRA de 14 millones de parámetros que se aplican sobre el modelo base Qwen4-35B-A3B (35.000 millones de parámetros totales, 3.000 millones activos por token, arquitectura Mixture-of-Experts) para especializarlo en tool calling y function calling. Lo desarrolla kaio-compute y se entrenó con Unsloth directamente sobre la cuantización `UD-Q4_K_XL` del GGUF base, en una única GPU L40S y en 31 minutos.
+`kaio-compute/qwen4-35b-a3b-tool-calling-lora` es un conjunto de adaptadores LoRA (14 millones de parámetros, rango 16, alpha 16) que se aplican sobre el modelo base Qwen4-35B-A3B en cuantización GGUF `UD-Q4_K_XL` para especializarlo en tool calling y function calling. Lo desarrolla el usuario `kaio-compute` y se entrenó con Unsloth sobre una única GPU L40S en 31 minutos, como primer paso del ejemplo de LLM del repositorio Kaio Examples.
 
-El problema que resuelve es concreto: hacer que el modelo base responda a una petición del usuario emitiendo exactamente las llamadas a función correctas, con nombres y argumentos válidos en el formato de llamada nativo de Qwen4. Sobre 1.000 peticiones de test del dataset xLAM, los adaptadores elevan el exact match de 0,652 a 0,824 (ganancia de 0,172 con intervalo de confianza del 95 % de [0,146, 0,200]), manteniendo una tasa de respuestas bien formadas del 100 % frente al 96,9 % del modelo sin adaptar.
+El problema que resuelve es concreto: hacer que el modelo base responda a una petición del usuario emitiendo exactamente las llamadas a funciones correctas, con el nombre de función y los argumentos en el formato nativo de Qwen4. Sobre una muestra fija de 1.000 peticiones del conjunto de test de xLAM, el adaptador eleva el exact match de 0,652 (modelo tal cual se publica) a 0,824, con una tasa de respuestas bien formadas del 100 % y un 99,1 % de funciones correctas.
 
-Es relevante porque demuestra un patrón de bajo coste (14,66 USD de cómputo total para todo el estudio) para especializar un MoE grande en una tarea de agentes mediante LoRA de rango 16, sin reentrenar el modelo completo y manteniendo la licencia Apache-2.0.
+Es relevante porque demuestra un flujo de ajuste muy económico (14,66 dólares de cómputo en Kaio) para una tarea de agentes, y porque el adaptador se distribuye bajo Apache-2.0 igual que el modelo base, con instrucciones reproducibles de carga mediante PEFT/Unsloth.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Adaptadores LoRA sobre Qwen4-35B-A3B (transformer Mixture-of-Experts con capas Gated DeltaNet) |
-| Parametros totales | 14M en adaptadores LoRA; modelo base 35B |
-| Parametros activos | 3B por token en el modelo base |
-| Longitud de contexto | No disponible (el ejemplo de uso fija `max_seq_length=2048`) |
-| Tipos de cuantizacion | Base en GGUF `UD-Q4_K_XL`; adaptadores en safetensors (PEFT) |
+| Arquitectura | Modelo base Qwen4-35B-A3B (mezcla de expertos, con capas de atención y capas Gated DeltaNet); el artefacto publicado es un adaptador LoRA PEFT |
+| Parametros totales | 35B en el modelo base; 14M en los adaptadores LoRA |
+| Parametros activos | 3B por token en el modelo base (MoE) |
+| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de uso emplea `max_seq_length=2048`) |
+| Tipos de cuantizacion | El modelo base se referencia en GGUF `UD-Q4_K_XL`; los adaptadores se publican en safetensors (PEFT) |
 | Idiomas soportados | No disponible |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (adaptadores PEFT) + GGUF (modelo base) |
+| Formato de pesos | Adaptadores LoRA en safetensors (librería `peft`); modelo base en GGUF |
 
 ## Arquitectura y entrenamiento
 
-Los adaptadores son LoRA de rango 16 y alpha 16 aplicados sobre las proyecciones de atención y sobre las capas Gated DeltaNet del modelo base: `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_qkv`, `in_proj_z` y `out_proj`. La pérdida se calcula únicamente sobre la respuesta del asistente, no sobre el prompt. El modelo base Qwen4-35B-A3B es un MoE de 35B parámetros con 3B activos por token, y la entrada se construye con la plantilla de chat de Qwen4 con el modo de razonamiento desactivado (`enable_thinking=False`).
+El modelo base Qwen4-35B-A3B es una arquitectura de mezcla de expertos con 35.000 millones de parámetros totales y 3.000 millones activos por token, que combina capas de atención con capas Gated DeltaNet (un mecanismo de estado recurrente lineal). Los adaptadores LoRA se aplican sobre las proyecciones `q_proj`, `k_proj`, `v_proj`, `o_proj`, `in_proj_qkv`, `in_proj_z` y `out_proj`, es decir, sobre la atención y las capas Gated DeltaNet, con rango 16 y alpha 16. La pérdida se calcula únicamente sobre la respuesta generada.
 
-El entrenamiento usó el dataset `Salesforce/xlam-function-calling-60k` (60.000 peticiones sobre 3.673 APIs, CC BY 4.0), con un subconjunto fijo de 8.000 peticiones de entrenamiento tras un split aleatorio. Se optimizó con AdamW de 8 bits a una tasa de aprendizaje de 2e-4, aproximadamente 16 peticiones por paso, con `ReduceLROnPlateau` y parada temprana sobre la pérdida de validación medida en 500 peticiones. La mejor pérdida de validación se alcanzó en el paso 200 (unas 2.900 peticiones) y el entrenamiento se detuvo en el paso 350. Todo se ejecutó en una sola L40S con un pico de 38 GB de memoria durante el entrenamiento.
+El entrenamiento parte del GGUF cuantizado `UD-Q4_K_XL` de `unsloth/Qwen4-35B-A3B-GGUF` (revisión `3260a77`) y usa el conjunto `Salesforce/xlam-function-calling-60k`: 60.000 peticiones sobre 3.673 API, divididas aleatoriamente, de las que se entrenó con una muestra fija de 8.000 peticiones de train. Se usó AdamW de 8 bits con tasa de aprendizaje 2e-4, aproximadamente 16 peticiones por paso, `ReduceLROnPlateau` y parada temprana sobre la pérdida de validación (500 peticiones de validación). La mejor pérdida de validación se alcanzó en el paso 200 (unas 2.900 peticiones) y el entrenamiento se detuvo en el paso 350. Todo se ejecutó en una L40S con un máximo de 38 GB de memoria durante el entrenamiento, con un coste total de 14,66 dólares en Kaio.
 
 ## Capacidades
 
-- Generación de llamadas a función: emite el nombre de la función y sus argumentos en el formato de llamada propio de Qwen4, a partir de la petición del usuario y de los esquemas JSON de las herramientas disponibles.
-- Salida estructurada fiable: el 100 % de las respuestas evaluadas fueron "well-formed" y el 99,1 % seleccionaron las funciones correctas.
-- Tool calling y function calling en modo no-thinking, con la plantilla de chat de Qwen4.
-- Integración con el ecosistema Unsloth/PEFT para carga de adaptadores sobre el GGUF base.
-- No se documentan capacidades de visión, audio, razonamiento extendido con etiquetas think activadas ni multilingüismo específico en la información disponible.
+- Generación de llamadas a funciones en el formato nativo de Qwen4 (`<tool_call>`, `<function=...>`, `<parameter=...>`).
+- Selección de la función correcta entre un conjunto de esquemas JSON ofrecidos en el prompt: 99,1 % de funciones correctas en la evaluación.
+- Generación de argumentos estructurados a partir de la petición del usuario.
+- Modo de razonamiento desactivado (`enable_thinking=False`) en el flujo de uso documentado; el adaptador se entrenó con el template de chat de Qwen4 y thinking off.
+- Decodificación greedy reproducible: en una prueba de 64 peticiones sobre L40S, las respuestas coincidieron palabra por palabra con la ejecución completa en 63 de 64 casos.
+- Capacidades multilingües: no disponible.
+- Soporte de agentes multi-paso: no documentado explícitamente; el adaptador cubre la emisión de llamadas, no el bucle de agente.
 
 ## Casos de uso
 
-- Agentes de atención al cliente con herramientas: el modelo recibe la consulta del usuario y los esquemas JSON de funciones como `get_weather`, `lookup_order` o `create_ticket`, y devuelve la llamada correcta con los argumentos extraídos. Su tasa de 0,991 de selección correcta de funciones lo hace adecuado para enrutar peticiones a APIs internas.
-- Orquestación de pipelines de datos: en un flujo donde el usuario pide "obtén las ventas de marzo por región y envíalas por correo", el modelo emite secuencialmente las llamadas a las funciones de consulta y envío, encadenando argumentos entre pasos.
-- Integración en asistentes de IDE o CLI: el adaptador se carga sobre el GGUF cuantizado en 4 bits con Unsloth, de modo que un asistente local puede decidir qué herramienta invocar (lectura de ficheros, ejecución de tests, búsqueda) con menos de 48 GB de VRAM.
-- Automatización de operaciones con APIs REST: dado un catálogo OpenAPI convertido a esquemas JSON, el modelo genera las llamadas necesarias para consultar o modificar recursos, útil en bots de operaciones y scripts de administración.
-- Evaluación y benchmarking de agentes: el propio dataset xLAM y la métrica de exact match permiten usar el adaptador como referencia para medir la calidad de tool calling de otros modelos o configuraciones.
-- Prototipado rápido de aplicaciones de function calling: al ser un LoRA de 14M sobre un MoE de 35B, se puede servir en una sola GPU L40S con offload automático de capas (`offload_layers="auto"`), lo que abarata las pruebas frente a desplegar el modelo completo sin ajustar.
-- Enrutamiento de consultas en sistemas RAG: el modelo puede decidir entre recuperar documentos, consultar una base de datos o responder directamente, emitiendo la llamada a la herramienta adecuada con los filtros correctos.
+- Agentes de atención al cliente con herramientas: el modelo recibe la consulta del usuario y los esquemas JSON de las herramientas disponibles (consultar pedido, abrir ticket, cambiar dirección) y emite la llamada correcta en el formato nativo de Qwen4, listo para ser ejecutado por el orquestador.
+- Integración en pipelines de function calling en producción: al mantener el 100 % de respuestas bien formadas en la evaluación, reduce la necesidad de lógica de reparación de JSON en el cliente.
+- Automatización de operaciones con API internas: con 3.673 API representadas en el dataset de entrenamiento, el adaptador generaliza a esquemas arbitrarios que se pasan en el prompt, útil para asistentes que consultan sistemas corporativos.
+- Enrutamiento de peticiones a microservicios: el modelo elige qué endpoint invocar y con qué parámetros a partir de la descripción de cada herramienta, sustituyendo reglas manuales.
+- Asistentes de desarrollo con herramientas de repositorio: consultas como leer ficheros, ejecutar tests o crear issues se traducen a llamadas estructuradas que el IDE o el agente ejecuta.
+- Evaluación y benchmarking de agentes: el adaptador sirve como referencia reproducible (Apache-2.0, script de carga incluido) para medir exact match en tareas de tool calling sobre xLAM.
+- Despliegue con recursos limitados: al ser un adaptador de 14M sobre un base cuantizado a 4 bits, se puede servir en una GPU de 48 GB o menos con offload a RAM, lo que permite prototipar agentes sin infraestructura de gran escala.
 
 ## Benchmarks y rendimiento
 
-Evaluación sobre 1.000 peticiones fijas del conjunto de test (3.000 en total), una respuesta por modelo y decodificación greedy:
+Evaluación sobre una muestra fija de 1.000 de las 3.000 peticiones de test de xLAM, una respuesta por modelo, decodificación greedy. Métrica: exact match (mismas funciones y argumentos que las llamadas verdaderas, en cualquier orden).
 
-| Modelo | Exact match [IC 95 %] | Well-formed | Right functions |
+| Modelo | Exact match [IC 95 %] | Bien formadas | Funciones correctas |
 |---|---|---|---|
 | Con estos adaptadores | 0,824 [0,800, 0,848] | 1,000 | 0,991 |
-| Qwen4-35B-A3B sin adaptar | 0,652 [0,623, 0,681] | 0,969 | 0,900 |
+| Tal cual se publica | 0,652 [0,623, 0,681] | 0,969 | 0,900 |
 
-La ganancia en exact match es de 0,172 con IC 95 % [0,146, 0,200]. De los 176 fallos restantes, 167 corresponden a argumentos, a menudo valores que la petición no especifica explícitamente.
+La mejora es de 0,172 [0,146, 0,200]. De los 176 fallos restantes, 167 corresponden a argumentos, a menudo valores que la petición no indica explícitamente.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el modelo base en GGUF `UD-Q4_K_XL` requiere alrededor de 20-22 GB para los pesos; el ejemplo recomienda una GPU de 48 GB o menos si hay RAM suficiente para el offload de capas. Durante el entrenamiento se alcanzaron 38 GB como máximo en una L40S.
-- GPU recomendadas: L40S (48 GB) es la referencia usada por el autor; también son adecuadas A6000, A100 40/80 GB y H100. Con `offload_layers="auto"` puede ejecutarse en GPUs con menos VRAM apoyándose en RAM del sistema.
-- GPU de consumo: no se documenta soporte en RTX 4090 (24 GB) sin offload; con offload de capas a RAM es posible pero la latencia aumenta.
-- Opciones de despliegue: Unsloth (`FastLanguageModel.from_pretrained` con `offload_layers="auto"`), PEFT sobre el GGUF base; no se documentan integraciones con vLLM, TGI, llama.cpp u Ollama en la información disponible.
-- Latencia y throughput: no disponibles. El ejemplo usa `do_sample=False` y `max_new_tokens=512` para inferencia greedy.
+- VRAM estimada: el autor indica una GPU de 48 GB, o menos si hay RAM suficiente, ya que lo que no cabe se mantiene en RAM mediante `offload_layers="auto"`.
+- GPU recomendadas: L40S (48 GB) es la GPU usada en entrenamiento (38 GB máximo) y en la prueba de inferencia; cabe en A100 40/80 GB y H100.
+- GPU de consumo: no se documenta; con el base en GGUF `UD-Q4_K_XL` y offload a RAM es plausible en GPUs de 24 GB, pero no hay datos publicados.
+- Opciones de despliegue: Unsloth (`FastLanguageModel.from_pretrained` con `offload_layers="auto"`), con dependencias `unsloth==2026.12.11`, `unsloth_zoo==2026.12.9`, `transformers==5.18.0` y `gguf==0.19.0`. No se documentan vLLM, llama.cpp, Ollama ni TGI para este adaptador.
+- Latencia y throughput: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Tool calling (exact match) | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Tool calling | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| qwen4-35b-a3b-tool-calling-lora | 14M adaptadores sobre 35B (3B activos) | No disponible | 0,824 | Apache-2.0 | Hugging Face (kaio-compute) |
-| Qwen4-35B-A3B base | 35B (3B activos) | No disponible | 0,652 | Apache-2.0 | Hugging Face (unsloth/Qwen4-35B-A3B-GGUF) |
-| Otros modelos de tool calling comparables | No disponible | No disponible | No disponible | No disponible | No disponible |
-
-La única comparación con datos publicados en la información disponible es frente al modelo base sin adaptar, que es el mismo Qwen4-35B-A3B antes de aplicar los LoRA.
+| qwen4-35b-a3b-tool-calling-lora (este) | 35B totales / 3B activos + LoRA de 14M | No disponible | Exact match 0,824 en xLAM (1.000 test) | Apache-2.0 | Hugging Face, 43 descargas |
+| Qwen4-35B-A3B sin adaptador | 35B totales / 3B activos | No disponible | Exact match 0,652 en xLAM (1.000 test) | Apache-2.0 | Hugging Face (`unsloth/Qwen4-35B-A3B-GGUF`) |
+| Otros modelos ajustados para function calling de tamano comparable | No disponible | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- Un solo entrenamiento: los intervalos de confianza cubren variabilidad entre peticiones, no entre semillas de entrenamiento, por lo que la robustez del resultado a cambios de inicialización no está caracterizada.
-- Definición estricta de exact match: una llamada con un argumento equivalente pero escrito de forma distinta se cuenta como fallo, lo que puede infravalorar el rendimiento real en producción.
-- Los argumentos son la principal fuente de error: 167 de los 176 fallos restantes se deben a valores de argumentos, a menudo datos que la petición no menciona y que el modelo debe inferir o dejar vacíos.
-- Entrenado solo con 8.000 peticiones de xLAM: el dominio de herramientas cubierto es el del dataset (3.673 APIs) y puede no generalizar bien a esquemas de herramientas muy distintos o a formatos de llamada ajenos al de Qwen4.
-- El modo de razonamiento está desactivado en la entrada de entrenamiento; no hay datos sobre el comportamiento con thinking activado.
-- Idiomas soportados no documentados: no se ha evaluado el rendimiento en castellano ni en otros idiomas distintos del inglés del dataset.
-- Licencia Apache-2.0 heredada del modelo base; el dataset de entrenamiento es CC BY 4.0 y requiere atribución (Liu et al., 2024, arXiv:2406.18518).
-- Dependencias de versión específicas: el ejemplo fija `unsloth==2026.12.11`, `unsloth_zoo==2026.12.9`, `transformers==5.18.0` y `gguf==0.19.0`; otras versiones pueden no cargar correctamente el GGUF base ni los adaptadores.
+- El adaptador se entrenó en una única ejecución; los intervalos de confianza cubren peticiones, no semillas, por lo que la variabilidad entre entrenamientos no está caracterizada.
+- El exact match penaliza argumentos equivalentes escritos de forma distinta, de modo que la métrica subestima la calidad real en algunos casos.
+- Los fallos residuales son mayoritariamente de argumentos (167 de 176), a menudo valores que la petición no especifica; el modelo puede inventar valores ausentes.
+- El adaptador se entrenó con thinking desactivado; no hay datos sobre su comportamiento con el modo de razonamiento activado.
+- No hay información sobre sesgos, cobertura de idiomas ni rendimiento fuera del dominio de xLAM.
+- La carga requiere la versión exacta de Unsloth y transformers indicada; el autor advierte de que Unsloth lee el GGUF base desde `unsloth_gguf.json` y lo verifica contra `frozen_tables.json`.
+- El modelo base es una cuantización de 4 bits, con la pérdida de precisión asociada.
+- Licencia Apache-2.0, igual que el base; el dataset de entrenamiento xLAM es CC BY 4.0 y exige atribución.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/kaio-compute/qwen4-35b-a3b-tool-calling-lora
-- Modelo base (GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
-- Dataset de entrenamiento: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
-- Paper del dataset (APIGen): https://arxiv.org/abs/2406.18518
-- Ejemplo de tool calling en Kaio Examples: https://github.com/Kaio-Compute/kaio-examples/tree/dev/llm-tool-calling
+- Hugging Face: https://huggingface.co/kaio-compute/qwen4-35b-a3b-tool-calling-lora
+- Modelo base en GGUF: https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Dataset: https://huggingface.co/datasets/Salesforce/xlam-function-calling-60k
+- Paper de APIGen / xLAM: arXiv:2406.18518 (Liu, Z., et al., 2024)
+- Repositorio de ejemplos: https://github.com/Kaio-Compute/kaio-examples/tree/dev/llm-tool-calling
 - Plataforma Kaio: https://kaion5.com

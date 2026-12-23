@@ -5,7 +5,7 @@
   "author": "thomashallock",
   "url": "https://huggingface.co/thomashallock/abacus-frame-finder",
   "created_at": "2026-12-03T18:08:59.000Z",
-  "updated_at": "2026-12-04T04:56:08.000Z",
+  "updated_at": "2026-12-22T19:11:04.000Z",
   "license": "apache-2.0",
   "license_family": "oss",
   "pipeline_tag": "keypoint-detection",
@@ -30,12 +30,12 @@
     "region:us"
   ],
   "likes": 0,
-  "downloads_30d": 133,
+  "downloads_30d": 211,
   "trending_score": 0,
   "parameters": null,
   "parameters_human": null,
-  "storage_bytes": 78253996,
-  "storage_human": "78 MB",
+  "storage_bytes": 156507864,
+  "storage_human": "157 MB",
   "context_length": null,
   "base_model": null,
   "formats": [],
@@ -50,19 +50,25 @@
   "benchmarks": [
     {
       "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, Studio abacus and soroban (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
-      "metric": "Studio abacus, full view, found well (development)",
-      "value": 97.1
+      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
+      "metric": "Frames of other proportions, found well (development)",
+      "value": 54.5
     },
     {
       "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, Studio abacus and soroban (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
-      "metric": "Soroban, full view, found well (development)",
-      "value": 93.7
+      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
+      "metric": "Studio abacus, found well (development)",
+      "value": 71.7
     },
     {
       "task": "Abacus frame corners (4 ordered corners + presence)",
-      "dataset": "Drawn choice sets, Studio abacus and soroban (development scores - these drawings were used to choose this model; no held-back score yet for this version)",
+      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
+      "metric": "Soroban, found well (development)",
+      "value": 77.2
+    },
+    {
+      "task": "Abacus frame corners (4 ordered corners + presence)",
+      "dataset": "Drawn choice sets, a phone's view (development scores - drawings like these were used to choose this model; no held-back score yet for this version)",
       "metric": "No-abacus pictures refused (development)",
       "value": 98.6
     }

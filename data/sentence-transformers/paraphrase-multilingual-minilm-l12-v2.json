@@ -128,11 +128,10 @@
     "text-embeddings-inference",
     "endpoints_compatible",
     "deploy:sagemaker",
-    "deploy:azure",
     "region:us"
   ],
   "likes": 1409,
-  "downloads_30d": 22913125,
+  "downloads_30d": 22931365,
   "trending_score": 29,
   "parameters": 117654272,
   "parameters_human": "117.7M",

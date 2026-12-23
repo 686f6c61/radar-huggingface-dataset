@@ -2,94 +2,88 @@
 
 ## Resumen
 
-`finetunes/multiberts-seed_4-imdb` es un modelo de clasificación de texto en inglés obtenido al afinar el checkpoint `google/multiberts-seed_4` (una réplica reproducible del preentrenamiento de BERT-base con la semilla 4) sobre el conjunto de datos `stanfordnlp/imdb`, una tarea binaria de análisis de sentimiento en reseñas de películas. Lo publica la cuenta `finetunes` como parte de una serie de cinco ejecuciones (semillas 1 a 5) destinadas a estudiar la variación entre semillas en el ajuste fino. La arquitectura subyacente es BERT-base, un transformer encoder con 109,48 millones de parámetros y una ventana de contexto de 512 tokens, suficiente para la mayoría de reseñas tras truncado.
+`finetunes/multiberts-seed_4-imdb` es un modelo BERT de 109,5 millones de parámetros obtenido al afinar el checkpoint `google/multiberts-seed_4` sobre el corpus de reseñas de películas `stanfordnlp/imdb` para clasificación binaria de sentimiento. Lo publica el usuario `finetunes` bajo licencia Apache 2.0 y está pensado como pieza de un conjunto de cinco ejecuciones (seeds 0 a 4) destinadas a estudiar la variación entre semillas, tanto en el preentrenamiento (MultiBERTs) como en el ajuste fino.
 
-Su relevancia es metodológica más que de producto: al fijar la semilla de preentrenamiento y la de ajuste fino en el mismo valor (4) y documentar versiones exactas de librerías, hardware y commits, permite reproducir el resultado y medir cuánto varía la precisión entre ejecuciones idénticas en configuración pero distintas en aleatoriedad. El modelo alcanza un 94,22 % de accuracy y macro F1 en la partición de test de IMDB, un valor coherente con el techo habitual de BERT-base en esta tarea. La licencia es Apache 2.0 y el repositorio ocupa 0,4 GB en formato safetensors.
+El modelo resuelve una tarea concreta: clasificar texto en inglés en dos clases (positiva/negativa) con una ventana máxima de 512 tokens. Su relevancia no reside en el rendimiento absoluto, sino en la reproducibilidad: la model card documenta seeds, commits, versiones de librerías y hardware exactos, lo que permite replicar el experimento y medir la varianza atribuible a la aleatoriedad del entrenamiento.
+
+Con 26 descargas y 0 likes en el momento de la consulta, es un artefacto de investigación más que un modelo de producción, aunque su tamaño (0,4 GB en el repositorio) lo hace trivial de desplegar en cualquier GPU consumer.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | BERT-base (transformer encoder, 12 capas, 768 de dimensión oculta, 12 cabezas de atención) |
+| Arquitectura | BERT (transformer encoder-only) |
 | Parametros totales | 109.483.778 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 512 tokens (max_length usado en entrenamiento, con truncado) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (compatible con transformers) |
+| Longitud de contexto | 512 tokens (max_length de entrenamiento, con truncado) |
+| Tipos de cuantizacion | no disponible (pesos en safetensors; compatible con cuantización estándar de transformers/bitsandbytes, no documentada por el autor) |
+| Idiomas soportados | en (inglés) |
+| Licencia | apache-2.0 |
+| Formato de pesos | safetensors |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `google/multiberts-seed_4` (commit `8e1f8267eedb194a9779d1010656fc19e30b4e69`), un checkpoint de la familia MultiBERTs entrenado desde cero con la misma receta que BERT pero con semillas controladas, pensado para análisis de reproducibilidad. Sobre esa base se añade una cabeza de clasificación de dos clases y se ajusta sobre `stanfordnlp/imdb` (commit `e6281661ce1c48d982bc483cf8a173c1bbeb5d31`), usando la partición `train` para entrenamiento y `test` para evaluación.
+La arquitectura es un BERT estándar (encoder-only, 12 capas, 768 dimensiones ocultas, 109,5 M de parámetros) inicializado desde `google/multiberts-seed_4` en el commit `8e1f8267eedb194a9779d1010656fc19e30b4e69`. Sobre el encoder se añade una cabeza de clasificación de dos clases para la tarea de sentimiento.
 
-La configuración de ajuste fino es sencilla y determinista: 2 épocas, longitud máxima de 512 tokens con truncado, batch efectivo de 16 (8 × 2 de acumulación de gradientes), optimizador AdamW con learning rate 2e-05, weight decay 0,01, planificador lineal con un 6 % de warmup y precisión bf16. No se aplica selección de modelo: se publica el estado tras la última época. El entrenamiento completo tardó 3,6 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2 y cuDNN 92801, bajo Python 3.13.18 y Linux 7.0.0-48. Se activaron algoritmos deterministas, de modo que la igualdad bit a bit solo se garantiza en la misma GPU y con el mismo stack de software. Las semillas de preentrenamiento y de ajuste fino (inicialización de la cabeza, dropout y orden de datos) son ambas 4.
+El ajuste fino se realizó sobre `stanfordnlp/imdb` (split `train`, evaluación en `test`, commit `e6281661ce1c48d982bc483cf8a173c1bbeb5d31`) con `max_length` 512 y truncado, 2 épocas, batch efectivo de 16 (8 × 2 de acumulación), AdamW con learning rate 2e-05, weight decay 0.01, scheduler lineal con 6 % de warmup y precisión bf16. No se aplicó selección de modelo: se publica el checkpoint tras la última época. El entrenamiento completo tardó 3,6 minutos en una NVIDIA GeForce RTX 5070 Ti con CUDA 13.2.
+
+La innovación metodológica es la reproducibilidad bit a bit: se fijaron la semilla de preentrenamiento (4) y la de ajuste fino (4, que controla la inicialización de la cabeza, el dropout y el orden de los datos), se activaron algoritmos deterministas y se documentaron las versiones exactas de `transformers` 5.27.1, `torch` 2.16.0, `datasets` 5.2.0, `accelerate` 1.16.0, `numpy` 2.5.5 y `scikit-learn` 1.10.0. Un detalle relevante: `transformers` 5 sustituye la activación GELU por el kernel del Hub `kernels-community/activation` (revisión `6064191d675bef0616c20c22cc66a24bf7a800f1`), cuyo gradiente en float32 difiere del de PyTorch hasta ~1e-6; con `USE_HUB_KERNELS=0` el resultado varía ligeramente. La revisión `ac1456bb9b6a4afaafda9e7813162f9a6b8fd762` produce resultados idénticos bit a bit a la usada.
 
 ## Capacidades
 
-- Clasificación binaria de texto en inglés (positivo/negativo) sobre reseñas de películas del dominio IMDB.
-- Análisis de sentimiento a nivel de documento con entradas de hasta 512 tokens; las reseñas más largas se truncan.
-- Extracción de representaciones contextuales del encoder, reutilizables para otras tareas de clasificación o similitud si se recorta la cabeza.
-- Inferencia por lotes mediante `transformers` y compatibilidad con el pipeline `text-classification` y con Text Embeddings Inference (endpoints compatibles).
-- No dispone de soporte de tool calling, razonamiento multi-paso, agentes, visión, audio ni modo de pensamiento: es un clasificador discriminativo, no un modelo generativo.
-- Capacidad multilingüe limitada al inglés; no se ha entrenado ni evaluado en otros idiomas.
+- Clasificación de texto binaria (sentimiento positivo/negativo) en inglés.
+- Codificación contextual de secuencias de hasta 512 tokens.
+- Extracción de embeddings de frase o token mediante la salida del encoder, reutilizable para otras tareas downstream.
+- Integración directa con `transformers` (`pipeline("text-classification")`) y con Text Embeddings Inference (tag `text-embeddings-inference`).
+- No soporta generación de texto, tool calling, razonamiento multi-paso, visión ni audio.
+- Capacidad multilingüe: no disponible; solo inglés.
 
 ## Casos de uso
 
-- Moderación de reseñas de productos o películas: el modelo asigna una etiqueta de sentimiento a cada texto en una cola de ingesta, lo que permite enrutar automáticamente las reseñas negativas a atención al cliente o a un panel de alertas.
-- Monitorización de reputación de marca: procesar en lote menciones o críticas en inglés y agregar la proporción de sentimiento positivo por producto, canal o periodo, aprovechando que el modelo cabe en una GPU de consumo.
-- Filtrado previo en pipelines de datos: etiquetar corpus de reseñas para construir subconjuntos positivos y negativos antes de entrenar modelos generativos o sistemas de recomendación.
-- Estudio de reproducibilidad y variación entre semillas: el modelo es una de cinco ejecuciones (semillas 1 a 5) con la misma receta, útil para cuantificar la desviación estándar de la accuracy entre semillas en IMDB.
-- Línea base en experimentos de ajuste fino: sirve como referencia rápida (3,6 minutos de entrenamiento en una RTX 5070 Ti) para comparar técnicas de regularización, longitudes de contexto o esquemas de muestreo.
-- Clasificación de opiniones en encuestas abiertas en inglés: respuestas de texto libre de hasta 512 tokens se etiquetan como positivas o negativas para generar métricas agregadas sin anotación manual.
-- Servicio de inferencia ligero: al ocupar 0,4 GB en safetensors, puede desplegarse en CPU o en una GPU pequeña con `transformers` o Text Embeddings Inference para dar servicio a un volumen moderado de peticiones.
+- Análisis de sentimiento de reseñas de productos o películas en inglés: el modelo está ajustado específicamente sobre IMDB y alcanza 0,9422 de accuracy en el split de test, por lo que es directamente aplicable a reseñas de longitud media (hasta 512 tokens).
+- Estudio de varianza entre semillas: al formar parte de un conjunto de cinco ejecuciones con seeds distintas, permite cuantificar cuánto varía la accuracy por el simple cambio de semilla de preentrenamiento y de ajuste fino.
+- Línea base reproducible en investigación: cualquier experimento posterior puede compararse contra este checkpoint sabiendo exactamente qué versiones de librería y hardware lo produjeron.
+- Filtrado de opiniones en pipelines de datos: clasificar grandes volúmenes de texto corto en inglés para separar reseñas positivas de negativas antes de un análisis agregado.
+- Prototipado de clasificadores con `pipeline`: al ocupar 0,4 GB, se puede cargar en una GPU consumer o incluso en CPU para validar rápidamente un flujo de clasificación.
+- Componente de un sistema de moderación o curaduría de contenido: como señal auxiliar de polaridad en inglés dentro de un pipeline mayor, combinado con otros clasificadores.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor en la model card (partición `test` de `stanfordnlp/imdb`, no verificados):
+Datos declarados por el autor en el `model-index` de la model card (no verificados):
 
-| Metrica | Valor |
-|---|---|
-| Accuracy | 0,9422 |
-| Macro F1 | 0,9422 |
+| Dataset | Split | Métrica | Valor |
+|---|---|---|---|
+| stanfordnlp/imdb | test | Accuracy | 0,9422 |
+| stanfordnlp/imdb | test | Macro F1 | 0,9422 |
 
-No se han publicado otros resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks adicionales (MMLU, HumanEval, GSM8K, etc.) en la información disponible, ni comparativas con otros modelos en la model card.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia en fp32: alrededor de 0,45 GB de pesos (109,48 M de parámetros) más activaciones; en la práctica cabe holgadamente en cualquier GPU con 1-2 GB libres.
-- En bf16/fp16 los pesos ocupan aproximadamente 0,22 GB; en cuantización de 8 bits, unos 0,11 GB (no se documentan recetas de cuantización específicas).
-- GPU recomendadas: cualquier GPU moderna sirve; el autor entrenó en una NVIDIA GeForce RTX 5070 Ti. Para inferencia son suficientes una RTX 3060, RTX 4090, A100 o H100, e incluso CPU.
-- Cabe en GPU de consumo sin problema, incluidas GPUs integradas con suficiente memoria compartida.
-- Opciones de despliegue: `transformers` (pipeline `text-classification`), Text Embeddings Inference (el repo está marcado como compatible con endpoints), y exportación a ONNX o cuantización con herramientas estándar si se necesita. No se documenta soporte específico de vLLM, llama.cpp u Ollama, que están orientados a modelos generativos.
-- Latencia y throughput: no disponibles. El único dato de tiempo es el entrenamiento (3,6 minutos para 2 épocas sobre IMDB en una RTX 5070 Ti).
+- VRAM estimada para inferencia: ~0,4 GB en fp32 (109,5 M de parámetros); ~0,2 GB en fp16/bf16; menos de 0,2 GB con cuantización de 8 bits.
+- GPU recomendadas: cualquier GPU con al menos 1 GB de VRAM; el entrenamiento se realizó en una NVIDIA GeForce RTX 5070 Ti.
+- Cabe holgadamente en GPU consumer (RTX 3060, RTX 4090, RTX 5070 Ti, etc.) y también en CPU para inferencia por lotes pequeños.
+- Opciones de despliegue: `transformers` con `pipeline`, Text Embeddings Inference (tag `text-embeddings-inference`), endpoints compatibles; no se documenta soporte de llama.cpp, Ollama ni vLLM en la información disponible.
+- Latencia y throughput: no disponibles en la información proporcionada. El entrenamiento completo (2 épocas sobre IMDB) tardó 3,6 minutos en una RTX 5070 Ti.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Accuracy IMDB (test) | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| `finetunes/multiberts-seed_4-imdb` | 109,48 M | 512 | 0,9422 | Apache 2.0 | Hugging Face |
-| `google/multiberts-seed_4` (base sin ajustar) | 109,48 M | 512 | no disponible | Apache 2.0 | Hugging Face |
-| `textattack/bert-base-uncased-imdb` | ~110 M | 512 | no disponible en la información proporcionada | Apache 2.0 | Hugging Face |
-| `nlptown/bert-base-multilingual-uncased-sentiment` | ~110 M | 512 | no aplica (5 clases, otro esquema) | Apache 2.0 | Hugging Face |
-
-La comparación directa con otros ajustes de BERT-base sobre IMDB no puede hacerse con cifras porque no se han proporcionado resultados de esos modelos en la información disponible. La diferencia clave de esta ficha frente a un ajuste convencional es la trazabilidad: semillas fijadas, commits de modelo y dataset, versiones exactas de librerías y código de entrenamiento incluido en el repositorio.
+No se dispone de datos comparativos publicados en la información proporcionada. Como referencia estructural, el modelo base `google/multiberts-seed_4` comparte arquitectura y tamaño (109,5 M de parámetros) pero no está ajustado a IMDB, y las otras cuatro ejecuciones del conjunto (`seed_0` a `seed_3`) difieren únicamente en la semilla. No se han encontrado en la información disponible resultados de benchmarks de esos checkpoints para comparar.
 
 ## Limitaciones y advertencias
 
-- Dominio restringido: entrenado solo con reseñas de películas en inglés; el rendimiento fuera de ese dominio (otras industrias, otros idiomas, textos cortos o jerga) no está evaluado y probablemente caiga.
-- Truncado a 512 tokens: las reseñas más largas pierden información; el sesgo de truncado no se ha analizado.
-- Riesgo de alucinación no aplica en sentido generativo, pero sí de clasificaciones erróneas en textos ambiguos, sarcásticos o con sentimiento mixto; la salida es una etiqueta binaria sin puntuación de confianza calibrada documentada.
-- Sesgos heredados del preentrenamiento de MultiBERTs y del corpus IMDB: posibles sesgos de género, origen o estilo lingüístico presentes en los datos, no auditados en la model card.
-- Sin selección de modelo: se publica el checkpoint de la última época, por lo que no hay garantía de que sea el mejor punto de la curva de validación.
-- Reproducibilidad condicionada: la igualdad bit a bit solo se espera en la misma GPU (RTX 5070 Ti) y con el mismo stack de software; en otro hardware los resultados pueden variar ligeramente.
-- Licencia Apache 2.0: permite uso comercial y modificación con atribución; no obstante, el uso en producción debería ir acompañado de una evaluación propia en el dominio objetivo.
-- El modelo no genera texto ni mantiene conversaciones; no debe emplearse en tareas para las que no está diseñado.
+- Sesgos conocidos: no documentados por el autor; al estar entrenado solo con reseñas de IMDB en inglés, hereda los sesgos de ese corpus (dominio cinematográfico, registro coloquial, posibles desequilibrios de opinión).
+- Riesgo de alucinación: no aplica en sentido generativo, pero sí existe riesgo de clasificación errónea en textos fuera de dominio o con sarcasmo, negaciones complejas o reseñas mixtas.
+- Limitación de contexto: 512 tokens con truncado; las reseñas más largas pierden información.
+- Limitación de idioma: solo inglés; el rendimiento en otros idiomas no está evaluado.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribución y sin garantías.
+- Caveat de reproducibilidad: la igualdad bit a bit solo se garantiza con la misma GPU y el mismo stack de software; además, el kernel GELU del Hub introduce diferencias de gradiente de hasta ~1e-6 en float32 respecto a PyTorch.
+- No se aplicó selección de modelo (se publica el checkpoint de la última época), por lo que no hay garantía de que sea el mejor punto de la curva de entrenamiento.
+- Uso previsto: estudio de variación entre semillas; no está validado para producción en dominios distintos de IMDB.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/finetunes/multiberts-seed_4-imdb
+- Modelo en Hugging Face: https://huggingface.co/finetunes/multiberts-seed_4-imdb
 - Modelo base: https://huggingface.co/google/multiberts-seed_4
 - Dataset: https://huggingface.co/datasets/stanfordnlp/imdb
-- Repositorio de código de entrenamiento: carpeta `training/` dentro del repositorio de Hugging Face del modelo
-- Paper de MultiBERTs: no disponible en la información proporcionada
+- Kernel GELU del Hub: https://huggingface.co/kernels-community/activation

@@ -2,91 +2,96 @@
 
 ## Resumen
 
-Llama-Leonida-1-GGUF es un repositorio de cuantizaciones en formato GGUF del modelo Llama-Leonida-1, publicado por el usuario mradermacher. El modelo original, alojado en el espacio jgchaparro/Llama-Leonida-1, es un modelo conversacional de aproximadamente 8.200 millones de parámetros, lo que lo sitúa en la categoría de modelos de tamano medio (clase 8B) aptos para despliegue en hardware de consumo.
+Llama-Leonida-1 es un modelo de traducción automática orientado a lenguas griegas de bajos recursos, con especial atención al tsakonio, una variedad del griego moderno en peligro de extinción. El modelo fue desarrollado por jgchaparro y publicado originalmente como `jgchaparro/Llama-Leonida-1_old`; los archivos GGUF que aquí se documentan son cuantizaciones estáticas producidas por mradermacher a partir de ese modelo base.
 
-El repositorio ofrece versiones estáticas cuantizadas en múltiples precisiones (desde Q2_K hasta F16), pensadas para su uso con motores de inferencia compatibles con GGUF como llama.cpp, Ollama o LM Studio. La cuantización reduce el espacio en disco y los requisitos de memoria a cambio de una pérdida controlada de precisión, lo que facilita ejecutar el modelo en GPUs con poca VRAM o incluso en CPU.
+El modelo cuenta con aproximadamente 8.200 millones de parámetros y se distribuye en formato GGUF con cuantizaciones que van desde Q2_K (3,4 GB) hasta f16 (16,5 GB), lo que facilita su despliegue en hardware diverso. La model card del autor del modelo base menciona entrenamiento con GRPO y la herramienta Unsloth, una combinación poco habitual en tareas de traducción orientadas a lenguas de bajos recursos.
 
-La información pública disponible es escasa: no se detallan la arquitectura interna, la licencia, los idiomas soportados ni resultados de benchmarks. Esta ficha recoge únicamente los datos verificables del repositorio y marca explícitamente como no disponibles aquellos campos que no se han publicado.
+Su relevancia actual radica en que buena parte de los modelos multilingües generales rinden de forma deficiente en lenguas con muy pocos recursos. Un modelo de 8B cuantizado que cubra el tsakonio y el griego puede integrarse en proyectos de documentación lingüística, preservación cultural o archivística sin depender de infraestructura de gran tamaño.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo base tipo Llama, inferido por el nombre; no confirmado en la información) |
-| Parametros totales | 8.202.227.776 (~8,2 mil millones) |
-| Parametros activos | no disponible (no consta que sea MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas); pesos originales en Hugging Face (convert_type: hf) |
+| Arquitectura | Transformers (familia Llama, segun los tags del repo) |
+| Parametros totales | 8.202.227.776 (~8,2B) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, IQ4_XS, f16 |
+| Idiomas soportados | Griego (`el`) segun la model card; tsakonio como caso de uso declarado |
+| Licencia | llama3.1 |
+| Formato de pesos | GGUF (repo cuantizado); modelo base en formato transformers |
+| Tamano del repo | 73,5 GB |
+| Pipeline | translation |
+| Descargas | 2.780 |
+| Fecha de creacion | 2026-12-20 |
+| Fecha de actualizacion | 2026-12-20 |
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado información sobre la arquitectura interna del modelo en la documentación disponible. El nombre y el tamano de parámetros (8,2B) sugieren una arquitectura transformer de tipo Llama, pero no hay confirmación explícita en la model card. Tampoco se detallan datos de entrenamiento: número de tokens, composición del dataset, uso de RLHF/DPO ni innovaciones técnicas como decodificación especulativa o atención lineal.
+La arquitectura es de tipo transformer, heredada de la familia Llama, según los tags del repositorio y la filiación declarada al modelo base `jgchaparro/Llama-Leonida-1_old`. No hay información detallada sobre la configuración de capas, la dimensión oculta, el número de cabezas de atención ni el mecanismo de atención empleado.
 
-El único dato técnico relevante es que las cuantizaciones se generaron con quantize_version 2 y output_tensor_quantised 1, con conversión desde pesos Hugging Face (convert_type: hf). El repositorio incluye doce variantes de cuantización, desde F16 (máxima precisión) hasta Q2_K (mínimo espacio), pasando por la cuantización IQ4_XS de tipo importance-aware.
+En cuanto al entrenamiento, la model card únicamente etiqueta el proceso con GRPO (Group Relative Policy Optimization) y Unsloth, lo que sugiere una fase de ajuste con aprendizaje por refuerzo para una tarea de traducción. No se especifican el volumen de tokens de entrenamiento, la composición del dataset, el procedimiento de instrucción ni si hubo fases de RLHF o DPO adicionales. Tampoco se detalla ninguna innovación técnica concreta más allá del método de optimización mencionado.
 
 ## Capacidades
 
-- Generación de texto conversacional (el repositorio está etiquetado como "conversational").
-- Compatibilidad con endpoints de inferencia (etiqueta "endpoints_compatible").
-- Ejecución mediante motores GGUF (llama.cpp, Ollama, LM Studio, entre otros).
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento.
-- Capacidades multilingües: no disponible.
+- Traducción automática orientada a griego y tsakonio, con foco declarado en lenguas en peligro de extinción.
+- Generación de texto y modo conversacional (tag `conversational`).
+- Procesamiento de lenguas de bajos recursos, categoría declarada explícitamente en los tags.
+- Compatibilidad con endpoints estándar del Hub (`endpoints_compatible`).
+- Cuantizaciones GGUF para ejecución local con llama.cpp y derivados.
+- No se documentan capacidades de código, matemáticas, visión, audio, tool calling ni agentes.
+- Capacidades multilingües amplias: no disponibles; solo se declara `el`.
 
 ## Casos de uso
 
-- Asistente conversacional local: el modelo puede ejecutarse en un equipo de escritorio con GPU de consumo usando cuantizaciones Q4_K_M o Q5_K_M, gestionando diálogos de múltiples turnos sin conexión a servicios en la nube.
-- Prototipado de chatbots en entornos con recursos limitados: las variantes Q2_K y Q3_K permiten desplegar el modelo en máquinas con poca VRAM o solo CPU, útil para pruebas de concepto antes de escalar a modelos mayores.
-- Inferencia en el borde (edge): la cuantización IQ4_XS y Q4_K_S reducen el tamano a un rango manejable para dispositivos con memoria restringida, permitiendo generar texto en entornos sin GPU dedicada.
-- Integración en pipelines de desarrollo con llama.cpp: el formato GGUF es el estándar de facto para integraciones con herramientas de línea de comandos y servidores locales, lo que facilita incorporar el modelo a scripts de automatización.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece doce variantes del mismo modelo, lo que permite medir el impacto de la cuantización en calidad y velocidad antes de elegir una versión para producción.
-- Generación de texto en aplicaciones de escritorio offline: al no requerir conexión, es adecuado para herramientas de escritura, resumen o generación de borradores en entornos con requisitos de privacidad.
+- Documentación y preservación del tsakonio: transcripción y traducción asistida de textos y grabaciones en tsakonio para archivos etnolingüísticos, aprovechando que el modelo está entrenado específicamente para esa variedad.
+- Traducción griego–castellano en entornos editoriales: apoyo a la traducción de artículos, poemas o documentos administrativos griegos con revisión humana posterior, al ser un 8B cuantizado desplegable en servidores modestos.
+- Digitalización de archivos históricos griegos: normalización de texto y traducción de lotes de documentos escaneados dentro de un pipeline de OCR seguido de inferencia con llama.cpp.
+- H1: Proyectos de museos y patrimonio cultural: generación de cartelas y textos multilingües para exposiciones sobre comunidades griegas, con la ventaja de que el modelo puede ejecutarse en local sin enviar material sensible a la nube.
+- Herramientas educativas para el griego moderno y sus dialectos: ejercicios y glosas de apoyo en plataformas de aprendizaje, usando la cuantización Q4_K_M por su equilibrio entre calidad y tamaño (5,1 GB).
+- Investigación en lingüística computacional: evaluación de transferencia en lengua de bajos recursos con un modelo base de 8B, como referencia frente a modelos multilingües generales de mayor tamaño.
+- Traducción en entornos con recursos limitados: uso en servidores sin GPU de gama alta con la cuantización Q3_K_M (4,2 GB) o Q2_K (3,4 GB) para pruebas de concepto y demostraciones.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card no incluye métricas BLEU, chrF, MMLU ni human eval, ni comparaciones numéricas con otros modelos.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (según cuantización, para un modelo de ~8,2B parámetros):
-  - F16: aproximadamente 16 GB de VRAM.
-  - Q8_0: aproximadamente 8,5-9 GB.
-  - Q6_K: aproximadamente 6,5-7 GB.
-  - Q5_K_M: aproximadamente 5,5-6 GB.
-  - Q4_K_M: aproximadamente 4,5-5 GB.
-  - Q3_K_M: aproximadamente 3,5-4 GB.
-  - Q2_K: aproximadamente 2,5-3 GB.
-  - IQ4_XS: aproximadamente 4-4,5 GB.
-  - Estas cifras son estimaciones basadas en el tamano de parámetros; no constan medidas oficiales del repositorio.
-- GPU recomendadas: no disponibles en la información proporcionada. Por tamano, el modelo es apto para GPUs de consumo como RTX 3090, RTX 4090 o RTX 4070 Ti en cuantizaciones Q4/Q5, y para GPUs profesionales (A100, H100) en F16.
-- Cabe en GPU de consumo: sí, en cuantizaciones Q4_K_M o inferiores en GPUs con 8 GB o más de VRAM; las variantes Q2_K y Q3_K pueden ejecutarse en GPUs de 4-6 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, y cualquier runtime compatible con GGUF. No se documentan vLLM ni TGI para este formato.
-- Latencia y throughput: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 1,15 veces el tamaño del archivo GGUF. Según la cuantización: Q2_K (3,4 GB) requiere ~4 GB; Q4_K_M (5,1 GB) requiere ~6 GB; Q8_0 (8,8 GB) requiere ~10 GB; f16 (16,5 GB) requiere ~18–20 GB.
+- GPU recomendadas: RTX 3060 12 GB o superior para Q4_K_M y Q5_K_M; RTX 4090, A10G, L4 o A100 40 GB para Q8_0 y f16.
+- Cabe en GPU de consumo: sí, desde una GPU con al menos 6–8 GB de VRAM usando Q4_K_S o Q4_K_M; Q2_K y Q3_K_S permiten ejecución con 4 GB.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui y servidores compatibles con GGUF. La model card referencia los README de TheBloke para el manejo de GGUF y la concatenación de archivos multiparte.
+- Latencia y throughput estimados: no disponibles; no se publican mediciones.
+- Nota: las cuantizaciones ponderadas/imatrix no estaban disponibles en el momento de la publicación según el autor de las cuantizaciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de rendimiento ni de especificaciones detalladas del modelo original, por lo que no es posible establecer una comparativa rigurosa con alternativas de la misma categoría (modelos de ~8B parámetros como Llama 3 8B, Mistral 7B o Qwen 2.5 7B). La comparación se limita a características estructurales:
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Llama-Leonida-1-GGUF | ~8,2B | No disponible | llama3.1 | GGUF en HF | Especializado en griego/tsakonio |
+| Llama 3.1 8B instruct | ~8B | 128K (según documentación oficial de Llama 3.1) | llama3.1 | Pesos originales y múltiples GGUF | Modelo general, rendimiento no documentado en tsakonio |
+| Modelos de traducción NLLB / M2M-100 | Variables (hasta 54B) | Limitado | NLLB/MIT y CC-BY-NC respectivamente | Pesos en HF | Cobertura amplia pero clases para lenguas de muy bajos recursos |
 
-| Modelo | Parametros | Contexto | Licencia | Formato GGUF |
-|---|---|---|---|---|
-| Llama-Leonida-1-GGUF | ~8,2B | no disponible | no disponible | Sí (12 cuantizaciones) |
-| Alternativas de la misma categoría | ~7-8B | no disponible | no disponible | no disponible |
-
-No disponible para una comparativa detallada.
+No se han encontrado modelos comparables específicamente entrenados para tsakonio en la información disponible. La comparación con Llama 3.1 8B se basa en el tamaño y la licencia, no en resultados de traducción, que no están publicados.
 
 ## Limitaciones y advertencias
 
-- La licencia no está publicada en el repositorio; no se puede confirmar si el uso comercial está permitido. Es imprescindible verificar la licencia del modelo original (jgchaparro/Llama-Leonida-1) antes de usarlo en producción.
-- No se documentan sesgos conocidos, pero al no haber información sobre el dataset de entrenamiento no es posible evaluar su comportamiento en dominios sensibles.
-- Riesgo de alucinación: no evaluado; no hay benchmarks ni evaluaciones publicadas.
-- Limitaciones de contexto e idioma: no disponibles.
-- Las cuantizaciones de baja precisión (Q2_K, Q3_K) pueden degradar la calidad de generación de forma notable; se recomienda validar la variante elegida con casos reales antes de desplegarla.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, lo que indica que no ha sido validado por la comunidad.
-- La fecha de creación (2026-12-20) es posterior a la fecha actual; conviene verificar la integridad y procedencia del repositorio.
+- No hay métricas de calidad publicadas: no es posible verificar el rendimiento real en tsakonio o griego frente a alternativas.
+- Riesgo de alucinación: al ser un modelo conversacional ajustado sobre una variante lingüística de bajos recursos, puede generar texto plausible pero incorrecto en lenguas que conoce pobremente.
+- Sesgos conocidos: no documentados; los modelos de lenguas de bajos recursos heredan los sesgos del corpus empleado, pero no se describe su origen.
+- Contexto e idiomas: no se especifica la longitud de contexto, lo que limita el uso en documentos largos o conversaciones multi-turno extensas.
+- Licencia llama3.1: impone condiciones de uso comercial y de redistribución. Es necesario revisar los términos de la Llama 3.1 Community License antes de usarlo en producción.
+- Modelo base marcado como `_old`: el repositorio `jgchaparro/Llama-Leonida-1_old` sugiere que existe o existirá una versión más reciente; conviene verificar la vigencia antes de adoptarlo.
+- Sin cuantizaciones weighting/imatrix: las opciones de cuantización disponibles son estáticas, con calidad potencialmente inferior en las cuantizaciones pequeñas.
+- La model card es automation generada por mradermacher y no aporta detalles del entrenamiento original.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Llama-Leonida-1-GGUF
-- Modelo original: https://huggingface.co/jgchaparro/Llama-Leonida-1
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Llama-Leonida-1-GGUF
+- Modelo base: https://huggingface.co/jgchaparro/Llama-Leonida-1_old
+- Pagina de cuantizaciones del autor: https://hf.tst.eu/model#Llama-Leonida-1-GGUF
+- README de TheBloke sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Guia sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- FAQ de peticiones de cuantización: https://huggingface.co/mradermacher/model_requests
+- Empresa patrocinadora de las cuantizaciones: https://www.nethype.de/

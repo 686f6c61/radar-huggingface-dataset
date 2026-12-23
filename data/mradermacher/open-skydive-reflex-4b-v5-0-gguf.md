@@ -1,85 +1,84 @@
 # mradermacher/Open-Skydive-Reflex-4B-v5.0-GGUF
 
 ## Resumen
+Open-Skydive-Reflex-4B-v5.0-GGUF es la version cuantizada en formato GGUF del modelo Open-Skydive-Reflex-4B-v5.0, un modelo multimodal de 4.022 millones de parametros orientado a computer-use, gui-grounding y agentes de escritorio. El modelo base lo desarrolla zachreichert2000 y estas cuantizaciones las publica mradermacher, un cuantizador habitual de la comunidad, el 20 de diciembre de 2026.
 
-Open-Skydive-Reflex-4B-v5.0-GGUF es una coleccion de cuantizaciones en formato GGUF del modelo Open-Skydive-Reflex-4B-v5.0, publicada por el usuario mradermacher. El repositorio no contiene un modelo entrenado desde cero, sino conversiones estaticas del modelo original alojado en Hugging Face bajo la cuenta zachreichert2000, pensadas para su uso con motores de inferencia que consumen GGUF (llama.cpp, Ollama, entre otros).
+El modelo parte de una arquitectura tipo Qwen3-VL y esta pensado para entender pantallas y entornos graficos: interpretar capturas, localizar elementos de interfaz y actuar sobre ellos en flujos de streaming. Se distribuye bajo licencia Apache 2.0 y con soporte multilingue, aunque la etiqueta de idioma de la model card solo declara ingles.
 
-El nombre indica un modelo de aproximadamente 4.000 millones de parametros, aunque el recuento de parametros de la ficha de Hugging Face figura como no verificado y no debe inferirse el tamano exacto de los pesos a partir de el. El repositorio ocupa 1,3 GB e incluye varias precisiones de cuantizacion (desde Q2_K hasta F16, pasando por Q3, Q4, Q5, Q6, Q8 e IQ4_XS).
-
-Su relevancia es practica: permite ejecutar el modelo original en hardware de consumo mediante cuantizacion, reduciendo el espacio en disco y la memoria necesaria. No obstante, la informacion publicada es muy escasa: no hay pipeline declarado, ni licencia, ni idiomas, ni datos de entrenamiento o benchmarks en la informacion disponible.
+Es relevante ahora porque empaqueta un VLM de 4B en cuantizaciones de entre 1.8 GB (Q2_K) y 4.4 GB (Q8_0), con un fichero multimodal adicional mmproj, lo que permite ejecutar agentes visuales de escritorio en hardware de consumo mediante llama.cpp u Ollama.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~4B, recuento sin verificar) |
-| Parametros activos | no disponible |
+| Arquitectura | no disponible (tag qwen3-vl en la model card) |
+| Parametros totales | 4.022.468.096 (4B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | F16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estaticas del modelo original) |
-| Tamano del repositorio | 1,3 GB |
-| Modelo base | zachreichert2000/Open-Skydive-Reflex-4B-v5.0 |
-| Version de cuantizacion | quantize_version: 2 |
-| Tipo de conversion | convert_type: hf |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16; proyector multimodal mmproj en Q8_0 y f16 |
+| Idiomas soportados | no disponibles (la model card declara en) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (original en transformers en el repo base) |
 
 ## Arquitectura y entrenamiento
+La model card no documenta la arquitectura, los datos de entrenamiento ni el proceso de alineamiento del modelo base. Los tags publicados incluyen qwen3-vl, streaming-vlm y computer-use, lo que indica que el modelo se derive de o esta construido sobre Qwen3-VL, con adaptaciones orientadas a vision lingueistica en streaming y a la localizacion de elementos graficos (gui-grounding) para agentes de escritorio.
 
-No se ha publicado informacion sobre la arquitectura del modelo original en la informacion disponible. El repositorio es exclusivamente un conjunto de cuantizaciones GGUF generadas a partir del modelo base `zachreichert2000/Open-Skydive-Reflex-4B-v5.0`, con `quantize_version: 2` y `convert_type: hf`, lo que indica una conversion desde pesos en formato Hugging Face.
-
-No hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, si se aplico RLHF, DPO u otra tecnica de alineacion, ni sobre innovaciones tecnicas (atencion lineal, decodificacion especulativa, arquitectura MoE o hibrida). Tampoco se indica si el modelo incorpora etiquetas think o un modo de razonamiento explicito.
+La contribucion de este repositorio es exclusivamente la cuantizacion: mradermacher convierte el checkpoint original en GGUF (convert_type: hf) mediante cuantizacion estatica de tensores (quantize_version 2, output_tensor_quantised 1), con cuantizaciones ponderadas o con imatrix disponibles en un repositorio hermano (Open-Skydive-Reflex-4B-v5.0-i1-GGUF). Se incluyen ficheros mmproj separados para el proyector multimodal, necesarios para cargar el componente de vision en llama.cpp.
 
 ## Capacidades
-
-- Generacion de texto: no disponible (no se documentan capacidades especificas).
-- Razonamiento y matematicas: no disponible.
-- Generacion de codigo: no disponible.
-- Vision: no disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible.
-- Modo de razonamiento (etiquetas think): no disponible.
-
-La unica capacidad verificable es la de ejecucion en motores compatibles con GGUF gracias a las cuantizaciones publicadas.
+- Comprension de imagenes y capturas de pantalla (VLM multimodal con proyector mmproj).
+- Gui-grounding: localizacion de elementos de interfaz en pantallas para accionar sobre ellos.
+- Computer-use y control de escritorio: orientado a agentes que operan interfaces graficas.
+- Procesamiento de vision en streaming (tag streaming-vlm).
+- Generacion de texto conversacional (tag conversational).
+- Compatible con endpoints (tag endpoints_compatible).
+- Soporte de tool calling, agentes multi-paso, razonamiento o modo thinking: no documentado en la informacion disponible.
+- Idiomas: solo se declara ingles en la model card; no hay datos de cobertura multilingue.
 
 ## Casos de uso
-
-- Inferencia local en equipos de consumo: las cuantizaciones Q4_K_M o Q4_K_S permiten cargar el modelo en GPU con 8-12 GB de VRAM o en CPU con llama.cpp, algo inviable con los pesos F16 completos.
-- Prototipado rapido con Ollama: el formato GGUF es el que consume Ollama, por lo que el modelo puede importarse y probarse en un flujo local sin infraestructura adicional.
-- Evaluacion comparativa de cuantizaciones: al publicarse varias precisiones (Q2_K a F16), es posible medir la degradacion de calidad frente al modelo original en tareas de generacion de texto.
-- Despliegue en entornos sin GPU dedicada: las variantes Q2_K y Q3_K reducen el peso del modelo y permiten ejecucion en CPU, util para pruebas en portatiles o servidores sin acelerador.
-- Integracion en pipelines de inferencia con llama.cpp: la libreria expone una API C/C++ y bindings en Python, lo que facilita incrustar el modelo en aplicaciones existentes.
-- Experimentacion academica con modelos pequenos: un modelo de ~4B cuantizado sirve como banco de pruebas para estudiar efectos de la cuantizacion en tareas de lenguaje.
+- Automatizacion de escritorio: un agente recibe capturas de pantalla periodicamente, el modelo localiza el boton o campo relevante y decide la siguiente accion. Es adecuado por su tarea especifica de gui-grounding y por caber en 2.6-3 GB en Q4_K_M.
+- Testing automatizado de interfaces graficos: capturas de una aplicacion en ejecucion se envian al modelo para verificar que los controles esperados aparecen en pantalla y reportar regresiones visuales.
+- Asistentes de accesibilidad: interpretar la pantalla actual y guiar a personas con dificultades visuales describiendo controles y dictando acciones concretas, ejecutandose en local con llama.cpp.
+- RPA ligera en puestos de trabajo: sustituir scripts fragiles basados en coordenadas fijas por un modelo que localiza elementos por su descripcion, con la cuantizacion Q4_K_S como opcion rapida en CPU.
+- Prototipado de agentes en portatiles: por su tamano de 4B y cuantizaciones de 1.8-3.0 GB, se puede iterar sobre flujos de computer-use sin GPU de datacenter (con mmproj Q8_0 de 0.6 GB adicional).
+- Investigacion en vision-lingueistica en streaming: evaluar y ajustar modelos que consumen capturas de forma continua en entorno local, dados los tags streaming-vlm y desktop-agent.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- VRAM estimada: no disponible de forma oficial. Como referencia orientativa, un modelo de ~4B en Q4_K_M suele ocupar alrededor de 2,5-3 GB de pesos, pero el recuento de parametros no esta verificado y no debe tomarse como dato firme.
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en GPU de consumo: previsiblemente si, en funcion de la cuantizacion elegida, aunque no hay datos oficiales que lo confirmen.
-- Opciones de despliegue: llama.cpp, Ollama y cualquier motor compatible con GGUF; no se documentan otras.
-- Latencia y throughput: no disponible.
+- VRAM estimada (solo pesos, sin contar contexto): aproximadamente 2.2 GB en Q4_K_M, 2.0 GB en Q4_K_S, 1.8 GB en Q2_K, 3.0 GB en Q5_K_M, 4.4 GB en Q8_0, sumando 0.6-0.9 GB para el fichero mmproj si se usa el componente de vision.
+- En consumer GPU cabe holgadamente: una RTX 3060 de 12 GB o una RTX 4060 Ti de 8 GB permiten Q8_0 mas mmproj y contexto moderado; una GPU de 6-8 GB es suficiente para Q4_K_M con vision.
+- Tambien es viable en CPU (los cuantizados Q4_K_S/Q4_K_M estan marcados como "fast, recommended") y en Apple Silicon mediante Metal.
+- Opciones de despliegue: llama.cpp con los ficheros GGUF y el mmproj correspondiente; Ollama a partir de GGUF; vLLM y TGI no soportan GGUF nativo y requeririan el checkpoint original en transformers del repo base.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-No disponible. La informacion proporcionada no incluye datos de rendimiento ni especificaciones del modelo base que permitan una comparacion rigurosa con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Datos de rendimiento | Licencia | Registro |
+|---|---|---|---|---|---|
+| Open-Skydive-Reflex-4B-v5.0 (este, GGUF) | 4.022.468.096 | no disponible | no publicados | Apache 2.0 | Comunidad (zachreichert2000, cuantizado por mradermacher) |
+| Qwen3-VL (familia base, tag aplicado) | no disponible para el tamano 4B | no disponible | no disponible | licencia Qwen/Apache segun variante, no verificada | Alibaba/Qwen |
+| Otros VLM de 3-4B (p. ej. PaliGemma, Florence-2) | no disponible | no disponible | no disponibles a partir de la informacion | no disponible | Comunidad/Google |
+
+No hay datos suficientes en la informacion disponible para hacer una comparativa cuantitativa fiable con los modelos anteriores; solo se confirma la equivalencia de tamano (4B) y la orientacion especifica a computer-use frente a VLMs generalistas.
 
 ## Limitaciones y advertencias
-
-- La ficha de Hugging Face no declara licencia: no se puede asumir uso comercial permitido sin consultar el modelo original `zachreichert2000/Open-Skydive-Reflex-4B-v5.0`.
-- El recuento de parametros figura como no verificado; el tamano real de los pesos y la VRAM necesaria no deben inferirse del nombre "4B".
-- No hay informacion sobre idiomas soportados, sesgos, riesgo de alucinacion ni calidad de generacion.
-- Las cuantizaciones de baja precision (Q2_K, Q3_K) degradan la calidad respecto al modelo F16; para produccion conviene validar la precision elegida.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, sin senales de validacion por parte de la comunidad.
-- La fecha de creacion indicada (2026-12-20) es posterior a la fecha actual en el momento de redactar esta ficha, lo que conviene verificar antes de usar el modelo.
-- No se documenta pipeline ni tarea declarada, por lo que el proposito previsto del modelo no esta confirmado.
+- La model card no detalla arquitectura, datos de entrenamiento ni evaluaciones; no hay garantia empirica de calidad ni de que el modelo supere a un VLM generico de 4B.
+- La cuantizacion reduce la precision, especialmente en Q2_K y en Q3_K_M, marcado por el cuantizador como "lower quality"; es aconsejable Q4_K_M o superior.
+- El fichero mmproj es obligatorio para usar la parte multimodal; olvidar cargarlo desactiva la vision.
+- Solo se declara soporte de ingles; el comportamiento en castellano no esta verificado.
+- Riesgo de alucinacion en tareas de agentes: no se aportan metricas de grounding que permitan calibrar la precision en deteccion de elementos de interfaz.
+- Cambios de interfaz en las aplicaciones objetivo pueden degradar la localizacion; las versiones v5.0 implican que el modelo base ha tenido iteraciones anteriores y puede divergir de documentacion antigua.
+- Licencia Apache 2.0 permisiva para uso comercial, pero conviene verificar la licencia del repop base original en Hugging Face antes de distribuir.
+- El repositorio ocupa 37.7 GB por incluir todas las cuantizaciones; descargar solo el fichero necesario.
 
 ## Enlaces
-
 - Repositorio GGUF: https://huggingface.co/mradermacher/Open-Skydive-Reflex-4B-v5.0-GGUF
 - Modelo base: https://huggingface.co/zachreichert2000/Open-Skydive-Reflex-4B-v5.0
+- Cuantizaciones ponderadas/imatrix: https://huggingface.co/mradermacher/Open-Skydive-Reflex-4B-v5.0-i1-GGUF
+- Pagina de descargas convenientes: https://hf.tst.eu/model#Open-Skydive-Reflex-4B-v5.0-GGUF
+- FAQ de peticiones de cuantizacion: https://huggingface.co/mradermacher/model_requests
+- Referencia sobre uso de GGUF: https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

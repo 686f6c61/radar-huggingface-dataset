@@ -2,86 +2,84 @@
 
 ## Resumen
 
-Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF es una recopilación de cuantizaciones en formato GGUF generadas por mradermacher a partir del modelo base SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16. El repositorio no contiene un modelo entrenado desde cero, sino conversiones cuantizadas (con método imatrix/weighted) de un modelo de aproximadamente 27.850 millones de parámetros, orientado a uso conversacional.
+Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF es una coleccion de cuantizaciones GGUF con imatrix generada por mradermacher a partir del modelo SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16. Se trata de un modelo de lenguage conversacional de aproximadamente 27.850 millones de parametros (etiquetado como 30B), orientado a generacion de codigo, depuracion y tool calling, y modificado mediante tecnicas de "abliteration" para reducir los rechazos del modelo.
 
-La relevancia de esta publicación radica en que facilita la ejecución local del modelo mediante llama.cpp y derivados (Ollama, LM Studio, etc.), ofreciendo múltiples niveles de compresión que van desde Q2_K hasta Q6_K, además de variantes IQ (IQ1_M, IQ2_XXS, IQ3_S, IQ4_XS, etc.). El tamaño del repositorio (209,7 GB) refleja la acumulación de todos los ficheros cuantizados.
+El modelo base combina datos de entrenamiento o ajuste de cuatro conjuntos centrados en codigo y depuracion (trazas de fable-5, destilados competitivos de DeepSeek-V4.1-Flash-Nemotron, y trazas de kimi-k3 y glm-5.2). La version que nos ocupa es la cuantizada por mradermacher usando pesos imatrix, con un rango de 6,6 GB (IQ1_S) hasta formatos de mayor calidad.
 
-No se dispone de información sobre la arquitectura interna, el proceso de entrenamiento, la licencia ni los idiomas soportados más allá de los metadatos del Hub y la model card del repositorio.
+Es relevante ahora porque permite ejecutar un modelo de ~28B parametros en hardware consumer mediante cuantizacion agresiva, y porque su etiqueta de "vision model" en la model card sugiere que el modelo base cuenta con capacidades multimodales, aunque los ficheros mmproj no estan incluidos en este repositorio.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | 27.854.794.240 (según metadatos del Hub) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | Q2_K, Q2_K_S, IQ1_M, IQ1_S, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, IQ3_XXS, IQ3_XS, IQ3_S, IQ3_M, IQ4_XS, IQ4_NL, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizado con imatrix/weighted) |
+| Arquitectura | Transformer (detalles no disponibles; tag "muse-glimmer") |
+| Parametros totales | 27.854.794.240 (segun metadatos del Hub) |
+| Parametros activos | No disponible (no se indica que sea MoE) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | i1-IQ1_S, i1-IQ1_M, i1-IQ2_XXS, i1-IQ2_XS, i1-IQ2_S, i1-IQ2_M, i1-Q2_K_S, i1-Q2_K, i1-IQ3_XXS, i1-IQ3_XS, i1-Q3_K_S, i1-IQ3_S, i1-IQ3_M, i1-Q3_K_M, i1-Q3_K_L, i1-IQ4_XS, i1-Q4_0, i1-Q4_K_S (y superiores segun el reverse de tags: Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, etc.) |
+| Idiomas soportados | Ingles (segun metadatos) |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (cuantizacion imatrix) |
 
 ## Arquitectura y entrenamiento
 
-No se ha proporcionado información sobre la arquitectura del modelo base (transformer, MoE, híbrido, etc.), el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. La model card únicamente indica que se trata de cuantizaciones ponderadas con imatrix del modelo SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16, con `quantize_version: 2`, `output_tensor_quantised: 1` y `convert_type: hf`.
+La arquitectura exacta del modelo base no se detalla en la informacion disponible. Los metadatos identifican el modelo con el tag "muse-glimmer" y lo describen como un modelo de proposito conversacional y de codigo, con soporte para tool calling. El modelo base fue cuantizado desde BF16 a GGUF mediante pesos imatrix, lo que suele mejorar la calidad de las cuantizaciones de baja precision en modelos de este tamano.
 
-El sufijo "Abliterated" en el nombre del modelo base sugiere que se ha aplicado una técnica de ablación de pesos (abliteration) para reducir rechazos o restricciones de contenido, pero no se dispone de documentación técnica que confirme el procedimiento exacto ni su alcance.
+Los datos declarados para el ajuste o entrenamiento del modelo base incluyen cuatro conjuntos centrados en codigo y depuracion: fable-5-coding-and-debugging-traces, DeepSeek-V4.1-Flash-Nemotron-Competitive-Coding-Distill, kimi-k3-coding-and-debugging-traces y glm-5.2-coding-and-debugging-traces. El sufijo "Abliterated" indica que el modelo ha sido sometido a tecnicas de abliteration para eliminar direcciones de rechazo, lo que reduce las negativas del modelo ante ciertas peticiones. No se dispone de informacion sobre numero de tokens de entrenamiento, composicion exacta del dataset ni si se aplico RLHF o DPO.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational` en los metadatos del Hub).
-- Compatibilidad con endpoints de inferencia (`endpoints_compatible`).
-- Ejecución local mediante el formato GGUF y el ecosistema llama.cpp.
-- Capacidades específicas de razonamiento, código, matemáticas, visión, tool calling o agentes: no disponibles en la información proporcionada.
-- Capacidades multilingües: no disponibles.
+- Generacion de texto y conversacion multi-turno.
+- Generacion de codigo y depuracion (segun los datasets de entrenamiento declarados).
+- Tool calling y function calling (segun los tags del modelo).
+- Capacidades multimodalas potenciales: la model card indica "This is a vision model", aunque los ficheros mmproj no estan en este repositorio sino en el repositorio de cuantizaciones estaticas.
+- Modo experimental: el autor lo etiqueta como "experimental".
+- Soporte multilingue: no disponible (solo ingles declarado).
 
 ## Casos de uso
 
-- Ejecución local en estaciones de trabajo: el modelo puede desplegarse con llama.cpp u Ollama en equipos con GPU consumer o CPU, eligiendo la cuantización Q4_K_M o Q5_K_M para equilibrar calidad y consumo de memoria.
-- Prototipado de asistentes conversacionales: al estar etiquetado como `conversational` y ser compatible con endpoints, puede integrarse en entornos de desarrollo para probar diálogos multi-turno antes de pasar a producción.
-- Evaluación comparativa de cuantizaciones: el repositorio ofrece más de veinte variantes (desde Q2_K hasta Q6_K e IQ), lo que permite medir empíricamente la degradación de calidad frente al modelo BF16 original.
-- Despliegue en entornos con memoria limitada: las variantes IQ1_M, IQ2_XXS o Q2_K permiten cargar un modelo de ~27,8B parámetros en GPUs con poca VRAM, a costa de una pérdida notable de precisión.
-- Investigación sobre ablación de pesos: al derivar de un modelo "Abliterated", puede servir para estudiar el efecto de la ablación en el comportamiento del modelo frente a su versión original.
-- Integración en pipelines de inferencia compatibles con GGUF: herramientas como llama-server, text-generation-webui o LM Studio pueden consumir directamente los ficheros del repositorio.
+- Asistente de programacion local: el modelo puede usarse en entornos de desarrollo integrados o CLIs para autocompletado y generacion de codigo, gracias a sus ~28B parametros y su ajuste en trazas de codigo.
+- Depuracion automatizada: dado su entrenamiento en trazas de depuracion, resulta adecuado para analizar errores, proponer correcciones y explicar mensajes de excepcion en pipelines de CI.
+- Agente de tool calling en local: los tags de tool calling permiten integrarlo en arquitecturas de agentes que invocan APIs o funciones, ejecutandose en hardware consumer con cuantizaciones Q4 o superiores.
+- Prototipado de aplicaciones conversacionales: al ser un modelo conversacional, sirve para desarrollar chatbots y asistentes en entornos con requisitos de privacidad, ejecutandolos localmente.
+- Evaluacion de cuantizaciones: el repositorio ofrece un rango amplio de cuantizaciones (desde IQ1_S hasta formatos mas grandes), util para investigar el impacto de la precision en tareas de codigo y tool calling.
+- Fine-tuning o experimentacion academica: la licencia Apache 2.0 y el formato GGUF facilitan experimentos de evaluacion y adaptacion, siempre que se respeten las limitaciones del modelo abliterated.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según el tamaño del modelo de ~27,8B parámetros y la cuantización):
-  - Q2_K / IQ2_XXS: en torno a 10-12 GB.
-  - Q3_K_M / IQ3_S: en torno a 13-15 GB.
-  - Q4_K_M / IQ4_XS: en torno a 16-18 GB.
-  - Q5_K_M: en torno a 19-21 GB.
-  - Q6_K: en torno a 22-24 GB.
-  - BF16 original: en torno a 56 GB.
-- GPU recomendadas: A100 40/80 GB, H100 para el modelo BF16; RTX 4090 (24 GB) para cuantizaciones Q5_K_M o Q6_K; RTX 3090/4080 (16-24 GB) para Q4_K_M o inferiores.
-- Cabe en GPU consumer: sí, en RTX 3090, 4080, 4090 y similares con cuantizaciones Q4_K_M o inferiores; las variantes IQ2/IQ3 pueden caber en GPUs de 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, text-generation-webui, llama-server y cualquier runtime compatible con GGUF.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada para inferencia: aproximadamente 6,6 GB para IQ1_S hasta ~16,2 GB para Q4_K_S (solo pesos); para cuantizaciones superiores el requisito crece proporcionalmente.
+- GPU recomendadas: para cuantizaciones bajas (IQ1/IQ2) puede ejecutarse en GPUs de 8-12 GB; para Q4 o superiores se recomienda al menos 16-24 GB de VRAM (RTX 3090/4090 o A100 si se busca mayor velocidad).
+- Si cabe en consumer GPU: si, en tarjetas de 8 GB o mas con cuantizaciones IQ1/IQ2, y en 24 GB con cuantizaciones Q4 de calidad.
+- Opciones de despliegue: llama.cpp, Ollama, y otros runtimes compatibles con GGUF; tambien puede usarse el endpoint indicado por el tag endpoints_compatible.
+- Latencia y throughput estimados: no disponible.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Formato | Disponibilidad |
-|---|---|---|---|---|---|
-| Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF | ~27,8B | no disponible | no disponible | GGUF | Hugging Face (mradermacher) |
-| SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16 | ~27,8B | no disponible | no disponible | safetensors (BF16) | Hugging Face (SharkQuant) |
-| Alternativas de ~27-32B en GGUF | no disponible | no disponible | no disponible | GGUF | no disponible |
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF | 27,85B | No disponible | Apache 2.0 | GGUF en HF |
+| SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16 | 27,85B | No disponible | Apache 2.0 | BF16 en HF |
+| mradermacher/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-GGUF (static) | 27,85B | No disponible | Apache 2.0 | GGUF estatico en HF |
 
-No se dispone de datos suficientes para establecer una comparativa rigurosa con modelos de la misma categoría.
+No se dispone de comparaciones de rendimiento con otros modelos de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La licencia no está especificada en los metadatos ni en la model card; no puede asumirse uso comercial sin verificar la licencia del modelo base SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16.
-- El sufijo "Abliterated" indica que el modelo base ha sido modificado para reducir rechazos; esto puede implicar una menor adherencia a políticas de seguridad y un mayor riesgo de generar contenido inapropiado.
-- Las cuantizaciones de baja precisión (Q2_K, IQ1_M, IQ2_XXS) introducen degradación de calidad frente al BF16 original; no se han publicado evaluaciones cuantitativas de dicha degradación.
-- No hay información sobre sesgos, idiomas soportados, longitud de contexto efectiva ni riesgo de alucinación.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no existe validación comunitaria del funcionamiento de las cuantizaciones.
-- El tamaño del repositorio (209,7 GB) implica que descargar todas las variantes requiere un espacio de almacenamiento considerable; conviene seleccionar únicamente la cuantización deseada.
+- Sesgos conocidos: no disponibles; el proceso de abliteration puede eliminar salvaguardas y aumentar la probabilidad de respuestas inapropiadas.
+- Riesgo de alucinacion: no se han publicado evaluaciones; como modelo generativo de 28B, existe riesgo de alucinacion, especialmente en cuantizaciones muy baja precision (IQ1, IQ2).
+- Limitaciones de contexto: la longitud de contexto no esta especificada en la informacion disponible.
+- Idioma: solo ingles declarado; el rendimiento en castellano no esta garantizado.
+- Restricciones de licencia: Apache 2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base y de los datasets utilizados.
+- Caveats para produccion: el modelo esta etiquetado como "experimental"; las cuantizaciones IQ1/IQ2 pueden degradar significativamente la calidad; los ficheros mmproj para vision no estan en este repositorio (estan en el de cuantizaciones estaticas). No se deve asumir soporte de vision sin descargar los ficheros correspondientes.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF
 - Modelo base: https://huggingface.co/SharkQuant/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16
+- Repositorio de cuantizaciones estaticas: https://huggingface.co/mradermacher/Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-GGUF
+- Overview de cuantizaciones: https://hf.tst.eu/model#Mako-Glimmer-1.5-30B-Fusion-Abliterated-BF16-i1-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF

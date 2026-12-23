@@ -2,94 +2,104 @@
 
 ## Resumen
 
-Lucia Diffusion Chicken-Run 768 (v1.1) es un modelo de difusion text-to-image de 711.329.289 parametros desarrollado por AbstractPowered, construido sobre una arquitectura UnifiedFlowDiT de 24 capas con formulacion de rectified flow. Se entrena desde inicializacion aleatoria en una progresion de resolucion 256px → 512px → 768px como un unico modelo fundacional sin LoRA, operando sobre latentes FLUX.2 de 32 canales y usando embeddings de texto/SceneDoc de Qwen3.5-2B junto con un backbone interno de geometria 3D.
+Lucia Diffusion Chicken-Run 768 (v1.1 Base) es un modelo de difusion de tipo transformer (DiT) para generacion de texto a imagen, desarrollado por AbstractPowered. Se trata de un modelo de 711 millones de parametros con arquitectura UnifiedFlowDiT de 24 capas, entrenado desde inicializacion aleatoria con rectified flow sobre latentes FLUX.2 de 32 canales, e integra embeddings de texto de Qwen3.5-2B junto con representaciones SceneDoc y una columna vertebral de geometria 3D interna (con correlacion RGB-a-3D de r = 0,9496).
 
-El modelo destaca por su licencia Apache-2.0 limpia (pesos entrenados con datos Apache-2.0/MIT/CC0), su tamano compacto (aproximadamente 1,42 GB en bf16) y una columna vertebral de reconstruccion RGB-a-3D con correlacion reportada de r_raw = 0.9496. Incluye un anchor pack de calibracion con 720 anclas estratificadas y soporte para tecnicas de preservacion como OPLoRA, NP-LoRA, DCO y WiSE-FT.
-
-Es relevante ahora como alternativa de codigo abierto y licencia permisiva en el espacio de difusion transformers con conciencia 3D, aunque su enfoque esta especializado en generacion de escenas con estetica claymation y control de geometria, no en generacion fotorrealista general.
+Su relevancia radica en que es un modelo fundacional compacto (~1,42 GB en bf16) que combina generacion de imagen con conciencia 3D, enrutamiento causal de objetos a blobs (SceneBlobBridge) y soporte de edicion de escena en su variante companion. El modelo se distribuye bajo licencia CC BY-NC-SA 4.0 (solo uso no comercial), tras una reclasificacion desde Apache-2.0 motivada por una auditoria de procedencia de datos de entrenamiento (OmniEdit/Flickr2K con linaje LAION-5B y OpenImages V6).
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | UnifiedFlowDiT (diffusion transformer, rectified flow, 24 capas) |
-| Parametros totales | 711.329.289 |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible (pesos en bf16, ~1,42 GB) |
-| Idiomas soportados | no disponible |
-| Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (transformers AutoModel con trust_remote_code) |
+| Arquitectura | UnifiedFlowDiT (diffusion transformer, rectified flow), 24 capas |
+| Parametros totales | 711.329.305 (~711M) |
+| Parametros activos | No aplica (no es MoE) |
+| Longitud de contexto | No disponible (modelo text-to-image) |
+| Tipos de cuantizacion | No disponible (pesos en bf16, ~1,42 GB) |
+| Idiomas soportados | No disponible |
+| Licencia | CC BY-NC-SA 4.0 (pesos, no comercial); codigo Apache-2.0 |
+| Formato de pesos | safetensors |
+| Resoluciones de generacion | 768x768, 896x640, 640x896, 960x576, 576x960 |
+| Latentes | FLUX.2 de 32 canales (black-forest-labs/FLUX.2-klein-4B) |
+| Text encoder | Qwen/Qwen3.5-2B + embeddings Lucia 2B / SceneDoc |
+| Tamano del repo | 2,9 GB |
 
 ## Arquitectura y entrenamiento
 
-El modelo emplea una arquitectura UnifiedFlowDiT de 24 capas con formulacion de rectified flow, entrenada desde inicializacion aleatoria. Opera sobre latentes de 32 canales de FLUX.2 (black-forest-labs/FLUX.2-klein-4B) y utiliza embeddings de texto y SceneDoc de Qwen3.5-2B. Incorpora componentes especificos: CoreImprint3D para matices espaciales, un mecanismo causal SceneBlobBridge de enrutamiento objeto-a-blob, y una columna vertebral interna de geometria 3D ciega con r_raw = 0.9496 y r_detrend = 0.9445.
+El modelo emplea una arquitectura UnifiedFlowDiT (diffusion transformer) de 24 capas entrenada con rectified flow sobre latentes de 32 canales de FLUX.2-klein-4B. El entrenamiento se realizo desde inicializacion aleatoria en una progresion integrada de resoluciones: 256px, 512px, 768px v1.0 y 768px v1.1, sin uso de LoRA, constituyendo un modelo fundacional unico. Integra embeddings de texto de Qwen3.5-2B con representaciones Lucia 2B y SceneDoc (5 facetas), undertones espaciales CoreImprint3D, enrutamiento causal objeto-a-blob mediante SceneBlobBridge y una columna vertebral de geometria 3D interna ciega (r_raw = 0,9496; r_detrend = 0,9445).
 
-El entrenamiento se realizo en cuatro etapas progresivas de resolucion (256px, 512px, 768px v1.0 y 768px v1.1) como un modelo fundacional integrado sin LoRA. Los datasets de cada etapa estan publicados en el Hub. El anchor pack incluye 720 anclas estratificadas de estilo y claymation (24 arquetipos, 9 ejes), sondas de calibracion, perfil espectral SVD y especificaciones de drift gate. Se documentan tecnicas de preservacion como OPLoRA, NP-LoRA, DCO, L_vel_anchor, L_3D_lock y WiSE-FT. No se especifica el numero total de tokens de entrenamiento ni si hubo RLHF/DPO.
+Los datos de entrenamiento provienen de cuatro conjuntos enlazados: train-lucia-diffusion-chicken-run-256, 512 y 768, mas lucia-9b-synth-scene-pretrain. La etapa 768 v1.0 contiene 103.448 filas, de las cuales 28.044 (27,1%) proceden de OmniEdit-Filtered-1.2M y Flickr2K, con linaje LAION-5B, OpenImages V6 y fotos de Flickr. El modelo incluye un anchor_pack con 720 anclas estratificadas (Stage-1-4 + 24-Arquetipos, 9 ejes de estilo y claymation) y helpers para fine-tuning (OPLoRA, NP-LoRA, DCO, L_vel_anchor, L_3D_lock, WiSE-FT). No se indica uso de RLHF o DPO.
 
 ## Capacidades
 
-- Generacion text-to-image en resoluciones multiples: 768², 896×640, 640×896, 960×576 y 576×960.
-- Conciencia 3D: reconstruccion RGB-a-3D con correlacion reportada de r_raw = 0.9496.
-- Control de geometria mediante el parametro looseness (valores >= 0.70 para recuperacion limpia).
-- Routing causal objeto-a-blob mediante SceneBlobBridge (selectividad de intercambio de 3 blobs de 5.22×).
-- Estetica especializada en claymation y estilos de 9 ejes.
-- Embeddings SceneDoc de 5 facetas.
-- Carga mediante transformers AutoModel con trust_remote_code=True.
-- No incluye edicion de imagen en los pesos base (requiere la variante -edit).
-- No se documenta soporte de tool calling, agentes ni capacidades multilingues.
+- Generacion de texto a imagen en multiples aspect ratios a 768px (768x768, 896x640, 640x896, 960x576, 576x960).
+- Conciencia 3D: columna vertebral de geometria 3D interna con correlacion RGB-a-3D r = 0,9496.
+- Enrutamiento causal objeto-a-blob (SceneBlobBridge) con selectividad 5,22x en intercambio de 3 blobs.
+- Representaciones SceneDoc de 5 facetas para escenas.
+- Estilo claymation y control de "looseness" para recuperacion de formas (recuperacion limpia con looseness >= 0,70).
+- Integracion via AutoModel de transformers con trust_remote_code=True.
+- Variante companion de edicion de escena en contexto con control de camara 3D 5D (lucia-diffusion-chicken-run-768-edit).
+- Fine-tuning soportado mediante OPLoRA, NP-LoRA y DCO.
+- No se documentan capacidades de tool calling, agentes, vision de entrada ni audio.
 
 ## Casos de uso
 
-- Generacion de escenas claymation para produccion audiovisual: el modelo esta entrenado especificamente en estetica claymation con anclas de estilo, por lo que es adecuado para generar frames o conceptos con esa textura y acabado.
-- Creacion de assets 3D desde texto con control de geometria: la columna vertebral 3D interna (r_raw = 0.9496) permite generar imagenes con coherencia espacial verificable, util para pipelines de previsualizacion 3D.
-- Generacion multi-aspecto para diseno editorial: soporta 768², 896×640, 640×896, 960×576 y 576×960, adecuado para formatos de revista, web y movil desde un mismo modelo.
-- Prototipado rapido en consumer GPU: con 711M de parametros y ~1,42 GB en bf16, cabe en GPUs de consumo para iteracion local sin infraestructura de datacenter.
-- Investigacion en difusion con conciencia 3D: el anchor pack, los manifests de entrenamiento y las tecnicas de preservacion (OPLoRA, DCO, WiSE-FT) permiten replicar y extender el entrenamiento.
-- Fine-tuning con preservacion de estilo: las herramientas incluidas (anchor_calibration_probes, drift_gate_spec, preserve_helpers.py) permiten adaptar el modelo a dominios nuevos sin perder las capacidades aprendidas.
-- Generacion controlada por looseness: el parametro looseness permite ajustar la rigidez geometrica, util para tareas donde se necesita equilibrio entre adherencia al prompt y libertad compositiva.
+- Generacion de ilustraciones para proyectos de investigacion: el modelo produce imagenes 768px en varios aspect ratios con un footprint compacto (~1,42 GB bf16), adecuado para entornos de investigacion con recursos limitados y uso no comercial.
+- Prototipado de escenas con coherencia 3D: gracias a su columna vertebral de geometria 3D interna (r = 0,9496), permite generar imagenes donde la consistencia espacial de objetos es relevante, como composiciones de escena o fondos con perspectiva.
+- Experimentacion con estilos claymation y tactiles: el anchor pack de 24 arquetipos y 9 ejes de estilo permite explorar estilos de arcilla y medios impresos, aunque el autor advierte que los medios tactiles nicho son mas suaves que en modelos dedicados.
+- Investigacion en enrutamiento objeto-a-blob: SceneBlobBridge con selectividad 5,22x sirve para estudiar control composicional de objetos en modelos de difusion.
+- Fine-tuning academico con OPLoRA/NP-LoRA/DCO: los helpers incluidos (preserve_helpers.py) permiten adaptar el modelo a dominios especificos manteniendo anclas de preservacion.
+- Edicion de escena en contexto: mediante la variante companion -edit, se pueden realizar ediciones de escena con control de camara 3D 5D, util para flujos de postproduccion no comercial.
+- Validacion de pipelines de difusion: el modelo sirve como banco de pruebas para rectified flow, latentes FLUX.2 y arquitecturas DiT compactas.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, FID, CLIP score) en la informacion disponible. Los unicos datos cuantitativos reportados por el autor son metricas internas:
 
-Los unicos datos cuantitativos reportados por el autor son metricas internas: correlacion RGB-a-3D de r_raw = 0.9496 / r_detrend = 0.9445, selectividad de intercambio de 3 blobs de 5.22×, y recuperacion de looseness limpia en l >= 0.70.
+| Metrica | Valor |
+|---|---|
+| Correlacion RGB-a-3D (r_raw) | 0,9496 |
+| Correlacion RGB-a-3D (r_detrend) | 0,9445 |
+| Selectividad de intercambio de 3 blobs (SceneBlobBridge) | 5,22x |
+| Recuperacion de looseness | Limpia con l >= 0,70 |
+
+No se proporcionan comparaciones con modelos similares en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,42 GB en bf16 para los pesos; el total en VRAM depende del overhead de activaciones y del pipeline de difusion (no especificado).
-- GPU recomendadas: no disponible en la informacion proporcionada.
-- Cabe en consumer GPU: si, por el tamano compacto de 711M de parametros (~1,42 GB en bf16), aunque no se especifican modelos concretos.
-- Opciones de despliegue: transformers AutoModel con trust_remote_code=True (documentado). No se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,42 GB en bf16 solo para pesos; con el text encoder Qwen3.5-2B y overhead de inferencia, se estima un rango de 4-8 GB en funcion de la resolucion y el batch.
+- GPU recomendadas: no especificadas por el autor; por tamano, cabe en GPUs consumer como RTX 3060 12GB, RTX 4070, RTX 4090, y en GPUs de datacenter como A100 o H100.
+- Cabe en GPU consumer: si, dado el tamano compacto de 711M parametros (~1,42 GB bf16).
+- Opciones de despliegue: transformers AutoModel con trust_remote_code=True (unica via documentada); no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput estimados: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Enfoque |
-|---|---|---|---|---|
-| Lucia Diffusion Chicken-Run 768 | 711M | no disponible | Apache-2.0 | Difusion con conciencia 3D, claymation |
-| FLUX.2-klein-4B (referencia de latentes) | no disponible | no disponible | no disponible | Difusion text-to-image general |
-| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
+No se dispone de datos de benchmarks ni comparativas publicadas en la informacion proporcionada. Como referencia estructural, el modelo opera sobre latentes de FLUX.2-klein-4B y usa Qwen3.5-2B como text encoder, pero no se ofrecen metricas comparativas con otros modelos de difusion.
 
-No se dispone de datos de rendimiento comparativo con otros modelos en la informacion proporcionada.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| Lucia Diffusion Chicken-Run 768 | 711M | No disponible | CC BY-NC-SA 4.0 | Hugging Face |
+| Alternativas comparables | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No escalado nativamente a 1024×1024.
-- Sesgo hacia retratos de adultos sinteticos antes de una futura expansion con fotos reales.
-- La generacion text-only de claymation y medios tactiles/impresos nicho es mas suave que modelos con entrenamiento dedicado de estilo Wave-5 9-Axis.
-- Forzar prompts semanticamente incompatibles sobre siluetas 3D rigidas con looseness = 0.0 produce quimeras; se recomienda looseness >= 0.70.
-- Los pesos base 768 no incluyen el modulo de edicion dual-frame (usar la variante -edit).
-- Riesgo de alucinacion visual y artefactos no cuantificado; el autor declara el modelo "as-is" sin garantia.
-- Licencia Apache-2.0 permite uso comercial, pero el autor declara responsabilidad total del usuario sobre el uso y los outputs.
-- No hay informacion sobre idiomas soportados ni sesgos linguisticos.
+- Licencia no comercial: los pesos estan bajo CC BY-NC-SA 4.0, lo que restringe el uso comercial; solo el codigo Python asociado es Apache-2.0.
+- Procedencia de datos: el 27,1% de las filas de la etapa 768 v1.0 (28.044 de 103.448) proceden de OmniEdit-Filtered-1.2M y Flickr2K, con linaje LAION-5B, OpenImages V6 y fotos de Flickr, lo que motivo la reclasificacion de licencia.
+- No escalado nativamente a 1024x1024.
+- Sesgo de retratos adultos sinteticos: el autor reconoce un sesgo hacia retratos adultos sinteticos antes de una futura expansion con fotos reales.
+- Estilos claymation y medios tactiles/impresos nicho mas suaves que en modelos dedicados con entrenamiento de estilo 9 ejes Wave-5.
+- Riesgo de quimeras: forzar prompts semanticamente incompatibles sobre siluetas 3D rigidas con looseness = 0,0 produce quimeras; se recomienda looseness >= 0,70.
+- Riesgo de alucinacion visual: no documentado explicitamente, pero inherente a modelos generativos de difusion.
+- Idiomas soportados: no disponibles; el text encoder Qwen3.5-2B sugiere soporte multilingue, pero no se confirma.
+- Modelo distribuido "as-is" sin garantias de produccion.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-768
+- Hugging Face: https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-768
 - Variante de edicion: https://huggingface.co/AbstractPowered/lucia-diffusion-chicken-run-768-edit
 - Dataset train-256: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-256
 - Dataset train-512: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-512
 - Dataset train-768: https://huggingface.co/datasets/AbstractPowered/train-lucia-diffusion-chicken-run-768
-- Dataset de pretrain: https://huggingface.co/datasets/AbstractPowered/lucia-9b-synth-scene-pretrain
-- Documentacion adicional en el repo: GETTING_STARTED.md, TRAINING.md, example_inference.py
+- Dataset pretrain: https://huggingface.co/datasets/AbstractPowered/lucia-9b-synth-scene-pretrain
+- Paper citado (OmniEdit): https://arxiv.org/html/2411.07199v2
+- Documentacion interna referenciada: GETTING_STARTED.md, TRAINING.md, example_inference.py (en el repositorio de Hugging Face)

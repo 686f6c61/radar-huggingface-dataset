@@ -1,0 +1,42 @@
+{
+  "schema": 2,
+  "id": "Ultomato123/distilbert-emotion-hw2",
+  "slug": "ultomato123-distilbert-emotion-hw2",
+  "author": "Ultomato123",
+  "url": "https://huggingface.co/Ultomato123/distilbert-emotion-hw2",
+  "created_at": "2026-12-23T13:08:01.000Z",
+  "updated_at": "2026-12-23T13:13:13.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [],
+  "tags": [
+    "safetensors",
+    "distilbert",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 66958086,
+  "parameters_human": "67.0M",
+  "storage_bytes": 267844872,
+  "storage_human": "268 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

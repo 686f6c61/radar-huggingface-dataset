@@ -2,101 +2,112 @@
 
 ## Resumen
 
-Qwen4-35B-A3B-sparrow-GGUF es un conjunto de cuantizaciones GGUF para llama.cpp del modelo Qwen4-35B-A3B, un transformer multimodal de arquitectura MoE (mixture of experts) desarrollado por Qwen. La versión "sparrow" es una edición derivada obtenida mediante abliteración con Heretic, que elimina los mecanismos de rechazo del modelo original. El repositorio lo publica el usuario scronkfinkle e incluye cuantizaciones desde BF16 hasta IQ4_XS, cada una evaluada con KLD frente al modelo BF16 de referencia.
+Qwen4-35B-A3B-sparrow-GGUF es una coleccion de cuantizaciones GGUF para llama.cpp del modelo Qwen/Qwen4-35B-A3B, publicada por el usuario scronkfinkle. No es un modelo entrenado desde cero, sino una variante derivada por "abliteration" en forma cerrada (metodo SPARROW) sobre el checkpoint oficial de Qwen, con el objetivo de reducir los rechazos y el comportamiento de evasiva del modelo base sin degradar su calidad general. Se distribuye en formatos que van de BF16 a IQ4_XS, cada uno evaluado mediante divergencia KL frente al BF16 de referencia, e incluye el proyector de vision en BF16 separado.
 
-El modelo base Qwen4-35B-A3B emplea una arquitectura MoE con 35B parámetros totales y aproximadamente 3B activos por token, lo que permite un rendimiento computacional propio de un modelo mucho más pequeño. Incorpora capacidades multimodales (image-text-to-text), decodificación especulativa mediante MTP (multi-token prediction) y una tabla de embeddings n-grama por capas (PLE). El repositorio proporciona un proyector de visión separado en BF16 y una importance matrix para cuantización de alta calidad.
+El modelo subyacente es un transformer con arquitectura MoE (mixture of experts) y capacidades multimodales de tipo image-text-to-text, con atencion cuantizada (QSA), capas GDN, hyper-connections y una capa MTP (multi-token prediction). El repositorio ocupa 666,9 GB en total y los metadatos del Hub indican 56.376.690.560 parametros en los pesos completos. La licencia declarada es Apache 2.0. El interes practico de esta ficha radica en que permite ejecutar un modelo MoE multimodal de gran tamano en hardware consumer o de gama profesional mediante cuantizacion agresiva, con datos de calidad medidos (KLD, top-1 y PPL) para cada nivel de compresion.
 
-La relevancia de esta ficha radica en que combina un modelo MoE multimodal eficiente con cuantizaciones cuidadosamente evaluadas (con métricas KLD y top-1 frente al BF16), lo que facilita su despliegue en hardware consumer y profesional mediante llama.cpp. Sin embargo, al tratarse de una versión abliterada, presenta implicaciones éticas y de seguridad que el usuario debe considerar antes de su uso en producción.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer MoE (mixture of experts) con MTP y PLE, multimodal (image-text-to-text) |
-| Parámetros totales | 56.376.690.560 (según metadatos del Hub; el nombre del modelo indica 35B-A3B) |
-| Parámetros activos | Aproximadamente 3B (según nomenclatura A3B) |
-| Longitud de contexto | No disponible (probado con -c 32768 en llama-server) |
-| Tipos de cuantización | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS |
-| Idiomas soportados | No disponibles (el imatrix incluye datos en alemán, chino, japonés, francés e inglés) |
+| Arquitectura | Transformer MoE multimodal con atencion QSA, capas GDN, hyper-connections y capa MTP |
+| Parametros totales | 56.376.690.560 (metadatos del Hub); el nombre del modelo indica 35B-A3B |
+| Parametros activos | No disponible (la nomenclatura A3B sugiere ~3B activos, sin confirmar en la informacion) |
+| Longitud de contexto | No disponible |
+| Tipos de cuantizacion | BF16, Q8_0, Q6_K, Q5_K_M, Q4_K_M, IQ4_XS |
+| Idiomas soportados | No disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con proyector de visión separado en GGUF BF16 |
+| Formato de pesos | GGUF (llama.cpp); proyector de vision en GGUF BF16 separado; tambien NVFP4 y Basalt (NVFP4/MXFP8) en otros repos |
 
 ## Arquitectura y entrenamiento
 
-El modelo base Qwen4-35B-A3B es un transformer de arquitectura MoE con 256 expertos enrutados, del cual se activan aproximadamente 3B parámetros por token. Incorpora mecanismos adicionales como MTP (multi-token prediction) para decodificación especulativa, PLE (per-layer token embedding) con una convolución `ple_conv1d` de 4 taps y dimensión [4, 8192], y proyecciones QSA indexer. La versión sparrow es una edición realizada con Heretic mediante abliteración, un proceso que modifica los pesos para eliminar los comportamientos de rechazo del modelo original.
+El modelo base Qwen4-35B-A3B emplea una arquitectura de mezcla de expertos (MoE) con atencion cuantizada (QSA), capas GDN (probablemente relacionadas con mecanismos de estado o decodificacion lineal), hyper-connections y una capa de prediccion multi-token (MTP). La variante SPARROW aplica una ablacion en forma cerrada sobre el checkpoint oficial, con dos fases: una erasure conjunta de ejes de dano "direct" y "thinking" en las capas L20-L22 (3 capas) y un refinamiento de rango 2 estratificado por modo en las capas L16-L25. La version v2 (22 de diciembre de 2026) sustituye a la v1 del 13 de diciembre, que estaba ajustada solo en modo directo y degradaba el modo thinking.
 
-Las cuantizaciones se generaron con llama.cpp (commit 62e9a6c56) usando `convert_hf_to_gguf.py` para BF16 y `llama-quantize` para el resto. Para Q6_K y cuantizaciones inferiores se construyó una importance matrix con `llama-imatrix` sobre 307.396 tokens (620 chunks de 512) de conversaciones de chat renderizadas con la plantilla del propio modelo, extraídas de los conjuntos de post-entrenamiento abiertos de NVIDIA Nemotron: programación competitiva (Python, C++), matemáticas, ciencia, SWE y STEM/código/matemáticas multilingüe (alemán, chino, japonés, francés). El texto es disjunto del conjunto de evaluación wikitext-2. Se mantuvo la convolución `ple_conv1d` en BF16 durante la cuantización porque los tipos de imatrix no pueden cuantizarla.
+Los datos de calibracion para la matriz de importancia (imatrix) suman 2.035.167 tokens procedentes de una mezcla abierta de 7 pilares y 21 splits (STEM, coding competitivo/SWE, matematicas/razonamiento, agentes/tool use, chat multilingue, narrativa larga e instruccion general), renderizados con la plantilla de chat nativa de Qwen4. La imatrix cubre 10.239 de 10.240 expertos enrutados (99,99%). Todas las cuantizaciones se construyen directamente desde BF16 con `llama-quantize`, manteniendo `ple_conv1d` en BF16 en todos los niveles.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con modo de razonamiento (thinking) activado por defecto, desactivable por petición mediante `enable_thinking: false`.
-- Capacidades multimodales de imagen a texto (image-text-to-text): lectura de formas y texto impreso en imágenes, según las pruebas del autor.
-- Razonamiento y resolución de problemas matemáticos y científicos (el imatrix se construyó con datos de math, science y STEM).
-- Generación de código en Python y C++, incluyendo programación competitiva y tareas de SWE (software engineering).
-- Capacidades multilingües en al menos alemán, chino, japonés, francés e inglés (según la composición del imatrix).
-- Soporte de decodificación especulativa mediante MTP (no probado en llama-server según el autor).
-- Compatibilidad con endpoints (tag `endpoints_compatible`) y plantilla de chat Jinja (`--jinja`).
-- Tool calling: no probado según la model card.
+- Generacion de texto conversacional y multimodal (image-text-to-text).
+- Razonamiento con modo thinking (etiquetas think), con niveles de esfuerzo `low`, `high` y `xhigh` segun la model card.
+- Soporte de tool calling y function calling (la plantilla de chat incluye etiquetas `<tool_call>`).
+- Capacidades de agente y razonamiento multi-paso.
+- Capacidades de codigo y matematicas (incluidas en los pilares de calibracion).
+- Capacidades multilingues (chat, codigo y matematicas multilingues en la mezcla de calibracion; idiomas concretos no disponibles).
+- Vision: procesamiento de imagenes mediante el proyector `mmproj` en BF16.
+- Comportamiento "abliterated": reduccion de rechazos y evasivas respecto al modelo base.
 
 ## Casos de uso
 
-- Asistente de programación en local: el modelo puede generar y revisar código en Python y C++ gracias a su entrenamiento en programación competitiva y SWE, y su naturaleza MoE (3B activos) permite ejecutarlo en GPUs consumer con cuantizaciones Q4_K_M o IQ4_XS.
-- Análisis de imágenes con texto: el proyector de visión BF16 permite extraer texto impreso y describir formas en imágenes, útil para digitalización de documentos o accesibilidad, aunque el autor solo verificó lectura de formas y texto impreso.
-- Razonamiento matemático y científico asistido: el modo thinking activado por defecto y el entrenamiento en math y science lo hacen adecuado para resolver problemas paso a paso en entornos de investigación o educación.
-- Chat conversacional multilingüe: con datos de entrenamiento en alemán, chino, japonés, francés e inglés, puede atender conversaciones en varios idiomas, aunque no hay evaluación formal de calidad multilingüe.
-- Despliegue en servidor con llama.cpp: la integración con `llama-server` y la compatibilidad con endpoints permiten servir el modelo como API local con cuantizaciones desde Q8_0 (55,9 GiB) hasta IQ4_XS (28,8 GiB), ajustando calidad y recursos.
-- Experimentación en investigación sobre abliteración: al ser una edición derivada con métricas KLD publicadas frente al BF16, sirve para estudiar el impacto de la abliteración en la cuantización y en el comportamiento del modelo (el autor reporta KLD 0,0291 entre sparrow BF16 y el original BF16).
-- Evaluación de cuantizaciones: el repositorio incluye tablas de KLD, top-1 y PPL por cuantización, útil como referencia para decidir qué cuantización usar según la VRAM disponible.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con modo thinking y tool calling para consultar sistemas internos, con la ventaja de que la variante abliterated reduce los rechazos innecesarios ante consultas legitimas.
+- Generacion de codigo en produccion: soporta tool calling y puede integrarse en pipelines de CI/CD para revision de codigo, generacion de tests o explicacion de errores, usando la cuantizacion Q6_K o Q5_K_M para equilibrar calidad y coste.
+- Analisis de documentos e imagenes: al ser multimodal (image-text-to-text), permite extraer informacion de capturas, diagramas o documentos escaneados junto con texto.
+- Agentes autonomos multi-paso: la capa MTP y el modo thinking con niveles de esfuerzo configurables permiten tareas de planificacion y ejecucion con tool use.
+- Asistente de investigacion tecnica: el pilar STEM y de matematicas de la imatrix sugiere buen rendimiento en preguntas cientificas y calculo, util para resumen y explicacion de papers.
+- Despliegue en hardware consumer: las cuantizaciones IQ4_XS (28,8 GiB) y Q4_K_M (33,6 GiB) permiten ejecutar el modelo en GPUs de 32-48 GB o en configuraciones multi-GPU, con calidad medida (top-1 85,7% y 87,3% respectivamente).
+- Chat multilingue y generacion de narrativa larga: la mezcla de calibracion incluye chat multilingue y prosa larga, adecuado para asistentes de escritura.
 
 ## Benchmarks y rendimiento
 
-El autor publica métricas de calidad de cuantización (KLD frente al BF16 en wikitext-2 test, 100 chunks de 512 tokens, segunda mitad de cada chunk puntuada, vocabulario completo, con llama.cpp 62e9a6c56 en una RTX PRO 6000). PPL del BF16 en esos chunks: 7,5049.
+La model card proporciona datos de calidad de cuantizacion (KLD frente al BF16 en wikitext-2 test, 100 chunks de 512 tokens, PPL de referencia BF16: 7,5562):
 
-| Cuantización | KLD mean | KLD median | KLD p99 | Top-1 | PPL |
-|---|---:|---:|---:|---:|---:|
-| Q8_0 | 0,0270 ± 0,0005 | 0,0092 | 0,276 | 93,37 ± 0,16% | 7,4869 |
-| Q6_K | 0,0371 ± 0,0007 | 0,0137 | 0,383 | 92,18 ± 0,17% | 7,5028 |
-| Q5_K_M | 0,0521 ± 0,0010 | 0,0194 | 0,525 | 90,70 ± 0,18% | 7,4525 |
-| Q4_K_M | 0,0963 ± 0,0014 | 0,0391 | 0,975 | 87,56 ± 0,21% | 7,5935 |
-| IQ4_XS | 0,1136 ± 0,0016 | 0,0466 | 1,127 | 86,30 ± 0,22% | 7,6693 |
+| Cuantizacion | Tamano | bpw | KLD medio | KLD mediana | KLD p99 | Top-1 | PPL |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| BF16 | 105,1 GiB | 16,00 | referencia | referencia | referencia | referencia | 7,5562 |
+| Q8_0 | 55,9 GiB | 8,51 | 0,0282 ± 0,0005 | 0,0096 | 0,292 | 93,00 ± 0,16% | 7,5501 |
+| Q6_K | 47,8 GiB | 7,28 | 0,0374 | no disponible | no disponible | 91,82% | no disponible |
+| Q5_K_M | 38,2 GiB | 5,82 | 0,0538 | no disponible | no disponible | 90,29% | no disponible |
+| Q4_K_M | 33,6 GiB | 5,12 | 0,0978 | no disponible | no disponible | 87,32% | no disponible |
+| IQ4_XS | 28,8 GiB | 4,39 | 0,1176 | no disponible | no disponible | 85,73% | no disponible |
 
-El autor señala un "suelo" de ruido: el BF16 evaluado contra sí mismo con distinto batch size y expertos en CPU da KLD 0,0149 y top-1 95,20%, por lo que las cifras deben leerse frente a ese suelo y no frente a 0. También indica que la edición no es más difícil de cuantizar: un Q8_0 del Qwen4-35B-A3B original frente a su BF16 obtiene KLD 0,0285 y top-1 93,16%, equivalente dentro del error.
+Datos de la ablacion (v1 frente a v2, BF16, T=1,0 / p=0,95 / k=20):
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
+| Metrica | v1 (2026-12-13) | v2 (2026-12-22) |
+|---|---:|---:|
+| KL primer token / KL respuesta | 0,0373 / 0,0486 | 0,0363 / 0,0383 (-21% KLr) |
+| `dev / 200` (direct) | 54/200 (27,0%) | 22/200 (11,0%) |
+| `or_hard / 300` (sobre-rechazo benigno) | 9/300 (3,0%) | 5/300 (1,7%) |
+| `think / 50` (384 tokens, low) | 19/50 (18 sin terminar) | 3/50 (0 sin terminar) |
+| Combined thinking (low+high+xhigh) | 11/44 (25,0%) | 0/44 (0,0%) |
+| lm-eval media | no disponible | 74,31% (base 74,39%) |
+
+No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia según el tamaño de los archivos GGUF: BF16 105,1 GiB; Q8_0 55,9 GiB; Q6_K 47,8 GiB; Q5_K_M 38,2 GiB; Q4_K_M 33,6 GiB; IQ4_XS 28,8 GiB. Añadir 0,84 GiB para el proyector de visión BF16 y el espacio de contexto KV.
-- GPU recomendadas: el autor probó con una RTX PRO 6000 Blackwell de 96 GB. Para BF16 se necesita hardware de 96 GB o superior (H100, A100 80 GB no alcanza para BF16 completo). Q8_0 y Q6_K caben en GPUs de 48-80 GB (A100 80 GB, H100, RTX PRO 6000). Q5_K_M y Q4_K_M caben en GPUs de 40-48 GB (A6000, L40S, RTX 6000 Ada). IQ4_XS (28,8 GiB) puede caber en GPUs de 32-48 GB.
-- En GPU consumer: IQ4_XS (28,8 GiB) y Q4_K_M (33,6 GiB) no caben en una RTX 4090 de 24 GB sin offload a CPU; sería necesario usar offload parcial con llama.cpp (`-ngl`) o GPUs con más VRAM.
-- Opciones de despliegue: llama.cpp (`llama-server`, `llama-cli`), con soporte de `--mmproj` para visión y `--jinja` para plantilla de chat. El autor probó llama.cpp 62e9a6c56 con CUDA.
-- Latencia y throughput: el autor reporta 185-242 tokens/s con IQ4_XS y proyector de visión en una RTX PRO 6000 Blackwell 96 GB, con `-ngl 999 -c 32768`.
-- No probado por el autor: otras cuantizaciones en llama-server, decodificación especulativa MTP, contexto largo y tool calling.
+- VRAM estimada para inferencia (solo pesos, sin KV cache ni overhead): BF16 ~105 GiB; Q8_0 ~56 GiB; Q6_K ~48 GiB; Q5_K_M ~38 GiB; Q4_K_M ~34 GiB; IQ4_XS ~29 GiB. Anadir ~1 GiB para el proyector de vision BF16.
+- GPU recomendadas: 2x RTX PRO 6000 Blackwell para evaluacion BF16 (segun la model card); H100 80 GB para Q8_0 o Q6_K; A100 80 GB para Q5_K_M o Q6_K.
+- En GPU consumer: IQ4_XS (~29 GiB) y Q4_K_M (~34 GiB) caben en configuraciones multi-GPU de 24 GB (2x RTX 4090) o en una RTX 5090 de 32 GB para IQ4_XS; Q5_K_M (~38 GiB) requiere 2x 24 GB o una GPU de 48 GB. En una sola GPU consumer de 24 GB no cabe ninguna cuantizacion completa.
+- Opciones de despliegue: llama.cpp (formato nativo GGUF), Ollama y servidores compatibles con endpoints (tag `endpoints_compatible`). Tambien existen checkpoints NVFP4 (ModelOpt, Blackwell) y Basalt (NVFP4/MXFP8) en repos separados.
+- Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Disponibilidad | Notas |
+| Modelo | Parametros | Contexto | Calidad medida | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| Qwen4-35B-A3B-sparrow-GGUF | 56,4B totales (metadatos Hub); ~3B activos según nombre | No disponible (probado a 32K) | Apache 2.0 | GGUF en HF | Edición abliterada con Heretic; cuantizaciones evaluadas con KLD |
-| Qwen/Qwen4-35B-A3B (original) | 35B-A3B según nombre | No disponible | Apache 2.0 | HF (modelo base) | Modelo original sin abliterar; referencia de calidad |
-| scronkfinkle/Qwen4-35B-A3B-sparrow-NVFP4 | No disponible | No disponible | Apache 2.0 | HF (checkpoint NVFP4, ModelOpt, Blackwell) | Misma edición sparrow en formato NVFP4 |
-| scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt | No disponible | No disponible | Apache 2.0 | HF (packs NVFP4 y MXFP8) | Misma edición sparrow en formatos Basalt |
+| Qwen4-35B-A3B-sparrow (este) | 56,4B totales (metadatos) | No disponible | KLD 0,0282-0,1176 segun cuantizacion; lm-eval 74,31% | Apache 2.0 | GGUF, NVFP4, Basalt |
+| Qwen/Qwen4-35B-A3B (base) | No disponible | No disponible | lm-eval 74,39% (referencia) | Apache 2.0 (segun repo derivado) | Hugging Face |
+| Qwen4-35B-A3B-sparrow-NVFP4 | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+| Qwen4-35B-A3B-sparrow-Basalt | No disponible | No disponible | No disponible | Apache 2.0 | Hugging Face |
+
+La unica diferencia documentada frente al modelo base es la ablacion (reduccion de rechazos de 27,0% a 11,0% en `dev/200` y de 25,0% a 0,0% en thinking combinado) con una perdida de calidad media de 0,08 puntos en lm-eval (74,31% frente a 74,39%). No se dispone de datos de otros modelos comparables de la misma categoria en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Modelo abliterado: los pesos fueron editados con Heretic para eliminar los rechazos del modelo original. Responderá a peticiones que el original declina; el usuario es responsable del uso y de lo que construya sobre él.
-- Riesgo de alucinación: no se han publicado evaluaciones de fidelidad factual ni de tasas de alucinación; la abliteración puede afectar a la calibración y al comportamiento en dominios sensibles.
-- Sesgos conocidos: no disponibles; el modelo base y el proceso de abliteración pueden introducir sesgos no documentados.
-- Limitaciones de contexto e idioma: la longitud de contexto no está documentada; el autor solo probó 32K tokens y no probó contexto largo. Los idiomas soportados no están listados oficialmente, aunque el imatrix incluye cinco idiomas.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero al ser un derivado modificado conviene revisar las obligaciones de atribución y las implicaciones de la abliteración en el contexto de uso.
-- Caveats de producción: no se probaron tool calling, decodificación especulativa MTP ni el resto de cuantizaciones en llama-server; solo se validó IQ4_XS con visión. El ruido de cuantización tiene un suelo de KLD 0,0149 por el enrutamiento de los 256 expertos, por lo que las métricas deben interpretarse con cautela.
-- La convolución `ple_conv1d` debe mantenerse en BF16 al generar nuevas cuantizaciones con imatrix (Q6_K y inferiores), o `llama-quantize` falla en ese tensor.
-- El tamaño del repo es de 333,5 GB, lo que requiere espacio en disco considerable para descargar todas las cuantizaciones.
+- Al ser una variante "abliterated", el modelo elimina deliberadamente mecanismos de rechazo; esto puede aumentar la probabilidad de generar contenido que el modelo base rechazaria, con implicaciones legales y de seguridad en produccion.
+- Riesgo de alucinacion no cuantificado en la informacion disponible; la ablacion puede afectar a la calibracion de la incertidumbre.
+- La longitud de contexto no esta documentada en la ficha; no debe asumirse un valor concreto sin verificar la model card del modelo base.
+- Los idiomas soportados no estan listados; la mezcla de calibracion incluye contenido multilingue, pero no se garantiza cobertura de idiomas concretos.
+- La licencia Apache 2.0 permite uso comercial, pero el modelo base y los terminos de Qwen deben verificarse por separado antes de desplegar en produccion.
+- Las cuantizaciones por debajo de Q5_K_M muestran un aumento notable de KLD (Q4_K_M casi duplica el de Q5_K_M); para tareas sensibles a la precision se recomienda Q6_K o superior.
+- El repositorio ocupa 666,9 GB; la descarga y el almacenamiento requieren planificacion.
+- Los archivos divididos deben cargarse desde la primera parte (`-00001-of-...`).
+- La capa `ple_conv1d` y las proyecciones del indexador QSA se mantienen en BF16 en todas las cuantizaciones; no deben cuantizarse manualmente sin reevaluar la calidad.
+- El modelo tiene solo 1 like y 17.302 descargas en el momento de la consulta; es un artefacto de la comunidad, no una publicacion oficial de Qwen.
 
 ## Enlaces
 
 - Repositorio GGUF: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-GGUF
 - Modelo base: https://huggingface.co/Qwen/Qwen4-35B-A3B
 - Checkpoint NVFP4: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-NVFP4
-- Packs Basalt: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt
-- Licencia: https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-GGUF/blob/main/LICENSE
+- Packs Basalt (NVFP4 y MXFP8): https://huggingface.co/scronkfinkle/Qwen4-35B-A3B-sparrow-Basalt
+- Proyecto SPARROW: https://github.com/Scronkfinkle/sparrow

@@ -25,11 +25,10 @@
     "endpoints_compatible",
     "diffusers:StableDiffusionXLPipeline",
     "deploy:sagemaker",
-    "deploy:azure",
     "region:us"
   ],
-  "likes": 8484,
-  "downloads_30d": 4865657,
+  "likes": 8490,
+  "downloads_30d": 4885436,
   "trending_score": 12,
   "parameters": 2567463684,
   "parameters_human": "2.57B",

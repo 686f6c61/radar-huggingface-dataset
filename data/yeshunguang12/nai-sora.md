@@ -1,98 +1,75 @@
 # yeshunguang12/NAI-SORA
 
 ## Resumen
+NAI-SORA (distribuido bajo el nombre NAPIS) no es un modelo de lenguaje, sino un paquete de software de escritorio para Windows 10/11 orientado a la generacion de imagenes con NovelAI. El repositorio de Hugging Face, de 7,6 GB, contiene la distribucion NAPIS.zip (unos 360 MB) junto con modelos auxiliares propios: un motor de deteccion de partes para censura e inpainting, un escalador 2x y un diccionario de etiquetas en coreano. El autor es el usuario yeshunguang12.
 
-NAI-SORA (publicado bajo el nombre NAPIS) no es un modelo de lenguaje, sino un paquete de software de escritorio para Windows orientado a la generacion de imagenes con NovelAI. Lo desarrolla el usuario yeshunguang12 y se distribuye a traves de Hugging Face como un archivo comprimido (NAPIS.zip, unos 360 MB) que contiene una aplicacion con interfaz grafica, plantillas de prompts, un diccionario de etiquetas de Danbooru en coreano y varios modelos locales auxiliares (motor de censura, escalador 2x y diccionario de etiquetas).
+El problema que resuelve es la gestion del flujo de trabajo de prompts para NovelAI: ensamblado de bloques (personaje, pose, vestuario, cuerpo, estado, expresion), validacion en tiempo real de la sintaxis de etiquetas, limites de tokens y conflictos, generacion con inpainting y outpainting, escalado, censura automatica y borrado de metadatos EXIF. La generacion de imagenes propiamente dicha se delega en la API de NovelAI mediante un token persistente del usuario; el resto de procesos (escalado, censura, inpainting asistido) se ejecuta localmente.
 
-El repositorio pesa 7,2 GB e incluye etiquetas ONNX, lo que sugiere que los modelos auxiliares se distribuyen en formato ONNX. La aplicacion permite ensamblar prompts por bloques (personaje, pose, vestuario, cuerpo, estado, expresion), validarlos en tiempo real contra limites de tokens de NovelAI (1470 tokens en el prompt positivo) y lanzar la generacion a traves de la API de NovelAI con un token de usuario. Las tareas de escalado, censura y borrado de metadatos EXIF se ejecutan localmente en el PC.
-
-Es relevante para quienes trabajan con flujos de generacion de imagenes asistida por prompts estructurados y quieran una herramienta de escritorio que combine validacion de etiquetas, diccionario multilingue (coreano-ingles) y postprocesado local, aunque su ambito es acotado y no constituye un modelo fundacional reutilizable como libreria.
+Es relevante para desarrolladores que necesiten automatizar pipelines de generacion de imagenes con NovelAI desde escritorio, con interfaz local, acceso desde movil por Wi-Fi o Tailscale y un diccionario de etiquetas Danbooru traducido al coreano exportable a CSV. La model card esta integramente en coreano y el publico objetivo es la comunidad coreana.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (aplicacion de escritorio; modelos auxiliares en ONNX) |
-| Parametros totales | no disponible (el recuento del repo no es verificable y no debe inferirse) |
-| Parametros activos | no aplica |
-| Longitud de contexto | no disponible (limite operativo de NovelAI: 1470 tokens en prompt positivo) |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | coreano (etiquetas y UI); prompts en ingles para Danbooru/NovelAI |
-| Licencia | NAPIS (license_name: napis, license: other) |
-| Formato de pesos | ONNX (etiqueta del repositorio); distribucion principal en ZIP para Windows |
+| Arquitectura | No disponible (aplicacion de escritorio; los modelos incluidos son de deteccion de partes y escalado) |
+| Parametros totales | No disponible |
+| Parametros activos | No aplica |
+| Longitud de contexto | No disponible (limite de prompt de NovelAI: 1470 tokens) |
+| Tipos de cuantizacion | No disponible |
+| Idiomas soportados | Coreano (interfaz y diccionario de etiquetas) |
+| Licencia | NAPIS (licencia propia, campo `license: other`) |
+| Formato de pesos | ONNX (tag del repositorio) |
 
 ## Arquitectura y entrenamiento
+No se dispone de informacion sobre la arquitectura de los modelos incluidos en la distribucion. La model card indica que NAPIS ha entrenado directamente los modelos y diccionarios que distribuye: un motor para reconocimiento de partes en censura e inpainting, un escalador 2x y un diccionario de etiquetas en coreano. El modelo de seleccion de partes para inpainting es SAM 2.1, que se descarga aparte desde la ventana de descarga de modelos. No se detallan datos de entrenamiento, numero de tokens, composicion del dataset ni tecnicas de ajuste.
 
-No se dispone de informacion sobre la arquitectura de los modelos auxiliares incluidos (motor de censura, escalador 2x y diccionario de etiquetas). La model card indica que son modelos y diccionarios entrenados por el propio autor de NAPIS y que se ejecutan localmente, pero no detalla tipo de red, numero de parametros, datos de entrenamiento ni proceso de ajuste. El modelo de segmentacion SAM 2.1 para la seleccion de zonas de inpainting se descarga por separado desde la propia aplicacion y su licencia se muestra en la ventana de informacion de NAPIS.
-
-La generacion de imagenes propiamente dicha no la realiza ningun modelo incluido en el repositorio: se delega en la API de NovelAI mediante el token persistente del usuario. Por tanto, no hay pesos de difusion en el paquete y las capacidades de generacion dependen integramente del servicio externo.
+La aplicacion en si es un cliente de escritorio con servidor local en 127.0.0.1, empaquetado con Python embebido y Microsoft Edge WebView2, sin dependencias externas de instalacion. La generacion de imagenes se realiza llamando a la API de NovelAI; el resto de funciones (escalado, censura, borrado de EXIF) corren en local.
 
 ## Capacidades
-
-- Ensamblado de prompts por bloques: personaje, pose (mas de 200 poses con variantes de composicion e iluminacion), vestuario, cuerpo, estado y expresion.
-- Validacion en tiempo real de prompts: formato de comas y pesos (`1.2::etiqueta ::`), etiquetas duplicadas, conflictos entre bloques (por ejemplo, descalzo frente a calzado), etiquetas inexistentes en Danbooru y aviso al superar el limite de 1470 tokens del prompt positivo.
-- Autocompletado y tarjetas de informacion de etiquetas en ingles y coreano, incluida busqueda por consonantes iniciales coreanas.
-- Wildcards (`<A|B>`, `__lista__`) para variar color o accesorios entre generaciones.
-- Generacion via API de NovelAI: control de tamano, pasos, sampler y semilla; vista previa intermedia; inpainting, outpainting y redibujado; modo referencia; generacion automatica por rangos; generacion libre.
-- Postprocesado local: escalado 2x con GPU, censura automatica por regiones (mosaico, desenfoque o caja) y copia sin metadatos EXIF.
-- Diccionario de etiquetas Danbooru con exportacion a CSV para usar en otras herramientas (por ejemplo, autocompletado en ComfyUI).
-- Acceso desde movil en la misma red local o mediante Tailscale, con emparejamiento por QR y aprobacion manual en el PC.
-- Actualizacion diferencial con verificacion de firma y conservacion de personalizaciones del usuario.
+- Ensamblado de prompts por bloques: mas de 200 poses con composicion e iluminacion asociadas, vestuario, cuerpo, estado y expresion, con separacion automatica entre campos principal, personaje y personaje masculino de NovelAI.
+- Validacion en tiempo real: formato de comas y pesos (`1.2::etiqueta ::`), orden de bloques, bloques faltantes o duplicados, conflictos entre vestuario y cuerpo, conflictos de fondo y hora del dia, etiquetas inexistentes en Danbooru y aviso al superar el limite de 1470 tokens.
+- Autocompletado y tarjetas de informacion de etiquetas en ingles y coreano, busqueda de artistas tras `artist:`.
+- Comodines (`<A|B>`, `__lista__`) para variar color o accesorios en cada generacion.
+- Generacion con NovelAI: control de tamano, pasos, sampler y semilla, visualizacion de imagenes intermedias, inpainting con seleccion automatica de zona, outpainting, redibujado, modo referencia y generacion automatica por rangos compatibles.
+- Diccionario de etiquetas Danbooru con busqueda en coreano y por consonantes iniciales, conversion de frases en coreano a etiquetas, exportacion a CSV.
+- Escalado 2x por GPU, censura automatica por partes con mosaico, desenfoque o caja, y generacion de copias sin EXIF.
+- Acceso desde movil por la misma red Wi-Fi o por Tailscale, con emparejamiento por QR y aprobacion manual en el PC.
+- Actualizacion incremental firmada desde el propio repositorio de Hugging Face.
 
 ## Casos de uso
-
-- Creacion asistida de prompts para NovelAI: el usuario ensambla escenas eligiendo bloques y la herramienta valida conflictos y limites de tokens antes de enviar, lo que reduce iteraciones fallidas contra la API.
-- Estandarizacion de personajes recurrentes: los presets de personaje (color de pelo, ojos, vestuario base) permiten mantener coherencia visual entre generaciones sin reescribir el prompt completo.
-- Flujos de inpainting y outpainting: la seleccion automatica de regiones con SAM 2.1 acelera correcciones localizadas sobre imagenes ya generadas.
-- Postprocesado por lotes: escalado 2x y censura de carpetas completas en local, util para preparar material antes de publicarlo o compartirlo.
-- Traduccion y normalizacion de etiquetas coreano-ingles: el diccionario convierte descripciones en coreano a etiquetas Danbooru y exporta CSV para uso en ComfyUI u otros entornos.
-- Generacion remota desde el movil: con Tailscale o red local, el usuario lanza generaciones y consulta el historial desde el telefono sin exponer puertos del router.
-- Automatizacion de variaciones: el modo de generacion automatica combina rangos de personaje, estilo, pose y fondo para producir series coherentes sin intervencion manual.
+- Automatizacion de generacion de ilustraciones con NovelAI: el usuario define rangos de personaje, estilo, pose, vestuario, expresion y fondo, y la aplicacion encadena combinaciones compatibles sin intervencion manual, aprovechando la validacion previa para evitar prompts invalidos.
+- Produccion de contenido para comunidades de arte: el ensamblado por bloques con mas de 200 poses y la separacion automatica entre campos de personaje y personaje masculino reduce errores de sintaxis en prompts largos y acelera la iteracion.
+- Pipelines de moderacion y anonimizacion: el motor local de deteccion de partes permite aplicar censura por mosaico, desenfoque o caja a lotes de imagenes, y el borrado de EXIF elimina prompts y ajustes antes de publicar.
+- Reescalado por lotes: el escalador 2x local procesa carpetas completas de imagenes sin enviar datos a servicios externos, util para preparar material de impresion o galerias de alta resolucion.
+- Creacion de diccionarios de etiquetas para terceros: la exportacion a CSV del diccionario coreano-ingles permite alimentar el autocompletado de ComfyUI u otras herramientas en el mismo equipo.
+- Acceso remoto desde movil: con Tailscale, un artista puede lanzar generaciones y consultar el historial desde el telefono usando el PC como backend, sin abrir puertos en el router.
+- Integracion en flujos de trabajo de escritorio con multiples cuentas de NovelAI: la gestion de varios tokens persistentes en una sola linea y el cambio automatico de cuenta facilitan el reparto de cuotas de Anlas.
 
 ## Benchmarks y rendimiento
-
 No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
-
-- Sistema operativo: Windows 10 o Windows 11 (la aplicacion es un ejecutable de escritorio; no se mencionan builds para Linux o macOS).
-- Dependencia adicional: Microsoft Edge WebView2 (incluido en Windows 11; en Windows 10 se indica donde descargarlo).
-- VRAM: no disponible. El escalado 2x y la censura se ejecutan en GPU local, pero la model card no especifica minimos ni recomendaciones.
+- VRAM estimada para inferencia: no disponible. El escalado 2x y la censura se ejecutan en GPU local, pero la model card no especifica requisitos minimos de VRAM.
 - GPU recomendadas: no disponible.
-- Cabe en GPU de consumo: no disponible (no se detalla).
-- Despliegue: aplicacion de escritorio empaquetada en ZIP (NAPIS.exe o `program\NAPIS.bat`), con Python embebido. No se mencionan vLLM, llama.cpp, Ollama ni TGI, ya que no es un modelo de lenguaje servible.
-- Latencia y throughput: no disponible. La generacion depende de la latencia de la API de NovelAI; el escalado y la censura son locales pero sin cifras publicadas.
-- Espacio en disco: el repositorio ocupa 7,2 GB; el ZIP de distribucion ronda los 360 MB y los modelos adicionales (SAM 2.1) se descargan aparte.
+- Compatibilidad con GPU de consumo: no disponible; la model card solo indica que el escalado usa la tarjeta grafica.
+- Sistema operativo: Windows 10 y Windows 11 (la model card menciona tambien macOS en el contexto del envio de telemetria, pero la instalacion descrita es para Windows).
+- Requisitos de software: Microsoft Edge WebView2 (incluido en Windows 11); Python va embebido en la distribucion.
+- Opciones de despliegue: aplicacion de escritorio NAPIS.exe (o `program\NAPIS.bat`), con servidor local en 127.0.0.1 y acceso remoto opcional por Wi-Fi o Tailscale. No se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponible. La generacion depende de la API de NovelAI y del plan de cuenta (Anlas).
 
 ## Comparativa con modelos similares
-
-| Herramienta | Tipo | Ejecucion local | Licencia | Notas |
-|---|---|---|---|---|
-| NAI-SORA / NAPIS | Suite de escritorio para NovelAI | Parcial (censura, escalado y diccionario en local; generacion en la nube) | NAPIS (other) | Solo Windows; interfaz en coreano; requiere token de NovelAI |
-| Interfaz web oficial de NovelAI | Cliente web | No | Terminos de NovelAI | No ofrece validacion de etiquetas ni postprocesado local |
-| ComfyUI | Motor de nodos para difusion | Si | GPL-3.0 (proyecto ComfyUI) | Ecosistema mucho mayor, pero requiere configuracion manual y modelos propios |
-| Automatic1111 / Forge | Interfaz web para Stable Diffusion | Si | AGPL-3.0 (proyecto) | Enfoque en modelos locales, no en la API de NovelAI |
-
-La comparativa es aproximada: NAI-SORA no es un modelo sino una aplicacion, por lo que la comparacion con motores de difusion se hace a nivel de herramienta y flujo de trabajo.
+No disponible. NAI-SORA es un paquete de aplicacion de escritorio para NovelAI, no un modelo de lenguaje ni un modelo de difusion publicable, por lo que no hay alternativas directamente comparables en la informacion proporcionada.
 
 ## Limitaciones y advertencias
-
-- Contenido para adultos: el propio autor advierte que la aplicacion incluye prompts de contenido sexual y que es solo para mayores de edad. La etiqueta `not-for-all-audiences` del repositorio lo confirma.
-- Dependencia de un servicio externo: la generacion de imagenes requiere un token persistente de NovelAI y consume la cuota o Anlas de la cuenta; sin token solo funcionan escalado y censura.
-- Plataforma unica: distribuible solo para Windows 10/11; no hay builds para Linux ni macOS.
-- Binario sin firma: el ejecutable no esta firmado, por lo que Windows mostrara el aviso de SmartScreen; el autor indica que se debe pulsar "Mas informacion" y "Ejecutar".
-- Telemetria: la aplicacion envia un identificador aleatorio, tipo de notificacion y nombre de version a un servidor de conteo de uso al arrancar y una vez al dia. No es opcional segun la descripcion.
-- Conexiones externas documentadas: NovelAI (generacion), Hugging Face (actualizaciones y modelos), servidor de conteo de uso y Danbooru (relleno de apariencia de personajes).
-- Licencia NAPIS: es una licencia propia con texto completo dentro del ZIP; no se especifican en la model card los terminos de redistribucion ni de uso comercial, por lo que deben revisarse antes de cualquier uso profesional.
-- Idiomas: la interfaz y el diccionario estan en coreano; no se documenta soporte de interfaz en castellano ni en otros idiomas.
-- Ambito de benchmarks: no hay datos de rendimiento publicados para los modelos auxiliares (motor de censura, escalador), lo que impide evaluar su calidad frente a alternativas.
-- El recuento de parametros del repositorio no es verificable y no debe usarse para estimar VRAM ni tamano de pesos.
+- Contenido para adultos: la model card advierte explicitamente de que incluye contenido sexual y de que solo deben usarlo personas adultas; el repositorio esta etiquetado como `not-for-all-audiences`.
+- Dependencia de NovelAI: la generacion de imagenes requiere un token persistente de NovelAI y consume Anlas segun el plan; sin token solo funcionan el escalado y la censura.
+- Licencia NAPIS: es una licencia propia (`license: other`, `license_name: napis`) cuyos terminos completos no aparecen en la informacion proporcionada; antes de un uso comercial o de redistribucion hay que consultar el texto integro de la licencia.
+- Idioma: la interfaz, la documentacion y el diccionario estan en coreano; no se indica soporte para otros idiomas de interfaz.
+- Privacidad y telemetria: la aplicacion envia un identificador aleatorio, tipo de notificacion, nombre de version y sistema operativo a un servidor de conteo de uso al arrancar y una vez al dia; tambien consulta Danbooru al usar la funcion de relleno de apariencia.
+- Modelos de terceros: SAM 2.1 se descarga por separado y tiene su propia licencia, consultable en la ventana de informacion de NAPIS.
+- Sin datos de rendimiento: no hay benchmarks ni metricas de calidad publicadas para los modelos propios incluidos.
+- Alcance del recuento de parametros sin verificar: el tamano del repositorio (7,6 GB) no debe usarse para inferir el tamano de los pesos ni los requisitos de VRAM.
 
 ## Enlaces
-
 - Repositorio en Hugging Face: https://huggingface.co/yeshunguang12/NAI-SORA
-- Descarga del paquete (ZIP): https://huggingface.co/datasets/yeshunguang12/NAI-SORA/resolve/main/NAPIS.zip
-- NovelAI (servicio de generacion): https://novelai.net
-- Danbooru (origen de las etiquetas): https://danbooru.donmai.us
-- Tailscale (acceso remoto desde el movil): https://tailscale.com
-- Microsoft Edge WebView2: https://developer.microsoft.com/microsoft-edge/webview2/
+- Descarga de NAPIS.zip: https://huggingface.co/datasets/yeshunguang12/NAI-SORA/resolve/main/NAPIS.zip

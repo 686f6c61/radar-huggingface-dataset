@@ -1,84 +1,109 @@
 # wallawalla47/Qwen4-35B-A3B-DSpine2-NVFP4-Infernix
 
 ## Resumen
-Qwen4-35B-A3B-DSpine2-NVFP4-Infernix es un artefacto complementario de decodificación especulativa (draft model) para el modelo MoE Qwen4-35B-A3B de Tencent, cuantizado a NVFP4 y empaquetado para el motor de inferencia Infernix, desarrollado por wallawalla47. No es un modelo autónomo: Infernix lo carga junto a un artefacto principal de Qwen4-35B-A3B y, en cada ronda de decodificación, propone hasta siete tokens que el modelo completo verifica, de modo que cada token final sigue siendo elección del modelo principal.
 
-El drafter deriva del checkpoint DSpine2-b8 de Tencent (revisión 52c91fbb36fb9e9e6de6300869b931fd9b18c97e) y ocupa unos 388,9 MB en disco (0,4 GB de repositorio). Su relevancia es acotada pero específica: está pensado para contextos de agente largos con una sola petición simultánea, donde decodifica un 9 % más rápido que el drafter DFlash2 incluido por defecto, aunque en prompts cortos es entre un 6 % y un 23 % más lento. El propio autor advierte que es trabajo de aficionado generado en gran parte con IA y que puede contener imprecisiones.
+`wallawalla47/Qwen4-35B-A3B-DSpine2-NVFP4-Infernix` es un artefacto companion para Infernix: el drafter DSpine2 de Tencent para Qwen4-35B-A3B, cuantizado a NVFP4 y empaquetado para el motor C++/CUDA Infernix. No es un modelo autonomo: se carga junto a un artefacto Qwen4-35B-A3B (`--draft-model`) y propone hasta siete tokens por ronda de decodificacion que el modelo completo verifica despues, de modo que cada token emitido sigue siendo eleccion del modelo principal.
+
+El modelo base es `tencent/Qwen4-35B-A3B-DSpine2-b8`, un MoE de 35.000 millones de parametros totales y 3.000 millones activos (denominacion A3B). El drafter ocupa solo 388.878.852 bytes (0,4 GB de repo) porque lee el token embedding y el output head del artefacto principal y almacena unicamente sus propias capas. Su proposito es acelerar la decodificacion especulativa en contextos de agente largos sobre una unica RTX 5090 (Blackwell), donde reporta un 9 % mas de velocidad que el drafter DFlash2 incluido por defecto.
+
+Es relevante ahora por dos motivos: demuestra el estado de las tecnicas de decodificacion especulativa cuantizada en 4 bits para GPUs consumer de gama alta, y sirve como ejemplo de ecosistema de inferencia alternativo (Infernix) fuera de vLLM o llama.cpp. El autor advierte explicitamente que el artefacto, la receta de conversion y la model card se generaron con asistencia de IA y que se trata de trabajo de aficionado, probablemente incompleto o impreciso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (drafter companion para un modelo MoE; el autor menciona proyecciones de atención, MLP, Gated DeltaNet y contexto) |
-| Parametros totales | No disponible (pesos del drafter: 388.878.852 bytes) |
-| Parametros activos | No disponible |
-| Longitud de contexto | No disponible (depende del artefacto principal y de `--max-context`) |
-| Tipos de cuantizacion | NVFP4 (4 bits, escalas por error cuadrático mínimo, activaciones de 16 bits) en 46 proyecciones grandes; `q8_g32_fp16` (8 bits, una escala FP16 por cada 32 pesos) en 58 proyecciones pequeñas; normas, convoluciones, escalas, sesgos y tablas de tokens sin cuantizar |
-| Idiomas soportados | No disponible |
+| Arquitectura | no disponible (drafter para Qwen4-35B-A3B, modelo MoE con Gated DeltaNet; arquitectura del drafter no detallada) |
+| Parametros totales | no disponible (artefacto de 388.878.852 bytes; lee embedding y head del modelo principal) |
+| Parametros activos | no disponible (el modelo base es A3B, ~3.000 millones activos) |
+| Longitud de contexto | no disponible (depende del artefacto Qwen4-35B-A3B cargado; `--max-context auto`) |
+| Tipos de cuantizacion | NVFP4 (4 bits con escalas por minimo error cuadratico, activaciones de 16 bits) en 46 proyecciones grandes; `q8_g32_fp16` (codigos de 8 bits, una escala FP16 por grupo) en 58 proyecciones pequenas |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | `.infernix` (artefacto propietario del motor Infernix); `config.json` solo como metadato para el Hub |
+| Formato de pesos | `.infernix` (formato propietario de Infernix); incluye `.infernix.conversion.json` |
 
 ## Arquitectura y entrenamiento
-El artefacto es un draft model para decodificación especulativa: en cada ronda propone hasta siete tokens que el modelo Qwen4-35B-A3B completo verifica, garantizando que la salida final corresponde al modelo principal. El drafter lee las tablas de embedding y la cabeza de salida del artefacto principal, por lo que este repositorio contiene únicamente sus propias capas. La conversión se realizó con la receta `qwen4_35b_a3b_dspine2_nvfp4` de Infernix a partir del checkpoint de Tencent: las 46 proyecciones grandes (queries de atención, MLP, entradas, contexto y cola de Gated DeltaNet, que representan el 88 % de los valores) se cuantizaron a NVFP4 con escalas elegidas por mínimo error cuadrático y activaciones de 16 bits, mientras que 58 proyecciones menores usaron `q8_g32_fp16`.
 
-No se dispone de datos sobre el entrenamiento del drafter original (número de tokens, composición del dataset, si hubo RLHF o DPO). Como innovación técnica, el motor Infernix admite `--draft-tokens auto`, que elige la longitud de borrador de cada ronda a partir de las probabilidades del propio drafter calibradas por petición; un valor fijo de 7 resultó más lento. El artefacto requiere una compilación de Infernix desde `main` del 20 de diciembre de 2026 o posterior, y la release `windows-2026.12.15` lo rechaza.
+El artefacto es un drafter de decodificacion especulativa: en cada ronda propone hasta siete tokens que el modelo Qwen4-35B-A3B completo verifica, garantizando que la salida final proviene del modelo principal. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de RLHF o DPO en el drafter.
+
+La conversion se realizo desde el checkpoint de Tencent (revision `52c91fbb36fb9e9e6de6300869b931fd9b18c97e`) con la receta `qwen4_35b_a3b_dspine2_nvfp4` de Infernix. El 88 % de los valores (46 proyecciones grandes: queries de atencion, MLP, entradas de Gated DeltaNet, contexto y cola) se cuantizaron a NVFP4 con escalas optimizadas para minimo error cuadratico y activaciones de 16 bits; las 58 proyecciones menores usan `q8_g32_fp16`. El drafter consume aproximadamente 1 GB de VRAM (pesos y tablas derivadas del head y el embedding del modelo principal), y al no cargarse DFlash2 en paralelo la KV cache es un 3,5 % menor en los artefactos NVFP4. La seleccion de longitud de borrador puede ser dinamica (`--draft-tokens auto`), calibrada por peticion segun las probabilidades del propio drafter.
 
 ## Capacidades
-- Generación de texto acelerada mediante decodificación especulativa: propone hasta siete tokens por ronda que el modelo principal verifica.
-- Funciona como drafter opcional junto a cualquier artefacto Qwen4-35B-A3B para Infernix (NVFP4 Dense8, NVFP4, FP8 y Swift FP8).
-- Optimizado para contextos de agente largos con una petición simultánea.
-- Soporte de concurrencia de 1 a 8 peticiones con `--max-concurrency`; con `--draft-tokens auto` en los artefactos NVFP4, las rondas de una a tres peticiones usan borradores y las de cuatro o más decodifican sin ellos.
-- Modo `--reproducible` para que la salida de una petición no dependa de lo que se ejecute al lado.
-- Compatibilidad con todos los formatos de KV cache salvo `vq2` y `k4v2`.
-- No es un modelo de propósito general: no genera texto por sí solo ni tiene capacidades de visión, audio o tool calling propias.
+
+- Decodificacion especulativa: propone hasta siete tokens por ronda para verificacion del modelo principal.
+- Longitud de borrador adaptativa por ronda (`--draft-tokens auto`) calibrada con las probabilidades del drafter.
+- Compatibilidad con todos los artefactos Qwen4-35B-A3B de Infernix: NVIDIA NVFP4 Dense8 (recomendado), NVIDIA NVFP4, NVFP4 Dense8, NVFP4, FP8 y Swift FP8.
+- Concurrencia de 1 a 8 peticiones (`--max-concurrency`); con `--draft-tokens auto` en artefactos NVFP4, las rondas de una a tres peticiones usan borradores y las de cuatro o mas decodifican sin ellos.
+- Modo reproducible (`--reproducible`) que mantiene la salida de una peticion identica independientemente de lo que se ejecute en paralelo.
+- No soporta el formato KV `k4v2`; el resto de formatos KV si funcionan.
+- No requiere archivos de Dynamic LoRA: la configuracion se aplica al modelo objetivo con su gate y adaptador.
 
 ## Casos de uso
-- Aceleración de agentes de contexto largo: en flujos de agente con prompts extensos y una sola petición activa, el drafter decodifica un 9 % más rápido que DFlash2, que es el escenario para el que está diseñado.
-- Inferencia local en una RTX 5090: permite ejecutar Qwen4-35B-A3B en una única GPU consumer Blackwell con decodificación especulativa, usando el artefacto principal NVFP4 Dense8 recomendado.
-- Servicio de un solo usuario con peticiones secuenciales: con `--max-concurrency 1` y `--draft-tokens auto`, cada ronda aprovecha el borrador calibrado por petición.
-- Evaluación comparativa de drafters: sirve para medir el impacto de DSpine2 frente a DFlash2 en cargas de trabajo propias antes de fijarlo en producción.
-- Reproducción determinista de resultados: con `--reproducible` se garantiza que la salida de una petición sea idéntica independientemente de la concurrencia o de otros procesos.
-- Despliegue con presupuesto de VRAM ajustado: el drafter consume unos 1 GB de VRAM (pesos y tablas derivadas de la cabeza y el embedding) y, al no cargarse DFlash2 a su lado, la KV cache en los artefactos NVFP4 es un 3,5 % menor.
+
+- Aceleracion de agentes de contexto largo en una RTX 5090: es el escenario para el que se diseno el drafter, con un 9 % mas de velocidad que DFlash2 en contextos de agente largos y una peticion a la vez. Se activa con `--draft-model` y `--spec auto`.
+- Servicio local de un solo usuario con Qwen4-35B-A3B en NVFP4: el drafter ocupa ~1 GB adicional de VRAM y reduce el coste por token en tareas de generacion larga donde la verificacion especulativa compensa.
+- Pipelines de inferencia con salida reproducible: con `--reproducible` se garantiza que la salida de una peticion no depende de la concurrencia, util para evaluaciones comparativas y pruebas de regresion.
+- Evaluacion de tecnicas de decodificacion especulativa: sirve como banco de pruebas para comparar DSpine2 frente a DFlash2 con distintas longitudes de borrador y formatos KV.
+- Despliegue de alto rendimiento en Blackwell: al estar cuantizado a NVFP4 y disenado para la RTX 5090, permite ejecutar un MoE de 35B en una unica GPU consumer de gama alta.
+- Integracion en flujos de trabajo con Dynamic LoRA: el drafter no necesita los archivos de LoRA, por lo que puede combinarse con adaptadores aplicados al modelo objetivo sin duplicar configuracion.
 
 ## Benchmarks y rendimiento
-No se han publicado resultados de benchmarks en la información disponible. El autor solo reporta comparativas de velocidad frente a DFlash2: un 9 % más rápido en contextos de agente largos y entre un 6 % y un 23 % más lento en prompts cortos. También indica que `--lm-head-draft` fue entre un 1 % y un 3 % más rápido en prompts cortos pero entre un 1 % y un 8 % más lento tras prompts largos, y que un valor fijo de `--draft-tokens 7` fue más lento que `auto`.
+
+No se han publicado resultados de benchmarks en la informacion disponible. Los unicos datos de rendimiento reportados son relativos al drafter DFlash2:
+
+| Escenario | DSpine2 frente a DFlash2 |
+|---|---|
+| Contextos de agente largos, una peticion a la vez | 9 % mas rapido |
+| Prompts cortos | 6-23 % mas lento |
+| `--lm-head-draft` en prompts cortos | 1-3 % mas rapido |
+| `--lm-head-draft` tras prompts largos | 1-8 % mas lento |
+| Longitud de borrador fija de 7 | mas lento que `--draft-tokens auto` |
 
 ## Requisitos de hardware
-- VRAM estimada: unos 1 GB para el drafter (pesos y tablas derivadas de la cabeza y el embedding del modelo principal), adicionales al artefacto principal Qwen4-35B-A3B.
-- GPU recomendada: RTX 5090 (Blackwell), único objetivo declarado del motor Infernix para Qwen4-35B-A3B.
-- No cabe ni está pensado para GPUs consumer anteriores; el artefacto usa NVFP4, formato ligado a Blackwell.
-- Opciones de despliegue: exclusivamente el motor Infernix (C++/CUDA), con `infernix-serve.exe` y `--draft-model`; no es compatible con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles de forma absoluta; solo las comparativas relativas frente a DFlash2 mencionadas arriba.
-- Requiere una build de Infernix desde `main` del 20 de diciembre de 2026 o posterior.
+
+- VRAM estimada: ~1 GB para el drafter (sus pesos y las tablas derivadas del head y el embedding del modelo principal), ademas de la VRAM del artefacto Qwen4-35B-A3B y su KV cache.
+- GPU recomendada: RTX 5090 (Blackwell), unica GPU objetivo mencionada en la model card.
+- Compatibilidad consumer: disenado especificamente para ejecutar Qwen4-35B-A3B en una RTX 5090; no se documenta soporte para otras GPUs consumer.
+- Opciones de despliegue: exclusivamente Infernix (motor C++/CUDA, `infernix-serve.exe` o el launcher grafico). No se menciona soporte para vLLM, llama.cpp, Ollama ni TGI.
+- Requisito de version: DSpine2 necesita una compilacion de `main` del 20 de diciembre de 2026 o posterior; la release `windows-2026.12.15` lo rechaza.
+- Latencia y throughput: no se publican cifras absolutas; solo las diferencias relativas frente a DFlash2 indicadas arriba.
 
 ## Comparativa con modelos similares
 
-| Modelo | Tipo | Tamano | Contexto | Rendimiento relativo | Licencia | Disponibilidad |
-|---|---|---|---|---|---|---|
-| Qwen4-35B-A3B-DSpine2-NVFP4-Infernix | Drafter NVFP4 para Infernix | 388,9 MB | Depende del modelo principal | 9 % más rápido que DFlash2 en contextos largos; 6-23 % más lento en cortos | Apache 2.0 | Hugging Face (0 descargas, 0 likes) |
-| DFlash2 (RadixArk) | Drafter incluido por defecto en los artefactos Infernix | No disponible | Depende del modelo principal | Referencia base; mejor en prompts cortos | No disponible | Incluido en los artefactos Qwen4-35B-A3B para Infernix |
-| Checkpoint DSpine2-b8 de Tencent | Modelo base del drafter | No disponible | No disponible | No disponible | Apache 2.0 (según este artefacto) | Hugging Face (tencent/Qwen4-35B-A3B-DSpine2-b8) |
+| Aspecto | DSpine2 (este artefacto) | DFlash2 (RadixArk, incluido por defecto) |
+|---|---|---|
+| Funcion | Drafter de decodificacion especulativa | Drafter de decodificacion especulativa |
+| Cuantizacion | NVFP4 + `q8_g32_fp16` | no disponible |
+| Tamano del artefacto | 0,4 GB | no disponible |
+| Contextos largos de agente | 9 % mas rapido | referencia |
+| Prompts cortos | 6-23 % mas lento | referencia |
+| Licencia | Apache 2.0 | no disponible |
+| Disponibilidad | Opcional, se activa con `--draft-model` | Incluido en todos los artefactos Qwen4-35B-A3B de Infernix |
+
+No se dispone de informacion sobre otros drafters comparables en la documentacion proporcionada.
 
 ## Limitaciones y advertencias
-- El autor declara explícitamente que el artefacto, la receta de conversión, el motor y gran parte de la model card se hicieron con IA (principalmente Claude Opus 5.5) y que es trabajo de aficionado, probablemente incompleto o inexacto.
-- No es un modelo autónomo: sin un artefacto principal de Qwen4-35B-A3B y su volumen de n-gramas no puede usarse.
-- En prompts cortos es entre un 6 % y un 23 % más lento que el drafter DFlash2 incluido por defecto, por lo que no conviene usarlo en cargas de trabajo con prompts breves.
-- En la ruta por defecto, el texto puede diferir del texto sin drafter cuando dos palabras puntúan casi igual; `--reproducible` mitiga este efecto.
-- Con `--max-concurrency` de cuatro o más peticiones y `--draft-tokens auto`, las rondas decodifican sin borradores, perdiendo la ventaja del drafter.
-- Los formatos de KV cache `vq2` y `k4v2` no están soportados.
-- Requiere una compilación muy reciente de Infernix; la release `windows-2026.12.15` lo rechaza.
-- Licencia Apache 2.0 según el repositorio; el autor incluye LICENSE y NOTICE de Tencent con atribución y cambios, pero no se detallan restricciones adicionales.
-- Riesgo de alucinación y sesgos: no evaluados ni documentados en la información disponible.
-- Idiomas soportados: no disponibles.
+
+- No es un modelo autonomo: sin un artefacto Qwen4-35B-A3B de Infernix junto al que cargarse, no produce texto.
+- En prompts cortos es entre un 6 % y un 23 % mas lento que el drafter DFlash2 incluido por defecto; solo compensa en contextos de agente largos y con una peticion a la vez.
+- En la ruta por defecto, el texto puede diferir del que se obtendria sin drafter cuando dos palabras obtienen puntuaciones casi identicas; `--reproducible` elimina esa dependencia.
+- Con `--max-concurrency` de 4 o mas en artefactos NVFP4 no se usan borradores, por lo que la aceleracion desaparece en escenarios de alta concurrencia.
+- El formato KV `k4v2` no esta soportado.
+- Requiere una compilacion reciente de Infernix (`main` del 20 de diciembre de 2026 o posterior); las releases anteriores lo rechazan.
+- El autor declara que el artefacto, la receta de conversion, el motor y la model card se generaron con asistencia de IA y que es trabajo de aficionado, probablemente incompleto o impreciso.
+- Riesgo de alucinacion y sesgos: no disponibles para el drafter; dependen del modelo base Qwen4-35B-A3B.
+- Licencia Apache 2.0, permisiva para uso comercial, con archivos `LICENSE` y `NOTICE` de Tencent que incluyen atribucion y cambios.
+- El artefacto tiene 141 descargas y 1 like en el momento de la consulta, lo que indica un ecosistema muy reducido y poco validado.
 
 ## Enlaces
+
 - Hugging Face: https://huggingface.co/wallawalla47/Qwen4-35B-A3B-DSpine2-NVFP4-Infernix
-- Modelo base del drafter: https://huggingface.co/tencent/Qwen4-35B-A3B-DSpine2-b8
-- Motor Infernix (GitHub): https://github.com/Wallawalla47/Infernix
+- Modelo base: https://huggingface.co/tencent/Qwen4-35B-A3B-DSpine2-b8
+- Repositorio de Infernix: https://github.com/Wallawalla47/Infernix
 - Releases de Infernix: https://github.com/Wallawalla47/Infernix/releases
-- Artefacto principal recomendado (NVIDIA NVFP4 Dense8): https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix
-- Artefacto principal NVIDIA NVFP4: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Infernix
-- Artefacto principal NVFP4 Dense8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
-- Artefacto principal NVFP4: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
-- Artefacto principal FP8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix
-- Artefacto principal Swift FP8: https://huggingface.co/Wallawalla47/Swift-Qwen4-35B-A3B-FP8-Infernix
+- Documentacion de Dynamic LoRA: https://github.com/Wallawalla47/Infernix/blob/d01979a7e143792b63ed996825db8ad0be472927/docs/lora.md#dynamic-lora
+- Artefacto recomendado NVIDIA NVFP4 Dense8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Dense8-Infernix
+- Artefacto NVIDIA NVFP4: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVIDIA-NVFP4-Infernix
+- Artefacto NVFP4 Dense8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Dense8-Infernix
+- Artefacto NVFP4: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-NVFP4-Infernix
+- Artefacto FP8: https://huggingface.co/Wallawalla47/Qwen4-35B-A3B-FP8-Infernix
+- Artefacto Swift FP8: https://huggingface.co/Wallawalla47/Swift-Qwen4-35B-A3B-FP8-Infernix

@@ -1,0 +1,100 @@
+{
+  "schema": 2,
+  "id": "snakebird/cohere-transcribe-2.0-metal-q8q4",
+  "slug": "snakebird-cohere-transcribe-2-0-metal-q8q4",
+  "author": "snakebird",
+  "url": "https://huggingface.co/snakebird/cohere-transcribe-2.0-metal-q8q4",
+  "created_at": "2026-12-23T15:57:40.000Z",
+  "updated_at": "2026-12-23T15:57:57.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "cohere-metal",
+  "languages": [
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh"
+  ],
+  "tags": [
+    "cohere-metal",
+    "audio",
+    "metal",
+    "apple-silicon",
+    "automatic-speech-recognition",
+    "ar",
+    "de",
+    "el",
+    "en",
+    "es",
+    "fr",
+    "it",
+    "ja",
+    "ko",
+    "nl",
+    "pl",
+    "pt",
+    "vi",
+    "zh",
+    "base_model:CohereLabs/cohere-transcribe-2.0",
+    "base_model:quantized:CohereLabs/cohere-transcribe-2.0",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 2192146432,
+  "storage_human": "2.2 GB",
+  "context_length": null,
+  "base_model": "CohereLabs/cohere-transcribe-2.0",
+  "formats": [],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": [
+    {
+      "title": "Save 50% on Snakebird on Steam",
+      "url": "https://store.steampowered.com/app/357300/Snakebird/",
+      "snippet": "Snakebird is a very simple but deceptively challenging puzzle game about assuming the right shapes for the task at hand, be it …Read more"
+    },
+    {
+      "title": "Anhinga - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Anhinga",
+      "snippet": "The anhinga (/ ænˈhɪŋɡə /; Anhinga anhinga), sometimes called darter, American darter, snakebird, or water turkey, is a water bird of …Read more"
+    },
+    {
+      "title": "Snakebird Math – A Path and Sum Puzzle for Building Addition and ...",
+      "url": "https://playmath.org/games/snakebird-math",
+      "snippet": "Snakebird Mathchallenges players to move snakebirds through winding levels to collect numbers that add up to an exact target sum. …Read more"
+    },
+    {
+      "title": "SNAKEBIRD NES free online game on Miniplay.com",
+      "url": "https://www.miniplay.com/game/snakebird-nes",
+      "snippet": "Play Snakebird Nes no download on your mobile or computer - play this Puzzle and Skill game now on the most popular free online …Read more"
+    },
+    {
+      "title": "Snakebird (video game) - Wikipedia",
+      "url": "https://en.wikipedia.org/wiki/Snakebird_(video_game)",
+      "snippet": "Snakebird is a 2015 puzzle video game developed by Swedish studio Noumenon Games. [2] The player controls one or more …Read more"
+    }
+  ]
+}

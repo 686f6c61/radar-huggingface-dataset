@@ -2,114 +2,91 @@
 
 ## Resumen
 
-Nassila Sanad 9B es un ajuste fino (checkpoint FT-6) del modelo Qwen/Qwen3.5-9B, publicado por el usuario QinEmPeRoR93, orientado a una tarea muy concreta: grounding de afirmaciones (claim grounding) sobre texto completo. Dado un pasaje de un manuscrito y una serie de extractos de fuentes, el modelo devuelve un objeto JSON estructurado con las afirmaciones extraidas, un veredicto por afirmacion (supported, parcial, no soportado), citas textuales literales de la fuente y una justificacion. La decision final de aceptar o rechazar ("ship verdict") no la toma el modelo, sino un verificador determinista de la aplicacion Nassila.
+Nassila Sanad 9B es un ajuste fino (QLoRA) de Qwen/Qwen3.5-9B orientado a una tarea muy concreta: el *grounding* de afirmaciones sobre texto completo (*full-text claim grounding*). Dado un fragmento de manuscrito y unos extractos de fuentes, el modelo devuelve JSON estructurado con afirmaciones, veredictos y citas textuales literales. Forma parte de la aplicación Nassila, donde un verificador determinista externo —no el modelo— toma siempre la decisión final de aceptación.
 
-El modelo se distribuye exclusivamente en formato GGUF para llama.cpp, con cuantizaciones desde Q2_K (3,6 GB) hasta Q8_0 (8,9 GB), y dispone de variantes con cabeza MTP (multi-token prediction) para decodificacion especulativa en llama-server. El checkpoint FT-6 se entreno con QLoRA sobre el conjunto `l3_grounding_train_v119.jsonl`, con foco en la division de afirmaciones atomicas y multi-claim.
+El autor, QinEmPeRoR93, lo publica en formato GGUF para llama.cpp, con 8.953.803.264 parámetros de pesos completos y licencia Apache 2.0. El checkpoint corresponde a FT-6, entrenado sobre el conjunto `l3_grounding_train_v119.jsonl` con foco en la división de afirmaciones atómicas y multi-afirmación.
 
-Es relevante ahora porque representa un caso de uso muy especializado (verificacion academica de citas y afirmaciones) empaquetado para ejecucion local en GPU de consumo, con una licencia Apache 2.0 permisiva. No obstante, la propia model card lo marca como "superseded (legacy English-only)": el autor recomienda para trabajo nuevo el modelo bilingue `nassila-sanad-7b` (FT-7L / v131, ingles y arabe).
+Es relevante ahora sobre todo como aviso: la model card lo marca explícitamente como **retirado y obsoleto** (RETIRED, legacy English-only). El autor recomienda migrar al sucesor bilingüe `QinEmPeRoR93/nassila-sanad-7b` (FT-7L / v131, inglés y árabe), que es más pequeño, más rápido y, según la model card, supera al 9B en todas las suites en inglés y pasa del 21,8 % al 90,7 % en grounding árabe a ciegas. Aun así, el repositorio acumula 5.288 descargas y sigue disponible.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (derivada de Qwen3.5-9B), con cabeza MTP opcional para decodificacion especulativa |
-| Parametros totales | 8.953.803.264 (~8,95 mil millones) |
-| Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | 8192 tokens (valor usado en los comandos de ejemplo de la model card) |
-| Tipos de cuantizacion | Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (en dos familias: default sin MTP y MTP) |
-| Idiomas soportados | Ingles (entrenamiento y evaluacion); el tag de Hub incluye `ar` pero la model card indica que el arabe L3 no esta reclamado en este checkpoint |
-| Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); repo de 189,1 GB con todos los ficheros cuantizados |
-| Modelo base | Qwen/Qwen3.5-9B |
-| Metodo de ajuste | QLoRA sobre `l3_grounding_train_v119.jsonl` (checkpoint FT-6) |
-| Estado | Superseded / legacy (sustituido por nassila-sanad-7b) |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-9B); la model card no detalla la arquitectura interna más allá del modelo base |
+| Parametros totales | 8.953.803.264 (metadatos del Hub) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible como especificación del modelo; el ejemplo de despliegue usa `--ctx-size 8192` |
+| Tipos de cuantizacion | GGUF: Q2_K, Q3_K_M, Q4_K_M, Q5_K_M, Q6_K, Q8_0 (familias Default y MTP) |
+| Idiomas soportados | inglés (entrenamiento y evaluación solo en inglés; el árabe no está reclamado en L3); metadatos del Hub: en, ar |
+| Licencia | apache-2.0 |
+| Formato de pesos | GGUF (librería llama.cpp); familia Default sin MTP y familia MTP con cabeza *draft* de Qwen3.5 |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura subyacente es la de Qwen3.5-9B, un transformer denso de aproximadamente 8,95 mil millones de parametros. Sobre ese tronco, el autor aplico un ajuste QLoRA (cuantizacion de 4 bits durante el entrenamiento con adaptadores de bajo rango) usando el dataset `l3_grounding_train_v119.jsonl`, cuyo contenido no se detalla en la informacion disponible. El checkpoint FT-6 se centro especificamente en la division de afirmaciones atomicas y multi-claim, porque el gold de FT-5 contenia casi siempre una sola afirmacion por fila.
+El modelo es un ajuste fino por QLoRA sobre Qwen/Qwen3.5-9B. La model card indica el checkpoint FT-6 y el conjunto de entrenamiento `l3_grounding_train_v119.jsonl`, con foco en dividir afirmaciones atómicas y multi-afirmación (el oro de FT-5 casi siempre tenía una sola afirmación por fila). No se especifican el número de tokens de entrenamiento, la composición del dataset ni si hubo RLHF o DPO; tampoco se detalla la arquitectura interna del modelo base más allá de su origen Qwen3.5.
 
-Una innovacion tecnica destacable es la inclusion de una cabeza MTP (multi-token prediction) real heredada de Qwen3.5, que permite decodificacion especulativa en `llama-server` mediante `--spec-type draft-mtp`. Los ficheros de la familia "default" se convirtieron con `--no-mtp` para eliminar el bloque MTP fantasma y maximizar la compatibilidad con versiones antiguas de llama.cpp, mientras que la familia MTP conserva la cabeza real y requiere una version reciente de llama.cpp.
-
-Qwen3.5 piensa por defecto (emite una traza de razonamiento antes de la respuesta). Para obtener JSON limpio y evitar truncamientos, la model card exige usar una plantilla de chat especifica (`qwen3.5-no-thinking.jinja`) que desactiva el modo thinking, junto con `max_tokens: 2048` y un post-procesado en la aplicacion (`stripQwenThinkingTraces`). No se han publicado detalles sobre el numero total de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO.
+Hay dos innovaciones técnicas destacables en el empaquetado. Por un lado, se publican dos familias de GGUF con el mismo tronco FT-6: la familia Default, convertida con `--no-mtp` para evitar un bloque MTP fantasma, y la familia MTP, que conserva la cabeza *draft* real de Qwen3.5 para decodificación especulativa en `llama-server` con `--spec-type draft-mtp`. Por otro, la model card documenta que Qwen3.5 razona por defecto (etiquetas think), por lo que Nassila aplica una plantilla `qwen3.5-no-thinking.jinja`, `max_tokens: 2048` y un `stripQwenThinkingTraces` en la aplicación; sin esa plantilla, el modelo emite primero una traza de razonamiento y el JSON suele truncarse.
 
 ## Capacidades
 
-- Grounding de afirmaciones sobre texto completo: extrae afirmaciones de un pasaje y las contrasta con extractos de fuentes.
-- Salida estructurada en JSON con campos `claims` (claim, verdict, sourceQuotes, rationale, hasNumericClaim) y `overallVerdict`.
-- Extraccion de citas textuales literales (verbatim quotes) de las fuentes proporcionadas.
-- Division de afirmaciones atomicas y multi-claim en una misma fila.
-- Razonamiento y generacion de texto general, heredados del modelo base Qwen3.5-9B.
-- Modo thinking nativo de Qwen3.5, aunque la model card recomienda desactivarlo para esta tarea mediante plantilla de chat.
-- Decodificacion especulativa mediante cabeza MTP en llama-server (variantes `-mtp-`).
-- Capacidades multilingues limitadas: entrenamiento y evaluacion solo en ingles en este checkpoint (el arabe no esta reclamado).
-- Soporte de tool calling / function calling: no disponible en la informacion proporcionada.
-- Soporte de agentes y multi-step reasoning: no disponible en la informacion proporcionada.
-- Capacidades de vision o audio: no disponible en la informacion proporcionada.
+- Generación de texto en inglés orientada a una tarea concreta: grounding de afirmaciones sobre texto completo con salida JSON estructurada (afirmaciones, veredictos, citas textuales).
+- División de afirmaciones atómicas y multi-afirmación dentro de un pasaje de manuscrito.
+- Extracción de citas textuales literales (*verbatim quotes*) de los extractos de fuente proporcionados.
+- Modo conversacional y plantilla de chat compatible con `llama-server` (`--jinja`).
+- Decodificación especulativa opcional mediante la familia de pesos MTP.
+- No se documentan capacidades de visión, audio, tool calling, uso de agentes ni razonamiento matemático general; la model card se limita a la tarea de grounding.
+- Multilingüe: no. El entrenamiento y la evaluación son solo en inglés y el árabe L3 no está reclamado.
 
 ## Casos de uso
 
-- Verificacion de citas academicas: el modelo recibe un parrafo de un manuscrito y los extractos de las fuentes citadas, y devuelve un JSON con cada afirmacion, su veredicto y las citas literales que la respaldan. Es adecuado porque su entrenamiento se centro precisamente en grounding de afirmaciones y porque el verificador determinista de Nassila se encarga de la decision final.
-- Revision editorial asistida: integrado en un flujo de revision de articulos, permite detectar afirmaciones sin respaldo en las fuentes antes de publicar, con trazabilidad mediante `sourceQuotes`.
-- Auditoria de trabajos de investigacion: para revisar tesis o informes tecnicos, el modelo descompone parrafos densos en afirmaciones atomicas y marca cuales carecen de soporte documental.
-- Pipeline local de verificacion sin conexion: al distribuirse en GGUF Q4_K_M (5,2 GB), puede ejecutarse en un portatil con GPU de 8 GB o incluso en CPU con 12 GB de RAM, lo que permite procesar documentos confidenciales sin enviarlos a la nube.
-- Extraccion estructurada de afirmaciones para bases de datos: el JSON de salida encaja directamente en un pipeline que almacene claims y veredictos en una base de datos para analisis posterior (por ejemplo, `hasNumericClaim` para filtrar afirmaciones numericas).
-- Servicio de inferencia con decodificacion especulativa: desplegando la variante `mtp-q4_k_m.gguf` en `llama-server` con `--spec-type draft-mtp`, se reduce la latencia de generacion para lotes grandes de verificaciones.
-- Prototipado de sistemas RAG con verificacion: el modelo puede actuar como capa de comprobacion de que las respuestas generadas por otro LLM estan respaldadas por los documentos recuperados.
+- Verificación de citas en edición académica: dado un manuscrito y los extractos de las fuentes citadas, el modelo devuelve JSON con cada afirmación, su veredicto y la cita literal que la respalda; el verificador determinista de Nassila decide si se acepta, lo que reduce el riesgo de que un falso positivo del modelo llegue a producción.
+- Control de calidad de manuscritos antes de revisión por pares: se ejecuta el modelo localmente con `llama-server` sobre pasajes completos y se revisan las afirmaciones marcadas como no respaldadas para pedir correcciones al autor.
+- Auditoría de trabajos ya publicados: se procesan secciones de artículos junto con sus referencias para detectar afirmaciones sin respaldo textual en la fuente citada.
+- Integración en pipelines editoriales: el formato GGUF y la API compatible con `llama-server` permiten desplegar el modelo en un servidor local y encadenarlo con el verificador determinista de Nassila en un flujo automatizado de revisión.
+- Prototipado de asistentes de investigación: con 8.192 tokens de contexto en el ejemplo de despliegue, se pueden pasar pasajes y extractos de longitud moderada en una sola petición para obtener un borrador de veredictos que luego se revisa manualmente.
+- Evaluación comparativa de modelos de grounding: al estar publicado con el mismo tronco en varias cuantizaciones (Q2_K a Q8_0) y en variante MTP, sirve para medir el efecto de la cuantización y de la decodificación especulativa en la calidad del JSON y en la latencia.
+- Despliegue en equipos modestos: la cuantización Q4_K_M (5,2 GB) cabe en 8 GB de VRAM o 12 GB de RAM, lo que permite ejecutar la tarea de grounding en estaciones de trabajo sin GPU de datacenter.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
-
-La model card menciona que el checkpoint FT-6 se evaluo en ingles, pero no incluye cifras de MMLU, HumanEval, GSM8K ni de metricas especificas de grounding (precision, recall o exactitud de veredictos).
+No se han publicado resultados de benchmarks en la información disponible. La model card solo aporta dos cifras comparativas con el sucesor `nassila-sanad-7b`: este 9B queda por detrás en todas las suites en inglés y obtiene un 21,8 % en grounding árabe a ciegas frente al 90,7 % del 7B. No se detallan las suites, el protocolo de evaluación ni los resultados numéricos del 9B en inglés.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (familia default, sin MTP):
-  - Q2_K (3,6 GB): cabe en GPU de 4 GB de VRAM o 8 GB de RAM.
-  - Q3_K_M (4,3 GB): cabe en GPU de 6 GB de VRAM o 8 GB de RAM.
-  - Q4_K_M (5,2 GB): recomendado; cabe en GPU de 8 GB de VRAM o 12 GB de RAM.
-  - Q5_K_M (6,0 GB): GPU de 8 GB de VRAM o 16 GB de RAM.
-  - Q6_K (6,9 GB): GPU de 10 GB o mas de VRAM.
-  - Q8_0 (8,9 GB): GPU de 12 GB o mas de VRAM.
-- VRAM estimada para la familia MTP (ligeramente mayor): Q2_K 3,9 GB, Q3_K_M 4,7 GB, Q4_K_M 5,8 GB, Q5_K_M 6,6 GB, Q6_K 7,6 GB, Q8_0 9,8 GB.
-- GPU recomendadas: no se especifican modelos concretos en la informacion disponible; por los tamanos, encaja en RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070, RTX 4080, RTX 4090, A10, L4, A100 y H100, aunque el caso de uso apunta a GPU de consumo.
-- Cabe en GPU de consumo: si, desde GPUs de 8 GB (Q4_K_M) hasta 12 GB (Q8_0).
-- Opciones de despliegue: `llama.cpp` (binario `llama-server`) con `--jinja` y la plantilla `qwen3.5-no-thinking.jinja`; integracion con la aplicacion Nassila (2.0.x–2.1.x para este checkpoint); no se mencionan vLLM, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput estimados: no disponible. La model card indica que las variantes MTP permiten decodificacion especulativa con `--spec-type draft-mtp`, pero no aporta cifras de tokens por segundo.
-- Contexto de ejecucion recomendado en los ejemplos: `--ctx-size 8192 --n-gpu-layers 99`.
+- VRAM/RAM estimada según la model card (familia Default): Q2_K 3,6 GB (4 GB VRAM / 8 GB RAM); Q3_K_M 4,3 GB (6 GB VRAM / 8 GB RAM); Q4_K_M 5,2 GB (8 GB VRAM / 12 GB RAM); Q5_K_M 6,0 GB (8 GB VRAM / 16 GB RAM); Q6_K 6,9 GB (10 GB+ VRAM); Q8_0 8,9 GB (12 GB+ VRAM).
+- Familia MTP (algo más grande): Q2_K 3,9 GB; Q3_K_M 4,7 GB; Q4_K_M 5,8 GB; Q5_K_M 6,6 GB; Q6_K 7,6 GB; Q8_0 9,8 GB.
+- Cabe en GPU de consumo: sí, desde 4 GB de VRAM con Q2_K y de forma cómoda con Q4_K_M en 8 GB (por ejemplo, tarjetas de la gama RTX 3060 Ti/4060 en adelante). No se especifican GPU de datacenter recomendadas (A100, H100) porque el modelo está pensado para llama.cpp local.
+- Opciones de despliegue: llama.cpp (`llama-server` con `--jinja` y la plantilla `qwen3.5-no-thinking.jinja`), integración directa en la aplicación Nassila 2.0.x–2.1.x (en 2.2.0+ el valor por defecto pasa a `nassila-sanad-7b`). No se mencionan vLLM, Ollama ni TGI.
+- Latencia y throughput: no disponible. La model card solo indica que la variante MTP sirve para decodificación especulativa con `--spec-type draft-mtp` en un `llama.cpp` reciente, sin cifras.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Enfoque | Licencia | Estado |
+| Modelo | Parámetros | Contexto | Rendimiento | Licencia | Estado |
 |---|---|---|---|---|---|
-| Nassila Sanad 9B (FT-6) | ~8,95B | 8192 | Grounding de afirmaciones, solo ingles | Apache 2.0 | Superseded / legacy |
-| Nassila Sanad 7B (FT-7L / v131) | no disponible | no disponible | Grounding bilingue ingles + arabe | Apache 2.0 | Recomendado por el autor |
-| Nassila Sanad 4B | no disponible | no disponible | Grounding (era abstracta, legacy) | Apache 2.0 | Retirado |
-| Nassila Sanad 12B | no disponible | no disponible | Grounding (era abstracta, legacy) | Apache 2.0 | Retirado |
-| Nassila Sanad E4B | no disponible | no disponible | Grounding (era abstracta, legacy) | Apache 2.0 | Retirado |
-| Qwen/Qwen3.5-9B (base) | ~8,95B | no disponible | Modelo generalista | no disponible | Base del ajuste |
+| Nassila Sanad 9B (este) | 8.953.803.264 | no disponible (ejemplo con 8192) | Inferior al 7B en todas las suites en inglés; 21,8 % en grounding árabe a ciegas | Apache 2.0 | Retirado, solo inglés |
+| Nassila Sanad 7B (FT-7L / v131) | no disponible | no disponible | Supera al 9B en todas las suites en inglés; 90,7 % en grounding árabe a ciegas | Apache 2.0 | Activo, inglés y árabe |
+| Nassila Sanad 4B | no disponible | no disponible | no disponible | Apache 2.0 | Retirado (era abstracta) |
+| Nassila Sanad 12B | no disponible | no disponible | no disponible | Apache 2.0 | Retirado (era abstracta) |
+| Nassila Sanad E4B | no disponible | no disponible | no disponible | Apache 2.0 | Retirado (era abstracta) |
 
-La model card recomienda explicitamente usar `nassila-sanad-7b` (Q6_K por defecto) para trabajo nuevo, ya que el 9B FT-6 es solo ingles y esta marcado como superseded. Los modelos 4B, 12B y E4B pertenecen a una "era abstracta" retirada y solo se conservan por compatibilidad.
+No se dispone de datos de modelos comparables de otros autores para la tarea de grounding de texto completo.
 
 ## Limitaciones y advertencias
 
-- Checkpoint legacy y superseded: el autor recomienda no usarlo para trabajo nuevo y migrar a `nassila-sanad-7b`.
-- Solo ingles: el entrenamiento y la evaluacion se hicieron unicamente en ingles; el arabe no esta reclamado en este checkpoint pese al tag `ar` en el Hub.
-- Dependencia de plantilla de chat: sin `qwen3.5-no-thinking.jinja`, el modelo emite una traza de razonamiento (etiquetas think) y el JSON suele truncarse.
-- El veredicto final no lo da el modelo: la model card insiste en que la decision de aceptar ("ship verdict") corresponde al verificador determinista de Nassila, no al modelo; no debe confiarse en la salida del modelo como decision final.
-- Riesgo de alucinacion: como cualquier LLM, puede generar citas o justificaciones que no aparezcan literalmente en las fuentes; el campo `sourceQuotes` debe validarse contra los extractos originales.
-- Sesgos conocidos: no disponible en la informacion proporcionada.
-- Restricciones de licencia: Apache 2.0 permite uso comercial, pero el modelo base Qwen3.5-9B tiene su propia licencia, que no se detalla en la informacion disponible y conviene verificar antes de uso comercial.
-- Contexto limitado a 8192 tokens en los ejemplos: pasajes y fuentes muy largos pueden requerir troceado.
-- Repo de 189,1 GB: incluye todas las cuantizaciones y variantes; descargar solo el fichero GGUF necesario.
-- No hay resultados de benchmarks publicados, por lo que el rendimiento real en grounding debe validarse en el dominio concreto de uso.
-- Requiere una version reciente de llama.cpp para las variantes MTP; las variantes default son compatibles con versiones antiguas.
+- Modelo retirado y sin mantenimiento: la propia model card lo marca como RETIRED y recomienda usar `nassila-sanad-7b` para trabajo nuevo.
+- Solo inglés: el entrenamiento y la evaluación son únicamente en inglés; el árabe L3 no está reclamado, pese a que los metadatos del Hub listan `ar`.
+- Riesgo de alucinación en las citas: aunque el modelo devuelve citas textuales, la decisión final de aceptación corresponde al verificador determinista de Nassila, no al modelo; no debe usarse su veredicto como autoridad.
+- El modelo razona por defecto (etiquetas think): sin la plantilla `qwen3.5-no-thinking.jinja` o sin gestionar la traza, el JSON puede truncarse.
+- Las cuantizaciones bajas (Q2_K, Q3_K_M) pueden degradar la calidad del JSON estructurado; la model card no publica evaluaciones por cuantización.
+- La variante MTP requiere un `llama.cpp` reciente y la familia Default se convirtió con `--no-mtp` para evitar un bloque MTP fantasma; mezclar ambas familias sin revisar la versión puede dar problemas.
+- Licencia Apache 2.0: permite uso comercial, pero al derivar de Qwen/Qwen3.5-9B conviene revisar también las condiciones del modelo base.
+- No se documentan sesgos conocidos ni limitaciones específicas de contexto más allá de las indicadas.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/QinEmPeRoR93/nassila-sanad-9b
 - Modelo base: https://huggingface.co/Qwen/Qwen3.5-9B
-- Modelo recomendado (bilingue): https://huggingface.co/QinEmPeRoR93/nassila-sanad-7b
-- Modelos legacy retirados: https://huggingface.co/QinEmPeRoR93/nassila-sanad-4b, https://huggingface.co/QinEmPeRoR93/nassila-sanad-12b, https://huggingface.co/QinEmPeRoR93/nassila-sanad-e4b
-- Repositorio de la aplicacion Nassila: https://github.com/jamalesam93/Nassila
-- Guia de configuracion de Nassila Sanad: https://nassila-web.vercel.app/
+- Sucesor recomendado (bilingüe): https://huggingface.co/QinEmPeRoR93/nassila-sanad-7b
+- Hermanos retirados: https://huggingface.co/QinEmPeRoR93/nassila-sanad-4b · https://huggingface.co/QinEmPeRoR93/nassila-sanad-12b · https://huggingface.co/QinEmPeRoR93/nassila-sanad-e4b
+- Aplicación Nassila (repositorio): https://github.com/gsakkaf93/Nassila
+- Guía de configuración de Nassila Sanad: https://nassila-web.vercel.app/

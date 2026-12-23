@@ -1,0 +1,53 @@
+{
+  "schema": 2,
+  "id": "Thox-ai/thox-nova-12b-unleashed-facts-dpo-lora",
+  "slug": "thox-ai-thox-nova-12b-unleashed-facts-dpo-lora",
+  "author": "Thox-ai",
+  "url": "https://huggingface.co/Thox-ai/thox-nova-12b-unleashed-facts-dpo-lora",
+  "created_at": "2026-07-25T13:40:21.000Z",
+  "updated_at": "2026-12-23T13:01:41.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "text-generation",
+  "library": "peft",
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "thox",
+    "lora",
+    "adapter",
+    "not-for-release",
+    "text-generation",
+    "conversational",
+    "en",
+    "base_model:MarinaraSpaghetti/NemoMix-Unleashed-12B",
+    "base_model:adapter:MarinaraSpaghetti/NemoMix-Unleashed-12B",
+    "license:apache-2.0",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 3,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 473372020,
+  "storage_human": "473 MB",
+  "context_length": null,
+  "base_model": "MarinaraSpaghetti/NemoMix-Unleashed-12B",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": true,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

@@ -77,16 +77,5 @@
       "value": 5.6667
     }
   ],
-  "sources": [
-    {
-      "title": "Channel 4 | Stream & Watch Live TV",
-      "url": "https://www.channel4.com/",
-      "snippet": "Watch your favourite shows online, from Channel 4, E4 and Walter Presents"
-    },
-    {
-      "title": "Channel 4 Annual Report 2025",
-      "url": "https://annualreport.channel4.com/",
-      "snippet": "Channel 4's 2025 Annual Report demonstrates how our unique public service model continues to innovate, disrupt, and deliver. …"
-    }
-  ]
+  "sources": []
 }

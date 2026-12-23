@@ -2,108 +2,109 @@
 
 ## Resumen
 
-EcoGPT Humanizer v195b (FP8_BLOCK) es un ajuste fino de tipo *humanizer* de un solo paso sobre `mistralai/Mistral-Large-Instruct-2411`, desarrollado por Karsten Palmer (@karsten-ml) para la plataforma EcoGPT. Su proposito es reescribir borradores de texto para que suenen a escritura humana natural, preservando hechos, estructura, nombres propios, cifras y citas literales, sin anadir informacion nueva. Es un modelo denso de 122.610.069.504 parametros (122,6B totales y activos), con pesos cuantizados en FP8 por bloques de 128x128 (`115,0 GiB`, con `lm_head` en BF16).
+EcoHuman-1 (FP8_BLOCK) es un ajuste fino de tipo "humanizer" de un solo paso derivado de `mistralai/Mistral-Large-Instruct-2411`, desarrollado por Karsten Palmer para EcoGPT. Su objetivo es reescribir borradores de texto para que suenen a escritura humana natural, manteniendo voz, registro, estructura de parrafos, hechos, nombres propios, cifras, citas y encabezados sin alterarlos. Es un modelo denso de 122.610.069.504 parametros (122,6B) empaquetado en cuantizacion FP8 por bloques de 128x128, con `lm_head` en BF16.
 
-La relevancia actual del modelo radica en su enfoque especializado: no es un asistente generalista, sino una herramienta de reescritura con instrucciones y parametros de decodificacion certificados (`temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09`). El autor publica metricas propias de deteccion (GPTZero 5.0b, DualDet-v3 y RegMech) que comparan el checkpoint FP8 con el maestro BF16 y una variante NVFP4 hibrida.
+La relevancia actual del modelo reside en su especializacion: no es un asistente generalista, sino una herramienta de reescritura orientada a reducir detectabilidad por sistemas como GPTZero, con parametros de decodificacion y prompt certificados por el autor. El repositorio ocupa 123,4 GB y la inferencia requiere hardware de datacenter (1x B200/B300 o 2x H100/H200 de 80 GB), por lo que su uso practico se limita a despliegues con GPU de gama alta.
 
-Su uso esta restringido por la Mistral AI Research License (MRL-0.1), que limita la explotacion a fines no comerciales o de investigacion. El modelo esta etiquetado unicamente para ingles (`en`), aunque el prompt certificado menciona mantener el idioma original del borrador.
+La licencia es la Mistral AI Research License (MRL-0.1), de uso exclusivamente no comercial y de investigacion; cualquier uso comercial requiere una licencia separada de Mistral AI.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer denso (derivado de Mistral-Large-Instruct-2411); cuantizacion FP8 por bloques de 128x128 (`FP8_BLOCK`), `lm_head` en BF16 |
+| Arquitectura | Transformer denso (derivado de Mistral-Large-Instruct-2411) |
 | Parametros totales | 122.610.069.504 (122,6B) |
-| Parametros activos | No aplica (modelo denso: 122,6B totales / 122,6B activos) |
-| Longitud de contexto | No disponible en la informacion proporcionada (el ejemplo de despliegue usa `--max-model-len 4096`) |
-| Tipos de cuantizacion | FP8 (`FP8_BLOCK`, este repo); la familia incluye BF16, INT8, NVFP4 hibrido, NVFP4 puro, W4A16, AWQ, GGUF y MLX 8/6/4/3-bit |
-| Idiomas soportados | Ingles (`en` en metadatos); el prompt certificado pide conservar el idioma del borrador |
-| Licencia | Mistral AI Research License (MRL-0.1), uso no comercial / investigacion; uso comercial requiere licencia aparte de Mistral AI |
-| Formato de pesos | safetensors (formato `compressed-tensors` para FP8); tamano del repo 123,4 GB |
+| Parametros activos | No aplica (modelo denso) |
+| Longitud de contexto | 4096 tokens en la configuracion de despliegue certificada (`--max-model-len 4096`) |
+| Tipos de cuantizacion | FP8 por bloques 128x128 (`FP8_BLOCK`), `lm_head` en BF16; la familia incluye BF16, INT8, NVFP4 Hybrid, NVFP4 Pure, W4A16, AWQ, GGUF y MLX 8/6/4/3-bit |
+| Idiomas soportados | Ingles (`en`) |
+| Licencia | MRL-0.1 (Mistral AI Research License), no comercial / solo investigacion |
+| Formato de pesos | safetensors (compressed-tensors, FP8) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `mistralai/Mistral-Large-Instruct-2411`, un transformer denso de 122,6B parametros, y se ajusta como *humanizer* de un solo paso: recibe un borrador y devuelve una reescritura que imita voz humana, manteniendo la estructura de parrafos, los elementos numerados o con vinetas, y todos los hechos, nombres, numeros, fechas, citas, URL, marcadores y encabezados de forma literal. El checkpoint publicado aplica cuantizacion FP8 por bloques de 128x128, con la capa `lm_head` mantenida en BF16, lo que reduce el peso a 115,0 GiB frente a los 228,4 GiB del maestro BF16.
+El modelo es un transformer denso de 122,6B parametros obtenido mediante ajuste fino de `mistralai/Mistral-Large-Instruct-2411`. La cuantizacion aplicada es FP8 por bloques de 128x128, con la cabeza de salida (`lm_head`) mantenida en BF16, lo que reduce el peso a 115,0 GiB frente a los 228,4 GiB de la version maestra en BF16. No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste fino.
 
-No se dispone de informacion sobre el volumen de tokens de entrenamiento, la composicion del dataset ni si se emplearon tecnicas de RLHF o DPO en el ajuste fino. El autor certifica un conjunto de parametros de decodificacion y un prompt con delimitadores `[INST]` de Mistral, junto con tokens de parada `["[INST]", "</s>"]`. La familia incluye variantes destiladas de menor tamano (Mini 27B, Mini 14B y Mini 9B) derivadas de este modelo.
+El modelo esta especializado en una tarea concreta de reescritura ("one-shot writing humanizer") y el autor publica un prompt certificado con delimitadores `[INST]` de Mistral y unos parametros de muestreo especificos: `temperature=1.02`, `top_p=0.96`, `min_p=0.020`, `presence_penalty=0.09` y tokens de parada `["[INST]", "</s>"]`. El prompt exige preservar literalmente hechos, nombres propios, numeros, fechas, citas directas, URL, marcadores de posicion, encabezados de seccion y verbos de matiz, sin omitir puntos ni inventar detalles. La familia incluye variantes destiladas para consumo (Mini 27B, 14B y 9B).
 
 ## Capacidades
 
-- Reescritura de texto en un solo paso para que suene a escritura humana natural, conservando voz, registro y punto de vista.
-- Preservacion estricta de hechos, nombres propios, cifras, fechas, citas literales, URL, marcadores y encabezados de seccion.
-- Mantenimiento de la estructura de parrafos y de listas numeradas o con vinetas.
-- Generacion de texto en ingles (idioma declarado en metadatos).
-- Instrucciones certificadas de prompt y decodificacion para resultados reproducibles.
-- No se documentan en la informacion disponible capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- Reescritura de texto en un solo paso para que suene a escritura humana natural, manteniendo voz, registro y punto de vista.
+- Preservacion de estructura: parrafos, listas numeradas o con vinetas, encabezados de seccion y memorandos.
+- Preservacion literal de hechos, nombres propios, numeros, fechas, citas directas, URL, marcadores de posicion y verbos de matiz.
+- Generacion de texto en ingles (unico idioma declarado).
+- No se documentan capacidades de tool calling, function calling, agentes, razonamiento multi-paso, vision, audio ni modo de pensamiento.
+- El modelo esta orientado a una unica tarea de reescritura; no se presenta como asistente conversacional generalista.
 
 ## Casos de uso
 
-- Reescritura de articulos y borradores editoriales: el modelo transforma un texto generado o demasiado rigido en una version con voz humana, manteniendo parrafos y hechos intactos, gracias al prompt certificado de reescritura.
-- Adaptacion de documentacion tecnica: permite reformular manuales o notas preservando numeros, versiones, URL y encabezados de seccion de forma literal, lo que reduce el riesgo de introducir errores en contenido sensible.
-- Preparacion de textos academicos o de investigacion: util para pulir la redaccion de borradores manteniendo citas directas y referencias sin alterarlas, en un contexto de uso no comercial compatible con la licencia MRL.
-- Comunicacion corporativa y memorandos: reescribe borradores internos conservando placeholders, salvaguardas y avisos obligatorios, con estructura de listas intacta.
-- Evaluacion de detectores de texto IA: el autor publica metricas frente a GPTZero 5.0b y DualDet-v3, por lo que el modelo sirve como referencia en estudios sobre deteccion y evasion de detectores.
-- Investigacion sobre estilo de escritura: permite experimentar con control de voz y registro en un modelo de 122,6B, comparando variantes FP8, BF16 y NVFP4 del mismo ajuste.
-- Despliegue en infraestructura de un solo nodo: con 115,0 GiB en FP8 cabe en una B200/B300 o en dos H100/H200 de 80 GB, lo que facilita servir la reescritura en produccion interna.
+- Humanizacion de borradores editoriales: el modelo reescribe articulos o notas de prensa en un solo paso, conservando citas textuales, cifras y nombres propios, lo que reduce el trabajo manual de revision frente a reescrituras iterativas.
+- Redaccion de correos y comunicaciones corporativas: a partir de un borrador generado o traducido, produce una version con tono natural manteniendo la estructura de listas y encabezados exigida en comunicados internos.
+- Preparacion de documentacion tecnica: reescribe manuales y guias manteniendo verbatim URL, marcadores de posicion y encabezados de seccion, algo critico para que la documentacion siga siendo valida tras la reescritura.
+- Contenido academico o de investigacion (uso no comercial): permite pulir la redaccion de borradores manteniendo citas directas y referencias sin alterar su contenido, dentro de los limites de la licencia MRL.
+- Evaluacion de detectores de texto generado: el modelo sirve como referencia en experimentos sobre detectabilidad (GPTZero, Pangram y metricas conjuntas) gracias a los benchmarks publicados por el autor.
+- Generacion de variantes de voz para un mismo texto: con los parametros de muestreo certificados se pueden producir varias reescrituras de un mismo borrador para elegir la que mejor encaje con la voz de marca.
+- Despliegue en pipelines de reescritura por lotes: con vLLM (`--enable-prefix-caching`, `--generation-config vllm`) y tensor-parallel-size 1 en una B200/B300, o 2 en H100/H200, se puede procesar un flujo continuo de borradores.
 
 ## Benchmarks y rendimiento
 
-El autor publica metricas propias de deteccion en modo de una sola pasada (`K=1`), no benchmarks academicos estandar:
+Datos publicados por el autor en la model card (evaluacion de un solo paso, `K=1`):
 
-| Checkpoint | Tamano | Live GPTZero 5.0b (All-112) | DualDet-v3 All-112 (GZ / PG / Joint) | RegMech |
+| Checkpoint | Tamano | Live GPTZero 5.0b (All-112) | EcoSlop-9B All-112 (GZ / PG / Joint) | RegMech |
 |---|---:|---:|---:|---:|
-| `ecogpt/humanizer-v195b` (BF16 maestro) | 228,4 GiB | 89/112 (79,5%) | 91 / 104 / 91 | 92,9% |
-| `ecogpt/humanizer-v195b-FP8` (`FP8_BLOCK`) | 115,0 GiB | 89/112 (79,5%) | 88 / 105 / 88 | 93,8% |
-| `ecogpt/humanizer-v195b-nvfp4` (NVFP4+FP8 hibrido) | 79,64 GiB | 90/112 (80,4%) | 93 / 104 / 92 | 91,1% |
+| `ecogpt/humanizer-v195b` (BF16 master) | 228,4 GiB | 89/112 (79,5%) | 91 / 104 / 91 | 92,9% |
+| `ecogpt/humanizer-v195b-FP8` (FP8_BLOCK) | 115,0 GiB | 89/112 (79,5%) | 88 / 105 / 88 | 93,8% |
+| `ecogpt/humanizer-v195b-nvfp4` (Hybrid NVFP4+FP8) | 79,64 GiB | 90/112 (80,4%) | 93 / 104 / 92 | 91,1% |
 
-En el conjunto `student_docs_30`, el BF16 certifica 93,3% Live GZ5, 90,0% Live PG41, 86,7% Live Joint y 100% Mech. No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+En el conjunto `student_docs_30`, la version BF16 certifica 93,3% en Live GZ5, 90,0% en Live PG41, 86,7% en Live Joint y 100% en Mech. No se han publicado resultados de benchmarks clasicos (MMLU, HumanEval, GSM8K) en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: 115,0 GiB de pesos en FP8 (`lm_head` en BF16); el repo ocupa 123,4 GB.
-- GPU recomendadas: 1x B200/B300 (180-275 GB) o 2x H100/H200 de 80 GB, segun indica el autor.
-- No cabe en GPU de consumo individual: un modelo denso de 122,6B en FP8 exige mas de 115 GiB, por encima de cualquier GPU consumer.
-- Opciones de despliegue: el ejemplo oficial usa `vllm serve` con `--tensor-parallel-size 1 --max-model-len 4096 --enable-prefix-caching --generation-config vllm`. La familia publica variantes GGUF y MLX, aunque este repo concreto es FP8 safetensors.
+- VRAM estimada para inferencia: 115,0 GiB de pesos en FP8_BLOCK, mas overhead de KV cache y activaciones; el autor indica ejecucion en 1x B200/B300 (180-275 GB) o 2x H100/H200 de 80 GB.
+- GPU recomendadas: NVIDIA B200/B300 en configuracion unica, o dos H100/H200 de 80 GB con tensor parallelism.
+- No cabe en GPU de consumo (RTX 4090, 5090, etc.) en la variante FP8; para consumo existen variantes destiladas Mini 27B/14B/9B y cuantizaciones GGUF, AWQ y MLX de la familia.
+- Opciones de despliegue: vLLM (comando certificado con `--tensor-parallel-size 1`, `--max-model-len 4096`, `--enable-prefix-caching`, `--generation-config vllm`); el formato compressed-tensors FP8 es compatible con vLLM. La familia ofrece GGUF y MLX para otros entornos.
 - Latencia y throughput: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| EcoGPT Humanizer v195b FP8 | 122,6B denso | No disponible (ejemplo a 4096) | 89/112 GPTZero 5.0b; RegMech 93,8% (metricas propias) | MRL-0.1 (no comercial) | Hugging Face |
-| EcoGPT Humanizer v195b BF16 (maestro) | 122,6B denso | No disponible | 89/112 GPTZero 5.0b; RegMech 92,9% | MRL-0.1 (no comercial) | Hugging Face |
-| EcoGPT Humanizer v195b NVFP4 hibrido | 122,6B denso | No disponible | 90/112 GPTZero 5.0b; RegMech 91,1% | MRL-0.1 (no comercial) | Hugging Face |
-| Mistral-Large-Instruct-2411 (base) | ~123B denso | No disponible en la informacion | No disponible en la informacion | Mistral AI Research License | Hugging Face |
+| EcoHuman-1 FP8 (este modelo) | 122,6B denso | 4096 tokens (config. certificada) | Humanizacion de texto en un paso | MRL-0.1 (no comercial) | Hugging Face, familia completa de cuantizaciones |
+| `mistralai/Mistral-Large-Instruct-2411` (modelo base) | 122,6B denso | No disponible en la informacion | Asistente generalista | Mistral Research / comercial segun acuerdo | Hugging Face |
+| EcoHuman-1 BF16 (maestro) | 122,6B denso | 4096 tokens (config. certificada) | Humanizacion de texto en un paso | MRL-0.1 (no comercial) | Hugging Face, 228,4 GiB |
+| EcoHuman-1 NVFP4 Hybrid | 122,6B denso | 4096 tokens (config. certificada) | Humanizacion de texto en un paso | MRL-0.1 (no comercial) | Hugging Face, 79,64 GiB |
 
-No se dispone de datos de otros modelos especializados en humanizacion de texto en la informacion proporcionada para una comparativa mas amplia.
+No se dispone de datos de benchmarks comparativos frente a modelos de otras familias en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Licencia MRL-0.1: uso no comercial o de investigacion unicamente; cualquier uso comercial requiere licencia separada de Mistral AI.
-- Obligacion de atribucion (MRL §2.3): cualquier uso, derivado, benchmark o publicacion permitidos deben acreditar a EcoGPT con enlaces a ecogpt.com y al repo.
-- Idioma: los metadatos declaran solo ingles; el rendimiento en castellano u otros idiomas no esta verificado.
-- Riesgo de alucinacion o de alteracion de hechos: aunque el prompt exige preservar hechos, cifras y citas de forma literal, no hay garantia formal y conviene revisar el resultado en contenido sensible.
-- Las metricas de deteccion son propias del autor y no han sido replicadas de forma independiente; los detectores cambian con el tiempo.
-- Contexto: la longitud de contexto no esta documentada en la informacion disponible y el ejemplo oficial limita a 4096 tokens.
-- Repo con 0 descargas y 0 likes en el momento de la consulta: ecosistema limitado y poca validacion externa.
-- Requiere hardware de centro de datos (B200/B300 o 2x H100/H200); no es desplegable en GPU consumer en su variante FP8.
+- Licencia MRL-0.1: uso exclusivamente no comercial y de investigacion; cualquier uso comercial requiere licencia separada de Mistral AI.
+- Obligacion de atribucion (MRL §2.3): cualquier uso permitido, derivado, benchmark o publicacion debe acreditar a EcoGPT con enlaces a ecogpt.com y al repositorio del modelo.
+- Solo soporta ingles; no hay soporte multilingue declarado.
+- Ventana de contexto limitada a 4096 tokens en la configuracion certificada, insuficiente para documentos largos sin troceado.
+- Riesgo de alucinacion: aunque el prompt certificado exige preservar hechos verbatim, no hay garantia mecanica de que el modelo no introduzca detalles nuevos en reescrituras largas.
+- El modelo esta especializado en reescritura; no debe emplearse como asistente general, para tool calling ni para tareas de razonamiento o codigo.
+- Los benchmarks publicados (GPTZero, EcoSlop-9B, RegMech) son metricas propias del autor y de terceros sobre detectabilidad; no son comparables con benchmarks academicos estandar y no hay evaluacion independiente disponible.
+- El uso del modelo para evadir detectores de contenido generado puede entrar en conflicto con politicas editoriales, academicas o de plataforma; el desarrollador debe evaluar el contexto de uso.
+- Requiere hardware de datacenter (B200/B300 o 2x H100/H200); el despliegue en entornos con GPU de consumo exige recurrir a las variantes destiladas o cuantizadas de la familia.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/ecogpt/humanizer-v195b-FP8
+- Repositorio Hugging Face: https://huggingface.co/ecogpt/humanizer-v195b-FP8
 - Modelo base: https://huggingface.co/mistralai/Mistral-Large-Instruct-2411
-- Maestro BF16: https://huggingface.co/ecogpt/humanizer-v195b
-- Variante INT8: https://huggingface.co/ecogpt/humanizer-v195b-INT8
-- Variante NVFP4 hibrida: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
-- Variante NVFP4 pura: https://huggingface.co/ecogpt/humanizer-v195b-NVFP4-Pure
-- Variante W4A16: https://huggingface.co/ecogpt/humanizer-v195b-W4A16
-- Variante AWQ: https://huggingface.co/ecogpt/humanizer-v195b-AWQ
-- Variante GGUF: https://huggingface.co/ecogpt/humanizer-v195b-GGUF
-- Mini 27B: https://huggingface.co/ecogpt/humanizer-mini-27b
-- Mini 14B: https://huggingface.co/ecogpt/humanizer-mini-14b
-- Mini 9B: https://huggingface.co/ecogpt/humanizer-mini-9b
-- Autor: https://huggingface.co/karsten-ml
+- Version BF16 maestra: https://huggingface.co/ecogpt/humanizer-v195b
+- Version INT8: https://huggingface.co/ecogpt/humanizer-v195b-INT8
+- Version NVFP4 Hybrid: https://huggingface.co/ecogpt/humanizer-v195b-nvfp4
+- Version NVFP4 Pure: https://huggingface.co/ecogpt/humanizer-v195b-NVFP4-Pure
+- Version W4A16: https://huggingface.co/ecogpt/humanizer-v195b-W4A16
+- Version AWQ: https://huggingface.co/ecogpt/humanizer-v195b-AWQ
+- Version GGUF: https://huggingface.co/ecogpt/humanizer-v195b-GGUF
+- Versiones MLX (8, 6, 4 y 3 bits): https://huggingface.co/ecogpt/humanizer-v195b-MLX-8bit, https://huggingface.co/ecogpt/humanizer-v195b-MLX-6bit, https://huggingface.co/ecogpt/humanizer-v195b-MLX-4bit, https://huggingface.co/ecogpt/humanizer-v195b-MLX-3bit
+- Modelos destilados Mini: https://huggingface.co/ecogpt/humanizer-mini-27b, https://huggingface.co/ecogpt/humanizer-mini-14b, https://huggingface.co/ecogpt/humanizer-mini-9b
+- Autor en Hugging Face: https://huggingface.co/karsten-ml
 - EcoGPT: https://ecogpt.com/
 - Sobre EcoGPT: https://ecogpt.com/about
-- Estudio EcoGPT: https://ecogpt.com/study
+- ecogpt.co: https://www.ecogpt.co/
+- Sobre ecogpt.co: https://www.ecogpt.co/about
 - Contacto comercial de Mistral AI: https://mistral.ai/contact/

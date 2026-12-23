@@ -2,106 +2,110 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-Preview-GGUF es una colección de cuantizaciones en formato GGUF del modelo Mistral 5 Nano (NemoChonk-Nano-95B-A7B-Preview), publicado por AtomicChat. Se trata de un modelo de arquitectura Mixture of Experts (MoE) con 95.192.439.439 parámetros totales y aproximadamente 7.000 millones de parámetros activos por token (según la denominación A7B), diseñado para tareas de imagen-texto a texto (image-text-to-text) y conversación.
+NemoChonk-Nano-95B-A7B-Preview-GGUF es una distribucion cuantizada en formato GGUF del modelo multimodal mistralai/NemoChonk-Nano-95B-A7B-Preview, publicada por AtomicChat. El modelo base es un Mixture of Experts (MoE) de Mistral con 95.192.439.439 parametros totales y una arquitectura que combina capas MoE con proyecciones SSM (alpha y beta), segun se deduce de las referencias a tensores "layer-expert" y a proyecciones SSM en la model card. El sufijo A7B indica aproximadamente 7.000 millones de parametros activos por token.
 
-El modelo resuelve el problema de desplegar un modelo MoE de gran tamaño en hardware con memoria limitada: AtomicChat ofrece variantes que van desde 23,91 GB (IQ1_S) hasta 59,05 GB (Q4_K_M), permitiendo ejecutar el modelo en GPUs de gama alta de consumo o en servidores con una sola GPU profesional. La cuantización se realizó con una matriz de importancia (imatrix) calibrada sobre el checkpoint original, lo que mejora la precisión de los formatos de baja precisión.
+El problema que resuelve esta publicacion es el acceso practico al modelo en hardware de consumo: el checkpoint original en BF16 ocupa cientos de gigabytes, mientras que esta distribucion ofrece variantes desde IQ1_S (23,91 GB) hasta Q4_K_M (59,05 GB), ademas de un proyector de vision BF16 separado de 3,38 GB para entrada de imagenes. Es relevante porque permite ejecutar un MoE de 95B en una unica GPU profesional (por ejemplo, una A10) o en configuraciones multi-GPU de consumo, mediante llama.cpp y runtimes compatibles.
 
-La relevancia actual radica en que combina una arquitectura MoE eficiente (7B activos sobre 95B totales) con capacidades multimodales (visión mediante un proyector BF16 separado de 3,38 GB) y una licencia de peso abierto del ecosistema Mistral 5, lo que facilita su integración en pipelines locales de inferencia con llama.cpp y Ollama.
+La publicacion se creo el 17 de diciembre de 2026 y se actualizo el 21 de diciembre de 2026, con 461.145 descargas y 98 likes en el Hub. El tamaño del repositorio es de 281,6 GB, ya que incluye todas las variantes de cuantizacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Mixture of Experts (MoE), transformer con componentes SSM e indexer (según referencias a "SSM alpha and beta projections" e "indexer" en la model card) |
-| Parametros totales | 95.192.439.439 (95,19 B) |
-| Parametros activos | ~7 B (denominación A7B) |
-| Longitud de contexto | no disponible |
+| Arquitectura | Mixture of Experts (MoE) con proyecciones SSM; modelo base Mistral |
+| Parametros totales | 95.192.439.439 (95B) |
+| Parametros activos | Aproximadamente 7B (segun el sufijo A7B del nombre) |
+| Longitud de contexto | No disponible |
 | Tipos de cuantizacion | IQ1_S, IQ2_XXS, IQ2_S, IQ2_M, Q3_K_M, MXFP4_MOE, Q4_K_M |
-| Idiomas soportados | no disponible |
+| Idiomas soportados | No disponible |
 | Licencia | mistral-5-ecosystem-open-weight-license (licencia "other") |
-| Formato de pesos | GGUF (con proyector de visión BF16 separado: mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf, 3,38 GB) |
-
-Variantes y tamaños disponibles:
-
-| Variante | Tamano (GB) | Notas |
-|---|---:|---|
-| IQ1_S | 23,91 | Experimental; 50 tensores de expertos en IQ1_S |
-| IQ2_XXS | 28,95 | Con imatrix |
-| IQ2_S | 28,79 | Con imatrix |
-| IQ2_M | 34,71 | Con imatrix |
-| Q3_K_M | 47,57 | Con imatrix |
-| MXFP4_MOE | 53,38 | Mantiene expertos MXFP4 originales; resto en Q8_0 |
-| Q4_K_M | 59,05 | Requantiza expertos MXFP4 a Q4_K y Q6_K |
+| Formato de pesos | GGUF (repo con safetensors y gguf); BF16 para el proyector de vision |
+| Proyector de vision | mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf (3,38 GB, descarga separada) |
+| Drafter opcional | TensorFold DFlash2 (1,84 GB) para decodificacion especulativa en runtimes compatibles |
+| Tamaño del repo | 281,6 GB |
+| Metodo de cuantizacion | Importance matrix (imatrix) con corpus AtomicChat de 192 secuencias de 512 tokens; 14.303 de 14.336 pares capa-experto calibrados (99,77%) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es mistralai/NemoChonk-Nano-95B-A7B-Preview, un modelo MoE de Mistral con 95,19 B de parámetros totales y ~7 B activos. La model card de la cuantización menciona explícitamente proyecciones SSM (alpha y beta) y un "indexer", lo que indica que la arquitectura incorpora componentes de tipo state space model (SSM) junto con mecanismos de atención, además de un indexer para selección de expertos o rutado. No se dispone de detalles completos sobre el número de capas, dimensión de atención, número de expertos o tokens de entrenamiento en la información proporcionada.
+El modelo base es un MoE de Mistral de tipo "layers-expert", con 14.336 pares capa-experto segun los datos de calibracion de la model card. Las referencias a proyecciones "SSM alpha and beta" sugieren un componente de espacio de estados (State Space Model) integrado con las capas MoE, aunque la model card no detalla si es una arquitectura hibrida completa o un modulo auxiliar. En las variantes de baja precision, los presets IQ2 mantienen el indexer y las proyecciones SSM alpha y beta en Q8_0 cuando la forma del tensor lo permite.
 
-El proceso de cuantización lo realizó AtomicChat con una matriz de importancia (imatrix) calibrada sobre el checkpoint original usando el corpus AtomicChat calibration corpus (192 secuencias de 512 tokens). De los 14.336 pares capa-experto, 14.303 recibieron tokens de calibración (99,77 %); los 33 restantes no tuvieron datos específicos de calibración. Las variantes IQ2 mantienen el indexer y las proyecciones SSM alpha y beta en Q8_0 cuando su forma lo permite. La variante MXFP4_MOE conserva los pesos empaquetados originales de los expertos y aplica Q8_0 al resto de matrices elegibles. La variante IQ1_S es experimental y combina IQ1_S, Q2_K e IQ2_XXS en distintas proyecciones de expertos. No se proporciona información sobre el proceso de entrenamiento del modelo base (datos, RLHF, DPO, etc.).
+No hay informacion detallada disponible sobre el numero de tokens de entrenamiento, la composicion del dataset ni si se aplico RLHF o DPO. La cuantizacion se realizo con una importance matrix recopilada sobre el checkpoint original, usando 192 secuencias de 512 tokens del corpus AtomicChat calib-corpora. Para IQ1_S se usan 50 tensores de expertos enrutados en IQ1_S, con proyecciones down de expertos en Q2_K (bloques 3 y 4) e IQ2_XXS (bloques 5, 7, 36 y 37); los 992 tensores no-expertos se verificaron byte a byte contra la fuente MXFP4_MOE. MXFP4_MOE conserva los pesos expertos empaquetados originales con Q8_0 en las matrices elegibles; Q4_K_M recuantiza los expertos MXFP4 a Q4_K y Q6_K.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (tag "conversational").
-- Capacidad multimodal de imagen a texto: acepta imágenes y texto como entrada, mediante el proyector de visión BF16 separado (3,38 GB) que se carga con `--mmproj`.
-- Razonamiento y generación de contenido en general (capacidades específicas de código, matemáticas o tool calling no documentadas en la información disponible).
-- Soporte de endpoints compatibles (tag "endpoints_compatible").
-- Capacidades multilingües: no documentadas (idiomas "no disponibles" en metadatos).
-- No se mencionan capacidades de audio, thinking mode ni etiquetas think en la información proporcionada.
+- Generacion de texto: modelo conversacional base (`conversational`), compatible con endpoints estandar.
+- Entrada multimodal imagen+texto (`image-text-to-text`) mediante el proyector de vision BF16 descargado aparte y cargado con `--mmproj`.
+- Razonamiento y generacion de codigo: capacidades genericas del modelo base Mistral, sin evaluacion especifica publicada en la model card.
+- Ejecucion local via llama.cpp con decodificacion especulativa opcional mediante el drafter TensorFold DFlash2.
+- Compatibilidad con endpoints estandar del Hub (`endpoints_compatible`).
+- Soporte de tool calling, agentes, multi-step reasoning y thinking mode: no disponible en la informacion proporcionada.
+- Soporte multilingue: no disponible; los unicos indicios son dos pruebas informales (capital de Italia y traduccion de "good morning" al espanol) de la variante IQ1_S.
 
 ## Casos de uso
 
-- Asistente multimodal local: el modelo puede procesar imágenes y texto en una sola conversación, útil para aplicaciones de escritorio o servidores locales que necesiten describir imágenes, responder preguntas sobre capturas o documentos escaneados, cargando el proyector BF16 con `--mmproj`.
-- Atención al cliente automatizada: el modelo gestiona conversaciones multi-turno gracias a su naturaleza conversacional; con la variante IQ2_M (34,71 GB) puede desplegarse en una GPU profesional única para servir múltiples sesiones.
-- Análisis de documentos con imágenes: extracción de información de facturas, formularios o gráficos combinando entrada de imagen y texto, adecuado para pipelines de back-office en entornos con requisitos de privacidad (inferencia local).
-- Generación de código y asistencia técnica en IDE local: la variante IQ1_S (23,91 GB) permite ejecutar el modelo en GPUs de consumo de gama alta con 24 GB de VRAM, aunque con precisión reducida y carácter experimental.
-- Investigación en arquitecturas MoE y SSM: el modelo sirve como objeto de estudio para evaluar el comportamiento de cuantizaciones agresivas (IQ1_S, IQ2_XXS) frente a presets más conservadores (MXFP4_MOE, Q4_K_M) en tareas de razonamiento.
-- Despliegue en entornos con memoria limitada: las variantes IQ2 y Q3 permiten servir un modelo de 95 B en hardware donde un checkpoint BF16 no cabría, manteniendo la matriz de importancia para preservar calidad.
-- Evaluación comparativa de cuantizaciones: los distintos presets (con y sin imatrix, MXFP4 vs Q4_K) permiten medir el impacto de la cuantización en precisión y memoria en un mismo modelo base.
+- Ejecucion de un MoE de 95B en una sola GPU profesional: con IQ1_S (23,91 GB) o IQ2 remonta en una NVIDIA A10 de 24 GB se puede cargar el modelo con `-ngl 99`, segun la prueba text-only descrita por el autor. Ademas se puede usar MXFP4_MOE (53,38 GB) o Q4_K_M (59,05 GB) en equipos con 64-96 GB de VRAM (multi-GPU de consumo o A100/H100).
+- Asistente conversacional local con privacidad: al ejecutarse con llama.cpp en hardware propio, los datos no salen de la maquina. Adecuado para entornos con requisitos de confidencialidad gracias al formato GGUF y a la licencia open-weight.
+- Analisis de imagenes y documentos escaneados: cargando el proyector de vision BF16 (3,38 GB) con `--mmproj`, el modelo acepta entradas imagen+texto para describir imagenes, extraer informacion de capturas o responder preguntas visuales.
+- Experimentacion e investigacion con cuantizacion extrema: la variante IQ1_S con bloques mixtos IQ1_S/Q2_K/IQ2_XXS sirve como objeto de estudio para medir la degradacion de calidad en MoE bajo 2 bits por parametro (el autor reporta 8/10 respuestas exactas en diez prompts cortos).
+- Inferencia con decodificacion especulativa: en runtimes compatibles con drafter (TensorFold DFlash2, 1,84 GB), se puede acelerar la generacion en modelos MoE con cuantizacion de 4 bits.
+- Integracion via API compatible con OpenAI: la etiqueta `endpoints_compatible` y el formato conversacional permiten servirlo con llama.cpp server o vLLM (si soporta GGUF) y conectar clientes existentes.
+- Generacion de codigo en pipelines locales: aunque no hay benchmarks publicados de codigo, la estructura MoE con ~7B activos reduce el coste por token, viable para autocompletado o revision de codigo en estaciones de trabajo.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible. La model card únicamente reporta una prueba cualitativa de la variante IQ1_S: 8 respuestas exactas sobre 10 prompts cortos tanto con límite de generación de 256 como de 768 tokens; con 768 tokens no dio respuesta final para la capital de Italia y tradujo incorrectamente "good morning" al español. El autor indica explícitamente que estas pruebas no miden la precisión general.
+No se han publicado resultados de benchmarks en la informacion disponible.
+
+El unico dato de evaluacion en la model card es una prueba informal de la variante IQ1_S: 8 respuestas exactas sobre 10 prompts cortos, tanto con limite de generacion de 256 como de 768 tokens. Con 768 tokens fallo la capital de Italia y la traduccion de "good morning" al espanol. El autor compara con un candidato de 23,51 GB que puntuo 6/10 a 256 tokens y 8/10 a 768. El propio autor advierte que estas pruebas no miden la precision general.
+
+Prueba de ejecucion text-only en una NVIDIA A10 con llama.cpp: `-ngl 99 -c 2048 -np 1 -b 128 -ub 128` (la model card queda cortada en ese punto).
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (pesos + caché de contexto y buffers de cómputo):
-  - IQ1_S: ~23,91 GB de pesos; en una NVIDIA A10 con `-ngl 99 -c 2048 -np 1 -b 128 -ub 128` alcanzó un pico de 22.431 MiB (21,91 GiB) en prueba solo texto.
-  - IQ2_XXS / IQ2_S: ~28,8-29 GB de pesos.
-  - IQ2_M: ~34,71 GB de pesos.
-  - Q3_K_M: ~47,57 GB de pesos.
-  - MXFP4_MOE: ~53,38 GB de pesos (dos shards).
-  - Q4_K_M: ~59,05 GB de pesos (dos shards).
-- GPU recomendadas: NVIDIA A10 (verificado en la model card), GPUs profesionales con 24-80 GB (A100, H100, L40S) para las variantes medias y grandes; RTX 4090 (24 GB) solo viable con IQ1_S o IQ2_XXS/S y contexto reducido, con posible offload a CPU.
-- Cabe en consumer GPU: únicamente las variantes IQ1_S e IQ2_XXS/IQ2_S en GPUs de 24 GB, con margen limitado para el contexto y los buffers; el proyector de visión añade 3,38 GB adicionales.
-- Opciones de despliegue: llama.cpp (formato GGUF nativo), Ollama, y otros runners compatibles con GGUF; la model card menciona `--mmproj` para visión y flags de llama.cpp (`-ngl`, `-c`, `-np`, `-b`, `-ub`).
-- Latencia y throughput: no disponibles.
+| Variante | Tamaño archivo | VRAM estimada (pesos + overhead de contexto y buffers) |
+|---|---|---|
+| IQ1_S | 23,91 GB | ~26-28 GB (probado en A10 de 24 GB en modo text-only) |
+| IQ2_XXS | 28,95 GB | ~32-34 GB |
+| IQ2_S | 28,79 GB | ~32-34 GB |
+| IQ2_M | 34,71 GB | ~38-40 GB |
+| Q3_K_M | 47,57 GB | ~51-54 GB |
+| MXFP4_MOE | 53,38 GB | ~57-60 GB (dos shards) |
+| Q4_K_M | 59,05 GB | ~63-66 GB (dos shards) |
+| Proyector de vision (BF16) | 3,38 GB | +3,4 GB si se usa imagen |
+| Drafter TensorFold DFlash2 | 1,84 GB | +1,8 GB si se usa decodificacion especulativa |
+
+- GPU recomendadas: NVIDIA A10 (24 GB) para IQ1_S text-only (confirmado por el autor); A100 80 GB o H100 80 GB para MXFP4_MOE y Q4_K_M en una sola GPU; configuraciones multi-GPU (2x RTX 4090 de 24 GB, 2x 48 GB professional) para las variantes de 47-59 GB.
+- GPU de consumo: las variantes de 23-35 GB no caben en una sola RTX 4090 (24 GB) una vez sumados context cache y buffers; requieren offload a CPU o multi-GPU. Las variantes IQ2_XXS/IQ2_S (~29 GB) caben en 2x 24 GB.
+- Opciones de despliegue: llama.cpp (con `--mmproj` para imagen), servidores compatibles con GGUF y endpoints compatibles con OpenAI; vLLM/TGI/Ollama no confirmados en la informacion disponible.
+- Latencia y throughput: no disponible; la unica referencia es la configuracion de llama.cpp usada por el autor (`-c 2048 -np 1 -b 128 -ub 128`) en una A10.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada. La comparación se limita a características estructurales conocidas:
-
-| Modelo | Parametros totales | Parametros activos | Contexto | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| NemoChonk-Nano-95B-A7B-Preview (GGUF) | 95,19 B | ~7 B | no disponible | mistral-5-ecosystem-open-weight-license | GGUF |
-| Modelos MoE comparables de ~90-100 B con ~7 B activos | no disponible | no disponible | no disponible | no disponible | no disponible |
+| AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF | 95B totales, ~7B activos | No disponible | mistral-5-ecosystem-open-weight-license | GGUF | 7 variantes de cuantizacion; multimodal |
+| mistralai/NemoChonk-Nano-95B-A7B-Preview (base) | 95B totales, ~7B activos | No disponible | mistral-5-ecosystem-open-weight-license | Safetensors (BF16) | Checkpoint original; requiere mucho mas VRAM |
+| AtomicChat/NemoChonk-Nano-95B-A7B-GGUF | 95B totales, ~7B activos | No disponible | mistral-5-ecosystem-open-weight-license | GGUF | Repo alternativo citado para el proyector de vision |
 
-No se identifican en la información proporcionada alternativas concretas con las que comparar parámetros, contexto, rendimiento y disponibilidad.
+No se dispone de datos de benchmarks ni de modelos comparables de otros fabricantes en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- La variante IQ1_S es experimental: el propio autor reporta fallos en prompts simples (capital de Italia sin respuesta final, traducción incorrecta de "good morning") y advierte de que sus pruebas no miden precisión general.
-- Las cuantizaciones de baja precisión (IQ1_S, IQ2_XXS, IQ2_S) sacrifican precisión por memoria; los 33 pares capa-experto sin datos de calibración pueden degradar el rendimiento en esas capas.
-- El uso de imagen requiere descargar y cargar por separado el proyector BF16 (3,38 GB) con `--mmproj`; sin él, solo hay entrada de texto.
-- La licencia es "mistral-5-ecosystem-open-weight-license" (categoría "other"): es necesario revisar el archivo LICENSE.md para conocer las restricciones de uso comercial y las obligaciones de atribución.
-- No se documentan los idiomas soportados ni la longitud de contexto máxima, lo que impide garantizar comportamiento multilingüe o contextos largos.
-- El pico de memoria medido (21,91 GiB en A10 con contexto de 2048) puede aumentar con otros dispositivos, builds, tamaños de batch o contextos mayores.
-- El tamaño total del repositorio es de 392,2 GB, lo que implica un coste de almacenamiento considerable si se descargan todas las variantes.
-- No hay benchmarks publicados que permitan validar el rendimiento frente a otros modelos en producción.
+- La variante IQ1_S esta marcada como experimental por el propio autor; la cuantizacion extrema degrada la calidad (fallos en pruebas triviales como la capital de Italia).
+- La cuantizacion por debajo de Q3_K_M pierde precision y puede afectar al razonamiento, al codigo y a la fidelidad factual.
+- Solo 33 de los 14.336 pares capa-experto carecen de datos de calibracion en el imatrix, pero las variantes IQ1_S e IQ2 combinan precisiones mixtas (IQ1_S, Q2_K, IQ2_XXS) que introducen heterogeneidad en los pesos.
+- La licencia mistral-5-ecosystem-open-weight-license es una licencia "other" personalizada; hay que revisar sus terminos antes de uso comercial y redistribucion.
+- Los idiomas soportados no estan declarados; la traduccion no se ha evaluado sistematicamente.
+- La entrada de imagen requiere descargar el proyector por separado y cargarlo con `--mmproj`; sin el, el modelo solo procesa texto.
+- La longitud de contexto no esta indicada; la prueba del autor usa `-c 2048`, por lo que no hay confirmacion de ventanas mayores.
+- Riesgo de alucinacion y sesgos: no evaluado en la informacion proporcionada; aplican los riesgos habituales de un modelo de lenguaje sin documentar.
+- Los tamaños de archivo estan en GB decimales; la VRAM real incluye el cache de contexto y los buffers de computo, que pueden añadir varios GB.
+- Las variantes de 47-59 GB requieren dos shards y configuraciones multi-GPU o offload, con impacto en latencia.
 
 ## Enlaces
 
-- Repositorio GGUF en Hugging Face: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF
+- Repositorio en Hugging Face: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Proyector de visión BF16 (3,38 GB): https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-GGUF/resolve/main/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf
-- Corpus de calibración de AtomicChat: https://huggingface.co/datasets/AtomicChat/calib-corpora/tree/7c6e80da63170ebabb3110800b377309240f79de/builds/mistral-small-4-moe
-- Licencia (LICENSE.md): https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-Preview-GGUF/blob/main/LICENSE.md
+- Repositorio alternativo con el proyector de vision: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-GGUF
+- Proyector de vision BF16: https://huggingface.co/AtomicChat/NemoChonk-Nano-95B-A7B-GGUF/resolve/main/mmproj-NemoChonk-Nano-95B-A7B-Preview-BF16.gguf
+- Corpus de calibracion: https://huggingface.co/datasets/AtomicChat/calib-corpora/tree/7c6e80da63170ebabb3110800b377309240f79de/builds/mistral-small-4-moe
+- Licencia: LICENSE.md en el repositorio (detalle en el propio repo)

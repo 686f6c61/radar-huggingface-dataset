@@ -51,6 +51,37 @@
   "removal_pattern": null,
   "renamed_to": null,
   "renamed_at": null,
-  "benchmarks": [],
+  "benchmarks": [
+    {
+      "task": "Greedy tree decode throughput (RTX 4090, 120-prompt crossover)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Custom greedy tree decode rate (tok/s, all 120)",
+      "value": 205.7
+    },
+    {
+      "task": "Greedy tree decode throughput (RTX 4090, 120-prompt crossover)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Custom greedy tree vs fastest public DFlash-2 chain (all 120)",
+      "value": 1.1074
+    },
+    {
+      "task": "Greedy tree decode throughput (RTX 4090, 120-prompt crossover)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "muse30b_vs_best_public_ratio (IFEval-80 confirmatory bar)",
+      "value": 1.1219
+    },
+    {
+      "task": "Greedy tree decode throughput (RTX 4090, 120-prompt crossover)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Zero Entropy T=1.0 tree decode rate (tok/s, all 120)",
+      "value": 192.25
+    },
+    {
+      "task": "Greedy tree decode throughput (RTX 4090, 120-prompt crossover)",
+      "dataset": "Held-out 120-prompt panel (80 IFEval, 20 HumanEval, 20 GSM8K)",
+      "metric": "Zero Entropy T=1.0 tree vs plain target (all 120)",
+      "value": 3.7709
+    }
+  ],
   "sources": []
 }

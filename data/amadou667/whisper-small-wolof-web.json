@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "Amadou667/whisper-small-wolof-web",
+  "slug": "amadou667-whisper-small-wolof-web",
+  "author": "Amadou667",
+  "url": "https://huggingface.co/Amadou667/whisper-small-wolof-web",
+  "created_at": "2026-12-23T01:06:56.000Z",
+  "updated_at": "2026-12-23T01:14:29.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "transformers.js",
+  "languages": [
+    "wo"
+  ],
+  "tags": [
+    "transformers.js",
+    "onnx",
+    "whisper",
+    "automatic-speech-recognition",
+    "wolof",
+    "wo",
+    "base_model:M9and2M/whisper-small-wolof",
+    "base_model:quantized:M9and2M/whisper-small-wolof",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 24,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 408284230,
+  "storage_human": "408 MB",
+  "context_length": null,
+  "base_model": "M9and2M/whisper-small-wolof",
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

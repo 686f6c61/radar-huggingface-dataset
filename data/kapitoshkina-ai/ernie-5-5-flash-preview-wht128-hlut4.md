@@ -2,92 +2,98 @@
 
 ## Resumen
 
-`kapitoshkina-ai/ERNIE-5.5-Flash-Preview-WHT128-HLUT4` es una cuantización de 4 bits del checkpoint `baidu/ERNIE-5.5-Flash-Preview`, un modelo de lenguaje de tipo Mixture-of-Experts (MoE) publicado por Baidu. La ficha del autor declara 300B parámetros totales con 14B activos, 42 capas de backbone MoE y 3 capas MoE de borrador mult-token (`model.mtp.{0,1,2}`) para decodificación especulativa. El repo ocupa 331,3 GB y contiene 90 shards `.safetensors` con 299.567.118.278 parámetros lógicos declarados.
+ERNIE-5.5-Flash-Preview-WHT128-HLUT4 es una cuantización de 4 bits publicada por kapitoshkina-ai sobre el checkpoint base `baidu/ERNIE-5.5-Flash-Preview` (y su versión BF16) de Baidu. Se trata de un modelo MoE de texto con 300B parámetros totales y 14B activos, orientado a generación de texto en inglés y chino, con una ventana de contexto declarada de 1M tokens y decodificación especulativa mediante capas draft DSpark (tres capas MoE adicionales, `model.mtp.{0,1,2}`).
 
-La contribución del autor (kapitoshkina-ai, proyecto "bespoke ontology") no es el modelo base, sino un pipeline de cuantización propio denominado `WHT128-HLUT4`: transformada de Walsh-Hadamard de 128 puntos, cuantización vectorial con tabla de búsqueda Lloyd-Max de 4 bits, factorización LDLQ tipo Cholesky y acumulación en FP32, partiendo del maestro BF16 de Baidu. Según la model card, el resultado mantiene la columna vertebral no-experta, el indexador disperso DSA de 8 cabezas y la caché KV completa de 1.048.576 tokens en BF16/FP32 sin cuantizar.
+La particularidad de esta ficha es el esquema de cuantización: W4A16 con transformada de Walsh-Hadamard de 128 puntos (WHT128), tablas de búsqueda Lloyd-Max (HLUT4) y descomposición LDLQ, con acumulador en FP32. El autor declara 0,012301 nats de KLD sobre el vocabulario completo y 19,3858 dB de SQNR medio, manteniendo en BF16/FP32 la columna no-experta, el indexador disperso DSA de 8 cabezas y la caché KV completa de 1.048.576 tokens.
 
-Es relevante ahora porque propone un formato W4A16 con supuesta reproducibilidad bit a bit y ejecución en C++17 sin Python, orientado a entornos regulados (sanidad, dispositivos médicos, despliegue air-gapped). Conviene tratarlo con cautela: la model card acumula decenas de etiquetas de certificación ISO, cumplimiento normativo de California y órdenes ejecutivas federales sin evidencia verificable en la información disponible, y la librería declarada (`bespoke-ernie55-cpp17`) no es un runtime estándar del ecosistema.
+El repositorio está marcado por el propio autor como **retirado y congelado** como línea base histórica (Wave 11), sustituido en Wave 12 por un esquema nativo E8 + rANS64. La licencia es Apache-2.0, heredada del modelo base. El repo ocupa 331,3 GB y contiene 90 shards `.safetensors`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Mixture-of-Experts (MoE), 42 capas de backbone + 3 capas MoE de borrador (DSpark); atención dispersa DSA con FlashIndexer |
-| Parametros totales | 300B declarados (299.567.118.278 parámetros lógicos según el autor) |
-| Parametros activos | 14B declarados |
-| Longitud de contexto | 1.048.576 tokens (1M), con caché KV BF16 sin cuantizar |
-| Tipos de cuantizacion | W4A16 (pesos 4 bits, activaciones 16 bits), esquema WHT128-HLUT4 con tabla Lloyd-Max y acumulador FP32 |
+| Arquitectura | Transformer MoE con atención dispersa DSA (FlashIndexer) y capas draft DSpark para decodificación especulativa |
+| Parametros totales | 299.567.118.278 (300B, según recuento del autor) |
+| Parametros activos | 14B (según el autor) |
+| Longitud de contexto | 1.048.576 tokens (1M) |
+| Tipos de cuantizacion | W4A16 con WHT128 + HLUT4 (Lloyd-Max) + LDLQ; columna no-experta, indexador DSA y KV en BF16/FP32 |
 | Idiomas soportados | Inglés (en) y chino (zh) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | safetensors (90 shards, repo de 331,3 GB; el autor cita 157,65 GiB sin particionar) |
+| Formato de pesos | safetensors (90 shards indexados) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un MoE de gran escala con 42 capas de backbone y 3 capas MoE de borrador mult-token (`model.mtp.{0,1,2}`) que, según la model card, suman 23.040 expertos enrutados. La atención emplea un mecanismo disperso denominado DSA con un indexador de 8 cabezas (`FlashIndexer`), lo que permite sostener una ventana de 1M tokens sin cuantizar la caché KV. La decodificación especulativa se apoya en las capas de borrador DSpark.
+El modelo base es un MoE de Baidu con 42 capas de backbone MoE más 3 capas draft DSpark (`model.mtp.0`, `1`, `2`), sumando 23.040 expertos enrutados. La atención emplea DSA (*DeepSeek Sparse Attention*) con un indexador disperso de 8 cabezas, y la decodificación especulativa se apoya en las capas draft DSpark. El autor declara además una caché KV "lossless BF16" de 1M tokens.
 
-Sobre el entrenamiento del modelo base no hay información en la documentación proporcionada: no se indica número de tokens, composición del dataset, ni si hubo RLHF, DPO u otro ajuste por preferencias. Tampoco se detalla el proceso de cuantización más allá de la descripción del pipeline: transformada de Walsh-Hadamard de 128 puntos aplicada por bloques, cuantización vectorial con tabla Lloyd-Max de 4 bits, factorización LDLQ con estabilidad hacia atrás, y acumulación en FP32. El autor declara 0,012301 nats de divergencia KL sobre el vocabulario completo y 19,3858 dB de SQNR medio respecto al maestro BF16, cifras que no se pueden contrastar con la información disponible.
+Esta variante no ha sido reentrenada: es una cuantización derivada directamente del checkpoint BF16 de Baidu (`baidu/ERNIE-5.5-Flash-Preview-BF16`, ~600 GB). El pipeline aplica una transformada de Walsh-Hadamard de 128 puntos antes de la cuantización a 4 bits con tablas Lloyd-Max y descomposición LDLQ (Cholesky), con acumulación en FP32. No se dispone de información sobre el dataset de entrenamiento original, el número de tokens vistos ni si hubo RLHF o DPO: **no disponible**. Tampoco se detalla el proceso de calibración de las tablas HLUT4.
+
+El autor incluye un paquete de auditoría (`iso-audit-pack/`) con Design-History File y referencias a 22 normas ISO/IEC/FDA y a normativa californiana; se trata de afirmaciones del autor no verificadas de forma independiente en la información disponible.
 
 ## Capacidades
 
 - Generación de texto en inglés y chino.
-- Razonamiento y matemáticas: el autor no documenta benchmarks que lo respalden.
-- Generación de código: no hay evidencia en la información proporcionada.
-- Ventana de contexto de 1M tokens, con caché KV BF16 completa.
-- Decodificación especulativa mediante 3 capas MoE de borrador (DSpark).
-- Atención dispersa DSA con indexador de 8 cabezas (FlashIndexer).
-- Modo de razonamiento con etiquetas think: no documentado en la información disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades de visión o audio: no disponibles (pipeline `text-generation`).
-- Ejecución declarada en C++17 sin Python, con inferencia determinista y builds reproducibles.
+- Razonamiento y matemáticas: no se documentan capacidades específicas ni resultados que las respalden.
+- Generación de código: no documentada explícitamente en la información disponible.
+- Tool calling / function calling: no documentado.
+- Agentes y razonamiento multi-paso: no documentado.
+- Contexto largo de hasta 1.048.576 tokens con caché KV completa en BF16.
+- Decodificación especulativa mediante capas draft DSpark (3 capas MoE).
+- Modo "thinking": no disponible en la información proporcionada.
+- Visión y audio: no soportados (pipeline `text-generation`).
+- Ejecución declarada en C++17 sin Python (`bespoke-ernie55-cpp17`), con inferencia determinista y builds reproducibles según el autor.
 
 ## Casos de uso
 
-- Despliegue air-gapped en entornos sanitarios: el autor orienta el paquete a hospitales y equipos clínicos con egress de red cero. La ventana de 1M tokens permitiría cargar historiales clínicos extensos en una sola pasada sin recuperación externa, y la supuesta reproducibilidad bit a bit facilitaría la auditoría de decisiones.
-- Procesamiento de documentación regulatoria en chino e inglés: con 1M de contexto se puede alimentar un expediente normativo completo (por ejemplo, un paquete ISO o un QMSR) y hacer preguntas de trazabilidad sin trocear el documento.
-- Asistencia a ingeniería de sistemas y análisis de logs extensos: la ventana de 1M tokens permite volcar trazas largas de sistemas distribuidos y pedir correlación de eventos en una única petición.
-- Evaluación de pipelines de cuantización: el repo sirve como caso de estudio para investigadores que quieran comparar W4A16 con WHT+Lloyd-Max frente a otras técnicas (GPTQ, AWQ) sobre un MoE de 300B.
-- Inferencia en hardware no-NVIDIA: el autor declara soporte para AMD MI50 (gfx906, ROCm/HIP), Tenstorrent Blackhole P150A y TPU v6e, lo que lo hace relevante para laboratorios con flotas heterogéneas.
-- Investigación sobre decodificación especulativa en MoE: las 3 capas de borrador DSpark permiten estudiar el trade-off entre tasa de aceptación y coste de verificación en modelos de 300B.
-- Base para destilación o ajuste fino: al estar bajo Apache-2.0 y en safetensors, se puede partir de este checkpoint cuantizado (o del maestro BF16 de Baidu) para tareas específicas.
+- Análisis de documentos extensos en inglés o chino: con 1M tokens de contexto y caché KV en BF16, el modelo puede procesar contratos, informes o expedientes completos sin troceado, manteniendo coherencia entre secciones distantes.
+- Asistencia a la traducción en/zh: el soporte bilingüe permite traducir y resumir documentación técnica entre inglés y chino en una sola pasada.
+- Procesamiento por lotes de corpus largos: la cuantización W4A16 reduce el peso del modelo respecto al BF16 (~600 GB) y facilita el despliegue en nodos con menos memoria, siempre que se acepte la pérdida declarada de 0,0123 nats de KLD.
+- Generación especulativa de alto rendimiento: las capas draft DSpark permiten acelerar la decodificación en escenarios de baja concurrencia y latencia sensible.
+- Despliegue en entornos aislados: el autor declara ejecución sin Python y sin salida de red en tiempo de enlace, lo que encaja en instalaciones air-gapped, aunque no hay verificación independiente.
+- Evaluación comparativa de esquemas de cuantización: este checkpoint sirve como línea base archivada para comparar WHT128-HLUT4 frente a los esquemas E8-RANS posteriores del mismo autor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card cita métricas internas de cuantización (0,012301 nats de KLD, 19,3858 dB de SQNR) y de telemetría de ejecución (754,7 tok/s de prefill con M=2048, 99,45% de aciertos de caché), pero no incluye MMLU, HumanEval, GSM8K ni comparaciones con modelos de referencia.
+No se han publicado resultados de benchmarks (MMLU, HumanEval, GSM8K, etc.) en la información disponible. El único dato cuantitativo del autor es la fidelidad de la cuantización:
+
+| Metrica | Valor declarado |
+|---|---|
+| KLD sobre vocabulario completo | 0,012301 nats |
+| SQNR medio | 19,3858 dB |
+| Parametros cuantizados | 23.040 expertos en 139,22 GiB |
 
 ## Requisitos de hardware
 
-- VRAM estimada: no disponible. El autor no publica cifras de VRAM por cuantización, y el tamaño del repo (331,3 GB) no es un indicador fiable de la huella en inferencia. La model card menciona un nodo de 224 GiB (`SB-M5-P3-224G`) pero sin desglose de memoria por componente.
-- GPU recomendadas: el autor declara ejecución en 5x AMD Instinct MI50 (gfx906), 3x Tenstorrent Blackhole P150A, Google Cloud TPU v6e y NVIDIA Blackwell (sm120/sm121a). No se mencionan A100, H100 ni RTX 4090.
-- GPU de consumo: no disponible. Con 300B parámetros totales y 14B activos, es improbable que quepa en una GPU de consumo individual, pero no hay datos para confirmarlo.
-- Opciones de despliegue: el autor indica un runtime propio en C++17 (`bespoke-ernie55-cpp17`), sin Python. No se documenta compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: el autor reporta 754,7 tok/s de prefill con chunk M=2048 y 334 ms de latencia en P150A (7,95 ms por capa) en su configuración de 224 GiB. No hay datos de decodificación por token ni de latencia en GPU.
+- VRAM estimada: el repo ocupa 331,3 GB en disco; el autor menciona un checkpoint E8-RANS3 de 108,40 GiB para otra variante, pero no publica el tamaño en memoria de esta ficha. **No disponible** un valor exacto verificado.
+- GPU recomendadas: el autor cita NVIDIA Blackwell (SM120/SM121a), AMD ROCm (gfx906), Tenstorrent Blackhole P150a y Google Cloud TPU v6e como plataformas objetivo.
+- GPU de consumo: no hay datos que confirmen que quepa en una RTX 4090 (24 GB); por tamaño del repo, es improbable.
+- Opciones de despliegue: librería propia `bespoke-ernie55-cpp17` (C++17). No se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| ERNIE-5.5-Flash-Preview-WHT128-HLUT4 | 300B totales / 14B activos | 1M | Apache-2.0 | Hugging Face (este repo) |
-| baidu/ERNIE-5.5-Flash-Preview (BF16) | 300B totales / 14B activos | 1M | Apache-2.0 | Hugging Face |
-| Otros MoE de ~300B (p. ej. DeepSeek-V3, Qwen3-MoE) | ~300B totales / ~30B activos | 128K-1M | MIT / Apache-2.0 | Hugging Face |
+| Modelo | Parametros | Contexto | Cuantizacion | Licencia | Estado |
+|---|---|---|---|---|---|
+| ERNIE-5.5-Flash-Preview-WHT128-HLUT4 | 300B totales / 14B activos | 1M | W4A16 WHT128-HLUT4 | Apache-2.0 | Archivado (Wave 11) |
+| baidu/ERNIE-5.5-Flash-Preview | 300B totales / 14B activos | 1M | BF16 | Apache-2.0 | Activo |
+| baidu/ERNIE-5.5-Flash-Preview-BF16 | 300B totales / 14B activos | 1M | BF16 | Apache-2.0 | Activo |
 
-No hay datos de rendimiento comparativo en la información proporcionada, por lo que la comparativa se limita a parámetros, contexto y licencia. La diferencia principal frente al checkpoint BF16 de Baidu es el formato de pesos (W4A16 frente a BF16) y el runtime propietario.
+No se dispone de datos de rendimiento que permitan comparar con modelos de otros autores.
 
 ## Limitaciones y advertencias
 
-- La model card acumula decenas de etiquetas de certificación (ISO 13485, IEC 62304, ISO/IEC 42001, ISO 27001, FIPS 205, cumplimiento de leyes de California y órdenes ejecutivas federales) sin evidencia verificable en la información disponible. No deben tomarse como certificaciones reales.
-- La librería declarada (`bespoke-ernie55-cpp17`) no es un runtime estándar; no hay documentación pública de su código, API ni mantenimiento. Integrarlo en producción implica depender de software no auditado.
-- El repo pesa 331,3 GB y contiene 90 shards; descargarlo y verificarlo requiere infraestructura considerable.
-- La cuantización W4A16 introduce pérdida de precisión frente al maestro BF16. El autor declara 0,012301 nats de KLD, pero no hay evaluación independiente de esa cifra ni de su impacto en tareas concretas.
-- Solo se declaran inglés y chino; el rendimiento en castellano no está documentado.
-- Riesgo de alucinación: no hay evaluación publicada. En un modelo orientado a sanidad y cumplimiento normativo, esto es un caveat crítico.
-- La licencia Apache-2.0 permite uso comercial, pero las afirmaciones de cumplimiento normativo del autor no transfieren obligaciones ni garantías al usuario.
-- El modelo base es una "Preview", lo que sugiere que puede cambiar o retirarse.
-- No hay información sobre sesgos, datos de entrenamiento ni filtros de seguridad.
+- Repositorio retirado y congelado por el autor: sustituido en Wave 12 por esquemas E8-RANS64; no recibirá mantenimiento.
+- Solo inglés y chino; sin soporte documentado de otros idiomas.
+- No hay benchmarks publicados, por lo que el impacto real de la cuantización en tareas concretas es desconocido más allá del KLD declarado.
+- Las cifras de KLD y SQNR son afirmaciones del autor sin verificación independiente.
+- Riesgo de alucinación: no evaluado en la información disponible.
+- Sesgos: no documentados.
+- Licencia Apache-2.0 permite uso comercial, pero el modelo base es de Baidu y conviene revisar sus términos.
+- Requiere la librería propietaria `bespoke-ernie55-cpp17`; la integración con ecosistemas estándar (vLLM, llama.cpp) no está documentada.
+- Las referencias a certificaciones ISO, FDA y normativa californiana son declaraciones del autor no acreditadas en la información disponible.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/kapitoshkina-ai/ERNIE-5.5-Flash-Preview-WHT128-HLUT4
+- Hugging Face: https://huggingface.co/kapitoshkina-ai/ERNIE-5.5-Flash-Preview-WHT128-HLUT4
 - Modelo base: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview
 - Modelo base BF16: https://huggingface.co/baidu/ERNIE-5.5-Flash-Preview-BF16
 - Open Foundry del autor: https://bespokeontology.com

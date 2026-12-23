@@ -2,96 +2,96 @@
 
 ## Resumen
 
-QazDiff-Preview es un adaptador LoRA de ajuste fino sobre el modelo base google/diffusiongemma-26B-A4B-it, desarrollado por el usuario independiente Spydon. Su objetivo es mejorar el comportamiento del modelo en kazajo (código de idioma `kk`), concretamente en la distinción de oraciones gramaticalmente correctas frente a variantes casi idénticas con un error morfológico. El repositorio contiene únicamente los pesos del adaptador (0,3 GB), no el modelo completo, y requiere cargar el modelo base para su uso.
+QazDiff-Preview es un adaptador LoRA en kazajo (código de idioma `kk`) construido sobre el modelo base `google/diffusiongemma-26B-A4B-it`, un transformer de difusión para generación de texto con arquitectura de bloques. Lo desarrolla Spydon como adaptación independiente y lo publica bajo licencia Apache 2.0. El repositorio contiene únicamente los pesos del adaptador (0,3 GB), por lo que es imprescindible descargar el modelo base para ejecutarlo.
 
-El adaptador se evaluó en un conjunto privado de 1.600 pares mínimos en kazajo, donde la precisión global pasó del 61,06 % del modelo base al 81,19 % con el adaptador, una mejora de 20,13 puntos porcentuales. Se trata de una comprobación de línea base sobre cuatro fenómenos morfológicos (armonía vocálica, concordancia de persona y número, concordancia posesiva y concordancia de caso), no de una evaluación general de calidad lingüística.
+El objetivo declarado es establecer una línea base sobre una pregunta concreta: cuánto mejora el modelo su capacidad de distinguir oraciones gramaticales en kazajo frente a oraciones casi idénticas con un error gramatical, tras un ajuste fino convencional. Sobre un conjunto diagnóstico privado de 1.600 pares mínimos, el adaptador seleccionó la oración gramatical en 1.299 ocasiones frente a las 977 del modelo base, una mejora de 20,13 puntos porcentuales (61,06% a 81,19% de acierto global).
 
-El modelo base tiene una arquitectura de difusión por bloques para lenguaje (DiffusionGemma), con 26B de parámetros totales y 4B activos, y el adaptador aplica LoRA de rango 32 sobre las proyecciones de atención y feed-forward denso del codificador y decodificador del lenguaje. El checkpoint es una previsualización de investigación, no un modelo listo para producción.
+Es relevante ahora porque el kazajo es un idioma de bajos recursos con morfología aglutinante compleja (armonía vocálica, concordancia de caso, posesivo, persona y número), y este checkpoint sirve como referencia reproducible para experimentar con tokenización, objetivos y enmascarado conscientes de la morfología, que el autor anuncia pero no incluye en esta versión.
 
-## Especificaciones tecnicas
+## Especificaciones técnicas
 
-| Parametro | Valor |
+| Parámetro | Valor |
 |---|---|
-| Arquitectura | Adaptador LoRA sobre DiffusionGemma (difusión por bloques para lenguaje) |
-| Parametros totales | 74.342.400 (solo adaptador); 26B en el modelo base |
-| Parametros activos | 4B en el modelo base (MoE); no aplica al adaptador |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | kazajo (`kk`) |
+| Arquitectura | Transformer de difusión por bloques (`DiffusionGemmaForBlockDiffusion`), adaptador LoRA sobre proyecciones de atención y feed-forward densas del encoder y decoder de lenguaje |
+| Parámetros totales | No disponible para el modelo base; el adaptador LoRA tiene 74.342.400 parámetros (rango 32, alpha 64, dropout 0) |
+| Parámetros activos | No disponible (el nombre del modelo base indica A4B, pero la model card no detalla el reparto de parámetros activos) |
+| Longitud de contexto | No disponible; la evaluación usa un lienzo (canvas) de 256 tokens |
+| Tipos de cuantización | No disponible (el adaptador se carga en BF16 según el ejemplo de la model card) |
+| Idiomas soportados | Kazajo (`kk`) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (PEFT/LoRA) |
+| Formato de pesos | Safetensors (adaptador PEFT/LoRA) |
 
 ## Arquitectura y entrenamiento
 
-El adaptador se aplica sobre google/diffusiongemma-26B-A4B-it, un modelo de difusión por bloques para generación de texto con 26B de parámetros totales y 4B activos, revisión `cd40195554d3cfcb56f34b9adfb66efc790ed5b6`. Los pesos base permanecen congelados; LoRA se aplica a las proyecciones de atención y feed-forward denso en el codificador y el decodificador del lenguaje. El adaptador tiene rango 32, alpha 64 y dropout 0.
+El adaptador se aplica sobre `google/diffusiongemma-26B-A4B-it` en su revisión `cd40195554d3cfcb56f34b9adfb66efc790ed5b6`, manteniendo congelados los pesos base y reutilizando la arquitectura y el tokenizador originales. El ajuste LoRA se aplicó a las proyecciones de atención y a las proyecciones densas de feed-forward tanto del encoder como del decoder de lenguaje, con rango 32, alpha 64 y dropout 0.
 
-El entrenamiento utilizó una mezcla de texto kazajo empaquetado y ejemplos supervisados de instrucciones con una proporción de muestreo 3:1. Se realizaron 600 pasos de optimizador con batch efectivo 16 y microbatch 4, lo que supone 9.600 ejemplos y 2.457.600 posiciones objetivo del decodificador (incluido padding). La tasa de aprendizaje fue de 0,0002 tras 30 pasos de calentamiento, con decaimiento coseno hasta 0,00002. La función objetivo combina la entropía cruzada media de denoising sobre el lienzo completo y la entropía cruzada de next-token del codificador en las posiciones supervisadas del prefijo, con pesos iguales. Se aplicó self-conditioning con probabilidad del 50 %. El entrenamiento se ejecutó en una NVIDIA H200 en BF16 con semilla 20261216. Los conjuntos de entrenamiento y evaluación son privados, lo que limita la reproducción independiente.
+El entrenamiento mezcló texto kazajo empaquetado con ejemplos supervisados de instrucciones en una proporción de muestreo 3:1. La configuración fue de 600 pasos de optimizador, batch efectivo de 16, microbatch de 4, 9.600 ejemplos expuestos y 2.457.600 posiciones objetivo del decoder (incluyendo padding). El learning rate partió de 30 pasos de calentamiento hasta 0,0002 con decaimiento coseno hasta 0,00002. El objetivo combinó entropía cruzada de denoising media sobre todo el lienzo con entropía cruzada next-token del encoder en las posiciones supervisadas del prefijo, con pesos iguales, y autoconcatenación (self-conditioning) con probabilidad del 50%. Se entrenó con una NVIDIA H200 en BF16 y semilla 20261216, con transformers 5.27.1, peft 0.22.0 y accelerate 1.16.0. Los conjuntos de entrenamiento y evaluación son privados, lo que limita la reproducción independiente.
 
 ## Capacidades
 
-- Generación de texto en kazajo mediante el modelo base de difusión por bloques.
-- Puntuación de preferencia gramatical: el adaptador permite comparar oraciones candidatas mediante la entropía cruzada de denoising promediada en varios niveles de ruido.
-- Discriminación de fenómenos morfológicos concretos: armonía vocálica, concordancia de persona y número, concordancia posesiva y concordancia de caso.
-- Capacidades heredadas del modelo base (razonamiento, código, instrucciones) no evaluadas en este adaptador.
-- Soporte de tool calling y agentes: no disponible en la información proporcionada.
-- Capacidades multilingües: solo se documenta kazajo para el adaptador.
+- Generación de texto en kazajo mediante decodificación por difusión en bloques sobre un lienzo de tokens.
+- Puntuación de preferencia gramatical: compara pares mínimos de oraciones casi idénticas y determina cuál es gramatical mediante la suma de entropía cruzada de denoising promediada en cinco niveles de ruido (0,1, 0,3, 0,5, 0,7 y 0,9).
+- Mejora específica en cuatro fenómenos morfológicos del kazajo: armonía vocálica, concordancia de persona y número, concordancia posesiva y concordancia de caso.
+- Soporte de instrucciones supervisadas (ejemplos de instrucción en la mezcla de entrenamiento), aunque no se documenta una evaluación de seguimiento de instrucciones.
+- No se documenta soporte de tool calling, function calling, uso de agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
 
 ## Casos de uso
 
-- Investigación lingüística en kazajo: el adaptador sirve como línea base reproducible para medir mejoras en morfología comparando puntuaciones de denoising entre oraciones candidatas.
-- Corrección gramatical asistida: dado un par de oraciones casi idénticas, el modelo puede puntuar cuál es más probable y señalar la variante con error morfológico, útil en herramientas de revisión para hablantes no nativos.
-- Evaluación de modelos de difusión para lenguaje: permite estudiar cómo el ajuste fino LoRA afecta a la preferencia gramatical en una arquitectura de difusión por bloques, un área con poca literatura empírica.
-- Generación exploratoria en kazajo: el modelo base con el adaptador puede producir texto en kazajo para prototipos, siempre con revisión humana posterior.
-- Análisis de errores por fenómeno: el desglose por categoría (armonía vocálica, concordancia de caso, etc.) permite priorizar datos de entrenamiento en las categorías más débiles, como la concordancia de caso (69,50 %).
-- Benchmark interno de adaptadores LoRA: el conjunto de pares mínimos y la metodología de puntuación sirven como referencia para comparar futuros adaptadores sobre el mismo modelo base.
+- Investigación lingüística sobre kazajo: el adaptador sirve como línea base para medir el efecto de cambios en tokenización consciente de la morfología, objetivos de entrenamiento ligados a la estructura morfológica y enmascarado por morfemas, comparando cada variante contra este checkpoint.
+- Corrección gramatical asistida: dado un par de oraciones candidatas, el modelo puntúa cuál es gramatical, lo que permite construir un verificador de armonía vocálica o de concordancia de caso en herramientas de edición para hablantes de kazajo.
+- Evaluación de modelos de idiomas de bajos recursos: los resultados por fenómeno (armonía vocálica 60,00% a 84,50%; persona y número 71,50% a 90,50%; posesivo 58,00% a 80,25%; caso 54,75% a 69,50%) permiten comparar adaptadores alternativos con una métrica reproducible.
+- Generación exploratoria en kazajo: el modelo puede producir texto en kazajo, aunque la model card limita explícitamente su uso a investigación y generación exploratoria, no a escritura abierta de producción.
+- Filtrado de datos de entrenamiento: la puntuación de preferencia gramatical puede usarse para descartar oraciones mal formadas en corpus kazajos antes de entrenar otros modelos.
+- Prototipado de sistemas de puntuación de preferencia: la metodología de puntuar oraciones con entropía cruzada de denoising promediada sobre varios niveles de ruido es reutilizable para construir evaluadores de calidad sin necesidad de un modelo de recompensa dedicado.
 
 ## Benchmarks y rendimiento
 
-Resultados en el conjunto privado de 1.600 pares mínimos en kazajo (puntuación por entropía cruzada de denoising promediada en cinco niveles de ruido: 0,1, 0,3, 0,5, 0,7 y 0,9):
+Resultados sobre un conjunto diagnóstico privado de 1.600 pares mínimos en kazajo. Cada oración se puntuó en un lienzo de 256 tokens condicionado en el token de inicio de secuencia, promediando la entropía cruzada de denoising sumada sobre cinco niveles de ruido (0,1, 0,3, 0,5, 0,7 y 0,9) con ruido compartido dentro de cada par. La oración gramatical debía recibir una puntuación menor para contar como acierto. Esta puntuación aproxima una preferencia entre oraciones y no es una probabilidad exacta.
 
-| Fenomeno | Pares | Base | QazDiff Preview |
+| Fenómeno | Pares | Base | QazDiff-Preview |
 |---|---:|---:|---:|
-| Armonia vocalica | 400 | 60,00 % | 84,50 % |
-| Concordancia de persona y numero | 400 | 71,50 % | 90,50 % |
-| Concordancia posesiva | 400 | 58,00 % | 80,25 % |
-| Concordancia de caso | 400 | 54,75 % | 69,50 % |
-| **Global** | **1.600** | **61,06 %** | **81,19 %** |
+| Armonía vocálica | 400 | 60,00% | 84,50% |
+| Concordancia de persona y número | 400 | 71,50% | 90,50% |
+| Concordancia posesiva | 400 | 58,00% | 80,25% |
+| Concordancia de caso | 400 | 54,75% | 69,50% |
+| **Global** | **1.600** | **61,06%** | **81,19%** |
 
-El adaptador seleccionó la oración gramatical 1.299 veces frente a 977 del modelo base, una ganancia de 20,13 puntos porcentuales. Corrigió 476 errores del modelo base e introdujo 154 errores nuevos. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K) en la información disponible.
+El adaptador corrigió 476 errores del modelo base e introdujo 154 errores nuevos. La concordancia de caso sigue siendo la categoría más débil. No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible.
 
 ## Requisitos de hardware
 
-- El adaptador ocupa 0,3 GB, pero requiere cargar el modelo base completo de 26B parámetros en BF16.
-- El ejemplo de carga asume una GPU CUDA con memoria suficiente para el modelo completo en BF16 (el entrenamiento se realizó en una NVIDIA H200).
-- No cabe en GPU de consumo en BF16; no se documentan opciones de cuantización para el modelo base.
-- Opciones de despliegue: transformers 5.27.1, peft 0.22.0 y accelerate 1.16.0, con `attn_implementation="sdpa"` y `use_kernels=False`.
-- Latencia y throughput: no disponible.
+- VRAM estimada para inferencia: no disponible de forma explícita; el ejemplo de carga usa el modelo base completo en BF16 con `device_map={"": 0}`, lo que implica una GPU con memoria suficiente para un modelo de 26B en BF16 (del orden de decenas de GB, aunque la cifra exacta no se documenta).
+- GPU recomendadas: el entrenamiento se realizó en una NVIDIA H200 en BF16. No se documentan recomendaciones de GPU para inferencia.
+- Cabe en GPU de consumo: no disponible. El modelo base de 26B en BF16 no cabe en GPUs de consumo típicas; no se documentan opciones de cuantización.
+- Opciones de despliegue: carga mediante `transformers` con `DiffusionGemmaForBlockDiffusion` y `peft.PeftModel`, con `attn_implementation="sdpa"` y `use_kernels=False`. No se documentan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento kazajo | Licencia | Disponibilidad |
+| Modelo | Parámetros | Contexto | Rendimiento en kazajo | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| QazDiff-Preview (adaptador) | 74,3M (adaptador) sobre base 26B/4B | no disponible | 81,19 % en pares mínimos | Apache 2.0 | Hugging Face |
-| google/diffusiongemma-26B-A4B-it | 26B totales / 4B activos | no disponible | 61,06 % en el mismo conjunto | no disponible | Hugging Face |
-| Otros modelos para kazajo | no disponible | no disponible | no disponible | no disponible | no disponible |
+| QazDiff-Preview (adaptador LoRA) | 74.342.400 (adaptador) sobre base de 26B | No disponible (evaluado en lienzo de 256 tokens) | 81,19% en pares mínimos (conjunto privado) | Apache 2.0 | Hugging Face, requiere modelo base |
+| google/diffusiongemma-26B-A4B-it (base) | 26B (A4B según nombre) | No disponible (evaluado en lienzo de 256 tokens) | 61,06% en pares mínimos (conjunto privado) | No disponible en la información proporcionada | Hugging Face |
+| Alternativas de ajuste fino en kazajo | No disponible | No disponible | No disponible | No disponible | No disponible |
 
-No se dispone de información sobre modelos comparables de la misma categoría en la documentación proporcionada.
+No se dispone de información sobre otros modelos comparables de la misma categoría en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Los resultados cubren una única ejecución de entrenamiento y cuatro fenómenos morfológicos concretos; no demuestran mejoras en escritura abierta, precisión factual, seguimiento de instrucciones ni seguridad.
-- La concordancia de caso sigue siendo la categoría más débil (69,50 %), con margen de mejora claro.
-- El adaptador introdujo 154 errores nuevos además de corregir 476, por lo que no es una mejora uniforme.
+- Los resultados cubren una única ejecución de entrenamiento y cuatro fenómenos gramaticales concretos; no demuestran mejoras en escritura abierta, precisión factual, seguimiento de instrucciones ni seguridad.
+- Las salidas pueden contener errores gramaticales, afirmaciones inventadas o sesgos; se recomienda revisión por un hablante fluido de kazajo antes de publicar cualquier material generado.
+- La concordancia de caso es la categoría más débil (69,50% frente a 81,19% global), por lo que los errores de caso son el modo de fallo más probable.
+- La métrica de evaluación aproxima una preferencia entre oraciones mediante entropía cruzada de denoising y no es una probabilidad exacta; los resultados no son directamente comparables con métricas de perplejidad o benchmarks estándar.
 - Los conjuntos de entrenamiento y evaluación son privados, lo que impide la reproducción independiente de los resultados.
-- Las salidas pueden contener errores gramaticales, afirmaciones inventadas o sesgos; se recomienda revisión por un hablante nativo de kazajo antes de publicar contenido generado.
-- La puntuación utilizada aproxima preferencia entre oraciones, no es una probabilidad exacta.
-- El adaptador no incluye los experimentos de tokenización, objetivo y enmascaramiento morfológicos mencionados en la model card.
-- Uso previsto: investigación lingüística en kazajo, puntuación de preferencia gramatical y generación exploratoria; no es un modelo listo para producción.
+- El adaptador no es autónomo: requiere el modelo base `google/diffusiongemma-26B-A4B-it` en la revisión `cd40195554d3cfcb56f34b9adfb66efc790ed5b6`.
+- Los experimentos anunciados de tokenización, objetivo y enmascarado conscientes de la morfología no están incluidos en este checkpoint.
+- El modelo está orientado a investigación y generación exploratoria; no se documenta su idoneidad para uso en producción.
+- La licencia del modelo base no se detalla en la información proporcionada; el adaptador se publica bajo Apache 2.0, pero el uso comercial debe verificar además los términos del modelo base.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Spydon/QazDiff-Preview
+- Repositorio Hugging Face del adaptador: https://huggingface.co/Spydon/QazDiff-Preview
 - Modelo base: https://huggingface.co/google/diffusiongemma-26B-A4B-it
 - Perfil del autor: https://huggingface.co/Spydon
-- Resultados agregados por fenómeno: ./evaluation.json (en el repositorio del modelo)
-- Licencia: ./LICENSE (Apache 2.0, en el repositorio del modelo)
+- Resultados agregados por pares: `./evaluation.json` (referenciado en la model card del repositorio)
+- Licencia del adaptador: `./LICENSE` (referenciado en la model card del repositorio)

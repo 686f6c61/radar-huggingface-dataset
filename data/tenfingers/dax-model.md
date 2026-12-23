@@ -2,102 +2,114 @@
 
 ## Resumen
 
-`tenfingers/dax-model` es un repositorio de Hugging Face que agrupa dos adaptaciones GGUF especializadas en la generacion, optimizacion y depuracion de DAX para Power BI y Microsoft Fabric. El autor, `tenfingers`, las publica como modelos "clean-room" bajo licencia Apache-2.0, orientados a ejecucion local sin salida de datos (zero data egress). El artefacto principal es un LoRA de atencion de 77 MiB (`r=32`) pensado para aplicarse sobre `Qwen4-35B-A3B` en formato GGUF, acompanado de un modelo autonomo fusionado y cuantizado en `Q4_K_M` de 2,33 GiB derivado de `Qwen3-4B`.
+`tenfingers/dax-model` es una familia de tres artefactos GGUF publicados por el usuario tenfingers, especializados en la generacion, optimizacion y depuracion de DAX para Power BI y Microsoft Fabric. No es un modelo entrenado desde cero: son adaptaciones (LoRA y shards compactos de embeddings) sobre modelos base de Qwen, concretamente `Qwen/Qwen3-4B` y `Qwen4-35B-A3B` (via `unsloth/Qwen4-35B-A3B-GGUF` e `ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF`).
 
-La propuesta es acotada pero muy especifica: en lugar de un asistente generalista, ambos artefactos ensenan al modelo base a reescribir medidas DAX lentas, a aplicar patrones de Storage Engine (`KEEPFILTERS`, `VAR`), a manejar calendarios fiscales australianos de julio a junio, relaciones de fecha inactivas (`USERELATIONSHIP`), tablas de presupuesto con `TREATAS`, participaciones con `ALLSELECTED` y snapshots semiaditivos, con una restriccion explicita de evitar `IFERROR`/`ISERROR`.
+El objetivo es permitir autoría de DAX en local con cero salida de datos (zero data egress), algo relevante para entornos empresariales con modelos semanticos confidenciales. El artefacto mas ligero (`qwen3_4b_dax_rl_champion_Q4_K_M.gguf`, 2,33 GiB) funciona en CPU de 2 nucleos, mientras que el LoRA de 77 MiB se aplica sobre un backbone MoE de 35B con 3B activos para obtener el mejor rendimiento.
 
-Es relevante ahora porque demuestra un patron de especializacion barata por LoRA sobre modelos abiertos para un dominio tecnico vertical, con evaluaciones ciegas y verificacion contra Microsoft Fabric Tabular en vivo, y porque el LoRA de 77 MiB modifica solo el 0,1% de los pesos del modelo base, lo que reduce drasticamente el coste de distribucion y de inferencia en CPU.
+La relevancia actual radica en que el dominio DAX tiene poca cobertura en modelos generalistas y en que el autor publica evaluaciones verificadas contra Microsoft Fabric Tabular en vivo, con resultados medidos y limites explicitos.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (modelos base Qwen4-35B-A3B y Qwen3-4B); LoRA de atencion con rango `r=32` sobre el flagship |
-| Parametros totales | No disponible (el recuento de parametros del repo no esta verificado; el LoRA flagship ocupa 77 MiB y el starter fusionado 2,33 GiB) |
-| Parametros activos | No disponible |
-| Longitud de contexto | 8192 tokens en los comandos de ejemplo de `llama-server` (`-c 8192`) |
-| Tipos de cuantizacion | GGUF: `Q4_K_M` (starter fusionado), `UD-Q4_K_M` y `UD-IQ4_XS` (flagship con LoRA) |
+| Arquitectura | Transformer MoE (backbone `Qwen4-35B-A3B`) y transformer denso (`Qwen3-4B`); adaptaciones LoRA y shard PLE compacto |
+| Parametros totales | 35B (variante flagship, backbone congelado) / 4B (variante starter) |
+| Parametros activos | 3B (variante MoE `Qwen4-35B-A3B`) |
+| Longitud de contexto | 8192 tokens (valor usado en los ejemplos de ejecucion de la model card) |
+| Tipos de cuantizacion | Q8_0 (shard PLE), Q4_K_M (starter), UD-Q4_K_M y UD-IQ4_XS (flagship) |
 | Idiomas soportados | Ingles (`en`) |
 | Licencia | Apache-2.0 |
-| Formato de pesos | GGUF (LoRA GGUF de un solo archivo y GGUF fusionado) |
+| Formato de pesos | GGUF (via llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El flagship es un adaptador LoRA de atencion de 77 MiB con rango `r=32` que se aplica en tiempo de inferencia sobre `Qwen4-35B-A3B` en GGUF mediante la opcion `--lora` de `llama.cpp`. El starter es un `Qwen3-4B` fusionado con el adaptador y cuantizado a `Q4_K_M` en un unico archivo de 2,33 GiB. El autor indica que el LoRA de 77 MiB edita aproximadamente el 0,1% de los pesos del modelo base.
+La familia se compone de tres artefactos diferenciados. El flagship `qwen4_35b_dax_l3_v3_rl.gguf` es un LoRA de rango 32 (77 MiB) aplicado sobre el backbone MoE `Qwen4-35B-A3B`, que segun el autor edita aproximadamente el 0,1% de los pesos y afecta solo a las capas de atencion. El starter `qwen3_4b_dax_rl_champion_Q4_K_M.gguf` es un merge completo en Q4_K_M sobre `Qwen3-4B` (2,33 GiB). El tercer artefacto, `dax_ple_128k_trained_q8_0.gguf` (285,49 MB), sustituye la tabla de embeddings por capa (Shard-2) de 11,52 GB del modelo stock por una tabla Q8_0 entrenada en DAX, 40,35 veces mas pequena, manteniendo el 100% de los pesos del backbone congelados y reduciendo el pico de RAM de 24,04 GiB a unos 14,8 GiB.
 
-El entrenamiento se realizo sobre modelos semanticos sinteticos "clean-room" y recompensas verificables de ejecucion DAX, sin modelos de clientes ni datasets propietarios. El autor menciona un proceso de RL (los nombres de archivo incluyen `_rl` y `_v3_rl`), aunque no detalla el algoritmo, el numero de tokens de entrenamiento ni la composicion exacta del dataset. Las evaluaciones se describen como examenes ciegos sobre conjuntos retenidos, con separacion declarada entre pools de entrenamiento y test, y las pruebas de nivel 3 se ejecutaron en vivo contra Microsoft Fabric Tabular (region AU East).
+El entrenamiento se realizo sobre modelos semanticos sinteticos clean-room y recompensas verificables de ejecucion DAX, sin modelos de clientes ni datasets propietarios. El shard PLE compacto requiere un parche especifico de llama.cpp (`patches/qwen4_dax_ple_b13501.patch`, build b13501) y la variable `LLAMA_QWEN4_ENABLE_COMPACT_PLE=1`. No se especifica el numero de tokens de entrenamiento ni si se empleo RLHF o DPO, aunque el sufijo `_rl` de los nombres sugiere refuerzo por recompensa verificable.
 
 ## Capacidades
 
-- Generacion y autoria de medidas DAX para Power BI y Microsoft Fabric.
-- Optimizacion de rendimiento: reescritura de `FILTER(Fact, ...)` y `SUMX(..., IF(...))` hacia patrones de Storage Engine con `KEEPFILTERS` y `VAR` sin romper slicers externos.
-- Depuracion y correccion de sintaxis DAX, con una tasa declarada de sintaxis valida del 95% en el starter y del 99-100% en el flagship.
-- Manejo de calendarios fiscales australianos julio-junio (`"6/30"`), relaciones de fecha inactivas con `USERELATIONSHIP`, tablas de presupuesto con `TREATAS`, participaciones con `ALLSELECTED` y snapshots semiaditivos.
-- Restriccion aprendida: cero violaciones de `IFERROR`/`ISERROR` en los benchmarks de nivel 2 y capacidad de abstenerse cuando una medida ya es optima o cuando la columna solicitada no existe en el modelo.
-- Generacion de texto en ingles; no se documentan capacidades de vision, audio, tool calling ni modo de razonamiento explicito.
+- Generacion y reescritura de medidas DAX para Power BI y Microsoft Fabric.
+- Optimizacion de rendimiento: conversion de `FILTER(Fact, ...)` y `SUMX(..., IF(...))` a patrones `KEEPFILTERS` y `VAR` de Storage Engine sin romper slicers externos.
+- Autoría de DAX empresarial: calendarios fiscales australianos julio-junio (`"6/30"`), relaciones de fecha inactivas con `USERELATIONSHIP`, tablas de presupuesto con `TREATAS`, cuotas con `ALLSELECTED` y snapshots semiaditivos.
+- Restriccion activa contra antipatrones: cero violaciones de `IFERROR`/`ISERROR` en los benchmarks reportados.
+- Capacidad de abstenerse cuando una medida ya es optima o cuando la columna solicitada no existe en el modelo.
+- Ejecucion local en CPU mediante llama.cpp, sin salida de datos.
+- No se documentan capacidades de vision, audio, tool calling ni agentes multi-paso.
 
 ## Casos de uso
 
-- Optimizacion de medidas lentas en modelos semanticos de Power BI: el modelo reescribe `FILTER` y `SUMX` con `IF` anidados hacia `KEEPFILTERS` y `VAR`, reduciendo el trabajo del Storage Engine y manteniendo el comportamiento de los slicers externos.
-- Autoria de DAX empresarial en Microsoft Fabric: genera medidas para calendarios fiscales julio-junio, relaciones inactivas con `USERELATIONSHIP` y comparativas con `TREATAS` sobre tablas de presupuesto, un patron recurrente en empresas australianas.
-- Revision de codigo DAX en pipelines internos: el harness local incluido en `dax_eval/` detecta trampas conocidas, como envolver funciones de time-intelligence con `KEEPFILTERS`, lo que permite usarlo como paso de validacion previo a produccion.
-- Asistencia local con cero salida de datos: al ejecutarse con `llama.cpp` en CPU (4,89 tok/s en 2 nucleos para el starter), es adecuado para entornos con requisitos estrictos de confidencialidad donde no se pueden enviar modelos semanticos a servicios en la nube.
-- Generacion de medidas para informes financieros semiaditivos: snapshots de saldos o inventarios donde la agregacion no es aditiva en el tiempo.
-- Formacion y onboarding de analistas: el starter de 2,33 GiB cabe en portatiles modestos y sirve para ensenar patrones DAX correctos con retroalimentacion inmediata y validacion de sintaxis local.
+- Autoría de medidas en Power BI Desktop sin conexion: el starter de 2,33 GiB corre en 2 nucleos de CPU con 4,45 GiB de RAM pico, lo que permite generar y revisar DAX en equipos de analistas sin GPU y sin enviar definiciones del modelo a la nube.
+- Optimizacion de modelos semanticos existentes: el flagship reescribe medidas lentas basadas en iteradores (`SUMX`, `FILTER`) hacia patrones `VAR`/`KEEPFILTERS`, con un 80% de acierto Pass@1 en el conjunto Level-2 de 60 casos empresariales.
+- Despliegue en Microsoft Fabric con huella reducida: el shard PLE de 285,49 MB permite ejecutar `Qwen4-35B-A3B` en un nodo de 2 vCore y 16 GiB, frente a los 24,04 GiB que exige el shard stock de 11,52 GB.
+- Generacion de DAX para calendarios fiscales no estandar: el modelo esta entrenado especificamente para ejercicios julio-junio, relaciones inactivas y logica semiaditiva, casos que los modelos generalistas suelen fallar.
+- Integracion en pipelines de validacion: el repositorio incluye un harness local (`dax_eval/`) que comprueba trampas comunes, como `KEEPFILTERS` alrededor de funciones de time intelligence, antes de promover una medida a produccion.
+- Asistencia a equipos de BI en entornos regulados: al ejecutarse integramente en local con llama.cpp, cumple requisitos de cero egress de datos sobre modelos semanticos confidenciales.
+- Evaluacion y depuracion de DAX en CI: el artefacto starter con `llama-server` (`-c 8192 -ngl 0`) puede levantar un endpoint HTTP local para revisiones automatizadas de sintaxis y semantica.
 
 ## Benchmarks y rendimiento
 
-Resultados declarados por el autor, procedentes de examenes ciegos sobre conjuntos retenidos. El nivel 3 se ejecuto en vivo contra Microsoft Fabric Tabular (AU East).
+Resultados publicados por el autor, obtenidos en examenes ciegos con separacion entre pools de entrenamiento y test; los de Level-3 y DAX-Bench Hard se ejecutaron en vivo contra Microsoft Fabric Tabular (AU East).
 
-Flagship: LoRA de 77 MiB sobre `Qwen4-35B-A3B`
+Flagship `qwen4_35b_dax_l3_v3_rl.gguf` (LoRA de 77 MiB sobre `Qwen4-35B-A3B`):
 
-| Suite | `Qwen4-35B-A3B` sin entrenar | + LoRA (`UD-Q4_K_M`) | + LoRA (`UD-IQ4_XS`, 4 nucleos) |
+| Suite | Base sin entrenar | + LoRA (UD-Q4_K_M) | + LoRA (UD-IQ4_XS, 4 nucleos) |
 |---|---:|---:|---:|
-| Nivel 1 (100 tareas de optimizacion y autoria BI) | 49/100 (49%) | 92/100 (92%, 100% sintaxis, 30/30 autoria) | 91/100 (87% Pass@1, 99% sintaxis) |
-| Nivel 2 (60 medidas DAX empresariales) | 24/60 (40,0%) | 48/60 (80,0%, 100% sintaxis, 0 `IFERROR`) | 48/60 (80,0%, 73,3% Pass@1, 0 `IFERROR`) |
-| Nivel 3 Sealed-300 (Fabric en vivo) | 55/300 estricto / 171/300 worlds (`102/300` cutoffs) | 80/300 estricto / 183/300 worlds (`0/300` cutoffs, 3,77x mas rapido) | n/a |
+| Level-1 (100 casos de optimizacion y autoría BI) | 49/100 (49%) | 92/100 (92%, 100% sintaxis, 30/30 autoría) | 91/100 (87% Pass@1, 99% sintaxis) |
+| Level-2 (60 casos DAX empresarial) | 24/60 (40,0%) | 48/60 (80,0%, 100% sintaxis, 0 `IFERROR`) | 48/60 (80,0%, 73,3% Pass@1, 0 `IFERROR`) |
+| Level-3 Sealed-300 (Fabric en vivo) | 55/300 estricto / 171/300 worlds (102/300 cutoffs) | 80/300 estricto / 183/300 worlds (0/300 cutoffs, 3,77x mas rapido) | no disponible |
 
-Starter: `Qwen3-4B` fusionado en `Q4_K_M`
+Shard PLE compacto `dax_ple_128k_trained_q8_0.gguf` (285,49 MB, sustituto de Shard-2):
 
-| Suite | `Qwen3-4B` sin entrenar | Starter DAX (`Q4_K_M`) |
+| Suite | Shard stock 11,52 GB Pass@1 | DAX-PLE Pass@1 | DAX-PLE + MBR-Exec + reparacion 1 turno |
+|---|---:|---:|---:|
+| DAX-Bench Hard v1 (24 tareas) | 9/24 (37,5%) | 11/24 (45,8%) | 12/24 (50,0%, 13/24 Pass@5) |
+| DAX-Bench Hard v2 (18 tareas) | 4/18 (22,2%) | 4/18 (22,2%) | 4/18 (22,2%) |
+| Combinado 42 tareas | 13/42 (31,0%) | 15/42 (35,7%) | 16/42 (38,1%, 17/42 Pass@5) |
+
+Starter `qwen3_4b_dax_rl_champion_Q4_K_M.gguf` (2,33 GiB):
+
+| Suite | `Qwen3-4B` sin entrenar | Starter Q4_K_M |
 |---|---:|---:|
-| Nivel 1 (100 tareas de optimizacion y autoria BI) | 43/100 (43%) | 71/100 Pass@1 (80/100 con comprobacion de sintaxis local, 95% sintaxis valida) |
+| Level-1 (100 casos) | 43/100 (43%) | 71/100 Pass@1 (80/100 con comprobacion de sintaxis local, 95% sintaxis valida) |
 
-Rendimiento en CPU declarado: el flagship con `UD-IQ4_XS` en 4 nucleos alcanza 8,29 tok/s, 23,23 GiB de RAM pico y 18,94 s de latencia media en caliente; el starter en 2 nucleos alcanza 4,89 tok/s, 4,45 GiB de RAM pico y 0 cutoffs.
+Rendimiento en CPU reportado: flagship con `UD-IQ4_XS` en 4 nucleos, 8,29 tok/s, 23,23 GiB de RAM pico y 18,94 s de latencia media en caliente; starter en 2 nucleos, 4,89 tok/s, 4,45 GiB de RAM pico y 0 cutoffs.
 
 ## Requisitos de hardware
 
-- Flagship con LoRA: el autor reporta 23,23 GiB de RAM pico en CPU con `UD-IQ4_XS`, por lo que se recomienda un equipo con al menos 24-32 GiB de RAM si se ejecuta en CPU. No se publican requisitos de VRAM.
-- Starter fusionado: 4,45 GiB de RAM pico en CPU con `Q4_K_M`; cabe en portatiles con 8 GiB de RAM.
-- GPU: no se documentan GPU recomendadas ni configuraciones con offload (`-ngl 0` en el ejemplo del starter sugiere ejecucion en CPU). No disponible informacion sobre A100, H100 o RTX 4090.
-- Despliegue: `llama.cpp` mediante `llama-server`, con `-c 8192`, `-fa on` para flash attention en el flagship y `--lora` para cargar el adaptador. No se documentan otras opciones como vLLM, Ollama o TGI.
-- Throughput y latencia: 8,29 tok/s y 18,94 s de latencia media en caliente (flagship, 4 nucleos, `UD-IQ4_XS`); 4,89 tok/s (starter, 2 nucleos).
+- Flagship con LoRA sobre `Qwen4-35B-A3B` en `UD-IQ4_XS`: 23,23 GiB de RAM pico en 4 nucleos de CPU (medido por el autor); con el shard PLE compacto, el pico baja a unos 14,8 GiB, apto para un nodo Fabric de 2 vCore y 16 GiB.
+- Flagship sin el shard compacto: 24,04 GiB de RAM pico (4 vCore), segun la model card.
+- Starter `Qwen3-4B` Q4_K_M: 4,45 GiB de RAM pico en 2 nucleos de CPU; cabe en cualquier portatil moderno y en GPUs consumer con 6 GB o mas de VRAM.
+- GPU recomendadas: no se especifican; la model card documenta ejecucion en CPU con llama.cpp. Por tamano, el flagship MoE de 35B en cuantizacion 4 bits encajaria en GPUs de 24 GB o superiores (RTX 4090, A100, H100), pero no hay mediciones publicadas en GPU.
+- Opciones de despliegue: `llama-server` (llama.cpp). El shard PLE compacto exige el build b13501 con el parche `patches/qwen4_dax_ple_b13501.patch` y `LLAMA_QWEN4_ENABLE_COMPACT_PLE=1`. No se documentan soportes para vLLM, Ollama ni TGI.
+- Throughput y latencia: 8,29 tok/s y 18,94 s de latencia media en caliente para el flagship en 4 nucleos; 4,89 tok/s para el starter en 2 nucleos.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento DAX declarado | Licencia | Disponibilidad |
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Disponibilidad |
 |---|---|---|---|---|---|
-| `tenfingers/dax-model` (flagship, LoRA 77 MiB sobre Qwen4-35B-A3B) | No disponible (LoRA de 77 MiB) | 8192 tokens | 92/100 nivel 1; 80/300 estricto en Sealed-300 | Apache-2.0 | GGUF en Hugging Face |
-| `tenfingers/dax-model` (starter, Qwen3-4B fusionado `Q4_K_M`) | No disponible (2,33 GiB en `Q4_K_M`) | 8192 tokens | 71/100 Pass@1 en nivel 1 | Apache-2.0 | GGUF en Hugging Face |
-| `Qwen4-35B-A3B` sin adaptar | No disponible | No disponible | 49/100 nivel 1; 24/60 nivel 2; 55/300 estricto en nivel 3 | Apache-2.0 (segun el autor) | GGUF en Hugging Face (`unsloth/Qwen4-35B-A3B-GGUF`) |
-| `Qwen3-4B` sin adaptar | No disponible | No disponible | 43/100 nivel 1 | Apache-2.0 (segun el autor) | Hugging Face (`Qwen/Qwen3-4B`) |
+| `tenfingers/dax-model` (flagship) | 35B totales / 3B activos (LoRA de 77 MiB) | 8192 | Especialista DAX para Power BI y Fabric | Apache-2.0 | GGUF en Hugging Face |
+| `tenfingers/dax-model` (starter) | 4B | 8192 | Especialista DAX, ejecucion en CPU | Apache-2.0 | GGUF en Hugging Face |
+| `Qwen4-35B-A3B` (base) | 35B totales / 3B activos | no disponible en la informacion | Modelo generalista MoE | Apache-2.0 (segun el autor) | GGUF en Hugging Face |
+| `Qwen3-4B` (base) | 4B | no disponible en la informacion | Modelo generalista denso | Apache-2.0 (segun el autor) | Hugging Face |
 
-No se han identificado en la informacion disponible otros modelos especializados en DAX para Power BI con los que comparar directamente.
+No se dispone de comparativas con otros especialistas en DAX en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- El LoRA flagship edita solo el 0,1% de los pesos de `Qwen4-35B-A3B`; el autor reconoce que los casos limite no vistos del motor SQLBI se estancan en torno al 61% de worlds en vivo (26,7% estricto) en Sealed-300.
-- Riesgo de alucinacion en DAX: el propio autor advierte de validar siempre las medidas generadas contra el modelo semantico real antes de desplegarlas en produccion.
-- Restriccion tecnica documentada: nunca usar `KEEPFILTERS` alrededor de funciones de time-intelligence; el harness `dax_eval/` detecta esta y otras trampas comunes.
-- Cobertura idiomatica limitada al ingles; no se declara soporte de otros idiomas.
-- Contexto de ejemplo de 8192 tokens; no se documenta una ventana mayor.
-- Los benchmarks son autoinformados por el autor y no han sido replicados de forma independiente; el repositorio tiene 0 descargas y 0 likes en el momento de la consulta.
-- La licencia Apache-2.0 permite uso comercial, pero hereda las condiciones de los modelos base `Qwen4-35B-A3B` y `Qwen3-4B`; conviene verificar las licencias upstream antes de un despliegue comercial.
-- El recuento de parametros del repositorio no esta verificado y no debe usarse para inferir el tamano de pesos ni la VRAM necesaria.
+- El LoRA de 77 MiB modifica aproximadamente el 0,1% de los pesos del backbone y solo las capas de atencion; en casos limite de motor SQLBI no vistos durante el entrenamiento el rendimiento se estanca en torno al 61% de worlds (26,7% estricto) en Sealed-300.
+- Toda medida generada debe validarse contra el modelo semantico real antes de desplegarla en produccion.
+- No usar `KEEPFILTERS` alrededor de funciones de time intelligence; el harness `dax_eval/` detecta esta y otras trampas, pero la comprobacion es responsabilidad del usuario.
+- El modelo esta entrenado y etiquetado unicamente en ingles; no hay soporte multilingue documentado.
+- El shard PLE compacto requiere un parche y una variable de entorno especificos de llama.cpp (build b13501); sin ellos no funciona como sustituto directo del Shard-2.
+- Los benchmarks son autoinformados por el autor; no hay evaluaciones independientes publicadas.
+- El contexto documentado en los ejemplos de ejecucion es de 8192 tokens; no se especifica la longitud maxima nativa del backbone.
+- El modelo base `Qwen4-35B-A3B` aparece referenciado en la model card; conviene verificar la disponibilidad y los terminos exactos de los repositorios upstream antes de uso comercial.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/tenfingers/dax-model
-- Modelo base flagship (GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Hugging Face: https://huggingface.co/tenfingers/dax-model
 - Modelo base starter: https://huggingface.co/Qwen/Qwen3-4B
-- `llama.cpp` (runtime recomendado): https://github.com/ggml-org/llama.cpp
+- Modelo base flagship (GGUF): https://huggingface.co/unsloth/Qwen4-35B-A3B-GGUF
+- Modelo base del shard PLE: https://huggingface.co/ISTA-DASLab/Qwen4-35B-A3B-GSQ-RCO-GGUF
+- No se han encontrado papers, blogs, repositorios ni demos adicionales en la informacion disponible.

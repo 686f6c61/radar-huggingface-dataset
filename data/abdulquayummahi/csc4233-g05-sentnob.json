@@ -1,0 +1,52 @@
+{
+  "schema": 2,
+  "id": "abdulquayummahi/csc4233-g05-sentnob",
+  "slug": "abdulquayummahi-csc4233-g05-sentnob",
+  "author": "abdulquayummahi",
+  "url": "https://huggingface.co/abdulquayummahi/csc4233-g05-sentnob",
+  "created_at": "2026-12-23T19:46:43.000Z",
+  "updated_at": "2026-12-23T20:01:57.000Z",
+  "license": null,
+  "license_family": "unknown",
+  "pipeline_tag": "text-classification",
+  "library": "transformers",
+  "languages": [
+    "bn"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "electra",
+    "text-classification",
+    "sentiment-analysis",
+    "bangla",
+    "sentnob",
+    "bn",
+    "base_model:csebuetnlp/banglabert",
+    "base_model:finetune:csebuetnlp/banglabert",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": 110619651,
+  "parameters_human": "110.6M",
+  "storage_bytes": 442502748,
+  "storage_human": "443 MB",
+  "context_length": null,
+  "base_model": "csebuetnlp/banglabert",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

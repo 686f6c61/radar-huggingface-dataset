@@ -2,95 +2,92 @@
 
 ## Resumen
 
-`wan-vae-minecraft-128-224` es un autoencoder variacional (VAE) para vídeo, afinado por el proyecto FlowCraft a partir del VAE de `Wan-AI/Wan2.2-TI2V-5B-Diffusers`. Su función no es generar vídeo de forma directa, sino codificar fotogramas de Minecraft (resolución 128x224, RGB) a un espacio latente compacto y reconstruirlos, sirviendo de pieza de compresión espacio-temporal para un modelo del mundo autorregresivo.
+`wan-vae-minecraft-128-224` es un autoencoder variacional (VAE) para vídeo desarrollado por flowcraft-wm, obtenido al ajustar finamente el decodificador del VAE de `Wan-AI/Wan2.2-TI2V-5B-Diffusers` (`AutoencoderKLWan`) sobre vídeo de Minecraft a resolución 128x224. El codificador permanece sin cambios, por lo que genera exactamente los mismos latentes que el VAE público; la mejora se concentra en la reconstrucción, donde el decodificador ajustado reproduce con más nitidez elementos pequeños como la mirilla (crosshair) y la interfaz del juego.
 
-El modelo se entrenó sobre vídeos de gameplay del proyecto Video Pre-Training de OpenAI (dataset MineRL/VPT), reconstruyendo episodios de forma independiente de las acciones. Con 704,7 millones de parámetros y un ajuste fino únicamente del decodificador durante 42.500 pasos, alcanza un `val/loss` de 0,6624. Es relevante porque los latentes publicados en `flowcraft-wm/minecraft-latents-128-224-v2` se codificaron con este VAE, lo que lo convierte en la pieza de referencia para reproducir o extender el pipeline de FlowCraft en tareas de modelado del mundo en entornos discretos tipo Minecraft.
-
-La ficha se basa exclusivamente en los metadatos del Hub y la model card; no hay información pública sobre benchmarks estándar ni sobre el rendimiento de reconstrucción en métricas PSNR/SSIM/LPIPS más allá del `val/loss` reportado.
+Forma parte del proyecto FlowCraft, un modelo del mundo (world model) autorregresivo en tiempo real para Minecraft a largo horizonte. Su relevancia radica en que los latentes del conjunto de datos `flowcraft-wm/minecraft-latents-128-224-v2` se codificaron con este VAE, de modo que cualquier pipeline que entrene o evalúe sobre esos latentes debe usar este decodificador para obtener reconstrucciones fieles. El modelo se distribuye con licencia Apache-2.0 y formato safetensors compatible con la librería `diffusers`.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | AutoencoderKLWan (VAE de vídeo, variante de Wan 2.2) |
+| Arquitectura | VAE para vídeo (`AutoencoderKLWan`), decodificador ajustado finamente; codificador sin cambios |
 | Parametros totales | 704.688.668 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (VAE de vídeo; ventana temporal definida por `ctx_len_fr`/`pred_len_fr` en el entrenamiento: 17 y 16 fotogramas) |
-| Tipos de cuantizacion | no disponible (pesos publicados en safetensors; el ejemplo de uso carga en float32) |
-| Idiomas soportados | no disponible (modelo de vídeo, no de texto) |
+| Longitud de contexto | no disponible (no aplica; VAE de vídeo, ventana de 65 fotogramas en evaluación) |
+| Tipos de cuantizacion | no disponible (el autor carga los pesos en `float32`) |
+| Idiomas soportados | no disponible (modelo de imagen/vídeo, no de texto) |
 | Licencia | Apache-2.0 |
 | Formato de pesos | safetensors (librería `diffusers`) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un `AutoencoderKLWan`, el VAE espacio-temporal que acompaña al modelo de difusión Wan 2.2 TI2V-5B. Codifica secuencias de vídeo RGB a latentes y las decodifica de vuelta; en el pipeline de FlowCraft actúa como compresor de fotogramas para el modelo del mundo autorregresivo, no como generador. El ajuste fino se aplicó solo al decodificador (`finetune: decoder`) con precisión mixta bfloat16, batch de 12, learning rate 1e-5 y 42.500 pasos guardados (el máximo configurado era 150.000).
+El modelo es un VAE de vídeo del tipo `AutoencoderKLWan`, el mismo componente que emplea la familia Wan 2.2 TI2V-5B. Solo se ha ajustado finamente el decodificador (`"finetune": "decoder"`), manteniendo congelado el codificador para preservar la compatibilidad de los latentes con el VAE público. El entrenamiento se realizó sobre fotogramas muestreados de los vídeos de gameplay de Minecraft publicados por el proyecto Video Pre-Training de OpenAI (dataset minerl), a resolución 128x224 (alto x ancho), sin condicionamiento por acciones.
 
-La función de pérdida combina L1 (peso 3,0), KL (peso 3e-6) y LPIPS con red VGG (peso 3,0), sin término temporal (`temporal_w: 0.0`) y sin GAN (`use_gan: false`). Los datos provienen de vídeos de Minecraft de OpenAI Video Pre-Training, redimensionados a 128x224, con `ctx_len_fr` de 17 fotogramas y `pred_len_fr` de 16 en entrenamiento; la evaluación usa ventanas de 60 fotogramas con `eval_data_stride` 1. El mejor `val/loss` registrado es 0,6624489867687225 en el paso 42.500. El script de reproducción es `scripts/finetune_wan_vae.py` y el commit fuente `d42279d158f9a42a08a322c1947120e03fab25c9`.
+La función de pérdida combina L1 (peso 3.0), KL (peso 3e-6) y LPIPS con red VGG (peso 3.0), sin pérdida temporal ni GAN. Se entrenó con precisión mixta en bfloat16, `batch_size` 12, tasa de aprendizaje 1e-5, semilla 123 y un máximo de 150.000 pasos; el mejor checkpoint se guardó en el paso 42.500 con `val/loss` de 0,6624. La configuración de datos usa ventanas de 17 fotogramas de contexto y 16 de predicción, con 512 clips de validación y 1.024 de test.
 
 ## Capacidades
 
-- Codificación y reconstrucción de vídeo RGB de Minecraft a resolución 128x224 (alto x ancho).
-- Compresión a espacio latente utilizable por modelos del mundo autorregresivos (latentes compatibles con `flowcraft-wm/minecraft-latents-128-224-v2`).
-- Reconstrucción independiente de acciones: no requiere condicionamiento por acción ni estado del entorno.
-- Integración nativa con `diffusers` mediante `AutoencoderKLWan.from_pretrained(...)`.
-- No es un modelo de texto: no tiene generación de lenguaje, tool calling, agentes ni capacidades multilingües.
-- No incluye modo de razonamiento ni etiquetas think.
+- Reconstrucción de vídeo de Minecraft a 128x224 píxeles (alto x ancho) a partir de latentes.
+- Codificación de fotogramas de Minecraft a latentes compatibles bit a bit con el VAE público de Wan 2.2 TI2V-5B.
+- Reconstrucción más nítida de detalles finos (mirilla, interfaz) que el decodificador público.
+- Evaluación de calidad de reconstrucción mediante PSNR, SSIM y LPIPS.
+- Integración directa con `diffusers` (`AutoencoderKLWan.from_pretrained`).
+- No soporta generación de texto, tool calling, agentes ni capacidades multilingües: es un componente de compresión/descompresión de vídeo, no un modelo de lenguaje.
 
 ## Casos de uso
 
-- Compresión de gameplay de Minecraft para entrenamiento de modelos del mundo: el VAE convierte clips RGB de 128x224 en latentes compactos que reducen el coste de secuencias largas en el entrenamiento de modelos autorregresivos como FlowCraft.
-- Reproducción del pipeline de FlowCraft: al ser el VAE con el que se generaron los latentes públicos `minecraft-latents-128-224-v2`, permite reconstruir el dataset de latentes y validar experimentos del paper.
-- Evaluación de calidad de reconstrucción en dominios discretos: útil para medir PSNR, SSIM y LPIPS sobre clips de Minecraft y comparar variantes de VAE en ese dominio concreto.
-- Preprocesado de datasets de vídeo para investigación en world models: codificar clips de MineRL/VPT a latentes antes de entrenar modelos de predicción de estado.
-- Prototipado de agentes visuales en entornos Minecraft: servir de módulo de percepción comprimida en pipelines que aprenden políticas o modelos de transición sobre observaciones visuales.
-- Benchmarking de VAEs de vídeo en baja resolución: referencia para comparar arquitecturas de autoencoder espacio-temporal en un dominio concreto y reproducible (128x224, Minecraft).
-- Generación de latentes para modelos de difusión o autorregresivos condicionados por vídeo: el VAE actúa como encoder/decoder estándar en pipelines de `diffusers`.
+- Entrenamiento de world models sobre Minecraft: el VAE codifica los fotogramas a latentes compactos y el decodificador los reconstruye al final del pipeline; usar este decodificador es obligatorio para que los latentes de `minecraft-latents-128-224-v2` se reconstruyan con la calidad esperada.
+- Evaluación de modelos generativos de vídeo: permite medir PSNR/SSIM/LPIPS de fotogramas generados frente a los originales en el dominio Minecraft con una referencia de reconstrucción más fiel (32,44 dB frente a 29,25 dB del decodificador público).
+- Compresión de datasets de gameplay: reduce el almacenamiento de clips de Minecraft a latentes de baja dimensión y los recupera con detalle suficiente para conservar la interfaz y la mirilla.
+- Investigación en world models autorregresivos: sirve como componente de visión en arquitecturas que predicen latentes futuros (como FlowCraft) y necesitan decodificar predicciones a vídeo para inspección visual.
+- Análisis de vídeo de agentes en Minecraft: al reconstruir con precisión la interfaz y la mirilla, facilita tareas posteriores de detección de HUD o seguimiento de la posición del cursor.
+- Prototipado de pipelines de difusión de vídeo: al ser compatible con `AutoencoderKLWan`, se puede sustituir el VAE público en pipelines de Wan 2.2 TI2V-5B cuando el dominio objetivo sea Minecraft.
+- Generación de clips de validación para comparativas: permite reconstruir clips de 65 fotogramas de episodios no vistos y comparar visualmente decodificadores.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible, al no ser un modelo de lenguaje. El único dato de rendimiento reportado es la métrica de validación del entrenamiento:
+Métricas de reconstrucción publicadas por el autor sobre clips de 65 fotogramas de ocho episodios no vistos (hold-out):
 
-| Metrica | Valor | Paso |
+| Metrica | Este VAE (decoder ajustado) | VAE publico Wan 2.2 TI2V-5B |
 |---|---|---|
-| val/loss (min) | 0,6624489867687225 | 42500 |
+| PSNR | 32,44 dB | 29,25 dB |
+| SSIM | 0,892 | 0,854 |
+| LPIPS | no disponible | no disponible |
 
-La configuración de entrenamiento habilita métricas PSNR, SSIM y LPIPS con 256 muestras de validación, pero sus valores no se publican en la model card.
+Mejor `val/loss` durante el entrenamiento: 0,6624 en el paso 42.500.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible de forma explícita; con 704,7 M de parámetros en float32 (como en el ejemplo de carga) los pesos ocupan aproximadamente 2,8 GB, más activaciones de vídeo (secuencias de 17 a 60 fotogramas a 128x224).
-- GPU recomendadas: no disponible; por tamaño, cualquier GPU con al menos 8-12 GB de VRAM debería poder cargar el modelo en float32 para clips cortos.
-- Cabe en GPU de consumo: previsiblemente sí en RTX 3090/4090 y GPUs con 16 GB o más, aunque no hay datos publicados de consumo real.
-- Opciones de despliegue: `diffusers` (librería declarada); no se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un VAE de vídeo).
+- VRAM estimada para inferencia: no disponible de forma explícita; con 704,7 M de parámetros en `float32` (unos 2,8 GB de pesos) se puede ejecutar en GPUs de consumo con 8-12 GB de VRAM, dependiendo de la resolución y del número de fotogramas procesados por lote.
+- GPU recomendadas: no disponibles en la documentación; el entrenamiento se realizó en CUDA con precisión mixta bfloat16.
+- Cabe en GPU de consumo: sí, previsiblemente en tarjetas con 8 GB o más (por ejemplo, RTX 3070/4060 en adelante), aunque el autor no publica requisitos oficiales.
+- Opciones de despliegue: `diffusers` con `AutoencoderKLWan.from_pretrained`; no se mencionan vLLM, llama.cpp, Ollama ni TGI (no aplican a un VAE de vídeo).
 - Latencia y throughput: no disponibles.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto / resolucion | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| flowcraft-wm/wan-vae-minecraft-128-224 | 704,7 M | 128x224, ventanas de 17-60 fotogramas | Apache-2.0 | Hugging Face, diffusers |
-| Wan-AI/Wan2.2-TI2V-5B-Diffusers (VAE base) | no disponible (VAE del modelo de 5B) | resolución nativa de Wan 2.2 | Apache-2.0 | Hugging Face, diffusers |
-| Otros VAEs de vídeo (p. ej. los de Stable Video Diffusion o CogVideoX) | no disponible en la información proporcionada | resoluciones distintas | no disponible | Hugging Face |
-
-La comparativa se limita al modelo base declarado; no hay datos públicos en la información proporcionada sobre alternativas específicas para Minecraft.
+| Modelo | Parametros | Contexto / resolucion | Rendimiento (PSNR / SSIM) | Licencia | Disponibilidad |
+|---|---|---|---|---|---|
+| `flowcraft-wm/wan-vae-minecraft-128-224` | 704,7 M | 128x224, clips de 65 fotogramas en evaluacion | 32,44 dB / 0,892 | Apache-2.0 | Hugging Face (288 descargas) |
+| VAE publico de `Wan-AI/Wan2.2-TI2V-5B-Diffusers` | no disponible | misma arquitectura `AutoencoderKLWan` | 29,25 dB / 0,854 (en Minecraft) | Apache-2.0 | Hugging Face |
+| Otros VAE de video (p. ej. los de familias de difusion de video) | no disponible | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Dominio muy restringido: entrenado exclusivamente con vídeos de Minecraft (OpenAI VPT) a 128x224; su rendimiento fuera de ese dominio o resolución no está garantizado.
-- Solo se ajustó el decodificador; el encoder permanece el del VAE base de Wan 2.2, lo que puede limitar la adaptación del espacio latente al dominio Minecraft.
-- Sin término temporal en la pérdida (`temporal_w: 0.0`) y sin GAN: la coherencia temporal entre fotogramas no se optimiza explícitamente y puede degradarse en secuencias largas.
-- Riesgo de artefactos de reconstrucción en texturas finas o movimientos rápidos propios de Minecraft; no hay métricas PSNR/SSIM/LPIPS publicadas para cuantificarlo.
-- Licencia Apache-2.0 heredada del modelo base; permite uso comercial, pero conviene verificar las condiciones del dataset de entrenamiento (OpenAI VPT/MineRL) para usos derivados.
-- No es un modelo generativo de texto ni de vídeo por sí mismo: no debe esperarse generación de vídeo directa, solo codificación y reconstrucción.
-- Los latentes solo son compatibles con el pipeline de FlowCraft y con el VAE base de Wan 2.2; mezclar latentes de otros VAEs producirá reconstrucciones incorrectas.
-- Sin información sobre sesgos, idiomas ni comportamiento fuera de Minecraft; la model card no documenta evaluaciones de robustez.
+- El ajuste está especializado en Minecraft a 128x224; fuera de ese dominio o resolución la calidad de reconstrucción puede degradarse respecto al VAE público.
+- El decodificador se entrenó sin condicionamiento por acciones ni pérdida temporal, por lo que la coherencia temporal entre fotogramas no se optimizó explícitamente.
+- Riesgo de artefactos en escenas no representadas en el dataset (efectos, iluminación atípica, otras interfaces).
+- La licencia Apache-2.0 permite uso comercial, pero conviene revisar las condiciones del dataset subyacente (vídeos de OpenAI Video Pre-Training) si se redistribuyen datos derivados.
+- El script de ajuste fino no forma parte de la publicación de código; solo se proporciona la configuración de entrenamiento.
+- El campo `pipeline` no está definido en el Hub y no se publican idiomas soportados (no aplica).
+- El modelo no es un generador: no produce vídeo desde texto ni desde ruido, solo codifica y decodifica.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/flowcraft-wm/wan-vae-minecraft-128-224
 - Modelo base: https://huggingface.co/Wan-AI/Wan2.2-TI2V-5B-Diffusers
+- Documentación de `AutoencoderKLWan` en diffusers: https://huggingface.co/docs/diffusers/main/en/api/models/autoencoderkl_wan
 - Dataset de latentes: https://huggingface.co/datasets/flowcraft-wm/minecraft-latents-128-224-v2
-- Organización FlowCraft: https://huggingface.co/flowcraft-wm
-- Página del proyecto FlowCraft: https://www.aidanscannell.com/flowcraft/
-- Documentación de AutoencoderKLWan en diffusers: https://huggingface.co/docs/diffusers/main/en/api/models/autoencoderkl_wan
-- Repositorio Video-Pre-Training de OpenAI: https://github.com/openai/Video-Pre-Training
+- Página del proyecto FlowCraft: https://flowcraft-wm.github.io
+- Repositorio OpenAI Video Pre-Training: https://github.com/openai/Video-Pre-Training
+- Organización en Hugging Face: https://huggingface.co/flowcraft-wm

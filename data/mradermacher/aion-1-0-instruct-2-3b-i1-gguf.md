@@ -2,82 +2,96 @@
 
 ## Resumen
 
-Aion-1.0-Instruct-2.3B-i1-GGUF es una cuantización en formato GGUF, generada con método imatrix (i1), del modelo instructivo Aion-1.0-Instruct-2.3B desarrollado por Microsoft. El repositorio está mantenido por mradermacher, un autor habitual de cuantizaciones GGUF para la comunidad de inferencia local, y deriva directamente del modelo base original alojado en Hugging Face bajo el identificador microsoft/Aion-1.0-Instruct-2.3B.
+Aion-1.0-Instruct-2.3B-i1-GGUF es la distribucion en formato GGUF del modelo Aion-1.0-Instruct-2.3B de Microsoft, cuantizado por mradermacher. Se trata de una variante del modelo instructivo de 2,3 mil millones de parametros publicada por Microsoft, convertida a GGUF para facilitar su ejecucion con llama.cpp, Ollama y otros motores de inferencia local. El repo ofrece cuantizaciones imatrix ("i1"), que aplican pesos de importancia para mejorar la fidelidad en rangos de 1 a 6 bits.
 
-El modelo está orientado a tareas de resumen, reescritura y conversación (chat), con soporte multilingüe declarado para ocho idiomas: inglés, alemán, español, portugués, italiano, francés, chino y japonés. Su tamaño compacto (aproximadamente 2,3 mil millones de parámetros según la nomenclatura del nombre, con 1.206.772 parámetros registrados en los metadatos del Hub) lo hace apto para ejecución en hardware de consumo mediante llama.cpp, Ollama u otros motores compatibles con GGUF.
+El modelo esta optimizado para tareas de resumen, reescritura y conversacion (chat), y declara soporte para ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones. Su tamano compacto (2,29 mil millones de parametros) lo hace apto para desplegarse en GPU de consumo y en entornos CPU mediante cuantizacion, con ficheros que van desde 0,8 GB (IQ1_S) hasta 2,0 GB (Q6_K).
 
-La relevancia de esta publicación radica en que ofrece versiones cuantizadas del modelo original para facilitar su despliegue en entornos con recursos limitados, manteniendo la licencia MIT del modelo base. El repositorio fue creado en diciembre de 2026 y no registra descargas ni likes en el momento de la consulta.
+Es relevante por su combinacion de licencia MIT (permisiva para uso comercial), soporte multilingue amplio y una familia completa de cuantizaciones GGUF listas para descargar, lo que reduce la barrera de entrada para integrar un modelo instructivo pequeno en pipelines de resumen y reescritura en produccion o en local.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | No disponible (modelo base de tipo transformer, inferido por el pipeline de transformers; no se detalla en la información proporcionada) |
-| Parametros totales | 2,3B (según nomenclatura del nombre); metadatos del Hub indican 1.206.772 parámetros de pesos completos |
-| Parametros activos | No aplica (no se indica que sea MoE) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | GGUF con cuantizaciones ponderadas/imatrix (i1): Q2_K, IQ3_M, Q4_K_S, IQ3_XXS, Q3_K_M, small-IQ4_NL, Q4_K_M, IQ2_M, Q6_K, IQ4_XS, Q2_K_S, IQ1_M, Q3_K_S, IQ2_XXS, Q3_K_L, IQ2_XS, Q5_K_S, IQ2_S, IQ1_S, Q5_K_M, Q4_0, IQ3_XS, Q4_1, IQ3_S |
-| Idiomas soportados | Inglés (en), alemán (de), español (es), portugués (pt), italiano (it), francés (fr), chino (zh), japonés (ja) |
+| Arquitectura | no disponible (el repo declara `custom_code` en transformers; detalles internos no disponibles) |
+| Parametros totales | 2.288.831.488 (aprox. 2,3 B) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF imatrix (i1): IQ1_S, IQ1_M, IQ2_XXS, IQ2_XS, IQ2_S, IQ2_M, Q2_K_S, IQ3_XXS, Q2_K, IQ3_XS, IQ3_S, Q3_K_S, IQ3_M, Q3_K_M, Q3_K_L, IQ4_XS, IQ4_NL, Q4_0, Q4_K_S, Q4_K_M, Q4_1, Q5_K_S, Q5_K_M, Q6_K; ademas existe una version estatica GGUF |
+| Idiomas soportados | en, de, es, pt, it, fr, zh, ja |
 | Licencia | MIT |
-| Formato de pesos | GGUF (cuantizado); el modelo base original está en formato transformers/safetensors |
+| Formato de pesos | GGUF (imatrix i1); repositorio base en transformers/safetensors |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información detallada sobre la arquitectura interna, el proceso de entrenamiento, el volumen de tokens utilizados, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. La model card del repositorio de cuantización no incluye estos datos, y únicamente se referencia el modelo base microsoft/Aion-1.0-Instruct-2.3B como origen.
+La informacion disponible no detalla la arquitectura interna del modelo base (no se especifica si es un transformer denso, MoE, SSM o hibrido). Los metadatos del Hub indican `custom_code` en la libreria transformers, lo que implica que el modelo requiere codigo personalizado anadido al paquete estandar. El numero exacto de parametros es 2.288.831.488.
 
-La innovación técnica destacable de este repositorio concreto es el uso de cuantizaciones imatrix (i1), que emplean una matriz de importancia calculada sobre el modelo para preservar mejor la calidad en niveles de cuantización bajos. El repositorio incluye un fichero imatrix (Aion-1.0-Instruct-2.3B.imatrix.gguf, 0,1 GB) que permite generar cuantizaciones personalizadas. Se menciona también que existen cuantizaciones estáticas en el repositorio mradermacher/Aion-1.0-Instruct-2.3B-GGUF.
+El repositorio corresponde a una cuantizacion imatrix (i1) generada por mradermacher a partir de `microsoft/Aion-1.0-Instruct-2.3B`. Las cuantizaciones imatrix emplean pesos de importancia calculados con datos de calibracion para asignar mas precision a los tensores mas relevantes, lo que suele mejorar la perplejidad en cuantizaciones de baja precision. No se dispone de datos sobre el numero de tokens de entrenamiento, composicion del dataset, ni tecnicas de ajuste (RLHF, DPO, SFT). Existe tambien una serie de cuantizaciones estaticas en `mradermacher/Aion-1.0-Instruct-2.3B-GGUF`.
 
 ## Capacidades
 
-- Generación de texto y conversación multi-turno (etiqueta chat).
-- Resumen de documentos (pipeline declarado: summarization).
-- Reescritura de texto (etiqueta rewriting).
-- Soporte multilingüe en ocho idiomas: inglés, alemán, español, portugués, italiano, francés, chino y japonés.
-- Compatibilidad con endpoints (etiqueta endpoints_compatible).
-- No se documenta soporte de tool calling, function calling, agentes, razonamiento multi-paso, visión, audio ni modo de pensamiento en la información disponible.
+- Generacion de texto y conversacion multiturno (etiqueta `chat`).
+- Resumen de documentos y textos largos (pipeline declarado: `summarization`).
+- Reescritura de texto (etiqueta `rewriting`).
+- Soporte multilingue en ocho idiomas: ingles, aleman, espanol, portugues, italiano, frances, chino y japones.
+- Ejecucion local en CPU o GPU via GGUF (llama.cpp, Ollama y compatibles).
+- Compatible con endpoints (etiqueta `endpoints_compatible`).
+- Soporte de tool calling / function calling: no disponible.
+- Capacidades de agentes y razonamiento multi-paso: no disponible.
+- Vision, audio o modo thinking: no disponible en la informacion.
 
 ## Casos de uso
 
-- Resumen automático de documentos largos: el modelo está etiquetado específicamente para tareas de summarization, por lo que puede emplearse para condensar artículos, informes o correos en cualquiera de los ocho idiomas soportados.
-- Reescritura y mejora de textos: la etiqueta rewriting indica que el modelo puede reformular contenido manteniendo el significado, útil para edición de contenido, adaptación de tono o corrección de estilo.
-- Asistentes conversacionales ligeros: su tamaño compacto permite desplegarlo como chatbot local en equipos personales mediante llama.cpp u Ollama, gestionando conversaciones en varios idiomas sin depender de la nube.
-- Procesamiento multilingüe en el borde (edge): al soportar ocho idiomas y ejecutarse en GGUF cuantizado, puede integrarse en aplicaciones de escritorio o dispositivos con recursos moderados para tareas de resumen y reescritura en tiempo real.
-- Generación de resúmenes en pipelines de datos: puede incorporarse en flujos de procesamiento por lotes para resumir grandes volúmenes de texto en inglés, español, francés, alemán, portugués, italiano, chino o japonés.
-- Prototipado rápido de aplicaciones de chat: gracias a la licencia MIT y a la disponibilidad de cuantizaciones de distintos tamaños (desde IQ1_S hasta Q6_K), los desarrolladores pueden elegir el equilibrio entre calidad y consumo de recursos según el hardware disponible.
+- Resumen automatico de articulos y documentacion tecnica: el pipeline declarado es `summarization`, por lo que el modelo puede generar resumenes condensados de entradas largas en un perfil de 2,3 B adecuado para procesamiento por lotes.
+- Reescritura de textos para redes o soporte: la etiqueta `rewriting` indica capacidad para reformular contenido manteniendo el significado; util en herramientas que adaptan tono o longitud.
+- Asistente conversacional local multilingue: el soporte de ocho idiomas permite desplegar un chatbot en espanol, portugues, italiano o frances sin depender de un modelo grande, con tamanos GGUF de 1,5-2 GB que caben en GPUs de consumo.
+- Traduccion asistida y adaptacion de contenido entre los ocho idiomas soportados, combinada con reescritura para ajustar registro.
+- Generacion de resumenes en sistemas embebidos o de borde: al existir cuantizaciones desde 0,8 GB (IQ1_S) y 1,5 GB (Q4_K_M), el modelo puede ejecutarse en mini-PC o portatiles sin GPU dedicada.
+- Procesamiento de grandes volumenes de texto con coste controlado: al ser MIT y ejecutable localmente, se puede procesar corpus sin costes de API, usando cuantizacion Q4_K_M balanceada en velocidad y calidad.
+- Prototipado de chatbots en desarrollo: la compatibilidad con llama.cpp y Ollama permite iterar rapidamente antes de decidir si migrar a un modelo mayor.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no se proporcionan cifras exactas en la información disponible. Como referencia orientativa basada en el tamaño del modelo (aproximadamente 2,3B parámetros), las cuantizaciones de 4 bits suelen ocupar del orden de 1,5-2 GB y las de 8 bits del orden de 2,5-3 GB, aunque estos valores no están confirmados en la documentación proporcionada.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: el formato GGUF y el tamaño compacto sugieren compatibilidad con GPU de consumo, pero no se especifican modelos concretos en la información disponible.
-- Opciones de despliegue: llama.cpp y motores compatibles con GGUF (Ollama, entre otros); el modelo base es compatible con transformers. La model card recomienda consultar los README de TheBloke para el uso de ficheros GGUF.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada segun cuantizacion (peso del modelo, sin contar KV cache): IQ1_S ~0,8 GB; IQ2_M ~1,0 GB; IQ3_S ~1,3 GB; IQ4_XS ~1,4 GB; Q4_K_M ~1,6 GB; Q5_K_M ~1,8 GB; Q6_K ~2,0 GB.
+- Cabe en GPU de consumo: si, practicamente cualquier GPU con 4 GB o mas (RTX 3050, RTX 4060, RTX 4090). En Q4_K_M ocupa ~1,6 GB, dejando margen para contexto.
+- GPU recomendadas: modelos con 8-24 GB de VRAM (RTX 3060, RTX 4070, RTX 4090) para maxima velocidad; tambien funciona en CPU (por ejemplo, en Apple Silicon y procesadores x86 con AVX2).
+- Opciones de despliegue: llama.cpp, Ollama, y otros motores compatibles GGUF (no se mencionan vLLM ni TGI en esta ficha).
+- Latencia y throughput estimados: no disponibles.
+- Nota: la cuantizacion Q4_K_M esta etiquetada como "fast, recommended" en la model card; Q4_K_S como "optimal size/speed/quality"; IQ4_XS como preferible a IQ4_NL; Q6_K se describe como "practically like static Q6_K".
+- Existe un fichero imatrix separado (~0,1 GB) para quien quiera generar sus propias cuantizaciones.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de especificaciones detalladas de modelos comparables en la información proporcionada, por lo que no es posible establecer una comparativa cuantitativa fiable con alternativas de la misma categoría. Como referencia estructural, este modelo compite en la categoría de modelos instructivos compactos (aproximadamente 2-3B parámetros) multilingües con licencia permisiva, pero no se dispone de cifras de rendimiento para contrastar.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad | Notas |
+|---|---|---|---|---|---|
+| Aion-1.0-Instruct-2.3B (base Microsoft) | 2,3 B | no disponible | MIT | Hugging Face (`microsoft/Aion-1.0-Instruct-2.3B`) | Repo en transformers/safetensors |
+| Aion-1.0-Instruct-2.3B-i1-GGUF (esta ficha) | 2,3 B | no disponible | MIT | Hugging Face (`mradermacher/...`) | GGUF imatrix, 27 variantes de cuantizacion |
+| Aion-1.0-Instruct-2.3B-GGUF (estatico) | 2,3 B | no disponible | MIT | Hugging Face (`mradermacher/Aion-1.0-Instruct-2.3B-GGUF`) | Cuantizaciones estaticas del mismo modelo base |
+
+La comparativa con modelos de otros desarrolladores (por ejemplo, Llama, Qwen, Phi en el rango 2-3 B) no disponible en la informacion proporcionada.
 
 ## Limitaciones y advertencias
 
-- Sesgos conocidos: no se documentan en la información disponible; al tratarse de un modelo entrenado con datos web, es previsible que herede sesgos de dichos datos, aunque no se confirma.
-- Riesgo de alucinación: no se cuantifica; como todo modelo generativo de este tamaño, existe riesgo de generar contenido incorrecto, especialmente en tareas de resumen o reescritura.
-- Limitaciones de contexto o idioma: la longitud de contexto no está documentada. El soporte multilingüe se declara para ocho idiomas, pero no se especifica el nivel de calidad por idioma.
-- Restricciones de licencia: la licencia es MIT, permisiva para uso comercial, con enlace a la licencia del modelo base en microsoft/Aion-1.0-Instruct-2.3B.
-- Caveats para producción: el repositorio de cuantización no registra descargas ni likes en el momento de la consulta, lo que puede indicar una validación comunitaria limitada. Las cuantizaciones de muy baja precisión (IQ1_S, IQ1_M, IQ2_XXS, etc.) pueden degradar notablemente la calidad; se recomienda consultar la gráfica de perplejidad referenciada en la model card para elegir el nivel adecuado.
-- El tamaño del repositorio aparece como 0.0 GB en los metadatos, lo que puede deberse a un cálculo incompleto o a que los ficheros se alojan de forma externa; conviene verificar los ficheros disponibles antes de su descarga.
+- Sesgos conocidos: no disponibles en la informacion.
+- Riesgo de alucinacion: no se documenta en la model card; al ser un modelo de 2,3 B, se debe validar en tareas criticas y no confiar en hechos sin verificacion.
+- Contexto: la longitud de contexto no esta especificada; se recomienda comprobar el valor real antes de usarlo en resumen de documentos largos.
+- Idiomas: solo se declaran ocho idiomas; otros idiomas pueden degradar la calidad.
+- Precaucion con cuantizaciones bajas: la propia model card advierte "very low quality" para Q2_K_S e IQ1_S ("for the desperate"), "lower quality" para IQ3_XXS y "fast, low quality" para Q4_0. Para produccion se recomienda IQ4_XS, Q4_K_M o superiores.
+- Licencia MIT: permite uso comercial con atribucion, pero conviene revisar el enlace de licencia del modelo base para confirmar condiciones del autor original (Microsoft).
+- Codigo personalizado: al requerir `custom_code` en transformers, las cargas en herramientas que no soporten el codigo del modelo pueden fallar; las versiones GGUF evitan este problema si el motor las acepta.
+- Rumor de contexto largo no verificado: no asumir capacidades que no estan documentadas (conversacion multiturno larga, tool calling, etc.).
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/mradermacher/Aion-1.0-Instruct-2.3B-i1-GGUF
+- Hugging Face (esta ficha): https://huggingface.co/mradermacher/Aion-1.0-Instruct-2.3B-i1-GGUF
 - Modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B
 - Licencia del modelo base: https://huggingface.co/microsoft/Aion-1.0-Instruct-2.3B/blob/main/LICENSE
-- Cuantizaciones estáticas: https://huggingface.co/mradermacher/Aion-1.0-Instruct-2.3B-GGUF
-- Página de resumen del modelo: https://hf.tst.eu/model#Aion-1.0-Instruct-2.3B-i1-GGUF
-- Guía de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
-- Gráfica de perplejidad de cuantizaciones: https://www.nethype.de/huggingface_embed/quantpplgraph.png
-- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
-- Preguntas frecuentes y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Cuantizaciones estaticas: https://huggingface.co/mradermacher/Aion-1.0-Instruct-2.3B-GGUF
+- Pagina auxiliar de descargas: https://hf.tst.eu/model#Aion-1.0-Instruct-2.3B-i1-GGUF
+- FAQ y solicitudes de modelos: https://huggingface.co/mradermacher/model_requests
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafico comparativo de cuantizaciones (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones de Artefact2: https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9

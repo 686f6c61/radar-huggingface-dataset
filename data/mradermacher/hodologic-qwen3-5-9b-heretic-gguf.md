@@ -2,94 +2,90 @@
 
 ## Resumen
 
-`mradermacher/Hodologic-Qwen3.5-9B-heretic-GGUF` es una colección de cuantizaciones en formato GGUF generadas de forma estática a partir del modelo base `vmombo/Hodologic-Qwen3.5-9B-heretic`. El repositorio lo publica mradermacher, un autor habitual en la comunidad de cuantización GGUF para llama.cpp, y su función principal es ofrecer versiones comprimidas del modelo original listas para ejecutarse en hardware de consumo o en servidores con memoria limitada.
+Hodologic-Qwen3.5-9B-heretic-GGUF es la version cuantizada a formato GGUF del modelo vmombo/Hodologic-Qwen3.5-9B-heretic, un modelo de lenguaje de aproximadamente 8.950 millones de parametros derivado de la familia Qwen3.5. La cuantizacion ha sido realizada por mradermacher, un autor habitual en la publicacion de versiones GGUF de modelos abiertos para su uso con llama.cpp y ecosistemas compatibles.
 
-El modelo subyacente pertenece a la familia Qwen3.5 con aproximadamente 8.950 millones de parámetros (8,953,803,264 según los metadatos del Hub) y el sufijo "heretic" sugiere una variante con ajustes de alineación o desbloqueo de capacidades (abliterated), aunque la model card no lo detalla. El repositorio ocupa 54,6 GB y contiene 13 variantes de cuantización distintas, desde `Q2_K` hasta `x-f16`.
+El modelo destaca por ser una variante "abliterated" y "decensored", es decir, con los mecanismos de rechazo del modelo original reducidos o eliminados, lo que permite generar contenido que el modelo base rechazaria. Adicionalmente, el repositorio incluye ficheros mmproj (tanto en f16 como en Q8_0), lo que indica capacidad multimodal de vision.
 
-Su relevancia radica en que permite desplegar un modelo de ~9B en GPUs de consumo mediante cuantizaciones agresivas (`Q2_K`, `Q3_K_S`, `IQ4_XS`) o en GPUs de gama alta con `Q8_0`/`x-f16`, manteniendo compatibilidad con el ecosistema llama.cpp, Ollama y servidores compatibles con la API de OpenAI (etiqueta `endpoints_compatible`).
+Es relevante para desarrolladores e investigadores que necesitan ejecutar localmente un modelo de ~9B con capacidades conversacionales y multimodales en hardware de consumo, sin restricciones de filtrado, y con una licencia permisiva (Apache 2.0). Los idiomas declarados en la model card son frances e ingles.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (familia Qwen3.5; detalles arquitectónicos no disponibles) |
+| Arquitectura | Transformer (derivada de Qwen3.5); no se detallan mas especificaciones en la informacion disponible |
 | Parametros totales | 8.953.803.264 (~8,95B) |
 | Parametros activos | no disponible (no se indica que sea MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantizacion | x-f16, Q8_0, Q6_K, Q5_K_M, Q5_K_S, Q4_K_M, Q4_K_S, Q3_K_L, Q3_K_M, Q3_K_S, Q2_K, IQ4_XS |
-| Idiomas soportados | no disponible |
-| Licencia | no disponible |
-| Formato de pesos | GGUF (cuantizaciones estáticas, `quantize_version: 2`, `convert_type: hf`, `output_tensor_quantised: 1`) |
+| Tipos de cuantizacion | Q2_K, Q3_K_S, Q3_K_M, Q3_K_L, IQ4_XS, Q4_K_S, Q4_K_M, Q5_K_S, Q5_K_M, Q6_K, Q8_0, f16 (mas mmproj Q8_0 y f16 para multimodalidad) |
+| Idiomas soportados | frances (fr) e ingles (en), segun la model card |
+| Licencia | Apache 2.0 |
+| Formato de pesos | GGUF (incluye ficheros mmproj para vision) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de información sobre la arquitectura interna, el número de tokens de entrenamiento, la composición del dataset ni si se aplicaron técnicas de RLHF o DPO. Los metadatos del Hub indican únicamente que el modelo tiene 8,95B de parámetros, está etiquetado como conversacional y que las cuantizaciones se han generado a partir de la conversión HF del modelo base `vmombo/Hodologic-Qwen3.5-9B-heretic`.
+La informacion disponible no detalla la arquitectura interna del modelo mas alla de que deriva de la familia Qwen3.5 y se presenta como transformer conversacional. El modelo base (vmombo/Hodologic-Qwen3.5-9B-heretic) ha sido modificado mediante tecnicas de tipo "abliteration" o "decensored" que reducen los mecanismos de rechazo del modelo original. No se dispone de datos sobre el numero de tokens de entrenamiento, la composicion del dataset, ni si hubo procesos de RLHF o DPO.
 
-Las cuantizaciones siguen el esquema estático de llama.cpp (`quantize_version: 2`, `output_tensor_quantised: 1`), lo que indica que los tensores se han cuantizado de forma estática en lugar de dinámica. El sufijo "heretic" en el nombre del modelo base sugiere una variante derivada de técnicas de abliteration o desalineación, pero no hay documentación en la información proporcionada que lo confirme.
+La cuantizacion realizada por mradermacher es de tipo "static" y con "output_tensor_quantised: 1", segun los comentarios de la model card. No hay cuantizaciones ponderadas ni imatrix disponibles por el momento segun el propio autor. El repositorio incluye ficheros mmproj (multi-modal supplement) en f16 (1,0 GB) y Q8_0 (0,7 GB), lo que confirma que el modelo base soporta entrada multimodal de imagenes.
 
 ## Capacidades
 
-- Generación de texto conversacional (etiqueta `conversational` en el Hub).
-- Compatibilidad con endpoints tipo API de OpenAI (`endpoints_compatible`).
-- Ejecución en llama.cpp y derivados (Ollama, LM Studio, koboldcpp, servidores GGUF).
-- Capacidades específicas de razonamiento, código o matemáticas: no disponibles en la información proporcionada.
-- Soporte de tool calling / function calling: no disponible.
-- Capacidades multimodales (visión, audio): no disponibles.
-- Modo thinking o etiquetas think: no disponible.
+- Generacion de texto conversacional multi-turno.
+- Capacidad multimodal de vision (a traves de los ficheros mmproj incluidos).
+- Generacion de contenido sin filtros de rechazo (variante abliterated/decensored).
+- Soporte multilingue limitado a frances e ingles segun la model card.
+- Ejecucion local via llama.cpp y derivados (Ollama, lmstudio, etc.) al estar en formato GGUF.
+- Compatibilidad con endpoints (tag "endpoints_compatible").
+- No se especifica en la informacion disponible soporte explicito de tool calling, function calling ni modo de razonamiento.
 
 ## Casos de uso
 
-- Despliegue en local en GPU de consumo: las variantes `Q4_K_M` o `Q4_K_S` permiten ejecutar un modelo de ~9B en GPUs con 6-8 GB de VRAM, útil para prototipado y pruebas de chatbots personales.
-- Servidor compatible con la API de OpenAI en infraestructura propia: gracias a la etiqueta `endpoints_compatible`, puede integrarse en aplicaciones existentes que ya consumen la API de OpenAI sin cambiar el código cliente.
-- Evaluación de variantes "heretic"/abliterated: útil para investigadores que estudian el efecto de la desalineación en el comportamiento del modelo, comparando `Q8_0` (casi sin pérdida) frente a cuantizaciones más agresivas.
-- Integración en pipelines de generación de texto con llama.cpp: las cuantizaciones estáticas permiten cargar el modelo en entornos con presupuesto de memoria ajustado (por ejemplo, contenedores con límites de RAM).
-- Experimentación con cuantizaciones extremas (`Q2_K`, `Q3_K_S`): para medir la degradación de calidad frente al ahorro de memoria en escenarios de investigación.
-- Chat conversacional en entornos sin conexión: al ser GGUF, puede ejecutarse en portátiles con Ollama o LM Studio sin depender de servicios en la nube.
+- Generacion de texto creativo sin restricciones: el modelo esta disenado para no rechazar solicitudes, lo que lo hace adecuado para escritura de ficcion con contenido adulto o controversial, siempre que sea legal en el contexto de uso.
+- Investigacion sobre seguridad y alineamiento: investigadores pueden estudiar el comportamiento de modelos abliterated frente a los originales para analizar como afectan las tecnicas de decensoring a la utilidad y a la seguridad.
+- Ejecucion local en hardware de consumo: al estar cuantizado en GGUF (desde Q2_K de 4 GB hasta f16 de 18 GB), puede ejecutarse en portatiles con GPU de 8-16 GB VRAM mediante llama.cpp o Ollama.
+- Analisis multimodal de imagenes en local: los ficheros mmproj permiten procesar imagenes junto con texto, util para tareas de descripcion o extraccion de informacion visual sin enviar datos a servicios en la nube.
+- Desarrollo de asistentes conversacionales en frances e ingles: al soportar ambos idiomas de forma nativa, sirve como base para prototipos de chatbots en estos idiomas.
+- Evaluacion comparativa de cuantizaciones: el repositorio ofrece 12 niveles de cuantizacion distintos, lo que permite analizar el trade-off entre calidad y tamano en un modelo de ~9B.
+- Experimentos de generacion aumentada por recuperacion (RAG): como modelo conversacional de 9B, puede integrarse en pipelines RAG siempre que el contexto sea suficiente, aunque la longitud de contexto no esta documentada.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible.
+No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia (aproximada, según tamaño de pesos y overhead de contexto):
-  - `x-f16`: ~18 GB de pesos + overhead.
-  - `Q8_0`: ~9,5 GB.
-  - `Q6_K`: ~7,3 GB.
-  - `Q5_K_M`: ~6,4 GB.
-  - `Q4_K_M`: ~5,5 GB.
-  - `Q3_K_M`: ~4,3 GB.
-  - `Q2_K`: ~3,2 GB.
-- GPU recomendadas:
-  - `x-f16` / `Q8_0`: RTX 4090 (24 GB), A100 40 GB, H100.
-  - `Q4_K_M` / `Q5_K_M`: RTX 4070 Ti, RTX 4080, RTX 3090, A10G.
-  - `Q3_K_M` / `Q2_K`: RTX 3060 (12 GB), RTX 4060 Ti (16 GB), GPUs con 6-8 GB.
-- Cabe en GPU de consumo: sí, desde `Q2_K` (≈3 GB) hasta `Q8_0` (≈9,5 GB) en GPUs de 12-16 GB.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, koboldcpp, servidores GGUF compatibles con la API de OpenAI.
-- Latencia y throughput estimados: no disponibles.
+- VRAM estimada segun cuantizacion: Q2_K ~4 GB, Q4_K_M ~5,8 GB, Q8_0 ~9,6 GB, f16 ~18 GB (tamanos de fichero del repositorio, a los que hay que anadir overhead de contexto KV-cache).
+- Con mmproj (0,7-1,0 GB adicional) si se usa la capacidad multimodal.
+- Cabe en GPU de consumo: si en RTX 3060/4060 de 12 GB o superiores con Q4_K_M o Q5_K_M; en RTX 4090/3090 con Q8_0 o f16; modelos de 8 GB VRAM pueden albergar Q3_K_M o Q4_K_S con contexto reducido.
+- Opciones de despliegue: llama.cpp, Ollama (importando el GGUF), LM Studio, y cualquier runtime compatible con GGUF; tambien Transformers si se usa la version original del modelo base.
+- La model card no indica latencia ni throughput estimados.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
-|---|---|---|---|---|
-| mradermacher/Hodologic-Qwen3.5-9B-heretic-GGUF | ~8,95B | no disponible | no disponible | GGUF en HF |
-| Qwen2.5-7B-Instruct (GGUF, referencia de la familia) | ~7,6B | 32K (según ficha oficial) | Apache 2.0 (según ficha oficial) | GGUF en HF |
-| Llama 3.1 8B Instruct (GGUF) | ~8B | 128K (según ficha oficial) | Llama 3.1 Community License | GGUF en HF |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
+|---|---|---|---|---|---|
+| Hodologic-Qwen3.5-9B-heretic-GGUF | ~8,95B | no disponible | Apache 2.0 | GGUF | Abliterated, multimodal (mmproj) |
+| Qwen3.5-9B (base, no abliterated) | ~9B | no disponible | Apache 2.0 (tipico de Qwen) | safetensors | Modelo original con filtros de seguridad; no confirmado en la informacion disponible |
+| Modelos 8-9B abliterated genericos (p. ej. Llama-3-8B-abliterated) | ~8B | 8K-128K segun variante | variable | GGUF, safetensors | No confirmado en la informacion proporcionada |
 
-La comparativa se ofrece como referencia de modelos de tamaño similar; no se dispone de benchmarks del modelo evaluado que permitan una comparación cuantitativa de rendimiento.
+No se dispone de datos de benchmarks para realizar una comparativa de rendimiento cuantitativa con estos modelos.
 
 ## Limitaciones y advertencias
 
-- Licencia no especificada en la información proporcionada: no se puede garantizar el uso comercial sin consultar el repositorio del modelo base (`vmombo/Hodologic-Qwen3.5-9B-heretic`).
-- El sufijo "heretic" sugiere una variante con alineación alterada (abliterated); esto puede implicar una mayor propensión a generar contenido sensible o no filtrado, y debe evaluarse antes de usarlo en producción.
-- Riesgo de alucinación: no cuantificado en la información disponible.
-- Idiomas soportados no declarados; no se puede asumir un rendimiento multilingüe sin validación.
-- Longitud de contexto no disponible; si se integra en aplicaciones con contextos largos, debe verificarse empíricamente.
-- Las cuantizaciones de baja precisión (`Q2_K`, `Q3_K_S`) degradan notablemente la calidad frente a `Q8_0` o `x-f16`; para producción se recomienda al menos `Q4_K_M`.
-- Repositorio con 0 descargas y 1 like en el momento de la consulta: comunidad muy reducida, sin validación externa documentada.
-- No hay benchmarks publicados que permitan comparar objetivamente con modelos de la misma categoría.
+- Variante "abliterated" / "decensored": la eliminacion de filtros de seguridad implica que el modelo puede generar contenido danino, ilegal o inapropiado; no es recomendable para aplicaciones de cara al publico sin moderacion adicional.
+- Riesgo de alucinacion inherente a modelos de ~9B, especialmente con cuantizaciones muy agresivas como Q2_K o Q3_K_S.
+- Idiomas soportados limitados a frances e ingles segun la model card; el rendimiento en castellano no esta garantizado.
+- Longitud de contexto no documentada: no se puede asumir un contexto largo para tareas RAG o conversaciones extensas.
+- Las cuantizaciones Q2_K y Q3_K_S degradan notablemente la calidad; el autor recomienda Q4_K_S, Q4_K_M y Q8_0.
+- El repositorio ocupa 83,5 GB por albergar todas las cuantizaciones; hay que descargar solo el fichero necesario.
+- Aunque la licencia es Apache 2.0, el uso de una variante abliterated puede conllevar implicaciones legales o de responsabilidad en funcion de la jurisdiccion y del contenido generado.
+- No se documenta soporte de tool calling, function calling ni modo de razonamiento, por lo que no se debe asumir en produccion sin validacion previa.
 
 ## Enlaces
 
-- Repositorio GGUF: https://huggingface.co/mradermacher/Hodologic-Qwen3.5-9B-heretic-GGUF
+- Repositorio Hugging Face: https://huggingface.co/mradermacher/Hodologic-Qwen3.5-9B-heretic-GGUF
 - Modelo base: https://huggingface.co/vmombo/Hodologic-Qwen3.5-9B-heretic
+- Listado de cuants y descarga: https://hf.tst.eu/model#Hodologic-Qwen3.5-9B-heretic-GGUF
+- Guia de uso de GGUF (TheBloke): https://huggingface.co/TheBloke/KafkaLM-70B-German-V0.1-GGUF
+- Grafica de calidad por cuantizacion (ikawrakow): https://www.nethype.de/huggingface_embed/quantpplgraph.png
+- Notas sobre cuantizaciones (Artefact2): https://gist.github.com/Artefact2/b5f810600771265fc1e39442288e8ec9
+- Solicitudes de cuantizacion de mradermacher: https://huggingface.co/mradermacher/model_requests

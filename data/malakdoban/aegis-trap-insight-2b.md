@@ -2,42 +2,51 @@
 
 ## Resumen
 
-`aegis-trap-insight-2b` es un modelo publicado en Hugging Face por el usuario MalakDoban bajo licencia Apache 2.0. El identificador sugiere un modelo de aproximadamente 2.000 millones de parametros, aunque la model card no proporciona ninguna especificacion tecnica que lo confirme. El repositorio no incluye pipeline declarado, idiomas soportados ni descripcion funcional del modelo.
+Aegis-Trap insight 2B es un modelo derivado de Qwen/Qwen3.5-2B mediante ajuste fino con LoRA, publicado por el usuario MalakDoban como parte del proyecto de graduacion Aegis-Trap. Su proposito es acotado y muy especifico: dada una linea de comando de shell, devuelve un objeto JSON con cuatro campos (intent, effect, stage y danger) que describen la intencion del comando, su efecto, la tactica MITRE ATT&CK asociada y un nivel de peligro.
 
-La model card se limita a la declaracion de licencia (`license: apache-2.0`) y no contiene informacion sobre arquitectura, datos de entrenamiento, capacidades, benchmarks ni requisitos de hardware. El modelo registra 0 descargas y 0 likes en el momento de la consulta, y fue creado y actualizado en la misma fecha (2026-12-20), lo que indica una publicacion reciente sin traccion ni validacion por parte de la comunidad.
+El modelo se distribuye unicamente en formato GGUF cuantizado a Q4_K_M (fichero `model-Q4_K_M.gguf`, 1,3 GB de repositorio) y esta pensado para ejecutarse con `llama-server` de llama.cpp con una ventana de contexto de 2048 tokens. Por su tamano (1.942.653.248 parametros) y su enfoque, encaja en el nicho de modelos pequenos especializados en analisis de comandos para honeypots y entornos de laboratorio de ciberseguridad.
 
-Por todo ello, esta ficha se redacta con la informacion disponible y marca explicitamente como "no disponible" todos los datos que el autor no ha publicado. No se recomienda su evaluacion en produccion sin una inspeccion directa de los pesos y una validacion independiente.
+Su relevancia es limitada pero clara: demuestra un caso de uso de modelos de ~2B ajustados para una tarea estructurada de seguridad, ejecutables en CPU o GPU de consumo. No obstante, el propio autor advierte de que se entreno con datos de laboratorio etiquetados por Claude y sin registros reales de atacantes, y que esta destinado exclusivamente a investigacion y educacion.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible |
-| Parametros totales | no disponible (el nombre sugiere ~2B, sin confirmar) |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
+| Arquitectura | Transformer (derivado de Qwen/Qwen3.5-2B; detalles de la arquitectura base no disponibles) |
+| Parametros totales | 1.942.653.248 |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | 2048 tokens (configuracion de ejemplo con `llama-server -c 2048`); contexto nativo del modelo base no disponible |
+| Tipos de cuantizacion | Q4_K_M (unica publicada) |
 | Idiomas soportados | no disponible |
-| Licencia | Apache 2.0 |
-| Formato de pesos | no disponible |
+| Licencia | Apache-2.0 |
+| Formato de pesos | GGUF (`model-Q4_K_M.gguf`) |
+
+Metadatos adicionales del Hub: SHA-256 del fichero `41AD93F1EB9D68BF53BA464637BC2F913CFA0029F312154C14EB817E340B4123`, tamano del repo 1,3 GB, 196 descargas, 0 likes, creado el 2026-12-20 y actualizado el mismo dia.
 
 ## Arquitectura y entrenamiento
 
-No se ha publicado informacion sobre la arquitectura del modelo en la model card ni en los metadatos de Hugging Face. El tag de pipeline no esta definido, por lo que no es posible confirmar si se trata de un modelo de generacion de texto, de vision-lenguaje u otra modalidad.
+El modelo parte de Qwen/Qwen3.5-2B (licencia Apache-2.0) y se ajusta con LoRA para el proyecto Aegis-Trap. La model card no detalla hiperparametros del ajuste, numero de tokens de entrenamiento ni composicion del dataset; unicamente indica que los datos de entrenamiento son datos de laboratorio etiquetados por Claude, sin registros reales de atacantes.
 
-Tampoco hay datos sobre el numero de tokens de entrenamiento, la composicion del dataset, el uso de RLHF, DPO u otras tecnicas de alineacion, ni sobre innovaciones tecnicas como decodificacion especulativa o atencion lineal. Toda esta seccion queda como no disponible.
+La tarea de salida es estructurada: para cada linea de comando de shell, el modelo genera un objeto JSON con los campos `intent`, `effect`, `stage` (tactica MITRE ATT&CK) y `danger`. Segun la propia model card, el campo `danger` se eleva posteriormente mediante reglas de codigo despues de la respuesta del modelo, es decir, existe una capa determinista de post-procesado que complementa la salida del LLM. No se mencionan innovaciones tecnicas adicionales (decodificacion especulativa, atencion lineal, RLHF/DPO, etc.).
 
 ## Capacidades
 
-- No se han documentado capacidades especificas en la informacion disponible.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingues: no disponible (el campo de idiomas no esta informado).
-- Capacidades especiales (modo thinking, vision, audio): no disponible.
+- Analisis de lineas de comando de shell con salida JSON estructurada (intent, effect, stage, danger).
+- Clasificacion de comandos segun tacticas MITRE ATT&CK.
+- Generacion de texto conversacional (el tag `conversational` aparece en los metadatos del Hub).
+- Integracion con `llama-server` de llama.cpp mediante endpoint compatible con API de chat (`endpoints_compatible`).
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- Tool calling, function calling, agentes multi-paso, vision, audio o modo thinking: no disponibles en la informacion proporcionada.
 
 ## Casos de uso
 
-No es posible proponer casos de uso concretos y realistas sin conocer la arquitectura, la modalidad, el contexto y las capacidades del modelo. La ausencia de pipeline declarado, de idiomas y de cualquier descripcion funcional impide justificar tecnicamente un escenario de aplicacion. Se indica, por tanto, que los casos de uso quedan como no disponibles hasta que el autor publique documentacion tecnica o se realice una evaluacion independiente de los pesos.
+- Analisis de comandos en honeypots: el modelo recibe la linea de shell capturada por un honeypot y devuelve un JSON con la intencion, el efecto y la tactica MITRE ATT&CK, lo que permite etiquetar y priorizar eventos sin intervencion humana.
+- Enriquecimiento de alertas en un SIEM: integrar el endpoint de `llama-server` en un pipeline que enriquezca eventos de shell con los campos `intent`, `effect`, `stage` y `danger` antes de aplicar reglas de correlacion.
+- Clasificacion de tacticas ATT&CK para formacion: usar el modelo en laboratorios docentes para que los estudiantes comparen el etiquetado automatico con el analisis manual de comandos.
+- Filtrado previo de comandos sospechosos: desplegar el modelo en un entorno de analisis aislado para triaje rapido de comandos antes de enviarlos a analisis humano o a sandbox.
+- Deteccion de comandos de reconocimiento y exfiltracion en entornos controlados: el campo `stage` permite agrupar comandos por tactica y construir reglas de deteccion sobre esa clasificacion.
+- Prototipado de asistentes de analisis de seguridad: como base para un asistente conversacional que explique al analista que hace un comando y por que es peligroso, siempre con revision humana.
+- Evaluacion de tecnicas de ajuste fino con LoRA sobre modelos de ~2B: el repositorio sirve como ejemplo reproducible de fine-tuning orientado a una tarea estructurada de seguridad.
 
 ## Benchmarks y rendimiento
 
@@ -45,26 +54,37 @@ No se han publicado resultados de benchmarks en la informacion disponible.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Si el identificador refleja realmente ~2B parametros, una estimacion orientativa seria de ~4-5 GB en FP16 y ~1,5-2,5 GB en cuantizacion de 4 bits, pero se trata de una suposicion no confirmada por el autor.
-- GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible (depende de la arquitectura y del formato de pesos, ambos sin documentar).
-- Opciones de despliegue (vLLM, llama.cpp, Ollama, TGI): no disponible; no se indica el formato de pesos ni si existe soporte en estos frameworks.
-- Latencia y throughput estimados: no disponible.
+- VRAM estimada para inferencia: aproximadamente 1,5-2 GB con la cuantizacion Q4_K_M publicada (fichero de 1,3 GB mas overhead de contexto).
+- GPU recomendadas: cualquier GPU de consumo con al menos 4 GB de VRAM (por ejemplo, GTX 1650, RTX 3050 o superiores); tambien cabe en CPU con llama.cpp.
+- Cabe en GPU de consumo: si, con holgura en tarjetas de 4 GB o mas.
+- Opciones de despliegue: `llama-server` de llama.cpp (commit `63e22e63b` indicado por el autor, comando `llama-server -m model-Q4_K_M.gguf -c 2048 -np 1 --host 127.0.0.1 --port 8080`); al ser GGUF, tambien es compatible con otros runners de llama.cpp y con Ollama si se importa el fichero.
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-No disponible. No hay datos de arquitectura, contexto ni rendimiento que permitan establecer una comparacion tecnica con alternativas de la misma categoria.
+| Modelo | Parametros | Contexto | Enfoque | Licencia | Formato |
+|---|---|---|---|---|---|
+| Aegis-Trap insight 2B | 1.942.653.248 | 2048 (configuracion de ejemplo) | Analisis de comandos shell con salida JSON y tacticas ATT&CK | Apache-2.0 | GGUF (Q4_K_M) |
+| Qwen/Qwen3.5-2B (modelo base) | ~2B | no disponible | Modelo generalista conversacional | Apache-2.0 | safetensors (y derivados) |
+| Modelos generalistas de ~2B (por ejemplo, Qwen, Llama, Gemma en ese rango) | ~2B | variable | Proposito general | variable | safetensors, GGUF |
+
+La comparativa se limita al modelo base y a la categoria general de modelos de ~2B, ya que no se dispone de datos de benchmarks ni de otros modelos especializados en la misma tarea en la informacion proporcionada. La diferencia clave frente al modelo base es la especializacion en salida JSON estructurada para analisis de comandos y la cuantizacion Q4_K_M lista para usar.
 
 ## Limitaciones y advertencias
 
-- Ausencia total de documentacion tecnica: no se describen arquitectura, datos de entrenamiento, contexto ni capacidades.
-- Riesgo de alucinacion y sesgos: no evaluables sin informacion sobre el entrenamiento y sin benchmarks publicados.
-- Idiomas soportados no informados, lo que impide garantizar un comportamiento correcto en castellano u otros idiomas.
-- Repositorio sin traccion (0 descargas, 0 likes) y sin validacion de la comunidad.
-- La licencia Apache 2.0 permite uso comercial, pero la falta de documentacion sobre el origen de los datos de entrenamiento impide verificar el cumplimiento de derechos de autor y de condiciones de uso de los datasets.
-- No se recomienda su uso en produccion sin una inspeccion directa de los pesos, una evaluacion independiente y la publicacion de una model card completa por parte del autor.
+- Entrenado con datos de laboratorio etiquetados por Claude, sin registros reales de atacantes: el rendimiento en trafico real no esta validado.
+- Los campos `intent` y `effect` pueden contener hechos incorrectos, segun advierte el propio autor.
+- El campo `danger` se eleva mediante reglas de codigo despues de la respuesta del modelo, por lo que la clasificacion de peligro no es puramente del LLM.
+- Destinado exclusivamente a investigacion y educacion segun la model card; no se recomienda su uso en produccion sin validacion adicional.
+- Contexto de ejemplo limitado a 2048 tokens; no se especifica el contexto nativo del modelo base.
+- Idiomas soportados no disponibles; no hay garantia de comportamiento multilingue.
+- Licencia Apache-2.0: permite uso comercial, pero las limitaciones tecnicas y la falta de validacion con datos reales desaconsejan ese uso.
+- Riesgo de alucinacion en la descripcion de comandos desconocidos o poco frecuentes.
+- Solo se publica una cuantizacion (Q4_K_M); no hay versiones en safetensors ni otras precisiones.
+- Proyecto de graduacion con 196 descargas y 0 likes: ecosistema y soporte muy limitados.
 
 ## Enlaces
 
-- Hugging Face: https://huggingface.co/MalakDoban/aegis-trap-insight-2b
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la informacion disponible.
+- Modelo en Hugging Face: https://huggingface.co/MalakDoban/aegis-trap-insight-2b
+- Repositorio del proyecto Aegis_Trap: https://github.com/malakdoban25/Aegis_Trap
+- Modelo base: https://huggingface.co/Qwen/Qwen3.5-2B

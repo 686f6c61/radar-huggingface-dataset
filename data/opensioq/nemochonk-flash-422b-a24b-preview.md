@@ -2,95 +2,99 @@
 
 ## Resumen
 
-NemoChonk-Flash-422B-A24B-Preview (SiOQ v0.9.8) es una recuantizacion del modelo multimodal mistralai/NemoChonk-Flash-422B-A24B-Preview, publicada por el usuario OpenSiOQ bajo el formato propietario SiOQ (SIOQ0001, receta P3_INT8_EXACT) y la libreria tensorfold. Se trata de un modelo MoE de vision-lenguaje con 435,47B de parametros totales (aproximadamente 24B activos, segun el sufijo A24B) y una ventana de contexto maxima de 1M tokens, pensado para ejecutarse en Apple Silicon con memoria unificada de 512 GiB mediante mmap sin copia (zero-copy).
+NemoChonk-Flash-422B-A24B-Preview (SiOQ v0.9.8) es un repack cuantizado del modelo multimodal mistralai/NemoChonk-Flash-422B-A24B-Preview, publicado por OpenSiOQ. Se trata de un modelo vision-language con arquitectura MoE de 92 capas híbridas GDP + DSA + MTP-3 y un ViT Pixtral de 30 capas, con 435,47B parámetros totales y una ventana de contexto máxima de 1M tokens.
 
-La relevancia de esta ficha radica en que el autor proporciona una variante cuantizada concreta (4.4bpw-nax) que reduce el peso a 224,31 GiB en 16 shards, con una receta de precision mixta documentada tensor a tensor y benchmarks verificados sobre un Apple M3 Ultra de 512 GiB. El repositorio no incluye todavia descargas ni likes, y el tamano declarado del repo en Hugging Face es de 0,0 GB, por lo que los pesos deben obtenerse de los subdirectorios referenciados.
+El repack utiliza el formato propietario SiOQ v0.9.8 (SIOQ0001, P3_INT8_EXACT) con carga zero-copy mediante mmap, servido por TensorFold (rama sioq, tag sioq-v0.9.8). Se ofrecen tres variantes orientadas a hardware distinto: Apple Silicon de 512 GiB UMA (4,4 bpw), Apple Silicon de 256 GiB UMA (2,5 bpw) y 2× NVIDIA Blackwell GB10 de 128 GiB cada una con TP=2 (2,3 bpw).
+
+Es relevante porque demuestra la viabilidad de servir un modelo MoE multimodal de más de 400B parámetros en hardware de consumo de gama alta (Apple Silicon y Blackwell GB10) con precisión mixta y decodificación especulativa MTP-3, manteniendo calidad cercana al modelo original en benchmarks verificados.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer hibrido (92 capas GDP) con DSA, MoE de 512 expertos, MTP-3 y vision encoder Pixtral 30L ViT |
-| Parametros totales | 435,47B (422B segun el nombre del modelo) |
-| Parametros activos | Aproximadamente 24B (sufijo A24B; no se detalla el reparto exacto) |
-| Longitud de contexto | 1M tokens maximos |
-| Tipos de cuantizacion | SiOQ v0.9.8 (P3_INT8_EXACT): MXFP4 para expertos enrutados y MTP, HI6 + LUT int8 de 64B para atencion/indexer/output, HI6 uniforme para expertos compartidos y FFN denso, BF16/FP32 para embeddings, ViT, routers y normas |
-| Idiomas soportados | No disponible |
+| Arquitectura | Transformer híbrido MoE (92 capas GDP + DSA + MTP-3) con ViT Pixtral de 30 capas |
+| Parametros totales | 435,47B |
+| Parametros activos | 24B (A24B, 512 expertos) |
+| Longitud de contexto | 1M tokens (max) |
+| Tipos de cuantizacion | SiOQ v0.9.8: 4,4 bpw (MXFP4 expertos + HI6 trunk), 2,5 bpw y 2,3 bpw (CPT-FP8 MoE + trunk idéntico) |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | SiOQ0001 v0.9.8 (libreria tensorfold), 16 shards, 4.4bpw-nax, alineacion 16 KiB, layout_abi=1 |
+| Formato de pesos | SiOQ0001 v0.9.8 (mmap zero-copy, shards con SHA256SUMS) |
 
 ## Arquitectura y entrenamiento
 
-El modelo base es un transformer hibrido de 92 capas con GDP (probablemente gated delta product o variante similar), atencion DSA (deferred/decoupled sparse attention, segun la nomenclatura del autor), una capa MoE con 512 expertos y MTP-3 (multi-token prediction con 3 cabezas). Para la parte visual integra un encoder Pixtral de 30 capas ViT. El total declarado es de 435,47B de parametros, con unos 24B activos por token.
+El modelo base es un transformer híbrido MoE con 92 capas que combina GDP (gated dense path), DSA (Deep Sparse Attention) y MTP-3 (multi-token prediction con 3 cabezas de borrador), más un codificador visual Pixtral de 30 capas. Emplea 512 expertos enrutados con 24B parámetros activos sobre 435,47B totales, y soporta hasta 1M tokens de contexto mediante atención dispersa DSA.
 
-No se dispone de informacion sobre el dataset de entrenamiento, el numero de tokens, la composicion de datos ni si hubo fases de RLHF o DPO en el modelo base. La recuantizacion SiOQ se aplica sobre los pesos del modelo base sin reentrenamiento: los expertos enrutados y MTP (74 tensores, 95,8% de los parametros) se almacenan en MXFP4 (E2M1 + UE8M0 con escalas 1x32 en passthrough sin 0xFF), las capas de atencion, indexer y salida (233 tensores, 2,2% de parametros) en HI6 con LUT int8 de 64B y rotacion ROT_H128, y los expertos compartidos, FFN denso y wo_gate (120 tensores, 1,0%) en HI6 uniforme. Embeddings, ViT, routers y normas permanecen en BF16/FP32. El autor reporta SQNR de 32,14-32,34 dB para el bloque de atencion y 31,73-31,74 dB para el bloque denso.
+El repack SiOQ v0.9.8 reorganiza los 1.730 tensores en tres recetas de precisión. En la variante 4.4bpw-nax los expertos enrutados y MTP (74 tensores, 95,8% de los parámetros) se almacenan en MXFP4 (E2M1 + UE8M0 1×32) sin pérdida; la atención, indexer y salida (233 tensores) usan HI6 + LUT int8 de 64B con rotación ROT_H128 (SQNR 32,14–32,34 dB); los expertos compartidos y FFN denso (120 tensores) usan HI6 uniforme; y embeddings, ViT Pixtral, routers y normas se mantienen en BF16/FP32 sin pérdida. Las variantes 2.5bpw-nax y 2.3bpw-sm12x comparten el trunk no-MoE (1.656 tensores, 17,90 GiB) y comprimen los expertos con SIOQ_TIER_TRELLIS_I8 (tier=6) y codebook CPT-FP8 con escalas ROW_U4_G128. No se dispone de información sobre el dataset de entrenamiento, número de tokens, ni si hubo RLHF o DPO en el modelo base.
 
 ## Capacidades
 
-- Generacion de texto y razonamiento con modo thinking (la model card indica que los benchmarks se ejecutaron con thinking=off; el modelo soporta etiquetas think).
-- Comprension de imagenes y texto (pipeline image-text-to-text) mediante el encoder Pixtral 30L ViT.
-- Procesamiento de contexto largo: ventana de hasta 1M tokens con atencion DSA.
-- Prediccion multi-token (MTP-3), que puede aprovecharse para decodificacion especulativa.
-- Capacidades multilingues: no disponibles en la informacion proporcionada.
-- Soporte de tool calling y agentes: no disponible en la informacion proporcionada.
-- Determinismo en decodificacion greedy (T=0) verificado por el autor.
+- Generación de texto y razonamiento en modo thinking (etiquetas think) desactivable (`thinking=off` en benchmarks).
+- Comprensión de imagen y texto (pipeline image-text-to-text) mediante el ViT Pixtral de 30 capas.
+- Razonamiento matemático (GSM8K) y conocimiento general (MMLU) evaluados en la suite de calidad.
+- Contexto largo verificado con NIAH hasta 256K tokens (4/4 PASS) y ventana máxima de 1M mediante DSA.
+- Decodificación especulativa MTP-3 (hasta 1,93× de aceleración en decodificación con c=1).
+- Capacidades multilingües: no disponible (los idiomas no están listados).
+- Soporte de tool calling y function calling: no disponible en la información proporcionada.
+- Soporte de agentes multi-paso: no disponible en la información proporcionada.
 
 ## Casos de uso
 
-- Analisis de documentos extensos con imagenes: el modelo puede ingerir contratos, informes o articulos de hasta 1M tokens junto con figuras y tablas escaneadas, gracias a la combinacion de contexto largo y encoder ViT.
-- Revision de codigo y documentacion tecnica en repositorios grandes: la ventana de 1M tokens permite cargar ficheros completos y multiples modulos en una sola pasada sin trocear.
-- Asistente multimodal de escritorio en Apple Silicon: la variante 4.4bpw-nax esta disenada para un Mac con 512 GiB de UMA, con 251,63 GiB cableados y unos 256 GiB de margen, lo que permite ejecucion local sin swap.
-- Procesamiento de imagenes medicas o tecnicas de baja resolucion: los probes del autor con PNG de 128x128 pasan 2/2, aunque no hay datos de resoluciones mayores.
-- Evaluacion comparativa de cuantizaciones: los ficheros SHA256SUMS, pack_receipt.json y params.json permiten reproducir la receta y comparar SQNR frente a otras cuantizaciones.
-- Investigacion sobre atencion dispersa y contexto largo: los tests NIAH a 4K y 16K (2/2 PASS) y ruler_32k (3/3) sirven como punto de partida para estudiar degradacion con la longitud.
-- Generacion aumentada por recuperacion con contexto masivo: al admitir 1M tokens, se pueden inyectar corpus completos sin pipeline de chunking.
+- Análisis de documentos extensos con imágenes: gracias a la ventana de 1M tokens y al ViT Pixtral, el modelo puede procesar informes con tablas, gráficos y texto largo en una sola pasada, manteniendo coherencia hasta 256K tokens verificados en NIAH.
+- Asistentes locales en Apple Silicon de gama alta: la variante 4.4bpw-nax cabe en un M3/M5 Ultra de 512 GiB UMA y ofrece decodificación de 34–66 tok/s con MTP-3, adecuada para uso interactivo en estación de trabajo sin GPU dedicada.
+- Inferencia distribuida en clústeres Blackwell GB10: la variante 2.3bpw-sm12x con TP=2 sobre 2× GB10 (128 GiB cada una) permite servir el modelo en nodos de borde con 131,29 GiB de pesos.
+- Procesamiento por lotes de imágenes con descripción textual: el pipeline image-text-to-text con latencias de 1,01–1,05 s por imagen en M5 Ultra permite pipelines de etiquetado o moderación visual.
+- Razonamiento matemático asistido: los resultados de GSM8K (94–95 sobre 228 en quality_suite) lo hacen apto para resolución de problemas paso a paso con modo thinking activado.
+- Evaluación de contexto largo en investigación: los resultados NIAH 4/4 hasta 256K y prefill de 1.627–1.728 tok/s a 32K permiten experimentos de recuperación de información en documentos masivos.
+- Despliegue en memoria unificada de Apple con cold-pack: la variante 2.5bpw-nax reduce el peso a 141,15 GiB para equipos de 256 GiB UMA, útil en prototipado local.
 
 ## Benchmarks y rendimiento
 
-Resultados verificados por el autor sobre Apple M3 Ultra 512 GiB UMA (Metal 3.2 SIMD fallback, 0 swapouts, 0 errores GPU/API):
+Resultados verificados de la variante 4.4bpw-nax con SiOQ v0.9.8 y TensorFold sioq-v0.9.8:
 
-| Metrica | Resultado |
-|---|---|
-| quality_suite (228) con thinking=off | 211/228 (92,5%): gsm8k 95/100, mmlu 88/100, instructions 20/20, long_context 8/8 |
-| sioq-bench lite (62), c=4 | 49/62 (79,0%), 77,5% macro, 96,0% completed-only, ruler_32k 3/3 (100%) |
-| Pixtral 30L ViT Vision | 2/2 PASS (probes PNG 128x128) |
-| Admision de contexto 1M DSA | 251,63 GiB cableados, 26,4 s de arranque, ~256 GiB libres en 512 GiB UMA; NIAH 4K/16K 2/2 PASS |
-| Determinismo T=0 | PASS (ejecuciones greedy identicas bit a bit) |
-
-No hay comparaciones publicadas frente a otros modelos en la informacion disponible.
+| Metrica | Apple M5 Ultra 512 GiB (Metal 4.1 NAX, MTP-3 lineal) | Apple M3 Ultra 512 GiB (Metal 3.2 SIMD) |
+|---|---|---|
+| quality_suite (228), thinking=off | 208/228 (91,2%): gsm8k 94, mmlu 86, inst 20, lc 8/8 | 211/228 (92,5%): gsm8k 95, mmlu 88, inst 20, lc 8/8 |
+| sioq-bench lite (62) | 48/62 (77,4%), macro 75,8%, ruler_32k 3/3 | 49/62 (79,0%), macro 77,5%, comp 96,0%, ruler_32k 3/3 |
+| Decode c=1 (tok/s) | plain 34,3–34,5; MTP-3: 62,0 code (1,81×), 63,9 math (1,86×), 52,8 prose (1,53×), 66,2 det (1,93×) | 23,9 code, 23,9 math, 23,2 prose |
+| Decode c=4 | 72,6 wall / 85,6 sum (70,5% accept) | 45,4 e2e / 50,3 sum |
+| Prefill | pp2K 1.182–1.300; pp8K 1.531–1.638; pp16K 1.603–1.705; pp32K 1.627–1.728 tok/s | pp2K 78,4; pp8K 68,5; pp16K 59,2 tok/s |
+| 1M DSA y NIAH | 16K/64K/128K/256K NIAH 4/4 PASS (1.483–1.656 tok/s, 58–80 dec) | 251,63 GiB wired (26,4 s boot); 4K/16K NIAH 2/2 PASS |
+| Pixtral 30L ViT vision | 2/2 PASS (1,01–1,05 s) | 2/2 PASS (2,59–2,97 s) |
+| Estabilidad | 0 TooFewDrafts, 15/15 + 4/4 SHA exacto, 0 swapouts | T=0 PASS (greedy bit-idéntico), 0 swapouts |
 
 ## Requisitos de hardware
 
-- VRAM/UMA estimada: 224,31 GiB de pesos en 16 shards para la variante 4.4bpw-nax; 251,63 GiB cableados en carga con contexto de 1M.
-- Hardware objetivo declarado: Apple Silicon con 512 GiB de memoria unificada (M3 Ultra probado), con Metal 3.2 SIMD y 4.1 NAX.
-- GPU consumer: no cabe en ninguna GPU consumer actual (RTX 4090 con 24 GB, etc.); tampoco en A100 80 GB ni H100 80 GB en una sola unidad.
-- Opciones de despliegue: la libreria tensorfold con mmap zero-copy y layout_abi=1; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput: no disponibles; solo se reporta un tiempo de arranque de 26,4 s para la admision de contexto 1M.
+- Variante 4.4bpw-nax: 224,31 GiB de pesos en 16 shards; requiere Apple Silicon con 512 GiB UMA (M3 Ultra o M5 Ultra). En M3 Ultra el modelo ocupa 251,63 GiB wired con 26,4 s de arranque.
+- Variante 2.5bpw-nax: 141,15 GiB en 10 shards; orientada a Apple Silicon con 256 GiB UMA. Los kernels de servicio CPT-FP8 MoE están pendientes de finalizar.
+- Variante 2.3bpw-sm12x: 131,29 GiB en 9 shards; orientada a 2× NVIDIA Blackwell GB10 (128 GiB cada una, TP=2). Kernels CPT-FP8 MoE pendientes.
+- No cabe en GPU de consumo tipo RTX 4090 (24 GiB) ni en A100/H100 individuales.
+- Despliegue: exclusivamente mediante TensorFold (rama sioq, tag sioq-v0.9.8) con soporte Metal Tree-MTP y DFlash-2. No hay soporte documentado para vLLM, llama.cpp, Ollama o TGI.
+- Latencia y throughput: ver tabla de benchmarks (prefill 1.627–1.728 tok/s a 32K en M5 Ultra; decode 62–66 tok/s con MTP-3 c=1).
+- Requisito de runtime para M5 NAX: fix dsa_nax.metal (nc_dsa_mqa_nax_sparse para n_heads > 16) incluido en TensorFold sioq-v0.9.8; sin él, el contexto largo cae de 8/8 a 4/8 y NIAH 1M de 4/4 a 0/1.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Rendimiento | Licencia | Disponibilidad |
-|---|---|---|---|---|---|
-| NemoChonk-Flash-422B-A24B-Preview (SiOQ 4.4bpw) | 435,47B totales, ~24B activos | 1M | quality_suite 92,5%, mmlu 88/100, gsm8k 95/100 | Apache 2.0 | Hugging Face (OpenSiOQ) |
-| mistralai/NemoChonk-Flash-422B-A24B-Preview (base) | 435,47B totales, ~24B activos | 1M | No disponible en esta ficha | No disponible en esta ficha | Hugging Face (Mistral AI) |
-| Alternativas de la misma categoria | No disponible | No disponible | No disponible | No disponible | No disponible |
+No se dispone de datos de modelos comparables de la misma categoría en la información proporcionada (mismos parámetros MoE multimodal servidos en hardware de consumo). El modelo base mistralai/NemoChonk-Flash-422B-A24B-Preview sería el único punto de referencia, pero no se incluyen sus métricas ni especificaciones detalladas en esta ficha.
 
 ## Limitaciones y advertencias
 
-- El repositorio tiene 0 descargas y 0 likes, y el tamano declarado es 0,0 GB; los pesos reales residen en el subdirectorio 4.4bpw-nax, que debe verificarse con SHA256SUMS.
-- La cuantizacion es agresiva en los expertos (MXFP4) y en atencion (HI6 con LUT int8); aunque el autor reporta SQNR de 31,7-32,3 dB, no hay evaluacion independiente del impacto en calidad.
-- Los benchmarks son autoinformados por el autor, con conjuntos propios (quality_suite, sioq-bench lite) y sin comparacion contra el modelo base en precision completa.
-- El soporte de idiomas no esta documentado; no se puede asumir un rendimiento multilingue concreto.
-- No se documenta soporte de tool calling, function calling ni uso en agentes.
-- La licencia Apache 2.0 permite uso comercial, pero conviene revisar LICENSE.md en el subdirectorio por si el autor anade condiciones.
-- El despliegue esta atado a Apple Silicon con 512 GiB de UMA y a la libreria tensorfold; no hay ruta documentada para GPUs NVIDIA o AMD.
-- Riesgo de alucinacion: no cuantificado en la informacion disponible.
-- La fecha de creacion del repositorio (2026-12-20) y la ausencia de descargas sugieren un artefacto muy reciente o de prueba, no un modelo validado en produccion.
+- Sesgos conocidos: no disponible.
+- Riesgo de alucinación: no se reportan tasas específicas; como modelo generativo de 435B debe asumirse riesgo estándar.
+- Idiomas soportados: no disponible; no se garantiza cobertura multilingüe.
+- Restricciones de licencia: Apache 2.0, permite uso comercial con atribución y conservación de avisos.
+- Las variantes 2.5bpw-nax y 2.3bpw-sm12x tienen los kernels dedicados CPT-FP8 MoE pendientes de finalizar; los resultados end-to-end verificados son únicamente de 4.4bpw-nax.
+- El formato SiOQ es propietario y requiere TensorFold; no es compatible con runtimes estándar (vLLM, llama.cpp, Ollama, TGI).
+- La variante 4.4bpw-nax exige 512 GiB UMA; no se puede ejecutar en hardware por debajo de ese umbral.
+- En M5 Ultra NAX es obligatorio el fix dsa_nax.metal (tag sioq-v0.9.8) para contexto largo y NIAH 1M.
+- El repack cuantiza atención y expertos compartidos con pérdida (HI6, SQNR ~31,7–32,3 dB); no es una conversión exacta del modelo original salvo en expertos MXFP4 y embeddings/ViT/normas.
+- El repositorio ocupa 533,4 GB; el almacenamiento y ancho de banda de carga deben planificarse en consecuencia.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/OpenSiOQ/NemoChonk-Flash-422B-A24B-Preview
+- Hugging Face: https://huggingface.co/OpenSiOQ/NemoChonk-Flash-422B-A24B-Preview
 - Modelo base: https://huggingface.co/mistralai/NemoChonk-Flash-422B-A24B-Preview
-- Subdirectorio de pesos: https://huggingface.co/OpenSiOQ/NemoChonk-Flash-422B-A24B-Preview/tree/main/4.4bpw-nax
-- Ficheros de integridad: SHA256SUMS, pack_receipt.json, params.json, tekken.json y LICENSE.md dentro del subdirectorio 4.4bpw-nax
-- Paper, blog, repositorio de codigo y demos: no disponibles en la informacion proporcionada
+- Repositorio TensorFold (rama sioq): https://github.com/gilby/TensorFold/tree/sioq
+- Variante 4.4bpw-nax: https://huggingface.co/OpenSiOQ/NemoChonk-Flash-422B-A24B-Preview/tree/main/4.4bpw-nax
+- Variante 2.5bpw-nax: https://huggingface.co/OpenSiOQ/NemoChonk-Flash-422B-A24B-Preview/tree/main/2.5bpw-nax
+- Variante 2.3bpw-sm12x: https://huggingface.co/OpenSiOQ/NemoChonk-Flash-422B-A24B-Preview/tree/main/2.3bpw-sm12x

@@ -2,96 +2,114 @@
 
 ## Resumen
 
-Wintermute es un arnés de agente neuronal experimental desarrollado por el autor independiente Freddiex, construido sobre el modelo base Spotlight VM de Percepta AI. No es un modelo de lenguaje al uso: se trata de un transformer Spotlight construido de forma específica que ejecuta los procedimientos de control y las herramientas del arnés, mientras que un modelo de lenguaje externo (el "worker") decide cómo resolver la tarea del usuario. El runtime realiza operaciones reales sobre ficheros y ejecuta procesos reales de Python y Bash.
+Wintermute es un proyecto de investigación de Freddiex que explora si una red neuronal pequeña puede ejecutar el bucle de control de un agente que usa herramientas. A diferencia de un modelo de lenguaje convencional, Wintermute no genera texto: actúa como controlador neural que mantiene el estado de la conversación, coordina las herramientas disponibles (`read`, `grep`, `edit`, `write`, `execute`) y devuelve sus resultados al modelo de lenguaje externo que decide la siguiente acción. El modelo base declarado es `percepta-ai/spotlight-vm`.
 
-La versión 0 investiga si un arnés neuronal puede realizar trabajo útil de múltiples pasos en lugar de un arnés de software convencional, y mide el coste de ejecución. Demuestra viabilidad en un panel de desarrollo seleccionado, pero no establece equivalencia general ni superioridad en la resolución de tareas. El proyecto es independiente y no cuenta con el respaldo de Percepta AI, aunque reutiliza sus pesos base construidos, su imagen de memoria y componentes de compilador de Transformer VM.
+El repositorio principal actúa como centro de investigación cruzada entre versiones (v1, v2, v3 y Neuromancer), mientras que los pesos se distribuyen en repositorios separados. La propuesta central es que representar decisiones de orquestación (memoria, planificación, autonomía) de forma neural permita optimizarlas, aprender de la experiencia e integrarlas con el razonamiento del modelo worker, algo que el software convencional ya resuelve pero sin esas propiedades de aprendizaje.
 
-El interés actual del modelo reside en su enfoque: separa el razonamiento de la tarea (delegado a un LLM externo), la ejecución del arnés (realizada por el núcleo neuronal local) y los servicios físicos (adaptadores nativos). La release es un binario Linux x86-64 con pesos incluidos, orientado a OpenRouter como proveedor de worker.
+Su relevancia actual radica en que aborda un problema poco cubierto: qué ocurre entre llamadas al modelo cuando terminan tests, vencen plazos o el usuario cancela una tarea. El proyecto publica experimentos controlados con resultados medidos (reducción de tiempo de controlador de 30 s a 203 ms en la versión v2.5) y una comparación entre controlador nativo y controlador neural en tareas de Terminal-Bench y SWE-bench.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer Spotlight (neural execution), pesos construidos sobre Spotlight VM |
-| Parámetros totales | no disponible |
-| Parámetros activos | no disponible (no es MoE según la información disponible) |
+| Arquitectura | Controlador neural especializado (procedimientos de herramienta + memoria Spotlight + ejecutor universal); implementación original en Rust con kernels nativos C/SIMD, reimplementado en Rust en v2.5 |
+| Parametros totales | no disponible |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | no disponible |
-| Tipos de cuantización | no disponible |
-| Idiomas soportados | inglés (en) |
-| Licencia | Apache 2.0 |
-| Formato de pesos | safetensors (repo con tag safetensors); binario Linux x86-64 empaquetado |
-| Modelo base | percepta-ai/spotlight-vm |
-| Tamaño del repo | 0.0 GB (según metadatos de Hugging Face) |
-| Plataforma del runtime | Linux x86-64, requiere glibc compatible, libcurl/TLS, Python 3 y Bash |
-| Worker externo | Configurable vía OpenRouter (por defecto en código: `qwen/qwen3-coder`; piloto en vivo: DeepSeek V4.1 Flash) |
+| Tipos de cuantizacion | no disponible |
+| Idiomas soportados | en |
+| Licencia | apache-2.0 |
+| Formato de pesos | no disponible (el repo principal tiene 0.0 GB; los pesos viven en los repositorios de versión) |
 
 ## Arquitectura y entrenamiento
 
-Wintermute separa tres capas: razonamiento de la tarea, ejecución del arnés y servicios físicos. El LLM externo propone acciones; el guest neuronal local lleva a cabo las continuaciones del arnés y los algoritmos de herramientas; los adaptadores nativos ejecutan las operaciones de red, sistema de ficheros y procesos solicitadas y devuelven observaciones. El núcleo neuronal es un transformer Spotlight construido (no entrenado de forma convencional) que ejecuta un programa fijo de búsqueda del agente invitado, con memoria Spotlight y componentes de compilador de Transformer VM.
+Wintermute no es un transformer generativo al uso, sino un controlador neural que orquesta un agente. La implementación original (v0) es una aplicación Rust que invoca kernels nativos C/SIMD para la inferencia neural. El controlador ejecuta cinco procedimientos de herramienta especializados (`read`, `grep`, `edit`, `write`, `execute`), mantiene estado mutable mediante un componente llamado Spotlight y delega en un ejecutor universal que soporta un conjunto limitado de procedimientos instalados durante la sesión. Los servicios nativos gestionan acceso a red, validación y operaciones físicas de ficheros y procesos.
 
-El modelo no se entrena con un corpus de tokens en el sentido habitual: los pesos son construidos, y el proyecto mide el coste de ejecución neuronal frente a un arnés de software. La release distingue entre el binario empaquetado v0 (orientado a OpenRouter), los builds del benchmark Astra (configuraciones de evaluación registradas por separado, con OpenAI Responses directo) y los experimentos de edición de coeficientes de la v1 experimental, que no se aplican al CLI distribuido. La edición de coeficientes redujo los tokens de ejecución del programa Fibonacci en un 11,90% y el tiempo medio de ejecución neuronal en un 12,17%; transformaciones equivalentes de IR del compilador recuperaron el mismo programa de instrucciones y recuentos de pasos en las pruebas realizadas.
+El modelo base es `percepta-ai/spotlight-vm`. La versión v2.5 reimplementa la inferencia íntegramente en Rust y reduce el número de transiciones neurales un 29,25% respecto a los pesos originales. No se dispone de datos sobre número de tokens de entrenamiento, composición del dataset ni si se empleó RLHF o DPO. La innovación técnica destacable es la separación entre el worker (modelo de lenguaje externo que elige acciones) y el controlador neural (que gestiona memoria, coordinación de herramientas y reanudación tras eventos), con la propiedad de que un cambio en un coeficiente del controlador altera qué eventos pasados ve el worker aunque sus respuestas permanezcan fijas.
 
 ## Capacidades
 
-- Ejecución de procedimientos de arnés y algoritmos de herramientas mediante un núcleo neuronal local construido.
-- Coordinación de flujos reales de terminal, reparación de repositorios y flujos científicos, con el worker externo eligiendo acciones.
-- Operaciones reales de ficheros y ejecución de procesos Python y Bash a través de adaptadores nativos.
-- Modo interactivo de chat (ejecución del binario sin tarea) con comandos `/help`, `/status` y `/exit`, y cancelación cooperativa con Ctrl-C.
-- Configuración del modelo worker (proveedor y modelo vía OpenRouter), con autenticación local mediante fichero de credenciales de solo propietario o variable `OPENROUTER_API_KEY`.
-- Capacidad multilingüe: no disponible más allá del inglés declarado.
-- Sin soporte documentado de visión, audio ni tool calling genérico al margen del propio arnés.
+- Coordinación de herramientas: ejecuta procedimientos `read`, `grep`, `edit`, `write` y `execute` sobre el entorno del host.
+- Gestión de memoria de sesión mediante el componente Spotlight, con estado mutable.
+- Orquestación de agentes multi-paso: mantiene el seguimiento de la conversación y decide cuándo volver a invocar al modelo worker.
+- Manejo de eventos asíncronos: finalización de tests, vencimiento de plazos y cancelación de tareas por parte del usuario.
+- Ejecutor universal para procedimientos instalados dinámicamente durante una sesión.
+- Servicios nativos de red, validación y operaciones de ficheros y procesos.
+- No genera texto ni razonamiento lingüístico: esa función recae en el modelo worker externo.
+- Soporte multilingüe limitado al inglés (`en`).
 
 ## Casos de uso
 
-- Automatización de tareas de terminal: el arnés neuronal coordina comandos reales en el host, con el worker externo decidiendo la secuencia; útil para prototipar agentes que operan sobre entornos de línea de comandos.
-- Reparación de repositorios: el modelo ejecuta procedimientos de inspección y modificación de ficheros sobre un repositorio real, adecuado para experimentos de mantenimiento automatizado de código en entornos controlados.
-- Flujos científicos reproducibles: permite orquestar pasos de cálculo y manipulación de datos con Python real, midiendo el coste de ejecución neuronal frente a un arnés convencional.
-- Investigación sobre arneses neuronales: sirve como banco de pruebas para comparar la viabilidad y el coste de sustituir lógica de arnés en software por ejecución neuronal.
-- Evaluación de edición de coeficientes: los experimentos de reescritura post-construcción permiten estudiar optimizaciones de programas de instrucciones y su efecto en tokens y tiempo de ejecución.
-- Generación y ejecución de programas de ejemplo: el quickstart muestra la escritura y ejecución de un programa Fibonacci, útil como caso de validación del pipeline completo (worker, núcleo neuronal y servicios nativos).
-- Integración con workers externos vía OpenRouter: permite intercambiar el modelo que decide las acciones sin modificar el núcleo neuronal, útil para comparativas entre LLM en la misma tarea.
+- Orquestación de agentes de código en producción: Wintermute actúa como controlador entre el modelo worker y el entorno, gestionando la ejecución de tests y preparando la siguiente interacción tras un fallo, lo que permite que el worker decida cómo corregir el código.
+- Automatización de tareas de edición sobre repositorios: los procedimientos `grep`, `read` y `edit` permiten localizar, leer y modificar ficheros de forma controlada, con validación nativa antes de escribir.
+- Evaluación reproducible de controladores de agente: el piloto público compara cuatro implementaciones y permite una edición reversible de la política de memoria, útil para investigación sobre orquestación neural.
+- Sistemas con eventos asíncronos: cuando un test termina o vence un plazo entre llamadas al modelo, Wintermute registra el evento y decide cuándo reanudar la interacción, algo que una llamada aislada al modelo no puede hacer.
+- Integración en pipelines de CI/CD: el procedimiento `execute` y los servicios de red permiten lanzar comandos y recoger salidas dentro de un flujo automatizado de verificación.
+- Investigación sobre memoria y autonomía neural: al exponer decisiones inspeccionables (coeficientes del controlador), permite estudiar cómo cambios en la política de memoria afectan el comportamiento del agente sin modificar el worker.
+- Prototipado de agentes con modelos externos heterogéneos: los experimentos usan workers como DeepSeek y Astra, lo que demuestra que el controlador es agnóstico respecto al modelo de lenguaje subyacente.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card menciona un panel de desarrollo seleccionado y el benchmark Astra, pero no incluye cifras de MMLU, HumanEval, GSM8K ni métricas equivalentes. Los únicos datos cuantitativos reportados son de coste y edición:
+Los resultados publicados comparan controlador nativo frente a controlador neural en intentos en vivo (160 intentos sobre 15 tareas distintas; cada panel cubre cinco tareas seleccionadas y los intentos repetidos limitan la generalización):
 
-| Métrica | Resultado |
+| Carga de trabajo | Worker | Nativo | Neural |
+|---|---|---:|---:|
+| Terminal-Bench 2.1 | DeepSeek | 15/25 | 17/25 |
+| Terminal-Bench 2.1 | Astra | 20/25 | 20/25 |
+| SWE-bench Verified | Astra | 17/25 | 15/25 |
+| Terminal-Bench Science (límites revisados) | Astra | 4/5 | 4/5 |
+
+Rendimiento del controlador (25 intentos grabados de SWE-bench):
+
+| Métrica | Valor |
 |---|---|
-| Reducción de tokens de ejecución (Fibonacci, edición de coeficientes) | 11,90% |
-| Reducción de tiempo medio de ejecución neuronal (edición de coeficientes) | 12,17% |
-| Overhead neuronal en replay controlado | sustancial (sin cifra concreta) |
-| Equivalencia de transformaciones de IR del compilador | mismo programa de instrucciones y recuentos de pasos en las pruebas |
+| Tiempo medio de controlador v0 | 30,00 s |
+| Tiempo medio con runtime v2.5 y pesos originales | 288 ms |
+| Reducción de transiciones neurales con programa optimizado | 29,25% |
+| Tiempo medio tras optimización | 203 ms |
+| Aceleración total frente a v0 | 147,85× |
+| Referencia nativa (media) | 0,055 ms |
+
+Notas: los tiempos de 500 repeticiones cronometradas reutilizan 25 grabaciones en cuatro configuraciones y cinco rondas, y excluyen arranque, espera del worker y ejecución física de herramientas. Las ediciones grandes siguen siendo costosas: editar el último byte de un fichero de 64 KiB tardó 3,94 s. Además, 16 de los 17 pases neurales con DeepSeek completaron la sesión limpiamente, lo que separa la calificación del grader de la finalización normal de sesión.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible; el tamaño de los pesos no se detalla en la información proporcionada (el repo figura como 0.0 GB en metadatos).
+- VRAM estimada para inferencia: no disponible (no se publican parámetros totales ni tamaño de pesos).
 - GPU recomendadas: no disponible.
 - Compatibilidad con GPU de consumo: no disponible.
-- Despliegue: binario Linux x86-64 empaquetado con runtime Rust; requiere glibc compatible, libcurl/TLS, Python 3 y Bash. No se documenta soporte para vLLM, llama.cpp, Ollama ni TGI.
-- El worker externo se ejecuta en OpenRouter (API remota), por lo que su coste de cómputo no recae en el host local.
-- Latencia y throughput: no disponibles; la model card advierte que las medias de tiempo transcurrido en vivo no aíslan el overhead neuronal porque las trayectorias del worker difieren.
+- Opciones de despliegue: el proyecto se distribuye como binario Linux x86-64 (v2.9.1) y como runtime Rust (v2.5) con ejemplos offline y CLI en vivo; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: el controlador v2.5 promedia 203 ms por intento en SWE-bench (excluyendo arranque, espera del worker y ejecución física de herramientas); la referencia nativa promedia 0,055 ms. No se publica throughput.
 
 ## Comparativa con modelos similares
 
-No disponible. Wintermute no es un modelo de lenguaje comparable en parámetros o contexto a LLMs convencionales; es un arnés de agente neuronal experimental. La información proporcionada no incluye alternativas comparables de la misma categoría.
+No se dispone de modelos comparables directos en la información proporcionada, ya que Wintermute no es un modelo de lenguaje generativo sino un controlador neural de agente. La comparación más cercana disponible es interna al proyecto:
+
+| Sistema | Tipo | Resultado en Terminal-Bench 2.1 (DeepSeek) | Resultado en SWE-bench Verified (Astra) | Licencia |
+|---|---|---:|---:|---|
+| Controlador nativo | Software convencional | 15/25 | 17/25 | apache-2.0 (proyecto) |
+| Wintermute neural | Controlador neural | 17/25 | 15/25 | apache-2.0 |
+
+Otras alternativas de orquestación de agentes (frameworks de agente en software) no se detallan en la información disponible.
 
 ## Limitaciones y advertencias
 
-- La versión 0 solo demuestra viabilidad en un panel de desarrollo seleccionado; no establece equivalencia general ni superioridad en resolución de tareas.
-- El binario no es estáticamente enlazado ni multiplataforma: solo Linux x86-64 con glibc, libcurl/TLS, Python 3 y Bash compatibles.
-- Los pesos del worker externo no están incluidos en el repositorio; la disponibilidad de modelos y proveedores depende de OpenRouter.
-- `WINTERMUTE_API=openai` no es una instrucción soportada para el CLI empaquetado, aunque la rama de desarrollo local soporte OpenAI directo.
-- Los builds del benchmark Astra y las optimizaciones v1 experimentales no son actualizaciones del ejecutable distribuido; los resultados históricos deben interpretarse con sus configuraciones fijadas.
-- Las restricciones de workspace en las herramientas de ficheros no constituyen un sandbox para Python o Bash; los comandos del host se ejecutan con los permisos del usuario del proceso. Se recomienda un contenedor desechable o entorno aislado para tareas no confiables.
-- La autenticación guarda la clave en un fichero local de solo propietario; `OPENROUTER_API_KEY` la sobrescribe. No se incluyen credenciales ni configuración personal en la release.
-- Riesgo de alucinación y sesgos: no documentados en la información disponible.
-- Idiomas: solo inglés declarado.
-- Licencia Apache 2.0, permisiva para uso comercial, pero el proyecto se declara independiente y sin respaldo de Percepta AI; la base subyacente es trabajo de Percepta AI.
-- Sin descargas ni likes en el momento de la consulta; proyecto de investigación con soporte limitado.
+- Los experimentos usan cinco tareas seleccionadas por panel y repiten intentos sobre las mismas tareas, lo que limita la generalización de los resultados.
+- La calificación del grader y la finalización normal de sesión son medidas distintas; no deben confundirse.
+- Las ediciones grandes de ficheros siguen siendo costosas (3,94 s para editar el último byte de un fichero de 64 KiB).
+- El modelo solo soporta inglés (`en`).
+- No se publican parámetros, contexto ni cuantizaciones, lo que dificulta estimar requisitos de despliegue.
+- El repositorio principal no contiene pesos (0.0 GB); los pesos están en repositorios de versión separados, lo que añade complejidad de integración.
+- Es un proyecto de investigación con 0 descargas y 0 likes en el momento de la consulta; no hay evidencia de uso en producción.
+- La licencia apache-2.0 permite uso comercial, pero el carácter experimental y la ausencia de benchmarks estandarizados (MMLU, HumanEval, GSM8K) aconsejan prudencia antes de adoptarlo en producción.
+- Riesgo de alucinación: no aplica directamente al controlador, pero depende del modelo worker externo que se conecte.
 
 ## Enlaces
 
-- Modelo en Hugging Face: https://huggingface.co/Freddiex/wintermute
-- Modelo base Spotlight VM: https://huggingface.co/percepta-ai/spotlight-vm
-- Blog Spotlight Memory: https://percepta.ai/blog/spotlight-memory
-- Blog "Can LLMs grow their own capabilities?": https://percepta.ai/blog/can-llms-grow-their-own-capabilities
+- Repositorio principal: https://huggingface.co/Freddiex/wintermute
+- Wintermute v1: https://huggingface.co/Freddiex/wintermute-v1
+- Wintermute v2: https://huggingface.co/Freddiex/wintermute-v2
+- Wintermute v3: https://huggingface.co/Freddiex/wintermute-v3
+- Neuromancer: https://huggingface.co/Freddiex/neuromancer
+- Release v2.9.1: https://huggingface.co/Freddiex/wintermute-v2/blob/main/releases/2.9.1/README.md
+- Documentación de arquitectura: docs/architecture.md (referenciado en la model card)
+- Modelo base: percepta-ai/spotlight-vm

@@ -2,66 +2,62 @@
 
 ## Resumen
 
-`ggufvault/Qwen3-4B-Thinking-2507-heretic-i1-GGUF` es un repositorio de pesos cuantizados en formato GGUF (variante `IQ4_XS` con calibración iMatrix) del modelo `heretic-org/Qwen3-4B-Thinking-2507-heretic`, una variante "abliterated" o decensurada del `Qwen/Qwen3-4B-Thinking-2507` de Alibaba Qwen. El modelo original es un transformer causal de 4.022 millones de parámetros (Qwen3ForCausalLM) con modo de razonamiento explícito y una ventana de contexto de 262.144 tokens.
+Qwen3-4B-Thinking-2507-heretic-i1-GGUF es una cuantizacion GGUF en formato IQ4_XS del modelo heretic-org/Qwen3-4B-Thinking-2507-heretic, una variante "abliterated" (sin censura) del Qwen3-4B-Thinking-2507 de Alibaba Qwen. La cuantizacion la publica el usuario ggufvault mediante llama.cpp con calibracion iMatrix (perfil tensor-protected con tensores de salida y embedding en Q8_0), pensada para despliegue local en Ollama, llama.cpp, LM Studio, Jan y Open WebUI.
 
-La relevancia de esta ficha reside en que combina tres cosas: un modelo pequeño (4B) con capacidades de razonamiento de nivel alto para su tamaño, una ventana de contexto muy grande (256K) y un proceso de cuantización orientado a despliegue local con llama.cpp, Ollama, LM Studio, Jan y Open WebUI. El autor del repo (ggufvault) no entrena el modelo, solo lo cuantiza; el linaje completo es Qwen3-4B-Thinking-2507 → versión heretic (abliterated) → cuantización IQ4_XS.
+El modelo base cuenta con 4.022.468.096 parametros (4,02B), arquitectura Qwen3ForCausalLM y una ventana de contexto maxima de 262.144 tokens (256K). Su rasgo diferencial frente al Qwen3-4B-Thinking-2507 original es la eliminacion de mecanismos de rechazo ("heretic"/"abliterated"), lo que permite respuestas sin filtros de seguridad del proveedor original, algo relevante para casos de investigacion, red teaming o generacion creativa sin restricciones editoriales.
 
-El uso de "abliterated" implica que se han eliminado o atenuado direcciones de rechazo en el modelo, lo que cambia el perfil de seguridad respecto al modelo original. Esto debe tenerse en cuenta en cualquier evaluación de producción.
+La relevancia actual radica en que ofrece el rendimiento del Qwen3-4B-Thinking-2507 (que mejora notablemente al Qwen3-4B Thinking original en razonamiento, codigo y agentes) en un paquete de 2,4 GB apto para GPU de consumo, con licencia Apache 2.0 y soporte de plantilla ChatML con etiquetas think y tool calling.
 
-## Especificaciones técnicas
+## Especificaciones tecnicas
 
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Qwen3ForCausalLM (transformer causal denso) |
-| Parámetros totales | 4.022.468.096 (4,02B) |
-| Parámetros activos | no aplica (no es MoE) |
+| Arquitectura | Qwen3ForCausalLM (transformer decoder-only) |
+| Parametros totales | 4.022.468.096 (4,02B) |
+| Parametros activos | no disponible (no es MoE) |
 | Longitud de contexto | 262.144 tokens (256K) |
-| Tipos de cuantización | IQ4_XS (iMatrix / i1-GGUF); el repo hermano ofrece Q8_0, Q6_K, Q5_K_M y Q4_K_M |
-| Idiomas soportados | no disponible (la model card no declara lista de idiomas) |
+| Tipos de cuantizacion | IQ4_XS (iMatrix, perfil tensor-protected con Q8_0 en salida/embedding); los K-quants estaticos Q8_0, Q6_K, Q5_K_M y Q4_K_M estan en el repo ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF |
+| Idiomas soportados | no disponible |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp), con chat template Jinja2 embebido |
-| Modelo base | heretic-org/Qwen3-4B-Thinking-2507-heretic |
-| Linaje upstream | Qwen/Qwen3-4B-Thinking-2507 |
-| Tamaño del repo | 2,4 GB |
-| Plantilla de chat | ChatML (Qwen / Thinking-Ready), 4.049 caracteres |
+| Formato de pesos | GGUF (llama.cpp); el modelo base upstream esta en safetensors |
+| Tamano del repo | 2,4 GB |
+| Plantilla de chat | ChatML (Qwen / Thinking-Ready), compatible con --jinja |
+| Tokens EOS / stop | `<|im_end|>`, `<|im_start|>` |
 | Sampling por defecto | temperature=0.6, top_p=0.95, top_k=20 |
-| Corpus de calibración | bartowski_v6 (chat + tool + code + CoT) |
+| Corpus de calibracion | bartowski_v6 (GGUFVault v6 Hybrid: chat + tool + code + CoT) |
 
 ## Arquitectura y entrenamiento
 
-La arquitectura es la de Qwen3-4B-Thinking-2507: un transformer causal denso de 4,02B parámetros con modo "thinking" (razonamiento extendido antes de la respuesta final, usando etiquetas think) y una ventana de contexto de 262.144 tokens. La versión "2507" corresponde a la actualización de julio de 2025 del modelo Qwen3-4B-Thinking, que según la tabla de benchmarks del propio repo mejora notablemente sobre la versión original de Qwen3-4B Thinking en razonamiento matemático (AIME25 pasa de 65,6 a 81,3) y en tareas de agente (TAU2-Airline de 28,0 a 58,0).
+El modelo es un transformer decoder-only de la familia Qwen3 (Qwen3ForCausalLM) con 4,02B parametros densos, sin mezcla de expertos. La variante "Thinking-2507" corresponde a la actualizacion de julio de 2025 del modo thinking de Qwen3, con mejoras en razonamiento matematico, generacion de codigo y uso de agentes respecto al Qwen3-4B Thinking original. El modelo incorpora etiquetas think para el modo de razonamiento extendido, que se activa mediante la plantilla ChatML.
 
-El repo que nos ocupa no entrena el modelo: aplica cuantización IQ4_XS con iMatrix (importancia de pesos por tensor) usando llama.cpp. El perfil de calibración es `kaggle_27b_q8` con corpus de referencia `bartowski_v6`, compuesto por `Bartowski calibration_datav5.txt`, `teknium/OpenHermes-2.5`, `openai/gsm8k` e `iamtarun/python_code_instructions_18k_alpaca`, es decir, una mezcla estratificada de chat multi-turno, tool calling, matemáticas con chain-of-thought y código. La cuantización protege los tensores de salida y de embedding en Q8_0, lo que suele reducir la degradación en modelos pequeños.
-
-Antes de esta cuantización, el modelo pasó por un proceso de "abliteration" (eliminación de direcciones de rechazo) por parte de heretic-org, que es lo que justifica las etiquetas `heretic`, `uncensored`, `decensored` y `abliterated` del repo.
+El upstream heretic-org/Qwen3-4B-Thinking-2507-heretic es una version "abliterated" del modelo oficial, obtenida mediante tecnicas de abliteracion que eliminan direcciones de rechazo del espacio de activaciones, manteniendo el resto de capacidades. Sobre esa variante, ggufvault aplica cuantizacion IQ4_XS con calibracion iMatrix usando un corpus hibrido multidisciplinar (Bartowski calibration_datav5, OpenHermes-2.5, GSM8K y Python Code Instructions 18k Alpaca) para preservar calidad en chat multi-turno, tool calling, matematicas CoT y codigo. No se dispone de informacion sobre el numero de tokens de entrenamiento del modelo base ni sobre el proceso de RLHF/DPO aplicado por Qwen.
 
 ## Capacidades
 
-- Generación de texto conversacional multi-turno con plantilla ChatML.
-- Modo de razonamiento explícito (thinking mode) con etiquetas think antes de la respuesta final.
-- Razonamiento matemático y resolución de problemas (el modelo base reporta AIME25 81,3 y HMMT25 55,5).
-- Generación y comprensión de código (LiveCodeBench v6 55,2 en el modelo base).
-- Soporte de tool calling / function calling mediante etiquetas `tool_call` y bloque XML `<tools>` en el prompt.
-- Capacidades de agente y razonamiento multi-paso (BFCL-v3 71,2 en el modelo base).
-- Ventana de contexto larga (262.144 tokens), útil para documentos extensos y conversaciones con mucho historial.
-- Multilingüe: no disponible (no se declara lista de idiomas).
-- Visión y audio: no disponibles.
-- Al ser una variante "abliterated", el modelo tiende a rechazar menos peticiones que el Qwen3 original; esto es una capacidad técnica del repo, no una garantía de calidad.
+- Generacion de texto conversacional multi-turno con plantilla ChatML.
+- Modo de razonamiento extendido mediante etiquetas think (Thinking-2507).
+- Razonamiento matematico y resolucion de problemas con cadena de pensamiento.
+- Generacion y comprension de codigo en multiples lenguajes.
+- Tool calling / function calling con formato XML `<tool_call>` y JSON de argumentos.
+- Soporte de agentes y razonamiento multi-paso (multi-step tool use).
+- Contexto largo de hasta 262.144 tokens.
+- Respuestas sin filtros de rechazo del proveedor original (variante abliterated), orientada a investigacion y usos sin restricciones editoriales.
+- Capacidades multilingues: no disponibles en la informacion proporcionada.
+- No dispone de vision ni audio segun la informacion disponible.
 
 ## Casos de uso
 
-- Asistente local de programación: el modelo puede integrarse en editores o CLIs mediante llama.cpp u Ollama y aprovechar el contexto de 256K para cargar repositorios o ficheros largos, además de emitir llamadas a herramientas (por ejemplo, ejecutar tests o consultar documentación) con el formato `tool_call` que ya viene en el chat template.
-- Atención al cliente automatizada en local: con 4B parámetros y cuantización IQ4_XS cabe en hardware modesto, y su ventana de 256K permite mantener conversaciones multi-turno con historial extenso y contexto de producto sin reentrenar.
-- Agente de automatización de tareas con herramientas: el modelo base obtiene 71,2 en BFCL-v3 y 58,0 en TAU2-Airline, por lo que es razonable usarlo como planificador en pipelines donde deba elegir funciones y encadenar varios pasos.
-- Análisis de documentos largos en local: resumen, extracción de entidades y preguntas sobre contratos, informes o código fuente que no caben en ventanas de 8K-32K, aprovechando los 262.144 tokens de contexto.
-- Generación de código en producción con control de costes: al ser Apache 2.0 y ejecutable en CPU/GPU consumer, se puede desplegar en un servicio interno sin depender de APIs externas, usando IQ4_XS para reducir VRAM y latencia.
-- Investigación sobre alineación y seguridad: la variante heretic es útil para estudiar el efecto de la abliteración en la tasa de rechazo, la calidad de respuesta y la aparición de contenido no filtrado, comparándola con el Qwen3-4B-Thinking-2507 original.
-- Prototipado de razonamiento matemático y CoT: el modo thinking y los resultados del modelo base en AIME25/HMMT25 lo hacen adecuado para experimentos de chain-of-thought en entornos sin acceso a modelos mayores.
-- Despliegue en entornos air-gapped: al ser GGUF y ejecutable con llama.cpp, Ollama o LM Studio, se puede usar en máquinas sin conexión a internet, algo relevante en entornos industriales o sanitarios.
+- Atencion al cliente automatizada: el modelo puede gestionar conversaciones multi-turno con historial extenso gracias a su ventana de 256K tokens, manteniendo coherencia en sesiones largas y usando tool calling para consultar sistemas internos (pedidos, tickets, CRM).
+- Generacion de codigo en produccion: soporta tool calling y plantilla ChatML con `--jinja`, por lo que puede integrarse en pipelines de CI/CD o asistentes de IDE que invocan funciones de compilacion, tests o busqueda en repositorio.
+- Agentes autonomos de automatizacion: con BFCL-v3 de 71,2 y TAU1/TAU2 en el rango 48-66 sobre el modelo base, es adecuado para agentes que encadenan llamadas a herramientas en tareas de reserva, comercio o gestion de APIs.
+- Investigacion en seguridad de IA y red teaming: al ser una variante abliterated, permite estudiar comportamientos sin filtros de rechazo, medir sesgos y evaluar robustez de sistemas de moderacion.
+- Generacion creativa sin restricciones editoriales: escritura de ficcion, guiones o contenido narrativo donde los filtros del modelo original limitan temas sensibles, con calidad de escritura medida en WritingBench (83,3 en el base).
+- Razonamiento matematico asistido en local: con AIME25 de 81,3 y HMMT25 de 55,5 en el base, es util para tutoria o resolucion de problemas paso a paso en entornos sin conexion.
+- Despliegue en estaciones de trabajo sin GPU dedicada o con GPU de consumo: el GGUF IQ4_XS de 2,4 GB cabe en equipos modestos mediante Ollama o llama.cpp, permitiendo asistentes privados que no envian datos a la nube.
 
 ## Benchmarks y rendimiento
 
-Los datos de la model card corresponden al modelo base Qwen3-4B-Thinking-2507 antes de la cuantización y de la abliteración; no hay benchmarks publicados del modelo cuantizado IQ4_XS ni de la variante heretic.
+Los datos siguientes corresponden al modelo base Qwen3-4B-Thinking-2507 antes de la abliteracion y cuantizacion, copiados de la model card del repositorio. No hay benchmarks publicados especificos de la variante heretic ni de la cuantizacion IQ4_XS.
 
 | Benchmark | Qwen3-30B-A3B Thinking | Qwen3-4B Thinking | Qwen3-4B-Thinking-2507 |
 |---|---|---|---|
@@ -72,7 +68,7 @@ Los datos de la model card corresponden al modelo base Qwen3-4B-Thinking-2507 an
 | AIME25 | 70,9 | 65,6 | 81,3 |
 | HMMT25 | 49,8 | 42,1 | 55,5 |
 | LiveBench 20241125 | 74,3 | 63,6 | 71,8 |
-| LiveCodeBench v6 (25.02-25.05) | 57,4 | 48,4 | 55,2 |
+| LiveCodeBench v6 | 57,4 | 48,4 | 55,2 |
 | CFEval | 1940 | 1671 | 1852 |
 | OJBench | 20,7 | 16,1 | 17,9 |
 | IFEval | 86,5 | 81,9 | 87,4 |
@@ -85,49 +81,40 @@ Los datos de la model card corresponden al modelo base Qwen3-4B-Thinking-2507 an
 | TAU2-Retail | 34,2 | 38,6 | 53,5 |
 | TAU2-Airline | 36,0 | 28,0 | 58,0 |
 
-No se han publicado resultados de benchmarks del modelo cuantizado IQ4_XS en la información disponible. La cuantización IQ4_XS suele introducir una degradación moderada (típicamente 1-3 puntos en tareas de razonamiento) respecto al modelo en bf16/fp16, pero no hay mediciones publicadas en este repo.
-
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: el repo ocupa 2,4 GB; con IQ4_XS y los tensores de salida/embedding en Q8_0, el peso en memoria ronda los 2,4-2,8 GB. Añadiendo KV cache para contexto largo, la VRAM crece de forma proporcional: para 8K-16K tokens de contexto se puede operar en torno a 3-4 GB; para contextos de 128K-256K se necesita bastante más (estimación no publicada, depende de la implementación y del tipo de KV cache).
-- GPU recomendadas: cualquier GPU con 6-8 GB de VRAM es suficiente para contextos moderados (RTX 3060, RTX 4060, RTX 2070). Para contextos muy largos (más de 64K) conviene una GPU con 16-24 GB (RTX 4090, RTX 3090, A5000, A6000). En entornos de servidor, A100 o H100 no son necesarias para un 4B, pero permiten contextos muy largos y mayor throughput.
-- Cabe en GPU consumer: sí, en la mayoría de GPUs con 6 GB o más (RTX 3060 6GB, RTX 4060 8GB, RTX 4070, RTX 4090). También es viable en CPU con llama.cpp, aunque la latencia será mayor.
-- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y servidores compatibles con la API de llama.cpp. El repo incluye el chat template Jinja2 embebido y soporte `--jinja`. No se menciona vLLM ni TGI en la model card (vLLM puede cargar GGUF, pero no es el foco del repo).
-- Latencia y throughput estimados: no disponibles en la información proporcionada.
+- VRAM estimada para inferencia: aproximadamente 2,5-3 GB con IQ4_XS (archivo de 2,4 GB mas overhead de contexto KV). Con contexto de 256K completo la KV cache puede superar con holgura la VRAM de GPU de consumo, por lo que conviene reducir el contexto o usar offload.
+- GPU recomendadas: cualquier GPU con 4 GB o mas de VRAM (RTX 3050, RTX 4060, RTX 4090) es suficiente para inferencia a contexto moderado. Para contexto muy largo, A100/H100 o configuraciones con offload a RAM.
+- Cabe en GPU de consumo: si, en practicamente cualquier GPU moderna con 4-6 GB de VRAM, y tambien en CPU con llama.cpp u Ollama.
+- Opciones de despliegue: llama.cpp, Ollama, LM Studio, Jan, Open WebUI, y servidores compatibles con la API de OpenAI (endpoints_compatible segun tags).
+- Latencia y throughput estimados: no disponibles en la informacion proporcionada.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Notas |
+| Modelo | Parametros | Contexto | Licencia | Notas |
 |---|---|---|---|---|
-| ggufvault/Qwen3-4B-Thinking-2507-heretic-i1-GGUF (este repo) | 4,02B | 262.144 | Apache 2.0 | Cuantización IQ4_XS con iMatrix; variante abliterated; orientado a llama.cpp/Ollama/LM Studio |
-| Qwen/Qwen3-4B-Thinking-2507 | 4,02B | 262.144 | Apache 2.0 | Modelo original de Alibaba; sin abliterar; referencia de benchmarks de la tabla anterior |
-| heretic-org/Qwen3-4B-Thinking-2507-heretic | 4,02B | 262.144 (heredado) | Apache 2.0 | Variante abliterated en formato original (no GGUF) |
-| ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF | 4,02B | 262.144 | Apache 2.0 | Mismo modelo base pero con cuantizaciones estándar Q8_0, Q6_K, Q5_K_M, Q4_K_M |
-| Qwen/Qwen3-4B-Thinking (versión anterior) | 4,02B | 32.768 (versión original) | Apache 2.0 | Versión previa; peor en AIME25 (65,6 vs 81,3) y en tareas de agente |
+| Qwen3-4B-Thinking-2507-heretic-i1-GGUF (este) | 4,02B | 256K | Apache 2.0 | Variante abliterated cuantizada IQ4_XS |
+| Qwen3-4B-Thinking-2507 (oficial) | 4,02B | 256K | Apache 2.0 | Modelo original con filtros de seguridad, safetensors |
+| Qwen3-4B Thinking (original) | 4,02B | 32K (segun Qwen3) | Apache 2.0 | Version anterior, menores resultados en AIME25, LiveCodeBench y TAU |
+| Qwen3-30B-A3B Thinking | 30B totales / 3B activos | 128K | Apache 2.0 | MoE de mayor calidad pero requiere mucha mas VRAM |
 
-No se han encontrado en la información proporcionada comparativas con modelos de otros fabricantes (Llama 3.2 3B, Gemma 3 4B, Phi-4-mini) en este repo.
+La variante heretic conserva la arquitectura y el tamano del Qwen3-4B-Thinking-2507 oficial, pero elimina los mecanismos de rechazo; el coste tipico de la abliteracion es una ligera perdida de calidad en tareas de alineacion y seguridad. El Qwen3-4B-Thinking-2507 supera al Qwen3-4B Thinking original en la mayoria de benchmarks (AIME25 de 81,3 frente a 65,6; LiveCodeBench de 55,2 frente a 48,4; TAU1-Airline de 48,0 frente a 32,0).
 
 ## Limitaciones y advertencias
 
-- La variante "heretic" / "abliterated" reduce los mecanismos de rechazo del modelo original. Esto implica mayor probabilidad de generar contenido no filtrado, potencialmente dañino, y de incumplir políticas de uso si se despliega sin moderación adicional.
-- No hay benchmarks publicados del modelo cuantizado ni de la variante heretic; los números de la tabla corresponden al Qwen3-4B-Thinking-2507 original y pueden no reflejar el rendimiento real tras la abliteración y la cuantización IQ4_XS.
-- La cuantización IQ4_XS introduce pérdida de precisión; en tareas sensibles (matemáticas finas, código con sintaxis compleja) puede degradar la calidad respecto a Q8_0 o al modelo en bf16.
-- La lista de idiomas soportados no está declarada; el modelo base Qwen3 es multilingüe, pero el rendimiento fuera de inglés y chino no está documentado en este repo.
-- La ventana de 262.144 tokens es teórica; el rendimiento real en contextos muy largos depende de la implementación (RoPE scaling, KV cache) y no está medido en este repo.
-- El modelo puede alucinar, especialmente en modo thinking con cadenas largas; conviene validar salidas en producción.
-- El repo tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de calidad ni de estabilidad.
-- Licencia Apache 2.0: permite uso comercial, pero el usuario debe cumplir las condiciones de la licencia (atribución, aviso de cambios) y asumir la responsabilidad sobre el contenido generado por la variante abliterated.
-- No se menciona soporte de visión ni audio; es un modelo solo de texto.
+- La abliteracion elimina los filtros de rechazo, por lo que el modelo puede generar contenido sensible, ofensivo o potencialmente danino sin advertencias; no es apto para productos orientados a publico general sin moderacion adicional.
+- La cuantizacion IQ4_XS introduce perdida de precision respecto al modelo en BF16; la degradacion es moderada segun el perfil iMatrix, pero los benchmarks mostrados corresponden al modelo base sin cuantizar.
+- Riesgo de alucinacion propio de modelos de 4B: menor fiabilidad que modelos de 30B o superiores en conocimiento factual y tareas complejas.
+- Contexto efectivo: aunque la ventana nominal es de 256K, el rendimiento en contextos muy largos puede degradarse y la KV cache consume VRAM adicional.
+- Idiomas soportados no documentados en la ficha; el modelo base Qwen3 es multilingue, pero no hay confirmacion en la informacion proporcionada para esta variante.
+- Licencia Apache 2.0 permite uso comercial, pero la responsabilidad sobre contenido generado sin filtros recae en el desplegador.
+- No se han publicado benchmarks especificos de la variante heretic ni de la cuantizacion, por lo que los numeros de la tabla son referencia pre-abliteracion y pre-cuantizacion.
 
 ## Enlaces
 
 - Repositorio Hugging Face: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-i1-GGUF
-- Modelo base (heretic): https://huggingface.co/heretic-org/Qwen3-4B-Thinking-2507-heretic
-- Modelo upstream (Qwen3-4B-Thinking-2507): https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
-- Repo hermano con cuantizaciones estándar (Q8_0, Q6_K, Q5_K_M, Q4_K_M): https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF
-- Perfil del autor de la cuantización: https://huggingface.co/ggufvault
+- Modelo base heretic: https://huggingface.co/heretic-org/Qwen3-4B-Thinking-2507-heretic
+- Upstream oficial Qwen: https://huggingface.co/Qwen/Qwen3-4B-Thinking-2507
+- K-quants estaticos alternativos: https://huggingface.co/ggufvault/Qwen3-4B-Thinking-2507-heretic-GGUF
+- Perfil del cuantizador: https://huggingface.co/ggufvault
 - llama.cpp: https://github.com/ggml-org/llama.cpp
-- Dataset de calibración bartowski: no disponible como enlace directo en la información proporcionada (se referencia `Bartowski calibration_datav5.txt`)
-- Dataset `teknium/OpenHermes-2.5`: no disponible como enlace directo en la información proporcionada
-- Dataset `openai/gsm8k`: no disponible como enlace directo en la información proporcionada
-- Dataset `iamtarun/python_code_instructions_18k_alpaca`: no disponible como enlace directo en la información proporcionada

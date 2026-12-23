@@ -2,89 +2,96 @@
 
 ## Resumen
 
-Tiny Qwen4 dense with MTP es un modelo de generacion de texto de tipo experimental, desarrollado por el usuario de Hugging Face shibatch, que reproduce una arquitectura estilo Qwen4 (Gated DeltaNet, Qwen Sparse Attention y cuatro flujos residuales con compuertas) entrenada desde inicializacion aleatoria sobre el dataset TinyStories. Se trata de un ejercicio de investigacion sobre arquitecturas hibridas de secuencia y decodificacion especulativa, no de un checkpoint oficial de Qwen ni de un modelo ajustado por instrucciones.
+Tiny Qwen4 dense with MTP es un modelo de lenguaje de tipo dense entrenado desde inicialización aleatoria por el autor shibatch, publicado en Hugging Face bajo licencia MIT. No es un checkpoint oficial de Qwen ni un modelo ajustado por instrucciones: se trata de un experimento de continuación de historias en inglés entrenado sobre el split completo de TinyStories (2.119.489 filas y 205.475 actualizaciones). El backbone tiene 2.000.888 parámetros y un drafter NextN de 556.352 parámetros para decodificación especulativa (MTP).
 
-El modelo consta de un backbone de 2.000.888 parametros y un drafter NextN de 556.352 parametros para prediccion multi-token (MTP). Se entreno durante 1 epoca sobre la particion completa de entrenamiento de TinyStories (2.119.489 filas, 154.107 actualizaciones) con una longitud de contexto de 512 tokens. Su relevancia radica en que demuestra, a escala minima, el funcionamiento conjunto de Qwen Sparse Attention, Gated DeltaNet y MTP en un entorno reproducible con Transformers y llama.cpp.
+La arquitectura combina Gated DeltaNet con puertas de salida sigmoideas, Qwen Sparse Attention (QSA) y cuatro flujos residuales con puertas. QSA selecciona como máximo 192 tokens agrupados en bloques completos de cuatro tokens, más una cola parcial, dentro de un contexto de 512 tokens. El modelo está orientado a la generación de texto y a la validación de componentes arquitectónicos (PLE/QSA, rutas recurrentes, residuales con puertas y feed-forward), más que a aplicaciones de producción generales.
 
-Es un modelo solo para ingles, orientado a continuacion de historias infantiles, con licencia MIT y pesos disponibles en safetensors y GGUF.
+Su relevancia actual es doble: por un lado, sirve como banco de pruebas reproducible para estudiar mecanismos de atención dispersa y decodificación especulativa con MTP en modelos mínimos; por otro, demuestra un flujo completo de entrenamiento, auditoría de épocas y verificación de paridad entre pesos Hugging Face y GGUF usando llama.cpp.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Hibrida: Gated DeltaNet con compuertas de salida sigmoideas, Qwen Sparse Attention (QSA) y cuatro flujos residuales con compuertas; drafter NextN para MTP |
-| Parametros totales | 2.000.888 (backbone) + 556.352 (drafter NextN) |
-| Parametros activos | no disponible (modelo denso, no MoE) |
+| Arquitectura | Gated DeltaNet con puertas de salida sigmoideas, Qwen Sparse Attention (QSA) y cuatro flujos residuales con puertas |
+| Parametros totales | 2.000.888 (backbone) + 556.352 (drafter NextN / MTP) |
+| Parametros activos | No aplica (modelo dense) |
 | Longitud de contexto | 512 tokens |
-| Tipos de cuantizacion | no disponible (se publica GGUF en F16) |
-| Idiomas soportados | Ingles (en) |
+| Tipos de cuantizacion | F16 (GGUF disponible); no se documentan otras cuantizaciones |
+| Idiomas soportados | Inglés (en) |
 | Licencia | MIT |
-| Formato de pesos | safetensors, GGUF (con MTP) |
+| Formato de pesos | safetensors (Transformers) y GGUF |
 
 ## Arquitectura y entrenamiento
 
-El backbone combina Gated DeltaNet con compuertas de salida sigmoideas, un mecanismo de Qwen Sparse Attention cuyo presupuesto de tokens cubre por completo los 512 tokens de contexto en esta prueba de contexto corto, y cuatro flujos residuales con compuertas. El drafter NextN de 556.352 parametros permite decodificacion especulativa multi-token (MTP) en llama.cpp mediante el tipo de especulacion `draft-mtp`.
+El backbone emplea Gated DeltaNet, un mecanismo recurrente con puertas, combinado con Qwen Sparse Attention. QSA selecciona como máximo 192 tokens de entre grupos completos de cuatro tokens más una cola parcial, dentro de una ventana de 512 tokens. Además, el modelo incorpora cuatro flujos residuales con puertas y componentes feed-forward, cuyas ablaciones se documentan en `features.json`. El drafter NextN de 556.352 parámetros habilita decodificación especulativa mediante MTP.
 
-El entrenamiento parte de inicializacion aleatoria y se realiza durante 1 epoca sobre la particion completa de entrenamiento de TinyStories: 2.119.489 filas y 154.107 actualizaciones. La perdida autorregresiva en validacion fue de 1.446 (perplejidad 4.24). En cinco pruebas codiciosas con llama.cpp (revision `b74d39007538b9785dba36efee303149a0acb4f6`), el drafter acepto 127 de 369 tokens propuestos (34,4%), y las secuencias generadas con MTP activado y desactivado fueron identicas. No se han documentado fases de RLHF ni DPO.
+El entrenamiento se realizó desde inicialización aleatoria sobre el split completo de entrenamiento de TinyStories (2.119.489 filas, 205.475 actualizaciones, 1 época). La pérdida AR en held-out fue de 1.444 (perplejidad 4,24). El repositorio incluye una auditoría de época completa (`epoch_audit.json`) con los shards de entrada, bloques empaquetados y el checkpoint final coincidente con el número esperado de pasos del optimizador. No se documenta el uso de RLHF ni DPO.
 
 ## Capacidades
 
-- Generacion de texto y continuacion de historias en ingles, orientada a prompts del estilo "Once upon a time".
-- Decodificacion especulativa mediante drafter NextN (MTP) en llama.cpp.
-- Compatibilidad con la API de generacion estandar de Transformers (el generador autorregresivo original funciona sin los tensores `mtp.*`).
-- Soporte de endpoints compatibles (tag `endpoints_compatible`).
-- No dispone de modo de razonamiento explicito, vision, audio, tool calling ni capacidades de agente.
+- Generación de texto en inglés orientada a continuación de historias infantiles.
+- Decodificación especulativa mediante MTP/NextN con llama.cpp (`--spec-type draft-mtp`), con 163/440 tokens de borrador aceptados (37,0%) en cinco pruebas greedy.
+- Verificación de componentes arquitectónicos: ablaciones de PLE/QSA, rutas recurrentes, flujos residuales con puertas y feed-forward.
+- Reproducción de pruebas de características sin descarga de dataset mediante prefijos incluidos en `features.json`.
+- No se documenta soporte de tool calling, function calling, agentes, visión, audio ni modo de razonamiento.
+- Capacidad multilingüe limitada al inglés.
 
 ## Casos de uso
 
-- Experimentacion academica con arquitecturas hibridas: permite estudiar el comportamiento conjunto de Gated DeltaNet, Qwen Sparse Attention y flujos residuales con compuertas a escala minima y con coste de computo despreciable.
-- Validacion de decodificacion especulativa: el GGUF con MTP sirve para medir tasas de aceptacion del drafter NextN (34,4% en las pruebas del autor) en un entorno controlado.
-- Pruebas de integracion de llama.cpp: util para verificar compatibilidad de la opcion `--spec-type draft-mtp` y la paridad entre la implementacion de Transformers y la de llama.cpp.
-- Generacion de historias infantiles sinteticas: el modelo produce continuaciones de cuentos cortos en ingles a partir de prompts simples, util como generador de datos de juguete.
-- Benchmarking de pipelines de inferencia: por su tamano minimo, sirve para probar configuraciones de servidores de inferencia, scripts de despliegue y pruebas de regresion en CI sin consumo de GPU relevante.
-- Docencia y divulgacion: ejemplo reproducible para explicar el funcionamiento interno de attention dispersa, SSM/DeltaNet y drafter MTP con un modelo que cabe en cualquier equipo.
+- Investigación de atención dispersa: el modelo permite reproducir y medir el efecto de QSA (selección de hasta 192 tokens en grupos de cuatro) sobre pérdida y perplejidad en un entorno de 2M parámetros, útil para validar ideas antes de escalar a modelos mayores.
+- Estudio de decodificación especulativa con MTP: el drafter NextN y los scripts de verificación permiten medir tasas de aceptación y comparar secuencias greedy con MTP activado y desactivado, sin necesidad de infraestructura grande.
+- Validación de paridad HF/GGUF: el repositorio incluye `parity.json` y un GGUF F16, lo que permite comprobar que la conversión y la inferencia en llama.cpp coinciden con Transformers antes de aplicar el mismo pipeline a modelos mayores.
+- Docencia y formación en LLM: con 2M parámetros y un dataset público (TinyStories), es adecuado para explicar entrenamiento desde cero, empaquetado de bloques, auditoría de épocas y pérdida AR en un entorno reproducible.
+- Pruebas de integración de llama.cpp: el script `verify_qwen4_features.py` permite reproducir pruebas de características contra una revisión concreta de llama.cpp (`b74d39007538b9785dba36efee303149a0acb4f6`), útil en pipelines de CI para detectar regresiones.
+- Generación de continuaciones de historias en inglés: mediante el endpoint `/completion` de llama-server o `example_generate.py`, se pueden generar continuaciones a partir de prefijos como "Once upon a time" para evaluar cualitativamente el modelo.
 
 ## Benchmarks y rendimiento
 
+No se han publicado resultados de benchmarks estándar (MMLU, HumanEval, GSM8K, etc.) en la información disponible. Los únicos datos cuantitativos reportados son:
+
 | Metrica | Valor |
 |---|---|
-| Perdida AR en validacion (held-out) | 1.446 |
-| Perplejidad en validacion | 4.24 |
-| Tasa de aceptacion del drafter MTP | 127/369 tokens (34,4%) en 5 pruebas codiciosas |
-| Paridad MTP on/off | secuencias codiciosas identicas en las 5 pruebas |
+| Pérdida AR held-out | 1,444 |
+| Perplejidad held-out | 4,24 |
+| Tokens de borrador aceptados (MTP, 5 pruebas greedy) | 163/440 (37,0%) |
+| Contexto de texto | 512 tokens |
+| Presupuesto de selección QSA | 192 tokens máximo |
 
-No se han publicado resultados de benchmarks estandar (MMLU, HumanEval, GSM8K, etc.) en la informacion disponible.
+El autor indica que la tasa de aceptación del 37,0% verifica el uso del drafter, no una garantía de aceleración.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: inferior a 100 MB en F16 para el backbone y el drafter (pesos del orden de 5 MB en total, segun el recuento de parametros), por lo que cabe en cualquier GPU consumer, CPU o incluso en dispositivos embebidos.
-- GPU recomendadas: cualquiera; no se requiere GPU dedicada. Funciona en CPU con llama.cpp.
-- Cabe en GPU consumer: si, en todas las gamas (RTX 3060, RTX 4090, etc.) y tambien en CPU.
-- Opciones de despliegue: llama.cpp (`llama-server` con `--spec-type draft-mtp --spec-draft-n-max 3 -c 512`), Transformers con el script `example_generate.py` del repositorio.
-- Latencia y throughput estimados: no disponibles; el autor indica que las pruebas de MTP verifican el uso del drafter, no garantizan aceleracion.
+- VRAM estimada para inferencia: inferior a 1 GB en F16, dado el tamaño del backbone (2.000.888 parámetros) más el drafter (556.352 parámetros); no se proporcionan cifras oficiales.
+- GPU recomendadas: cualquier GPU consumer moderna (RTX 3060, RTX 4090, etc.) es sobradamente suficiente; también es viable en CPU.
+- Cabe en GPU consumer: sí, en prácticamente cualquier GPU consumer y en CPU.
+- Opciones de despliegue: llama.cpp / llama-server (con soporte MTP mediante `--spec-type draft-mtp`), Transformers con `example_generate.py`, y GGUF F16.
+- Latencia y throughput estimados: no disponibles. El autor no reporta cifras de velocidad, solo la tasa de aceptación del drafter.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de benchmarks ni de comparaciones publicadas con modelos equivalentes. Como referencias de la misma categoria (modelos diminutos entrenados sobre TinyStories) podrian citarse variantes de la familia TinyStories, pero no se dispone de informacion verificada en la documentacion proporcionada para establecer una comparativa numerica.
+No se dispone de datos de benchmarks ni de comparativas oficiales con otros modelos en la información proporcionada. Como referencia estructural, el modelo se sitúa en la categoría de modelos mínimos de continuación de historias entrenados sobre TinyStories (del orden de 1M-10M parámetros), pero no se documentan métricas comparables con alternativas concretas.
 
 | Modelo | Parametros | Contexto | Licencia | Disponibilidad |
 |---|---|---|---|---|
-| shibatch/tinyqwen4dense2m | 2.000.888 + 556.352 (drafter) | 512 | MIT | Hugging Face, GGUF |
-| Alternativas TinyStories | no disponible | no disponible | no disponible | no disponible |
+| Tiny Qwen4 dense with MTP | 2.000.888 (backbone) + 556.352 (drafter) | 512 tokens | MIT | Hugging Face (safetensors y GGUF) |
+| Alternativas comparables | no disponible | no disponible | no disponible | no disponible |
 
 ## Limitaciones y advertencias
 
-- Modelo experimental entrenado desde cero sobre un unico dataset (TinyStories); no es un checkpoint oficial de Qwen ni un modelo ajustado por instrucciones.
-- Solo soporta ingles y esta especializado en continuacion de historias infantiles; el rendimiento fuera de ese dominio sera muy limitado.
-- Contexto maximo de 512 tokens; la prueba de QSA no evalua calidad en contexto largo, ya que el presupuesto de tokens cubre todo el contexto.
-- Riesgo elevado de alucinacion y de incoherencia fuera de prompts del estilo TinyStories.
-- La tasa de aceptacion del drafter MTP (34,4%) no garantiza aceleracion; el autor lo senala explicitamente.
-- Requiere una revision concreta de llama.cpp (`b74d39007538b9785dba36efee303149a0acb4f6`) para el soporte MTP.
-- Licencia MIT: permite uso comercial, pero el modelo no esta pensado para produccion por su tamano y dominio restringido.
-- El recuento de parametros de Hugging Face no esta verificado; no debe inferirse el tamano de los pesos ni la VRAM a partir de el.
+- No es un checkpoint oficial de Qwen ni un modelo ajustado por instrucciones; su uso esperado es la continuación de historias, no el diálogo ni tareas de instrucción.
+- Entrenado exclusivamente en inglés; no hay soporte multilingüe documentado.
+- Contexto limitado a 512 tokens, lo que restringe tareas que requieran ventanas largas.
+- Riesgo de alucinación y de contenido incoherente fuera del dominio de TinyStories (historias infantiles simples); el modelo no está alineado ni filtrado para producción.
+- La tasa de aceptación del drafter MTP (37,0%) no garantiza aceleración; el autor lo indica explícitamente.
+- El recuento de parámetros del repositorio figura como no verificado por Hugging Face ("Alcance del recuento de parámetros sin verificar"); no debe inferirse tamaño de pesos ni VRAM a partir de él.
+- El tamaño del repositorio se reporta como 0.0 GB, lo que sugiere que los pesos pueden no estar incluidos o que el dato no es fiable; conviene verificar antes de usar.
+- Licencia MIT: permite uso comercial, pero el modelo carece de garantías de calidad para aplicaciones reales.
+- Solo se documenta una cuantización (F16 en GGUF); no hay cuantizaciones de menor precisión publicadas.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/shibatch/tinyqwen4dense2m
 - Dataset TinyStories: https://huggingface.co/datasets/roneneldan/TinyStories
-- Revision de llama.cpp probada: `b74d39007538b9785dba36efee303149a0acb4f6`
+- Revisión de llama.cpp probada: `b74d39007538b9785dba36efee303149a0acb4f6` (repositorio llama.cpp)
+- Ficheros de verificación incluidos en el repo: `features.json`, `samples.json`, `training.json`, `parity.json`, `validation.json`, `epoch_audit.json`
+- Script de verificación: `verify_qwen4_features.py` (incluido en el repositorio)

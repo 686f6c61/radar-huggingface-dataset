@@ -1,0 +1,50 @@
+{
+  "schema": 2,
+  "id": "hnhparitosh/ParakeetLipSync",
+  "slug": "hnhparitosh-parakeetlipsync",
+  "author": "hnhparitosh",
+  "url": "https://huggingface.co/hnhparitosh/ParakeetLipSync",
+  "created_at": "2026-12-23T16:38:52.000Z",
+  "updated_at": "2026-12-23T17:00:24.000Z",
+  "license": "mit",
+  "license_family": "oss",
+  "pipeline_tag": null,
+  "library": null,
+  "languages": [
+    "en"
+  ],
+  "tags": [
+    "onnx",
+    "parakeet-lipsync-whisper-ctc",
+    "whisper",
+    "ctc",
+    "phoneme-recognition",
+    "lip-sync",
+    "animation",
+    "en",
+    "license:mit",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 0,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 89870462,
+  "storage_human": "90 MB",
+  "context_length": null,
+  "base_model": null,
+  "formats": [
+    "onnx"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [],
+  "sources": []
+}

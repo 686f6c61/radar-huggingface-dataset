@@ -2,76 +2,86 @@
 
 ## Resumen
 
-dettato es un sistema de transcripción musical automática (audio a MIDI) desarrollado por KobiMusic. Convierte una grabación de audio en pistas MIDI etiquetadas por instrumento más una pista de batería, mediante una cadena de cuatro modelos: afinado (tuning), transcripción (transcriber), reparación de evidencia (evidence repairer) y agrupación (grouper), más un modelo específico de batería para fuentes grabadas a 40 kHz o más.
+dettato es un sistema de transcripcion musical automatica (audio a MIDI) desarrollado por KobiMusic. Convierte una grabacion de audio en pistas MIDI etiquetadas por instrumento, ademas de una pista de bateria, mediante una cadena de cuatro modelos especializados: ajuste de afinacion, transcriptor, reparador de evidencia y agrupador, mas un modelo de bateria independiente para fuentes grabadas a 40 kHz o mas.
 
-El repositorio `AEmotionStudio/dettato-models` es un espejo (mirror) de los cuatro modelos originales de KobiMusic, preparado por Æmotion Studio para que el descargador de la aplicación MAESTRO disponga de una fuente estable. Los archivos son byte a byte idénticos a los de origen, ya en formato safetensors, y se incluye un `sha256.json` con el hash de cada archivo. El código de inferencia que ejecuta MAESTRO está vendorizado desde GitHub `kobimusic/dettato` en la versión v2.0.1.
+Este repositorio, `AEmotionStudio/dettato-models`, es un espejo (mirror) preparado por AEmotion Studio de los cuatro modelos upstream de KobiMusic, pensado para que el descargador integrado de la aplicacion MAESTRO tenga una fuente estable. Los ficheros son identicos byte a byte a los originales, ya en formato safetensors sin conversion alguna, y se acompanan de un `sha256.json` con el hash de cada fichero.
 
-La relevancia de este espejo es de disponibilidad y reproducibilidad: fija revisiones concretas de los cuatro componentes bajo una única fuente con licencia Apache-2.0, aunque conviene tener en cuenta que parte de los datos de entrenamiento originales (MUSDB18, IRMAS, MUSDB18-HQ) tienen términos de uso no comercial que la licencia de los pesos no sustituye.
+La relevancia de dettato radica en su enfoque multi-etapa para transcripcion multi-instrumento: en lugar de un unico modelo end-to-end, separa afinacion, transcripcion, correccion de evidencia y agrupacion por instrumento, lo que permite un pipeline modular y auditable. El tamano total del repositorio es de 0,2 GB.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | no disponible (modelo de transcripción musical; cadena de cuatro componentes: tuning, transcriber, evidence, grouper, más modelo de batería) |
+| Arquitectura | no disponible (pipeline de cuatro modelos: transcriber, evidence, grouper, drums) |
 | Parametros totales | no disponible |
-| Parametros activos | no disponible |
-| Longitud de contexto | no disponible |
+| Parametros activos | no aplica (no es MoE) |
+| Longitud de contexto | no disponible (modelo de audio, no de texto) |
 | Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponibles (modelo de audio, no de texto) |
-| Licencia | Apache-2.0 (pesos y código); los datos de entrenamiento conservan sus propias licencias |
-| Formato de pesos | safetensors |
+| Idiomas soportados | no disponibles (el modelo procesa audio, no texto) |
+| Licencia | Apache-2.0 (pesos y codigo); el checkpoint beat_this es MIT |
+| Formato de pesos | safetensors (identicos a upstream, sin conversion) |
 
 ## Arquitectura y entrenamiento
 
-No se dispone de detalles de arquitectura interna en la información proporcionada. El sistema se organiza como un pipeline de cuatro modelos más un modelo de batería: afinado → transcriber → evidence repairer → grouper, con un modelo de batería dedicado para fuentes grabadas a 40 kHz o más. Cada componente se distribuye en su propia carpeta (`transcriber/`, `evidence/`, `grouper/`, `drums/`) con `config.json`, `model.safetensors` y la model card original.
+dettato no es un unico modelo sino un pipeline compuesto por cuatro componentes: `transcriber` (transcriptor principal), `evidence` (reparador de evidencia), `grouper` (agrupador por instrumento) y `drums` (modelo de bateria). El flujo descrito en la model card es: afinacion, transcripcion, reparacion de evidencia y agrupacion, con el modelo de bateria aplicado aparte para fuentes grabadas a 40 kHz o mas. El repositorio espejo incluye ademas en `shared/` un rastreador de pulso (`beat_this_final0.ckpt`, de CPJKU/beat_this, licencia MIT) que MAESTRO usa para calcular tempo y lineas de compas; este componente no forma parte de dettato.
 
-En cuanto a datos de entrenamiento, la model card indica que el grouper se entrenó parcialmente con MUSDB18 e IRMAS, datasets publicados solo para investigación no comercial, y que la parte orquestal del modelo de batería también vio grabaciones sin batería de MUSDB18-HQ. No se dispone de información sobre número de tokens, composición completa del dataset ni sobre técnicas de ajuste como RLHF o DPO.
+No se dispone de informacion sobre el numero de tokens de entrenamiento, la composicion del dataset ni el uso de tecnicas como RLHF o DPO, ya que la model card del espejo remite a las tarjetas upstream. Si se indica que el grouper se entreno parcialmente con MUSDB18 e IRMAS (datasets de uso exclusivo para investigacion no comercial) y que la parte orquestal del modelo de bateria tambien vio grabaciones sin bateria de MUSDB18-HQ. La version de codigo de inferencia que ejecuta MAESTRO esta vendorizada desde GitHub `kobimusic/dettato` @097b0bd3 (v2.0.1).
 
 ## Capacidades
 
-- Transcripción musical automática de audio a MIDI.
-- Separación en pistas MIDI etiquetadas por instrumento.
-- Generación de una pista de batería dedicada.
-- Soporte multi-instrumento.
-- Procesamiento de fuentes grabadas a 40 kHz o más mediante el modelo de batería específico.
-- Cadena de reparación de evidencia y agrupación para consolidar las notas transcritas.
-- No se dispone de información sobre soporte de tool calling, agentes, capacidades multilingües ni modos especiales de razonamiento.
+- Transcripcion automatica de musica (audio a MIDI).
+- Salida multi-instrumento: genera pistas MIDI etiquetadas por nombre de instrumento.
+- Generacion de pista de bateria independiente mediante el modelo `drums`, para fuentes de 40 kHz o superiores.
+- Ajuste de afinacion previo a la transcripcion.
+- Reparacion de evidencia en una etapa intermedia del pipeline.
+- Agrupacion de notas por instrumento mediante el modelo `grouper`.
+- Deteccion de tempo y lineas de compas a traves del rastreador de pulso `beat_this` (componente compartido, no parte de dettato).
+- No se documentan capacidades de generacion de texto, razonamiento, codigo, vision, tool calling ni agentes.
 
 ## Casos de uso
 
-- Transcripción de grabaciones para producción musical: el pipeline convierte una mezcla en pistas MIDI separadas por instrumento, lo que permite editar, reorquestar o reutilizar partes en un DAW sin transcribir a mano.
-- Generación de partituras y tablaturas: a partir del MIDI etiquetado por instrumento se pueden derivar partituras o tablaturas para músicos y docentes.
-- Análisis musicológico y educativo: la separación por instrumento facilita estudiar arreglos, voicings y patrones rítmicos de grabaciones existentes.
-- Extracción de pistas de batería: el modelo de batería dedicado permite obtener un MIDI de batería a partir de fuentes grabadas a 40 kHz o más, útil para sustituir o reforzar baterías en remezclas.
-- Integración en aplicaciones de escritorio: el espejo está pensado para el descargador de MAESTRO, de modo que la aplicación puede obtener los cuatro modelos desde una fuente estable con hashes verificables.
-- Reproducibilidad de pipelines de investigación: al fijar revisiones concretas (`a0d1e354`, `5633f28e`, `5a94cea2`, `97801f23`) y publicar `sha256.json`, se facilita replicar experimentos de transcripción musical.
-- Archivado y preservación: el espejo asegura disponibilidad de los pesos aunque cambie el repositorio upstream.
+- Transcripcion de grabaciones para produccion musical: el pipeline completo convierte una mezcla en pistas MIDI separadas por instrumento, lo que permite importarlas en una DAW y editar cada parte de forma independiente.
+- Extraccion de partituras a partir de grabaciones: el ajuste de afinacion y la reparacion de evidencia reducen errores de transcripcion antes de exportar el MIDI a notacion.
+- Analisis musicologico y archivistico: la agrupacion por instrumento y la deteccion de tempo y compases via `beat_this` permiten estudiar grabaciones historicas de forma estructurada.
+- Creacion de datasets MIDI etiquetados: el modelo `grouper` facilita la generacion de anotaciones por instrumento a partir de audio existente.
+- Integracion en aplicaciones de escritorio: el espejo esta preparado especificamente para el descargador integrado de MAESTRO, lo que permite a una aplicacion ofrecer transcripcion musical local con una fuente de descarga estable.
+- Separacion de la pista de bateria en fuentes de alta frecuencia de muestreo: el modelo `drums` se aplica a grabaciones de 40 kHz o mas para obtener una pista de bateria dedicada.
+- Prototipado de pipelines de transcripcion modular: al estar separado en cuatro etapas, permite sustituir o evaluar componentes individuales (por ejemplo, probar solo el transcriber o solo el grouper).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la informacion disponible.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card del espejo remite explicitamente a las tarjetas upstream y al repositorio de GitHub para benchmarks, limites y citacion.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible.
+- VRAM estimada para inferencia: no disponible (el tamano total del repositorio es de 0,2 GB, lo que sugiere requisitos moderados, pero no se documenta la VRAM exacta).
 - GPU recomendadas: no disponible.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: la librería `dettato` (library_name: dettato) y el código vendorizado desde GitHub `kobimusic/dettato` v2.0.1; no se indica soporte de vLLM, llama.cpp, Ollama ni TGI.
+- Compatibilidad con GPU de consumo: no disponible de forma explicita; el tamano del repositorio (0,2 GB) indica que los pesos son pequenos, pero no se confirma el hardware minimo.
+- Opciones de despliegue: codigo de inferencia vendorizado desde GitHub `kobimusic/dettato` @097b0bd3 (v2.0.1), ejecutado dentro de la aplicacion MAESTRO. No se documentan integraciones con vLLM, llama.cpp, Ollama ni TGI (no aplican a un modelo de audio).
 - Latencia y throughput estimados: no disponible.
-- Tamano del repositorio: 0.1 GB, lo que sugiere que los pesos son ligeros y podrían caber en hardware modesto, aunque no se confirma en la información disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de información sobre modelos comparables en la documentación proporcionada. Como referencia de categoría, existirían otros sistemas de transcripción musical automática (audio a MIDI), pero no se aportan datos de parámetros, contexto, rendimiento ni licencia que permitan una comparación rigurosa.
+No se dispone de datos de benchmarks ni de comparativas con otros modelos de transcripcion musical en la informacion proporcionada. Los modelos upstream de referencia son los cuatro componentes de KobiMusic (`kobimusic/dettato`, `kobimusic/dettato-evidence`, `kobimusic/dettato-grouper`, `kobimusic/dettato-drums`), de los que este repositorio es un espejo byte a byte.
+
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| AEmotionStudio/dettato-models (espejo) | no disponible | no disponible | Apache-2.0 | Hugging Face |
+| kobimusic/dettato (transcriber) | no disponible | no disponible | Apache-2.0 | Hugging Face (upstream) |
+| kobimusic/dettato-evidence | no disponible | no disponible | Apache-2.0 | Hugging Face (upstream) |
+| kobimusic/dettato-grouper | no disponible | no disponible | Apache-2.0 | Hugging Face (upstream) |
+| kobimusic/dettato-drums | no disponible | no disponible | Apache-2.0 | Hugging Face (upstream) |
 
 ## Limitaciones y advertencias
 
-- Los datos de entrenamiento del grouper (MUSDB18, IRMAS) y del modelo de batería (MUSDB18-HQ) tienen términos de uso no comercial; la licencia Apache-2.0 de los pesos no sustituye esas condiciones, lo que puede afectar al uso comercial.
-- Este repositorio es un espejo no afiliado a KobiMusic; para benchmarks, límites y citación hay que consultar las model cards upstream y el repositorio de GitHub.
-- No se dispone de información sobre sesgos, tasas de alucinación ni precisión de transcripción.
-- No se dispone de detalles sobre límites de duración de audio, frecuencia de muestreo admitida (salvo la mención a 40 kHz o más para el modelo de batería) ni requisitos de formato de entrada.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, por lo que no hay evidencia comunitaria de uso en producción.
-- No se incluyen las imágenes `figures/` de las model cards originales en el espejo.
+- Sesgos conocidos: no disponibles.
+- Riesgo de alucinacion: no disponible; al ser un modelo de transcripcion, el riesgo se traduce en notas o instrumentos mal atribuidos, pero no se documenta su magnitud.
+- Limitaciones de contexto o idioma: no aplica en el sentido de contexto textual; no se documentan limitaciones sobre generos musicales, duracion maxima de audio ni idiomas.
+- Restricciones de licencia para uso comercial: aunque los pesos y el codigo son Apache-2.0, los datos de entrenamiento conservan sus propias licencias. El grouper se entreno parcialmente con MUSDB18 e IRMAS, de uso exclusivo para investigacion no comercial, y la parte orquestal del modelo de bateria vio grabaciones sin bateria de MUSDB18-HQ. La licencia Apache-2.0 de los pesos no reemplaza esos terminos; la aplicacion MAESTRO muestra esta nota junto al modelo.
+- El checkpoint `beat_this` en `shared/` es MIT y no forma parte de dettato.
+- Este espejo no esta afiliado a KobiMusic.
+- No se incluyen las imagenes `figures/` de las tarjetas originales.
+- Para benchmarks, limites y citacion hay que consultar las tarjetas upstream (copiadas en cada carpeta) y el repositorio de GitHub.
 
 ## Enlaces
 
@@ -80,4 +90,6 @@ No se dispone de información sobre modelos comparables en la documentación pro
 - Modelo upstream evidence: https://huggingface.co/kobimusic/dettato-evidence
 - Modelo upstream grouper: https://huggingface.co/kobimusic/dettato-grouper
 - Modelo upstream drums: https://huggingface.co/kobimusic/dettato-drums
-- Repositorio de código: https://github.com/kobimusic/dettato
+- Repositorio de codigo: https://github.com/kobimusic/dettato
+- Rastreador de pulso beat_this: https://github.com/CPJKU/beat_this
+- Espejo de MuScriptor: https://huggingface.co/AEmotionStudio/muscriptor-models

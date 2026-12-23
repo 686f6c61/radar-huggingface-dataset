@@ -2,85 +2,98 @@
 
 ## Resumen
 
-SmolLM3-3B-LiteRT-LM es una conversión del modelo SmolLM3 de 3.000 millones de parámetros al formato LiteRT-LM (antes TensorFlow Lite), publicada por el usuario Serkan007 en Hugging Face bajo licencia MIT. El modelo original SmolLM3 es un modelo de lenguaje de la familia SmolLM desarrollada por Hugging Face, con arquitectura transformer y 3B de parámetros, diseñado para ejecución en dispositivos con recursos limitados. Esta variante concreta tiene como objetivo facilitar la inferencia en el borde (edge), es decir, en móviles, navegadores o dispositivos embebidos mediante el runtime LiteRT-LM de Google.
+SmolLM3-3B-LiteRT-LM es una conversión del modelo SmolLM3-3B de HuggingFaceTB al formato `.litertlm` de LiteRT-LM, el runtime de inferencia on-device de Google (sucesor de TensorFlow Lite). El repositorio, publicado por el usuario Serkan007, empaqueta el modelo base en dos variantes cuantizadas: una en int4 por bloques (block 32) con embeddings en INT8 y otra en int8, ambas con una ventana de caché KV de 4096 tokens.
 
-La model card publicada es mínima: únicamente incluye la etiqueta de licencia MIT, sin descripción técnica, datos de entrenamiento, benchmarks ni instrucciones de uso. La relevancia de esta ficha radica en documentar de forma rigurosa lo que se sabe y, sobre todo, lo que no se sabe, dado que el repositorio carece de documentación sustantiva y presenta cero descargas y cero likes en el momento de la consulta.
+La relevancia de esta ficha reside en que permite ejecutar un modelo de 3B parámetros con capacidades de razonamiento y contexto largo directamente en dispositivos móviles (Android) y ordenadores de sobremesa con GPU, sin depender de la nube. El modelo base SmolLM3-3B es un decoder totalmente abierto bajo licencia Apache-2.0, con GQA, un esquema de atención NoPE y entrenamiento multilingüe.
 
-Se trata, por tanto, de una conversión de formato de un modelo conocido (SmolLM3-3B) hacia un runtime específico, no de un modelo entrenado desde cero. Cualquier evaluación de capacidades debe remitirse al modelo base original, ya que la información disponible sobre esta conversión concreta es prácticamente nula.
+El repo ocupa 5,1 GB e incluye los ficheros `.litertlm` listos para el runtime LiteRT-LM, junto con mediciones de rendimiento en Galaxy S26, Pixel 8a y Mac Studio M4 Max.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer (heredada de SmolLM3-3B; no detallada en la model card) |
-| Parametros totales | 3B (según el nombre del repositorio; no confirmado en la model card) |
-| Parametros activos | no disponible (no es un modelo MoE según la información disponible) |
-| Longitud de contexto | no disponible |
-| Tipos de cuantizacion | no disponible |
-| Idiomas soportados | no disponible |
-| Licencia | MIT |
-| Formato de pesos | LiteRT-LM (formato de runtime de Google; no se especifica si incluye safetensors o GGUF) |
+| Arquitectura | Transformer decoder (SmolLM3), GQA, atencion NoPE |
+| Parametros totales | 3B (modelo base SmolLM3-3B) |
+| Parametros activos | no disponible (no es MoE) |
+| Longitud de contexto | 4096 tokens (KV cache configurada en el bundle) |
+| Tipos de cuantizacion | int4 blockwise (block 32) + OCTAV optimal-clipping, simetrica, embeddings INT8; int8 |
+| Idiomas soportados | no disponible (el modelo base es multilingue) |
+| Licencia | Apache-2.0 |
+| Formato de pesos | `.litertlm` (bundle LiteRT-LM) |
 
 ## Arquitectura y entrenamiento
 
-La model card no proporciona información sobre la arquitectura, el proceso de entrenamiento, el número de tokens utilizados, la composición del dataset ni si se aplicaron técnicas de alineación como RLHF o DPO. El nombre del repositorio indica que se trata de una conversión de SmolLM3-3B al formato LiteRT-LM, lo que implica que el modelo subyacente conserva la arquitectura del modelo original de Hugging Face, pero el autor no documenta ningún detalle al respecto.
+El modelo subyacente es SmolLM3-3B, un decoder transformer de 3B parámetros con Grouped Query Attention (GQA) y un esquema de atención NoPE (No Positional Encoding) que alterna capas con y sin codificación posicional. El entrenamiento del modelo base incluye soporte multilingüe y entrenamiento con contexto largo, orientado a tareas de razonamiento en modelos pequeños.
 
-LiteRT-LM es el runtime de inferencia de Google para modelos de lenguaje en dispositivos, sucesor de TensorFlow Lite. La conversión a este formato suele implicar cambios en la representación de pesos y en el grafo de ejecución para optimizar la inferencia en CPU, GPU o NPU de dispositivos móviles. Sin embargo, no se dispone de información sobre el proceso de conversión, las herramientas utilizadas ni las posibles pérdidas de precisión introducidas.
+La conversión a LiteRT-LM se realizó con `litert-torch` (anteriormente `ai-edge-torch`) y el flag `--apply_gpu_composites`, que reescribe el grafo para usar una operación `odml.cache_update` por capa para la caché KV y composites `odml.runtime_bmm` para los productos de atención. Se añadió una firma de prefill de 16 tokens que comparte los buffers de pesos con la firma existente. La cuantización int4 emplea bloques de 32 elementos con clipping óptimo OCTAV y embeddings en INT8.
 
 ## Capacidades
 
-- Generación de texto: capacidad heredada del modelo base SmolLM3-3B, no verificada en esta conversión.
-- Razonamiento y matemáticas: no disponible para esta conversión concreta.
-- Generación de código: no disponible para esta conversión concreta.
-- Soporte de tool calling / function calling: no disponible.
-- Soporte de agentes y razonamiento multi-paso: no disponible.
-- Capacidades multilingües: no disponible (los idiomas no están listados en la model card).
-- Capacidades especiales (modo thinking, visión, audio): no disponible.
-- Ejecución en dispositivos de borde: capacidad implícita por el formato LiteRT-LM, aunque no documentada por el autor.
+- Generación de texto y razonamiento en un modelo de 3B parámetros.
+- Soporte de contexto largo (hasta 4096 tokens en la caché KV del bundle).
+- Capacidades multilingües heredadas del modelo base SmolLM3-3B.
+- Ejecución on-device en Android (LiteRT) y en macOS con GPU (Metal/WebGPU).
+- Inferencia en CPU y GPU con delegación completa de operaciones (todas las ops delegadas en los dispositivos medidos).
+- Chat template actualizado para aceptar el formato de content-parts de LiteRT-LM 0.18.
+- No se documenta soporte explícito de tool calling, agentes o visión en la información disponible.
 
 ## Casos de uso
 
-- Inferencia en móviles y dispositivos embebidos: el formato LiteRT-LM está diseñado para ejecutar modelos de lenguaje en dispositivos con recursos limitados, por lo que esta conversión permitiría desplegar un modelo de 3B en smartphones o placas como Raspberry Pi, siempre que el runtime soporte la arquitectura del modelo.
-- Aplicaciones offline en el navegador o en el cliente: al evitar la dependencia de una API en la nube, el modelo podría integrarse en aplicaciones que requieran privacidad de datos o funcionamiento sin conexión.
-- Prototipado de asistentes locales: desarrolladores que quieran experimentar con un LLM de 3B en local sin depender de infraestructura cloud podrían usar esta conversión como punto de partida.
-- Educación e investigación sobre runtimes de borde: el repositorio puede servir para estudiar cómo se convierte un modelo transformer a LiteRT-LM y qué limitaciones introduce el formato.
-- Integración en pipelines de CI/CD para pruebas de inferencia en dispositivo: útil para validar que un modelo cabe y funciona en hardware objetivo antes de invertir en un despliegue mayor.
-- Evaluación comparativa de formatos: permite comparar el rendimiento de SmolLM3-3B en LiteRT-LM frente a otras conversiones (GGUF, ONNX) en el mismo hardware.
+- Asistente de texto en Android: el bundle int4 (~2,0 GB) se ejecuta con LiteRT-LM en GPU de un Galaxy S26 a 24,4 tok/s de decode, adecuado para asistentes locales sin conexión.
+- Chat web en navegador: la demo de LiteRT-LM carga `SmolLM3-3B.litertlm` (3,13 GB) y lo ejecuta con WebGPU, útil para demos y pruebas sin instalación.
+- Razonamiento matemático en dispositivo: con 26/30 aciertos en GSM8K (greedy, hasta 2048 tokens) en el fichero int4, es viable para resolución de problemas aritméticos locales.
+- Procesamiento de documentos largos en edge: la ventana de 4096 tokens permite resumir o responder preguntas sobre textos de varias páginas en un móvil o Raspberry Pi.
+- Prototipado en Mac Studio: a 131,8 tok/s de decode en GPU con el fichero int4, sirve para desarrollo y evaluación local de aplicaciones antes de desplegar en móvil.
+- Aplicaciones de privacidad: al ejecutarse íntegramente en el dispositivo, es apto para casos con datos sensibles que no deben salir del terminal.
+- Inferencia en Raspberry Pi 5: el modelo base está soportado en este hardware según las mediciones del autor (aunque no se detallan cifras en la información disponible).
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks en la información disponible. La model card no incluye ninguna métrica de evaluación (MMLU, HumanEval, GSM8K ni similares), y no hay datos de latencia ni throughput para esta conversión.
+| Dispositivo | Runtime | Backend | Fichero | Decode (tok/s) | Prefill (tok/s) | TTFT |
+|---|---|---|---|---|---|---|
+| Galaxy S26 | LiteRT-LM prebuilt-adac974b | GPU | int4 | 24,4 | 382 | 2,72 s |
+| Pixel 8a | LiteRT-LM 0.16.0 | GPU | int4 | 7,7 | 12 | 1,56 s |
+| Mac Studio M4 Max | LiteRT-LM 0.17.1 | GPU | int4 | 131,8 | 1481 | 185 ms |
+| Galaxy S26 | LiteRT-LM prebuilt-adac974b | GPU | int8 | 16,0 | 452 | 2,33 s |
+| Mac Studio M4 Max | LiteRT-LM 0.17.1 | GPU | int8 | 106,0 | 1641 | 168 ms |
+| Galaxy S26 | LiteRT-LM prebuilt-adac974b | CPU | int8 | 9,7 | 166 | 6,29 s |
+
+Calidad: en 30 preguntas de GSM8K (greedy, hasta 2048 tokens), el fichero int4 acierta 26; el int8 acierta 7 de 8 preguntas de un conjunto de prueba y supera un prompt largo. Con activaciones fp16 por defecto en GPU Mac, el int4 acierta 7 de 8 respuestas finales y falla el prompt largo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: no disponible. Como referencia general para un modelo de 3B en precisión completa (FP16) se necesitarían aproximadamente 6 GB de VRAM, y en cuantización de 4 bits alrededor de 2 GB, pero estos cálculos no están confirmados para esta conversión concreta.
-- GPU recomendadas: no disponible. El formato LiteRT-LM está orientado a aceleradores de dispositivos (CPU, GPU móvil, NPU), no a GPUs de servidor como A100 o H100.
-- Compatibilidad con GPU de consumo: no disponible.
-- Opciones de despliegue: LiteRT-LM (runtime de Google). No se indica compatibilidad con vLLM, llama.cpp, Ollama ni TGI.
-- Latencia y throughput estimados: no disponible.
+- VRAM/RAM: el fichero int4 ocupa ~2,0 GB (2.004.633.520 bytes) y el int8 ~3,1 GB (3.125.204.208 bytes); el repo completo son 5,1 GB.
+- GPU recomendadas: GPU integrada de Galaxy S26 y Pixel 8a (Android), GPU de Mac Studio M4 Max; en CPU funciona en Galaxy S26 y Raspberry Pi 5.
+- Cabe en dispositivos móviles de gama alta y en Apple Silicon; no se documentan requisitos para GPU de escritorio NVIDIA.
+- Despliegue: runtime LiteRT-LM (`litert_lm_main --model_path ... --backend gpu`), demo web con WebGPU; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Latencia y throughput: ver tabla de benchmarks (TTFT desde 168 ms en M4 Max GPU hasta 6,29 s en Galaxy S26 CPU).
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Contexto | Licencia | Formato | Disponibilidad |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| SmolLM3-3B-LiteRT-LM (este) | 3B (según nombre) | no disponible | MIT | LiteRT-LM | Hugging Face (0 descargas) |
-| SmolLM3-3B (original, Hugging Face) | 3B | no disponible en esta ficha | no disponible en esta ficha | safetensors | Hugging Face |
-| No disponible | no disponible | no disponible | no disponible | no disponible | no disponible |
+| SmolLM3-3B-LiteRT-LM (este) | 3B | 4096 (KV cache) | Apache-2.0 | `.litertlm` | Cuantizado int4/int8 para on-device |
+| HuggingFaceTB/SmolLM3-3B | 3B | no disponible | Apache-2.0 | safetensors | Modelo base sin cuantizar |
+| litert-community/SmolLM3-3B | 3B | no disponible | Apache-2.0 | `.litertlm` | Bundle oficial de LiteRT-LM citado en la model card |
 
-No se dispone de información suficiente para establecer una comparativa rigurosa con alternativas concretas, ya que la model card no documenta parámetros verificados, contexto ni rendimiento.
+No se dispone de datos de benchmarks comparativos con otros modelos en la información proporcionada.
 
 ## Limitaciones y advertencias
 
-- Documentación ausente: la model card solo contiene la licencia MIT; no hay instrucciones de uso, requisitos de dependencias ni ejemplos de código.
-- Cero validación comunitaria: el repositorio presenta 0 descargas y 0 likes, lo que sugiere que no ha sido probado ni revisado por terceros.
-- Riesgo de alucinación: inherente a cualquier LLM de 3B; no hay datos específicos para esta conversión.
-- Sesgos conocidos: no disponibles; dependen del modelo base SmolLM3-3B y de su dataset de entrenamiento, no documentado aquí.
-- Limitaciones de contexto e idioma: no disponibles; no se especifica la ventana de contexto ni los idiomas soportados.
-- Restricciones de licencia: MIT permite uso comercial, modificación y redistribución con atribución, pero el autor no aclara si la conversión conserva las obligaciones de la licencia del modelo base.
-- Caveat para producción: al no existir documentación ni pruebas publicadas, no se recomienda su uso en producción sin una validación exhaustiva previa del modelo base y de la conversión.
-- Fecha de creación: el repositorio figura como creado el 2026-12-20, fecha que puede indicar un error de metadatos o una publicación programada; conviene verificarlo.
+- El fichero int4 falla el prompt largo en GPU Mac con activaciones fp16 por defecto (según el autor).
+- La ventana de contexto está limitada a 4096 tokens por la configuración de la caché KV del bundle.
+- No se documentan sesgos conocidos ni tasas de alucinación específicas.
+- La licencia Apache-2.0 permite uso comercial, pero debe verificarse el cumplimiento de las condiciones del modelo base.
+- Las mediciones de Raspberry Pi 5 y Pixel 8a corresponden a versiones anteriores de los ficheros y no se re-midieron tras la reescritura del grafo GPU.
+- El repositorio tiene muy poca tracción (14 descargas, 0 likes) y es una conversión de terceros, no oficial.
+- No se documenta soporte de tool calling, agentes ni visión.
 
 ## Enlaces
 
-- Repositorio en Hugging Face: https://huggingface.co/Serkan007/SmolLM3-3B-LiteRT-LM
-- No se han encontrado otros enlaces (papers, blogs, repositorios o demos) en la información proporcionada.
+- Hugging Face: https://huggingface.co/Serkan007/SmolLM3-3B-LiteRT-LM
+- Modelo base: https://huggingface.co/HuggingFaceTB/SmolLM3-3B
+- Runtime LiteRT-LM: https://github.com/google-ai-edge/litert-lm
+- Demo web LiteRT-LM: https://google-ai-edge.github.io/LiteRT-LM/web_demos/chat/index.html?model=litert-community/SmolLM3-3B
+- Benchmark edge-compat (smollm3-3b): https://github.com/john-rocky/edge-compat/blob/main/cards/smollm3-3b/CARD.md
+- Benchmark edge-compat (smollm3-3b-int8): https://github.com/john-rocky/edge-compat/blob/main/cards/smollm3-3b-int8/CARD.md
+- Benchmark apple-silicon-llm-bench: https://github.com/john-rocky/apple-silicon-llm-bench/blob/main/results/android/tinyhybridnet-three-runtimes.md

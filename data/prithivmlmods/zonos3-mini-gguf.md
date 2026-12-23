@@ -2,100 +2,85 @@
 
 ## Resumen
 
-ZONOS3-Mini es un modelo de síntesis de voz (text-to-speech) multilingüe desarrollado por Zyphra, distribuido en formato GGUF por el usuario prithivMLmods. Se trata de un modelo compacto de aproximadamente 802 millones de parámetros totales, con unos 100 millones activos por token, diseñado para generar audio de alta fidelidad y clonación de voz a partir de un clip de referencia o un único embedding de hablante. Su relevancia radica en que ofrece capacidades de TTS multilingüe (43 idiomas) en un tamaño que permite inferencia en tiempo real en dispositivos de consumo, incluidos teléfonos y navegadores mediante WebGPU.
+ZONOS3-Mini es un modelo de síntesis de voz (text-to-speech) multilingüe de código abierto desarrollado por Zyphra. Esta ficha corresponde a la reedición cuantizada en GGUF publicada por el usuario prithivMLmods, que empaqueta los pesos originales en formatos compatibles con llama.cpp y runtimes nativos (CUDA, MLX, C++/ggml). El modelo cubre 43 idiomas, incluye clonación de voz a partir de un clip de referencia o de un único embedding de hablante y permite diseñar voces controlando edad, acento y textura vocal.
 
-La arquitectura combina capas de Gated DeltaNet con capas de atención global en un esquema híbrido de 11 capas, e incorpora una mezcla de expertos latente con 64 expertos y enrutamiento top-2. El modelo genera tokens de audio a 15 Hz con 10 codebooks y utiliza una cabeza iSTFT causal para renderizar audio a 44,1 kHz de forma incremental. Esta ficha documenta la versión cuantizada en GGUF, pensada para su uso con llama.cpp y runtimes nativos.
+La arquitectura es un híbrido de 11 capas con 9 capas Gated DeltaNet y 2 capas de atención global, sobre un backbone de mezcla de expertos latente con 64 expertos y enrutamiento top-2. Con unos 800M de parámetros totales y aproximadamente 100M activos por token, genera tokens de audio a 15 Hz con 10 codebooks y los renderiza a 44,1 kHz mediante una cabeza iSTFT causal, lo que permite emitir audio de forma incremental mientras se produce. La relevancia práctica está en su eficiencia: la model card reporta ejecución en tiempo real en teléfonos y portátiles, incluido el navegador vía WebGPU, con una mediana de tiempo hasta el primer audio de 80 ms con 8 peticiones concurrentes en una H100 y un pico de 457 segundos de audio por segundo.
 
-El modelo se publica bajo licencia Apache 2.0, lo que facilita su adopción comercial, y su reducido tamaño lo posiciona como una alternativa práctica frente a sistemas TTS propietarios o modelos de mayor envergadura para despliegues en producción con requisitos de latencia estrictos.
+## Especificaciones tecnicas
 
-## Especificaciones técnicas
-
-| Parámetro | Valor |
+| Parametro | Valor |
 |---|---|
-| Arquitectura | Híbrida: 11 capas (9 Gated DeltaNet + 2 atención global), MoE latente con 64 expertos y enrutamiento top-2 |
-| Parámetros totales | 802.038.600 |
-| Parámetros activos | ~100 millones por token |
-| Longitud de contexto | no disponible (generación de hasta 10 minutos de audio por generación) |
-| Tipos de cuantización | BF16, Q2_K, Q3_K_L, Q3_K_M, Q4_0, Q4_K_M, Q4_K_S, Q5_0, Q5_K_M, Q5_K_S, Q6_K, Q8_0, mmproj-bf16 |
-| Idiomas soportados | 43 idiomas: en, fr, es, de, it, pt, nl, pl, ru, sv, tr, uk, cs, da, fi, el, hu, no, ro, sk, bg, zh, ja, ko, ar, he, vi, id, th, tl, ms, ka, hi, bn, ta, te, mr, gu, kn, ml, pa, or, ur |
+| Arquitectura | Híbrida de 11 capas: 9 Gated DeltaNet + 2 atención global, con mezcla de expertos latente (64 expertos, top-2) |
+| Parametros totales | ~800M |
+| Parametros activos | ~100M por token |
+| Longitud de contexto | No disponible (la model card indica que una generación puede durar hasta 10 minutos de audio) |
+| Tipos de cuantizacion | BF16, F16, Q3_K_S, Q3_K_M, Q3_K_L, Q4_0, Q4_1, Q4_K_S, Q4_K_M, Q5_0, Q5_1, Q5_K_S, Q5_K_M, Q6_K, Q8_0, Q8_K_XL; mmproj en BF16, F16 y Q8_0 |
+| Idiomas soportados | 43: en, fr, es, de, it, pt, nl, pl, ru, sv, tr, uk, cs, da, fi, el, hu, no, ro, sk, bg, zh, ja, ko, ar, he, vi, id, th, tl, ms, ka, hi, bn, ta, te, mr, gu, kn, ml, pa, or, ur |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (con fichero mmproj-bf16 para proyección multimodal) |
+| Formato de pesos | GGUF (llama.cpp / ggml), además de los pesos originales del modelo base Zyphra/ZONOS3-Mini |
 
 ## Arquitectura y entrenamiento
 
-El backbone de ZONOS3-Mini es un transformer híbrido de 11 capas que combina 9 capas de Gated DeltaNet con 2 capas de atención global. Sobre esta columna vertebral se aplica una mezcla de expertos latente con 64 expertos y enrutamiento top-2, lo que permite mantener un cómputo activo reducido (~100M parámetros por token) pese a los ~800M totales. El modelo genera tokens de audio a 15 Hz organizados en 10 codebooks, y una cabeza iSTFT causal convierte estos tokens en audio a 44,1 kHz de forma incremental, lo que habilita la reproducción en streaming mientras se genera.
+El backbone combina 9 capas Gated DeltaNet con 2 capas de atención global, una configuración que reduce el coste de atención frente a un transformer denso estándar y facilita la inferencia de larga duración. Sobre ese backbone se aplica una mezcla de expertos latente con 64 expertos y enrutamiento top-2, lo que explica la relación entre los ~800M de parámetros totales y los ~100M activos por token. La salida de audio se modela como tokens de 15 Hz con 10 codebooks, que una cabeza iSTFT causal convierte a audio de 44,1 kHz de forma incremental, habilitando streaming real.
 
-El texto de entrada se normaliza con NeMo para nueve idiomas y se tokeniza con un tokenizador SuperBPE de 8.192 entradas. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO. Entre las innovaciones destacables están la clonación de voz a partir de un clip de referencia o un único embedding de hablante, el control explícito de atributos de voz (edad, acento, textura vocal) y de parámetros acústicos (volumen, ancho de banda, velocidad de habla), y la capacidad de ejecución en tiempo real en dispositivos móviles y navegadores vía WebGPU.
+El texto se normaliza con NeMo para nueve idiomas y se tokeniza con un SuperBPE de 8.192 entradas. La model card no detalla el volumen de datos de entrenamiento, la composición del dataset ni si se emplearon técnicas de RLHF o DPO; esos datos figuran como no disponibles en la información proporcionada. La cuantización GGUF de esta ficha fue actualizada el 23 de diciembre de 2026.
 
 ## Capacidades
 
-- Síntesis de voz multilingüe en 43 idiomas, incluyendo español, inglés, francés, alemán, chino, japonés, árabe e hindi, entre otros.
+- Síntesis de voz multilingüe en 43 idiomas, con normalización de texto NeMo en nueve de ellos.
 - Clonación de voz a partir de un clip de referencia o de un único embedding de hablante.
-- Diseño de voz mediante el ajuste de edad, acento y textura vocal.
-- Control de parámetros acústicos: volumen, ancho de banda y velocidad de habla.
+- Diseño de voz configurable: edad, acento y textura vocal.
+- Control de prosodia y señal: volumen, ancho de banda y velocidad de habla.
 - Generación de audio de hasta 10 minutos en una sola pasada.
-- Renderizado de audio a 44,1 kHz mediante cabeza iSTFT causal, con salida en streaming.
-- Ejecución en tiempo real en teléfonos y portátiles, incluido el navegador mediante WebGPU.
-- Servicio mediante SGLang-Omni con endpoint compatible con OpenAI `/v1/audio/speech`.
-- Ejecución con runtimes nativos: CUDA, MLX para Apple Silicon y C++/ggml para CPU, CUDA, Metal o Vulkan.
-- No se documentan capacidades de tool calling, agentes, razonamiento multi-paso ni visión; el modelo es específicamente de texto a voz.
+- Streaming de audio con baja latencia gracias a la cabeza iSTFT causal.
+- Salida en WAV a 44,1 kHz.
+- Servicio mediante API compatible con OpenAI (`/v1/audio/speech`) a través de SGLang-Omni.
+- Ejecución en navegador vía WebGPU y en dispositivos móviles y portátiles en tiempo real.
+- Runtimes nativos: CUDA, MLX para Apple Silicon y C++/ggml sobre CPU, CUDA, Metal o Vulkan.
 
 ## Casos de uso
 
-- Audiolibros y narración automatizada: el modelo puede generar hasta 10 minutos de audio por generación con control de velocidad y volumen, lo que permite narrar capítulos completos y ajustar el ritmo según el género editorial.
-- Asistentes de voz para atención al cliente: con clonación de voz y 43 idiomas, se puede desplegar un agente telefónico que mantenga una identidad de marca consistente y atienda a usuarios en su idioma nativo.
-- Doblaje y localización de contenido: la capacidad de clonar una voz de referencia permite doblar vídeos manteniendo el timbre del hablante original, con control de acento para adaptar el resultado al mercado objetivo.
-- Accesibilidad y lectura de pantalla: su ejecución en tiempo real en dispositivos de consumo y navegadores facilita integrar lectores de texto a voz en aplicaciones web y móviles sin depender de servicios en la nube.
-- Generación de voces para videojuegos y prototipado: el diseño de voz por edad, acento y textura permite crear variantes de personajes de forma rápida, y la cuantización Q4_K_M (484 MB) cabe en equipos de desarrollo modestos.
-- Sistemas de respuesta interactiva de voz (IVR): el endpoint compatible con OpenAI `/v1/audio/speech` vía SGLang-Omni permite integrar el modelo en infraestructuras existentes basadas en la API de OpenAI sin reescribir la capa de integración.
-- Contenido educativo multilingüe: la cobertura de 43 idiomas y la normalización de texto con NeMo para nueve de ellos facilitan generar materiales de aprendizaje en distintos mercados con una sola infraestructura.
+- Audiolibros y narración automatizada: el modelo puede generar hasta 10 minutos de audio por pasada con control de velocidad y volumen, lo que permite narrar capítulos completos sin fragmentar el texto en exceso y manteniendo coherencia de voz mediante un embedding de hablante fijo.
+- Atención al cliente con voz sintética: la API compatible con OpenAI (`/v1/audio/speech`) permite sustituir un proveedor comercial por un servicio propio con SGLang-Omni, manteniendo la misma interfaz y con latencia de primera audio de 80 ms en H100 con 8 peticiones concurrentes.
+- Localización de contenidos a 43 idiomas: un mismo guion puede sintetizarse en español, francés, alemán, hindi, árabe o japonés conservando la voz del hablante original gracias a la clonación por embedding, lo que simplifica doblaje y subtitulado.
+- Asistentes de voz en el navegador: al ejecutarse con WebGPU, el modelo permite integrar síntesis de voz en aplicaciones web sin enviar texto a servidores externos, útil en entornos con requisitos de privacidad.
+- Accesibilidad y lectura de pantalla en dispositivos móviles: con cuantizaciones de 351-484 MB (Q3_K_S a Q4_K_M), el modelo cabe en memoria de teléfonos y portátiles y puede leer contenido dinámico en tiempo real.
+- Generación de voces para prototipado de videojuegos y personajes: el diseño de voz por edad, acento y textura permite crear perfiles de personaje sin grabar locuciones, y la clonación por clip facilita mantener consistencia entre sesiones.
+- Sistemas de anuncios y avisos dinámicos: la combinación de baja latencia y control de velocidad y volumen encaja en pipelines que sintetizan mensajes variables en tiempo real, como avisos de transporte o alertas de monitorización.
 
 ## Benchmarks y rendimiento
 
-La model card reporta métricas de rendimiento operativo, no de calidad perceptual:
-
-| Métrica | Valor |
-|---|---|
-| Tiempo mediano hasta el primer audio (H100, 8 peticiones concurrentes) | 80 ms |
-| Throughput máximo | 457 segundos de audio por segundo |
-| Frecuencia de muestreo de salida | 44,1 kHz |
-| Tasa de tokens de audio | 15 Hz, 10 codebooks |
-
-No se han publicado resultados de benchmarks de calidad (MOS, WER, similitud de hablante) en la información disponible.
+No se han publicado resultados de benchmarks en la información disponible. La model card únicamente reporta métricas de inferencia: mediana de 80 ms hasta el primer audio con 8 peticiones concurrentes en una H100 y un pico de 457 segundos de audio generados por segundo.
 
 ## Requisitos de hardware
 
-- VRAM estimada para inferencia: aproximadamente 1,6 GB en BF16; entre 300 MB (Q2_K) y 855 MB (Q8_0) en cuantizaciones GGUF, más 689 MB del fichero mmproj-bf16.
-- GPU recomendadas: H100 para despliegues de alta concurrencia (según las métricas reportadas); A100 y RTX 4090 sobradas para inferencia individual o de baja concurrencia.
-- Cabe en GPU de consumo: sí, en cualquier GPU con al menos 2-3 GB de VRAM libre; las cuantizaciones Q4_K_M (484 MB) y Q5_K_M (570 MB) son las recomendadas por el autor.
-- Opciones de despliegue: llama.cpp (binario `llama-tts`), SGLang-Omni con endpoint compatible con OpenAI, runtimes nativos CUDA, MLX para Apple Silicon y C++/ggml para CPU, CUDA, Metal o Vulkan; también ejecución en navegador vía WebGPU.
-- Latencia y throughput: 80 ms de tiempo mediano hasta el primer audio con 8 peticiones concurrentes en H100; 457 segundos de audio generados por segundo de cómputo en el mismo entorno.
+- VRAM estimada para inferencia: entre ~350 MB y ~865 MB según la cuantización del modelo principal (Q3_K_S 351 MB, Q4_K_M 484 MB, Q8_0 855 MB, BF16/F16 1,61 GB), más el fichero mmproj de proyección multimodal (453-666 MB) si se requiere.
+- GPU recomendadas: H100 para servicio de alta concurrencia (métricas de la model card); cualquier GPU con CUDA para los runtimes nativos; Apple Silicon mediante MLX.
+- Cabe en GPU de consumo: sí, con holgura en tarjetas de 4 GB o más usando cuantizaciones Q4 o Q5; en Q3_K_S el peso principal ocupa 351 MB.
+- Opciones de despliegue: llama.cpp / ggml (CPU, CUDA, Metal, Vulkan), runtimes nativos de Zyphra (CUDA, MLX, C++/ggml), SGLang-Omni con endpoint `/v1/audio/speech` compatible con OpenAI, y WebGPU en navegador.
+- Latencia y throughput: 80 ms de mediana hasta el primer audio con 8 peticiones concurrentes en H100; pico de 457 segundos de audio por segundo. No se han publicado cifras para otras GPU.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | Licencia | Formato | Notas |
-|---|---|---|---|---|---|
-| ZONOS3-Mini | ~802M totales, ~100M activos | 43 | Apache 2.0 | GGUF, safetensors | Clonación de voz, MoE latente, ejecución en tiempo real en dispositivo |
-| Zyphra/ZONOS3-Mini (base) | ~802M totales, ~100M activos | 43 | Apache 2.0 | safetensors | Modelo original del que deriva esta versión GGUF |
-| Alternativas TTS open source de tamaño similar | no disponible | no disponible | no disponible | no disponible | No se dispone de datos comparativos en la información proporcionada |
+No se dispone en la información proporcionada de datos de benchmarks ni de especificaciones de modelos comparables de la misma categoría (TTS multilingüe con clonación de voz), por lo que la comparativa cuantitativa figura como no disponible.
 
-No se dispone de información sobre otros modelos TTS comparables en la documentación facilitada; la comparativa se limita al modelo base del que deriva esta cuantización.
+| Modelo | Parametros | Contexto | Licencia | Disponibilidad |
+|---|---|---|---|---|
+| ZONOS3-Mini (esta ficha, GGUF) | ~800M totales / ~100M activos | No disponible | Apache 2.0 | Hugging Face, GGUF + pesos originales |
+| Alternativas de TTS multilingüe | No disponible | No disponible | No disponible | No disponible |
 
 ## Limitaciones y advertencias
 
-- No se documentan evaluaciones de sesgos; al ser un modelo de voz, puede reproducir sesgos de acento, género o edad presentes en los datos de entrenamiento y en los clips de referencia usados para clonación.
-- Riesgo de uso indebido de la clonación de voz: la capacidad de clonar a partir de un clip corto exige salvaguardas éticas y legales (consentimiento, marcas de agua, verificación) que la model card no detalla.
-- La normalización de texto con NeMo solo cubre nueve idiomas; en el resto de los 43 idiomas la calidad de pronunciación puede degradarse.
-- No se especifica la longitud de contexto en tokens de texto; la limitación práctica es la duración máxima de audio de 10 minutos por generación.
-- La licencia Apache 2.0 permite uso comercial, pero el despliegue de clonación de voz debe cumplir la normativa aplicable sobre derechos de imagen y voz.
-- Las cuantizaciones bajas (Q2_K, Q3_K) degradan la calidad de audio de forma perceptible según advierte el propio autor; para producción se recomienda Q5_K_M o superior.
-- No se han publicado métricas de calidad perceptual (MOS) ni de inteligibilidad (WER) en la información disponible, lo que dificulta una evaluación objetiva previa al despliegue.
+- La model card no documenta sesgos conocidos del modelo; al tratarse de un sistema de clonación de voz, existe riesgo de uso indebido para suplantación, por lo que conviene aplicar controles de consentimiento en producción.
+- No se han publicado evaluaciones de calidad perceptual (MOS u otras) ni benchmarks de inteligibilidad, de modo que la calidad real por idioma y por cuantización debe validarse empíricamente.
+- Las cuantizaciones de 3 bits (Q3_K_S, Q3_K_M, Q3_K_L) se describen en la propia ficha como de calidad baja o reducida; para producción se recomienda Q4_K_M o superior.
+- La normalización de texto con NeMo solo cubre nueve idiomas, aunque la síntesis admite 43; en los idiomas sin normalización la pronunciación de números, siglas y símbolos puede degradarse.
+- La licencia Apache 2.0 permite uso comercial, pero la clonación de voces de terceros puede estar sujeta a derechos de imagen y voz según la jurisdicción.
+- El tamaño del repositorio (12,7 GB) incluye todas las cuantizaciones; descargar solo el fichero necesario evita consumo innecesario de disco.
+- La información de parámetros proviene de la model card y no de un recuento verificado de los pesos.
 
 ## Enlaces
 
-- Repositorio Hugging Face: https://huggingface.co/prithivMLmods/ZONOS3-Mini-GGUF
-- Modelo base: https://huggingface.co/Zyphra/ZONOS3-Mini
-- Repositorio llama.cpp: https://github.com/ggml-org/llama.cpp
-- Fichero BF16: https://huggingface.co/prithivMLmods/ZONOS3-Mini-GGUF/blob/main/ZONOS3-Mini.BF16.gguf
-- Fichero Q4_K_M: https://huggingface.co/prithivMLmods/ZONOS3-Mini-GGUF/blob/main/ZONOS3-Mini.Q4_K_M.gguf
-- Fichero mmproj-bf16: https://huggingface.co/prithivMLmods/ZONOS3-Mini-GGUF/blob/main/ZONOS3-Mini.mmproj-bf16.gguf
+- Repositorio GGUF: https://huggingface.co/prithivMLmods/ZONOS3-Mini-GGUF
+- Modelo base: Zyphra/ZONOS3-Mini (referenciado en la model card; no se proporciona URL directa en la información disponible)
+- No se han encontrado en la información proporcionada enlaces adicionales a papers, blogs, repositorios de código o demos.

@@ -2,116 +2,108 @@
 
 ## Resumen
 
-NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw es un drafter de decodificacion especulativa del tipo DFlash2, publicado por abliter8-ai como derivado del modelo base mistralai/NemoChonk-Nano-95B-A7B-Preview. No es un modelo de generacion autonomo: es un modelo auxiliar de 5 capas y 921,7 M de parametros (81 tensores, 1,84 GB en BF16) que propone bloques de tokens candidatos que el modelo objetivo verifica de forma 100 % sin perdida.
+NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw es una cuantizacion de 8 bits en formato EXL3 (esquema `mul1` de ExLlamaV3) del drafter especulativo `DFlash2` publicado por TensorFold, pensado para acelerar la inferencia del modelo base `mistralai/NemoChonk-Nano-95B-A7B-Preview`. No es un modelo generativo completo, sino un "drafter": un modelo auxiliar pequeno que propone bloques de tokens candidatos que despues se verifican de forma exacta contra el modelo objetivo de 95B.
 
-Su relevancia practica radica en que acelera la inferencia del modelo objetivo sin alterar la distribucion de salida: la verificacion greedy y el rechazo especulativo son exactos bajo la configuracion de muestreo recomendada del modelo objetivo (temperature=1.0, top_p=1.0, min_p=0.005). Soporta tanto cadena lineal DFlash2 como Tree-DFlash2, una expansion de arbol best-first con un CandidateSelector entrenado que no requiere pasadas adicionales.
+El drafter tiene 921,7 millones de parametros, 5 capas, dimension oculta de 3072 y opera con `block_size=16` mediante difusion de bloques (block diffusion), una tecnica de decodificacion especulativa alternativa a la decodificacion autoregresiva clasica del drafter. Su funcion es reducir la latencia de generacion sin degradar la calidad, dado que la verificacion contra la distribucion exacta del modelo objetivo garantiza resultados sin perdida.
 
-La variante EXL3-8bpw esta cuantizada a 8 bits con el formato EXL3, lo que reduce el peso del drafter respecto a los 1,84 GB del checkpoint BF16 original. El repositorio ocupa 1,1 GB.
+El interes de esta publicacion concreta radica en el ahorro de memoria: frente al drafter BF16 original (1.843.449.008 bytes), esta version ocupa 1.057.825.552 bytes (1.008,8 MiB), una reduccion del 42,6 % en disco y de unos 762 MiB de VRAM residente, manteniendo (segun el autor) una aceptacion de borradores igual o ligeramente superior. El repositorio tiene 379 descargas y esta bajo la licencia Mistral 5 Open Weight.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | DFlash2DraftModel (transformer de 5 capas con atencion hibrida deslizante/completa y conv) |
-| Parametros totales | 921.720.064 (921,7 M) |
+| Arquitectura | Drafter especulativo de difusion de bloques (block diffusion), 5 capas, hidden 3072, `block_size=16` |
+| Parametros totales | 921,7M (5 capas); metadatos del Hub: 528.901.376 |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | Ventana deslizante de 4096 en 4 capas; 1 capa de atencion completa (contexto maximo no disponible) |
-| Tipos de cuantizacion | EXL3 a 8 bpw (esta variante); BF16 en el checkpoint original |
-| Idiomas soportados | no disponible |
-| Licencia | mistral-5-ecosystem-open-weight-license (license: other) |
-| Formato de pesos | safetensors (81 tensores en el checkpoint BF16) |
-
-Parametros arquitectonicos adicionales del checkpoint: hidden_size 3072, intermediate_size 12288 (MLP con SiLU gated), 24 cabezas de atencion, 8 cabezas KV, head_dim 128, block_size 16, mask_token_id 999, conv_kernel_size 4, conv_group_size 16, selector_rank 256, selector_top_k 32, target_layer_ids [0, 10, 19, 29, 39] con tap_mode "block_readout", vocab_size y draft_vocab_size de 262144 (reutiliza los pesos lm_head del objetivo, sin atar).
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | EXL3 8.0 bpw, esquema `mul1` (ExLlamaV3 `-cb mul1`) |
+| Idiomas soportados | en, fr, de, zh (segun tags de la model card; el campo de metadatos del Hub indica "no disponibles") |
+| Licencia | Mistral 5 Open Weight License (`mistral-5-ecosystem-open-weight-license`, "other") |
+| Formato de pesos | safetensors (EXL3), libreria `exllamav3` |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un drafter de difusion de bloques DFlash2 de 5 capas en BF16. Cuatro de sus capas usan atencion de ventana deslizante de 4096 sin RoPE (no_rope_layers: [4]) y una capa usa atencion completa. Incluye una capa convolucional con kernel 4 y grupo 16, y un modulo CandidateSelector de puntuacion bilineal de bajo rango (rank 256, top_k 32) que permite la expansion de arbol Tree-DFlash2 sin pasadas extra. El drafter lee las activaciones del modelo objetivo en las capas 0, 10, 19, 29 y 39 mediante readout exacto post-bloque.
+El drafter sigue el enfoque de difusion de bloques: en lugar de predecir token a token de forma autoregresiva, propone un bloque de hasta 16 tokens candidatos simultaneamente (`block_size=16`), que el modelo objetivo verifica despues en una sola pasada. Esta formulacion permite capturar dependencias internas del bloque y, segun las mediciones del autor, alcanzar aceptaciones medias de 1,83 tok/round (Tier 1) y 1,72 tok/round (Tier 2), ligeramente por encima del drafter BF16 original (1,78 y 1,69 tok/round respectivamente).
 
-El entrenamiento fue on-policy sobre 84.987 conversaciones BOS=1 (46,28 M de tokens unicos, de los cuales 35,98 M fueron generados directamente por NemoChonk-Nano-95B-A7B-Preview, con un 60 % greedy y un 40 % con temperature=1.0 y min_p=0.005). La mezcla estratificada fue: ficcion creativa 29,2 %, ensayos y explicaciones tecnicas 28,5 %, razonamiento/thinking 24,4 %, codigo 13,5 % y tool calling 4,4 %. La programacion cubrio 250,08 M de tokens vistos en 28.712 pasos, con LR coseno de 6e-4 a 3e-5, destilacion KL y regularizacion de norma residual (rMax = 3111), junto con entrenamiento pairwise conjunto del CandidateSelector.
-
-En validacion estratificada retenida (160 conversaciones) se obtuvo val_kl0 = 0,979 nats, precisiones por slot s0..s4 de 68,2 % / 50,2 % / 39,8 % / 32,8 % / 27,6 %, y una aceptacion media de 3,31 tokens por ronda (pico de 3,34; prosa creativa 2,36, ensayos 2,38, thinking 3,46, codigo 4,14, tool calling 4,47).
+El modelo base `TensorFold/NemoChonk-Nano-95B-A7B-DFlash2` fue entrenado sobre 46,28 millones de tokens on-policy para el modelo objetivo `mistralai/NemoChonk-Nano-95B-A7B-Preview`. Esta variante es una cuantizacion post-entrenamiento: las capas lineales pasan de BF16 (16 bits) a EXL3 a 8,0 bpw, reduciendo el tamano de 1.843.449.008 bytes a 1.057.825.552 bytes. Al ser un drafter, no se aplica RLHF ni DPO en esta etapa; la calidad de salida final depende de la verificacion exacta contra el objetivo, lo que el autor describe como 100 % lossless tanto con decodificacion greedy (`T=0`) como con rejection sampling (`T=1.0, min_p=0.005`).
 
 ## Capacidades
 
-- Decodificacion especulativa de bloques con verificacion 100 % sin perdida (greedy exacto y rechazo especulativo exacto bajo temperature=1.0, top_p=1.0, min_p=0.005).
-- DFlash2 en cadena lineal y Tree-DFlash2 (expansion de arbol best-first con CandidateSelector entrenado, sin pasadas extra).
-- Reutilizacion del vocabulario del modelo objetivo (262.144 tokens) mediante lm_head no atado.
-- Aceptacion especialmente alta en tool calling y codigo (4,47 y 4,14 tokens/ronda en validacion interna).
-- No genera texto de forma autonoma: requiere siempre el modelo objetivo NemoChonk-Nano-95B-A7B-Preview.
-- Capacidades multilingues: no disponible.
-- Vision, audio y modo thinking propio: no disponibles (el drafter solo acelera; el comportamiento de thinking depende del modelo objetivo).
+- Generacion de borradores especulativos de hasta 16 tokens por bloque para el modelo objetivo NemoChonk-Nano-95B-A7B-Preview.
+- Verificacion sin perdida de la distribucion del modelo objetivo (greedy y rejection sampling).
+- Aceleracion de tareas de razonamiento, codigo, multilingue y llamadas a herramientas.
+- Soporte de tool calling: el autor reporta 3,00–3,16 tok/round de aceptacion en escenarios de herramientas.
+- Multilingue (en, fr, de, zh) segun los tags de la model card.
+- Integracion exclusiva con el runtime ExLlamaV3 (v1.5.5 como version de referencia en las mediciones).
+- No es un modelo autonomo: requiere siempre el modelo objetivo para producir salida final.
 
 ## Casos de uso
 
-- Servicio de inferencia de alto rendimiento con el modelo objetivo: desplegar el drafter junto a NemoChonk-Nano-95B-A7B-Preview en TensorFold (`tensorfold-native serve --drafter`) para elevar el throughput de 98,5 a 150,2 tok/s de media en el conjunto de 11 prompts medido por el autor, con verificacion sin perdida.
-- Generacion estocastica de prosa: con temperature=1.0 y min_p=0.005 el drafter alcanza 343,4 tok/s frente a 98,8 tok/s sin borradores (aceptacion de 7,00 tokens/ronda), adecuado para chatbots de cara al publico donde la latencia percibida es critica.
-- Pipelines de tool calling y agentes: en la carga paralela de tool calling se midieron 322,7 tok/s (6,75 tokens/ronda de aceptacion), lo que reduce la latencia de llamadas encadenadas a funciones en agentes multi-paso.
-- Generacion de codigo en produccion: en Python y SQL se midieron 173,7 y 168,4 tok/s respectivamente (aceptacion 3,00 y 2,87 tokens/ronda), util para asistentes de codigo integrados en IDE o CI/CD que necesitan respuestas rapidas sobre el modelo objetivo.
-- Razonamiento y matematicas: en la carga de thinking (math_combo) se alcanzaron 148,3-154,9 tok/s con aceptacion de 2,45-2,58 tokens/ronda, apropiado para tareas de razonamiento largo donde cada token adicional penaliza la latencia.
-- Despliegue en Apple Silicon: el autor reporta mediciones con TensorFold Metal 4.1 (LBF11 bit-exacto, MXFP4 nativo y Tree-DFlash2) en un M5 Ultra, lo que permite servir el modelo objetivo en estaciones de trabajo Mac con aceleracion por GPU integrada.
-- Evaluacion comparativa de estrategias de decodificacion: el drafter permite medir el impacto de Tree-DFlash2 frente a MTP adaptativo y decodificacion plana sobre el mismo modelo objetivo, con resultados reproducibles por dominio.
+- Aceleracion de inferencia de un modelo de 95B en produccion: desplegar el drafter junto con un checkpoint objetivo EXL3 (por ejemplo `turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3`) para reducir el tiempo por token mediante decodificacion especulativa con `block_size=16`, manteniendo la misma distribucion de salida.
+- Servicio interactivo con presupuesto de VRAM ajustado: al ahorrar unos 762 MiB frente al drafter BF16, permite dedicar ese margen a ampliar la ventana de contexto (KV cache) en despliegues con memoria limitada.
+- Generacion de codigo asistida con verificacion exacta: usar el drafter para proponer bloques que el modelo objetivo valida, util cuando se exige determinismo (greedy `T=0`) en pipelines de codigo.
+- Agentes con llamadas a herramientas: aprovechar los 3,00–3,16 tok/round de aceptacion en tool calling para reducir la latencia de ciclos multi-paso donde cada paso incluye invocaciones estructuradas.
+- Evaluacion comparativa de tecnicas especulativas: emplear este drafter como referencia para medir aceptacion y throughput frente a MTP head integrado (`--mtp-depth 2`) u otros drafters.
+- Investigacion sobre cuantizacion de drafters: estudiar empiricamente si un drafter cuantizado a 8 bpw EXL3 conserva o mejora la tasa de aceptacion respecto a BF16, como sugiere el autor.
 
 ## Benchmarks y rendimiento
 
-Longitud de aceptacion en evaluacion dual-mode de 18 prompts no vistos, 128 tokens, block_size=16:
+No se han publicado resultados de benchmarks en la informacion disponible.
 
-| Dominio | Greedy (T=0) | Muestreo Mistral 5 (T=1.0, min_p=0.005) |
-|---|---:|---:|
-| Prosa directa (3 prompts) | 1,99 tok/rd | 1,91 tok/rd |
-| Prosa dificil no vista (6 prompts) | 2,07 tok/rd | 1,86 tok/rd |
-| Thinking / razonamiento (3 prompts) | 2,63 tok/rd | 2,46 tok/rd |
-| Codigo (3 prompts: Python, Rust, SQL) | 2,98 tok/rd | 2,66 tok/rd |
-| Tool calling (3 prompts) | 3,66 tok/rd | 3,74 tok/rd |
-| Media global (18 prompts) | 2,57 tok/rd | 2,42 tok/rd |
+Las unicas metricas reportadas provienen de la model card del autor y son medidas de aceptacion del drafter en ExLlamaV3 v1.5.5, no de benchmarks de calidad del modelo objetivo:
 
-Velocidad extremo a extremo en Apple M5 Ultra (TensorFold Metal 4.1, LBF11 bit-exacto + MXFP4 nativo + Tree-DFlash2, servido por HTTP compatible con OpenAI, borrador de 2,75 ms por pasada y arbol 8x4):
-
-| Carga | Sin borradores | Tree-MTP adaptativo | Tree-DFlash2 (8x4) | Aceptacion (tok/rd) |
-|---|---:|---:|---:|---:|
-| Prosa greedy no vista (media 5 prompts) | 100,7 tok/s | 123,1 tok/s | 140,6 tok/s (hasta 166,5) | 2,23 |
-| Prosa estocastica (T=1.0, min_p=0.005) | 98,8 tok/s | 224,9 tok/s | 343,4 tok/s | 7,00 |
-| Thinking (math_combo) | 100,8 tok/s | 145,5 tok/s | 148,3-154,9 tok/s | 2,45-2,58 |
-| Codigo Python (python_lru) | 99,1 tok/s | 167,4 tok/s | 173,7 tok/s | 3,00 |
-| SQL (sql_window) | 96,1 tok/s | 137,3 tok/s | 168,4 tok/s | 2,87 |
-| Tool calling paralelo (weather_flights) | 82,3 tok/s | 206,7 tok/s | 322,7 tok/s (322,0 en cache) | 6,75 |
-| Media global (11 prompts) | 98,5 tok/s | 130,9 tok/s | 150,2 tok/s | 2,46 |
-
-No se han publicado resultados de benchmarks academicos (MMLU, HumanEval, GSM8K) en la informacion disponible; las cifras anteriores son mediciones de aceptacion y velocidad del drafter, no de calidad del modelo objetivo.
+| Metrica | EXL3 8bpw | DFlash2 BF16 | Notas |
+|---|---|---|---|
+| Aceptacion media Tier 1 | 1,83 tok/round | 1,78 tok/round | Medicion del autor |
+| Aceptacion media Tier 2 | 1,72 tok/round | 1,69 tok/round | Medicion del autor |
+| Aceptacion tool calling | 3,00–3,16 tok/round | no disponible | Medicion del autor |
+| Tamano en disco | 1.057.825.552 B (1.008,8 MiB) | 1.843.449.008 B | -42,6 % |
+| VRAM residente | -762 MiB frente a BF16 | 1,84 GB | Medicion del autor |
+| Total objetivo + drafter Tier 1 | 37,40 GiB | 38,15 GiB | Con checkpoints 3.02 / 2.18 bpw |
+| Total objetivo + drafter Tier 2 | 27,99 GiB | 28,73 GiB | Con checkpoints 3.02 / 2.18 bpw |
 
 ## Requisitos de hardware
 
-- VRAM estimada para el drafter: 1,84 GB en BF16 (checkpoint original); la variante EXL3 a 8 bpw ocupa aproximadamente 1,1 GB segun el tamano del repositorio. A esto hay que sumar la memoria del modelo objetivo NemoChonk-Nano-95B-A7B-Preview, que no se detalla en la informacion disponible.
-- GPU recomendadas: no disponible de forma explicita; el autor reporta mediciones en Apple M5 Ultra con TensorFold Metal 4.1. Los tags incluyen apple-silicon, cuda y vulkan, lo que indica soporte previsto en esas tres plataformas.
-- GPU de consumo: el drafter por si solo cabe en cualquier GPU consumer con mas de 2 GB de VRAM, pero el requisito real lo marca el modelo objetivo, cuyos requisitos no se especifican.
-- Opciones de despliegue: TensorFold (`tensorfold-native serve` con `--drafter`, `--context 262144`, `--prompt-cache-gib 16`, puerto 18655). No se mencionan vLLM, llama.cpp, Ollama ni TGI en la informacion disponible.
-- Latencia y throughput: borrador de 2,75 ms por pasada con shortlist BF16 de 64K; throughput de 150,2 tok/s de media en el conjunto de 11 prompts en M5 Ultra, con picos de 343,4 tok/s en prosa estocastica.
+- VRAM del drafter: 1.008,8 MiB en safetensors; el autor reporta unos 762 MiB menos de VRAM cargada que el drafter BF16 (1,84 GB).
+- VRAM total estimada con modelo objetivo: 38,15 GiB (BF16 drafter) frente a 37,40 GiB (este drafter) en Tier 1, y 28,73 GiB frente a 27,99 GiB en Tier 2, usando los checkpoints objetivo EXL3 de 3.02 bpw y 2.18 bpw del mismo autor.
+- GPUs: no hay recomendaciones explicitas en la informacion disponible; los totales indicados (28–38 GiB) implican GPU de serie profesional o de gran memoria (A100 40/80 GB, H100, L40S) o configuraciones multi-GPU en consumer.
+- Consumer GPU: el objetivo de 95B no cabe en GPU consumer individual; solo el drafter por separado (aproximadamente 1 GiB) cabe en cualquier GPU moderna, pero no es util sin el modelo objetivo.
+- Software de despliegue: ExLlamaV3 (libreria `exllamav3`, version de referencia v1.5.5) es el unico runtime soportado explicitamente; no se mencionan vLLM, llama.cpp, Ollama ni TGI.
+- Flags relevantes: `--drafter` / `--draft_model_dir` para activar DFlash2; `--mtp-depth 2` como alternativa con el head MTP integrado en los checkpoints 3.02 / 2.18 bpw.
+- Latencia y throughput: no se reportan cifras absolutas de tokens por segundo (solo aceptacion media por ronda); no disponible.
 
 ## Comparativa con modelos similares
 
-No se dispone de datos de modelos comparables en la informacion proporcionada. La comparativa interna del autor se limita a tres estrategias de decodificacion sobre el mismo modelo objetivo (sin borradores, Tree-MTP adaptativo y Tree-DFlash2), cuyas cifras figuran en la seccion de benchmarks.
+| Modelo | Tipo | Parametros | Contexto | Formato | Licencia | Disponibilidad |
+|---|---|---|---|---|---|---|
+| abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw | Drafter especulativo EXL3 8bpw | 921,7M (5 capas) | no disponible | safetensors EXL3 | Mistral 5 Open Weight | Hugging Face, 379 descargas |
+| TensorFold/NemoChonk-Nano-95B-A7B-DFlash2 | Drafter especulativo BF16 | 921,7M (5 capas) | no disponible | safetensors BF16 | no disponible | Hugging Face |
+| MTP head integrado (en checkpoints 3.02 / 2.18 bpw de abliter8-ai) | Head de prediccion multi-token embebido | no disponible | no disponible | safetensors EXL3 | no disponible | Hugging Face |
+| turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3 | Modelo objetivo cuantizado (no drafter) | 95B (A7B) | no disponible | safetensors EXL3 | no disponible | Hugging Face |
 
-| Estrategia | Throughput medio (11 prompts) | Aceptacion media |
-|---|---:|---:|
-| Sin borradores (`--no-drafts`) | 98,5 tok/s | no aplica |
-| Tree-MTP adaptativo | 130,9 tok/s | no disponible |
-| Tree-DFlash2 (8x4) | 150,2 tok/s | 2,46 tok/rd |
+La comparativa de rendimiento con drafters alternativos no esta disponible mas alla de los datos de aceptacion del propio autor frente a su version BF16.
 
 ## Limitaciones y advertencias
 
-- El modelo no es autonomo: solo funciona como drafter del modelo objetivo mistralai/NemoChonk-Nano-95B-A7B-Preview. No puede generar texto por si solo ni sustituir al modelo base.
-- La garantia de verificacion 100 % sin perdida depende de usar la configuracion de muestreo recomendada (temperature=1.0, top_p=1.0, min_p=0.005) o greedy exacto; otros esquemas de muestreo pueden degradar la tasa de aceptacion.
-- La aceptacion cae en prosa creativa y ensayos (2,36 y 2,38 tokens/ronda en validacion interna; 1,86-2,07 en prompts no vistos), por lo que la aceleracion es menor en dominios narrativos que en codigo o tool calling.
-- La licencia mistral-5-ecosystem-open-weight-license es de tipo "other" y no es una licencia permisiva estandar; es necesario revisar LICENSE.md antes de cualquier uso comercial o redistribucion.
-- El modelo es un derivado entrenado sobre salidas del modelo objetivo, por lo que hereda las limitaciones, sesgos y riesgos de alucinacion del modelo base.
-- No hay informacion sobre idiomas soportados ni sobre el comportamiento multilingue del drafter.
-- El repositorio tiene 0 descargas y 0 likes en el momento de la consulta, y la model card esta truncada en la seccion de licencia y atribucion; se trata de un artefacto reciente y poco validado por la comunidad.
-- El alcance del recuento de parametros no esta verificado por la plataforma; el tamano del repo (1,1 GB) corresponde a la variante cuantizada EXL3 y no debe usarse para inferir el tamano del modelo objetivo.
-- Los benchmarks publicados miden velocidad y aceptacion, no calidad de generacion; no hay datos de MMLU, HumanEval ni GSM8K para este drafter.
+- El modelo no es autonomo: no genera texto final por si mismo; requiere el modelo objetivo `NemoChonk-Nano-95B-A7B-Preview` y el runtime ExLlamaV3.
+- El campo `inference: false` en la model card indica que no se ha verificado inferencia directa en la infraestructura del Hub.
+- Dependencia del runtime: la cuantizacion EXL3 `mul1` con `exllamav3` limita la portabilidad frente a llama.cpp, vLLM u otros motores.
+- Las metricas de aceptacion (1,83 / 1,72 tok/round) fueron medidas por el autor en una version concreta (ExLlamaV3 v1.5.5) sobre dos "tiers" de hardware no detallados; pueden no transferirse a otras configuraciones.
+- La licencia Mistral 5 Open Weight puede imponer restricciones de uso comercial; es necesario revisar `LICENSE.md` antes de desplegar en produccion.
+- Los idiomas soportados se declaran en los tags de la model card (en, fr, de, zh) pero el campo de metadatos del Hub no los recoge; la evaluacion multilingue real no se documenta.
+- Riesgo de alucinacion: no aplica directamente al drafter como tal, pero la calidad final depende enteramente del modelo objetivo y de la verificacion greedy o por rejection sampling configurada en el servidor.
+- El repositorio tiene muy poca traccion (379 descargas, 1 like) y fue creado el 20 de diciembre de 2026; el ecosistema de terceros alrededor de este drafter es escaso.
+- Incompatibilidad potencial con checkpoints objetivo que ya embeben el MTP head `s125` (3.02 / 2.18 bpw): el autor indica que este drafter externo solo es necesario si se elige DFlash2 o se empareja con checkpoints uniformes EXL3.
 
 ## Enlaces
 
 - Modelo en Hugging Face: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw
+- Modelo base (drafter BF16): https://huggingface.co/TensorFold/NemoChonk-Nano-95B-A7B-DFlash2
 - Modelo objetivo: https://huggingface.co/mistralai/NemoChonk-Nano-95B-A7B-Preview
-- Licencia (LICENSE.md en el repositorio): https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw/blob/main/LICENSE.md
-- Checksums SHA-256 de model.safetensors: 7c0a4ac72bc969c3dcef2f78ad68e23997580f71423c361c5f7cb50af8c071e1
-- Checksums SHA-256 de config.json: 2e7da728c699d63ec70df78eb96647f78b66127209450f143bbd6351e3669045
+- Checkpoint objetivo EXL3 uniforme: https://huggingface.co/turboderp/NemoChonk-Nano-95B-A7B-Preview-exl3
+- Checkpoint objetivo EXL3 3.02 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-3.02bpw
+- Checkpoint objetivo EXL3 2.18 bpw: https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-GSQ-RCO-EXL3-2.18bpw
+- Perfil del autor en Hugging Face: https://huggingface.co/abliter8-ai
+- Organizacion TensorFold en Hugging Face: https://huggingface.co/TensorFold
+- Licencia (LICENSE.md del repositorio): https://huggingface.co/abliter8-ai/NemoChonk-Nano-95B-A7B-DFlash2-EXL3-8bpw/blob/main/LICENSE.md
+- Imagen de cabecera del proyecto: https://abliter8-ai.b-cdn.net/a8-github/AE657BCC-C186-45DF-A981-98EF121167AB.png

@@ -1,0 +1,79 @@
+{
+  "schema": 2,
+  "id": "billingsmoore/tibetan-asr-nict-tib1-whisper-small-lora-r8-frac100",
+  "slug": "billingsmoore-tibetan-asr-nict-tib1-whisper-small-lora-r8-frac100",
+  "author": "billingsmoore",
+  "url": "https://huggingface.co/billingsmoore/tibetan-asr-nict-tib1-whisper-small-lora-r8-frac100",
+  "created_at": "2026-08-05T16:55:43.000Z",
+  "updated_at": "2026-12-23T17:37:16.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "automatic-speech-recognition",
+  "library": "peft",
+  "languages": [
+    "bo"
+  ],
+  "tags": [
+    "peft",
+    "safetensors",
+    "automatic-speech-recognition",
+    "tibetan",
+    "low-resource",
+    "speech-to-text",
+    "whisper",
+    "lora",
+    "lhasa",
+    "u-tsang",
+    "benchmark",
+    "research",
+    "bo",
+    "dataset:billingsmoore/nict-tib1",
+    "arxiv:2610.27002",
+    "base_model:openai/whisper-small",
+    "base_model:adapter:openai/whisper-small",
+    "license:apache-2.0",
+    "model-index",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 19,
+  "trending_score": 0,
+  "parameters": null,
+  "parameters_human": null,
+  "storage_bytes": 26057104,
+  "storage_human": "26 MB",
+  "context_length": null,
+  "base_model": "openai/whisper-small",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "NICT-Tib1 (Lhasa Tibetan)",
+      "metric": "CER",
+      "value": 0.1057
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "NICT-Tib1 (Lhasa Tibetan)",
+      "metric": "SER",
+      "value": 0.1601
+    },
+    {
+      "task": "Automatic Speech Recognition",
+      "dataset": "NICT-Tib1 (Lhasa Tibetan)",
+      "metric": "BoTok-SWER (Segmented WER)",
+      "value": 0.1903
+    }
+  ],
+  "sources": []
+}

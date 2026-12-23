@@ -2,93 +2,90 @@
 
 ## Resumen
 
-Kitsune-Tales-E4B-EN-GGUF es la version cuantizada en formato GGUF del modelo Kitsune-Tales-E4B-EN, un ajuste fino orientado a escritura creativa, light novel y fantasia desarrollado por el usuario whoashish115. El modelo parte de una base Gemma 4 (segun la etiqueta `gemma4` de la model card) con 7.463.013.674 parametros totales, y ha sido especializado mediante SFT sobre un dataset propio de fantasia en ingles. Esta publicacion concreta no contiene los pesos originales, sino dos cuantizaciones generadas con llama.cpp (commit `7fe450e`) y probadas en CPU.
+Kitsune-Tales-E4B-EN-GGUF es la version cuantizada en formato GGUF del modelo Kitsune-Tales-E4B-EN, un modelo de generacion de texto afinado para escritura creativa, novelas ligeras y fantasia en ingles. Lo desarrolla el usuario whoashish115 y se distribuye bajo licencia Apache 2.0. Los pesos completos del modelo base suman 7.463.013.674 parametros, lo que lo situa en la categoria de modelos de aproximadamente 7B a 8B.
 
-La relevancia de esta ficha radica en que permite ejecutar un modelo de unos 7.500 millones de parametros especializado en narrativa en hardware de consumo, sin necesidad de GPU de datacenter. El repositorio ocupa 13,3 GB e incluye dos ficheros: Q4_K_M (5,30 GB) y Q8_0 (7,97 GB). La cuantizacion Q4_K_M es la que se emplea en la demo publica del autor, mientras que Q8_0 se aproxima mas al modelo en bf16.
+El modelo esta construido sobre una arquitectura de tipo Gemma 4 (segun los tags del repositorio) y se ofrece en dos cuantizaciones GGUF: Q4_K_M (5,30 GB) y Q8_0 (7,97 GB), generadas con llama.cpp en el commit `7fe450e`. El interes practico de esta ficha es que permite ejecutar un modelo afinado para narrativa en hardware de consumo mediante llama.cpp, sin necesidad de GPU de datacenter.
 
-Se trata de un modelo unicamente en ingles (`language: en`), con licencia Apache 2.0, pensado para generacion de texto conversacional de ficcion. No hay informacion publica sobre la longitud de contexto, la composicion exacta del dataset de entrenamiento ni resultados de benchmarks medidos sobre los ficheros GGUF; las metricas que el autor menciona corresponden al modelo fusionado en bf16.
+El repositorio tiene 944 descargas y 0 likes en el momento de la consulta, con un tamano total de 13,3 GB. La model card advierte explicitamente de que las metricas de evaluacion publicadas corresponden al modelo bf16 fusionado, no a los ficheros GGUF.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Transformer decoder-only (base Gemma 4, segun etiqueta `gemma4`); detalles internos no disponibles |
+| Arquitectura | Transformer de tipo Gemma 4 (segun tags del repositorio; detalles internos no disponibles) |
 | Parametros totales | 7.463.013.674 |
-| Parametros activos | No aplica (no es MoE segun la informacion disponible) |
-| Longitud de contexto | No disponible |
-| Tipos de cuantizacion | Q4_K_M y Q8_0 (GGUF) |
-| Idiomas soportados | Ingles (`en`) |
+| Parametros activos | no disponible (no se indica que sea MoE) |
+| Longitud de contexto | no disponible |
+| Tipos de cuantizacion | GGUF Q4_K_M y Q8_0 |
+| Idiomas soportados | Ingles (en) |
 | Licencia | Apache 2.0 |
-| Formato de pesos | GGUF (llama.cpp); el modelo base se distribuye en safetensors |
+| Formato de pesos | GGUF (llama.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo es un ajuste fino supervisado (SFT) del modelo base whoashish115/Kitsune-Tales-E4B-EN, que a su vez se apoya en una arquitectura Gemma 4 de aproximadamente 7.500 millones de parametros. La model card no detalla la configuracion interna (numero de capas, dimension oculta, cabezas de atencion, tipo de atencion o uso de embeddings compartidos), por lo que esos datos deben considerarse no disponibles. Tampoco se especifica si el entrenamiento incluyo RLHF, DPO u otras fases de alineacion posteriores al SFT.
+El modelo base es Kitsune-Tales-E4B-EN, un modelo de aproximadamente 7,46B de parametros etiquetado como `gemma4` en los tags del repositorio, lo que indica que parte de la familia Gemma 4. No se dispone en la informacion proporcionada de detalles sobre el numero de capas, dimensiones de atencion, mecanismo de atencion o si emplea tecnicas como atencion lineal o decodificacion especulativa.
 
-El dataset de entrenamiento es publico (whoashish115/Kitsune-Tales-EN-Fantasy-SFT) y esta orientado a fantasia y light novel en ingles, pero la model card no indica el numero de tokens, la composicion exacta ni el proceso de filtrado. La innovacion practica de esta publicacion es la conversion a GGUF con llama.cpp para permitir inferencia en CPU y GPU de consumo, con dos niveles de cuantizacion que cubren el equilibrio calidad/tamano (Q4_K_M) y la fidelidad al bf16 (Q8_0). El autor advierte que las cifras de evaluacion del modelo fusionado se midieron en bf16, no sobre estos ficheros.
+El proceso de entrenamiento documentado incluye una fase de ajuste supervisado (SFT) sobre un dataset propio de fantasia en ingles, publicado como `whoashish115/Kitsune-Tales-EN-Fantasy-SFT`. Existe tambien un adaptador LoRA (`Kitsune-Tales-E4B-EN-LoRA`) y un informe tecnico en el repositorio de GitHub del autor. No se especifica en la model card el numero de tokens de entrenamiento, la composicion del dataset ni si se aplicaron tecnicas de RLHF o DPO. La conversion a GGUF se realizo con llama.cpp commit `7fe450e` y se verifico con pruebas basicas en CPU.
 
 ## Capacidades
 
-- Generacion de texto narrativo en ingles: ficcion, fantasia, light novel y escritura creativa en general.
-- Conversacion multi-turno mediante el formato de chat de Gemma 4 (`<|turn>system`, `<|turn>user`, `<|turn>model`).
-- Generacion de texto largo: el ejemplo de la model card usa `-n 900` tokens, lo que sugiere uso para escenas y capitulos extensos.
-- Estilismo y continuidad narrativa derivados del SFT sobre un corpus de fantasia.
-- No hay evidencia en la informacion disponible de soporte de tool calling, function calling, agentes, vision, audio ni modo de razonamiento explicito.
-- Capacidad multilingue limitada al ingles; no se documentan otros idiomas.
+- Generacion de texto en ingles orientada a escritura creativa, novelas ligeras y fantasia.
+- Generacion de narrativa de formato largo: el ejemplo de uso de la model card emplea `-n 900` tokens de salida.
+- Conversacion multi-turno en formato chat de Gemma 4 (etiquetas `turn` de sistema, usuario y modelo).
+- Inferencia en CPU mediante llama.cpp, sin requerir GPU.
+- Compatibilidad con endpoints (tag `endpoints_compatible`).
+- No se documentan capacidades de tool calling, function calling, agentes, vision, audio ni modo de razonamiento.
 
 ## Casos de uso
 
-- Generacion de capitulos de light novel: el modelo puede producir escenas de 900 tokens o mas con un estilo consistente, adecuado para autores que necesitan borradores rapidos en ingles.
-- Asistencia a escritores de fantasia: generacion de descripciones de worldbuilding, dialogos y arcos de personaje a partir de un system prompt que fije tono y ambientacion.
-- Prototipado de narrativa interactiva: integracion en motores de ficcion interactiva o videojuegos narrativos donde el modelo genera respuestas de personajes en tiempo real sobre CPU.
-- Creacion de contenido para comunidades de rol: generacion de respuestas de personaje con continuidad conversacional multi-turno usando el formato de chat de Gemma 4.
-- Experimentacion academica con SFT: al publicarse el dataset y el adaptador LoRA, sirve como caso de estudio reproducible de ajuste fino de un modelo de ~7,5B para un dominio creativo concreto.
-- Despliegue local en estaciones de trabajo sin GPU: la cuantizacion Q4_K_M (5,30 GB) permite ejecutar el modelo con llama.cpp en CPU, util para entornos sin acelerador o para pruebas offline.
-- Generacion de material de marketing narrativo: sinopsis, textos de ambientacion y ficcion promocional para productos de fantasia, siempre en ingles.
+- Generacion de novelas ligeras y ficcion por capitulos: el modelo esta afinado especificamente sobre un dataset de fantasia en ingles, por lo que puede producir prosa narrativa coherente con el estilo del genero usando el formato de chat de Gemma 4 y prompts de sistema para fijar personajes y tono.
+- Prototipado de historias interactivas: al ejecutarse en llama.cpp sobre CPU, permite desplegar un motor de ficcion interactiva en portatiles o servidores sin GPU, con la cuantizacion Q4_K_M (5,30 GB) como opcion mas ligera.
+- Asistencia a escritores en fase de borrador: generacion de escenas, dialogos y descripciones de mundo en ingles con control de temperatura (`--temp 0.8 --top-p 0.95 --top-k 50`) para ajustar la creatividad.
+- Generacion de contenido de fantasia para juegos de rol de mesa: el modelo puede redactar trasfondos de personajes, descripciones de localizaciones y tramas secundarias a partir de un prompt de sistema con el lore de la campana.
+- Experimentacion academica con ajuste fino de modelos Gemma 4: el repositorio publica el dataset SFT, el LoRA y el informe tecnico, lo que permite reproducir o extender el pipeline de afinado sobre la misma base.
+- Despliegue en entornos con restricciones de hardware: la version Q8_0 (7,97 GB) ofrece una calidad cercana al modelo bf16 para maquinas con 8-16 GB de RAM, mientras que Q4_K_M reduce el requisito a unos 6 GB.
 
 ## Benchmarks y rendimiento
 
-No se han publicado resultados de benchmarks sobre los ficheros GGUF en la informacion disponible. La model card indica que las cifras de evaluacion del modelo fusionado se midieron en bf16 y no sobre estas cuantizaciones, pero no reproduce dichos numeros en el texto proporcionado.
+No se han publicado resultados de benchmarks en la informacion disponible. La model card indica que las cifras de evaluacion del modelo fusionado se midieron sobre la version bf16 y no sobre los ficheros GGUF, pero no incluye dichas cifras en el contenido proporcionado.
 
 ## Requisitos de hardware
 
-- VRAM estimada para Q4_K_M: en torno a 5,5-6,5 GB considerando pesos (5,30 GB) mas cache KV y overhead; cabe en GPUs de consumo con 8 GB o mas.
-- VRAM estimada para Q8_0: en torno a 8,5-10 GB; requiere GPUs de 12 GB o mas para contexto moderado.
-- GPU recomendadas: RTX 3060 12 GB, RTX 4060 Ti 16 GB, RTX 4070/4080, RTX 4090 para Q8_0 con contexto amplio; A100/H100 no son necesarias para este tamano.
-- Inferencia en CPU: viable con llama.cpp, que es el runtime con el que se generaron y probaron los ficheros; el autor indica smoke-test en CPU.
-- Opciones de despliegue: llama.cpp (`llama-cli`, `llama-server`), Ollama y otros frontends compatibles con GGUF; la etiqueta `endpoints_compatible` sugiere compatibilidad con endpoints de inferencia tipo Hugging Face.
-- Latencia y throughput: no disponibles; dependen del hardware y de la longitud de contexto, que tampoco se documenta.
+- VRAM/RAM estimada para inferencia: Q4_K_M ocupa 5,30 GB en disco y Q8_0 ocupa 7,97 GB; con overhead de contexto y KV cache, se recomienda al menos 8 GB de RAM para Q4_K_M y 12 GB para Q8_0.
+- GPU recomendadas: no se especifican en la informacion disponible; al ser un modelo de ~7,5B en GGUF, cabe en GPU de consumo como RTX 3060 12 GB, RTX 4070, RTX 4090 o superiores, y en GPU de datacenter (A100, H100) sin problema.
+- Cabe en GPU de consumo: si, en tarjetas con 8 GB o mas de VRAM para Q4_K_M y 12 GB o mas para Q8_0.
+- Opciones de despliegue: llama.cpp (verificado en CPU por el autor), Ollama y cualquier runtime compatible con GGUF; el tag `endpoints_compatible` sugiere soporte en endpoints gestionados.
+- Latencia y throughput estimados: no disponibles. El autor solo indica que las cuantizaciones se probaron en CPU sin reportar velocidades.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parametros | Contexto | Especializacion | Licencia | Formato |
+| Modelo | Parametros | Contexto | Licencia | Formato | Notas |
 |---|---|---|---|---|---|
-| Kitsune-Tales-E4B-EN-GGUF | 7,46B | No disponible | Ficcion/fantasia en ingles | Apache 2.0 | GGUF |
-| Modelo base Gemma 4 (referencia) | ~7,5B (segun etiqueta) | No disponible | Proposito general | No disponible en esta ficha | safetensors |
-| Mistral 7B Instruct (referencia de categoria) | 7,24B | 32K (version v0.2) | Proposito general, instrucciones | Apache 2.0 | safetensors, GGUF |
-| Llama 3.1 8B Instruct (referencia de categoria) | 8,03B | 128K | Proposito general, instrucciones | Llama 3.1 Community License | safetensors, GGUF |
+| Kitsune-Tales-E4B-EN-GGUF | 7,46B | no disponible | Apache 2.0 | GGUF | Afinado para fantasia y novela ligera en ingles |
+| Kitsune-Tales-E4B-EN (bf16) | 7,46B | no disponible | Apache 2.0 | safetensors (presumible) | Modelo base fusionado del que derivan los GGUF |
+| Kitsune-Tales-E4B-EN-LoRA | no disponible | no disponible | no disponible | LoRA | Adaptador sobre el modelo base |
 
-La comparativa con Mistral 7B y Llama 3.1 8B se ofrece como referencia de categoria por tamano y disponibilidad en GGUF; no se dispone de datos de rendimiento comparativo de Kitsune-Tales en la informacion proporcionada, por lo que no se puede afirmar superioridad o inferioridad en benchmarks.
+No se dispone de datos de rendimiento ni de contexto para establecer una comparativa cuantitativa con alternativas de la misma categoria (por ejemplo, otros modelos Gemma 4 afinados o modelos de ~7B para escritura creativa). La informacion proporcionada no incluye modelos comparables con metricas.
 
 ## Limitaciones y advertencias
 
-- Idioma: el modelo solo declara soporte de ingles; su uso en castellano no esta validado y probablemente degrade la calidad.
-- Especializacion estrecha: el SFT sobre fantasia y light novel puede reducir el rendimiento en tareas generales, codigo o matematicas frente al modelo base.
-- Alucinacion: como todo modelo generativo de ~7,5B, puede inventar hechos, nombres y continuidad narrativa; requiere revision humana en produccion.
-- Sesgos: no se documenta ninguna evaluacion de sesgos; el corpus de fantasia puede arrastrar estereotipos de genero, cultura o raza presentes en el material de entrenamiento.
-- Contexto: se desconoce la longitud de contexto soportada, lo que impide garantizar continuidad en novelas largas o conversaciones extensas.
-- Metricas no trasladables: las evaluaciones del autor corresponden al modelo bf16, no a las cuantizaciones Q4_K_M ni Q8_0; el rendimiento real de estos ficheros puede diferir.
-- Licencia: Apache 2.0 permite uso comercial, pero conviene verificar las condiciones del modelo base Gemma 4 subyacente, que no se detallan en esta ficha.
-- Madurez: el repositorio tiene 0 likes y 532 descargas en la fecha de consulta, sin validacion independiente conocida.
+- Solo soporta ingles; no hay evidencia de capacidades multilingues.
+- El ajuste fino esta sesgado hacia fantasia y novela ligera, por lo que su rendimiento en dominios tecnicos, codigo o matematicas no esta documentado y probablemente sea limitado.
+- Riesgo de alucinacion inherente a los modelos generativos de ~7B; no se han publicado evaluaciones de fidelidad factual.
+- Las metricas de evaluacion del modelo fusionado no se han medido sobre los ficheros GGUF, por lo que la calidad real de las cuantizaciones puede diferir de la reportada para bf16.
+- La longitud de contexto no esta documentada, lo que dificulta planificar casos de uso con ventanas largas.
+- Aunque la licencia es Apache 2.0, el modelo deriva de Gemma 4; conviene revisar las condiciones de la licencia base de Gemma antes de uso comercial en produccion.
+- El repositorio tiene 0 likes y 944 descargas, con poca validacion comunitaria; se recomienda evaluar la calidad de salida antes de integrarlo en produccion.
+- No se documentan capacidades de tool calling ni de agentes, por lo que no es adecuado para pipelines que requieran function calling.
 
 ## Enlaces
 
-- Modelo GGUF: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-GGUF
-- Modelo base fusionado: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN
-- Adaptador LoRA: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-LoRA
-- Dataset de SFT: https://huggingface.co/datasets/whoashish115/Kitsune-Tales-EN-Fantasy-SFT
+- Repositorio GGUF: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-GGUF
+- Modelo base: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN
+- LoRA: https://huggingface.co/whoashish115/Kitsune-Tales-E4B-EN-LoRA
+- Dataset SFT: https://huggingface.co/datasets/whoashish115/Kitsune-Tales-EN-Fantasy-SFT
 - Demo (Space): https://huggingface.co/spaces/whoashish115/Kitsune-Tales
-- Sitio del proyecto: https://kitsune-tales-qwen.vercel.app
-- Repositorio GitHub: https://github.com/whoashish115/kitsune-tales-qwen
+- Sitio web: https://kitsune-tales-qwen.vercel.app
+- GitHub: https://github.com/whoashish115/kitsune-tales-qwen
 - Informe tecnico: https://github.com/whoashish115/kitsune-tales-qwen/blob/main/REPORT.md
-- Registro en Weights & Biases: https://wandb.ai/whoashish115-base/Kitsune-Tales-E4B
+- W&B: https://wandb.ai/whoashish115-base/Kitsune-Tales-E4B

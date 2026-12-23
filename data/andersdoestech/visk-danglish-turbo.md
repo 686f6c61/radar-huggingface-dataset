@@ -2,51 +2,54 @@
 
 ## Resumen
 
-Visk Danglish Turbo es un modelo de reconocimiento automático del habla (ASR) basado en `openai/whisper-large-v3-turbo` (809 millones de parámetros), afinado por AndersdoesTech para transcribir danés y "danglish": habla en danés con términos, nombres de producto y frases completas en inglés intercaladas. Es el modelo por defecto de Visk, una aplicación de dictado para macOS e iPhone, y su propósito es resolver un problema concreto de los sistemas ASR genéricos: la degradación severa cuando el hablante alterna entre dos idiomas dentro de la misma frase.
+Visk Danglish Turbo es un modelo de reconocimiento automático del habla (ASR) desarrollado por AndersdoesTech, consistente en un fine-tuning de `openai/whisper-large-v3-turbo` especializado en danés y en "danglish": habla en danés con términos, nombres de producto y frases completas en inglés intercaladas. El modelo resuelve un problema concreto de los sistemas ASR multilingües, que tienden a transcribir mal o traducir el inglés embebido en una conversación en danés cuando se fija el idioma en `da`. Es el modelo por defecto de Visk, una aplicación de dictado para macOS e iPhone.
 
-El modelo se distribuye en tres formatos: `model.safetensors` en fp16 para transformers, y dos cuantizaciones GGML para whisper.cpp (q8_0 de 874 MB y q5_0 de 574 MB). Mantiene la licencia MIT del modelo base y soporta danés, inglés y la mezcla de ambos en una misma oración. Su relevancia actual radica en que demuestra que un ajuste fino dirigido con datos sintéticos y etiquetado por ensamblado de profesores puede reducir el WER a la mitad en dominios de code-switching sin sacrificar el rendimiento en conjuntos estándar.
+El modelo parte de la arquitectura Whisper (transformer encoder-decoder con encoder convolucional), con 809 millones de parámetros en el modelo base y 875.266.560 parámetros totales en los pesos publicados. Se distribuye en formato `safetensors` (fp16) para transformers y en dos cuantizaciones GGML para whisper.cpp (q8_0 de 874 MB y q5_0 de 574 MB). La licencia es MIT, igual que la del modelo base, lo que facilita su uso comercial.
+
+Su relevancia radica en el rendimiento medido sobre un conjunto propio de podcasts daneses reales: 2,51 % de WER y 70,1 % de acierto en términos y nombres, frente al 5,75 % de WER y 53,8 % del Whisper large-v3-turbo original. Además, el autor publica evaluaciones comparativas con otros modelos daneses (Hviske, Edda) en FLEURS, Common Voice y un set propio de code-switching denso.
 
 ## Especificaciones tecnicas
 
 | Parametro | Valor |
 |---|---|
-| Arquitectura | Whisper (transformer encoder-decoder) |
-| Parametros totales | 875.266.560 |
+| Arquitectura | Whisper (transformer encoder-decoder con encoder convolucional) |
+| Parametros totales | 875.266.560 (809 M en el modelo base) |
 | Parametros activos | no disponible (no es MoE) |
-| Longitud de contexto | no disponible (ventana de audio de 30 s propia de Whisper) |
-| Tipos de cuantizacion | fp16 (safetensors), GGML q8_0, GGML q5_0 |
-| Idiomas soportados | danés (da), inglés (en), y code-switching da-en |
+| Longitud de contexto | no disponible (ventana de audio de 30 s en Whisper; el runtime trocea grabaciones largas) |
+| Tipos de cuantizacion | fp16 (safetensors), GGML q8_0 (874 MB), GGML q5_0 (574 MB) |
+| Idiomas soportados | danés (da) e inglés (en), incluido code-switching en la misma frase |
 | Licencia | MIT |
 | Formato de pesos | safetensors, GGML (whisper.cpp) |
 
 ## Arquitectura y entrenamiento
 
-El modelo parte de `openai/whisper-large-v3-turbo`, un transformer encoder-decoder para ASR con 809 millones de parámetros. El ajuste fino se realizó en tres rondas. La ronda 1 utilizó 60 horas de datos: danés (CoRal conversación y lectura en voz alta, VoxPopuli, Nota), inglés (Common Voice, VoxPopuli, Earnings-22), pódcasts daneses etiquetados por un ensamblado de Whisper large-v3, Hviske y Edda, y danglish sintético y cosido generado con Chatterbox y Edge TTS. Se aplicó LoRA, se fusionó en el modelo base y se promedió con el base mediante WiSE-FT con peso 0,85 para preservar la capacidad general.
+El modelo es un fine-tuning de `openai/whisper-large-v3-turbo`, que mantiene la arquitectura estándar de Whisper: encoder convolucional seguido de transformer encoder-decoder, con ventana de audio de 30 segundos y decodificación autorregresiva. El entrenamiento se organizó en tres fases. La ronda 1 usó 60 horas de datos: danés de CoRal (conversación y lectura en voz alta), VoxPopuli y Nota; inglés de Common Voice, VoxPopuli y Earnings-22; podcasts daneses etiquetados por un ensamble de Whisper large-v3, Hviske y Edda; y danglish sintético y cosido generado con Chatterbox y Edge TTS. Se aplicó LoRA, se fusionó en el modelo base y se promedió con el base mediante WiSE-FT con factor 0,85 para preservar la capacidad general. La ronda 2 añadió 17 horas de los clips de podcast con mayor desacuerdo entre los modelos maestros. Finalmente, se entrenó un LoRA pequeño sobre habla susurrada, fusionado con factor 0,75, para que el modelo funcione también con voz susurrada.
 
-La ronda 2 añadió 17 horas de los clips de pódcast con mayor desacuerdo entre profesores, es decir, los casos más difíciles de code-switching. Además, se entrenó un LoRA pequeño sobre habla susurrada, fusionado a 0,75, para que el modelo funcione también con voz susurrada. Los conjuntos de evaluación (pódcasts del benchmark, splits de test de Common Voice y FLEURS) se mantuvieron fuera del entrenamiento, con auditoría de solapamiento de clips, hablantes y texto. Hay una ronda 3 de unas 700 horas en entrenamiento que sustituirá a esta versión solo si mejora en la mitad no tocada del benchmark.
+El autor indica que los podcasts de evaluación y los splits de test de Common Voice y FLEURS quedaron fuera del entrenamiento, y que los manifiestos se auditaron para detectar solapamientos de clip, hablante y texto con cada conjunto de evaluación. Existe una ronda 3 (unas 700 horas, entrenada en diciembre de 2026) que no se publicó porque, aunque mejoraba en danés conversacional, empeoraba en términos danglish, danés leído y habla susurrada.
 
 ## Capacidades
 
-- Transcripción de voz a texto en danés e inglés, incluyendo code-switching dentro de la misma frase.
-- Reconocimiento de términos técnicos, nombres de producto y jerga cuando se proporciona un prompt inicial.
-- Funcionamiento con voz susurrada gracias al LoRA específico fusionado.
-- Compatible con el pipeline `automatic-speech-recognition` de transformers y con `whisper-cli` de whisper.cpp.
-- Soporte de decodificación greedy (beam 1, usado por Visk) y beam 5 (ligeramente más preciso).
-- No soporta tool calling, agentes, visión ni audio más allá de la transcripción ASR.
+- Transcripción de voz a texto en danés, inglés y mezcla de ambos en la misma frase (code-switching).
+- Reconocimiento de términos técnicos, nombres de producto y nombres propios en inglés dentro de habla danesa.
+- Funcionamiento con habla susurrada gracias al LoRA específico fusionado.
+- Soporte de prompting con vocabulario esperado (`--prompt` en whisper.cpp), útil para nombres propios de una reunión.
+- Decodificación con beam search (beam 5 recomendado) y ventana completa de 30 segundos.
+- Compatible con `transformers` (pipeline `automatic-speech-recognition`) y con `whisper.cpp` / `whisper-cli`.
+- No dispone de tool calling, capacidades de agente, visión ni audio más allá de la transcripción ASR.
 
 ## Casos de uso
 
-- Dictado en aplicaciones de escritorio y móvil: es el modelo por defecto de Visk para macOS e iPhone, pensado para un hablante cercano al micrófono; el runtime trocea grabaciones largas.
-- Transcripción de pódcasts técnicos y de negocios en danés: el benchmark de 461 clips de cuatro pódcasts muestra un WER del 2,51 %, adecuado para generar transcripciones de calidad publicable.
-- Reuniones de equipos daneses con terminología inglesa: al fijar el idioma en `da`, los términos en inglés se mantienen en inglés, lo que evita traducciones no deseadas.
-- Subtitulado y actas de clases o charlas: el prompt inicial con nombres y jerga mejora el reconocimiento de entidades específicas del dominio.
-- Integración en pipelines de CI/CD de audio: los binarios GGML permiten ejecutar la transcripción en servidores sin GPU mediante whisper.cpp.
-- Aplicaciones de accesibilidad con voz susurrada: el LoRA de susurro permite transcribir habla de bajo volumen en entornos donde no se puede hablar en voz alta.
-- Evaluación de calidad ASR en entornos multilingües: sirve como referencia para medir code-switching en danés-inglés frente a Whisper large-v3 y large-v3-turbo.
+- Dictado en macOS e iPhone: es el modelo por defecto de la aplicación Visk, pensada para dictar texto en danés con términos ingleses frecuentes (nombres de herramientas, productos, siglas). Su entrenamiento en habla cercana al micrófono y de un solo hablante encaja con este escenario.
+- Transcripción de reuniones técnicas en Dinamarca: el modelo mantiene el inglés embebido en frases danesas sin traducirlo, y admite un prompt con los nombres de los participantes o proyectos para mejorar el acierto en términos.
+- Subtitulado de podcasts de tecnología y negocios: el benchmark del autor se basa en 461 clips de podcasts reales, donde obtiene 2,51 % de WER y 70,1 % de acierto en términos, muy por encima de Whisper large-v3-turbo (5,75 % y 53,8 %).
+- Procesamiento de notas de voz en aplicaciones danesas: el modelo funciona con habla susurrada, lo que permite transcribir grabaciones hechas en voz baja sin cambiar de modelo.
+- Integración en pipelines de ASR en producción: al ser MIT y estar disponible en GGML, se puede desplegar en servidores con whisper.cpp o en el backend de una app móvil, con cuantizaciones q8_0 (874 MB) y q5_0 (574 MB) para reducir huella de memoria.
+- Evaluación de code-switching en investigación: el set propio "Hard Danglish" (140 clips) y los resultados publicados sirven como referencia para medir sistemas ASR en entornos bilingües danés-inglés.
+- Transcripción de contenido educativo o corporativo danés con terminología inglesa: cursos, formaciones internas o charlas donde se mezclan ambos idiomas.
 
 ## Benchmarks y rendimiento
 
-Pódcasts daneses reales (461 clips, referencias consensuadas por 8 sistemas, beam 5, idioma `da`):
+**Podcasts daneses reales** (461 clips de cuatro podcasts de tecnología y negocios, fuera de entrenamiento; beam 5, idioma fijado en danés):
 
 | Modelo | Términos y nombres correctos | WER |
 |---|---:|---:|
@@ -59,48 +62,52 @@ Pódcasts daneses reales (461 clips, referencias consensuadas por 8 sistemas, be
 | Edda v0.2 large | 36,5 % | 7,02 % |
 | Edda v0.2 | 33,9 % | 6,79 % |
 
-Conjuntos estándar (WER en %, menor es mejor; beam 5, idioma `da`):
+**Conjuntos de test estándar** (WER en %, menor es mejor; beam 5, idioma fijado en danés):
 
-| Conjunto | Visk Turbo | Whisper large-v3-turbo | Whisper large-v3 | Hviske v6 | Edda v0.2 large |
+| Set | Visk Turbo | Whisper large-v3-turbo | Whisper large-v3 | Hviske v6 | Edda v0.2 large |
 |---|---:|---:|---:|---:|---:|
 | FLEURS danés (200 clips) | 6,37 | 11,63 | 9,88 | 6,37 | 6,42 |
 | Common Voice 17 danés (200) | 3,75 | 13,16 | 10,39 | 3,92 | 2,83 |
 | Hard Danglish (140) | 5,57 | 19,32 | 22,40 | 31,58 | 41,21 |
 | FLEURS inglés (150) | 7,18 | 15,64 | 70,45 | 29,34 | 79,36 |
 
-Hard Danglish es un conjunto propio de frases con code-switching denso. En FLEURS inglés el idioma sigue fijado en `da`, como haría una app de dictado danesa; large-v3 y Edda traducen el habla inglesa al danés.
+Notas del autor: Hard Danglish es un conjunto propio de frases con code-switching denso. En FLEURS inglés el idioma se mantiene fijado en danés (como haría una app de dictado danesa), y por eso Whisper large-v3 y Edda traducen el inglés al danés, lo que dispara su WER.
 
 ## Requisitos de hardware
 
-- VRAM estimada: unos 1,7 GB en fp16 para los 875 millones de parámetros; aproximadamente 0,9 GB con GGML q8_0 y 0,6 GB con q5_0.
-- GPU recomendadas: cualquier GPU con al menos 2 GB de VRAM; funciona en RTX 4090, A100, H100 y también en GPUs consumer modestas.
-- Cabe en GPU consumer: sí, en tarjetas de gama baja y media con 2-4 GB de VRAM; en CPU mediante whisper.cpp.
-- Opciones de despliegue: transformers (`pipeline`), whisper.cpp (`whisper-cli`), y cualquier runtime compatible con GGML.
-- Latencia y throughput: no disponible; el autor indica que Visk decodifica con beam 1 y que beam 5 es ligeramente más preciso, sin cifras de latencia.
+- VRAM estimada para inferencia: no disponible de forma explícita en la información proporcionada. Como referencia, el repo ocupa 3,2 GB en safetensors fp16; las cuantizaciones GGML ocupan 874 MB (q8_0) y 574 MB (q5_0).
+- GPU recomendadas: no disponible. El modelo base Whisper large-v3-turbo se ejecuta habitualmente en GPU consumer y profesional; el autor no publica recomendaciones concretas.
+- Cabe en GPU consumer: sí, en principio, dado el tamaño de las cuantizaciones GGML (574-874 MB) y el peso fp16 de 3,2 GB en el repo; el autor no detalla modelos concretos de GPU.
+- Opciones de despliegue: `transformers` (pipeline `automatic-speech-recognition`), `whisper.cpp` / `whisper-cli`, y el servidor de iPhone de Visk mencionado en la model card.
+- Latencia y throughput: no disponible. El autor menciona que la decodificación greedy es más rápida pero menos precisa (3,28 % frente a 2,75 % de WER en el benchmark de podcasts), y que reducir `audio_ctx` para clips cortos empeoró el error en danés conversacional del 6,6 % al 10,3 % en su servidor de iPhone.
 
 ## Comparativa con modelos similares
 
-| Modelo | Parámetros | Idiomas | WER pódcasts daneses | WER Hard Danglish | Licencia |
-|---|---:|---|---:|---:|---|
-| Visk Danglish Turbo | 875 M | da, en, da-en | 2,51 % | 5,57 % | MIT |
+| Modelo | Parámetros | Idiomas | WER podcasts daneses | WER Hard Danglish | Licencia |
+|---|---|---|---|---|---|
+| Visk Danglish Turbo | 875 M (809 M base) | da, en (code-switching) | 2,51 % | 5,57 % | MIT |
 | Whisper large-v3-turbo | 809 M | multilingüe | 5,75 % | 19,32 % | MIT |
-| Whisper large-v3 | 1,55 B | multilingüe | 5,08 % | 22,40 % | MIT |
+| Whisper large-v3 | no disponible | multilingüe | 5,08 % | 22,40 % | MIT |
 | Hviske v6 | no disponible | danés | 4,83 % | 31,58 % | no disponible |
 | Edda v0.2 large | no disponible | danés | 7,02 % | 41,21 % | no disponible |
 
+El modelo supera a todos los comparados en el benchmark de podcasts daneses y en Hard Danglish. En Common Voice 17 danés, Edda v0.2 large obtiene mejor WER (2,83 % frente a 3,75 %), y en FLEURS danés empata con Hviske v6 (6,37 %). La ventaja principal de Visk Danglish Turbo es el code-switching y la preservación de términos ingleses.
+
 ## Limitaciones y advertencias
 
-- Diseñado para dictado: un solo hablante y cercano al micrófono; las grabaciones largas las trocea el runtime.
-- Probado principalmente con pódcasts y habla leída; acentos fuertes, audio de campo lejano y salas ruidosas están menos cubiertos.
-- Las etiquetas de los pódcasts provienen de modelos profesores, por lo que algunos de sus errores se heredan.
-- En FLEURS inglés, con el idioma fijado en `da`, el modelo transcribe correctamente el inglés; si se necesita traducción, hay que usar otro modo.
-- La licencia MIT permite uso comercial sin restricciones adicionales, igual que el modelo base.
-- Es la ronda 2; la ronda 3 (unas 700 horas) está en entrenamiento y podría sustituirla si mejora en la mitad no tocada del benchmark.
-- No hay datos de latencia ni throughput publicados, lo que dificulta estimar costes en producción.
+- Diseñado para dictado: un solo hablante y cerca del micrófono; las grabaciones largas se trocean en el runtime.
+- Evaluado principalmente en podcasts y habla leída; acentos fuertes, audio de campo lejano y salas ruidosas están menos cubiertos.
+- Las etiquetas de los podcasts provienen de modelos maestros, por lo que algunos de sus errores se heredan.
+- En FLEURS inglés el idioma se fija en danés; si se necesita transcripción en inglés puro, conviene ajustar el parámetro de idioma.
+- No se recomienda reducir `audio_ctx` en whisper.cpp para clips cortos: el autor reporta un empeoramiento del 6,6 % al 10,3 % de error en danés conversacional en su servidor de iPhone.
+- La decodificación greedy es más rápida pero menos precisa (3,28 % frente a 2,75 % de WER en el benchmark de podcasts).
+- Un prompt con una lista fija de términos técnicos generales no ayudó en danés y empeoró el inglés con acento; los prompts deben ser específicos de la grabación.
+- Licencia MIT: permite uso comercial sin restricciones adicionales conocidas.
+- El modelo tiene 27 descargas y 0 likes en el Hub en el momento de la consulta; la comunidad y el soporte son limitados.
 
 ## Enlaces
 
 - Hugging Face: https://huggingface.co/AndersdoesTech/visk-danglish-turbo
 - Modelo base: https://huggingface.co/openai/whisper-large-v3-turbo
-- Repositorio de código y evaluación: https://github.com/TheAndersMadsen/visk
-- Aplicación Visk: https://github.com/TheAndersMadsen/visk
+- Repositorio Visk (código y evaluación): https://github.com/TheAndersMadsen/visk
+- Resultados detallados (incluida la ronda 3 no publicada): https://github.com/TheAndersMadsen/visk/blob/main/docs/RESULTS.md#round-3

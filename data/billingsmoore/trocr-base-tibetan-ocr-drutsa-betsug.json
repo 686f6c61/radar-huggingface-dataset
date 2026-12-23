@@ -1,0 +1,81 @@
+{
+  "schema": 2,
+  "id": "billingsmoore/trocr-base-tibetan-ocr-drutsa-betsug",
+  "slug": "billingsmoore-trocr-base-tibetan-ocr-drutsa-betsug",
+  "author": "billingsmoore",
+  "url": "https://huggingface.co/billingsmoore/trocr-base-tibetan-ocr-drutsa-betsug",
+  "created_at": "2026-12-21T19:52:09.000Z",
+  "updated_at": "2026-12-23T15:41:37.000Z",
+  "license": "apache-2.0",
+  "license_family": "oss",
+  "pipeline_tag": "image-to-text",
+  "library": "transformers",
+  "languages": [
+    "bo"
+  ],
+  "tags": [
+    "transformers",
+    "safetensors",
+    "vision-encoder-decoder",
+    "image-text-to-text",
+    "ocr",
+    "image-to-text",
+    "tibetan",
+    "low-resource",
+    "trocr",
+    "optical-character-recognition",
+    "benchmark",
+    "research",
+    "bo",
+    "dataset:openpecha/OCR-Drutsa",
+    "dataset:openpecha/OCR-Betsug",
+    "arxiv:2611.21303",
+    "base_model:microsoft/trocr-base-stage1",
+    "base_model:finetune:microsoft/trocr-base-stage1",
+    "license:apache-2.0",
+    "model-index",
+    "endpoints_compatible",
+    "region:us"
+  ],
+  "likes": 0,
+  "downloads_30d": 41,
+  "trending_score": 0,
+  "parameters": 281661184,
+  "parameters_human": "281.7M",
+  "storage_bytes": 1126703864,
+  "storage_human": "1.1 GB",
+  "context_length": null,
+  "base_model": "microsoft/trocr-base-stage1",
+  "formats": [
+    "safetensors"
+  ],
+  "is_conversational": false,
+  "gated": false,
+  "disabled": false,
+  "removed": false,
+  "removed_at": null,
+  "removal_pattern": null,
+  "renamed_to": null,
+  "renamed_at": null,
+  "benchmarks": [
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "CER",
+      "value": 0.1427
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "SER",
+      "value": 0.186
+    },
+    {
+      "task": "Optical Character Recognition",
+      "dataset": "Drutsa + Betsug (joint handwriting)",
+      "metric": "BoTok-SWER",
+      "value": 0.233
+    }
+  ],
+  "sources": []
+}
